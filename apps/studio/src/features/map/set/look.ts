@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
 import { lastLook, lookOwn, roomNow } from '../world/world.ts'
+import { USED } from '../make/laid.ts'
 import {
   before,
   beforeBoard,
@@ -57,14 +58,33 @@ export type Board = 'near' | 'open' | null
 let board: Board = null
 /** How much of the stage the board takes across, and how far down that its middle is. */
 const BOARDS = {
-  wide: { near: { part: 0.66, down: 0.335, looks: 4.1 }, open: { part: 0.95, down: 0.46, looks: 2.6 } },
+  wide: { near: { part: 0.66, down: 0.335, looks: 4.1 } },
   tall: { near: { part: 1.3, down: 0.33, looks: 5.5 }, open: { part: 1.5, down: 0.42, looks: 4 } },
+}
+/** Opened, a thing has as much of the window as leaves her room beside it, and its own name and presses under it. */
+const OPENED = { top: 66, tall: 0.7, wide: 1.6, sides: 190, looks: 1.6 }
+function openedOn({ stage }: SetPlace) {
+  const tall = Math.min(stage.h * OPENED.tall, (stage.w - 2 * OPENED.sides) / OPENED.wide)
+  return {
+    tall,
+    part: ((tall / USED) * BOARD.w) / BOARD.h / stage.w,
+    down: (OPENED.top + tall / 2) / stage.h,
+    looks: OPENED.looks,
+  }
 }
 /** Where Sophia is: over the table; or, at work on something, beside the board. She goes there as anyone would, in sight. */
 const BESIDE: Record<SetPlace['which'], Record<'near' | 'open', Place3>> = {
-  // Once it is opened it has the window to itself, and she is under it, before nothing of it.
   wide: { near: { x: 2.72, y: 4.7, z: 2.42 }, open: { x: 2.05, y: 4.9, z: 0.99 } },
   tall: { near: { x: 1.02, y: 4.7, z: 3.33 }, open: { x: 1.1, y: 4.9, z: 3.5 } },
+}
+/** So far from the window's side, and from the foot of what is opened, in the page's pixels: her name is under her. */
+const [HER_SIDE, HER_FOOT] = [98, 26]
+/** Once it is opened she is at the foot of it, at its side: before nothing of it, and out of nobody's sight. */
+function besideOpened(place: SetPlace): Place3 {
+  const { part, down, tall } = openedOn(place)
+  const metre = (place.stage.w * part) / BOARD.w
+  const [x, y] = [place.stage.w / 2 - HER_SIDE, OPENED.top + tall - HER_FOOT - place.stage.h * down]
+  return { x: x / metre, y: BESIDE.wide.open.y, z: BOARD.z - y / metre }
 }
 const WALKS = 380
 let [hers, goes]: [Place3, Place3] = [HERS, HERS]
@@ -199,7 +219,8 @@ export function seeBoard(next: Board): void {
 /** Sophia goes to the board, or comes back over the table. */
 export function herTo(at: Hers): void {
   herAt = at
-  goes = at === 'table' ? HERS : BESIDE[on?.place.which ?? 'wide'][at]
+  const which = on?.place.which ?? 'wide'
+  goes = at === 'table' ? HERS : on && which === 'wide' && at === 'open' ? besideOpened(on.place) : BESIDE[which][at]
   if (calm()) hers = goes
   roomNow()?.scene.her(hers)
   goOn()
@@ -270,9 +291,11 @@ function rest(): Eye {
   if (!on) return is
   const { which } = on.place
   if (board) {
-    const eye = beforeBoard(on.place, BOARDS[which][board])
+    const opened = board === 'open'
+    const from = which === 'tall' ? BOARDS.tall[board] : opened ? openedOn(on.place) : BOARDS.wide.near
+    const eye = beforeBoard(on.place, from)
     // Opened it is used: what is pressed stays under the hand.
-    return calm() || board === 'open' ? eye : glancingAtBoard(eye, glance)
+    return calm() || opened ? eye : glancingAtBoard(eye, glance)
   }
   if (calm()) return SEATED[which]
   return glancing(leaning(which, heard.at && sitsAt(which, heard.at.side, heard.at.seat), heard.she), glance)
@@ -430,7 +453,7 @@ export function lookFrom(el: HTMLElement, place: SetPlace, lay: Lay): void {
   on = { el, place, lay }
   if (other) take(false)
   // Where she is by the board is another place on a phone: she may have been sent there before the stage was known.
-  if (other && herAt !== 'table') herTo(herAt)
+  if ((other || herAt === 'open') && herAt !== 'table') herTo(herAt)
   if (!mine) to = rest()
   if (other) is = to
   if (other && comes === 0) arrive()

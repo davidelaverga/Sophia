@@ -1,7 +1,21 @@
 // What Sophia makes for a project, step by step, and what a person does with it (docs/plans/made-on-the-board.md). Proposed, served by no
 // API yet (docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md, request 14): the shape is the proposal's, checked at runtime, so a
 // different answer is an error, never a cast. Called only under the makings flag (app/makings.ts).
-import type { Again, Hand, Kind, Line, Making, Note, Place, Standing, Step } from '../features/map/make/making.ts'
+import type {
+  Again,
+  Hand,
+  Kind,
+  Leaf,
+  Line,
+  Making,
+  Note,
+  Past,
+  Place,
+  Read,
+  Standing,
+  Step,
+  Way,
+} from '../features/map/make/making.ts'
 import { ApiError, callApi } from './client.ts'
 
 type Fields = Record<string, unknown>
@@ -28,6 +42,10 @@ const listOf =
     Array.isArray(v) && v.every(holds)
 const isTime: Holds = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v))
 
+const isLeaves = listOf(
+  has({ id: isText, label: isText, picture: orNull(isText), text: orNull(isText), opens: orNull(isText) }),
+)
+const PART = { x: isPart, y: isPart, w: isPart, h: isPart }
 const isMaking = has({
   id: isText,
   kind: oneOf('page', 'report', 'prototype'),
@@ -42,12 +60,12 @@ const isMaking = has({
   reason: orNull(isText),
   again: has({ is: oneOf('free', 'needs', 'no') }),
   version: orNull(isNumber),
-  places: orNull(
-    listOf(has({ id: isText, label: isText, x: isPart, y: isPart, w: isPart, h: isPart, line: orNull(isText) })),
-  ),
-  picture: orNull(isText),
-  before: orNull(isText),
-  opens: orNull(isText),
+  size: has({ w: isNumber, h: isNumber }),
+  leaves: orNull(isLeaves),
+  places: orNull(listOf(has({ id: isText, leaf: isText, label: isText, ...PART, line: orNull(isText) }))),
+  ways: listOf(has({ id: isText, from: isText, to: isText, label: isText, ...PART })),
+  reads: listOf(has({ id: isText, name: isText, leaf: orNull(isText) })),
+  past: listOf(has({ version: isNumber, leaves: isLeaves })),
   notes: listOf(has({ id: isText, place: isText, text: isText, who: isText, on: isNumber, done: orNull(isNumber) })),
   hands: listOf(has({ actor: isText, name: isText, place: isText })),
   lastMs: orNull(isNumber),
@@ -69,10 +87,12 @@ interface Sent {
   reason: string | null
   again: Again
   version: number | null
+  size: { w: number; h: number }
+  leaves: Leaf[] | null
   places: Place[] | null
-  picture: string | null
-  before: string | null
-  opens: string | null
+  ways: Way[]
+  reads: Read[]
+  past: Past[]
   notes: Note[]
   hands: Hand[]
   lastMs: number | null

@@ -66,8 +66,15 @@ export interface Word {
   of?: string
   comes?: boolean
   there?: number
-  /** It sets out after the first, by this part of the way. */
+  /** It sets out after the first, by this part of the way; and is there after so much more of it, else with the rest. */
   late?: number
+  lasts?: number
+  /** Where it comes from as it is new, and not from just under its own place. */
+  out?: Out
+}
+interface Out {
+  x: number
+  y: number
 }
 /** A shape on the board: filled, outlined or both; and one that grows does so from its upper left, where its words are. */
 export interface Box {
@@ -82,6 +89,8 @@ export interface Box {
   there?: number
   late?: number
   grows?: boolean
+  lasts?: number
+  out?: Out
 }
 /** What something looks like, by its address: whole, or only as far across as `upTo`. */
 export interface Picture {
@@ -94,6 +103,30 @@ export interface Picture {
   r: number
   there?: number
   upTo?: number
+  /** It is under others that are open: only its edge is seen. */
+  under?: boolean
+}
+/** The way from one thing to another, drawn from the one to the other as it is new. */
+export interface Stroke {
+  id: string
+  from: Out
+  to: Out
+  /** How far it is drawn, 0…1. */
+  far?: number
+  there?: number
+  late?: number
+}
+/** A leaf of a book on its way over the spine, 0…1: what is on the side one read, and on the one behind that. */
+export interface Fold {
+  front: string
+  back: string
+  t: number
+  /** From the right to the left as one reads on, and else back. */
+  on: boolean
+  spine: number
+  y: number
+  w: number
+  h: number
 }
 export interface Mark {
   id: string
@@ -119,7 +152,11 @@ export interface Page {
   /** Under the words, what something looks like over that, and over all of it what is pointed at. */
   boxes?: readonly Box[]
   pictures?: readonly Picture[]
+  strokes?: readonly Stroke[]
   over?: readonly Box[]
+  /** It is a book, open there: from one place to another a leaf of it is turned. */
+  book?: { at: number; spine: number }
+  fold?: Fold
   /** How long it takes to come, where that is longer than for the rest of the board. */
   takes?: number
 }
@@ -474,9 +511,20 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const COMES = 9
 const GOES = 0.4
 
-type Placed = Pick<Word, 'id' | 'x' | 'y' | 'there' | 'late'>
+type Placed = Pick<Word, 'id' | 'x' | 'y' | 'there' | 'late' | 'lasts' | 'out'>
 /** Its own part of the way: what sets out later is there with the rest. */
-const ownPart = ({ late = 0 }: Placed, t: number) => Math.min(1, Math.max(0, (t - late) / Math.max(0.4, 1 - late)))
+function ownPart({ late = 0, lasts }: Placed, t: number): number {
+  const part = Math.min(1, Math.max(0, (t - late) / (lasts ?? Math.max(0.4, 1 - late))))
+  return lasts === undefined ? part : smooth(part)
+}
+/** What sets out by itself goes across first and then up or down, so that none is over another on the way (laid.test.ts). */
+const CROSSES = 1.6
+const smooth = (t: number) => t * t * (3 - 2 * t)
+function onWay(from: Placed, one: Placed, own: number): { x: number; y: number } {
+  if (one.lasts === undefined) return { x: mix(from.x, one.x, own), y: mix(from.y, one.y, own) }
+  const [across, along] = [Math.min(1, own * CROSSES), Math.max(0, own * CROSSES - (CROSSES - 1))]
+  return { x: mix(from.x, one.x, smooth(across)), y: mix(from.y, one.y, smooth(along)) }
+}
 /** What stays goes to where it is next, what is new comes a little after, and what isn't there any more goes first. `on`: what else
  * of one changes on the way. */
 function going<T extends Placed>(
@@ -493,10 +541,15 @@ function going<T extends Placed>(
     ...is.map((one) => {
       const [from, own] = [had.get(one.id), ownPart(one, t)]
       if (!from) {
-        const comes = Math.min(1, Math.max(0, (own - GOES * 0.5) / (1 - GOES * 0.5)))
-        return on({ ...one, y: one.y + (1 - comes) * COMES, there: (one.there ?? 1) * comes }, undefined, own)
+        // The second line of what is on its way is there once all of them have come to their places.
+        const [part, after, rises] = one.lasts !== undefined && !one.out ? [t, 0.86, 0] : [own, GOES * 0.5, COMES]
+        const comes = Math.min(1, Math.max(0, (part - after) / (1 - after)))
+        const at = one.out
+          ? { x: mix(one.out.x, one.x, own), y: mix(one.out.y, one.y, own) }
+          : { x: one.x, y: one.y + (1 - comes) * rises }
+        return on({ ...one, ...at, there: (one.there ?? 1) * comes }, undefined, own)
       }
-      const at = { x: mix(from.x, one.x, own), y: mix(from.y, one.y, own) }
+      const at = onWay(from, one, own)
       return on({ ...one, ...at, there: mix(from.there ?? 1, one.there ?? 1, own) }, from, own)
     }),
   ]
@@ -504,27 +557,77 @@ function going<T extends Placed>(
 
 /** A word is as large as it is on its way, and a shape as wide and tall; one that grows does so out of where its words are. */
 const wordOn = (one: Word, from: Word | undefined, t: number): Word =>
-  from ? { ...one, size: mix(from.size, one.size, t) } : one
+  from ? { ...one, size: mix(from.size, one.size, one.lasts === undefined ? t : Math.min(1, t * 2.5)) } : one
 function boxOn(one: Box, from: Box | undefined, t: number): Box {
   if (from) return { ...one, w: mix(from.w, one.w, t), h: mix(from.h, one.h, t) }
   return one.grows ? { ...one, w: one.w * mix(0.3, 1, t), h: one.h * mix(0.2, 1, t) } : one
 }
 
-/** The board on its way from one page to the next, 0…1. What is pressed is where it is going from the first. */
-export const between = (was: Page, is: Page, t: number): Page => ({
-  words: going(was.words, is.words, t, wordOn),
-  marks: going(was.marks, is.marks, t),
-  rows: is.rows,
-  boxes: going(was.boxes ?? [], is.boxes ?? [], t, boxOn),
-  pictures: going(was.pictures ?? [], is.pictures ?? [], t),
-  over: is.over ?? [],
-})
+const pictureOn = (one: Picture, from: Picture | undefined, t: number): Picture =>
+  from ? { ...one, w: mix(from.w, one.w, t), h: mix(from.h, one.h, t) } : one
 
-const placesOf = ({ words, marks, boxes = [], pictures = [] }: Page) => [...words, ...marks, ...boxes, ...pictures]
+const strokesOn = (was: readonly Stroke[], is: readonly Stroke[], t: number): Stroke[] =>
+  is.map((one) => {
+    if (was.some((w) => w.id === one.id)) return one
+    const { late = 0 } = one
+    return { ...one, far: Math.min(1, Math.max(0, (t - late) / Math.max(0.3, 1 - late))) }
+  })
+
+/** The leaf that is turned from the pages that were open to those that are: beside it is what stays, and what it uncovers. */
+function turned(was: Page, is: Page, t: number): Pick<Page, 'pictures' | 'fold'> | null {
+  if (!was.book || !is.book || was.book.at === is.book.at) return null
+  const { spine } = is.book
+  const on = is.book.at > was.book.at
+  const open = ({ pictures = [] }: Page, right: boolean) =>
+    pictures.find((p) => !p.under && p.x + p.w / 2 > spine === right)
+  const [front, back, stays] = [open(was, on), open(is, !on), open(was, !on)]
+  if (!front || !back) return null
+  const lies = (is.pictures ?? []).filter((p) => p.id !== back.id)
+  const { y, w, h } = back
+  return {
+    pictures: stays ? [...lies, stays] : lies,
+    fold: { front: front.of, back: back.of, t, on, spine, y, w, h },
+  }
+}
+
+/** What is pointed at is so at once; what she read goes to where it is next. */
+const GOES_TOO = /^read /u
+const overOn = (was: readonly Box[], is: readonly Box[], t: number): Box[] => {
+  const goes = (all: readonly Box[]) => all.filter((one) => GOES_TOO.test(one.id))
+  return [...going(goes(was), goes(is), t, boxOn), ...is.filter((one) => !GOES_TOO.test(one.id))]
+}
+
+/** What is said over the thing itself is said once it lies still. */
+const OVER_IT = /^(hand|note|pick|was|is) /u
+
+/** The board on its way from one page to the next, 0…1. What is pressed is where it is going from the first. */
+export function between(was: Page, is: Page, t: number): Page {
+  const words = going(was.words, is.words, t, wordOn)
+  const turns = turned(was, is, t)
+  return {
+    words: turns ? words.filter((w) => !OVER_IT.test(w.id)) : words,
+    marks: going(was.marks, is.marks, t),
+    rows: is.rows,
+    boxes: going(was.boxes ?? [], is.boxes ?? [], t, boxOn),
+    pictures: going(was.pictures ?? [], is.pictures ?? [], t, pictureOn),
+    strokes: strokesOn(was.strokes ?? [], is.strokes ?? [], t),
+    over: turns ? [] : overOn(was.over ?? [], is.over ?? [], t),
+    ...turns,
+  }
+}
+
+const placesOf = ({ words, marks, boxes = [], pictures = [], strokes = [], over = [] }: Page) => [
+  ...words,
+  ...marks,
+  ...boxes,
+  ...pictures,
+  ...over.filter((one) => GOES_TOO.test(one.id)),
+  ...strokes.map(({ id, to, there }) => ({ id, ...to, there: there ?? 1 })),
+]
 
 const said = ({ x, y, there = 1 }: Placed) => `${String(x)} ${String(y)} ${String(there)}`
 /** What is pressed or pointed at is so at once. */
-const AT_ONCE = /^(choice|pick|press) /u
+const AT_ONCE = /^(choice|pick|press|tab|turn) /u
 /** Whether anything of it is elsewhere than it was: what the pointer is over isn't gone to, it is there. */
 export const moves = (was: Page, is: Page): boolean => {
   const own = (page: Page) => placesOf(page).filter(({ id }) => !AT_ONCE.test(id))

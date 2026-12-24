@@ -8,12 +8,15 @@ export type Kind = 'page' | 'report' | 'prototype'
 /** The four steps all of them go through. */
 export const STEPS = ['brief', 'design', 'check', 'ready'] as const
 export type Step = (typeof STEPS)[number]
-export const STEP_WORDS: Readonly<Record<Step, string>> = {
+const STEP_WORDS: Readonly<Record<Step, string>> = {
   brief: 'Brief',
   design: 'Design',
   check: 'Check',
   ready: 'Ready',
 }
+/** A report isn't designed, it is written: the second step is called what it is. */
+export const stepWord = ({ kind }: Pick<Making, 'kind'>, step: Step): string =>
+  kind === 'report' && step === 'design' ? 'Write' : STEP_WORDS[step]
 
 /** `unknown`: no answer came, and it may be under way or done. `replaced`: a newer one is made instead. */
 export type Standing = 'asked' | 'waiting' | 'making' | 'ready' | 'failed' | 'unknown' | 'stopped' | 'replaced'
@@ -23,9 +26,21 @@ export interface Line {
   id: string
   text: string
 }
-/** A part of it, and where in it that is: left, top, width and height, each 0…1 of it. */
+/** One side of it: a page has one, a report is leafed through, and a prototype is gone through from one screen to the next. */
+export interface Leaf {
+  id: string
+  label: string
+  /** What it looks like, as far as it has come; null where nobody has told. */
+  picture: string | null
+  /** What it says, for whoever can't see that; null where it is opened itself, and says so there. */
+  text: string | null
+  /** Where it is opened, isolated, once it is ready; null for what is only read. */
+  opens: string | null
+}
+/** A part of it: on which leaf, and where on that: left, top, width and height, each 0…1 of the leaf. */
 export interface Place {
   id: string
+  leaf: string
   label: string
   x: number
   y: number
@@ -33,6 +48,28 @@ export interface Place {
   h: number
   /** The line it answers, where it answers one. */
   line: string | null
+}
+/** What is pressed on one screen to come to another. */
+export interface Way {
+  id: string
+  from: string
+  to: string
+  label: string
+  x: number
+  y: number
+  w: number
+  h: number
+}
+/** Something she read for a report; and the page of it that cites that, once that is written. */
+export interface Read {
+  id: string
+  name: string
+  leaf: string | null
+}
+/** A version before the one that is there. */
+export interface Past {
+  version: number
+  leaves: readonly Leaf[]
 }
 /** What someone asked to be otherwise, at the place they asked it of. */
 export interface Note {
@@ -72,15 +109,16 @@ export interface Making {
   reason: string | null
   again: Again
   version: number | null
-  /** Its parts, and what it looks like as far as it has come; null where nobody has told. */
+  /** How large a leaf of it is, in its own pixels; its leaves, and its parts; null where nobody has told. */
+  size: { w: number; h: number }
+  leaves: readonly Leaf[] | null
   places: readonly Place[] | null
-  picture: string | null
-  /** The same of the version before, to see what is otherwise. */
-  before: string | null
+  ways: readonly Way[]
+  reads: readonly Read[]
+  /** All of the versions before, the first one first. */
+  past: readonly Past[]
   notes: readonly Note[]
   hands: readonly Hand[]
-  /** Where the thing itself is opened, once it is ready. */
-  opens: string | null
   /** It is a recorded or an invented run: that is said on it. */
   simulated: boolean
   /** How long the last one took, where there was one. */
@@ -109,6 +147,25 @@ const WHILE: Readonly<Record<Step, string>> = {
   check: 'while it was being checked',
   ready: 'at the end',
 }
+const whileAt = ({ kind, step }: Making): string =>
+  kind === 'report' && step === 'design' ? 'while writing it' : WHILE[step]
+
+/** Whether there is anything of it to look at yet. */
+export const isSeen = ({ leaves }: Pick<Making, 'leaves'>): boolean => leaves?.some((l) => l.picture !== null) ?? false
+
+/** What she is at: a report is read for, and written once it is known what goes on which page. */
+export function atWhat({ kind, step, leaves }: Pick<Making, 'kind' | 'step' | 'leaves'>): string {
+  if (step === 'check') return 'Being checked'
+  if (kind !== 'report') return 'Sophia is designing it'
+  return leaves === null ? 'Sophia is reading for it' : 'Sophia is writing it'
+}
+/** How much she has read, where that is told. */
+const readSoFar = ({ reads, step }: Making): string | null =>
+  reads.length === 0 || step !== 'design'
+    ? null
+    : reads.length === 1
+      ? 'One thing read'
+      : `${String(reads.length)} things read`
 
 export type Tone = 'soft' | 'hers' | 'good' | 'warm'
 export interface Says {
@@ -124,12 +181,14 @@ const quietSince = (heard: number | null, now: number): string | null =>
   heard !== null && now - heard > SILENT ? `Last news ${lasting(now - heard)} ago` : null
 
 /** Under way: at which step, for how long, and how long the last one took, or that there has been no news. */
-function underWay({ step, began, heard, last, version }: Making, now: number): Says {
+function underWay(m: Making, now: number): Says {
+  const { step, began, heard, last, version } = m
   const took = since(began, now)
-  const is = step === 'check' ? 'Being checked before you see it' : 'Sophia is designing it'
+  const is = step === 'check' ? 'Being checked before you see it' : atWhat(m)
   const before = version === null ? 'The last one' : 'The last version'
   const lasted = last === null ? 'You can leave: it goes on without you' : `${before} took ${lasting(last)}`
-  return { is: took ? `${is}, ${took}` : is, more: quietSince(heard, now) ?? lasted, tone: 'hers' }
+  const more = [readSoFar(m), lasted].filter((one) => one !== null).join('. ')
+  return { is: took ? `${is}, ${took}` : is, more: quietSince(heard, now) ?? more, tone: 'hers' }
 }
 
 const tookOf = ({ began, ended }: Making, now: number) => since(began, ended ?? now)
@@ -144,7 +203,7 @@ const SAYS: Readonly<Record<Standing, (m: Making, now: number) => Says>> = {
     return { is: took ? `Ready. It took ${took}` : 'Ready', more: whereOf(m), tone: 'good' }
   },
   failed: (m) => ({
-    is: `It stopped ${WHILE[m.step]}`,
+    is: `It stopped ${whileAt(m)}`,
     more: `${ended(m.reason ?? 'No reason was given')} ${keptOf(m)}`,
     tone: 'warm',
   }),
@@ -199,14 +258,16 @@ export const askFor = ({ title, again: takes }: Making): string | null =>
   takes.is === 'needs'
     ? `${takes.who ? `${takes.who}, ` : ''}“${title}” stopped, and trying again needs ${takes.what}. Can you help?`
     : null
+/** Each is used as what it is. */
+const OPENS: Readonly<Record<Kind, string>> = { page: 'Open it', report: 'Read it', prototype: 'Try it' }
 const PRESSES: Partial<Record<Standing, (m: Making) => readonly Press[]>> = {
   asked: () => [{ act: 'make', label: 'Have Sophia make it', first: true }],
   waiting: () => STOP,
   making: () => STOP,
-  ready: ({ places, before, kept }) => [
-    { act: 'open', label: 'Open it', first: true },
+  ready: ({ kind, places, past, kept }) => [
+    { act: 'open', label: OPENS[kind], first: true },
     ...(places ? [{ act: 'change', label: 'Ask for a change', first: false } as const] : []),
-    ...(before ? [{ act: 'compare', label: 'See what changed', first: false } as const] : []),
+    ...(past.length > 0 ? [{ act: 'compare', label: 'See what changed', first: false } as const] : []),
     ...(kept === null ? [{ act: 'keep', label: 'Keep it', first: false } as const] : []),
   ],
   failed: again,
@@ -224,6 +285,16 @@ function needs({ standing, again: takes }: Making): string | null {
 export function moreOf(m: Making, now: number): string | null {
   const [more, takes] = [m.trouble ?? saysOf(m, now).more, needs(m)]
   return takes === null || more === null ? (more ?? takes) : `${ended(more)} ${takes}`
+}
+
+/** A version before this one, looked at: which it is, and what was asked of it then. */
+export function pastSays({ notes }: Making, version: number): Says {
+  const [asked] = notes.filter((n) => n.on === version)
+  return {
+    is: `Version ${String(version)}, as it was`,
+    more: asked ? `Then ${asked.who} asked: “${asked.text}”` : null,
+    tone: 'soft',
+  }
 }
 
 /** Whether anything about it goes on by itself, so that its time is said anew. */

@@ -2,9 +2,8 @@
 // and that answers as it comes in. It goes once, as it is kept, and only where it is seen to.
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Size } from '../set/ink.ts'
 import { boardBox } from '../set/look.ts'
-import { sheetPart } from './make-ink.ts'
+import type { Rect } from './laid.ts'
 
 const FLIES = 1050
 const LANDS = 700
@@ -14,7 +13,8 @@ const linked = () => document.querySelector<HTMLElement>('.view-nav a[href*="/kn
 interface Props {
   kept: string | null
   picture: string | null
-  size: Size
+  /** Where on the board that is seen, as a part of it. */
+  from: Rect
 }
 
 /** Across it goes evenly and up it is quick at first: it is thrown, not pulled. */
@@ -37,7 +37,7 @@ function throwTo(link: HTMLElement, el: HTMLElement, own: HTMLElement) {
   return { across, up }
 }
 
-export function GoesToKnowledge({ kept, picture, size }: Props) {
+export function GoesToKnowledge({ kept, picture, from }: Props) {
   const [was, setWas] = useState(kept)
   const [goes, setGoes] = useState(false)
   if (was !== kept) {
@@ -46,9 +46,9 @@ export function GoesToKnowledge({ kept, picture, size }: Props) {
   }
   const out = useRef<HTMLDivElement>(null)
   const copy = useRef<HTMLImageElement>(null)
-  const { w, h } = size
+  const { x, y, w, h } = from
   useLayoutEffect(() => {
-    const [link, el, own, box] = [linked(), out.current, copy.current, boardBox(sheetPart({ w, h }))]
+    const [link, el, own, box] = [linked(), out.current, copy.current, boardBox({ x, y, w, h })]
     if (!goes || !link || !el || !own || !box) return undefined
     // It leaves from where the sheet is seen now: the eye may still be on its way.
     Object.assign(el.style, {
@@ -69,7 +69,7 @@ export function GoesToKnowledge({ kept, picture, size }: Props) {
       up.cancel()
       if (rests === undefined) link.removeAttribute('data-lands')
     }
-  }, [goes, w, h])
+  }, [goes, x, y, w, h])
   if (!goes || picture === null) return null
   // Over the bar too: it goes in at the word itself.
   return createPortal(

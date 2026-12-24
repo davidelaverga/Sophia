@@ -1,18 +1,59 @@
-/* What Sophia makes, on the board (make/): the page itself once it is opened, and what is asked of it. */
+/* What Sophia makes, on the board (make/): the thing itself once it is used (Opened.tsx), and what is asked of it. */
 .made-open {
   position: absolute;
   top: 0;
   left: 0;
   z-index: 2;
-  border: 0;
-  border-radius: 14px;
-  background: var(--surface-raised);
-  opacity: 0;
   transform-origin: 0 0;
+}
+/* It is there once it can be read, and once the board has brought its picture there. */
+.made-live {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
   transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
-.made-open[data-read] {
+.made-live[data-read] {
   opacity: 1;
+}
+.made-fits > .made-live[data-read],
+.made-open:not([data-own]) > .made-live[data-read] {
+  transition-delay: 380ms;
+}
+.made-live iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 27px;
+  background: var(--surface-raised);
+}
+/* As round as the board has it: the screen of a phone more than a page. */
+.made-open[data-kind='prototype'] iframe {
+  border-radius: 32px;
+}
+.made-open[data-own][data-kind='page'] iframe {
+  border-radius: 0;
+}
+/* What goes on to another screen is the Studio's own press over that place of it. */
+.made-way {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: none;
+  cursor: pointer;
+}
+.made-way:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.made-way:focus-visible {
+  outline: 3px solid var(--vn-color-board-hers);
+  outline-offset: 3px;
+}
+.made-fits {
+  position: absolute;
+  top: 50%;
+  left: 50%;
 }
 /* On its way to Knowledge, which answers as it comes in. */
 .made-goes {
@@ -103,7 +144,8 @@
 }
 /* In the room only where its board has no line for it, and in the call: before that the list on the page has one. */
 .room-stage[data-inked] > .made-under,
-.room-stage:not([data-live]) > .made-under {
+.room-stage:not([data-live]) > .made-under,
+.room-stage:has(> .made-ask, > .made-said[data-doing='uses']) > .made-under {
   display: none;
 }
 .room-stage > .made-under {
@@ -314,6 +356,7 @@
   z-index: 6;
   width: calc(100% - 16px);
   height: calc(100% - var(--floor, 20px) - var(--dock-h, 48px) - var(--corner-h, 48px) - 120px);
+  overflow: hidden;
   border-radius: 20px;
 }
 .made-said[data-doing='uses'] {
@@ -330,6 +373,92 @@
 }
 .room-stage[data-live]:not([data-inked]) > .board-said.made-said {
   bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 26px);
+}
+/* Used, it has the board to itself: what it is, where in it one is and the way back come out of the foot, for everyone. */
+.room-stage[data-inked] > .made-said[data-doing='uses'] {
+  top: auto;
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + 14px);
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  padding: 7px 8px 7px 14px;
+  border-radius: 26px;
+  clip-path: none;
+  color: var(--text);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.made-said[data-doing='uses'] h2 {
+  padding: 0;
+  font-size: 14px;
+}
+.made-said[data-doing='uses'] .made-presses {
+  padding: 0;
+}
+.board-said.made-said :is(.made-turns, .made-versions) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.board-said.made-said .made-turns,
+.board-said.made-said .made-versions {
+  padding: 4px 10px;
+}
+.board-said.made-said :is(.made-turns, .made-versions) button {
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+  font-size: 18px;
+}
+.board-said.made-said .made-versions button {
+  font-size: 14px;
+}
+.board-said.made-said .made-turns button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.made-at {
+  display: grid;
+  text-align: center;
+}
+.made-at > * {
+  grid-area: 1 / 1;
+}
+.made-at i {
+  visibility: hidden;
+  font-style: normal;
+}
+.made-at i::before {
+  content: attr(data-says);
+}
+/* What else she makes, a press away. */
+.board-said.made-said .made-others {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px 0;
+  font-size: 13px;
+}
+.board-said.made-said .made-others button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  border-radius: 13px;
+}
+.made-others em {
+  color: var(--text-2);
+  font-style: normal;
+}
+/* A report on a phone is read by going down it. */
+.room-stage:not([data-inked]) > .made-said[data-doing='uses'][data-kind='report'] .made-turns {
+  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .made-under-steps [data-is='now']::after,

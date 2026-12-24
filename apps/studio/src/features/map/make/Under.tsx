@@ -16,7 +16,13 @@ const saysOf = (m: Making, now: number): string =>
 function OneUnder({ one, onPress }: { one: Making; onPress: () => void }) {
   const now = useNow(isUnderWay(one) ? 1000 : 30_000)
   return (
-    <button type="button" className="made-under" data-standing={one.standing} onClick={onPress}>
+    <button
+      type="button"
+      className="made-under"
+      data-standing={one.standing}
+
+      onClick={onPress}
+    >
       <span>
         <b>{one.title}</b>
         <span role="status">{saysOf(one, now)}</span>

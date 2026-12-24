@@ -22,7 +22,7 @@ const ROOM: Foot = {
   stage: '.room-stage',
   main: '.dock',
   on: ['.room-tools', '.panel-toggles'],
-  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools .furnish, .made-ask, .made-under',
+  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools .furnish, .made-ask, .made-under, .made-said[data-doing="uses"]',
   pressed: '.dock :is(button, a), .panel-toggles button, .room-furnishes button',
   mark: 'data-ledge',
 }

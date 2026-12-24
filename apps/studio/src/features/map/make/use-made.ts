@@ -9,10 +9,24 @@ import { herTo, seeBoard } from '../set/look.ts'
 import type { Project } from '../set/use-knows.ts'
 import { pointing } from '../../figure/points.ts'
 import { roomNow } from '../world/world.ts'
-import { lineOf, madeOf } from './lines.ts'
 import { offerToRoom } from '../../conversation/words-offered.ts'
+import {
+  against,
+  changedLeaf,
+  leafOf,
+  lineOfKey,
+  LIST,
+  NEW_LINE,
+  placeOf,
+  RESTS,
+  versionOf,
+  type Doing,
+  type Shown,
+} from './doing.ts'
+import { lineOf, madeOf } from './lines.ts'
 import { askFor, isUnderWay, type Making } from './making.ts'
-import { lightOn, lineOfKey, LIST, madeOn, NEW_LINE, placeOf, RESTS, type Doing, type Shown } from './make-ink.ts'
+import { lightOn, madeOn, sheetFor } from './make-ink.ts'
+import { wipes } from './on-sheet.ts'
 import { openMaking, useOpenMaking } from './open.ts'
 import { useMakings, type Makings } from './use-makings.ts'
 
@@ -20,6 +34,8 @@ export interface Made {
   /** All there is; and a line for each, for the board. */
   all: readonly Making[]
   lines: readonly Known[]
+  /** The same for each but the one that has the board. */
+  others: readonly Known[]
   open: Making | null
   doing: Doing
   sending: boolean
@@ -28,15 +44,18 @@ export interface Made {
   tells: string
   /** Whether that was a press on something of it. */
   press: (key: string) => boolean
-  /** Where on the sheet the hand is, 0…1 across, while the one before is looked at. */
-  wipe: (at: number) => void
+  /** Where across the board the hand is, while the one before is looked at. */
+  wipe: (x: number) => void
+  /** To another leaf of it. */
+  turn: (leaf: number) => void
   /** What was written, of the part or the line it is written of; null takes the line away. */
   ask: (text: string | null) => void
   leave: () => void
 }
 
 /** Where she is, and what her light is on; the eye before the board. All of it is as it was once this goes. */
-function useThere(open: Making | null, used: boolean, size: Size) {
+function useThere(open: Making | null, doing: Doing, size: Size) {
+  const used = doing.is === 'uses'
   const works = open !== null && isUnderWay(open) && open.standing !== 'unknown'
   useEffect(() => seeBoard(open === null ? null : used ? 'open' : 'near'), [open === null, used]) // oxlint-disable-line react-hooks/exhaustive-deps
   // She goes to it as it is opened, and stays by it for as long as it has the board.
@@ -46,7 +65,7 @@ function useThere(open: Making | null, used: boolean, size: Size) {
   useEffect(() => {
     pointing(JSON.parse(hands) as Making['hands']) // oxlint-disable-line typescript/no-unsafe-type-assertion
   }, [hands])
-  const lit = open && works && size.w > 0 ? JSON.stringify(lightOn(open, size)) : null
+  const lit = open && works && size.w > 0 ? JSON.stringify(lightOn(open, doing, size)) : null
   useEffect(() => {
     roomNow()?.scene.works(lit === null ? null : (JSON.parse(lit) as ReturnType<typeof lightOn>)) // oxlint-disable-line typescript/no-unsafe-type-assertion
   }, [lit])
@@ -80,25 +99,32 @@ function askInRoom(words: string | null): void {
 
 /** What a press on it does; false where it was none of its own. */
 function presses(open: Making, { send }: Makings, { set, doing }: Hand) {
+  /** Whatever is done with it next, one is still at the same leaf of it. */
+  const next = (is: Partial<Doing>) => set({ ...RESTS, leaf: doing.leaf, ...is })
+  const compares = (version: number | null) =>
+    next({ is: 'compares', version, leaf: changedLeaf(open, { version }) ?? doing.leaf })
   const does: Partial<Record<string, () => unknown>> = {
     make: () => send({ does: 'start', id: open.id }),
     again: () => send({ does: 'start', id: open.id }),
     stop: () => performance.now() - pressed > TWICE && send({ does: 'stop', id: open.id }),
-    open: () => set({ ...RESTS, is: 'uses' }),
-    change: () => set({ ...RESTS, is: 'picks' }),
-    compare: () => set({ ...RESTS, is: 'compares' }),
+    open: () => next({ is: 'uses', leaf: open.kind === 'prototype' ? 0 : doing.leaf }),
+    change: () => next({ is: 'picks' }),
+    compare: () => compares(null),
+    against: () => compares(doing.version),
     keep: () => send({ does: 'keep', id: open.id }),
     tell: () => askInRoom(askFor(open)),
-    rest: () => set(RESTS),
-    [LIST]: () => (doing.is === 'rests' ? openMaking(null) : set(RESTS)),
+    rest: () => next({}),
+    [LIST]: () => (doing.is === 'rests' ? openMaking(null) : next({})),
   }
   return (key: string): boolean => {
-    const [place, line] = [placeOf(key), lineOfKey(key)]
-    if (place !== null) set({ ...RESTS, is: 'picks', place })
-    else if (line !== null) set({ ...RESTS, is: 'writes', place: line })
+    const [place, line, leaf, version] = [placeOf(key), lineOfKey(key), leafOf(key), versionOf(key)]
+    if (place !== null) next({ is: 'picks', place })
+    else if (line !== null) next({ is: 'writes', place: line })
+    else if (leaf !== null) set({ ...doing, leaf, place: null })
+    else if (version !== null) next(version === open.version ? {} : { is: 'past', version })
     else does[key]?.()
     pressed = performance.now()
-    return place !== null || line !== null || key in does
+    return key in does || [place, line, leaf, version].some((one) => one !== null)
   }
 }
 interface Hand {
@@ -113,15 +139,18 @@ function says({ id }: Making, { is, place }: Doing, { send }: Makings, text: str
   else if (text !== null) send({ does: 'ask', id, place, text })
 }
 
+const NONE: { id: string | null; version: number | null } = { id: null, version: null }
 /** What has the board, and what is being done with it: that was of the version that was there. */
 function useOpen(all: readonly Making[]) {
   const id = useOpenMaking()
   const open = (id !== null && all.find((m) => m.id === id)) || null
   const [doing, set] = useState<Doing>(RESTS)
-  const [version, setVersion] = useState(open?.version)
-  if (version !== open?.version) {
-    setVersion(open?.version)
-    set(RESTS)
+  const is = open ? { id: open.id, version: open.version } : NONE
+  const [was, setWas] = useState(is)
+  if (was.id !== is.id || was.version !== is.version) {
+    setWas(is)
+    // What is new is there to be seen, on whichever leaf that is; another thing begins at its first.
+    set({ ...RESTS, leaf: open && was.id === is.id ? (changedLeaf(open, RESTS) ?? doing.leaf) : 0 })
   }
   return { open, doing, set }
 }
@@ -132,34 +161,49 @@ function pageOfIt(open: Making | null, trouble: string | null, shown: Shown): Pi
   const said = trouble ? { ...open, trouble } : open
   return {
     page: (on, measure) => madeOn(said, shown, on, measure),
-    tells: JSON.stringify([said, Math.floor(shown.now / 1000), shown.doing, shown.over]),
+    tells: JSON.stringify([said, Math.floor(shown.now / 1000), shown.doing, shown.over, shown.others]),
   }
+}
+
+/** How far across what is otherwise the hand is, 0…1. */
+function acrossIt(open: Making, doing: Doing, size: Size, x: number): number | null {
+  const at = wipes(
+    sheetFor(open, { doing, over: null }, size, () => 0),
+    against(open, doing),
+  )
+  return at && (x - at.x) / at.w
 }
 
 export function useMade(project: Project, over: string | null, size: Size): Made {
   const makings = useMakings(project)
   const { open, doing, set } = useOpen(makings.all)
   const now = useNow(open && isUnderWay(open) ? 1000 : 30_000)
-  useThere(open, doing.is === 'uses', size)
+  useThere(open, doing, size)
+  const others = makings.all.filter((m) => m.id !== open?.id).map(lineOf)
   const press = open ? presses(open, makings, { doing, set }) : () => false
   return {
     all: makings.all,
     lines: makings.all.map(lineOf),
+    others,
     open,
     doing,
     sending: makings.sending,
-    ...pageOfIt(open, makings.trouble, { now, doing, over }),
+    ...pageOfIt(open, makings.trouble, { now, doing, over, others }),
     press: (key) => {
       const other = madeOf(key)
       if (other === null) return press(key)
       openMaking(other)
       return true
     },
-    wipe: (at) => doing.is === 'compares' && set({ ...doing, wipe: Math.min(0.98, Math.max(0.02, at)) }),
+    wipe: (x) => {
+      const at = open && doing.is === 'compares' ? acrossIt(open, doing, size, x) : null
+      if (at !== null) set({ ...doing, wipe: Math.min(0.98, Math.max(0.02, at)) })
+    },
+    turn: (leaf) => set({ ...doing, leaf }),
     ask: (text) => {
       if (open) says(open, doing, makings, text)
-      set(RESTS)
+      set({ ...RESTS, leaf: doing.leaf })
     },
-    leave: () => set(RESTS),
+    leave: () => set({ ...RESTS, leaf: doing.leaf }),
   }
 }

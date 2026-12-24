@@ -37,6 +37,10 @@ function inksOf(stage: HTMLElement): Inks {
 const FINE = { by: 2.4, most: 2600, moving: 0.8 }
 const TAKES = 460
 const settling = (t: number) => 1 - (1 - t) ** 3.2
+/** A page is taken up, and laid down. */
+const TURNS = 760
+const turning = (t: number) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2)
+const turns = (was: Page, to: Page) => was.book !== undefined && to.book !== undefined && was.book.at !== to.book.at
 
 function useFonts(): boolean {
   const [fonts, setFonts] = useState(false)
@@ -69,15 +73,16 @@ interface Goes {
 function wayTo(on: Goes | null, was: Page | null, next: Page): Goes | null {
   if (on && !moves(on.to, next)) return { ...on, to: next }
   if (!was || calm() || !moves(was, next)) return null
-  return { was, to: next, began: performance.now(), takes: next.takes ?? TAKES }
+  return { was, to: next, began: performance.now(), takes: turns(was, next) ? TURNS : (next.takes ?? TAKES) }
 }
 
 /** Has it written all the way, until told to stop. */
 function along({ was, to, began, takes }: Goes, write: (is: Page, there: boolean) => void): () => void {
   let frame = 0
+  const eased = turns(was, to) ? turning : settling
   const step = () => {
     const t = Math.min(1, (performance.now() - began) / takes)
-    write(t === 1 ? to : between(was, to, settling(t)), t === 1)
+    write(t === 1 ? to : between(was, to, eased(t)), t === 1)
     if (t < 1) frame = requestAnimationFrame(step)
   }
   step()
@@ -88,7 +93,7 @@ const NONE: Looks = new Map()
 /** The pictures that are named in what it tells, as each is read; one that can't be is left out. */
 function useLooks(tells: string): Looks {
   const [looks, setLooks] = useState<Looks>(NONE)
-  const all = [...tells.matchAll(/"(?:picture|before)":"([^"]+)"/gu)].map(([, of = '']) => of).join('\n')
+  const all = [...tells.matchAll(/"picture":"([^"]+)"/gu)].map(([, of = '']) => of).join('\n')
   useEffect(() => {
     let live = true
     for (const of of all.split('\n').filter(Boolean)) {

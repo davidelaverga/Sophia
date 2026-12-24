@@ -1,6 +1,6 @@
 // What Sophia makes, among all the room knows (set/knows.ts): a line of the board each, by what it is to whoever reads it. Pure.
 import type { Known, Why } from '../set/knows.ts'
-import type { Making, Standing } from './making.ts'
+import { atWhat, type Making, type Standing } from './making.ts'
 
 export const madeKey = (id: string) => `made:${id}`
 export const madeOf = (key: string): string | null => (key.startsWith('made:') ? key.slice(5) : null)
@@ -15,10 +15,9 @@ const WHY: Readonly<Record<Standing, Why>> = {
   stopped: 'held',
   replaced: 'moving',
 }
-const SAYS: Readonly<Record<Standing, string>> = {
+const SAYS: Readonly<Record<Exclude<Standing, 'making'>, string>> = {
   asked: 'Ready to be made',
   waiting: 'Waiting its turn',
-  making: 'Sophia is designing it',
   unknown: 'No answer yet',
   ready: 'Ready to see',
   failed: 'It stopped',
@@ -26,9 +25,9 @@ const SAYS: Readonly<Record<Standing, string>> = {
   replaced: 'A newer one is being made',
 }
 const KEPT = 'Kept in Knowledge'
-export function shortOf({ standing, step, kept }: Pick<Making, 'standing' | 'step' | 'kept'>): string {
-  if (standing === 'ready' && kept !== null) return KEPT
-  return standing === 'making' && step === 'check' ? 'Being checked' : SAYS[standing]
+export function shortOf(m: Pick<Making, 'kind' | 'standing' | 'step' | 'kept' | 'leaves'>): string {
+  if (m.standing === 'ready' && m.kept !== null) return KEPT
+  return m.standing === 'making' ? atWhat(m) : SAYS[m.standing]
 }
 
 export const lineOf = (m: Making): Known => ({
@@ -46,6 +45,13 @@ export const lineOf = (m: Making): Known => ({
  * the project has it elsewhere, and it takes nobody's. */
 export function withMade(shown: readonly Known[], all: readonly Known[]): readonly Known[] {
   const lives = (k: Known) => madeOf(k.key) !== null && k.says !== KEPT
-  const one = shown.some(lives) || shown.length < 2 ? undefined : all.find(lives)
-  return one ? [...shown.slice(0, -1), one] : shown
+  const [has, more] = [shown.some(lives), all.filter(lives)]
+  const [first] = more
+  const some = has || !first || shown.length < 2 ? shown : [...shown.slice(0, -1), first]
+  // From the last of them that is there one goes to the rest.
+  const left = more.length - some.filter(lives).length
+  const last = some.findLastIndex(lives)
+  return left === 0 || last < 0
+    ? some
+    : some.map((k, i) => (i === last ? { ...k, says: `${k.says}, and ${String(left)} more` } : k))
 }

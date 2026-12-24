@@ -3,6 +3,7 @@ import { mergeConfig, type Plugin } from 'vite'
 import app from './vite.app.config.ts'
 import { studioPageAs } from './vite.fixtures.config.ts'
 import { isMask, pageHtml as madeHtml } from './fixtures/next-make-data.ts'
+import { screenHtml } from './fixtures/next-make-flow.ts'
 import { isPageKey, PAGE_POLICY, pageHtml } from './fixtures/next-studio-data.ts'
 import { wayInPage } from './way-in-page.ts'
 
@@ -38,12 +39,12 @@ const previews: Plugin = {
   configureServer: (server) => {
     server.middlewares.use((req, res, next) => {
       const key = PREVIEW.exec(new URL(req.url ?? '/', 'http://fixture').pathname)?.[1] ?? ''
-      const made = key.startsWith('make') && isMask(key.slice(4)) ? key.slice(4) : null
+      const made = key.startsWith('make') && isMask(key.slice(4)) ? madeHtml(key.slice(4)) : screenHtml(key)
       if (req.method !== 'GET' || (made === null && !isPageKey(key))) return next()
       res.setHeader('content-type', 'text/html; charset=utf-8')
       res.setHeader('content-security-policy', PAGE_POLICY)
       res.setHeader('cache-control', 'no-store')
-      res.end(made === null ? pageHtml(isPageKey(key) ? key : 'b1', studioOrigin) : madeHtml(made))
+      res.end(made ?? pageHtml(isPageKey(key) ? key : 'b1', studioOrigin))
     })
   },
 }

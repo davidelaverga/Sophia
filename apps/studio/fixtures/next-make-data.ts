@@ -2,6 +2,8 @@
 // served on the content origin (vite.next.config.ts), its picture and its parts, so each is where the others say. Every part has a
 // second way of being, which is what the fixture answers when a change is asked of it; it doesn't read what was asked. No DOM here.
 
+import type { Mask } from './next-make-thing.ts'
+
 export const PAGE = { width: 1280, height: 800 } as const
 
 export interface Part {
@@ -25,14 +27,8 @@ export const LINES = [
   { id: 'send', text: 'One clear way to send it' },
 ] as const
 
-/** Which of its parts were changed, one digit each, in the order above. */
-export type Mask = string
-export const NONE: Mask = '00000'
+/** Which of its parts were changed, one digit each, in the order above (next-make-thing.ts). */
 export const isMask = (mask: string): boolean => /^[01]{5}$/u.test(mask)
-export const changed = (mask: Mask, id: string): Mask => {
-  const at = PARTS.findIndex((p) => p.id === id)
-  return `${mask.slice(0, at)}1${mask.slice(at + 1)}`
-}
 const isOther = (mask: Mask, id: string) => mask[PARTS.findIndex((p) => p.id === id)] === '1'
 
 export const wordsOf = (mask: Mask) => ({

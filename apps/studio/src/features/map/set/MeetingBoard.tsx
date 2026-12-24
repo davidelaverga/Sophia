@@ -25,7 +25,6 @@ import { offer, type Pressable } from './pressing.ts'
 import { useBoardSize, useInk, type Stage } from './use-ink.ts'
 import { roomNow } from '../world/world.ts'
 import { madeOf, withMade } from '../make/lines.ts'
-import { acrossSheet } from '../make/make-ink.ts'
 import { OfMade } from '../make/OfMade.tsx'
 import { UnderHere } from '../make/Under.tsx'
 import { useMade, type Made } from '../make/use-made.ts'
@@ -355,7 +354,7 @@ function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
     made: made.page,
   }
   const { page, size } = useInk(stage, written, { on, talks, tells: made.tells })
-  const onAt = ({ x }: { x: number }) => made.wipe(acrossSheet(x, size))
+  const onAt = ({ x }: { x: number }) => made.wipe(x)
   useOffered(page && { rows: page.rows, size, onPress, onOver, onAt })
   const kept = useKept(flights, page, lines.asked, asking !== null, land)
   return (

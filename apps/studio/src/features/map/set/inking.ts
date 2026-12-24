@@ -1,6 +1,7 @@
 // Draws a page of the board (ink.ts) as a picture, so many times as fine as the page: its words, the marks beside them, and
 // what of it is pressed.
-import type { Box, Ink, Mark, Measure, Page, Picture, Row, Size, Word } from './ink.ts'
+import { drawFold } from './folding.ts'
+import type { Box, Ink, Mark, Measure, Page, Picture, Row, Size, Stroke, Word } from './ink.ts'
 
 export interface Inks extends Record<Ink, string> {
   /** Sophia's, and what is under way. */
@@ -177,19 +178,44 @@ function drawPicture(on: CanvasRenderingContext2D, { of, x, y, w, h, r, there = 
   on.restore()
 }
 
+/** From one side to the other, evenly out of the one and into the other; and at its end where it goes. */
+function drawStroke(on: CanvasRenderingContext2D, { from, to, far = 1, there = 1 }: Stroke, { mark }: Inks) {
+  if (far <= 0) return
+  const [bend, long] = [(to.x - from.x) * 0.55, Math.hypot(to.x - from.x, to.y - from.y) * 1.25]
+  on.save()
+  on.globalAlpha = there
+  Object.assign(on, { strokeStyle: mark, lineWidth: 1.7, lineCap: 'round', lineJoin: 'round' })
+  if (far < 1) on.setLineDash([long * far, long * 2])
+  on.beginPath()
+  on.moveTo(from.x, from.y)
+  on.bezierCurveTo(from.x + bend, from.y, to.x - bend, to.y, to.x, to.y)
+  on.stroke()
+  if (far > 0.94) {
+    on.setLineDash([])
+    on.beginPath()
+    on.moveTo(to.x - 4.5, to.y - 4)
+    on.lineTo(to.x, to.y)
+    on.lineTo(to.x - 4.5, to.y + 4)
+    on.stroke()
+  }
+  on.restore()
+}
+
 const ALIGNS = { middle: 'center', end: 'right' } as const
 const NO_LOOKS: Looks = new Map()
 
 /** What stands on the board, one over the other: what is pressed, shapes, what things look like, and what is pointed at. */
 function drawShapes(
   on: CanvasRenderingContext2D,
-  { rows, boxes = [], pictures = [], over = [] }: Page,
+  { rows, boxes = [], pictures = [], strokes = [], over = [], fold }: Page,
   inks: Inks,
   looks: Looks,
 ) {
   for (const row of rows) drawRow(on, row, inks)
   for (const box of boxes) drawBox(on, box, inks)
   for (const picture of pictures) drawPicture(on, picture, looks)
+  if (fold) drawFold(on, fold, looks)
+  for (const stroke of strokes) drawStroke(on, stroke, inks)
   for (const box of over) drawBox(on, box, inks)
 }
 
