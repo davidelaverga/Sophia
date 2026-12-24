@@ -139,6 +139,14 @@ const pressing =
     </button>
   )
 
+/** What it is; on a phone, what there is to pick, while one does; and used, an invented one is called that there too. */
+const Title = ({ made, doing }: { made: Making; doing: Doing }) => (
+  <h2>
+    {doing.is === 'picks' && made.standing === 'ready' ? 'Which part should change?' : made.title}
+    {doing.is === 'uses' && made.simulated && <small> Simulated</small>}
+  </h2>
+)
+
 export function OnPage({ made, doing, now, others, onPress, onOver }: Props) {
   const says = toldOf(made, doing, now)
   const press = pressing(onPress, onOver)
@@ -156,7 +164,7 @@ export function OnPage({ made, doing, now, others, onPress, onOver }: Props) {
         {press(LIST, 'Back')}
         {made.simulated && <small>Simulated</small>}
       </div>
-      <h2>{parts.length > 0 ? 'Which part should change?' : made.title}</h2>
+      <Title {...{ made, doing }} />
       <p role="status" data-tone={says.tone}>
         {says.is}
       </p>

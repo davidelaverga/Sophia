@@ -51,11 +51,11 @@ const offers = (m: Making) => pressesOf(m).some(({ act }) => act === 'keep')
 describe('what is said of something she makes', () => {
   it('says whether the project keeps it, and offers that only while it doesn’t', () => {
     const [ready, kept] = [made({ standing: 'ready', version: 2 }), made({ standing: 'ready', version: 2, kept: 'r' })]
-    assert.equal(saysOf(ready, 0).more, 'Version 2 stays here. Keep it to find it in Knowledge')
+    assert.equal(saysOf(ready, 0).more, 'Version 2 is only on this board. Keep it to find it in Knowledge')
     assert.equal(saysOf(kept, 0).more, 'Version 2 is kept in Knowledge')
     assert.equal(
       saysOf(made({ standing: 'ready', version: 1 }), 0).more,
-      'It stays here. Keep it to find it in Knowledge',
+      'It is only on this board. Keep it to find it in Knowledge',
     )
     assert.deepEqual([offers(ready), offers(kept), offers(made())], [true, false, false])
   })

@@ -69,6 +69,32 @@ export function asked(on: Sheet): Word[] {
   })
 }
 
+/** What nobody asked for is on it too: until there is a picture of that it says what it is. */
+export function named(on: Sheet): Word[] {
+  const { m, s, laid } = on
+  if (!inParts(m) || isSeen(m)) return []
+  const size = SMALL[m.kind] * s
+  const places = m.places ?? []
+  const own = places.flatMap((p) => {
+    const at = p.line === null ? placed(on, p) : null
+    return at ? [{ id: p.id, text: p.label, at }] : []
+  })
+  const rest = laid.flatMap(({ leaf, at }) =>
+    places.some((p) => p.leaf === leaf.id) ? [] : [{ id: leaf.id, text: leaf.label, at }],
+  )
+  return [...own, ...rest].flatMap(({ id, text, at }) => {
+    const is = {
+      x: at.x + 7 * s,
+      y: at.y + 5 * s,
+      w: at.w - 11 * s,
+      size,
+      ink: 'soft' as const,
+      most: at.h > 34 * s ? 3 : 1,
+    }
+    return column(`named ${id}`, text, is, on).words
+  })
+}
+
 const ROUND: Readonly<Record<Kind, number>> = { page: 9, report: 3, prototype: 12 }
 /** The page has one leaf, and it is there from the first. */
 const paperId = ({ kind }: Making, id: string) => (kind === 'page' ? 'sheet' : `leaf ${id}`)

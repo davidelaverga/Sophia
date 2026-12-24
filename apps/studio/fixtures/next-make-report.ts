@@ -47,7 +47,7 @@ const PAGES: Record<string, Says> = {
     `<h2>Where they stop</h2>${bar('Opened the invite', 48, 48)}${bar('Added their team', 41, 48)}${bar('Connected a calendar', 22, 48, true)}${bar('Got a first request', 19, 48)}<p style="margin-top:28px">Of the 41 who add their team, 19 never connect a calendar.${cite(1, 3)}</p>${
       other
         ? '<p class="k">They try for 6 minutes before they leave.</p>'
-        : '<p class="s">Those who do have their first request the same day.</p>'
+        : '<p class="s">19 of the other 22 get a first request the same day.</p>'
     }`,
   p3: (other) =>
     `<h2>What they ask us</h2><p>63 messages in four weeks.${cite(2, 4)}</p>${bar('Who approves a request?', 27, 63, true)}${bar('Can I import my team?', 18, 63)}${bar('Which calendar is it?', 11, 63)}${bar('Something else', 7, 63)}<p style="margin-top:24px">${

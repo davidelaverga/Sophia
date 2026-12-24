@@ -186,7 +186,7 @@ function underWay(m: Making, now: number): Says {
   const took = since(began, now)
   const is = step === 'check' ? 'Being checked before you see it' : atWhat(m)
   const before = version === null ? 'The last one' : 'The last version'
-  const lasted = last === null ? 'You can leave: it goes on without you' : `${before} took ${lasting(last)}`
+  const lasted = last === null ? 'You can go elsewhere: it goes on without you' : `${before} took ${lasting(last)}`
   const more = [readSoFar(m), lasted].filter((one) => one !== null).join('. ')
   return { is: took ? `${is}, ${took}` : is, more: quietSince(heard, now) ?? more, tone: 'hers' }
 }
@@ -222,7 +222,7 @@ const ended = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.
 /** Which one it is from the second on, and whether the project keeps it. */
 function whereOf({ version, kept }: Making): string {
   const it = version !== null && version > 1 ? `Version ${String(version)}` : 'It'
-  return kept === null ? `${it} stays here. Keep it to find it in Knowledge` : `${it} is kept in Knowledge`
+  return kept === null ? `${it} is only on this board. Keep it to find it in Knowledge` : `${it} is kept in Knowledge`
 }
 
 /** How each step stands: behind it, where it is, still to come, or where it stopped. */

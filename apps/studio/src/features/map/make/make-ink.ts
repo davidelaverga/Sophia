@@ -18,7 +18,7 @@ import {
   type StepIs,
   type Tone,
 } from './making.ts'
-import { asked, flow, papers, pictures, placed, readings, wipes, type Sheet } from './on-sheet.ts'
+import { asked, flow, named, papers, pictures, placed, readings, wipes, type Sheet } from './on-sheet.ts'
 import { hands, layers, NOTHING, notes, others, picks, turning, versions, wiped, type Layer } from './over-sheet.ts'
 
 const AT = { title: 52, track: 170, presses: 202 }
@@ -76,13 +76,12 @@ const lookFor = (key: string, over: string | null): Row['look'] => (key === over
 /** What there is to press for what is done with it now. */
 export function choices(m: Making, { is }: Doing): readonly { act: string; label: string; first: boolean }[] {
   if (is === 'rests' || is === 'writes') return pressesOf(m)
-  const done = { act: 'rest', label: 'Done', first: true }
-  return is === 'past'
-    ? [
-        { act: 'against', label: 'Compare with now', first: true },
-        { ...done, first: false },
-      ]
-    : [done]
+  const [done, now] = [{ act: 'rest', label: 'Done', first: true }, `version ${String(m.version ?? 1)}`]
+  if (is !== 'past') return [done]
+  return [
+    { act: 'against', label: `Compare with ${now}`, first: true },
+    { act: 'rest', label: `Back to ${now}`, first: false },
+  ]
 }
 /** From its left; what the line has no room for is under the rest. */
 function presses(m: Making, { doing, over }: Shown, { s, measure }: On): Layer {
@@ -203,9 +202,10 @@ export function madeOn(own: Making, shown: Shown, size: Size, measure: Measure):
   const lines = isSeen(m) && m.standing !== 'failed' ? [] : asked(on)
   // On a phone the line that is written is marked on the board: that is all there is to see beside the field.
   const { left, tops, waits } = isNarrow(size) ? { ...ALONE, left: written(on, lines) } : round(on, shown, lines)
+  const calls = { words: named(on) }
   const [ways, read, over] = [flow(on), readings(on), doing.is === 'uses' ? NOTHING : overIt(on, at)]
   return {
-    words: [left, { words: lines }, tops, ways, read, over, waits].flatMap((l) => l.words),
+    words: [left, { words: lines }, calls, tops, ways, read, over, waits].flatMap((l) => l.words),
     marks: waits.marks,
     // Who is on another page is pressed before the edge that turns it, and that before what is on the page.
     rows: [...left.rows, ...over.rows.filter(isTag), ...tops.rows, ...over.rows, ...waits.rows],

@@ -53,5 +53,5 @@ export function withMade(shown: readonly Known[], all: readonly Known[]): readon
   const last = some.findLastIndex(lives)
   return left === 0 || last < 0
     ? some
-    : some.map((k, i) => (i === last ? { ...k, says: `${k.says}, and ${String(left)} more` } : k))
+    : some.map((k, i) => (i === last ? { ...k, text: `${k.text}, and ${String(left)} more` } : k))
 }

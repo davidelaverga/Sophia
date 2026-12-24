@@ -18,7 +18,9 @@ interface At {
 /** Some lines of the same size, from a corner down; and where they end. */
 export function column(id: string, text: string, at: At, { measure }: On): { words: Word[]; to: number } {
   const { x, y, w, size, weight = 500, ink, most } = at
-  const lines = lined(text, w, most, (t) => measure(t, size, weight))
+  // How long something takes is one word: its number and what that is of aren't on two lines.
+  const whole = text.replaceAll(/(\d) (s|min|h)\b/gu, '$1\u00a0$2')
+  const lines = lined(whole, w, most, (t) => measure(t, size, weight))
   const words = lines.map((line, i): Word => ({
     id: `${id} ${String(i)}`,
     text: line,

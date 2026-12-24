@@ -6,7 +6,7 @@ import { between, type Measure, type Page, type Word } from '../set/ink.ts'
 import { stripsAt } from '../set/folding.ts'
 import { changedLeaf, leafKey, RESTS, turnsTo, type Doing } from './doing.ts'
 import { laidOn, sheetOn, type Rect } from './laid.ts'
-import { madeOn } from './make-ink.ts'
+import { choices, madeOn } from './make-ink.ts'
 import type { Kind, Leaf, Making, Place } from './making.ts'
 
 /** As if every letter were as wide as half its height. */
@@ -166,11 +166,11 @@ describe('a line on its way', () => {
       const m = made(kind)
       const was = madeOn({ ...m, leaves: null, places: null }, on(), DESK, measure)
       const is = madeOn(m, on(), DESK, measure)
-      for (const { id } of m.lines)
-        for (const t of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
-          const read = readOf(between(was, is, t), id)
-          for (const word of readOf(is, id)) assert.ok(read.includes(word), `${kind}: «${word}» at ${String(t)}`)
-        }
+      const at = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => between(was, is, t))
+      const lost = m.lines.flatMap(({ id }) =>
+        at.flatMap((page) => readOf(is, id).filter((word) => !readOf(page, id).includes(word))),
+      )
+      assert.deepEqual(lost, [], kind)
     }
   })
 })
@@ -221,6 +221,37 @@ describe('a leaf of paper on its way over', () => {
   it('shows what was read first and what is behind it last', () => {
     assert.ok(stripsAt(0.05).every((s) => s.front))
     assert.ok(stripsAt(0.95).every((s) => !s.front))
+  })
+})
+
+describe('what is pressed at its left', () => {
+  it('is on the board, whatever there is to press', () => {
+    const past = [{ version: 1, leaves: [] }]
+    for (const kind of KINDS)
+      for (const doing of [RESTS, { ...RESTS, is: 'past' as const, version: 1 }]) {
+        const m = { ...seen(made(kind)), version: 2, past }
+        const acts = choices(m, doing).map((c) => c.act)
+        const rows = madeOn(m, { ...on(), doing }, DESK, measure).rows.filter((r) => acts.includes(r.key))
+        assert.equal(rows.length, acts.length)
+        for (const row of rows) assert.ok(isIn(row, { x: 0, y: 0, ...DESK }), `${kind}: ${row.key}`)
+      }
+  })
+})
+
+describe('who is on another page', () => {
+  it('is said beside the arrows that turn it, and never on them', () => {
+    const hands = ['one', 'two'].map((actor) => ({ actor, name: 'Alexandra', place: 'c' }))
+    for (const at of [0, 4]) {
+      const { rows, over = [] } = madeOn({ ...seen(made('report')), hands }, on({ leaf: at }), DESK, measure)
+      const tags = over.filter((b) => /^hand \w+$/u.test(b.id))
+      const arrows = rows.filter((r) => r.kind === 'line' && r.key.startsWith('leaf:'))
+      assert.equal(tags.length, 2)
+      assert.ok(arrows.length > 0)
+      for (const tag of tags) {
+        assert.ok(isIn(tag, { x: 0, y: 0, ...DESK }))
+        for (const arrow of arrows) assert.ok(!touch(tag, arrow))
+      }
+    }
   })
 })
 

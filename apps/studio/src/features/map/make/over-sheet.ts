@@ -54,37 +54,36 @@ export function picks(on: Sheet): Layer {
   }
 }
 
-/** What was asked of a part stays pinned to it, in its own words, until a version has it; of one before, what was asked of that. */
+/** What was asked of a part stays pinned to it, in its own words, until a version has it. Of one before, where that was asked: what it was is
+ * said at the left, whole. */
 export function notes(on: Sheet): Layer {
-  const { m, doing, s, measure } = on
+  const { m, doing, s, sheet, measure } = on
   const size = 11 * s
-  const all = m.notes.filter((n) => (doing.is === 'past' ? n.on === doing.version : n.done === null))
+  const past = doing.is === 'past'
   return layers(
-    all.map((note): Layer => {
-      const place = m.places?.find((p) => p.id === note.place)
-      const at = place && placed(on, place)
-      if (!at) return NOTHING
-      const room = Math.max(at.w, 176 * s) - 14 * s
-      const said = { x: 0, y: 0, w: room, size, weight: 600, ink: 'on', most: 1 } as const
-      const [line = ''] = column('', `“${note.text}”`, said, on).words.map((w) => w.text)
-      const wide = measure(line, size, 600) + 14 * s
-      const id = `note ${note.id}`
-      const box: Box = {
-        id,
-        x: Math.max(at.x - 3 * s, at.x + at.w - wide + 5 * s),
-        y: at.y - 10 * s,
-        w: wide,
-        h: 18 * s,
-        r: 9 * s,
-        fill: 'you',
-      }
-      return { boxes: [box], words: [tagWord(id, line, box, size)], rows: [] }
-    }),
+    m.notes
+      .filter((n) => (past ? n.on === doing.version : n.done === null))
+      .map((note): Layer => {
+        const place = m.places?.find((p) => p.id === note.place)
+        const at = place && placed(on, place)
+        if (!at) return NOTHING
+        const text = past ? `${note.who} asked here` : `${note.who}: “${note.text}”`
+        const said = { x: 0, y: 0, w: sheet.w * 0.72, size, weight: 600, ink: 'on', most: 1 } as const
+        const [line = ''] = column('', text, said, on).words.map((w) => w.text)
+        const w = measure(line, size, 600) + 14 * s
+        const x = Math.min(Math.max(at.x - 3 * s, at.x + at.w - w + 5 * s), sheet.x + sheet.w + 6 * s - w)
+        const y = past ? at.y + at.h - 6 * s : at.y - 10 * s
+        const id = `note ${note.id}`
+        const box: Box = { id, x, y, w, h: 18 * s, r: 9 * s, fill: 'you' }
+        return { boxes: [box], words: [tagWord(id, line, box, size)], rows: [] }
+      }),
   )
 }
 
-/** Under the book, at the one side of what is said there and then at the other. */
-const elsewhereAt = (open: Rect, wide: number, nth: number) => (nth % 2 === 0 ? open.x + open.w - wide : open.x)
+/** Under the book, at the one side of what is said there and then at the other: past the arrow that turns it. */
+const PAST = 54
+const elsewhereAt = ({ x, w }: Rect, wide: number, nth: number, s: number) =>
+  nth % 2 === 0 ? x + w / 2 + PAST * s : x + w / 2 - PAST * s - wide
 /** Whoever is at it has their name at what they point at; at another page, under the book, and a press goes there. */
 export function hands(on: Sheet): Layer {
   const { m, s, measure, laid } = on
@@ -97,11 +96,11 @@ export function hands(on: Sheet): Layer {
       if (!place || !open) return NOTHING
       const at = placed(on, place)
       const leaf = m.leaves?.findIndex((l) => l.id === place.leaf) ?? -1
-      const says = at ? `${name} points here` : `${name} is on page ${String(leaf + 1)}`
+      const says = at ? `${name} points here` : `${name} is on page ${String(leaf + 1)} ›`
       const wide = measure(says, size, 600) + 14 * s
       const tag = at
         ? { x: at.x + at.w - wide + 5 * s, y: at.y + at.h - 6 * s, w: wide, h: 18 * s }
-        : { x: elsewhereAt(open, wide, nth++), y: open.y + open.h + 1.5 * s, w: wide, h: 18 * s }
+        : { x: elsewhereAt(open, wide, nth++, s), y: open.y + open.h + 1.5 * s, w: wide, h: 18 * s }
       const box: Box = { id: `hand ${actor}`, ...tag, r: 9 * s, fill: 'you' }
       const word = tagWord(`hand ${actor}`, says, tag, size)
       if (!at)
@@ -134,6 +133,8 @@ export function wiped(on: Sheet, at: Rect, version: number): Layer {
     tag('was', at.w < 200 * s ? 'Before' : `Version ${String(version)}`, false),
     tag('is', 'Now', true),
   ]
+  // It is taken by the hand from side to side: that is what is on it.
+  const held = { x: x - 13 * s, y: at.y + at.h / 2 - 9 * s, w: 26 * s, h: 18 * s }
   const other = (m.places ?? []).filter((p) =>
     m.notes.some((n) => n.place === p.id && n.done !== null && n.on >= version),
   )
@@ -142,8 +143,14 @@ export function wiped(on: Sheet, at: Rect, version: number): Layer {
     return part ? [{ id: `other ${p.id}`, ...about(part, 3 * s), r: 8 * s, line: 'dash' }] : []
   })
   return {
-    boxes: [...parts, { id: 'edge', x: x - s, y: at.y, w: 2 * s, h: at.h, r: s, fill: 'hers' }, was.box, is.box],
-    words: [was.word, is.word],
+    boxes: [
+      ...parts,
+      { id: 'edge', x: x - s, y: at.y, w: 2 * s, h: at.h, r: s, fill: 'hers' },
+      { id: 'edge held', ...held, r: held.h / 2, fill: 'hers' },
+      was.box,
+      is.box,
+    ],
+    words: [was.word, is.word, { ...tagWord('is held', '‹ ›', held, 12 * s), y: held.y + held.h / 2 + 3.6 * s }],
     rows: [{ key: SHEET_KEY, ...at, kind: 'part', look: 'rests' }],
   }
 }
@@ -183,6 +190,13 @@ export function turning(on: Sheet): Layer {
 }
 
 /** One thing at a time has the board: what else she makes waits under it, with how each stands, and a press has that there instead. */
+/** The same as its mark says, in a word or two. */
+const STANDS: Partial<Record<Known['why'], string>> = {
+  new: 'to be made',
+  moving: 'under way',
+  done: 'ready',
+  held: 'stopped',
+}
 const OTHERS = { y: 251, h: 23, most: 3, gap: 6, size: 11.5 }
 export function others(all: readonly Known[], on: Sheet): Pick<Page, 'words' | 'rows' | 'marks'> {
   const { sheet, s, over } = on
@@ -193,9 +207,15 @@ export function others(all: readonly Known[], on: Sheet): Pick<Page, 'words' | '
   return {
     rows: at.map(({ one: { key }, x }) => ({ key, x, y, w, h, kind: 'line', look: lookFor(key, over) })),
     marks: at.map(({ one: { key, why }, x }) => ({ id: `${key} beside ${why}`, x: x + 12 * s, y: y + h / 2, why })),
-    words: at.flatMap(({ one: { key, text }, x }): Word[] => {
-      const is = { x: x + 24 * s, y: y + 3.4 * s, w: w - 30 * s, size: OTHERS.size * s, ink: 'ink', most: 1 } as const
-      return column(`${key} beside`, text, is, on).words
+    words: at.flatMap(({ one: { key, text, why }, x }): Word[] => {
+      const size = OTHERS.size * s
+      const room = w - 30 * s
+      const is = { x: x + 24 * s, y: y + 3.4 * s, w: room, size, ink: 'ink', most: 1 } as const
+      const { words } = column(`${key} beside`, text, is, on)
+      const [says, from] = [STANDS[why], on.measure(text, size, 500) + 7 * s]
+      // Its name comes first: how it stands is said after that where there is room for all of it.
+      if (!says || from + on.measure(says, size, 500) > room) return words
+      return [...words, ...column(`${key} beside says`, says, { ...is, x: is.x + from, ink: 'soft' }, on).words]
     }),
   }
 }
