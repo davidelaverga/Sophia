@@ -567,6 +567,9 @@ export type SourcedExploreEligibility = { "eligible": boolean; };
 export type ManagedExploreFixedPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "capability": string; };
 export type ManagedExploreFixedFeedbackPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "viewId": string; "capability": string; };
 export type CreativeFlowPilotScope = { "actorId": string; "projectId": string; "conversationId": string; };
+export type QualifiedWorkResearchReceiptRead = { "attemptId": string; "taskId": string; };
+export type RuntimeWorkResearchDeliveryRequest = { "action": "status" | "claim" | "ack"; "projectId": string; "ownerId": string; "conversationId": string; "briefDecisionId": string; "executorId": string; "leaseId": string; "executorDigest": string; "leaseEpoch": number; "receiptSha256"?: string; };
+export type RuntimeWorkResearchDeliveryReply = { "state": "empty"; } | { "state": "preparing" | "staged" | "claimed" | "bound" | "expired" | "held"; "attemptId": string; "taskId": string; "receiptSha256": string | null; "expiresAt"?: string; "body"?: string; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -877,4 +880,6 @@ export interface Operations {
   "readSourcedExploreEligibility": { method: "POST"; path: "/api/v1/projects/{projectId}/native-interactive-runs/sourced-eligibility"; request: SourcedExploreEligibilityRequest; response: SourcedExploreEligibility; };
   "readCreativeFlowPilot": { method: "GET"; path: "/api/v1/projects/{projectId}/creative-flow-pilot"; request: undefined; response: CreativeFlowPilotScope; };
   "recoverFinchConversationMessage": { method: "POST"; path: "/api/v1/conversations/{conversationId}/messages/receipt"; request: ConversationSend; response: ConversationMessageSent; };
+  "readQualifiedWorkResearchReceipt": { method: "GET"; path: "/api/v1/conversations/{conversationId}/research/qualified/receipt"; request: undefined; response: QualifiedWorkResearchReceiptRead; };
+  "runtimeWorkResearchDelivery": { method: "POST"; path: "/v1/runtime/research/delivery"; request: RuntimeWorkResearchDeliveryRequest; response: RuntimeWorkResearchDeliveryReply; };
 }

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { LocalWorkResearchReceipt, SourcedExploreDirection, SourcedExplorePair } from '@sophia/contracts'
-import { researchExploreEnabled } from '../app/native-resources.ts'
+import { oneUseResearchEnabled, researchExploreEnabled } from '../app/native-resources.ts'
 import { matchesSourcedSession, sourcedSelection, sourcedVersions } from '../features/explore/sourced-selection.ts'
 import type { ExploreVersion } from './managed-explore.ts'
+import { renewTokensWith } from './renew.ts'
 import { readSourcedPair } from './sourced-explore.ts'
-import { startWorkResearch } from './work-research.ts'
+import { readWorkResearchReceipt, startWorkResearch } from './work-research.ts'
 
 const id = (n: number) => `f1f10000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const scope = { projectId: id(1), conversationId: id(2), me: id(3), token: 'fictional', funded: true }
@@ -54,6 +55,66 @@ test('the signed Research and Explore build switch defaults off and excludes sim
     assert.equal(researchExploreEnabled({ ...on, ...conflict }), false)
 })
 
+test('one-use Research is off unless explicitly enabled in signed Research', () => {
+  const research = { VITE_SOPHIA_CREATIVE_FLOW_RESEARCH_EXPLORE: '1' }
+  const oneUse = { VITE_SOPHIA_CREATIVE_FLOW_RESEARCH_ONE_USE: '1' }
+  assert.equal(oneUseResearchEnabled(undefined), false)
+  assert.equal(oneUseResearchEnabled(research), false)
+  assert.equal(oneUseResearchEnabled(oneUse), false)
+  assert.equal(oneUseResearchEnabled({ ...research, ...oneUse }), true)
+  assert.equal(oneUseResearchEnabled({ ...research, ...oneUse, VITE_SOPHIA_LOCAL_CREATIVE_FLOW: 'finch-v1' }), false)
+})
+
+test('the original Research receipt uses one scoped GET and keeps the key out of the URL', async (t) => {
+  const saved = { attemptId: receipt.task.attemptId, taskId: receipt.task.taskId }
+  const fetcher = t.mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => {
+    assert.equal(
+      path,
+      `/api/v1/conversations/${scope.conversationId}/research/qualified/receipt?briefDecisionId=${request.briefDecisionId}`,
+    )
+    assert.equal(init?.method, 'GET')
+    assert.equal(init?.body, undefined)
+    assert.equal(init?.cache, 'no-store')
+    assert.equal(init?.redirect, 'error')
+    const headers = new Headers(init?.headers)
+    assert.equal(headers.get('authorization'), 'Bearer fictional')
+    assert.equal(headers.get('idempotency-key'), key)
+    return Promise.resolve(Response.json(saved, { headers: { 'cache-control': 'private, no-store' } }))
+  })
+  assert.deepEqual(
+    await readWorkResearchReceipt(scope.token, scope.conversationId, request.briefDecisionId, key),
+    saved,
+  )
+  assert.equal(fetcher.mock.callCount(), 1)
+  assert.equal(await readWorkResearchReceipt(scope.token, scope.conversationId, request.briefDecisionId, 'wrong'), null)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('denied, unqualified or malformed receipt reads never supply a task link or fall back to a writer', async (t) => {
+  const saved = { attemptId: receipt.task.attemptId, taskId: receipt.task.taskId }
+  const headers = { 'cache-control': 'private, no-store' }
+  const closed = [
+    new Response(null, { status: 401 }),
+    new Response(null, { status: 403 }),
+    new Response(null, { status: 404 }),
+    Response.json(saved, { status: 202, headers }),
+    Response.json(saved, { headers: { 'cache-control': 'no-store' } }),
+    Response.json({ ...saved, key }, { headers }),
+    Response.json({ ...saved, attemptId: 'wrong' }, { headers }),
+    Response.json({ taskId: saved.taskId }, { headers }),
+  ]
+  const fetcher = t.mock.method(globalThis, 'fetch', (_path: string, init?: RequestInit) => {
+    assert.equal(init?.method, 'GET')
+    const reply = closed.shift()
+    assert.ok(reply)
+    return Promise.resolve(reply)
+  })
+  const cases = closed.length
+  for (let n = 0; n < cases; n++)
+    assert.equal(await readWorkResearchReceipt(scope.token, scope.conversationId, request.briefDecisionId, key), null)
+  assert.equal(fetcher.mock.callCount(), cases)
+})
+
 test('funded Research sends the exact Brief and key, binds the receipt, and keeps denials on the same route', async (t) => {
   let answer = Response.json(receipt, { status: 202 })
   const fetcher = t.mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => {
@@ -77,6 +138,58 @@ test('funded Research sends the exact Brief and key, binds the receipt, and keep
   )
   await assert.rejects(startWorkResearch(scope, key, request), { code: 'forbidden', retry: 'never' })
   assert.equal(fetcher.mock.callCount(), 3)
+})
+
+test('a funded Research 401 never renews or resends, including during explicit recovery', async (t) => {
+  const renewal = t.mock.fn(() => Promise.resolve('renewed'))
+  renewTokensWith(renewal)
+  t.after(() => renewTokensWith(null))
+  const fetcher = t.mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => {
+    const headers = new Headers(init?.headers)
+    assert.equal(path, `/api/v1/conversations/${scope.conversationId}/research/qualified`)
+    assert.equal(init?.method, 'POST')
+    assert.equal(headers.get('idempotency-key'), key)
+    assert.equal(init?.body, JSON.stringify(request))
+    return Promise.resolve(
+      headers.get('authorization') === 'Bearer renewed'
+        ? Response.json(receipt, { status: 202 })
+        : Response.json(
+            { code: 'actor_context_required', message: 'Fixture refusal', requestId: id(25), retry: 'reauthorize' },
+            { status: 401 },
+          ),
+    )
+  })
+  await assert.rejects(startWorkResearch(scope, key, request), { status: 401, retry: 'reauthorize' })
+  assert.equal(fetcher.mock.callCount(), 1)
+  await assert.rejects(startWorkResearch(scope, key, request, { recovery: true }), {
+    status: 401,
+    retry: 'same_admission_key',
+  })
+  assert.equal(fetcher.mock.callCount(), 2)
+  assert.equal(renewal.mock.callCount(), 0)
+  assert.deepEqual(await startWorkResearch({ ...scope, token: 'renewed' }, key, request, { recovery: true }), receipt)
+  assert.equal(fetcher.mock.callCount(), 3)
+})
+
+test('ordinary Research still renews a refused bearer and reuses the original key', async (t) => {
+  const renewal = t.mock.fn(() => Promise.resolve('renewed'))
+  renewTokensWith(renewal)
+  t.after(() => renewTokensWith(null))
+  const sent: (string | null)[] = []
+  t.mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => {
+    const headers = new Headers(init?.headers)
+    assert.equal(path, `/api/v1/conversations/${scope.conversationId}/research`)
+    assert.equal(init?.method, 'POST')
+    assert.equal(headers.get('idempotency-key'), key)
+    assert.equal(init?.body, JSON.stringify(request))
+    sent.push(headers.get('authorization'))
+    return Promise.resolve(
+      sent.length === 1 ? new Response(null, { status: 401 }) : Response.json(receipt, { status: 202 }),
+    )
+  })
+  assert.deepEqual(await startWorkResearch({ ...scope, funded: false }, key, request), receipt)
+  assert.deepEqual(sent, ['Bearer fictional', 'Bearer renewed'])
+  assert.equal(renewal.mock.callCount(), 1)
 })
 
 test('only funded Research recovery retains the key when access or receipt lookup is unavailable', async (t) => {
