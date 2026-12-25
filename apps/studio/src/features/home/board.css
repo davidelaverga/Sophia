@@ -253,6 +253,12 @@ button.hb-piece:is(:hover, :focus-visible) {
   background: var(--hb-ink);
   color: var(--hb-on-ink);
 }
+/* A time that can't be pressed now steps back; the one that was pressed doesn't. */
+.hb-slots .hb-act.hb-act[aria-disabled='true']:not([data-primary]) {
+  background: none;
+  color: var(--hb-soft);
+  cursor: default;
+}
 .hb-field {
   display: block;
   box-sizing: border-box;

@@ -2,7 +2,8 @@
 // their sources of the project in next-map-data.ts, and a research task that begins when the map asks (proposed:
 // BACKEND_REQUESTS.md, request 13) and answers its steps by the clock (request 12). `map=refuse` refuses the first
 // question, `map=lost` loses the first answer after taking it, `map=empty` serves a project with nothing in it, `map=slow`
-// takes six seconds to bring the board, and `map=unread` refuses it. `map=away` is a person back after some days: the
+// takes six seconds to bring the board, and `map=unread` refuses it. `map=failed` is a project whose only work is a research
+// that failed; with `map=empty` its goal isn't listed, as the API's internal ones aren't. `map=away` is a person back after some days: the
 // device remembers the map as it stood on their last visit (map-changes.ts). `map=at-19` opens it at that hour of the day.
 // `map=many` gives the person three projects more (next-map-many.ts); with `map=inside` there are people in one of their
 // rooms, and with `map=twelve` there are eight more.
@@ -433,6 +434,30 @@ async function contentOf(sourceId: string, name: string, text: string) {
   }
 }
 
+/** The one research of a project that has nothing else, and the goal the API makes for it. */
+const FAILED: GoalMade = {
+  title: 'What other teams do in week three',
+  outcome: 'A report on it',
+  status: 'ready',
+  tasks: [],
+  reports: [],
+}
+const failedWork: NativeTask = {
+  id: id('f001'),
+  kind: 'research',
+  goalId: goalId(0),
+  attemptId: id('f002'),
+  commandId: id('f003'),
+  actorId: PERSON,
+  createdAt: '2026-12-20T09:00:00.000Z',
+  contextSourceId: id('f004'),
+  inputSourceIds: [],
+  reason: null,
+  state: 'failed',
+  phase: 'failed',
+  resultSourceId: null,
+}
+
 // ── What is asked from the map ──────────────────────────────────────────────────────────────────────────────────────
 
 const ASKED = { task: id('e001'), report: id('e002'), version: id('e003'), text: id('e004') }
@@ -629,13 +654,19 @@ const isAnswered = () => (sessionStorage.getItem('fixture.next.seen') ?? '').inc
 const atDoor = () => (isAnswered() ? [] : [waitingAtTheDoor])
 const namedIn = (body: object) => listIn(body, 'discussion').map((m) => ({ ...m, authorName: 'Marco Ruiz' }))
 
-async function snapshotNow(passOn: () => Promise<Response>, empty: boolean): Promise<Response> {
+/** The goals the page's project has. */
+const goalsNow = (fx: ReadonlySet<string>): readonly GoalMade[] =>
+  fx.has('map=empty') ? [] : fx.has('map=failed') ? [FAILED] : GOALS
+
+async function snapshotNow(passOn: () => Promise<Response>, fx: ReadonlySet<string>): Promise<Response> {
   const answer = await passOn()
   const body: unknown = answer.ok ? await answer.clone().json() : null
   if (typeof body !== 'object' || body === null) return answer
-  const goals = empty ? [] : GOALS.map((g, i) => ({ ...goalRecord(g, i), ...sentTo.get(i) }))
+  const failed = fx.has('map=failed')
+  const empty = failed || fx.has('map=empty')
+  const goals = goalsNow(fx).map((g, i) => ({ ...goalRecord(g, i), ...sentTo.get(i) }))
   const reports = empty ? [] : await Promise.all(ALL_REPORTS.map(versionOf))
-  const work = empty ? [] : ALL_REPORTS.filter((r) => ofGoal(r) >= 0).map(workOf)
+  const work = failed ? [failedWork] : empty ? [] : ALL_REPORTS.filter((r) => ofGoal(r) >= 0).map(workOf)
   const out = asked && isOut(asked) ? [await askedVersion(asked)] : []
   return json({
     ...body,
@@ -702,11 +733,11 @@ async function plans(fx: ReadonlySet<string>): Promise<Response> {
   if (fx.has('map=unread'))
     return json({ code: 'internal', message: 'The board could not be read', retry: 'never' }, 500)
   if (fx.has('map=slow')) await new Promise((resolve) => setTimeout(resolve, 6_000))
-  return board(fx.has('map=empty') ? [] : GOALS)
+  return board(goalsNow(fx))
 }
 
 async function read(pathname: string, passOn: () => Promise<Response>, fx: ReadonlySet<string>): Promise<Response> {
-  if (pathname === `${BASE}/snapshot`) return snapshotNow(passOn, fx.has('map=empty'))
+  if (pathname === `${BASE}/snapshot`) return snapshotNow(passOn, fx)
   if (pathname === `${BASE}/plans`) return plans(fx)
   if (pathname === `${BASE}/since` && fx.has('map=away')) return json(sinceNow())
   const [, artifact, sources] = REPORT_READ.exec(pathname) ?? []

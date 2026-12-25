@@ -1,6 +1,7 @@
 // Someone who has just come to Sophia, on the pilot's page (`fx=new`): nothing of theirs is there, and what they make on Home is
 // from then on: a project, who they ask to it, and when it meets. Nothing leaves the page and no email is sent. `new=unsent`: the
-// invitation is made and its email doesn't go out; `new=lost`: the first project's reply is lost, after it was made.
+// invitation is made and its email doesn't go out; `new=lost`: the first project's reply is lost, after it was made;
+// `new=unheard`: nobody hears of the first time that is asked for; `new=refused`: that one is refused.
 import { needsAnswer } from './fixture-api.ts'
 import type { Invitation, PersonalSpace, ProjectSummary, RoomSession } from '@sophia/contracts'
 
@@ -85,8 +86,26 @@ export async function emptySnapshot(read: (path: string) => Promise<Response>, p
   return json({ ...like, projectId, title, goals: [], work: [], artifacts: [], lobby: [], sessions: [] })
 }
 
+/** The first time that is asked for isn't called: nobody hears of it, or it is refused. Any other is; null says so. */
+function firstMeeting(fx: ReadonlySet<string>) {
+  let asks = 0
+  return (): Response | null => {
+    asks += 1
+    if (asks > 1) return null
+    if (fx.has('new=unheard')) throw new TypeError('Failed to fetch')
+    return fx.has('new=refused')
+      ? json({ code: 'conflict', message: 'That time is taken', requestId: uuid(), retry: 'never' }, 409)
+      : null
+  }
+}
+
 /** What is asked of one of them. */
-const answersOf = (made: Made, fx: ReadonlySet<string>, read: (path: string) => Promise<Response>): Answers => ({
+const answersOf = (
+  made: Made,
+  fx: ReadonlySet<string>,
+  read: (path: string) => Promise<Response>,
+  meets = firstMeeting(fx),
+): Answers => ({
   'GET snapshot': ({ projectId, title }) => emptySnapshot(read, projectId, title),
   'GET plans': ({ projectId }) => emptyBoard(projectId),
   'POST invitations': async (_, init) => {
@@ -95,6 +114,8 @@ const answersOf = (made: Made, fx: ReadonlySet<string>, read: (path: string) => 
   },
   'POST sessions': async ({ projectId }, init) => {
     await after(TAKES)
+    const refused = meets()
+    if (refused) return refused
     const session = sessionOf(init)
     made.keep(made.all().map((p) => (p.projectId === projectId ? { ...p, nextSession: session } : p)))
     return json(session)

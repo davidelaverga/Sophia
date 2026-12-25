@@ -852,38 +852,52 @@ function Lands({ on, acting }: { on: OnStage; acting: Acting }) {
 
 /** The foot of the section: how it looks, the room in the middle, and the field; one surface under all three. */
 function Foot({ on, order, onList, asking, onAsk }: Pick<StageProps, 'order' | 'onList'> & FieldProps) {
-  const { table, chart, islands, list } = on
+  const { table } = on
   const small = useMedia(SMALL)
   const inCall = table.seats.some((s) => s.voice !== null)
   return (
     <>
       <SectionLedge />
-      {(chart.lands.length > 0 || list || islands.length > 0) && <AsWhat {...{ on, order, onList }} />}
+      <AsWhat {...{ on, order, onList }} />
       <Here who={inCall || small ? null : table.who} />
       <Field {...{ on, asking, onAsk }} />
     </>
   )
 }
 
-/** The same pieces as a list or as they stand; and from a list, the section's own page, with all that can be done there. */
+/**
+ * The same pieces as a list or as they stand; and the section's own page, with all that can be done there: from a list, and from
+ * a canvas with nothing on it, since not all there is is drawn (a research that failed isn't).
+ */
 function AsWhat({ on, order, onList }: { on: OnStage } & Pick<StageProps, 'order' | 'onList'>) {
-  const { list, turn, islands } = on
-  const listed = list !== undefined
-  const world = useWorld()
-  // Only where there is a room here to open, or to be in again.
-  const room = hasRoom(order, islands.length) && world !== 'none'
+  const { chart, list, islands, tasks } = on
+  const bare = chart.lands.length === 0
+  const turns = !bare || list !== undefined || islands.length > 0
+  const page = list || (bare && tasks.state !== 'reading') ? onList : undefined
+  if (!turns && !page) return null
   return (
     <div className="map-as" data-own>
-      {room && <ModeSwitch />}
-      <button type="button" className="pill" onClick={turn}>
-        {listed ? 'As a map' : 'As a list'}
-      </button>
-      {listed && onList && (
-        <button type="button" className="map-as-all" onClick={onList}>
+      {turns && <Turns {...{ on, order }} />}
+      {page && (
+        <button type="button" className="map-as-all" onClick={page}>
           Full view
         </button>
       )}
     </div>
+  )
+}
+
+function Turns({ on: { list, turn, islands }, order }: { on: OnStage } & Pick<StageProps, 'order'>) {
+  const world = useWorld()
+  // Only where there is a room here to open, or to be in again.
+  const room = hasRoom(order, islands.length) && world !== 'none'
+  return (
+    <>
+      {room && <ModeSwitch />}
+      <button type="button" className="pill" onClick={turn}>
+        {list ? 'As a map' : 'As a list'}
+      </button>
+    </>
   )
 }
 

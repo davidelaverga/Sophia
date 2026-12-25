@@ -63,6 +63,8 @@ export interface Slot {
   session: SessionCreate
 }
 
+const labelOf = (from: Date, now: Date) => `${dayLabel(from, now.getTime())}, ${clock(from)}`
+
 /** The next times people usually meet at, on days they work: a press each. */
 export function slotsFrom(now: Date, timeZone: string, title: string, most = 3): readonly Slot[] {
   const slots: Slot[] = []
@@ -73,11 +75,17 @@ export function slotsFrom(now: Date, timeZone: string, title: string, most = 3):
       if (!works || from.getTime() < now.getTime() + AHEAD || slots.length === most) continue
       const endsAt = new Date(from.getTime() + LASTS).toISOString()
       slots.push({
-        label: `${dayLabel(from, now.getTime())}, ${clock(from)}`,
+        label: labelOf(from, now),
         session: { title, startsAt: from.toISOString(), endsAt, timeZone },
       })
     }
   return slots
+}
+
+/** Those, and the one that was asked for and nobody has heard of: it stays, first, also once it is too near to be offered. */
+export function slotsWith(slots: readonly Slot[], open: SessionCreate | null, now: Date): readonly Slot[] {
+  if (!open || slots.some(({ session }) => session.startsAt === open.startsAt)) return slots
+  return [{ label: labelOf(new Date(open.startsAt), now), session: open }, ...slots.slice(0, -1)]
 }
 
 /** New words, to be approved. */

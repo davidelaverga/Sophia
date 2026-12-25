@@ -8,7 +8,7 @@ import { createProject } from '../../api/client.ts'
 import { useAdmission, type AdmissionState } from '../../api/useAdmission.ts'
 import { addressProblem, plausibleEmail } from '../../app/mail-home.ts'
 import { useNow } from '../../app/use-now.ts'
-import { BEGIN, invited, isReady, slotsFrom, unsentTo, welcomes, type Begin, type Kept } from './begin.ts'
+import { BEGIN, invited, isReady, slotsFrom, slotsWith, unsentTo, welcomes, type Begin, type Kept } from './begin.ts'
 
 /** As long as a project's name can be (features/personal/name-limit.ts). */
 const MOST = 180
@@ -225,36 +225,41 @@ interface MeetsProps {
   /** What there is to read before that, and the press that opens it here. */
   read?: { words: string; is: ReactNode }
 }
-/** When they meet: three times people meet at, a press each; it is on everyone's day at once. */
+/**
+ * When they meet: three times people meet at, a press each; it is on everyone's day at once. One that was asked for and nobody has
+ * heard of is still open, and only that one can be pressed again: any other press would ask for it, and not for its own.
+ */
 export function Meets({ token, projectId, where, words, onMade, onLater, read }: MeetsProps) {
   const { state, send } = useAdmission<SessionCreate, RoomSession>((key, body) =>
     scheduleSession(token, projectId, key, body),
   )
-  const minute = useNow(60_000)
+  const now = new Date(useNow(60_000))
   const { title, more, session, later } = words
-  const slots = slotsFrom(new Date(minute), zone(), session)
-  const [chosen, setChosen] = useState<string | null>(null)
   const [reads, setReads] = useState(false)
   const out = state.status === 'sending'
+  const open = out || state.status === 'unknown' ? state.args : null
+  const slots = slotsWith(slotsFrom(now, zone(), session), open, now)
   return (
     <Asks {...{ where, title, more }} before={reads && read?.is}>
       <div className="hb-acts hb-slots" role="group" aria-label={title}>
-        {slots.map(({ label, session: at }) => (
-          <button
-            key={label}
-            type="button"
-            className="hb-act"
-            data-primary={(out && chosen === label) || undefined}
-            aria-disabled={out || undefined}
-            onClick={() => {
-              if (out) return
-              setChosen(label)
-              void send(at).then((made) => made && onMade(made))
-            }}
-          >
-            {out && chosen === label ? BEGIN.meets.going : label}
-          </button>
-        ))}
+        {slots.map(({ label, session: at }) => {
+          const asked = open?.startsAt === at.startsAt
+          const off = out || (open !== null && !asked)
+          return (
+            <button
+              key={at.startsAt}
+              type="button"
+              className="hb-act"
+              data-primary={asked || undefined}
+              aria-disabled={off || undefined}
+              onClick={() => {
+                if (!off) void send(at).then((made) => made && onMade(made))
+              }}
+            >
+              {out && asked ? BEGIN.meets.going : label}
+            </button>
+          )
+        })}
         <p className="hb-said-of" role="status">
           {saidOf(state, BEGIN.unsure.meets)}
         </p>

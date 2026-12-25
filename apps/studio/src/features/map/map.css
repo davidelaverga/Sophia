@@ -1143,6 +1143,10 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   font-size: 13px;
   cursor: pointer;
 }
+/* By itself it begins where the words of a pill would. */
+.map-as-all:only-child {
+  padding-inline: 12px;
+}
 .map-as-all:hover {
   text-decoration: underline;
   text-underline-offset: 3px;

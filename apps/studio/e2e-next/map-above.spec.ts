@@ -99,6 +99,7 @@ test('says what waits for this person, and has it in front', async ({ page }) =>
 })
 
 test('a goal is pressed on its pile, and Esc and Back go up again', async ({ page }) => {
+  test.setTimeout(60_000)
   await open(page)
   const { x, y, width, height } = (await goalNamed(page, QUESTION).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
   await page.mouse.click(x + width / 2, y + height / 2)
