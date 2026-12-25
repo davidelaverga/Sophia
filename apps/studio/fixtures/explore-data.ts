@@ -10,7 +10,7 @@ const candidates: Direction['candidates'] = [
     id: id(10),
     jobId: id(20),
     route: 'image-google',
-    model: 'gemini-3.1-flash-image',
+    model: 'gemini-nano-banana-3',
     state: 'ready',
     reason: null,
     asset: {

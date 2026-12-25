@@ -58,7 +58,7 @@
     {
       "id": "image-google",
       "provider": "google-gemini-api",
-      "model": "gemini-3.1-flash-image",
+      "model": "gemini-nano-banana-3",
       "role": "image_default",
       "endpoint_family": "interactions",
       "credential_ref": "GOOGLE_API_KEY",
