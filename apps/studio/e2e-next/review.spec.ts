@@ -136,7 +136,7 @@ test.describe('a live call (D)', () => {
   }) => {
     const page = await signedIn(context, ON)
     await page.goto(`${ON}/p/${PROJECT}/studio?work=lost&fx=`)
-    await page.getByRole('button', { name: 'Join the room' }).first().click()
+    await page.getByRole('button', { name: 'Join the call' }).first().click()
     await expect(page.getByRole('button', { name: 'Microphone' })).toBeVisible({ timeout: 10_000 })
     // Home, inside the app (a page load would end the call): the pilot's, with the call still going.
     await page.getByRole('button', { name: 'Home', exact: true }).click()

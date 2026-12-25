@@ -1,4 +1,4 @@
-// Office or Clear (docs/plans/one-place-two-ways.md): the same place with what furnishes it, or with only what one came for. In a
+// Office or Plain (docs/plans/one-place-two-ways.md): the same place with what furnishes it, or with only what one came for. In a
 // meeting it is an office and out of one it is clear, until the person says otherwise: what they say is kept on this device, for the
 // meeting and for the rest apart. Outside React.
 import { useSyncExternalStore } from 'react'

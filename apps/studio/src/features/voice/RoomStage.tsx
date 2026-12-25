@@ -217,7 +217,7 @@ function roomCommands(
   return [
     {
       id: 'join',
-      words: 'Join the room',
+      words: DOCK.join(null),
       group: 'room',
       also: ['call', 'meet'],
       key: ROOM_KEYS.join,

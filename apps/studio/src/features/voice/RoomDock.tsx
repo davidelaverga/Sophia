@@ -14,7 +14,8 @@ import { snapshotKey } from '../studio/useProjectFeed.ts'
 import type { DeviceKind } from './device-preference.ts'
 import { BeforeJoin } from './BeforeJoin.tsx'
 import { DeviceCheck } from './DeviceCheck.tsx'
-import { DOCK, joinsWhom, offersFloor } from './dock-words.ts'
+import { DOCK, offersFloor } from './dock-words.ts'
+import { JoinWords } from './JoinWords.tsx'
 import { DeviceMenu } from './DeviceMenu.tsx'
 import { micOnJoin, useMicOnJoin } from './mic-preference.ts'
 import { usePushToTalk } from './usePushToTalk.ts'
@@ -201,7 +202,7 @@ function RestControls({ room, presence, onJoin }: JoinProps) {
   const gone = partGone(room)
   return (
     <>
-      {DOCK.said && !room.textMode && !gone && <BeforeJoin />}
+      {DOCK.said && !room.textMode && !gone && <BeforeJoin empty={presence.known && presence.people.length === 0} />}
       {!gone && <JoinButton {...{ room, presence, onJoin }} />}
       <CheckOpener room={room} />
       <TextMode on={room.textMode} onVoice={() => void room.setTextMode(false)} />
@@ -353,10 +354,6 @@ function useWayBack({ back }: Props, note: string | null, live: boolean) {
   return { back, said: note ?? (offered ? RELOADED_IN_CALL : null) }
 }
 
-/** On the pilot Join says whom it joins: they are who will hear them. */
-const joinName = (presence: RoomPresence): string =>
-  joinsWhom(DOCK.said && presence.known ? presence.people.map((p) => p.name) : [])
-
 /** Join, with who is in; after a reload in the call, as the call was (`onJoin`, useReloadOffer). */
 function JoinButton({ room, presence, onJoin }: JoinProps) {
   // Its tip says the microphone's default (joinTip): drawn again as Settings changes it (Codex P2 on #398).
@@ -389,7 +386,14 @@ function JoinButton({ room, presence, onJoin }: JoinProps) {
         ) : (
           <span className="pill-dot" aria-hidden />
         )}
-        <SwapLabel value={label} labels={{ join: joinName(presence), joining: 'Joining…', retry: 'Try again' }} />
+        <SwapLabel
+          value={label}
+          labels={{
+            join: <JoinWords who={presence.known ? presence.people.map((p) => p.name) : null} />,
+            joining: 'Joining…',
+            retry: 'Try again',
+          }}
+        />
         <Tip label={joinTip(room.textMode)} keys={roomKey('join')} />
       </button>
       {/* Outside the button, so its name stays «Join the room», and hidden, so it is read once, as its description. */}

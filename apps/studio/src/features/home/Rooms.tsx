@@ -26,7 +26,7 @@ export function Live({ project, onEnter }: { project: ProjectSummary; onEnter: E
       <strong>{`${peopleWords(people)} ${people.length > 1 ? 'are' : 'is'} meeting`}</strong>
       <span>{title}</span>
       <span className="hb-go">
-        Join<span> the meeting</span>
+        Join<span> the call</span>
       </span>
     </button>
   )

@@ -49,3 +49,47 @@ for (const size of SIZES)
     await page.locator('.map-room .leave').click()
     await expect(page.locator('.now')).toHaveCount(0)
   })
+
+const HERE = 'map=here,'
+/** The room before one joins: `who` is what the server says of it. */
+const before = async (page: Page, width: number, who: string) => {
+  await page.setViewportSize({ width, height: 800 })
+  await page.goto(`${PROJECT}?${QUERY.replace(HERE, who)}`)
+  // The foot is fitted for good once the switch is on it, which comes with the room.
+  await page.locator('.ways').waitFor({ timeout: 20_000 })
+  return page.locator('.dock .pill.primary')
+}
+
+test('before one joins, the button says what one joins and with whom, and how one would go in is in words', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  for (const [width, says] of [
+    [1440, 'Join the call with Lucía and 2 more'],
+    // Their names give way before the words of the microphone do.
+    [1024, 'Join the call with 3 people'],
+    [390, 'Join the call with Lucía and 2 more'],
+  ] as const) {
+    const join = await before(page, width, HERE)
+    await expect(join).toHaveAccessibleName(says)
+    await expect(page.locator('.dock-before').getByText('Mic on')).toBeVisible()
+    await expect.poll(() => covered(page), { message: `at ${String(width)}` }).toEqual([])
+  }
+})
+
+test('with nobody in, that is said, and that nobody is told; and never when it isn’t known', async ({ page }) => {
+  test.setTimeout(90_000)
+  const nobody = page.locator('.dock-before').getByText('Nobody’s in yet.')
+  for (const width of [1440, 1024, 390]) {
+    await expect(await before(page, width, 'map=nobody,')).toHaveAccessibleName('Join the call')
+    await expect(nobody).toBeVisible()
+    await expect(page.getByText('Joining doesn’t notify anyone.')).toBeVisible({ visible: width !== 1024 })
+    await expect(page.locator('.dock-before').getByText('Mic on')).toBeVisible()
+    await expect.poll(() => covered(page), { message: `at ${String(width)}` }).toEqual([])
+  }
+  await expect(await before(page, 1440, '')).toHaveAccessibleName('Join the call')
+  await expect(nobody).toHaveCount(0)
+  // The same from another section, where the small dock has it.
+  await page.locator('.view-nav a[href*="/goals"]').click()
+  await expect(page.locator('.mini-dock [data-call-anchor]')).toContainText('Join the call')
+})

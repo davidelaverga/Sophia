@@ -473,11 +473,14 @@ async function namedAsTheCards(answer: Response): Promise<Response> {
   )
 }
 
-/** Who is in the page's own project now (`map=here`), or when it meets next: with `map=soon`, in eight minutes. */
+/** Who is in the page's own project now (`map=here`; with `map=nobody`, no one), or when it meets next: with `map=soon`, in eight minutes. */
 const ownRoom = () =>
   fx.has('map=here')
     ? { room: INSIDE, nextSession: sessionIn(fx.has('map=soon') ? 7 : 200, 'Rollout review') }
-    : { nextSession: sessionIn(25, 'Weekly sync') }
+    : {
+        ...(fx.has('map=nobody') && { room: { people: [], sophia: false } }),
+        nextSession: sessionIn(25, 'Weekly sync'),
+      }
 
 /** The research at work, then Approval and Build (it reads the query), then the Studio loop; null for anything else. */
 const servePilot = (

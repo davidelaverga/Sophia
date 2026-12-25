@@ -47,6 +47,12 @@ Two readers, models playing one, with four pictures: both named the two ways and
 where they are changed. Both would leave Clear on to work. What both stumbled on was put right after: the empty board and the names
 away from their people on a phone, the decision cut short, and «nothing around it», which wasn't true. That wasn't read again.
 
+## «Clear» is «Plain» (2026-12-25)
+
+Beside things one can erase, «Clear» was heard as erasing them. The switch says «Office» and «Plain», and the palette «Show the room plain»
+(«clear» finds it still). Three readers who were told nothing guessed that it changes how the room looks, and none feared it erases. In
+the code, and above, it keeps its first name. New copy, approved by Luis on 2026-12-25.
+
 ## Left
 
 - Before joining, the chairs are empty though Join says who is in there.

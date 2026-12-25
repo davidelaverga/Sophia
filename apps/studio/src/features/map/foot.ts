@@ -4,8 +4,8 @@ import { useSyncExternalStore } from 'react'
 
 export interface Foot {
   el: HTMLElement
-  /** Who is in the room, by name, before one joins them. */
-  who: readonly string[]
+  /** Who is in the call, by name, before one joins them; null where that isn’t known, or has no room to be said. */
+  who: readonly string[] | null
 }
 
 let foot: Foot | null = null

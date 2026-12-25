@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { DOCK, herState, joinsWhom, offersFloor, PILOT, TODAY } from './dock-words.ts'
+import { DOCK, herState, offersFloor, PILOT, TODAY } from './dock-words.ts'
 import type { FloorView } from './room-view.ts'
 import { sophiaView, type SophiaContext, type SophiaSignal } from './sophia-view.ts'
 
@@ -41,11 +41,16 @@ describe('what the room’s controls are called', () => {
     assert.equal(offersFloor(floor(), 'none', false), true)
   })
 
-  it('says whom one joins', () => {
-    assert.equal(joinsWhom([]), 'Join the room')
-    assert.equal(joinsWhom(['Lucía Ortega']), 'Join Lucía')
-    assert.equal(joinsWhom(['Lucía', 'Tomás']), 'Join Lucía and Tomás')
-    assert.equal(joinsWhom(['Lucía', 'Tomás', 'Noor', 'Inés']), 'Join Lucía, Tomás and 2 more')
+  it('on the pilot says what one joins, and with whom', () => {
+    assert.equal(TODAY.join(['Lucía']), 'Join the room')
+    assert.equal(PILOT.join(null), 'Join the call')
+    assert.equal(PILOT.join([]), 'Join the call')
+    assert.equal(PILOT.join(['Lucía Ortega']), 'Join the call with Lucía')
+    assert.equal(PILOT.join(['Lucía', 'Tomás']), 'Join the call with Lucía and Tomás')
+    assert.equal(PILOT.join(['Lucía', 'Tomás', 'Noor', 'Inés']), 'Join the call with Lucía and 3 more')
+    // Where that has no room, how many they are; one by name has it.
+    assert.equal(PILOT.joinShort(['Lucía', 'Tomás', 'Noor', 'Inés']), 'Join the call with 4 people')
+    assert.deepEqual([null, [], ['Lucía']].map(PILOT.joinShort), [null, null, null])
   })
 })
 

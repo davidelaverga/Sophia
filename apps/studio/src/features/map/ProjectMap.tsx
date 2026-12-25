@@ -289,6 +289,8 @@ function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) 
 }
 
 const PHONE = '(max-width: 719px)'
+/** Beside the switch there isn’t the width even for how many are in the call. */
+const SMALL = '(max-width: 379px)'
 
 /** What changed, as Updates says it of each piece: what this device saw, and what the project says besides. */
 const useChanged = (list: readonly Change[], told: ReadonlyMap<string, string>): ReadonlyMap<string, string> =>
@@ -566,14 +568,15 @@ function useTable({ room, projectId, identity }: ProjectMapProps) {
   const account = accountOf(identity)
   const table = useMemo(() => seatsOf(participants, before, account), [participants, before, account])
   const made = useFigures()
+  const who = useMemo(() => (before.known ? before.people.map((p) => p.name) : null), [before])
   return useMemo(() => {
     // A figure is taller than a light: what is on the floor leaves them that much more of the foot.
     const figures = made >= 0 && table.seats.some(asFigure)
     // Where none can be drawn everyone is their light.
     if (figures && !figureStudio())
-      return { ...table, seats: table.seats.map((s) => ({ ...s, figure: null })), figures: false }
-    return { ...table, figures }
-  }, [table, made])
+      return { ...table, seats: table.seats.map((s) => ({ ...s, figure: null })), figures: false, who }
+    return { ...table, figures, who }
+  }, [table, made, who])
 }
 
 /** Where there is a room round it, whoever made a figure sits there; the rest of them are at the foot, by name. */
@@ -850,18 +853,17 @@ function Lands({ on, acting }: { on: OnStage; acting: Acting }) {
 /** The foot of the section: how it looks, the room in the middle, and the field; one surface under all three. */
 function Foot({ on, order, onList, asking, onAsk }: Pick<StageProps, 'order' | 'onList'> & FieldProps) {
   const { table, chart, islands, list } = on
-  const narrow = useMedia(PHONE)
+  const small = useMedia(SMALL)
   const inCall = table.seats.some((s) => s.voice !== null)
   return (
     <>
       <SectionLedge />
       {(chart.lands.length > 0 || list || islands.length > 0) && <AsWhat {...{ on, order, onList }} />}
-      <Here who={inCall || narrow ? NOBODY : table.seats.map((s) => s.name)} />
+      <Here who={inCall || small ? null : table.who} />
       <Field {...{ on, asking, onAsk }} />
     </>
   )
 }
-const NOBODY: readonly string[] = []
 
 /** The same pieces as a list or as they stand; and from a list, the section's own page, with all that can be done there. */
 function AsWhat({ on, order, onList }: { on: OnStage } & Pick<StageProps, 'order' | 'onList'>) {

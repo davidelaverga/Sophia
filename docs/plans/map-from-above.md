@@ -31,7 +31,7 @@ foot of the page. To have it in sight the table would be smaller, so what is new
 To see it on Map isn't to have seen it: how the project stood is kept as it was until Updates is opened. The notice that says the
 same as one arrives in a project isn't shown over this one.
 
-New copy, waiting for Luis: «N new since you last looked», «N new», «N new report(s)», and «See Updates» where what is new
+New copy, approved by Luis on 2026-12-25: «N new since you last looked», «N new», «N new report(s)», and «See Updates» where what is new
 couldn't be read. «Nothing new since you last looked» is Updates' own.
 
 ## One goal
@@ -62,7 +62,7 @@ Not checked: a real call, a real phone, a screen reader, a machine with an integ
 
 New copy, approved by Luis on 2026-12-25: «1 goal waits for your answer», «N goals wait for your answer», «N more goals», «Nothing waits for you. N goals are held up», «Nothing waits for you. N goals under way», «Nothing has begun yet», «Every goal is done», «N more in Goals». Under a goal's name: «Waits for your answer», «… is on it», «Not started», «Its next task is free», «It has no plan yet», «Every task is done», «Done», and what one that is stuck needs: «Someone else has to review it», «It needs a review, and nobody is named for it», «It has to be changed first», «It is on hold», «It failed», «It was stopped», «It is waiting». From near: «N of N tasks done, N under way», «Can begin after this», «N more after those», «… asks you to allow a command. It hasn’t run», «… is on it. Last heard: …», «Nobody has it yet», «… has it, not begun», «Next: …», «That was the last one», «See in Goals»; on a phone «“…” can begin after this», «“…” and N more can begin after this».
 
-Two readers who knew nothing of the app told at once what is theirs, what they are asked and what they would press. What they couldn't tell was changed: «Waits for your answer» on what comes after read as a second thing asked of them (now «Can begin after this»); «Open the goal» («isn't it open?»); «1 of 4 done» (of what?); and the piles behind, which nothing named. Still open, as before: «Clear» can be heard as erasing, and «Join …» doesn't say what.
+Two readers who knew nothing of the app told at once what is theirs, what they are asked and what they would press. What they couldn't tell was changed: «Waits for your answer» on what comes after read as a second thing asked of them (now «Can begin after this»); «Open the goal» («isn't it open?»); «1 of 4 done» (of what?); and the piles behind, which nothing named. «Clear», heard as erasing, and «Join …», which didn't say what, were changed after: [one-place-two-ways](one-place-two-ways.md), [room-says](room-says.md).
 
 ## What went
 

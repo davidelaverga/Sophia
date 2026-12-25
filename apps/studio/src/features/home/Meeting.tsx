@@ -31,7 +31,7 @@ export function Meeting({ project, open, onEnter, onChoose }: Props) {
         data-primary
         onClick={(e) => onEnter(project.projectId, e.currentTarget.closest<HTMLElement>('.hb-lead') ?? e.currentTarget)}
       >
-        Join the meeting
+        Join the call
       </button>
       {open.length > 0 && (
         <>

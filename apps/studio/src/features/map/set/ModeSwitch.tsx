@@ -1,4 +1,4 @@
-// How the room looks, by its names and the one it is marked (docs/plans/one-place-two-ways.md): Office or Clear, and in the call also Faces, where whoever is
+// How the room looks, by its names and the one it is marked (docs/plans/one-place-two-ways.md): Office or Plain, and in the call also Faces, where whoever is
 // in it is as large as there is room for (docs/plans/call-thread.md). It is pressed, or pulled: between the first two the room is as far
 // as the hand has it; and it goes on to the nearest once that lets go.
 import {
@@ -17,7 +17,7 @@ import './mode-switch.css'
 
 const WAYS = [
   { name: 'Office', is: 'With walls and furniture. Only your view changes', keys: 'V' },
-  { name: 'Clear', is: 'The same room, without the decor. Only your view changes', keys: 'V' },
+  { name: 'Plain', is: 'The same room, without the decor. Only your view changes', keys: 'V' },
   { name: 'Faces', is: 'Everyone’s face, large. Only your view changes', keys: undefined },
 ] as const
 const FACES = 2
@@ -90,9 +90,9 @@ function useWays(at: number, clear: boolean, faces: boolean) {
   useCommands([
     {
       id: 'room-way',
-      words: clear ? 'Show the office' : 'Clear the room',
+      words: clear ? 'Show the office' : 'Show the room plain',
       group: 'room',
-      also: ['office', 'clear', 'view', 'background'],
+      also: ['office', 'plain', 'clear', 'view', 'background'],
       key: 'v',
       run: () => (at === FACES ? seeFaces(false) : turnRoom()),
     },

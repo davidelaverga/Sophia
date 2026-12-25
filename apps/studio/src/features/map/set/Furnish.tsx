@@ -2,6 +2,7 @@
 // (figure/FigureSheet.tsx): the building, whose table and chairs stand in it, and the colours of the chairs and the walls.
 // It is seen in the room itself as it is picked, so what is picked from is at its side and never over all of it.
 import { useEffect, useRef, type ReactNode } from 'react'
+import { DOCK } from '../../voice/dock-words.ts'
 import { keepOffice, officeOf, useOffices } from './kept-office.ts'
 import {
   BUILDING_NAMES,
@@ -121,7 +122,7 @@ export function Furnish({ room, onClose, onJoin }: FurnishProps) {
             onJoin?.()
           }}
         >
-          {onJoin ? 'Join the room' : 'Done'}
+          {onJoin ? DOCK.join(null) : 'Done'}
         </button>
       </div>
     </section>

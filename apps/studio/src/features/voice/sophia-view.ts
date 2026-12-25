@@ -10,6 +10,7 @@
 // the holder's audio is admitted, and speaks only when her sound is reaching this person.
 import type { SophiaPresence } from '@sophia/contracts'
 import type { LightMode } from '../light/engine.ts'
+import { DOCK } from './dock-words.ts'
 import { FLOOR } from './floor-words.ts'
 import type { SophiaLineView } from './room-view.ts'
 
@@ -165,7 +166,7 @@ export function sophiaView(
   const base =
     notHearing(presence, ctx) ??
     (!ctx.inCall
-      ? view(idle(ctx.working), 'Sophia is in the conversation', 'Join the room to hear her')
+      ? view(idle(ctx.working), 'Sophia is in the conversation', `${DOCK.join(null)} to hear her`)
       : !signal
         ? view(idle(ctx.working), 'Sophia is joining…', null, 'joining')
         : (speakingView(signal, ctx) ?? inputView(signal, ctx)))

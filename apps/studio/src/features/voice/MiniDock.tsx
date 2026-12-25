@@ -10,7 +10,7 @@ import { Tip } from '@sophia/ui'
 import { useCommands } from '../../app/useCommands.ts'
 import { callCommands } from './call-commands.ts'
 import { CallSwitches, sendingOf } from './CallSwitches.tsx'
-import { joinsWhom } from './dock-words.ts'
+import { JoinWords } from './JoinWords.tsx'
 import { useMicOnJoin } from './mic-preference.ts'
 import { DockNote, joinTip, partGone, RejoinLeave, TextMode } from './RoomDock.tsx'
 import { LookingIndicator } from './SophiaControls.tsx'
@@ -24,7 +24,7 @@ interface Props {
   stop?: React.ReactNode
   onOpen: () => void
   /** Who is in it, where the page has them by name: Join says whom one joins. */
-  who?: readonly string[] | undefined
+  who?: readonly string[] | null | undefined
   /** What goes on in it (CallNow.tsx), at a section's own foot: in place of how many are there. */
   now?: ReactNode
 }
@@ -96,7 +96,7 @@ function useNotesHeight() {
   return notes
 }
 
-export function MiniDock({ room, looking, stop, onOpen, who = [], now }: Props) {
+export function MiniDock({ room, looking, stop, onOpen, who = null, now }: Props) {
   const live = room.status === 'live' || room.status === 'reconnecting'
   const note = room.mediaError ?? room.error
   const notes = useNotesHeight()
@@ -135,7 +135,13 @@ export function MiniDock({ room, looking, stop, onOpen, who = [], now }: Props) 
               onClick={() => void room.join()}
             >
               <span className="pill-dot" aria-hidden />
-              {room.status === 'joining' ? 'Joining…' : room.status === 'failed' ? 'Try again' : joinsWhom(who)}
+              {room.status === 'joining' ? (
+                'Joining…'
+              ) : room.status === 'failed' ? (
+                'Try again'
+              ) : (
+                <JoinWords who={who} />
+              )}
               <Tip label={joinTip(room.textMode)} />
             </button>
           )}

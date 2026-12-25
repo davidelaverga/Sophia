@@ -25,7 +25,7 @@ Marco». While she isn't in, having her in gives the floor too (migration 0013),
 for everyone».
 
 **What a join would turn on is seen before it**, and changed there: «You'll join with», the microphone as it was left and the camera off,
-as ever. Join says whom: «Join Lucía, Tomás and 1 more». Nothing else is turned on than before.
+as ever. Join says what and with whom: «Join the call with Lucía and 2 more». Nothing else is turned on than before.
 
 **What nobody knew by its mark has its name**, and what everybody knew stays a mark. On a phone, where a tip is never seen, each has its
 name under it.
@@ -54,6 +54,23 @@ Seven readers who were told nothing: two before, three after, and two more after
 
 «Listening to Marco» was read by all three as «maybe to me too»: it says «hears Marco, not you» since. «Mic on» before joining was read
 as on already: it has «You'll join with» before it, and not the colour of what is live. They are models playing a reader, and not people.
+
+## What one joins (2026-12-25)
+
+«Join Lucía, Tomás and 1 more» didn't say what one joins, and «Join the room» was pressed from inside a room. On the pilot it is «Join the
+call», everywhere it is pressed: the Studio, the other sections, Home, the check before it and the palette, whose way out is «Leave the call».
+
+- With people in: «Join the call with Lucía», «… with Lucía and Tomás», «… with Lucía and 2 more». Where the foot has no room for their
+  names, «Join the call with 3 people»: they give way before the words of the microphone and the camera do (`whom`, `Ledge.tsx`).
+- With nobody in: «Nobody's in yet. Joining doesn't notify anyone.» before «You'll join with». It is so in the code: no email, no
+  browser notification and no sound follows a join; the person is only listed as in the room.
+- Where it isn't known who is in, only «Join the call»: never that nobody is.
+
+Three readers who were told nothing, models playing one, saw it before the last change. The two who saw it with names both said what it
+does and who would hear them. With nobody in, it was «Start the call», and all three held back from it: two asked whether it rings anyone.
+That is why it doesn't say «Start», and why what does not happen is said. They didn't read it again.
+
+New copy, approved by Luis on 2026-12-25: the lines above, and «Join the call to hear her».
 
 ## Left as it is
 

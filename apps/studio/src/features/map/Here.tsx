@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react'
 import { haveFoot } from './foot.ts'
 
 /** `who`: before one joins, whose names Join says. */
-export function Here({ who }: { who: readonly string[] }) {
+export function Here({ who }: { who: readonly string[] | null }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null)
-  const names = who.join('\n')
+  const names = who === null ? null : who.join('\n')
   useEffect(() => {
     if (!el) return undefined
-    haveFoot({ el, who: names === '' ? [] : names.split('\n') })
+    haveFoot({ el, who: names === null ? null : names.split('\n').filter(Boolean) })
     return () => haveFoot(null)
   }, [el, names])
   return <div className="map-room" data-own ref={setEl} />

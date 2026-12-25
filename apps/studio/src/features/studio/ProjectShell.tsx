@@ -597,7 +597,7 @@ function headerDock(
   room: ProjectRoom,
   snapshot: Snapshot | undefined,
   onOpen: () => void,
-  at?: { who: readonly string[]; now: React.ReactNode; stop: React.ReactNode },
+  at?: { who: readonly string[] | null; now: React.ReactNode; stop: React.ReactNode },
 ) {
   const looking = lookingIn(room, snapshot)
   return <MiniDock {...{ room, looking, onOpen, ...at }} />

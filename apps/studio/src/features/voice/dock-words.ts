@@ -11,6 +11,12 @@ export interface DockWords {
   mic: (on: boolean) => string
   camera: (on: boolean) => string
   leave: string
+  /** The same in the palette, where nothing beside it says of what. */
+  leaves: string
+  /** To go in: whom one will be heard by; null where that isn’t known. */
+  join: (who: readonly string[] | null) => string
+  /** The same where their names don’t fit; null where it is as short already. */
+  joinShort: (who: readonly string[] | null) => string | null
   /** Of the floor: to have it, and to give it to someone. */
   take: string
   pass: (name: string) => string
@@ -33,6 +39,9 @@ export const TODAY: DockWords = {
   mic: () => 'Microphone',
   camera: () => 'Camera',
   leave: 'Leave the room',
+  leaves: 'Leave the room',
+  join: () => 'Join the room',
+  joinShort: () => null,
   take: 'Take the floor',
   pass: (name) => `Pass to ${name}`,
   passTo: { opens: 'Pass to…', label: 'Pass the floor to' },
@@ -47,6 +56,15 @@ export const TODAY: DockWords = {
   asks: { microphone: null, camera: null, screen: null },
 }
 
+/** «Join the call with Lucía and 2 more». By their names alone nobody could tell what one joins; and one stands in the room already. */
+function joinsCall(who: readonly string[] | null): string {
+  const [a, ...others] = (who ?? []).map(shortName)
+  if (a === undefined) return 'Join the call'
+  const [b] = others
+  if (b === undefined) return `Join the call with ${a}`
+  return `Join the call with ${a} and ${others.length === 1 ? b : `${String(others.length)} more`}`
+}
+
 /** Whom she hears once she is in: whoever has the floor, and with nobody whoever asked her (migration 0013). */
 const heard = ({ holder, mine }: FloorView): string => (holder && !mine ? shortName(holder.name) : 'you')
 
@@ -56,6 +74,9 @@ export const PILOT: DockWords = {
   mic: (on) => (on ? 'Mic on' : 'Mic off'),
   camera: (on) => (on ? 'Camera on' : 'Camera off'),
   leave: 'Leave',
+  leaves: 'Leave the call',
+  join: joinsCall,
+  joinShort: (who) => (who !== null && who.length > 1 ? `Join the call with ${String(who.length)} people` : null),
   take: 'Let Sophia hear you',
   pass: (name) => `Let Sophia hear ${name}`,
   passTo: { opens: 'Let her hear someone else…', label: 'Whom Sophia hears', short: 'Who she hears' },
@@ -122,10 +143,5 @@ export function herState({
   return { says: label.startsWith('Reconnecting') ? 'reconnecting…' : 'can’t hear anyone now', hears: false }
 }
 
-/** «Join Lucía, Tomás and 1 more»: who is in there is whom one is about to be heard by. */
-export function joinsWhom(people: readonly string[]): string {
-  const [a, b, ...others] = people.map(shortName)
-  if (a === undefined) return 'Join the room'
-  if (b === undefined) return `Join ${a}`
-  return others.length === 0 ? `Join ${a} and ${b}` : `Join ${a}, ${b} and ${String(others.length)} more`
-}
+/** With nobody in, that is said, and what whoever is the first in wonders: no email, notification or ring follows a join. */
+export const NOBODY_IN = { is: 'Nobody’s in yet.', tells: 'Joining doesn’t notify anyone.' }

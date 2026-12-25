@@ -2,13 +2,20 @@
 // camera off, as ever, seen as they are and changed with a press. Nothing is sent from here: they are only what the join will do.
 import { Toggle } from './DockToggle.tsx'
 import { setCameraNext, useCameraNext } from './camera-next.ts'
-import { DOCK } from './dock-words.ts'
+import { DOCK, NOBODY_IN } from './dock-words.ts'
 import { rememberMic, useMicOnJoin } from './mic-preference.ts'
 
-export function BeforeJoin() {
+/** `empty`: nobody is in the call, as far as it is known. */
+export function BeforeJoin({ empty }: { empty: boolean }) {
   const [mic, camera] = [useMicOnJoin(), useCameraNext()]
   return (
     <span className="dock-before" role="group" aria-label="When you join">
+      {empty && (
+        <span className="dock-lead">
+          {NOBODY_IN.is}
+          <span className="dock-tells"> {NOBODY_IN.tells}</span>
+        </span>
+      )}
       <span className="dock-lead">You’ll join with</span>
       <Toggle
         on={mic}
