@@ -42,3 +42,9 @@ export function researchExploreEnabled(settings: Partial<ImportMetaEnv> | undefi
 }
 
 export const CREATIVE_FLOW_RESEARCH_EXPLORE = researchExploreEnabled(env)
+
+export function oneUseResearchEnabled(settings: Partial<ImportMetaEnv> | undefined): boolean {
+  return researchExploreEnabled(settings) && settings?.VITE_SOPHIA_CREATIVE_FLOW_RESEARCH_ONE_USE === '1'
+}
+
+export const ONE_USE_WORK_RESEARCH = oneUseResearchEnabled(env)

@@ -14,7 +14,8 @@ import { projectParams, UUID_PATTERN } from './routes/schemas.ts'
 const scopePath = '/api/v1/projects/:projectId/creative-flow-pilot'
 const projectRoutes =
   /^\/api\/v1\/projects\/:projectId\/(?:creative-flow-live-resources|explore|native-interactive-runs)(?:\/|$)/
-const workRoutes = /^\/api\/v1\/conversations\/:conversationId\/(?:creative-flow-live-ask|research\/qualified)$/
+const workRoutes =
+  /^\/api\/v1\/conversations\/:conversationId\/(?:creative-flow-live-ask|research\/qualified(?:\/receipt)?)$/
 const artifactQuestion = '/api/v1/projects/:projectId/explore/sessions/:sessionId/versions/:versionId/work-question'
 const uuid = new RegExp(UUID_PATTERN, 'u')
 

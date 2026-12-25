@@ -44,7 +44,7 @@ async function currentProject(client: pg.PoolClient, conversationId: string): Pr
   return projectId
 }
 
-async function admit(client: pg.PoolClient, request: FastifyRequest<StartResearch>) {
+async function admit(client: pg.PoolClient, request: FastifyRequest<StartResearch>, delivery: boolean) {
   const { conversationId } = request.params
   const { briefDecisionId } = request.body
   const question = request.body.question.trim()
@@ -63,7 +63,9 @@ async function admit(client: pg.PoolClient, request: FastifyRequest<StartResearc
   // It owns the research task/outbox write and checks the same current binding before returning a replay.
   // It must give the attempt a model-only reservation policy and fence stale authority at delivery/reserve.
   const { rows } = await client.query<{ receipt: unknown }>(
-    'SELECT sophia.start_qualified_work_research($1,$2,$3,$4) AS receipt',
+    delivery
+      ? 'SELECT sophia.start_work_research_delivery($1,$2,$3,$4) AS receipt'
+      : 'SELECT sophia.start_qualified_work_research($1,$2,$3,$4) AS receipt',
     [conversationId, briefDecisionId, request.headers['idempotency-key'], question],
   )
   // The saved input, authored message and native task receipt have the same shape as the local Work action.
@@ -109,16 +111,70 @@ function requireReceiptBinding(
 /** Composition requires explicit opt-in and the ordinary signed-user authentication hook. */
 export function liveWorkResearchRoutes(
   app: FastifyInstance,
-  { enabled = false, pool }: { enabled?: boolean; pool: pg.Pool },
+  { enabled = false, delivery = false, pool }: { enabled?: boolean; delivery?: boolean; pool: pg.Pool },
 ): void {
   if (!enabled) return
+  if (delivery) researchDeliveryRead(app, pool)
   app.post<StartResearch>(
     '/api/v1/conversations/:conversationId/research/qualified',
     { schema },
     async (request, reply) => {
       void reply.header('cache-control', 'private, no-store')
-      const receipt = await withActor(pool, request.actorId, 'write', (client) => admit(client, request))
-      return reply.status(202).send(receipt)
+      const body = await withActor(pool, request.actorId, 'write', async (client) => {
+        const receipt = await admit(client, request, delivery)
+        if (!delivery) return receipt
+        const bytes = Buffer.from(JSON.stringify(receipt))
+        const { rows } = await client.query<{ staged: boolean }>(
+          'SELECT sophia.stage_work_research_delivery($1,$2,$3) AS staged',
+          [receipt.task.projectId, receipt.task.attemptId, bytes],
+        )
+        if (!rows[0]?.staged) throw unavailable()
+        return bytes
+      })
+      if (Buffer.isBuffer(body)) return reply.status(202).type('application/json; charset=utf-8').send(body)
+      return reply.status(202).send(body)
+    },
+  )
+}
+
+function researchDeliveryRead(app: FastifyInstance, pool: pg.Pool): void {
+  app.get<{
+    Params: StartResearch['Params']
+    Headers: StartResearch['Headers']
+    Querystring: { briefDecisionId: string }
+  }>(
+    '/api/v1/conversations/:conversationId/research/qualified/receipt',
+    {
+      schema: {
+        params: schema.params,
+        headers: schema.headers,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['briefDecisionId'],
+          properties: { briefDecisionId: uuid },
+        },
+      },
+    },
+    async (request, reply) => {
+      void reply.header('cache-control', 'private, no-store')
+      const { conversationId } = request.params
+      const result = await withActor(pool, request.actorId, 'read', async (client) => {
+        const projectId = await currentProject(client, conversationId)
+        const { rows } = await client.query<{ result: unknown }>(
+          'SELECT sophia.read_work_research_delivery($1,$2,$3,$4) AS result',
+          [projectId, conversationId, request.query.briefDecisionId, request.headers['idempotency-key']],
+        )
+        return rows[0]?.result
+      })
+      if (!result)
+        return reply.code(404).send({
+          code: 'not_found',
+          message: 'Work Research receipt is unavailable.',
+          retry: 'never',
+          requestId: request.id,
+        })
+      return result
     },
   )
 }

@@ -332,6 +332,18 @@ const FINCH_CATALOG_PROFILES = [
       triggers: '9411fdc39e57c9cb0f61b812ab19d9209e45b9d11886e81fc89b7954662a6542',
     },
   },
+  {
+    version: '0211',
+    fingerprints: {
+      routines: '09b896bfda1b2cdfa8c7244d80e527785d984385edccf6fbb5b0635510535ec9',
+      relations: '0752f8d6d51fa314bf484127498347f6ec7c1871566262374857227216dc3d21',
+      columns: 'f7beecd05a62d239a6a589bda622f6099393e0297e68e73dc3720cc4fa07a3db',
+      constraints: 'c97c4ff7a954f67571db6dd7bcfc2c04ad090c9c43c122c43e48182d2bd011b0',
+      indexes: 'e4cdc018c2df19e609669a4769fef749ea2142b50394ab26d053d0b5bb34e873',
+      policies: '02bb6e728fac3194c8efb1ef17b036f8bc5e9a734061d51928c7c865ae6483b6',
+      triggers: '2d71f9fe5075e00b48b3460f3d8c2cca85b09feeaae915ddcce478c437f8f322',
+    },
+  },
 ] as const
 
 // Measured on 17.6. All six other sections match the corresponding PG16 pins.
@@ -347,6 +359,7 @@ const FINCH_PG17_6_RELATIONS: Readonly<Record<(typeof FINCH_CATALOG_PROFILES)[nu
   '0206': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
   '0208': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
   '0210': 'be77a4a174f0415833ef8b1c112fe2324fb93877d06748df480df04806161253',
+  '0211': 'c00febe61b60971cfd8d75f34a10d9438866e9dec89323fa93ed4c611e4b74a6',
 }
 const FINCH_PG16_CATALOG = FINCH_CATALOG_PROFILES.map((profile) => ({
   ...profile,
@@ -496,6 +509,12 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
     -- Include renamed copies of the final and superseded resolver bodies in the fingerprint.
     OR md5(p.prosrc) IN ('3791409294953febf4c560de071f2c72','ef3dcff69532dc309ec9affc563b5444')
     OR (${researchRecoveryRoutineIdentity})
+    -- Bind the 0211 mailbox entry points even under the older profiles, including renamed copies.
+    OR p.proname IN ('start_work_research_delivery','stage_work_research_delivery','runtime_work_research_delivery',
+                     'read_work_research_delivery','prune_work_research_delivery')
+    OR md5(p.prosrc) IN ('95b224e4595d7cf165b5789f804d9607','22610a7f7ac03cd21caad1ffd4d1b58b',
+                       '1f251883ad1b8ea5277099885db1f498','53c87a409e095e106a55fb58628d3313',
+                       '7ddf3e2b501c0d53bca69c7d3872ba56')
     OR p.oid IN (SELECT to_regprocedure(signature) FROM required_routine)
     OR p.oid IN (SELECT tgfoid FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN (SELECT oid FROM scoped_relation))
     OR p.proname IN (
@@ -723,7 +742,7 @@ SELECT host(inet_server_addr()) AS server, host(inet_client_addr()) AS client,
   )
   AND NOT EXISTS (
     SELECT FROM required_routine r CROSS JOIN sophia_namespace n CROSS JOIN matched_profile m
-    LEFT JOIN funded_wrapper w ON m.version IN ('0200','0201','0202','0203','0204','0205','0206','0208','0210') AND w.signature=r.signature
+    LEFT JOIN funded_wrapper w ON m.version IN ('0200','0201','0202','0203','0204','0205','0206','0208','0210','0211') AND w.signature=r.signature
     LEFT JOIN pg_proc p ON p.oid=to_regprocedure(r.signature)
     WHERE md5(pg_get_functiondef(p.oid)) IS DISTINCT FROM coalesce(w.digest,r.digest)
       OR p.proowner IS DISTINCT FROM n.nspowner
@@ -786,7 +805,7 @@ export async function assertLocalCreativeFlowDatabase(
   if (peer.privileged) invalid('requires an API-only database login without worker or assembler authority')
   if (!peer.installed)
     invalid(
-      'requires the complete 0193 or 0200 Creative Flow catalog, exact 0201 sourced Explore profile, exact 0202 Ask metering profile, exact 0203 sourced eligibility profile, exact 0204 Research metering profile, exact 0205 Finch metering profile, exact 0206 Ask delivery profile, exact 0208 Research recovery and runtime poll profile, or exact 0210 owner-metered scope profile and API grants',
+      'requires the complete 0193 or 0200 Creative Flow catalog, exact 0201 sourced Explore profile, exact 0202 Ask metering profile, exact 0203 sourced eligibility profile, exact 0204 Research metering profile, exact 0205 Finch metering profile, exact 0206 Ask delivery profile, exact 0208 Research recovery and runtime poll profile, exact 0210 owner-metered scope profile, or exact 0211 Research delivery profile and API grants',
     )
 }
 

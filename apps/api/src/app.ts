@@ -82,6 +82,7 @@ import { creativeFlowResourceRoutes } from './routes/creative-flow-resources.ts'
 import { creativeFlowLiveRoutes } from './routes/creative-flow-live.ts'
 import { LIVE_WORK_SCHEMA } from './creative-flow-live.ts'
 import { liveWorkResearchRoutes } from './routes/live-work-research.ts'
+import { RESEARCH_DELIVERY_ROUTE, researchDeliveryRoutes } from './routes/research-delivery.ts'
 import { signedCreativeFlowFailure } from './signed-creative-flow.ts'
 import { registerCreativeFlowPilot } from './creative-flow-pilot.ts'
 import { FINCH_WORK_REPLY_SCHEMA } from './finch-work-reply.ts'
@@ -222,6 +223,7 @@ export interface AppDeps {
   creativeFlowLiveWork?: true
   /** Funded, model-only Work Research has a separate signed admission switch. */
   creativeFlowLiveResearch?: boolean
+  creativeFlowResearchDelivery?: boolean
   /** Private interactive starts require an explicit application opt-in and separate installation qualification. */
   nativeInteractive?: boolean
   /** Private child admission has its own opt-in and does not inherit the root start switch. */
@@ -423,6 +425,7 @@ export const writeOnceStore = (pool: pg.Pool, store: ByteStore | null | undefine
     : null
 
 export function buildApp(deps: AppDeps): FastifyInstance {
+  if (deps.creativeFlowResearchDelivery) throw new Error('Private Research delivery requires the signed API')
   return buildApplication(deps)
 }
 
@@ -497,12 +500,7 @@ function buildApplication(deps: AppDeps, finchReply?: CreativeFlowPilotScope): F
   return app
 }
 
-/** The standard signed server always installs the pilot boundary, including when its scope is disabled. */
-export function buildSignedApp(
-  deps: AppDeps,
-  pilot: CreativeFlowPilotScope | null,
-  finchWorkReplies = false,
-): FastifyInstance {
+function requireSignedPilot(deps: AppDeps, pilot: CreativeFlowPilotScope | null, finchWorkReplies: boolean) {
   const admissions = [
     finchWorkReplies,
     deps.creativeFlowLiveWork,
@@ -519,7 +517,19 @@ export function buildSignedApp(
   if (deps.creativeFlowResourceSimulation || deps.creativeFlowAskSimulation || deps.syntheticSourceBoundWork) {
     throw new Error('Creative Flow simulations require the isolated local composition')
   }
+}
+
+/** The standard signed server always installs the pilot boundary, including when its scope is disabled. */
+export function buildSignedApp(
+  deps: AppDeps,
+  pilot: CreativeFlowPilotScope | null,
+  finchWorkReplies = false,
+): FastifyInstance {
+  requireSignedPilot(deps, pilot, finchWorkReplies)
+  if (deps.creativeFlowResearchDelivery && (!pilot || !deps.creativeFlowLiveResearch))
+    throw new Error('Private Research delivery requires signed scoped Work Research')
   const app = buildApplication(deps, finchWorkReplies ? (pilot ?? undefined) : undefined)
+  if (pilot && deps.creativeFlowResearchDelivery) researchDeliveryRoutes(app, deps.pool, pilot)
   registerCreativeFlowPilot(app, deps.pool, pilot)
   return app
 }
@@ -558,7 +568,11 @@ function registerNativeRunner(app: FastifyInstance, deps: AppDeps): void {
   projectResourceRoutes(app, { pool: deps.pool })
   if (deps.creativeFlowResourceSimulation) creativeFlowResourceRoutes(app, deps.pool)
   if (deps.creativeFlowLiveWork) creativeFlowLiveRoutes(app, deps.pool)
-  liveWorkResearchRoutes(app, { pool: deps.pool, enabled: deps.creativeFlowLiveResearch === true })
+  liveWorkResearchRoutes(app, {
+    pool: deps.pool,
+    enabled: deps.creativeFlowLiveResearch === true,
+    delivery: deps.creativeFlowResearchDelivery === true,
+  })
 }
 
 /**
@@ -675,7 +689,11 @@ function coordinationTokenOf(req: FastifyRequest): Buffer {
 }
 
 /** The runtime capability's routes: the bridge's own, the research operations and the source reviewer's. */
-const CAPABILITY_RUNTIME_ROUTES: ReadonlySet<string> = new Set([...RUNTIME_ROUTES, ...REVIEW_RUNTIME_ROUTES])
+const CAPABILITY_RUNTIME_ROUTES: ReadonlySet<string> = new Set([
+  ...RUNTIME_ROUTES,
+  ...REVIEW_RUNTIME_ROUTES,
+  RESEARCH_DELIVERY_ROUTE,
+])
 
 function requireMediaCapability(req: FastifyRequest, expected: Buffer | null): void {
   const token = /^Bearer ([A-Za-z0-9._~+/=-]{32,512})$/.exec(req.headers.authorization ?? '')?.[1]
@@ -849,6 +867,7 @@ interface Health {
   founderBuildHandoff: boolean
   creativeFlowLiveWork: boolean
   creativeFlowLiveResearch: boolean
+  creativeFlowResearchDelivery: boolean
   commit: string | null
 }
 
@@ -875,6 +894,7 @@ const healthOf = (deps: AppDeps): Health => ({
   founderBuildHandoff: deps.founderBuildHandoff === true,
   creativeFlowLiveWork: deps.creativeFlowLiveWork === true,
   creativeFlowLiveResearch: deps.creativeFlowLiveResearch === true,
+  creativeFlowResearchDelivery: deps.creativeFlowResearchDelivery === true,
   commit: deps.commit ?? null,
 })
 

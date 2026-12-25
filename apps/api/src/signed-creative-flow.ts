@@ -5,10 +5,12 @@ import { prototypeError, prototypeSwitch, type PrototypeAuthority } from './finc
 import { SOURCED_EXPLORE_SCHEMA } from './routes/sourced-explore-pair.ts'
 
 const RESEARCH = 'SOPHIA_CREATIVE_FLOW_LIVE_RESEARCH'
+const DELIVERY = 'SOPHIA_CREATIVE_FLOW_RESEARCH_DELIVERY'
 const EXPLORE = 'SOPHIA_SOURCED_EXPLORE'
 
 export interface SignedCreativeFlow {
   creativeFlowLiveResearch?: boolean
+  creativeFlowResearchDelivery?: boolean
   sourcedExplore?: boolean
 }
 
@@ -23,7 +25,10 @@ export function signedCreativeFlowFromEnv(
     throw new Error(name + ' is on, off or unset')
   }
   if (enabled(prototypeSwitch) && !prototype) throw new Error(prototypeError)
-  return { creativeFlowLiveResearch: enabled(RESEARCH), sourcedExplore: enabled(EXPLORE) }
+  const creativeFlowLiveResearch = enabled(RESEARCH)
+  const creativeFlowResearchDelivery = enabled(DELIVERY)
+  if (creativeFlowResearchDelivery && !creativeFlowLiveResearch) throw new Error(DELIVERY + ' requires ' + RESEARCH)
+  return { creativeFlowLiveResearch, creativeFlowResearchDelivery, sourcedExplore: enabled(EXPLORE) }
 }
 
 // 0197 already has the Research function signature. Bind the funded writer to the reviewed body and plain API grant.
@@ -409,18 +414,47 @@ async function passesFundedResearchCatalog(pool: pg.Pool): Promise<boolean> {
   return rows[0]?.ok === true && (await pool.query<{ ok: boolean }>(researchSchema)).rows[0]?.ok === true
 }
 
+const deliveryCatalog = `SELECT coalesce((
+ SELECT relrowsecurity AND NOT has_table_privilege(oid,'SELECT,INSERT,UPDATE,DELETE')
+ FROM pg_class WHERE oid=to_regclass('sophia.creative_flow_research_delivery_mailbox')
+),false) AND NOT EXISTS (
+ SELECT FROM unnest(ARRAY['start_work_research_delivery(uuid,uuid,text,text)',
+  'stage_work_research_delivery(uuid,uuid,bytea)','runtime_work_research_delivery(bytea,text,text,jsonb)',
+  'read_work_research_delivery(uuid,uuid,uuid,text)','prune_work_research_delivery()']) x(signature)
+ LEFT JOIN pg_proc p ON p.oid=to_regprocedure('sophia.'||x.signature)
+ LEFT JOIN pg_namespace n ON n.oid=p.pronamespace
+ WHERE p.oid IS NULL OR NOT p.prosecdef OR p.proowner<>n.nspowner
+  OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog, sophia']
+  OR NOT has_function_privilege(p.oid,'EXECUTE')
+  OR EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+    WHERE a.privilege_type='EXECUTE' AND a.grantee<>p.proowner
+      AND (a.grantee<>to_regrole('sophia_api') OR a.is_grantable))
+) AS ok`
+
+async function researchFailure(
+  pool: pg.Pool,
+  { creativeFlowLiveResearch, creativeFlowResearchDelivery }: SignedCreativeFlow,
+) {
+  if (creativeFlowLiveResearch && !(await passesFundedResearchCatalog(pool)))
+    return RESEARCH + ' requires the funded Research catalog and API grants'
+  if (creativeFlowResearchDelivery && !(await pool.query<{ ok: boolean }>(deliveryCatalog)).rows[0]?.ok)
+    return DELIVERY + ' requires the private Research delivery catalog and API grants'
+  return undefined
+}
+
 /** Return the failed opt-in for startup diagnostics and readiness. Project grants remain request-scoped in SQL. */
 export async function signedCreativeFlowFailure(
   pool: pg.Pool,
-  { creativeFlowLiveResearch, sourcedExplore }: SignedCreativeFlow,
+  switches: SignedCreativeFlow,
 ): Promise<string | undefined> {
+  const { creativeFlowLiveResearch, sourcedExplore } = switches
   if (!creativeFlowLiveResearch && !sourcedExplore) return undefined
   const passes = async (sql: string) => (await pool.query<{ ok: boolean }>(sql)).rows[0]?.ok
   if (!(await passes(apiOnly))) return 'Signed Creative Flow requires an API-only database login'
   if (!(await passesMeteredResearchCatalog(pool)))
     return (creativeFlowLiveResearch ? RESEARCH : EXPLORE) + ' requires the exact metered Research catalog'
-  if (creativeFlowLiveResearch && !(await passesFundedResearchCatalog(pool)))
-    return RESEARCH + ' requires the funded Research catalog and API grants'
+  const research = await researchFailure(pool, switches)
+  if (research) return research
   if (
     sourcedExplore &&
     (!(await passes(SOURCED_EXPLORE_SCHEMA)) ||
