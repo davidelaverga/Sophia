@@ -225,6 +225,50 @@ const solAddedFunctions = [
   ],
 ] as const
 
+// 0211 is additive. PG16.16 and PG17.6 produce the same five full definitions and routine ACLs.
+const researchDeliveryFunctions = [
+  [
+    'sophia.prune_work_research_delivery()',
+    '0dfdcf2dd36906e0ed76b6cdd9e96dfebc94350447194f6449e638317eba4be8',
+    true,
+    'v',
+    'pg_catalog, sophia',
+    true,
+  ],
+  [
+    'sophia.read_work_research_delivery(uuid,uuid,uuid,text)',
+    '5e437e9699a54a7826e1a2ed45f333447f9456eb73931492b5c6b8623d12cdfc',
+    true,
+    's',
+    'pg_catalog, sophia',
+    true,
+  ],
+  [
+    'sophia.runtime_work_research_delivery(bytea,text,text,jsonb)',
+    '1bc89806ce10f64381a6bb12c8ae55c79f0ae4475ba00f606d641e38c6758e28',
+    true,
+    'v',
+    'pg_catalog, sophia',
+    true,
+  ],
+  [
+    'sophia.stage_work_research_delivery(uuid,uuid,bytea)',
+    '71baa77d3ca20b8e21eddf4f007510adee77192a4a48bb450e5d4065a18d3786',
+    true,
+    'v',
+    'pg_catalog, sophia',
+    true,
+  ],
+  [
+    'sophia.start_work_research_delivery(uuid,uuid,text,text)',
+    '244eaa4872cbe00a473b5958e4f3a11f953e993cc2123db8403591996bbbd8b6',
+    true,
+    'v',
+    'pg_catalog, sophia',
+    true,
+  ],
+] as const
+
 type RoutineIdentity = {
   signature: string
   definition: string
@@ -260,8 +304,12 @@ export async function assertFinchRoutines(prior: Awaited<ReturnType<typeof sophi
   const sessionOwner = owners[0]
   assert.ok(sessionOwner)
   const owner = sessionOwner.name
-  for (const [signature, digest, secdef, volatility, searchPath, api] of [...addedFunctions, ...solAddedFunctions]) {
-    assert.equal(expected.has(signature), false, `${signature} must be new in 0209 or 0210`)
+  for (const [signature, digest, secdef, volatility, searchPath, api] of [
+    ...addedFunctions,
+    ...solAddedFunctions,
+    ...researchDeliveryFunctions,
+  ]) {
+    assert.equal(expected.has(signature), false, `${signature} must be new in 0209, 0210 or 0211`)
     expected.set(signature, {
       digest,
       owner,

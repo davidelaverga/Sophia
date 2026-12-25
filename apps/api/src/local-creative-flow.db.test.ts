@@ -918,3 +918,44 @@ test(
     })
   },
 )
+
+test('stock local Finch qualifies exact 0211 and holds partial delivery or catalog drift', disposable, async (t) => {
+  const db = await createTestDatabase(undefined, { throughMigration: '0210', assembler: false })
+  const owner = new pg.Client(db.ownerUrl)
+  t.after(async () => {
+    await owner.end()
+    await db.drop()
+  })
+  await owner.connect()
+  const env = finchSettings(db.apiUrl)
+  const prune = 'sophia.prune_work_research_delivery()'
+  const partial = `CREATE FUNCTION ${prune} RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END $$`
+  await withStockServer(env, async (base) => {
+    await readinessHolds(base, owner, partial, `DROP FUNCTION ${prune}`)
+  })
+  await owner.query(partial)
+  try {
+    await stockRefuses(env, catalogRefusal)
+  } finally {
+    await owner.query(`DROP FUNCTION ${prune}`)
+  }
+  await applyFinchMigration(owner, '0211_creative_flow_research_delivery.sql')
+  const mailbox = 'sophia.creative_flow_research_delivery_mailbox'
+  const apiEntry = 'sophia.runtime_work_research_delivery(bytea,text,text,jsonb)'
+  const copied = 'sophia.unreviewed_research_maintenance()'
+  const clone = (await routineDefinition(owner, prune)).replace(prune, copied)
+  assert.ok(clone.includes(copied))
+  await withStockServer(env, async (base) => {
+    assert.equal((await read(base + '/ready')).status, 200)
+    for (const [change, restore] of [
+      [`ALTER FUNCTION ${apiEntry} SET statement_timeout=1000`, `ALTER FUNCTION ${apiEntry} RESET statement_timeout`],
+      [`REVOKE EXECUTE ON FUNCTION ${apiEntry} FROM sophia_api`, `GRANT EXECUTE ON FUNCTION ${apiEntry} TO sophia_api`],
+      [`GRANT EXECUTE ON FUNCTION ${prune} TO sophia_worker`, `REVOKE EXECUTE ON FUNCTION ${prune} FROM sophia_worker`],
+      [`ALTER TABLE ${mailbox} DISABLE ROW LEVEL SECURITY`, `ALTER TABLE ${mailbox} ENABLE ROW LEVEL SECURITY`],
+      [`GRANT SELECT (body) ON ${mailbox} TO sophia_api`, `REVOKE SELECT (body) ON ${mailbox} FROM sophia_api`],
+      [clone, `DROP FUNCTION ${copied}`],
+    ] as const) {
+      await readinessHolds(base, owner, change, restore)
+    }
+  })
+})

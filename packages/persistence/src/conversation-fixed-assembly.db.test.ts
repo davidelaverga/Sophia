@@ -2111,3 +2111,55 @@ it('both operator catalog gates hold partial 0207 and 0208 and qualify the compl
     c.release(true)
   }
 })
+
+it('both operator catalog gates qualify the complete 0211 Research delivery profile over 0210', async (t) => {
+  const w = await open(false, '0210')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const baseline = await activationGateHolds(c)
+    assert.deepEqual(baseline[0], [])
+    const mailbox = 'sophia.creative_flow_research_delivery_mailbox'
+    const relationHold =
+      'semantic: Creative Flow scoped storage or authority changed: creative_flow_research_delivery_mailbox'
+    const reader = 'sophia.read_work_research_delivery(uuid,uuid,uuid,text)'
+    await assertActivationMutation(c, baseline, `CREATE TABLE ${mailbox}(body bytea)`, relationHold)
+    await assertActivationMutation(
+      c,
+      baseline,
+      "CREATE FUNCTION sophia.prune_work_research_delivery() RETURNS void LANGUAGE sql AS 'SELECT NULL::void'",
+      EXECUTION_DEFINITION_HOLD + reader,
+    )
+    await c.query(readFileSync('db/migrations/0211_creative_flow_research_delivery.sql', 'utf8'))
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    const cases = [
+      [`DROP FUNCTION ${reader}`, EXECUTION_DEFINITION_HOLD + reader],
+      [`ALTER FUNCTION ${reader} SET statement_timeout=1000`, EXECUTION_DEFINITION_HOLD + reader],
+      [
+        `GRANT EXECUTE ON FUNCTION ${reader} TO sophia_worker`,
+        'required: function ACL changed: ' + reader + ' / sophia_worker',
+      ],
+      [
+        `REVOKE EXECUTE ON FUNCTION ${reader} FROM sophia_api`,
+        'required: function ACL changed: ' + reader + ' / sophia_api',
+      ],
+      [`GRANT SELECT(body) ON ${mailbox} TO sophia_api`, relationHold],
+      [`ALTER TABLE ${mailbox} DISABLE ROW LEVEL SECURITY`, relationHold],
+      [`ALTER TABLE ${mailbox} ADD COLUMN unexpected text`, relationHold],
+      [
+        `CREATE INDEX extra_research_delivery ON ${mailbox}(expires_at)`,
+        'semantic: unexpected joined Creative Flow index: creative_flow_research_delivery_mailbox.extra_research_delivery',
+      ],
+      [
+        "CREATE FUNCTION sophia.prune_work_research_delivery(integer) RETURNS integer LANGUAGE sql AS 'SELECT 1'",
+        'semantic: unexpected Creative Flow function: sophia.prune_work_research_delivery(integer)',
+      ],
+    ] as const
+    for (const [sql, expected] of cases) await assertActivationMutation(c, baseline, sql, expected)
+  } finally {
+    c.release(true)
+  }
+})
