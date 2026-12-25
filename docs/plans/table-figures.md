@@ -18,4 +18,4 @@ The people in a project's room are at the table on the canvas (`project-map.md`)
 
 **Measured.** Five in the Studio at 1440 × 900, one always speaking: 57 drawings a second at 1.4 ms each (397 dots across), on the machine it was made on; about one a second with reduced motion. **Not measured yet.** A modest laptop and a real phone.
 
-**To be approved.** Copy: "Your figure", "You sit at the table as this. Kept on this device for now: others still see your light.", "Someone else", "Be a light again", "Figures can't be drawn on this device.", and the names of the choices.
+**Approved by Luis, 2026-12-23.** Copy: "Your figure", "You sit at the table as this. Kept on this device for now: others still see your light.", "Someone else", "Be a light again", "Figures can't be drawn on this device.", and the names of the choices.

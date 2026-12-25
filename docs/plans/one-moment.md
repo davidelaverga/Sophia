@@ -56,4 +56,4 @@ The pilot's page (`vite.next.config.ts`, :5194), with an email that is never sen
 
 - The privacy notice says that signing out removes what is personal: it has to say that whoever turns «Remember me on this
   device» on stays remembered.
-- The words are to be approved.
+- The words: approved by Luis, 2026-12-23.

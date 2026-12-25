@@ -49,3 +49,7 @@ is one now (`app/for-you.ts`), told by whatever draws the project.
   before it is allowed. Whose tool it is could be said; the service doesn't give it with the need.
 - «Brief»: it is explained where it matters, and it is the name it has everywhere.
 - The Brief one is taken to is today's panel, with today's words («as reported · Sophia's paraphrase»).
+
+## Copy
+
+Approved by Luis, 2026-12-24: the words this note leaves, and those of the notes that came after it (where-it-takes-me, room-says, what-stays, one-place-two-ways). What a note says is waiting on Davide still is.

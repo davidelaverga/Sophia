@@ -95,3 +95,7 @@ decoration: each thing that moves is something a record says, or is asked of one
 - A report's pages are pictures with their words beside them for a screen reader. Text on them isn't selected, and a source isn't opened from there: in
   Knowledge both are.
 - One word for all of it: «make». «Design» is only the name of a step. Nothing in today's screens was renamed: that is Luis's to approve.
+
+## Copy
+
+Approved by Luis, 2026-12-24: the words of a page, a report and a prototype on the board, of its versions, of commenting and of approving («Approve it» takes the place of «Keep it»), and one word for all of it: Sophia **makes** things. «Design» stays only as the name of the second step.
