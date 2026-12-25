@@ -30419,6 +30419,63 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 4
+          },
+          "aspectRatio": {
+            "type": "string",
+            "enum": [
+              "1:1",
+              "2:3",
+              "3:2",
+              "3:4",
+              "4:3",
+              "4:5",
+              "5:4",
+              "9:16",
+              "16:9",
+              "21:9",
+              "1:4",
+              "4:1",
+              "1:8",
+              "8:1"
+            ],
+            "description": "The output's aspect ratio. Absent: the model chooses (for an edit, usually the original's)."
+          },
+          "imageSize": {
+            "type": "string",
+            "enum": [
+              "1K",
+              "2K",
+              "4K"
+            ],
+            "description": "The output's resolution class. Absent: 1K. Larger sizes cost more per image."
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "opaque",
+              "transparent"
+            ],
+            "description": "Whether the output may have a transparent background. Absent: auto."
+          },
+          "region": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "An edit of one exact area: only with operation edit. baseAssetId is the image being edited and maskAssetId a PNG of the same pixel size marking the area. The result is a new candidate; the original is kept, and pixels outside the area are not guaranteed unchanged.",
+            "properties": {
+              "baseAssetId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "maskAssetId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "baseAssetId",
+              "maskAssetId"
+            ]
           }
         },
         "required": [
