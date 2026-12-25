@@ -5,6 +5,7 @@
 // unit is a pixel at zoom 1.
 import type { Pose } from './camera.ts'
 import type { Island, Piece, TaskPiece } from './map-model.ts'
+import type { Above } from './order-above.ts'
 import type { Line } from './order-rows.ts'
 import type { Lie } from './set/lie.ts'
 import type { Line as Said } from './use-digest.ts'
@@ -72,8 +73,6 @@ export interface Spot {
   called?: true
   /** It is open, and all of it is written on it (page.ts). */
   page?: true
-  /** It lies before whoever has it, and a thread goes to it from its goal (order-round.ts). */
-  away?: true
 }
 
 export interface Land {
@@ -100,7 +99,7 @@ export interface Land {
   next?: TaskPiece
   box: Box
   /** What it is, where it isn't a goal as the map has it (arrange.ts). */
-  form?: 'goal' | 'tower' | 'zone' | 'far' | 'ground'
+  form?: 'goal' | 'tower' | 'pile' | 'zone' | 'far' | 'ground'
   /** Whose it is, among a person's projects (shelf.ts). */
   of?: string
   /** Whether a press on it goes in. */
@@ -109,19 +108,6 @@ export interface Land {
   reads?: true
   /** How large all of it is drawn. */
   size?: number
-}
-
-/** Someone's place at the table: what they have lies before them. */
-export interface Hold extends Point {
-  /** Their account where the board has it, else their name. */
-  id: string
-  name: string
-  /** The keys of all that they have. */
-  keys: ReadonlySet<string>
-  /** They are seen on their seat, and it says who they are. */
-  seated: boolean
-  /** Its name ends there, and doesn't begin. */
-  ends?: boolean
 }
 
 export interface Chart {
@@ -133,10 +119,10 @@ export interface Chart {
   inside?: Pose
   /** Where the room round it has it (docs/plans/studio-room.md): on its table, its board, its shelves or its ledge; left out, there is none. */
   lies?: { on: 'table' | 'board' | 'shelf' | 'ledge'; lie: Lie }
-  /** Who has what, by where it lies. */
-  holds?: readonly Hold[]
-  /** The room is open and clear: its goals are rows (order-clear.ts). */
+  /** The room is open and clear: what lies in it is set out straight (one-place-two-ways.md). */
   clear?: true
+  /** The room is seen from over it, or one of the piles on its table from near (order-above.ts). */
+  above?: Above
 }
 
 export interface Look {

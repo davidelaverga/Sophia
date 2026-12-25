@@ -619,10 +619,6 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .piece[data-other]:is([data-face='side'], [data-face='under']) :is(.piece-title, .piece-note) {
   color: color-mix(in srgb, var(--ink-2) 62%, transparent);
 }
-/* On the table of the map what isn't of it has its words step back with it. */
-.map[data-holds] .piece[data-other] > * {
-  opacity: 0.45;
-}
 /* However far it is: they are read upright, and not off its top. */
 .map .piece:is([data-face='side'], [data-face='under']) :is(.piece-words, .piece-title, .piece-note) {
   opacity: 1;
@@ -1630,23 +1626,22 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 }
 /* However small the window, what is on a card is as large as it can be read: it is written larger on it, and what its colour
    says already is left out. */
-.map:is([data-holds], [data-clear]) {
+.map[data-clear] {
   --read: clamp(1, calc(0.86 / var(--k, 1)), 1.6);
 }
-.map:is([data-holds], [data-clear]) .piece[data-face='row'] .piece-title {
+.map[data-clear] .piece[data-face='row'] .piece-title {
   font-size: calc(13px * var(--read));
 }
-.map:is([data-holds], [data-clear]) .piece[data-face='row'] .piece-note {
+.map[data-clear] .piece[data-face='row'] .piece-note {
   font-size: calc(11.5px * var(--read));
 }
-.map:is([data-holds], [data-clear]) :is(.piece-words, .piece > .piece-note) {
+.map[data-clear] :is(.piece-words, .piece > .piece-note) {
   opacity: 1;
 }
-.map:is([data-holds], [data-clear])[data-small] .piece[data-face='row'] {
+.map[data-clear][data-small] .piece[data-face='row'] {
   padding-inline: 13px 10px;
 }
-.map:is([data-holds], [data-clear])[data-small] .piece[data-face='row'] .piece-mark,
-.map[data-holds][data-small] .piece[data-face='row'] .piece-note {
+.map[data-clear][data-small] .piece[data-face='row'] .piece-mark {
   display: none;
 }
 .map[data-clear][data-small] .piece[data-face='row'] .piece-title {
@@ -1659,56 +1654,14 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map[data-clear] .piece[data-face='side'] .piece-note {
   font-size: 12px;
 }
-/* The map on the table (order-round.ts): the goals in a row are named small, and whoever has something under it. */
-.map[data-holds] .land-name {
-  z-index: 0;
-}
-.map[data-holds] .land-title {
-  font-size: 13.5px;
-  line-height: 1.22;
-  -webkit-line-clamp: 4;
-}
-.map[data-holds] .land-count {
-  font-size: 12px;
-}
-/* What waits on the person lies before them: it isn't said a second time. */
-.map[data-holds] .land-count b {
-  display: none;
-}
-/* In a small window what is under a name begins sooner: it is said in fewer lines, and how far it is by its pieces. */
-.map[data-holds][data-small] .land-title {
-  -webkit-line-clamp: 3;
-}
-.map[data-holds][data-small] .land-count {
-  display: none;
-}
 .map[data-small][data-order='goals']:not([data-clear]) .land-title {
   -webkit-line-clamp: 2;
 }
 .map[data-small][data-order='goals']:not([data-clear]) .land-count {
   white-space: nowrap;
 }
-/* They are far apart and small: they come once each is where it goes. */
-.map[data-holds] :is(.land-name, .map-hold) {
-  animation-delay: calc(var(--vn-motion-duration-map-settle) * 2);
-}
 .map-people[data-round='table'] li[data-side] > .seat-name {
   pointer-events: auto;
-}
-.map-hold[data-ends] {
-  transform: translateX(-100%);
-}
-.map-hold {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 0;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  animation: said-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) var(--vn-motion-duration-map-settle)
-    backwards;
 }
 /* On wood what waits on the person is said darker than on the floor. */
 .map[data-table] .land-count b {

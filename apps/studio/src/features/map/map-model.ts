@@ -25,6 +25,8 @@ export interface Hand {
   kind: 'person' | 'sophia'
   id: string | null
   name: string
+  /** It is a tool of theirs that has it, and not they themselves. */
+  tool?: true
 }
 
 export interface TaskPiece extends Placed {
@@ -40,7 +42,11 @@ export interface TaskPiece extends Placed {
   decisionId: string | null
   /** What it waits on when that isn't the viewer. */
   waits: string | null
+  /** Someone else is named for that. */
+  theirs?: true
   said: string | null
+  /** The tasks of its plan it can't begin before, by their ids. */
+  after?: readonly string[]
   /** One that people gave each other (A39), and no part of a plan. */
   todo?: ProjectTask
 }
@@ -127,24 +133,40 @@ function askOf(item: ItemView | undefined, decisions: readonly BoardDecision[], 
 function handOf(item: PlanItem, view: ItemView | undefined): Hand | null {
   const executor = view?.assignment?.executor
   if (executor?.kind === 'sophia_native') return { kind: 'sophia', id: null, name: executor.display_name }
-  if (executor) return { kind: 'person', id: executor.owner_id, name: executor.display_name }
+  if (executor)
+    return {
+      kind: 'person',
+      id: executor.owner_id,
+      name: executor.display_name,
+      ...(executor.kind !== 'human' && { tool: true as const }),
+    }
   return item.assignee_kind === 'human' ? { kind: 'person', id: item.assignee_id, name: 'Someone on the team' } : null
 }
 
 /** What was observed of a planned item; before anything is, it is only planned. */
-const seenOf = (view: ItemView | undefined) => ({
-  state: view?.lifecycle ?? 'planned',
-  doer: view?.assignment?.executor.display_name ?? null,
-  said: view?.activity?.said ?? null,
-  waits: view?.waiting_on.find((w) => w.state === 'pending')?.detail ?? null,
-})
+const UNSEEN = { state: 'planned' as Lifecycle, doer: null, said: null, waits: null, theirs: false }
+function seenOf(view: ItemView | undefined) {
+  if (!view) return UNSEEN
+  const wait = view.waiting_on.find((w) => w.state === 'pending')
+  return {
+    state: view.lifecycle,
+    doer: view.assignment?.executor.display_name ?? null,
+    said: view.activity?.said ?? null,
+    waits: wait?.detail ?? null,
+    theirs: wait !== undefined && wait.respondent_id !== null,
+  }
+}
+
+/** What it waits on, but for this person: that is what it asks of them. */
+const waitOf = ({ waits, theirs }: ReturnType<typeof seenOf>) => ({ waits, ...(theirs && { theirs: true as const }) })
 
 function taskPieces(goal: GoalView | undefined, viewer: string | null, now: number): TaskPiece[] {
   const observed = new Map(goal?.items.map((i) => [i.work_id, i]))
   return (goal?.current_plan?.items ?? []).map((item) => {
     const view = observed.get(item.id)
     const { asks, decisionId } = askOf(view, goal?.decisions ?? [], viewer, now)
-    const { state, doer, said, waits } = seenOf(view)
+    const seen = seenOf(view)
+    const { state, doer, said } = seen
     return {
       kind: 'task',
       key: `task:${item.id}`,
@@ -157,8 +179,9 @@ function taskPieces(goal: GoalView | undefined, viewer: string | null, now: numb
       by: handOf(item, view),
       asks,
       decisionId,
-      waits: asks ? null : waits,
+      ...(asks ? { waits: null } : waitOf(seen)),
       said,
+      after: item.blocked_by,
     }
   })
 }

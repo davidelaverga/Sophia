@@ -45,20 +45,27 @@ export function useOrder(
   order: Order,
   islands: readonly Island[],
   where: Where,
-  asked: Omit<Asked, 'open' | 'page' | 'keeps'> & { pages?: Pages },
+  asked: Omit<Asked, 'open' | 'page' | 'keeps'> & { pages?: Pages; full?: Chart | undefined },
   /** What the words leave of a list. */
   keeps: ReadonlySet<string> | null = null,
 ) {
-  const { narrow, changed, lines, year, pages, rows, room = false, clear = false, seats } = asked
+  const { narrow, changed, lines, year, pages, rows, room = false, clear = false, seats, above, full } = asked
   const chart = useMemo(() => {
-    const as = { narrow, changed, lines, year, rows, room, clear, keeps, ...(seats && { seats }) }
-    const closed = arranged(order, islands, { open: null, ...as })
+    const as = { narrow, changed, lines, year, rows, room, clear, keeps, above, ...(seats && { seats }) }
+    const all = arranged(order, islands, { open: null, ...as })
+    // What isn't on the table from over it is in its goal: that is looked for in all there is.
+    const closed = full ?? all
     const { land, spot } = atOf(where, closed)
     const page = pages && spot && isPaged(spot.piece) ? pages.of(spot.piece) : undefined
     return land?.enters || page
-      ? arranged(order, islands, { open: land?.enters ? land.island.id : null, page, ...as })
-      : closed
-  }, [order, islands, where, narrow, changed, lines, year, pages, rows, room, clear, seats, keeps])
+      ? arranged(order, islands, {
+          open: land?.enters ? land.island.id : null,
+          page,
+          chosen: spot?.piece.kind,
+          ...as,
+        })
+      : all
+  }, [order, islands, where, narrow, changed, lines, year, pages, rows, room, clear, seats, keeps, above, full])
   const spots = useMemo(() => spotsOf(chart), [chart])
   return { chart, spots }
 }

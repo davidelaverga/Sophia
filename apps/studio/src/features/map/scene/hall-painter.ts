@@ -295,7 +295,8 @@ function dress(gl: Gl, room: Program, shown: HallShown) {
   gl.uniform2f(room.at('u_ring'), ...ringOf(shown))
   gl.uniform3f(room.at('u_from'), from.x, from.y, from.z)
   gl.uniform1f(room.at('u_table'), TABLE.z)
-  gl.uniform1f(room.at('u_reads'), rooms ? 0 : reads)
+  // From over it nothing is read on its table: it is as dark as it is.
+  gl.uniform1f(room.at('u_reads'), reads * (1 - Math.max(rooms?.apart ?? 0, rooms?.cut ?? 0)))
   gl.uniform1f(room.at('u_soft'), soft)
   gl.uniform1f(room.at('u_open'), open)
   gl.uniform1f(room.at('u_cut'), rooms?.cut ?? 0)

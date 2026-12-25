@@ -225,7 +225,8 @@ void main() {
   if (dot(u_eye3.xy, u_eye3.xy) > 28.0 && dot(v_at.xy, v_at.xy) > 24.0 && dot(v_at.xy, u_eye3.xy) > 0.0 && u_cut == 0.0) discard;
   // From outside one looks in over its front: the wall is whole behind, and goes down on both sides to a kerb.
   if (u_cut > 0.0 && dot(v_at.xy, v_at.xy) > 21.0) {
-    if (v_at.z > topAt(v_at.y, u_cut) || dot(v_at.xy, v_at.xy) > 36.0) discard;
+    // The cut goes over the wall's own end, a little in from its face: the two are never at one height.
+    if (v_at.z > topAt(v_at.y, u_cut) - 0.02 || dot(v_at.xy, v_at.xy) > 36.0) discard;
   }
   // Nor is what hangs over the table before what lies on it.
   if ((u_eye3.z > 2.3 || v_cut > 0.5) && v_at.z > 2.35 && dot(v_at.xy, v_at.xy) < 9.0 && v_at.z < u_eye3.z + 1.6) discard;

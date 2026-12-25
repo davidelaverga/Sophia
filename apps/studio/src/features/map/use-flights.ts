@@ -146,7 +146,7 @@ export function useView(size: Size | null, { panel, page, rows, flat, figures, p
     if (page) return { ...free, flat, pose, clear: { left: 0, top: head, right: 0, bottom: foot } }
     // What is read in a section stays clear of its name, which a phone has lower, and of what is at the window's foot.
     const [over, under] = [
-      round ? BAR : Math.max(free.clear.top, free.w < PHONE ? HEAD : 0),
+      round && free.w >= PHONE ? BAR : Math.max(free.clear.top, free.w < PHONE ? HEAD : 0),
       Math.max(free.clear.bottom, free.w < PHONE ? FOOT : foot),
     ]
     return { ...free, flat, pose, clear: { ...free.clear, top: over, bottom: under } }

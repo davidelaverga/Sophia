@@ -6,6 +6,7 @@
 // device remembers the map as it stood on their last visit (map-changes.ts). `map=at-19` opens it at that hour of the day.
 // `map=many` gives the person three projects more (next-map-many.ts); with `map=inside` there are people in one of their
 // rooms, and with `map=twelve` there are eight more.
+// `map=goals-20` gives it that many goals (next-map-lots.ts).
 // Simulated.
 import { keptReports } from './next-make.ts'
 import { personId } from './fake-people.ts'
@@ -85,13 +86,13 @@ const planItem = (goal: number, t: TaskMade, i: number): PlanItem => ({
   deliverable_ref: `map-deliverable-${String(goal)}-${String(i)}`,
   criteria_ref: `map-criteria-${String(goal)}`,
   parent_id: null,
-  blocked_by: [],
+  blocked_by: (t.after ?? []).map((n) => taskId(goal, n)),
   assignee_kind: t.doer ? 'assignment' : 'unassigned',
   assignee_id: t.doer ? `map-assignment-${String(goal)}-${String(i)}` : null,
   source_scope_ref: 'map-manifest',
   review_policy_ref: 'map-review-policy',
   recipe_ref: 'map-recipe',
-  activation: { kind: 'immediate', producer_work_id: null },
+  activation: { kind: t.after ? 'dependencies_satisfied' : 'immediate', producer_work_id: null },
 })
 
 const assignmentOf = (goal: number, t: TaskMade, i: number): ItemView['assignment'] =>
@@ -263,21 +264,24 @@ const opened = Date.now()
 
 const goalView = (g: GoalMade, n: number): GoalView => ({
   goal_id: goalId(n),
-  current_plan: {
-    schema_version: 'sophia.work.plan.v2',
-    plan_id: `map-plan-${String(n)}`,
-    project_id: PROJECT,
-    goal_id: goalId(n),
-    goal_revision: 1,
-    criteria_ref: `map-goal-criteria-${String(n)}`,
-    revision: 1,
-    mission_revision: 1,
-    source_manifest_ref: 'map-manifest',
-    state: 'accepted',
-    decision_ref: `map-plan-accepted-${String(n)}`,
-    assumptions: [],
-    items: g.tasks.map((t, i) => planItem(n, t, i)),
-  },
+  current_plan:
+    g.tasks.length === 0
+      ? null
+      : {
+          schema_version: 'sophia.work.plan.v2',
+          plan_id: `map-plan-${String(n)}`,
+          project_id: PROJECT,
+          goal_id: goalId(n),
+          goal_revision: 1,
+          criteria_ref: `map-goal-criteria-${String(n)}`,
+          revision: 1,
+          mission_revision: 1,
+          source_manifest_ref: 'map-manifest',
+          state: 'accepted',
+          decision_ref: `map-plan-accepted-${String(n)}`,
+          assumptions: [],
+          items: g.tasks.map((t, i) => planItem(n, t, i)),
+        },
   proposed_plans: [],
   next_checkpoint: null,
   items: g.tasks.map((t, i) => itemView(n, t, i)),

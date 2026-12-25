@@ -4,6 +4,7 @@ import { rad, type Pose } from './camera.ts'
 import { chartOf, union, type Box, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import type { Island, Piece, TaskPiece } from './map-model.ts'
 import type { Rows } from './order-rows.ts'
+import type { AskedAbove } from './order-above.ts'
 import type { Page } from './page.ts'
 import type { Line } from './use-digest.ts'
 
@@ -37,6 +38,10 @@ export interface Asked {
   clear?: boolean
   /** Who is at the table, and where. */
   seats?: readonly AtTable[]
+  /** The map is the room from over it: how large the stage is, and what stays where it was. */
+  above?: AskedAbove | undefined
+  /** What the piece that is open is. */
+  chosen?: Piece['kind'] | undefined
   /** This year, so a month of another says which. */
   year: number
 }

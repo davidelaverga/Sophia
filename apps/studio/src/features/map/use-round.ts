@@ -17,8 +17,8 @@ export type Round = NonNullable<Lies>['on']
 
 const WHO = 'section'
 
-/** `reads`: something is open to be read, and the room behind it goes out of focus. */
-export function useRound(lies: Lies, reads: boolean): void {
+/** `reads`: something is open to be read, and the room behind it goes out of focus. `above`: all of it is seen from over it. */
+export function useRound(lies: Lies, reads: boolean, above = false): void {
   const [world, furnished] = [useWorld(), useOffices()]
   useEffect(() => {
     if (!lies || !world || world === 'none') return undefined
@@ -28,13 +28,13 @@ export function useRound(lies: Lies, reads: boolean): void {
       .then((all) => {
         if (!live) return
         for (const one of all) world.scene.furnish(one)
-        haveRoom(WHO, { room, office, which: 'wide', lie: lies.lie, own: false, awake: false, behind: reads })
+        haveRoom(WHO, { room, office, which: 'wide', lie: lies.lie, own: false, awake: false, behind: reads, above })
       })
       .catch(() => undefined)
     return () => {
       live = false
     }
-  }, [world, lies, reads, furnished])
+  }, [world, lies, reads, above, furnished])
   const isIn = lies !== undefined
   useWays(isIn)
   useEffect(() => {

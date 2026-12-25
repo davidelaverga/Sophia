@@ -46,9 +46,16 @@ const AS_WRITTEN = 0.97
 /** What was found can always be made out, even when it is all over the project. */
 const leastFound = 0.3
 
+/** What is looked at whatever is open or found there: the board, where nothing moves but the card that grows; and the room
+ * from over it, where what is found is lit where it is, or gone down to. */
+function steadyOf({ lies, above, look, box }: Chart): Box | null {
+  if (lies?.on === 'board') return box
+  return (above && look?.whole) ?? null
+}
+
 export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
-  // On the board nothing moves but the card that grows: all of it is there to be read, and to be found.
-  if (chart.lies?.on === 'board') return fit([chart.box], view, chart.look)
+  const steady = steadyOf(chart)
+  if (steady) return fit([steady], view, chart.look)
   if (seen.found && seen.found.length > 0) return onFound(seen.found, chart, view)
   // Written as large as the rest of the app: its top is a little nearer than the floor the look is measured on.
   if (seen.spot?.page) return fit([boxAround([seen.spot])], view, { most: AS_WRITTEN })

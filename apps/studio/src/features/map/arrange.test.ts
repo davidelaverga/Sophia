@@ -980,9 +980,11 @@ describe('any section as a list', () => {
 describe('a section in the office and clear', () => {
   const office = (order: Order, over: Partial<Asked> = {}) => arranged(order, PROJECT, asked({ room: true, ...over }))
   const clear = (order: Order, over: Partial<Asked> = {}) => office(order, { clear: true, ...over })
+  // The map is the room from over it (order-above.test.ts).
+  const OTHERS = ORDERS.filter((o) => o !== 'map')
 
   it('has the same pieces in both, in the same place of the room', () => {
-    for (const order of ORDERS) {
+    for (const order of OTHERS) {
       assert.deepEqual(new Set(keysOn(clear(order))), new Set(keysOn(office(order))), order)
       assert.equal(clear(order).lies?.on, office(order).lies?.on, order)
       assert.ok(office(order).lies, order)
@@ -994,7 +996,7 @@ describe('a section in the office and clear', () => {
   })
 
   it('is seen from straight over the table where it lies on that', () => {
-    for (const order of ['map', 'goals'] as const) {
+    for (const order of ['goals'] as const) {
       assert.equal(clear(order).look?.pose.up, Math.PI / 2, order)
       assert.deepEqual(clashes(clear(order)), [], order)
     }

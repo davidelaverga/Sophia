@@ -85,12 +85,8 @@ const flatOf = ({ to }: Solid) => to.map((n, i) => (i === AT.z ? -UNDER : n))
 /** And where it goes when it isn't there any more: down, until none of it shows. */
 const sunkOf = (v: readonly number[]) =>
   v.map((n, i) => (i === AT.z ? Math.min(n - UNDER * 2.6, -UNDER - (v[AT.tall] ?? 0)) : n))
-/** The same solid on its way there: what is piled on it goes with it, and so does the shadow of them all. */
-export function sunk(s: Solid): Solid {
-  const to = sunkOf(s.to)
-  const by = at(to, AT.z) - at(s.to, AT.z)
-  return { ...s, to, ...(s.casts && { casts: s.casts + by }) }
-}
+/** The same solid on its way there: what is piled on it goes with it, and so does the shadow of them all (highOf). */
+export const sunk = (s: Solid): Solid => ({ ...s, to: sunkOf(s.to) })
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -174,15 +170,23 @@ function leavesOf(s: Solid, v: readonly number[], borne: Borne): number[] {
 const pieceFours = (s: Solid, v: readonly number[], leaves: boolean, borne: Borne): number[] =>
   s.kind === KINDS.sheets && leaves ? leavesOf(s, v, borne) : solidFours(s, v, wholeOf(v, borne))
 
+/** How high what is piled here reaches over the floor at this moment: it casts for them all. Each of them comes up from under
+ * the floor as soon as the others, and goes down there so: there is no shadow of what isn't over it yet, nor any longer. */
+function highOf({ casts, to }: Solid, v: readonly number[]): number {
+  const [z, own, end] = [at(v, AT.z), at(v, AT.z) + at(v, AT.tall), at(to, AT.z)]
+  if (casts === undefined) return own
+  if (end <= -UNDER) return own + Math.max(0, casts - at(to, AT.tall)) * (1 - Math.min(1, Math.max(0, z / end)))
+  if (z < end) return ((casts + UNDER) * (z + UNDER)) / (end + UNDER) - UNDER
+  return own + Math.max(0, casts - end - at(to, AT.tall))
+}
+
 /** The shadow of what stands on the floor, or the outline of what will stand there. */
 export function floorFours(s: Solid, v: readonly number[], drawn: number): number[] {
-  // What is piled on it goes with it, so it casts for them all.
-  const over = s.casts === undefined ? 0 : Math.max(0, s.casts - at(s.to, AT.z) - at(s.to, AT.tall))
-  const [z, tall, grown, dim] = [at(v, AT.z), at(v, AT.tall) + over, at(v, AT.grown), at(v, AT.dim)]
+  const [z, high, grown, dim] = [at(v, AT.z), highOf(s, v), at(v, AT.grown), at(v, AT.dim)]
   const line = s.outline ? 1 : 0
   return [
     [at(v, AT.x), at(v, AT.y), (at(v, AT.w) / 2) * grown, (at(v, AT.h) / 2) * grown],
-    [0.05, Math.max(0, z), Math.max(0, z + tall), 0.62 * (1 - dim * 0.4) * Math.max(0, Math.min(1, (z + tall) / 40))],
+    [0.05, Math.max(0, z), Math.max(0, high), 0.62 * (1 - dim * 0.4) * Math.max(0, Math.min(1, high / 40))],
     [s.round, line, line * drawn * 0.8, 0],
   ].flat()
 }
@@ -470,6 +474,8 @@ function herOf(m: Standing): Pick<Frame, 'orb' | 'her'> {
   }
 }
 
+/** Seen from over it, by itself, the room is on a plain ground: the day falls in through its own windows and nowhere else. */
+const onGround = (hall: HallShown | null) => (hall?.rooms?.apart === 0 ? 1 - hall.rooms.cut : 1)
 const panesOf = (look: Camera, view: View) => mix(PANES.map * tiltOf(look.k, view), PANES.room, view.pose?.held ?? 0)
 
 /** All that is drawn at one moment. */
@@ -517,7 +523,7 @@ function frameAt(m: Moment): Frame {
     orb,
     people: m.people.map((p) => ({ ...inRoom(look, view, p), round: p.r, there: p.there, voice: p.voice })),
     her,
-    panes: panesOf(look, view),
+    panes: panesOf(look, view) * onGround(m.hall),
     hall: m.hall,
   }
 }
@@ -547,7 +553,7 @@ interface Run {
   part: number
   tell: ((see: See | null) => void) | null
   eye: Place3 | null
-  /** The room as it was last drawn from inside. */
+  /** The room as it was last drawn, where it is the only one. */
   seen: { hall: HallShown; look: Camera; view: View } | null
   swings: boolean
   /** This drawing was due as soon as the last one was done. */
@@ -611,7 +617,7 @@ const goes = ({ looked, solids, lights, hall }: Run, now: number) =>
 /** From where the room is seen now, and where on the page what is in it is, for who asked. */
 function tellRoom(run: Run, hall: HallShown | null, { look, view }: Pick<Moment, 'look' | 'view'>) {
   run.eye = hall && eyeIn(hall.lie, look, view)
-  run.seen = hall && !hall.rooms ? { hall, look, view } : null
+  run.seen = hall && !hall.rooms?.apart ? { hall, look, view } : null
   run.swings = hall?.swings === true
   run.tell?.(hall && seeing(hall, look, view))
 }

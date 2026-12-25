@@ -1,4 +1,4 @@
-// What of the room is a place of its own (docs/plans/studio-room.md): the board is Tasks', the table the map's, the shelves
+// What of the room is a place of its own (docs/plans/studio-room.md): the board is Tasks', the table Goals', the shelves
 // Knowledge's and the windows are where what is new is left. Which of them is before a way from the eye. Pure.
 import { LEDGE } from './lie.ts'
 import { BOARD, TABLE, type Place3 } from './place.ts'

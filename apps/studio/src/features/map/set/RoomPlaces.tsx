@@ -2,20 +2,20 @@
 // with light on it, and a press goes there. It is the bar's own link that is pressed, so it is offered only where the bar
 // offers it, and whoever has no pointer has the bar.
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import type { Order } from '../../../app/map.ts'
 import { roomNow } from '../world/world.ts'
 import { NAMED, placeAt, type PlaceIn } from './places-in.ts'
 import { pressedBy } from './pressing.ts'
+import { linkTo } from './way-to.ts'
 import './room-places.css'
 
 /** Each by its section's address; and what it is called there. */
-const GOES: Record<PlaceIn, { to: string; name: string }> = {
+const GOES: Record<PlaceIn, { to: Order; name: string }> = {
   board: { to: 'work', name: 'Tasks' },
-  table: { to: 'map', name: 'Map' },
+  table: { to: 'goals', name: 'Goals' },
   shelf: { to: 'knowledge', name: 'Knowledge' },
   window: { to: 'updates', name: 'Updates' },
 }
-const linkTo = (place: PlaceIn) =>
-  document.querySelector<HTMLAnchorElement>(`.view-nav a[href*="/${GOES[place].to}"]:not([aria-current])`)
 
 interface Props {
   stage: RefObject<HTMLElement | null>
@@ -38,7 +38,7 @@ function under(e: PointerEvent): On | null {
   const scene = roomNow()?.scene
   const ray = scene?.ray({ x: e.clientX, y: e.clientY })
   const place = ray ? placeAt(ray) : null
-  if (!scene || !place || !linkTo(place)) return null
+  if (!scene || !place || !linkTo(GOES[place].to)) return null
   const at = scene.where(NAMED[place])
   if (!at) return null
   return { place, x: within(at.x, innerWidth, 70), y: within(at.y, innerHeight, 140) }
@@ -65,7 +65,7 @@ function usePlaceUnder({ stage, isRoom, busy }: Props) {
       // What has the board is before the room: until it is left there is nowhere else to go by it.
       const next = free && !line && !el.hasAttribute('data-made') ? under(e) : null
       setOn((was) => (was?.place === next?.place ? was : next))
-      return line ? line.press : next ? () => linkTo(next.place)?.click() : null
+      return line ? line.press : next ? () => linkTo(GOES[next.place].to)?.click() : null
     }
     const down = (e: PointerEvent) => {
       began = { x: e.clientX, y: e.clientY }

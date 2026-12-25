@@ -4,6 +4,7 @@
 import type { Goal } from '@sophia/contracts'
 import type { Lifecycle } from '../src/features/work/planning/board-view.ts'
 import { PROJECT } from './data.ts'
+import { asMany } from './next-map-lots.ts'
 
 export const id = (tail: string) => `00000000-0000-4000-8000-${tail.padStart(12, '0')}`
 
@@ -23,6 +24,8 @@ export interface TaskMade {
   /** A decision of the page's own person about it. */
   decide?: { question: string; choices: readonly [string, string] }
   said?: string
+  /** The tasks of its goal it can't begin before, by where they are in it. */
+  after?: readonly number[]
 }
 
 export interface ReportMade {
@@ -48,7 +51,7 @@ export interface GoalMade {
 
 const done = (title: string, doer: string | null = SOPHIA): TaskMade => ({ title, state: 'complete', doer })
 
-export const GOALS: readonly GoalMade[] = [
+const OWN: readonly GoalMade[] = [
   {
     title: 'Roll the new onboarding out to every region',
     outcome: 'Every new team reaches a first shared report inside its first week, in every region.',
@@ -63,8 +66,8 @@ export const GOALS: readonly GoalMade[] = [
         doer: MARCO,
         said: 'Editing the calendar rules',
       },
-      { title: 'Compare activation across regions', state: 'planned', doer: null },
-      { title: 'Write the rollout note', state: 'planned', doer: LUCIA },
+      { title: 'Compare activation across regions', state: 'planned', doer: null, after: [2, 3] },
+      { title: 'Write the rollout note', state: 'planned', doer: LUCIA, after: [4] },
     ],
     reports: [
       {
@@ -100,7 +103,7 @@ export const GOALS: readonly GoalMade[] = [
         },
       },
       { title: 'Answer setup questions within a day', state: 'running', doer: TOMAS },
-      { title: 'Test the handover with two teams', state: 'planned', doer: null },
+      { title: 'Test the handover with two teams', state: 'planned', doer: null, after: [1] },
     ],
     reports: [
       {
@@ -162,7 +165,7 @@ export const GOALS: readonly GoalMade[] = [
         doer: MARCO,
         waits: { detail: 'Run a shell command: pnpm --filter @sophia/help test', yours: true },
       },
-      { title: 'Measure tickets again in January', state: 'planned', doer: null },
+      { title: 'Measure tickets again in January', state: 'planned', doer: null, after: [1, 2] },
     ],
     reports: [
       {
@@ -189,7 +192,7 @@ export const GOALS: readonly GoalMade[] = [
       done('Time each step of the setup'),
       done('Drop the two slowest steps', MARCO),
       { title: 'Offer a sample report on day one', state: 'ready_for_review', doer: SOPHIA },
-      { title: 'Ask for less before the first report', state: 'planned', doer: LUCIA },
+      { title: 'Ask for less before the first report', state: 'planned', doer: LUCIA, after: [2] },
     ],
     reports: [
       {
@@ -222,11 +225,13 @@ export const GOALS: readonly GoalMade[] = [
     status: 'ready',
     tasks: [
       { title: 'Collect what similar tools charge', state: 'planned', doer: SOPHIA },
-      { title: 'Ask five small teams what they expect', state: 'planned', doer: LUCIA },
+      { title: 'Ask five small teams what they expect', state: 'planned', doer: LUCIA, after: [0] },
     ],
     reports: [],
   },
 ]
+
+export const GOALS = asMany(OWN)
 
 /** Reports no goal's work made. */
 export const LOOSE_REPORTS: readonly ReportMade[] = [

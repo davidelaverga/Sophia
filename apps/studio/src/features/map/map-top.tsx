@@ -9,6 +9,8 @@ import { changesWords } from './map-changes.ts'
 import type { Land } from './map-layout.ts'
 import { yoursOn, type Island, type TaskPiece } from './map-model.ts'
 import type { Changes } from './use-changes.ts'
+import { HeadAbove, HeadNear } from './AboveView.tsx'
+import type { GoalNow } from './held-up.ts'
 import type { At } from './use-chart.ts'
 import { SEEN_HELP, seenWords, useMarkSeen } from '../updates/mark-seen.ts'
 import { ALL, type Where } from './use-where.ts'
@@ -28,8 +30,12 @@ interface TopProps {
   whole: (() => void) | null
   tasks: TasksRead
   changes: Changes
-  /** What waits on the person is on the table before them already. */
+  /** From over the room, what it says in place of the section's name, and how many goals its table has no room for. */
+  says: { says: string; beyond: number } | null
+  /** What waits on the person is before them already: the room is seen from over it. */
   inFront: boolean
+  /** The goal whose pile one has gone down to. */
+  near: GoalNow | null
   /** What Updates has: how much is new, and up to where the project has it. */
   news: { count: number; sequence: string | null }
   /** That nothing is new is said where the last of it stands. */
@@ -54,16 +60,34 @@ export const NAMES: Readonly<Record<Order, string>> = {
 const inOf = ({ land, spot }: At, order: Order) =>
   land && (land.enters || !land.form || (spot && order === 'knowledge')) ? land : null
 
-export function MapTop({ order, at, islands, press, whole, tasks, changes, news, last, inFront, ...who }: TopProps) {
+export function MapTop({
+  order,
+  at,
+  islands,
+  press,
+  whole,
+  tasks,
+  changes,
+  news,
+  last,
+  inFront,
+  near,
+  says,
+  ...who
+}: TopProps) {
   const land = inOf(at, order)
   useLampOf('.map-lamp')
   return (
     <div className="map-top" data-own>
       <span className="map-lamp" />
-      <Path {...{ order, land, whole, press }} open={at.spot !== null} />
+      {near ? (
+        <HeadNear goal={near} onOut={() => press(ALL)} />
+      ) : (
+        <Path {...{ order, land, whole, press, says }} open={at.spot !== null} />
+      )}
       <span className="map-her" ref={haveHead} />
       {/* The other sections have what waits on them in front of them already, or are about something else. */}
-      {order === 'map' && !inFront && <Yours yours={yoursOn(islands)} at={at.spot?.piece.key ?? null} press={press} />}
+      {order === 'map' && !inFront && <Yours {...{ press }} yours={yoursOn(islands)} at={at.spot?.piece.key ?? null} />}
       <TasksSaid {...tasks} />
       {order === 'map' && !land && !whole && <Changed {...changes} />}
       {order === 'updates' && !land && !last && <News {...news} {...who} onSeen={changes.seen} />}
@@ -71,16 +95,18 @@ export function MapTop({ order, at, islands, press, whole, tasks, changes, news,
   )
 }
 
-interface PathProps extends Pick<TopProps, 'order' | 'whole' | 'press'> {
+interface PathProps extends Pick<TopProps, 'order' | 'whole' | 'press' | 'says'> {
   land: Land | null
   /** Whether a piece is open beside the map. */
   open: boolean
 }
 
 /** The section's name where every section's is; further in, the way back out. */
-function Path({ order, land, whole, press, open }: PathProps) {
+function Path({ order, land, whole, press, open, says }: PathProps) {
   if (!land && !whole)
-    return (
+    return says ? (
+      <HeadAbove {...says} />
+    ) : (
       <h2 key={order} className="map-title">
         {NAMES[order]}
       </h2>

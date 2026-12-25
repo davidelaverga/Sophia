@@ -5,16 +5,15 @@
 import type { Order } from '../../app/map.ts'
 import { chartOf, LONGER, type Chart, type Land } from './map-layout.ts'
 import type { Island, Piece } from './map-model.ts'
-import { goalsOf, sheeted, stripsOf, tabled } from './order-goals.ts'
+import { goalsOf, sheeted, tabled } from './order-goals.ts'
 import { knowledgeOf } from './order-knowledge.ts'
-import { clearOf } from './order-clear.ts'
 import { mapOf, STRAIGHT } from './order-map.ts'
-import { roundOf } from './order-round.ts'
 import { LINES, rowsOf } from './order-rows.ts'
 import { boardOf } from './order-board.ts'
 import { CAME_LAST, lastOf, ledgeOf, THESE } from './order-ledge.ts'
 import { shelvesOf } from './order-shelf.ts'
 import { workOf } from './order-work.ts'
+import { aboveOf } from './order-above.ts'
 import {
   across,
   BESIDE,
@@ -171,17 +170,21 @@ const onSheet = (chart: Chart): Chart =>
 
 /** Where everything stands in this order, with the piece that is open as its own page. */
 export const arranged = (order: Order, islands: readonly Island[], asked: Asked): Chart =>
-  asked.room && (asked.rows !== undefined || asked.narrow)
+  asked.room && !isAbove(order, asked) && (asked.rows !== undefined || asked.narrow)
     ? onSheet(setOutIn(order, islands, { ...asked, room: false, clear: true }))
     : setOutIn(order, islands, asked)
+
+/** The map is the room from over it, where there is one, but as a list. */
+const isAbove = (order: Order, { above, room, rows }: Asked) =>
+  order === 'map' && room === true && above !== undefined && rows === undefined
 
 function setOutIn(order: Order, islands: readonly Island[], asked: Asked): Chart {
   const { rows, page, narrow } = asked
   const chart = rows ? rowsOf(order, islands, rows, asked) : inOrder(order, islands, asked)
+  if (chart.above) return chart
   // In a list, as on a phone, what is under it goes down for it.
   const read = page && !isUpright(chart) ? withPage(chart, page, narrow || rows !== undefined) : chart
-  // The map's own table keeps its size: only what is open on it takes all of it.
-  return chart.lies?.on === 'table' && !chart.clear && !(chart.holds && !page) ? tabled(read) : read
+  return chart.lies?.on === 'table' && !chart.clear ? tabled(read) : read
 }
 
 /** On the shelves while there are any to stand there; all of them, once there are more than those hold, are on the floor. */
@@ -191,15 +194,10 @@ function reportsOf(islands: readonly Island[], asked: Asked): Chart {
   return shelved ? shelvesOf(islands, asked) : knowledgeOf(islands, asked)
 }
 
-/** On the table of the room, in lines with it open and clear, or where the map has always had them. */
-function goalsOn(islands: readonly Island[], asked: Asked): Chart {
-  if (asked.clear) return asked.narrow ? stripsOf(islands, asked) : clearOf(islands, asked)
-  return asked.room ? roundOf(islands, asked) : mapOf(islands, asked)
-}
-
 function inOrder(order: Order, islands: readonly Island[], asked: Asked): Chart {
   if (islands.length === 0) return chartOf(islands)
-  if (order === 'map') return goalsOn(islands, asked)
+  if (order === 'map')
+    return asked.room && asked.above ? aboveOf(islands, { ...asked, above: asked.above }) : mapOf(islands, asked)
   if (order === 'goals') return goalsOf(islands, asked)
   if (order === 'work')
     return (asked.room || asked.clear) && !asked.narrow ? boardOf(islands, asked) : workOf(islands, asked)

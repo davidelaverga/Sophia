@@ -8,7 +8,7 @@ import type { SourcedB1Research } from '../explore/sourced-b1-input.ts'
 import type { View } from '../../app/route.ts'
 import { CONVERSATIONS } from '../../app/vision.ts'
 import { ADDRESS_NAMED } from '../resources/useAddressed.ts'
-import { GOAL, showInAddress, TASK, TODO } from '../resources/link.ts'
+import { GOAL, PIECE, showInAddress, TASK, TODO } from '../resources/link.ts'
 
 export type Arrival =
   | { view: 'conversations'; conversationId: string; passage?: SelectedWorkPassage }
@@ -20,6 +20,8 @@ export type Arrival =
   | { view: 'work'; taskId?: string | undefined; todoId?: string | undefined }
   /** A goal's sheet in Goals, named in the address (report-origin.md). */
   | { view: 'goals'; goalId: string }
+  /** A report on the shelves, by the piece it is there (map/use-where.ts). */
+  | { view: 'knowledge'; key: string }
 
 interface Go {
   go: (to: Arrival) => void
@@ -50,6 +52,17 @@ export function useAskSophia(): ((question: string) => void) | null {
   return (question) => go({ view: 'conversations', ask: question })
 }
 
+/** What of it is named in the address after the view's own push (which carries no fragment): the board, Goals or the shelves
+ * open it (useOpenTask, useOpenGoal), as a link followed does. None where the view takes what arrives by itself. */
+function namesOf(to: Arrival): readonly (readonly [string, string])[] | null {
+  if (to.view === 'goals') return [[to.goalId, GOAL]]
+  if (to.view === 'knowledge') return [[to.key, PIECE]]
+  if (to.view !== 'work') return null
+  return [[to.taskId, TASK] as const, [to.todoId, TODO] as const].flatMap(([id, prefix]) =>
+    id === undefined ? [] : [[id, prefix] as const],
+  )
+}
+
 export function ProjectGoProvider({
   onShow,
   onHome,
@@ -69,16 +82,11 @@ export function ProjectGoProvider({
         if (to.research.projectId !== researchProjectId) return
         setResearch(to.research)
       }
-      if (to.view !== 'work' && to.view !== 'goals') setArrival(to)
+      const names = namesOf(to)
+      if (!names) setArrival(to)
       onShow(to.view)
-      // A task or a goal is named in the address after the view's own push (which carries no fragment): the board or
-      // Goals opens it (useOpenTask, useOpenGoal), as a link followed does.
-      if (to.view === 'work' && to.taskId !== undefined) showInAddress(to.taskId, TASK)
-      if (to.view === 'work' && to.todoId !== undefined) showInAddress(to.todoId, TODO)
-      if (to.view === 'goals') {
-        showInAddress(to.goalId, GOAL)
-        window.dispatchEvent(new Event(ADDRESS_NAMED))
-      }
+      for (const [id, prefix] of names ?? []) showInAddress(id, prefix)
+      if (to.view === 'goals' || to.view === 'knowledge') window.dispatchEvent(new Event(ADDRESS_NAMED))
     },
     [onShow, researchProjectId],
   )

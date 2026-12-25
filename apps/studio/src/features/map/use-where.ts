@@ -2,12 +2,11 @@
 // of it, one goal, or one piece. A press adds an entry; a move by hand only corrects the one there is.
 import { useCallback, useEffect, useState } from 'react'
 import { useOnBackForward } from '../../app/useOnBackForward.ts'
-import { DECISION, GOAL, linkedId, linkHash, TASK, TODO } from '../resources/link.ts'
+import { DECISION, GOAL, linkedId, linkHash, PIECE, TASK, TODO } from '../resources/link.ts'
 import { ADDRESS_NAMED } from '../resources/useAddressed.ts'
 
 export type Where = { at: 'all' } | { at: 'island'; id: string } | { at: 'piece'; key: string }
 
-const PIECE = '#on-'
 /** A task named by the decision it waits on (map-layout.ts, spotAt). */
 const DECIDES = 'decision:'
 export const ALL: Where = { at: 'all' }

@@ -7,7 +7,7 @@ import { answerDecision } from '../../../api/work.ts'
 import { tokenSubject } from '../../../app/auth-callback.ts'
 import { ANSWER_SAID } from '../../work/planning/answer-said.ts'
 import { answerKey, operationFor, sendAnswer, useAnswer, type Answer } from '../../work/planning/answers.ts'
-import type { BoardDecision, BoardView } from '../../work/planning/board-view.ts'
+import type { BoardDecision, GoalView } from '../../work/planning/board-view.ts'
 import { latestDecisions } from '../../work/planning/plan.ts'
 import { boardKey } from '../../work/planning/project-board.ts'
 import { decideWith } from '../../work/planning/served.ts'
@@ -58,8 +58,8 @@ interface Deciding {
 
 /** `open`: the decision that has the board; null with none. */
 export function useDeciding(
-  { projectId, identity: { token, name } }: Project,
-  board: BoardView | undefined,
+  { projectId, identity: { token, name } }: Pick<Project, 'projectId' | 'identity'>,
+  board: { goals: readonly GoalView[] } | undefined,
   open: string | null,
   onDone: (known: Known) => void,
 ): Deciding {

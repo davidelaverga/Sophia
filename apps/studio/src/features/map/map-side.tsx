@@ -241,7 +241,7 @@ const TaskFacts = ({ piece }: { piece: TaskPiece }) => (
   </dl>
 )
 
-function InTasks({
+export function InTasks({
   id,
   request,
   todo = false,

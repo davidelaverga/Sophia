@@ -5,6 +5,8 @@ const TAKES = { read: 3000, there: 1250 }
 
 const landed = new Set<() => void>()
 let landing: ReturnType<typeof setTimeout> | undefined
+/** The room it is into is known, and the eye is on its way there: what is asked of that room meanwhile begins nothing anew. */
+let comes = false
 
 export const goesIn = (): boolean => landing !== undefined
 
@@ -14,6 +16,7 @@ export function onLanded(tell: () => void): () => void {
 }
 
 export function lands(): void {
+  comes = false
   if (landing === undefined) return
   clearTimeout(landing)
   landing = undefined
@@ -22,13 +25,15 @@ export function lands(): void {
 }
 
 export function setsOut(ms = TAKES.read): void {
+  comes = ms !== TAKES.read
   clearTimeout(landing)
   document.documentElement.setAttribute('data-goes-in', '')
   landing = setTimeout(lands, ms)
 }
 
-/** Someone has the room now: from inside, or from outside again. */
-export function comesTo(outside: boolean): void {
+/** Someone has the room now: from inside, or from outside again. `was`: until this moment it was seen from outside, and whoever
+ * has it now asked for it before that was let go of. */
+export function comesTo(outside: boolean, was = false): void {
   if (outside) lands()
-  else if (goesIn()) setsOut(TAKES.there)
+  else if (was || (goesIn() && !comes)) setsOut(TAKES.there)
 }

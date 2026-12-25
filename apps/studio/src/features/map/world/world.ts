@@ -52,7 +52,7 @@ export function haveRoom(who: string, hall: Hall | null): void {
   if (!hall && holds !== who) return
   const out = hall?.rooms !== undefined
   if (outside && !hall) setsOut()
-  else if (hall) comesTo(out)
+  else if (hall) comesTo(out, outside)
   outside = out
   holds = hall ? who : null
   roomNow()?.scene.hall(hall)

@@ -25,6 +25,8 @@ export interface Hall {
   behind: boolean
   /** It is one of those that are seen from outside (rooming.ts), and it lies as the one the eye goes into does. */
   rooms?: Rooms3 | undefined
+  /** All of it is looked at from over its walls (order-above.ts), which are cut down for that. */
+  above?: boolean | undefined
 }
 
 /** Two parts of the board, each by its left, top, width and height, 0…1 of it: the step she is at, and what she is at work on. */
@@ -123,6 +125,8 @@ const TIMES = {
   clears: 900,
   bares: 1900,
 }
+/** Its walls go down as the eye goes up out of it; and up again only once the eye is in: never before it. */
+const CUTS = { falls: 460, rises: 560, after: 900 }
 /** From one of the rooms into another: this one goes, and then that one is there, seen from a step behind one's seat. */
 const THROUGH = { goes: 240, comes: 620, behind: 0.9 }
 /** One comes into the Studio from a few steps behind one's seat, and a little higher: the room is walked into. */
@@ -280,6 +284,12 @@ function seating() {
   }
 }
 
+/** Its walls on their way down, or up again after whoever goes in. */
+function cutting(was: Going, { above }: Hall, now: number, atOnce: { quick: boolean; opens: boolean }): Going {
+  if (atOnce.quick || atOnce.opens) return still([above ? 1 : 0])
+  return above ? headFor(was, [1], now, CUTS.falls) : headFor(was, [0], now, CUTS.rises, CUTS.after)
+}
+
 /** What of it comes and goes by itself: all of it, her light, how far out of focus it is, and the light to read by. */
 function coming() {
   let is = {
@@ -289,9 +299,12 @@ function coming() {
     reads: still([0]),
     open: still([0]),
     clears: still([0]),
+    cut: still([0]),
   }
   return {
     now: () => is,
+    /** How far its walls are down. */
+    cut: (now: number) => whole(is.cut, now),
     /** How far each of them has come. */
     shown: (now: number, loud: number) => ({
       soft: whole(is.soft, now),
@@ -314,7 +327,8 @@ function coming() {
     go: (now: number, quick: boolean, held: number) => {
       is = { ...is, there: headFor(is.there, [0], now, quick ? 0 : TIMES.goes, quick ? 0 : held) }
     },
-    come: ({ behind, own, awake, seen = false }: Hall, now: number, quick: boolean) => {
+    come: (hall: Hall, now: number, quick: boolean) => {
+      const { behind, own, awake, seen = false } = hall
       const ms = (n: number) => (quick ? 0 : n)
       const opens = whole(is.there, now) < 0.01
       const reads = [own ? 0 : 1]
@@ -322,6 +336,7 @@ function coming() {
         there: is.there.to[0] === 1 && !quick ? is.there : headFor(is.there, [1], now, seen ? 0 : ms(TIMES.comes)),
         clears: headFor(is.clears, [own ? 1 : 0], now, ms(TIMES.clears)),
         open: headFor(is.open, [0], now, ms(TIMES.opens)),
+        cut: cutting(is.cut, hall, now, { quick, opens }),
         soft: headFor(is.soft, [behind ? 1 : 0], now, ms(TIMES.soft)),
         reads: opens ? still(reads) : headFor(is.reads, reads, now, ms(TIMES.swings)),
         hers: headFor(
@@ -501,6 +516,12 @@ function passing() {
   }
 }
 
+/** Looked at from outside, one of many or by itself. */
+const isOutside = ({ rooms, above }: Hall) => rooms !== undefined || above === true
+/** By itself it is as from inside, but for its walls. */
+const cutDown = ({ room, office }: Hall, cut: number): RoomsShown | null =>
+  cut <= 0.001 ? null : { apart: 0, cut, all: [{ id: room, office, x: 0, y: 0, lit: 0, hers: 0, voices: [] }] }
+
 const isLeaving = (next: Hall | null | 'gone' | 'opens'): next is null | 'gone' | 'opens' =>
   next === null || next === 'gone' || next === 'opens'
 /** One goes into a room that isn't the one one is in; to look at all of them from outside is not that. */
@@ -539,14 +560,14 @@ export function hallOn() {
       }
       if (at && isOther(at, next) && !comes.gone(now)) {
         passes.from(at, now, quick)
-        lies.through(next.lie, now + THROUGH.goes, quick || next.rooms !== undefined)
+        lies.through(next.lie, now + THROUGH.goes, quick || isOutside(next))
         comes.through(now)
       }
       at = next
       const moved = rooms.be(next.rooms, now, quick || comes.gone(now))
       if (moved) lies.over(next.lie, moved)
       // Seen from outside it is there at once: one doesn't come out of a room one wasn't in.
-      if (comes.gone(now)) lies.gone(next.lie, quick || next.rooms !== undefined, comes.opened(now))
+      if (comes.gone(now)) lies.gone(next.lie, quick || isOutside(next), comes.opened(now))
       lies.be(next.lie, now, quick)
       comes.come(next, now, quick)
     },
@@ -570,7 +591,7 @@ export function hallOn() {
       const is = whole(comes.now().there, now)
       const { left, ...seen } = passes.now(now, is)
       if (!at || seen.there <= 0.001) return null
-      const lie = lies.is(now, { ...look, out: at.rooms !== undefined }) ?? at.lie
+      const lie = lies.is(now, { ...look, out: isOutside(at) }) ?? at.lie
       const [outside, is3] = [rooms.shows(now), marks.is(now)]
       return {
         ...seen,
@@ -581,7 +602,7 @@ export function hallOn() {
         ...comes.shown(now, loud * is),
         voices: voices.lights(at.which, now),
         seats: crowd.sit(now),
-        rooms: outside,
+        rooms: outside ? { ...outside, cut: Math.max(outside.cut, comes.cut(now)) } : cutDown(at, comes.cut(now)),
         ...is3,
         ...goesOut(lie, at.own, look, is3),
         ...(outside && { pieces: piecesAt(lies.part(now)) }),

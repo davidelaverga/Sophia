@@ -233,6 +233,35 @@ describe('the room as it opens', () => {
   })
 })
 
+describe('the room from over it', () => {
+  const plain = { ...room, own: false, awake: false, behind: false }
+  const cutAt = (hall: ReturnType<typeof hallOn>, now: number) => hall.shows(now, 0, LOOK)?.rooms?.cut ?? 0
+  it('has its walls down as the eye goes up, and up again only after it is in', () => {
+    const hall = hallOn()
+    hall.be(plain, 0, false)
+    assert.equal(cutAt(hall, LATER), 0)
+    hall.be({ ...plain, above: true }, LATER, false)
+    assert.ok(cutAt(hall, LATER + 200) > 0 && cutAt(hall, LATER + 200) < 1)
+    assert.equal(cutAt(hall, LATER + 600), 1)
+    hall.be(plain, 2 * LATER, false)
+    assert.equal(cutAt(hall, 2 * LATER + 800), 1)
+    assert.equal(cutAt(hall, 3 * LATER), 0)
+  })
+  it('is the same room, by itself and with its own light', () => {
+    const hall = hallOn()
+    hall.be({ ...plain, above: true }, 0, false)
+    const is = hall.shows(LATER, 0, LOOK)
+    assert.equal(is?.rooms?.all.length, 1)
+    assert.equal(is.rooms.apart, 0)
+    assert.equal(is.pieces, 1)
+  })
+  it('is so at once where one begins there', () => {
+    const hall = hallOn()
+    hall.be({ ...plain, above: true }, 0, false)
+    assert.equal(cutAt(hall, 100), 1)
+  })
+})
+
 describe('from one of the rooms into another', () => {
   const own = {
     ...room,
