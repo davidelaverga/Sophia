@@ -1,12 +1,13 @@
 // The people in the room as the figures they made (docs/plans/table-figures.md), where the map's prototype is offered: its
 // parts are a chunk of their own, asked for once, and until they are here, or without it, the room is as it was.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { NEXT } from '../../app/next.ts'
 import type * as InRoom from '../figure/in-room.ts'
 import type { RoomParticipant } from './room-view.ts'
 
 type Parts = typeof InRoom
 
-const load = import.meta.env.VITE_SOPHIA_MAP === '1' ? () => import('../figure/in-room.ts') : null
+const load = import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT ? () => import('../figure/in-room.ts') : null
 
 let here: Parts | null = null
 

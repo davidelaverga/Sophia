@@ -17,6 +17,7 @@ import {
 } from 'react'
 import type { ProjectRelease, ProjectSummary } from '@sophia/contracts'
 import { isControlled, type SpaceRead as Space } from '../../api/personal.ts'
+import { NEXT } from '../../app/next.ts'
 import { WORK_PLACE } from '../../app/place-names.ts'
 import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -91,7 +92,7 @@ interface Lazily<P> {
 // The one room behind both spaces (features/map/world): the map's own flag, and its own chunk. One that can't be fetched is
 // none, and the spaces stand on their own ground.
 const PlaceStage =
-  import.meta.env.VITE_SOPHIA_MAP === '1'
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
     ? lazy(() =>
         import('../map/PlaceStage.tsx').then(
           (m): Lazily<PlaceStageProps> => ({ default: m.PlaceStage }),

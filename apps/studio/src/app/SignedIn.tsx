@@ -60,7 +60,7 @@ const RoomLook =
 // only where the build turns the map on. One that can't be fetched is no room: that is said, and each section keeps its
 // own ground.
 const fetchWorld =
-  import.meta.env.VITE_SOPHIA_NEXT === '1' && import.meta.env.VITE_SOPHIA_MAP === '1'
+  import.meta.env.VITE_SOPHIA_NEXT === '1' && import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
     ? async (): Promise<ComponentType | null> => {
         try {
           return (await import('../features/map/world/World.tsx')).default

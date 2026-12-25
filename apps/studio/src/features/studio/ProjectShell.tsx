@@ -110,14 +110,14 @@ const NextStudio =
 
 // The project's map (docs/plans/project-map.md): its own chunk, asked for only where the build turns it on.
 const ProjectMap =
-  import.meta.env.VITE_SOPHIA_MAP === '1'
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
     ? atOnce(async () => (await import('../map/ProjectMap.tsx')).ProjectMap)
     : null
 
 // The project's one model behind every other view of it (features/map/world): the map's own flag, and its own chunk. One that
 // can't be fetched is none: the view stands on its own ground.
 const SectionStage =
-  import.meta.env.VITE_SOPHIA_MAP === '1'
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
     ? atOnce(() =>
         import('../map/SectionStage.tsx').then(
           (m): ComponentType<SectionStageProps> => m.SectionStage,

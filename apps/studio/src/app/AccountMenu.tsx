@@ -13,6 +13,7 @@ import { devIdentities, type Identity } from './dev-identity.ts'
 import { askCommands } from './CommandsHost.tsx'
 import { PasskeySheet } from './PasskeySheet.tsx'
 import { ProfileSheet } from './ProfileSheet.tsx'
+import { NEXT } from './next.ts'
 import { keyLabel, onMac } from './shortcuts.ts'
 import { signedInWith } from './profile.ts'
 import { type Theme, useTheme } from './theme.ts'
@@ -131,7 +132,7 @@ type SheetName = 'passkeys' | 'feedback' | 'settings' | 'figure' | `name:${strin
 
 /** «Your figure» (docs/plans/table-figures.md): part of the map's prototype, behind its flag, and its own chunk. */
 const FigureSheet =
-  import.meta.env.VITE_SOPHIA_MAP === '1'
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
     ? lazy(() => import('../features/figure/FigureSheet.tsx').then((m) => ({ default: m.FigureSheet })))
     : null
 

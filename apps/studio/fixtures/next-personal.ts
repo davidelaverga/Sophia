@@ -1,7 +1,7 @@
 // The person's own space on the pilot's fixture page with the map (`fx=map`, next-app.tsx), as it is read: a morning's
-// words with Sophia and two notes kept from them, and no invitation waiting. Read only: what is said here is taken by the
-// page's own composer route. Simulated.
-import type { PersonalNote, PersonalSpace, PersonalTurn } from '@sophia/contracts'
+// words with Sophia and two notes kept from them, and no invitation waiting. What is said here is taken by the page's own
+// composer route; the one write it answers is «Delete everything», after which nothing of it is read again. Simulated.
+import type { PersonalNote, PersonalReceipt, PersonalSpace, PersonalTurn } from '@sophia/contracts'
 
 const MINUTE = 60_000
 const id = (n: number) => `40000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -44,16 +44,37 @@ function space(now: number): PersonalSpace {
   return { companion: 'rehearsal', revision: 1, turns, earlier: false, notes, releases: [], epoch: 1, days: 1 }
 }
 
+const ERASED: PersonalReceipt = {
+  operation: 'erase',
+  revision: 2,
+  turnId: null,
+  seq: null,
+  suggestionId: null,
+  noteId: null,
+  releaseId: null,
+  projectId: null,
+  erased: { turns: SAID.length, notes: KEPT.length, suggestions: 0 },
+}
+
 const json = (value: unknown) =>
   Promise.resolve(new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } }))
 
-/** The answer of the person's own reads, or null for any other request. */
+/** The answer of the person's own reads and of the erasure, or null for any other request; and the space's epoch now. */
 export function startPersonal(fx: ReadonlySet<string>) {
   const [on, opened] = [fx.has('map'), Date.now()]
-  return (pathname: string, method: string): Promise<Response> | null => {
-    if (!on || method !== 'GET') return null
-    if (pathname === '/api/v1/personal') return json(space(opened))
+  let epoch = 1
+  const now = (): PersonalSpace =>
+    epoch === 1 ? space(opened) : { ...space(opened), revision: 2, turns: [], notes: [], epoch, days: 0 }
+  const serve = (pathname: string, method: string): Promise<Response> | null => {
+    if (!on) return null
+    if (method === 'POST' && pathname === '/api/v1/personal/erasure') {
+      epoch = 2
+      return json(ERASED)
+    }
+    if (method !== 'GET') return null
+    if (pathname === '/api/v1/personal') return json(now())
     if (pathname === '/api/v1/personal/turns') return json({ revision: 1, turns: [], pending: false })
     return pathname === '/api/v1/me/invitations' ? json({ invitations: [] }) : null
   }
+  return { serve, epoch: () => epoch }
 }

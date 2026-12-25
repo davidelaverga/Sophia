@@ -114,6 +114,45 @@ const controlledEvery = (data: SpaceRead | undefined, failures: number): number 
   return data.pending ? pollEvery(failures) : CONTROLLED_FRESH_MS
 }
 
+/** The space's one read: each stops when its query is called off (the padlock shut: useForgetWhileLocked). */
+const spaceQuery = (client: QueryClient, identity: Identity) => ({
+  queryKey: ['personal', identity.name],
+  queryFn: ({ signal }: { signal: AbortSignal }) => readSpace(client, identity, signal),
+})
+
+/** Whether C5 pinned the controlled read. Observed, so a pin set now shows at once; never read itself (it says only what C5
+ * set), never collected on its own. */
+function usePinned(client: QueryClient, identity: Identity): boolean {
+  const pin = protocolKey(identity.name)
+  return (
+    useQuery({
+      queryKey: pin,
+      queryFn: () => client.getQueryData<string>(pin) ?? 'legacy',
+      enabled: false,
+      gcTime: Number.POSITIVE_INFINITY,
+    }).data === 'controlled'
+  )
+}
+
+/** How long what was read of the space is good for where only a line of it is shown. */
+const GLANCE_FRESH_MS = 30_000
+
+/**
+ * The space where only a line of it is shown (the pilot's Home): the same read, so the padlock, an erasure and every write
+ * reach it as they do the space itself, and one deleted on another device goes as the Work list says so. Never on a clock of
+ * its own, and no reply is waited for. `read` once it is known what there is, or that it can't be.
+ */
+export function useSpaceGlance(identity: Identity): { is: SpaceRead | undefined; read: boolean } {
+  const client = useQueryClient()
+  const { data, failureCount } = useQuery({ ...spaceQuery(client, identity), staleTime: GLANCE_FRESH_MS })
+  const pinned = usePinned(client, identity)
+  const is = pinned && data && !isControlled(data) ? undefined : data
+  // The list as whoever shows it reads it: observed here, never asked for.
+  const work = useQuery({ ...projectsQuery(identity), enabled: false }).data
+  useReadAgainOnErasure(identity, is, work)
+  return { is, read: is !== undefined || failureCount > 0 }
+}
+
 /**
  * The space, and while a reply is pending, what came after the last turn until nothing is. The server says how each
  * reply stands, a lost wait included (it reads as failed in time), so this side keeps no clock of its own. A poll that
@@ -123,23 +162,14 @@ const controlledEvery = (data: SpaceRead | undefined, failures: number): number 
  */
 export function usePersonalSpace(identity: Identity, open: boolean) {
   const client = useQueryClient()
-  const queryKey = ['personal', identity.name]
-  // Each read stops when its query is called off (the padlock shut: useForgetWhileLocked).
+  const { queryKey, queryFn } = spaceQuery(client, identity)
   const space = useQuery({
     queryKey,
-    queryFn: ({ signal }) => readSpace(client, identity, signal),
+    queryFn,
     enabled: open,
     refetchInterval: (query) => controlledEvery(query.state.data, query.state.fetchFailureCount),
   })
-  // Observed, so a pin set now shows at once; never read itself (it says only what C5 set), never collected on its own.
-  const pin = protocolKey(identity.name)
-  const pinned =
-    useQuery({
-      queryKey: pin,
-      queryFn: () => client.getQueryData<string>(pin) ?? 'legacy',
-      enabled: false,
-      gcTime: Number.POSITIVE_INFINITY,
-    }).data === 'controlled'
+  const pinned = usePinned(client, identity)
   const legacy = space.data !== undefined && !isControlled(space.data) ? space.data : undefined
   const waiting = legacy?.turns.some((t) => t.reply === 'pending') ?? false
   const last = legacy?.turns.at(-1)?.seq ?? 0

@@ -412,18 +412,21 @@ const [{ serveStudio }, { serveBuild }, { startResearch }, { startMap }, { start
   import('./next-map.ts'),
   import('./next-personal.ts'),
 ])
-// The app's root wears the pilot's look before anything is drawn (app/App.tsx); this page starts below it.
-const [{ wearRoomLook }] = await Promise.all([
-  import('../src/next/room-look/wear.ts'),
-  import('../src/next/theme/violet.css'),
-  import('../src/next/room-look/room-look.css'),
-])
-wearRoomLook()
+// The app's root wears the pilot's look before anything is drawn, where the pilot is on (app/App.tsx); this page starts
+// below it.
+if ((await import('../src/app/next.ts')).NEXT) {
+  const [{ wearRoomLook }] = await Promise.all([
+    import('../src/next/room-look/wear.ts'),
+    import('../src/next/theme/violet.css'),
+    import('../src/next/room-look/room-look.css'),
+  ])
+  wearRoomLook()
+}
 await import('./app.tsx')
 if (demo) startTour()
 const serveResearch = startResearch(fx)
 const serveMap = startMap(fx)
-const servePersonal = startPersonal(fx)
+const personal = startPersonal(fx)
 const serveKnows = startKnows(fx, (path) => window.fetch(path))
 const serveNew = startNew(fx, (path) => window.fetch(path))
 const serveStays = startStays(fx, (path) => window.fetch(path))
@@ -437,7 +440,14 @@ function projectsRead(init: RequestInit | undefined, passOn: () => Promise<Respo
     return Promise.resolve(json({ code: 'dependency_unavailable', message: 'Not now', retry: 'safe_read' }, 503))
   }
   if (fx.has('projects-late')) return after(3000, init?.signal).then(passOn)
+  if (personal.epoch() > 1) return passOn().then(inEpoch)
   return demo ? passOn().then(namedAsTheCards) : null
+}
+
+/** Once the person's space was erased, the list says so by its epoch, which is how another page of theirs hears of it. */
+async function inEpoch(answer: Response): Promise<Response> {
+  const body: unknown = await (demo ? await namedAsTheCards(answer) : answer).json()
+  return json({ ...(typeof body === 'object' && body), personalEpoch: personal.epoch() }, answer.status)
 }
 
 /**
@@ -481,7 +491,7 @@ const servePilot = (
   serveKnows(pathname, search, method, init) ??
   serveNew(pathname, method, init) ??
   serveMap(pathname, method, init, passOn) ??
-  servePersonal(pathname, method) ??
+  personal.serve(pathname, method) ??
   serveResearch(pathname, method, passOn) ??
   serveBuild(pathname + search, method, init, fx) ??
   serveStudio(pathname, method, init, fx)

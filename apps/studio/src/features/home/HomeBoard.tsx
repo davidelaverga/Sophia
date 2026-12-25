@@ -16,6 +16,7 @@ import { dayOf, type Day, type Mine } from '../map/day.ts'
 import { seatOf } from '../map/set/seat.ts'
 import type { Shelved } from '../map/shelf.ts'
 import { useShelved } from '../map/use-shelved.ts'
+import { useSpaceGlance } from '../personal/usePersonal.ts'
 import { useBriefs } from './briefs.ts'
 import { changedSince, changedWords, linesOf, type Change } from './changed.ts'
 import type { Given, Waits } from './given.ts'
@@ -26,7 +27,7 @@ import { Meeting } from './Meeting.tsx'
 import { columnsOf, meetsAs, ranked, standing, type Has, type Piece, type Shape } from './moment.ts'
 import { goIn, useDepth, useMoves } from './moves.ts'
 import { Live, Projects } from './Rooms.tsx'
-import { Notes, Space, useSpace } from './Space.tsx'
+import { Notes, Space } from './Space.tsx'
 import { Today } from './Today.tsx'
 import { useAbout } from './use-about.ts'
 import { useLead } from './use-lead.ts'
@@ -252,12 +253,12 @@ const of = (known: boolean, is = true): Has => (known ? (is ? 'here' : 'none') :
 
 /** What there is of each piece so far. */
 function useHas(
-  { given, listed, identity }: HomeBoardProps,
+  { given, listed }: HomeBoardProps,
+  space: ReturnType<typeof useSpaceGlance>,
   read: boolean,
   live: boolean,
   few: boolean,
 ): { has: Record<Piece, Has>; day: boolean } {
-  const space = useSpace(identity)
   const said = space.is?.turns.some((t) => t.author === 'person') === true
   const late = useLate(listed === 'here')
   const day = late || read
@@ -316,7 +317,8 @@ export function HomeBoard(props: HomeBoardProps) {
   const room = roomOf(projects)
   const live = liveOf(room, lead)
   const few = isFew(props)
-  const { has, day: known } = useHas(props, read.read, live !== null, few)
+  const space = useSpaceGlance(identity)
+  const { has, day: known } = useHas(props, space, read.read, live !== null, few)
   const all = columnsOf(shape, given.notice === null && order.length === 0)
   const columns = standing(all, has)
   useMoves(board)
@@ -330,10 +332,10 @@ export function HomeBoard(props: HomeBoardProps) {
   const calm = <AtRest {...{ given, day, projects, ...meets }} empty={emptyOf(projects, shelved, briefs)} />
   const pieces: Readonly<Record<Piece, ReactNode>> = {
     you: <You {...{ identity, now }} />,
-    space: <Space {...{ identity, onPersonal }} />,
+    space: <Space space={space.is} onPersonal={onPersonal} />,
     waits: <First {...{ given, projects, moment, onAct, calm }} most={LINES[shape]} onEnter={into('joins')} />,
     today: <Today {...{ identity, now, known, ...meets }} begun={given.begun} day={restOf(day, lead)} />,
-    notes: <Notes {...{ identity, onNotes }} />,
+    notes: <Notes space={space.is} onNotes={onNotes} />,
     live: live && <Live project={live} onEnter={into('joins')} />,
     projects: (
       <Projects
