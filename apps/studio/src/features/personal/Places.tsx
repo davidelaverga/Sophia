@@ -103,6 +103,12 @@ const PlaceStage =
 
 /** A sheet asked for from outside the places (a project's account menu): it opens once the person is home. */
 export type Opening = 'data' | 'privacy'
+export interface AskedSheets {
+  opening: Opening | null
+  opened: () => void
+  /** What was opened is closed, with whatever came of it (confirming it's you, for your data). */
+  closed: () => void
+}
 
 export interface PlacesProps {
   place: Place
@@ -114,8 +120,9 @@ export interface PlacesProps {
   /** The room this person is in, if any: the bar shows it, and Personal stays locked while it lasts. */
   call: (InCall & { projectId: string }) | null
   toast: ShowToast
-  opening: Opening | null
-  onOpened: () => void
+  sheets: AskedSheets
+  /** Another Home is on the page (the pilot's): of the places only the sheet that was asked for is drawn, over it. */
+  sheetsOnly: boolean
   /** `replace`: take this history entry's place (a place that can't be shown, which Back must not land on again). */
   onGo: (place: Place, replace?: boolean) => void
   /** `invite`: with its Invite sheet open over it (Home's first run, «With a team»; home-first-run.md). */
@@ -377,16 +384,18 @@ function usePlaceKeys(props: PlacesProps, layers: Layers, nav: Nav) {
   })
 }
 
-/** A sheet asked for from a project opens here, once. */
+/** A sheet asked for from a project opens here, once; and once none is left open, that is told. */
 function useOpening(props: PlacesProps, layers: Layers) {
-  const { opening, onOpened } = props
+  const { opening, opened, closed } = props.sheets
   const { setData, setPrivacy } = layers
+  const open = layers.data || layers.privacy || layers.unlock !== null
+  useEffect(() => (open ? closed : undefined), [open, closed])
   useEffect(() => {
     if (!opening) return
     if (opening === 'data') setData(true)
     else setPrivacy(true)
-    onOpened()
-  }, [opening, onOpened, setData, setPrivacy])
+    opened()
+  }, [opening, opened, setData, setPrivacy])
 }
 
 interface View {
@@ -770,7 +779,7 @@ function useProjectCommands(
 }
 
 export function Places(props: PlacesProps) {
-  const { place, identity, lock } = props
+  const { place, identity, lock, sheetsOnly } = props
   const root = useRef<HTMLDivElement>(null)
   const layers = useLayers()
   const nav = usePlaceNavigation(props, layers)
@@ -800,9 +809,15 @@ export function Places(props: PlacesProps) {
   usePlaceKeys(props, layers, nav)
   useProjectCommands(projects.data?.projects, props.onOpenProject)
   useOpening(props, layers)
-  useDocumentTitle(PLACE_TITLE[place])
+  useDocumentTitle(sheetsOnly ? null : PLACE_TITLE[place])
   useShutSpace(props, layers.setNotes)
   useUnlockedElsewhere(lock.locked, layers)
+  if (sheetsOnly)
+    return (
+      <div className="places" data-only="sheets">
+        <Sheets v={v} />
+      </div>
+    )
   return (
     <div ref={root} className={`places${props.call ? ' in-room' : ''}`} data-place={place}>
       <Bar v={v} />

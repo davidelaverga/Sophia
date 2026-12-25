@@ -32,6 +32,19 @@ the focus goes on to what took the place of what was pressed.
 From 19:00 to 6:00 the page goes down with the hour, and only what comes first is lit: it is still paper, and warm. Both sets
 of values are in `next/theme/board.css`; `board.css` and `board-page.css` hold none (`guards.test.ts`).
 
+## When something of it fails
+
+| What fails | What Home does |
+| --- | --- |
+| The board's own chunk can't be fetched | Home is as cards, with what else waits and how to begin beside them. The board is back as the page is loaded again |
+| Nobody hears whether a task was saved | It is read again. If it was, it says so. If it isn't known, it says «We couldn’t confirm it was saved.» and «Try again» sends the same request, with the same key |
+| The service refuses it | «It wasn’t saved.» and «Try again», which is a new request and can be taken back like the first |
+
+«Everyone in the project sees it» is said only once the service has answered.
+
+Your data and how privacy works open over Home and leave it where it was. Once what is personal is deleted, what was written to
+Sophia and not sent goes with it (`useLatestEpoch`).
+
 ## Not here
 
 - The meeting's rule goes by the project's next session, as the projects list has it. One that isn't scheduled isn't known.

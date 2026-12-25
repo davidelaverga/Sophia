@@ -476,7 +476,7 @@ function Head({ view, more, plain, onPlain }: { view: HomeView; more: number; pl
 function Ready({ props, needs, now, onSay, before = null }: ReadyProps) {
   const home = useHome(props, needs, now, before === null)
   const { view, handlers, letGo, front } = home
-  const { asked } = givenBy(props)
+  const { asked, start } = givenBy(props)
   const more = asked.length
   const { tally, onProblem } = useProblems()
   const [plain, setPlain] = useState(false)
@@ -485,7 +485,7 @@ function Ready({ props, needs, now, onSay, before = null }: ReadyProps) {
   const moved = useMoved(front, view.waiting)
   const { held, going, hold, undo } = useHeld(home.onLetGo)
   const rows = { handlers, letGo, now, onLetGo: hold, held, going, onUndo: undo, fresh }
-  const says = empty ? EMPTY_LINE : countWords(view)
+  const says = empty ? EMPTY_LINE : countWords(view, more)
   const news = <Changed props={props} arrived={view.fresh.length} moved={moved} />
   const beside = { news, rows, fresh }
   useLayoutEffect(() => onSay(says), [onSay, says])
@@ -504,6 +504,8 @@ function Ready({ props, needs, now, onSay, before = null }: ReadyProps) {
         <>
           {empty && news}
           {empty && props.teaches === true && <p className="vh-teach">{EMPTY_TEACH}</p>}
+          {empty && start !== null && <div className="vh-asked">{start}</div>}
+          <AskedList asked={asked} />
           <Cards {...{ props, needs, now, home, onProblem }} {...beside} />
         </>
       )}

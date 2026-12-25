@@ -75,6 +75,8 @@ const FEATURES = new Set([
   'features/figure/studio.ts',
   'features/voice/room-view.ts',
   'features/personal/online.ts',
+  // What is written on Home goes with the space it was written in: an erasure is heard of where the space is read.
+  'features/personal/usePersonal.ts',
 ])
 
 /** Section 4: the Studio's own layers the pilot may read, besides features (above) and its own folder. */

@@ -65,7 +65,7 @@ interface Log {
   reads: string[]
   seen: string[]
   /** Every request the app made through `fetch` (the fixture API is answered in the page, so the network never sees them). */
-  requests: { method: string; url: string; body: string }[]
+  requests: { method: string; url: string; body: string; key: string | null }[]
   /**
    * Every request that was not a read, as `METHOD path`, since this tab opened: kept across page loads, so a check can
    * see what a page wrote just before it loaded again.
@@ -285,6 +285,7 @@ async function answerD1(init: RequestInit | undefined): Promise<Response> {
     method: 'POST',
     url: `/decisions/d1/answer`,
     body: `${field('choice')} ${field('operation_id')}`,
+    key: null,
   })
   if (fx.has('decide=lost') && answersTaken === 1) throw new TypeError('Failed to fetch')
   return json({
@@ -520,11 +521,19 @@ function serve(
   return seenMark(pathname, init)
 }
 
+/** A request as the checks read it. */
+const asSent = (method: string, url: string, init: RequestInit | undefined) => ({
+  method,
+  url,
+  body: typeof init?.body === 'string' ? init.body : '',
+  key: new Headers(init?.headers).get('idempotency-key'),
+})
+
 window.fetch = (input, init) => {
   const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   const method = (init?.method ?? 'GET').toUpperCase()
   const at = new URL(href, window.location.href)
-  log.requests.push({ method, url: at.pathname + at.search, body: typeof init?.body === 'string' ? init.body : '' })
+  log.requests.push(asSent(method, at.pathname + at.search, init))
   if (method !== 'GET') {
     log.written.push(`${method} ${at.pathname}`)
     sessionStorage.setItem(WRITTEN_KEY, JSON.stringify(log.written))

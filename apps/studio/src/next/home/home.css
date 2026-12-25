@@ -514,6 +514,71 @@
 [data-next] .vh-button {
   min-height: 44px;
 }
+/* What waits on them and is no card, and how one begins, where Home is as cards: the board's own look isn't there. */
+[data-next] .vh-asked {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  gap: 10px;
+  width: min(460px, 100%);
+  margin: 62px 0 18px 58px;
+  padding: 0;
+  list-style: none;
+}
+[data-next] .vh-teach + .vh-asked {
+  margin-top: 18px;
+}
+[data-next] .vh-asked > * {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 18px 20px;
+  border-radius: var(--vn-radius-card);
+  background: var(--vn-color-card-surface);
+  box-shadow: var(--vn-shadow-card);
+}
+[data-next] .vh-asked :is(p, h2):empty {
+  display: none;
+}
+[data-next] .vh-asked :is(form, .hb-begins) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+}
+[data-next] .vh-asked h2 {
+  font-size: var(--vn-type-focus-title-size);
+  line-height: var(--vn-type-focus-title-line);
+  font-weight: var(--vn-type-focus-title-weight);
+}
+[data-next] .vh-asked .hb-teach {
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vh-asked :is(button, input) {
+  min-height: var(--vn-size-touch-min);
+  padding: 0 18px;
+  border: 1px solid var(--vn-color-ink-secondary);
+  border-radius: var(--vn-radius-pill);
+  background: transparent;
+  color: var(--vn-color-ink-primary);
+  font: inherit;
+}
+[data-next] .vh-asked input {
+  width: 100%;
+}
+[data-next] .vh-asked button {
+  font-weight: var(--vn-font-weight-emphasis);
+  cursor: pointer;
+}
+[data-next] .vh-asked button[data-primary] {
+  border-color: transparent;
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+}
 [data-next] .vh-footer {
   width: 100%;
 }
@@ -530,6 +595,9 @@
     --vh-press: 44px;
     --vh-side: 16px;
     gap: 14px;
+  }
+  [data-next] .vh-asked {
+    margin-left: 0;
   }
   /* What she says is a line of the page here, and the row of things comes under it. */
   [data-next] .vh-say {

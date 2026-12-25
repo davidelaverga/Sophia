@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from 'react'
 import { callEnded, NOTICE } from '../features/personal/notice-view.ts'
-import { Places, type Opening } from '../features/personal/Places.tsx'
+import { Places, type AskedSheets, type Opening } from '../features/personal/Places.tsx'
 import { WAY } from './way.ts'
 import type { InCall } from '../features/personal/PlacesBar.tsx'
 import { CallFoot } from '../features/voice/CallPill.tsx'
@@ -109,8 +109,8 @@ const onPilot = (place: Place) => NextHomeMount !== null && NEXT && place === 'h
 /**
  * What shows when no project is open: Places (the children), or the pilot's Home in its place where `onPilot`. Nothing
  * while a project is open, as before, but the pilot's look for the room where the pilot is on (it draws nothing itself).
- * The pilot's top row carries today's account menu, as it is over a project (a sheet it asks for opens at home), and
- * Places stays up while a sheet asked for from here may still be open: it is Places' own.
+ * The pilot's top row carries today's account menu, as it is over a project (a sheet it asks for opens at home). The sheet is
+ * Places' own: over the pilot's Home it is all that is drawn of them, for as long as it is up.
  */
 function HomeOrPilot(props: {
   children: ReactNode
@@ -123,12 +123,9 @@ function HomeOrPilot(props: {
   setLock: ReturnType<typeof useLock>[1]
   out: { signOut: () => void }
   actions: Parameters<typeof AccountMenu>[0]['actions']
-  sheets: { opening: Opening | null }
+  sheets: { up: boolean }
 }) {
   const { project, routing, sheets } = props
-  const [held, setHeld] = useState(false)
-  const keep = project === null && routing.route.place === 'home' && (sheets.opening !== null || held)
-  if (keep !== held) setHeld(keep)
   // The look is worn at every place while the pilot is on, not only over a project: Places, Personal and every sheet
   // stand on the same ground as the pilot's Home. One fragment in every branch, so the look is never taken off and put
   // on again between two places (that would show the Studio's own appearance for a frame).
@@ -142,20 +139,12 @@ function HomeOrPilot(props: {
     )
   const { call } = props
   const foot = call && WAY && <CallFoot call={inCall(call, () => routing.open(call.projectId))} />
-  if (!NextHomeMount || !onPilot(routing.route.place) || keep) {
-    return (
-      <>
-        {roomLook}
-        <Lands />
-        {props.children}
-        {foot}
-      </>
-    )
-  }
+  const pilot = onPilot(routing.route.place)
   return (
     <>
       {roomLook}
-      <PilotHome {...props} />
+      {pilot ? <PilotHome {...props} /> : <Lands />}
+      {(!pilot || sheets.up) && props.children}
       {foot}
     </>
   )
@@ -328,14 +317,20 @@ function useProviderReturn(input: {
 }
 
 /** From a project, your data and how privacy works open at home, where the personal space's sheets are. */
-function useSheetsAtHome(leave: () => void) {
+function useSheetsAtHome(leave: () => void): AskedSheets & { up: boolean; data: () => void; privacy: () => void } {
   const [opening, setOpening] = useState<Opening | null>(null)
+  /** What was asked for has opened, and nothing that came of it is closed yet. */
+  const [open, setOpen] = useState(false)
   const atHome = (sheet: Opening) => () => {
     setOpening(sheet)
     leave()
   }
-  const opened = useCallback(() => setOpening(null), [])
-  return { opening, opened, data: atHome('data'), privacy: atHome('privacy') }
+  const opened = useCallback(() => {
+    setOpening(null)
+    setOpen(true)
+  }, [])
+  const closed = useCallback(() => setOpen(false), [])
+  return { opening, opened, closed, up: opening !== null || open, data: atHome('data'), privacy: atHome('privacy') }
 }
 
 interface ShellsProps {
@@ -501,6 +496,7 @@ function SignedIn(props: SignedInProps) {
       />
       <HomeOrPilot {...{ project, identity, routing, openProject, call, lock, setLock, out, actions, sheets }}>
         <Places
+          sheetsOnly={onPilot(route.place)}
           place={route.place}
           identity={identity}
           lock={lock}
@@ -508,8 +504,7 @@ function SignedIn(props: SignedInProps) {
           lockedNow={lockedNow}
           call={call ? inCall(call, () => open(call.projectId)) : null}
           toast={toast.show}
-          opening={sheets.opening}
-          onOpened={sheets.opened}
+          sheets={sheets}
           onGo={goTo}
           onOpenProject={openProject}
           onOpenView={(projectId, view, at) => {

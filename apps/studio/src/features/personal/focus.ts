@@ -25,10 +25,13 @@ export const homeRowFor = (side: string): HTMLElement | null =>
     ? document.querySelector<HTMLElement>('.hw-index[data-door="work"] .hw-row')
     : (document.querySelector<HTMLElement>('.hw-you .hw-row') ?? document.getElementById('hw-you-h'))
 
-/** Where the focus lands in a place when what had it is gone: home's row with Sophia (or its heading), else a heading. */
+/**
+ * Where the focus lands in a place when what had it is gone: home's row with Sophia (or its heading), else a heading; over
+ * the pilot's Home, which has none of them, the account button.
+ */
 export function placeLanding(): HTMLElement | null {
   const landings = [homeRowFor('personal'), document.getElementById('c-w-h'), document.getElementById('c-p-h')]
-  return landings.find((el) => el && onScreen(el)) ?? null
+  return landings.find((el) => el && onScreen(el)) ?? placesAccount()
 }
 
 /**
@@ -39,8 +42,9 @@ export function focusPersonalSwitch(): void {
   document.querySelector<HTMLElement>('.places-switch [data-place="personal"]')?.focus({ preventScroll: true })
 }
 
-/** The places' bar's account button: where a sheet opened from a project's account menu gives the focus back. */
-export const placesAccount = (): HTMLElement | null => document.querySelector<HTMLElement>('.places-bar .account-btn')
+/** The account button of the bar at home, or the pilot's: where a sheet opened from an account menu gives the focus back. */
+export const placesAccount = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>(':is(.places-bar, .vp-account) .account-btn')
 
 /** Back to the Notes toggle once the notes close; to the heading when the toggle went with them (no notes left). */
 export function focusNotesToggle(): void {

@@ -2,7 +2,8 @@
 // each other, an invitation, a proposal for a brief, and what changed in each project since it was last open here. `knows=after`:
 // someone whose first meeting ended three quarters of an hour ago, with what it left in the brief. `knows=refuse`: neither the
 // invitation nor the proposal can be accepted. `knows=unsaid`: their only project has nothing in it, nor what it is for.
-// Simulated: nothing leaves the page.
+// `done=lost`: the first task marked as done is, and its answer never comes; with `done=blind`, nor can the tasks be read until it is
+// marked again; with `done=refuse`, it is refused. Simulated: nothing leaves the page.
 import type {
   MissionContext,
   MissionDecision,
@@ -242,6 +243,28 @@ const REFUSED = {
   retry: 'same_admission_key',
 }
 
+let marked = 0
+/** The tasks, and by `done` what goes wrong with the first that is marked as done. */
+const tasksAnswered = (
+  fx: ReadonlySet<string>,
+  projectId: string,
+  rest: string,
+  method: string,
+  init?: RequestInit,
+): Promise<Response> | null => {
+  const first = rest.endsWith('/done') && (marked += 1) === 1
+  if (first && fx.has('done=refuse'))
+    return after(120).then(() => json({ ...REFUSED, requestId: OWN, retry: 'never' }, 403))
+  const answer = tasksAnswer(projectId, rest, method, init)
+  if (!answer) return null
+  const lost = first && (fx.has('done=lost') || fx.has('done=blind'))
+  const unread = method === 'GET' && marked === 1 && fx.has('done=blind')
+  return after(120).then(() => {
+    if (lost) throw new TypeError('Failed to fetch')
+    return unread ? json({ ...REFUSED, requestId: OWN, retry: 'safe_read' }, 503) : answer
+  })
+}
+
 /** The answer to what this asks for, or null for any other request. */
 export function startKnows(fx: ReadonlySet<string>, read: (path: string) => Promise<Response>) {
   const [isAfter, refuses] = [fx.has('knows=after'), fx.has('knows=refuse')]
@@ -276,10 +299,7 @@ export function startKnows(fx: ReadonlySet<string>, read: (path: string) => Prom
   /** What is read of a project here, or done to one of its tasks. */
   const projectAnswer = (pathname: string, search: string, method: string, init?: RequestInit) => {
     const [, projectId = '', what = '', rest = ''] = OF_PROJECT.exec(pathname) ?? []
-    if (what === 'tasks' && !isAfter && !none && !unsaid) {
-      const answer = tasksAnswer(projectId, rest, method, init)
-      return answer && after(120).then(() => answer)
-    }
+    if (what === 'tasks' && !isAfter && !none && !unsaid) return tasksAnswered(fx, projectId, rest, method, init)
     return method === 'GET' ? readOf(projectId, what + rest, search) : null
   }
   const readOf = (projectId: string, what: string, search: string) => {

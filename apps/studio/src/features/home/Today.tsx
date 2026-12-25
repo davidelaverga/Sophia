@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { inWords, type Day, type Meets, type Mine } from '../map/day.ts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { useFinished, withFinished, type Shown } from './finished.ts'
+import { isMarked, useFinished, withFinished, type Shown, type Stands } from './finished.ts'
 import { TaskMark, Ticks } from './Marks.tsx'
 import { useFinish, type Finishes } from './use-finish.ts'
 
@@ -48,57 +48,73 @@ interface RowProps extends Shown {
 }
 
 /** One that people gave each other is finished by its ring, and taken back by it for as long as nobody was told. */
-function Tick({ task, done, at, finishes: { finish, undo } }: Omit<RowProps, 'onTask'>) {
-  const told = done !== null && !done.undoes
+function Tick({ task, is, at, finishes: { finish, undo } }: Omit<RowProps, 'onTask'>) {
+  const marked = is !== null && isMarked(is)
+  const told = marked && is.stands !== 'undoes'
   return (
     <button
       type="button"
       className="hb-tick"
       aria-label={`Mark “${task.title}” as done`}
-      aria-pressed={done !== null}
+      aria-pressed={marked}
       aria-disabled={told || undefined}
       onClick={() => {
-        if (done === null) finish(task, at)
+        if (!marked) finish(task, at)
         else if (!told) undo(task.id)
       }}
     >
-      <Ticks done={done !== null} />
+      <Ticks done={marked} />
     </button>
   )
 }
 
-/** Under it once it is finished: that it is, and the way back while there is one. */
-const Finished = ({ undoes, onUndo }: { undoes: boolean; onUndo: () => void }) => (
+/** What became of it; that everyone sees it is said once the service has answered so. */
+const SAYS: Readonly<Record<Stands, string>> = {
+  undoes: 'Done',
+  told: 'Done',
+  done: 'Done. Everyone in the project sees it.',
+  unsure: 'We couldn’t confirm it was saved.',
+  refused: 'It wasn’t saved.',
+}
+
+/** The one thing there is to press for it, if any. It goes as it is pressed, and what was pressed first is still there. */
+function Act({ says, onAct }: { says: string; onAct: () => void }) {
+  const press = (button: HTMLElement) => {
+    button.closest('li')?.querySelector<HTMLElement>('.hb-tick')?.focus()
+    onAct()
+  }
+  return (
+    <button type="button" onClick={(e) => press(e.currentTarget)}>
+      {says}
+    </button>
+  )
+}
+
+/** Under it once it was marked: what became of it, with the way back while there is one, or to send it again. */
+const Said = ({ stands, onUndo, onAgain }: { stands: Stands; onUndo: () => void; onAgain: () => void }) => (
   <p className="hb-undo" role="status">
-    {undoes ? 'Done' : 'Done. Everyone in the project sees it.'}
-    {undoes && (
-      <button type="button" onClick={onUndo}>
-        Undo
-      </button>
-    )}
+    {SAYS[stands]}
+    {stands === 'undoes' && <Act says="Undo" onAct={onUndo} />}
+    {(stands === 'unsure' || stands === 'refused') && <Act says="Try again" onAct={onAgain} />}
   </p>
 )
 
-/** Under it until then: who gave it, or that it couldn't be finished. */
-function underOf({ id, given }: Mine, failed: string | null): string | null {
-  if (failed === id) return 'It wasn’t saved. Mark it again.'
-  return given?.by ? `Added by ${given.by}` : null
-}
-
-function Row({ onTask, ...is }: RowProps) {
-  const { task, done, finishes } = is
-  const under = done ? null : underOf(task, finishes.failed)
+function Row({ onTask, ...row }: RowProps) {
+  const { task, is, at, finishes } = row
+  const by = is ? null : task.given?.by
   return (
-    <li data-done={done !== null || undefined}>
-      {task.given && <Tick {...is} />}
+    <li data-done={(is && isMarked(is)) || undefined}>
+      {task.given && <Tick {...row} />}
       <button type="button" className="hb-task" data-about={task.of} onClick={() => onTask(task)}>
         {!task.given && <TaskMark moving={task.moving} />}
         <span>
           {task.title}
-          {under && <em>{under}</em>}
+          {by && <em>{`Added by ${by}`}</em>}
         </span>
       </button>
-      {done && <Finished undoes={done.undoes} onUndo={() => finishes.undo(task.id)} />}
+      {is && (
+        <Said stands={is.stands} onUndo={() => finishes.undo(task.id)} onAgain={() => finishes.finish(task, at)} />
+      )}
     </li>
   )
 }

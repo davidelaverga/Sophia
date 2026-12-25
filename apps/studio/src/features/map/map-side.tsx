@@ -201,7 +201,7 @@ function TodoSide({
     const done = await send(revision === undefined ? { taskId } : { taskId, revision })
     if (done) {
       taskChanged(client, done, { projectId, viewer: identity.name })
-      if (cameFor(projectId)?.todoId === taskId) isFinished({ task: mineOf(projectId, todo), at: 0, undoes: false })
+      if (cameFor(projectId)?.todoId === taskId) isFinished({ task: mineOf(projectId, todo), at: 0, stands: 'done' })
     }
     // It may have changed meanwhile: it is read again as it is now.
     else void client.invalidateQueries({ queryKey: ['vision', 'tasks', 'given', projectId] })

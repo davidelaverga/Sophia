@@ -154,6 +154,16 @@ export function useSpaceGlance(identity: Identity): { is: SpaceRead | undefined;
 }
 
 /**
+ * The space's epoch as far as this page knows: the Work list's, or the space's own once that is later, for an erasure here is
+ * read there first (readAfresh) and in the list up to 20 s after. Observed, never asked for; undefined until the list is read.
+ */
+export function useLatestEpoch(identity: Identity, work: Pick<ProjectList, 'personalEpoch'> | undefined) {
+  const client = useQueryClient()
+  const { data } = useQuery({ ...spaceQuery(client, identity), enabled: false })
+  return work && Math.max(work.personalEpoch, data?.epoch ?? 0)
+}
+
+/**
  * The space, and while a reply is pending, what came after the last turn until nothing is. The server says how each
  * reply stands, a lost wait included (it reads as failed in time), so this side keeps no clock of its own. A poll that
  * fails is retried less often (pollEvery); only C5's refusal switches it to the controlled read and stops old polls.

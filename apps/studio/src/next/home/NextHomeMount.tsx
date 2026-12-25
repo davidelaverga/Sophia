@@ -3,8 +3,8 @@
 // this, lazily, in place of Places' home when the flag and the person's preference are on (app/next.ts). It adapts
 // SignedIn's own functions to NextHome; it decides nothing about a press itself.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ComponentType, ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { ProjectSummary, RoomSession } from '@sophia/contracts'
 import type { NeedAt } from '../../api/needs.ts'
 import { decideLobbyEntry } from '../../api/access.ts'
@@ -17,6 +17,7 @@ import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { Lands } from '../../app/passage.ts'
 import { useOnline } from '../../features/personal/online.ts'
+import { useLatestEpoch } from '../../features/personal/usePersonal.ts'
 import { leaveNext } from '../../app/next.ts'
 import type { Place, View } from '../../app/route.ts'
 import type { Given, HomeBoardProps } from '../../features/home/HomeBoard.tsx'
@@ -62,23 +63,12 @@ import { tokenSubject } from '../../app/auth-callback.ts'
 import type { DecisionDeps } from './use-need-board.ts'
 import { dispositionOf } from './decision-view.ts'
 import { projectBoard } from '../../features/work/planning/project-board.ts'
+import { useBoard } from './use-board.ts'
 import { useNeedsRead } from './use-needs-read.ts'
 import './dock.css'
 
 /** Where the build turns the map on, Home and Projects are said as places beside each other. */
 const ONE_ROOM = import.meta.env.VITE_SOPHIA_MAP === '1'
-// Home as a board of pieces (docs/plans/home-board.md): its own chunk, asked for only where the build turns the map on. One
-// that can't be fetched is no board: Home is whole without it, as cards.
-const NO_BOARD: { default: ComponentType<HomeBoardProps> } = { default: Lands }
-const HomeBoard =
-  import.meta.env.VITE_SOPHIA_MAP === '1'
-    ? lazy(() =>
-        import('../../features/home/HomeBoard.tsx').then(
-          (m): typeof NO_BOARD => ({ default: m.HomeBoard }),
-          () => NO_BOARD,
-        ),
-      )
-    : null
 
 /** The call that is still going, wherever the person is: where, and the way back to it. */
 interface Call {
@@ -225,7 +215,7 @@ function useReads(identity: Identity, locked: boolean) {
   }, [answered, refetch, retry])
   useBack(state.kind === 'ready' ? reading.reread : again)
   const found = answered === 'answered' ? list.length : null
-  const epoch = projects.data?.personalEpoch
+  const epoch = useLatestEpoch(identity, projects.data)
   return { reading, state, list, entrance, epoch, answered, found, again }
 }
 
@@ -350,15 +340,9 @@ const LISTED = { pending: 'coming', answered: 'here', failed: 'none' } as const
 const LOADING = { kind: 'loading' } as const
 const toComposer = () => document.querySelector<HTMLElement>('.vh-footer [data-typing-sink]')?.focus()
 
-/** Home as a board, where the build has one. */
-const boardOf = (props: BoardProps) =>
-  HomeBoard
-    ? (given: Given) => (
-        <Suspense fallback={null}>
-          <HomeBoard {...props} given={given} />
-        </Suspense>
-      )
-    : undefined
+/** Home as a board, where there is one: its place is kept while it comes. */
+const boardOf = (Board: ReturnType<typeof useBoard>, props: BoardProps) =>
+  Board && ((given: Given) => (Board === 'coming' ? null : <Board {...props} given={given} />))
 
 /** For whoever is beginning: what there is to do now, and whether this device has had them on their Home before. */
 function useFirst(
@@ -440,7 +424,7 @@ function Open(props: NextHomeMountProps) {
   const more = useMore(identity, list, listed === 'here', openAt)
   // That nothing waits is said only once all there may be was asked for.
   const opens = state.kind === 'ready' && state.needs.length === 0 && !more.read ? LOADING : state
-  const board = boardOf({ identity, projects: list, listed, fresh: more.fresh, typed, ...ways })
+  const board = boardOf(useBoard(), { identity, projects: list, listed, fresh: more.fresh, typed, ...ways })
   const inCall = call !== null
   return (
     <NextHome
@@ -461,6 +445,7 @@ function Open(props: NextHomeMountProps) {
       top={
         <>
           <Places {...{ onGo, account, inCall }} onLock={ONE_ROOM ? null : onLock} />
+          {!board && <Lands />}
           {/* In the one room the call has its own foot, wherever one goes (voice/CallPill.tsx). */}
           {call && !ONE_ROOM && <CallRow call={call} />}
         </>

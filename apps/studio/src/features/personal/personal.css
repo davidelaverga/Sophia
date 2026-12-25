@@ -15,6 +15,10 @@
   color: var(--text);
   isolation: isolate;
 }
+/* Over the pilot's Home there is only the sheet that was asked for: the places themselves take no room and cover nothing. */
+.places[data-only='sheets'] {
+  display: contents;
+}
 
 /* The bar: the Studio's topbar, with the three places centred in it. */
 .places .places-bar {
