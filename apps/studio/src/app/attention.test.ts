@@ -56,8 +56,10 @@ describe('the attention flag (A15, A34)', () => {
     assert.match(since, /\{ drawn, inCall, atUpdates, welcomed, enabled = SINCE_SHOWN \}: ArrivalOptions/)
   })
 
-  it('reads what changed for Updates on the project’s canvas, only while that section is open, under the same flags', () => {
-    assert.deepEqual(uses('features/map/use-digest.ts'), ['enabled: shows && (VISION || ATTENTION),'])
+  it('reads what changed for Updates on the project’s canvas, only while that section or Map is open, under the same flags', () => {
+    assert.deepEqual(uses('features/map/use-digest.ts'), ['const serves = VISION || ATTENTION'])
+    assert.match(read('features/map/use-digest.ts'), /enabled: shows && serves,/)
+    assert.match(read('features/map/ProjectMap.tsx'), /shows: order === 'updates' \|\| order === 'map',/)
   })
 
   it('opens the Updates view, in the nav, the commands and the address, and nothing else of the project', () => {

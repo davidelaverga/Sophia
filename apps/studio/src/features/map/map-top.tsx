@@ -31,7 +31,7 @@ interface TopProps {
   tasks: TasksRead
   changes: Changes
   /** From over the room, what it says in place of the section's name, and how many goals its table has no room for. */
-  says: { says: string; beyond: number } | null
+  says: { says: string; beyond: number; news: string | null } | null
   /** What waits on the person is before them already: the room is seen from over it. */
   inFront: boolean
   /** The goal whose pile one has gone down to. */

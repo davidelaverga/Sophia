@@ -395,6 +395,24 @@
   font-size: 14px;
   line-height: 20px;
 }
+.above-head > p:empty {
+  display: none;
+}
+/* What is new and what the table has no room for are beside each other, up to the board. */
+.above-head[data-says] > p {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+@media (max-width: 1199px) {
+  .above-head[data-says] > p {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+/* What is new is said here: the notice that says it as one arrives would be a second one. */
+:root:has(.map[data-above]) .arrival-band {
+  display: none;
+}
 .above-head button {
   display: flex;
   align-items: center;
@@ -408,6 +426,7 @@
   color: var(--ink);
   font: inherit;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 .above-head button:hover {
@@ -504,7 +523,9 @@
   .above-on {
     margin-top: 14px;
   }
+  /* Nor are the shelves in sight. */
   .above-beside[data-over],
+  .above-behind[data-new],
   .above-whole {
     display: none;
   }

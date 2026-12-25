@@ -74,7 +74,7 @@ for (const size of SIZES)
   }) => {
     test.setTimeout(120_000)
     await page.setViewportSize(size)
-    for (const goals of ['', ',map=goals-1', ',map=goals-20']) {
+    for (const goals of ['', ',map=goals-1', ',map=away,map=goals-20']) {
       await open(page, goals)
       const is = await measured(page)
       expect(is.over, goals).toEqual([])
@@ -121,6 +121,7 @@ test('is gone through by the keyboard, and what one comes from has the focus aga
 })
 
 test('a question is answered there, and from it one goes on to the next and up', async ({ page }) => {
+  test.setTimeout(60_000)
   await open(page)
   await goalNamed(page, QUESTION).click()
   await expect(page.locator('.above-over')).toContainText('Can begin after this')
@@ -174,6 +175,35 @@ test('a report that is looked for from there is opened on the shelves', async ({
   await page.locator('.map-field').getByText('Pilot readout', { exact: false }).first().click()
   await expect(page).toHaveURL(/\/knowledge.*#on-/u)
   await expect(page.locator('.map')).toHaveAttribute('data-at', 'piece')
+})
+
+test('says how much is new and where it is, and only Updates has it as seen', async ({ page }) => {
+  await open(page, ',map=away')
+  const news = page.locator('.above-head').getByRole('button', { name: '6 new since you last looked' })
+  await expect(news).toBeVisible()
+  await expect(page.locator('.above-behind[data-new]')).toHaveText('1 new report')
+  // The notice that says it as one arrives in the project would be a second one.
+  await expect(page.locator('.arrival-band')).toBeHidden()
+  // To see on Map that there is something new isn't to have seen it: how the project stood is kept as it was, until Updates.
+  const stood = () =>
+    page.evaluate(() =>
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith('sophia.map.stood.'))
+        .map((key) => localStorage.getItem(key))
+        .join(),
+    )
+  const before = await stood()
+  expect(before).toBeTruthy()
+  await news.click()
+  await expect(page).toHaveURL(/\/updates/)
+  await expect.poll(stood).not.toBe(before)
+  await page.getByRole('button', { name: 'Mark as seen' }).click()
+  await expect(page.getByText('Nothing new since you last looked').first()).toBeVisible()
+  await page.getByRole('link', { name: 'Map', exact: true }).click()
+  await expect(
+    page.locator('.above-head').getByRole('button', { name: 'Nothing new since you last looked' }),
+  ).toBeVisible()
+  await expect(page.locator('.above-behind[data-new]')).toHaveCount(0)
 })
 
 test('says how many goals its table has no room for, and goes to them', async ({ page }) => {

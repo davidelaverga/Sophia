@@ -10,6 +10,7 @@ interface CardInk {
 
 export interface AfarInks {
   ink: string
+  paper: string
   shade: string
   family: string
   cards: Record<Standing, CardInk>
@@ -24,6 +25,7 @@ export function inksFrom(el: Element): AfarInks {
   })
   return {
     ink: is.getPropertyValue('--text').trim() || '#1d1b24',
+    paper: is.getPropertyValue('--paper').trim() || '#ffffff',
     shade: 'rgb(43 38 60 / 0.3)',
     family: getComputedStyle(document.body).fontFamily,
     cards: {

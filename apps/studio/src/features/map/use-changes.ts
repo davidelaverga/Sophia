@@ -23,7 +23,7 @@ export interface Changes {
   drawn: Chart
   /** What her light is going to, or is over. */
   now: { change: Change; shown: boolean } | null
-  /** What had changed when they came back; none until that is known. */
+  /** What had changed when they came back. Where it isn't shown it is known too, and stays new until it is. */
   list: readonly Change[]
   /** How many that is, and which of them is being told. */
   back: { count: number; at: number | null }
@@ -127,7 +127,11 @@ export function useChanges({ chart, account, projectId, tasks, free, shows }: As
   )
   const end = useCallback(() => setTelling(ended), [])
   const seen = useCallback(() => setTelling((t) => (t.stage === 'opening' ? t : { ...ended(t), back: NO_CHANGES })), [])
-  return { drawn, now: saidNow(telling), list: listOf(telling), back: saidBack(telling), again, end, seen }
+  const unseen = useMemo(
+    () => (telling.stage === 'opening' && before && tasks === 'here' ? changesOf(before, chart) : null),
+    [telling.stage, before, tasks, chart],
+  )
+  return { drawn, now: saidNow(telling), list: unseen ?? listOf(telling), back: saidBack(telling), again, end, seen }
 }
 
 /** One change after another, each for as long as it takes to read. */

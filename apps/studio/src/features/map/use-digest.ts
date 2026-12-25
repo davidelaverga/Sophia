@@ -23,12 +23,14 @@ export interface Told {
   lines: readonly Line[]
   /** Up to where it is seen, once it is marked so; null where the project's own record isn't read. */
   sequence: string | null
+  /** Whether that is all of it: it is on its way, it was read, or it couldn't be. */
+  read: 'coming' | 'here' | 'failed'
 }
 
-const NOTHING: Told = { changed: new Map(), lines: [], sequence: null }
+const NOTHING = { changed: new Map<string, string>(), lines: [], sequence: null }
 
 /** Which pieces a digest is about. Pure. */
-export function toldOn(digest: Since, islands: readonly Island[]): Told {
+export function toldOn(digest: Since, islands: readonly Island[]): Omit<Told, 'read'> {
   const pieces = islands.flatMap(piecesOf)
   const changed = new Map<string, string>()
   const lines: Line[] = []
@@ -59,12 +61,15 @@ interface Asked {
 }
 
 export function useDigest({ projectId, identity, cursor, islands, shows }: Asked): Told {
-  const { data } = useQuery({
+  const serves = VISION || ATTENTION
+  const { data, isError } = useQuery({
     // Under Updates' own key, so a Mark as seen there reads this again too.
     queryKey: ['vision', 'since', projectId, 'map', cursor],
     queryFn: ({ signal }) => getSince(identity.token, projectId, signal),
-    enabled: shows && (VISION || ATTENTION),
+    enabled: shows && serves,
     retry: false,
   })
-  return useMemo(() => (data ? toldOn(data, islands) : NOTHING), [data, islands])
+  // Where it isn't served there is nothing to wait for.
+  const read = data || !serves ? 'here' : isError ? 'failed' : 'coming'
+  return useMemo(() => ({ ...(data ? toldOn(data, islands) : NOTHING), read }), [data, islands, read])
 }

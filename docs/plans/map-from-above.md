@@ -18,6 +18,22 @@ Projects → the room → one goal on its table → what it asks → the next on
 - **Office and Clear are the same**: in Clear all of it is a white model.
 - The board, the table and the shelves are the way to Tasks, Goals and Knowledge. In every section the table is Goals now, and not Map.
 
+## What is new
+
+The window Updates is left by is before the room, where the wall is cut down: from over it that is behind the eye, and under the
+foot of the page. To have it in sight the table would be smaller, so what is new is said and marked where it is
+(`set/afar-news.ts`):
+
+- Under what Sophia says: «6 new since you last looked», or «Nothing new since you last looked». It is the way to the window.
+- On the board, in its own ink: «3 new» beside «Tasks», and a dot on each card that is.
+- On the shelves: «1 new report». A phone has no shelves in sight, and the count at the head has them too.
+
+To see it on Map isn't to have seen it: how the project stood is kept as it was until Updates is opened. The notice that says the
+same as one arrives in a project isn't shown over this one.
+
+New copy, waiting for Luis: «N new since you last looked», «N new», «N new report(s)», and «See Updates» where what is new
+couldn't be read. «Nothing new since you last looked» is Updates' own.
+
 ## One goal
 
 A press goes down to its pile, and the pile opens: what is done and under way under it, what is there now lit, and over that, apart, what can't begin before it. So what holds what is told by what lies on what, with no line and no arrow.

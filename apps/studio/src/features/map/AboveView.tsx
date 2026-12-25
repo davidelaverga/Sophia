@@ -3,6 +3,7 @@
 // room says the rest. An answer is given there by the Work view's own rules, and from it one goes on to the next.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Icon } from '@sophia/ui'
+import type { Order } from '../../app/map.ts'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import { useProjectGo } from '../studio/project-go.tsx'
 import { Choices, NOTHING_MORE, WhoHas, type Project } from './answering.tsx'
@@ -13,6 +14,7 @@ import { InTasks } from './map-side.tsx'
 import { linkTo } from './set/way-to.ts'
 import type { Above, OnTable, Opened, Over } from './order-above.ts'
 import { useDeciding } from './set/deciding.ts'
+import { newReports } from './set/afar-news.ts'
 import { useGrows } from './use-grows.ts'
 import { placed } from './words.ts'
 import { roomNow } from './world/world.ts'
@@ -28,6 +30,8 @@ export interface AboveProps {
   onEnter: (id: string) => void
   onOpen: (piece: Piece) => void
   onOver: (land: Land | null) => void
+  /** Of what is new, what the shelves have: how many, and where they are. */
+  shelf: { count: number; at: { x: number; y: number; z: number } } | null
   /** Up again, to all of it. */
   onOut: () => void
   /** A command is about to be gone to, where it is allowed. */
@@ -221,7 +225,7 @@ function Near({ open, project, board, others, onOpen, onEnter, onOut, onReview }
 const LEAST = { few: 164, many: 150 }
 
 export function AboveView(props: AboveProps) {
-  const { above, lands, onEnter, onOver } = props
+  const { above, lands, shelf, onEnter, onOver } = props
   const least = above.goals.filter((g) => g.named).length > 2 ? LEAST.many : LEAST.few
   if (above.open) return <Near open={above.open} {...props} />
   return (
@@ -229,6 +233,11 @@ export function AboveView(props: AboveProps) {
       {above.behind && (
         <li className="above-behind" {...placed({ x: 0, y: above.behind.y })}>
           <span>{`${String(above.behind.count)} more ${above.behind.count === 1 ? 'goal' : 'goals'}`}</span>
+        </li>
+      )}
+      {shelf && (
+        <li className="above-behind" data-new="" {...placed(shelf.at, shelf.at.z)}>
+          <span>{newReports(shelf.count)}</span>
         </li>
       )}
       {above.goals.map((on) => (
@@ -244,19 +253,23 @@ export function AboveView(props: AboveProps) {
   )
 }
 
-/** At the head of all of it: what it says of this person's; and that the table holds only so many. */
-export function HeadAbove({ says, beyond }: { says: string; beyond: number }) {
+const GoesTo = ({ to, says }: { to: Order; says: string }) => (
+  <button type="button" data-on="" onClick={() => linkTo(to)?.click()}>
+    {says}
+    <Icon name="chevron" size={12} />
+  </button>
+)
+
+/** At the head of all of it: what it says of this person's; what is new, for the window it is left by is behind the eye; and
+ * that the table holds only so many. */
+export function HeadAbove({ says, beyond, news }: { says: string; beyond: number; news: string | null }) {
   return (
     <div className="above-head" data-says="" key={says}>
       <h2>{says}</h2>
-      {beyond > 0 && (
-        <p>
-          <button type="button" data-on="" onClick={() => linkTo('goals')?.click()}>
-            {`${String(beyond)} more in Goals`}
-            <Icon name="chevron" size={12} />
-          </button>
-        </p>
-      )}
+      <p>
+        {news && <GoesTo to="updates" says={news} />}
+        {beyond > 0 && <GoesTo to="goals" says={`${String(beyond)} more in Goals`} />}
+      </p>
     </div>
   )
 }

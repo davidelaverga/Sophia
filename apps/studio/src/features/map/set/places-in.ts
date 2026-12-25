@@ -19,6 +19,9 @@ export const NAMED: Record<PlaceIn, Place3> = {
   window: { x: Math.cos(LEDGE.round) * WINDOWS.r, y: Math.sin(LEDGE.round) * WINDOWS.r, z: 2.75 },
 }
 
+/** From over the room, of the shelves: their far end, which is in sight however narrow the window is. */
+export const FROM_OVER: Place3 = { x: SHELVES.x, y: SHELVES.y + 1.5, z: 2.5 }
+
 type Way = readonly [number, number, number]
 export interface Ray {
   from: Way

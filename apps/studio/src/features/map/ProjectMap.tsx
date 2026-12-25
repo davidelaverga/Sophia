@@ -65,6 +65,9 @@ import { placed } from './words.ts'
 import { ALL, useWhere, type Where } from './use-where.ts'
 import { useAbove } from './use-above.ts'
 import { useTasksAfar } from './set/tasks-afar.ts'
+import { newsSaid } from './set/afar-news.ts'
+import { onMapFrom } from './set/lie.ts'
+import { FROM_OVER } from './set/places-in.ts'
 import { useProjectGo } from '../studio/project-go.tsx'
 import { useWork, type Work as Read } from './use-work.ts'
 import './map-tokens.css'
@@ -370,7 +373,8 @@ function useOrdered(props: StageProps, { where, size, pages, list, seats: who }:
     identity,
     cursor: snapshot.cursor,
     islands,
-    shows: order === 'updates',
+    // Map says how much of it is new, and Updates what.
+    shows: order === 'updates' || order === 'map',
   })
   const changed = useChanged(changes.list, told.changed)
   const roomy = useRoomy(order, islands.length)
@@ -378,7 +382,7 @@ function useOrdered(props: StageProps, { where, size, pages, list, seats: who }:
   const other = useOrder(order, islands, where, asked)
   const isMap = order === 'map' && !list
   const { chart, spots } = isMap ? over : other
-  const news = { count: changed.size + told.lines.length, sequence: told.sequence }
+  const news = { count: changed.size + told.lines.length, sequence: told.sequence, read: told.read, changed }
   const found = isMap ? map : { chart, spots }
   return {
     islands,
@@ -612,8 +616,10 @@ const actingOf = ({ projectId, identity, canAct, admin, board }: StageProps) => 
 })
 
 /** What the room from over it says, once all it is told by is here. */
-const answerOf = ({ chart, islands, tasks }: OnStage) =>
-  chart.above && tasks.state === 'here' ? { says: headOf(partsOf(islands)), beyond: chart.above.beyond } : null
+const answerOf = ({ chart, islands, tasks, news }: OnStage) =>
+  chart.above && tasks.state === 'here'
+    ? { says: headOf(partsOf(islands)), beyond: chart.above.beyond, news: newsSaid(news) }
+    : null
 
 /** What was asked of Sophia is gone to once it is on the map. */
 function useAsked({ projectId, identity }: StageProps, { spots, openPiece }: OnStage) {
@@ -628,10 +634,10 @@ function useAsked({ projectId, identity }: StageProps, { spots, openPiece }: OnS
 
 /** The room round it: how it lies, from where all of it is seen, and what is on its board from there. */
 function useInRoom(on: OnStage) {
-  const { chart, at, islands } = on
+  const { chart, at, islands, news } = on
   const above = chart.above?.open === null
   useRound(chart.lies, at.spot?.page === true, above)
-  useTasksAfar(above, islands)
+  useTasksAfar(above, islands, news.changed)
   useShelved(on)
 }
 
@@ -709,6 +715,12 @@ function waitingAfter({ islands }: OnStage, here: string | null): readonly GoalN
   return [...all.slice(at + 1), ...all.slice(0, Math.max(0, at))]
 }
 
+/** What is new and stands on the shelves: where they are from over the room, and how many. */
+function shelfNews({ chart, islands, news }: OnStage) {
+  const count = islands.flatMap((i) => i.results).filter((r) => r.kind === 'report' && news.changed.has(r.key)).length
+  return chart.lies && count > 0 ? { count, at: onMapFrom(chart.lies.lie, FROM_OVER) } : null
+}
+
 /** The room as it is seen from over it, or one pile of its table from near. */
 function FromAbove({ on, projectId, identity, board, onTask }: StageProps & { on: OnStage }) {
   const { chart, setOver, openPiece, press } = on
@@ -717,6 +729,7 @@ function FromAbove({ on, projectId, identity, board, onTask }: StageProps & { on
   return (
     <AboveView
       {...{ above, lands, board }}
+      shelf={shelfNews(on)}
       project={{ projectId, identity }}
       others={waitingAfter(on, above.open?.goal.island.id ?? null)}
       onOver={setOver}
