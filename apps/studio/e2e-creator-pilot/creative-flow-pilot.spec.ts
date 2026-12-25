@@ -661,6 +661,81 @@ for (const width of [1440, 390]) {
   })
 }
 
+async function refuseNextResearchHold(page: Page) {
+  await page.evaluate(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')
+    const original: unknown = descriptor?.value
+    if (!descriptor || typeof original !== 'function') throw new Error('Storage.setItem is unavailable')
+    Storage.prototype.setItem = function (key, value) {
+      if (this === sessionStorage && key.startsWith('sophia.held.v1:') && key.includes('qualified-work-research-v1')) {
+        Object.defineProperty(Storage.prototype, 'setItem', descriptor)
+        throw new DOMException('Fictional research hold storage failure', 'QuotaExceededError')
+      }
+      Reflect.apply(original, this, [key, value])
+    }
+  })
+}
+
+test.describe('one-use Research storage recovery', () => {
+  test.skip(process.env.VITE_SOPHIA_CREATIVE_FLOW_RESEARCH_ONE_USE !== '1', 'Uses the one-use pilot build flag')
+
+  test('a never-sent draft can start once after storage recovers', async ({ context, page }) => {
+    const { posts, accepted } = await researchFixture(context)
+    await page.goto(work(primary, conversation))
+    await draft(page).fill(researchWords)
+    await expect(research(page)).toBeEnabled()
+    await refuseNextResearchHold(page)
+    await research(page).click()
+    await expect(page.getByRole('alert').filter({ hasText: /research.*(sent|request)/i })).toBeVisible()
+    expect(posts).toHaveLength(0)
+    await expect(draft(page)).toHaveValue(researchWords)
+    await expect(research(page)).toBeEnabled()
+    await expect(
+      page.getByText('Research wasn’t sent because this tab couldn’t save the request. You can try again.'),
+    ).toBeVisible()
+
+    await nav(page).getByRole('link', { name: 'Studio', exact: true }).click()
+    await page.goBack()
+    await expect(draft(page)).toHaveValue(researchWords)
+    expect(posts).toHaveLength(0)
+    await research(page).click()
+    const check = page.getByRole('button', { name: 'Check original request', exact: true })
+    await expect(check).toBeVisible()
+    expect(posts).toHaveLength(1)
+    expect(accepted.size).toBe(1)
+    await page.reload()
+    await expect(check).toBeVisible()
+    await expect(research(page)).toHaveCount(0)
+    await expect(researchRetry(page)).toHaveCount(0)
+    expect(posts).toHaveLength(1)
+  })
+
+  test('a restored older claim keeps its key and blocks fresh admission', async ({ context, page }) => {
+    const { posts } = await researchFixture(context)
+    await page.goto(work(primary, conversation))
+    await draft(page).fill(researchWords)
+    await expect(research(page)).toBeEnabled()
+    await refuseNextResearchHold(page)
+    await research(page).click()
+    await expect(
+      page.getByText('Research wasn’t sent because this tab couldn’t save the request. You can try again.'),
+    ).toBeVisible()
+    const slot =
+      'sophia.held.v1:' + JSON.stringify([actor, 'talk', primary, 'qualified-work-research-v1', conversation])
+    const original = JSON.stringify({
+      key: '00000000-0000-4000-8000-000000000398',
+      args: { question: 'An earlier fictional request.', briefDecisionId: researchBrief },
+    })
+    await page.evaluate(({ key, value }) => sessionStorage.setItem(key, value), { key: slot, value: original })
+    await research(page).click()
+    await expect(page.getByRole('button', { name: 'Check original request', exact: true })).toBeVisible()
+    await expect(research(page)).toHaveCount(0)
+    await expect(researchRetry(page)).toHaveCount(0)
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), slot)).toBe(original)
+    expect(posts).toHaveLength(0)
+  })
+})
+
 test('a pre-lookup pilot refusal keeps an accepted funded Research request for recovery', async ({ context, page }) => {
   const { api, posts, accepted, deny } = await researchFixture(context)
   await page.goto(work(primary, conversation))

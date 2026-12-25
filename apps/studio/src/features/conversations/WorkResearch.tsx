@@ -40,8 +40,8 @@ export function WorkResearch(props: Props) {
   const client = useQueryClient()
   const go = useProjectGo()
   const { intent, brief } = useResearchIntent(props)
-  const { state, oneUse, send, check } = useWorkResearchAdmission(props)
-  const { unknown, busy, showSubmit, canSend } = researchSubmit(state, oneUse, props.available, intent !== null)
+  const { state, oneUse, canStart, send, check } = useWorkResearchAdmission(props)
+  const { unknown, busy, showSubmit, canSend } = researchSubmit(state, canStart, props.available, intent !== null)
   const start = async () => {
     const account = accountOf(props.identity)
     if (!canSend || busy || !props.mayStart()) return
@@ -80,13 +80,13 @@ export function WorkResearch(props: Props) {
 
 function researchSubmit(
   state: ReturnType<typeof useWorkResearchAdmission>['state'],
-  oneUse: boolean,
+  canStart: boolean,
   available: boolean,
   hasIntent: boolean,
 ) {
   const unknown = state.status === 'unknown'
   const busy = state.status === 'sending'
-  const showSubmit = !oneUse || state.status === 'idle' || busy
+  const showSubmit = canStart || busy
   const canSend = showSubmit && available && (unknown ? !state.unkept : hasIntent)
   return { unknown, busy, showSubmit, canSend }
 }
@@ -134,7 +134,7 @@ function ResearchStatus({
         check={check}
       />
     )
-  const unkept = state.status === 'unkept' || (state.status === 'unknown' && state.unkept)
+  const notice = researchHoldNotice(state)
   return (
     <>
       {state.status === 'done' && (
@@ -145,7 +145,7 @@ function ResearchStatus({
       {state.status === 'unknown' && (
         <span role="status">Research wasn’t confirmed. Retrying uses the original question and Brief.</span>
       )}
-      {unkept && <span role="alert">This tab couldn’t hold the research request. Reopen this Work conversation.</span>}
+      {notice && <span role="alert">{notice}</span>}
       {state.status === 'rejected' && (
         <span role="alert">
           {funded && state.error.status === 404 ? 'Funded research is unavailable here.' : state.error.message}
@@ -153,6 +153,14 @@ function ResearchStatus({
       )}
     </>
   )
+}
+
+function researchHoldNotice(state: ReturnType<typeof useWorkResearchAdmission>['state']) {
+  if (state.status === 'not-sent')
+    return 'Research wasn’t sent because this tab couldn’t save the request. You can try again.'
+  if (state.status === 'unkept' || (state.status === 'unknown' && state.unkept))
+    return 'This tab couldn’t hold the research request. Reopen this Work conversation.'
+  return null
 }
 
 function OneUseResearchReadback({

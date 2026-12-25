@@ -26,7 +26,7 @@ interface Scope {
 type ResearchIntent = Resumed<LocalWorkResearchStart>
 
 type ResearchState =
-  | { status: 'idle' | 'unkept' }
+  | { status: 'idle' | 'unkept' | 'not-sent' }
   | { status: 'sending' }
   | { status: 'checking' }
   | { status: 'unknown'; intent: ResearchIntent; unkept?: true; checked?: true }
@@ -73,6 +73,10 @@ function claim(
   const intent = { key: crypto.randomUUID(), args }
   const kept = retainExactHeld(at, intent)
   if (kept === 'retained') return { intent, recovery: false }
+  if (oneUse && kept === 'unavailable') {
+    setState({ status: 'not-sent' })
+    return undefined
+  }
   const earlier = kept === 'occupied' ? resume(at, oneUse) : IDLE
   setState(earlier.status === 'idle' ? { status: 'unkept' } : earlier)
   return undefined
@@ -157,6 +161,7 @@ export function useWorkResearchAdmission({ projectId, conversationId, identity, 
     initialData: () => resume(at, oneUse),
     gcTime: Infinity,
   })
+  const canStart = !oneUse || state.status === 'idle' || state.status === 'not-sent'
   const current = () => client.getQueryData<ResearchState>(queryKey)
   const setState = (next: ResearchState) => client.setQueryData<ResearchState>(queryKey, next)
 
@@ -174,7 +179,7 @@ export function useWorkResearchAdmission({ projectId, conversationId, identity, 
   const send = (args: LocalWorkResearchStart | null) => {
     // A render can lag behind settlement or a press from another view of this conversation.
     if (current() !== state || state.status === 'sending' || !stillSignedIn(at.account)) return undefined
-    if (oneUse && state.status !== 'idle') return undefined
+    if (!canStart) return undefined
     const mayUse = funded ? capturePilotScope() : undefined
     if (mayUse?.() === false) {
       pilot?.recheck()
@@ -195,5 +200,5 @@ export function useWorkResearchAdmission({ projectId, conversationId, identity, 
     await checkOriginal(tab, scope, state.intent, mayRead)
   }
 
-  return { state, oneUse, send, check }
+  return { state, oneUse, canStart, send, check }
 }
