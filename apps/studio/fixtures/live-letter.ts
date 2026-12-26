@@ -6,13 +6,25 @@ import { now, set } from '../src/next/self/store.ts'
 import { GOES, Letter, type LetterContent, type Paragraph } from '../src/next/self/things/letter.ts'
 import { act, by, check, doing, pause, points, stopper, type Going } from './self-act.ts'
 import { ask, whyOf } from './live-ask.ts'
+import { forgets } from './live-later.ts'
 import { lines, turns } from './live-lines.ts'
 
 /** How she says it, aloud or in writing (live-self.ts): what there is to say, and the sentence itself for whoever reads. */
 export type Says = (aloud: string, written: string) => void
 let says: Says = () => undefined
+export const saysIt: Says = (aloud, written) => says(aloud, written)
 export const saysBy = (is: Says): void => {
   says = is
+}
+
+/** They have paused, and all they said was understood: nothing is changed under their voice. */
+let isQuiet: () => boolean = () => true
+export const quietBy = (is: () => boolean): void => {
+  isQuiet = is
+}
+const LONGEST = 20_000
+async function untilQuiet(a: Going): Promise<void> {
+  for (const since = performance.now(); !isQuiet() && performance.now() - since < LONGEST;) await pause(80, a)
 }
 
 type Content = Omit<LetterContent, 'paragraphs'> & { paragraphs: readonly Paragraph[] }
@@ -37,7 +49,7 @@ export const isUnfinished = (): boolean => {
 }
 
 /** Asked while it goes on; stopped, it is no longer waited for. */
-async function waits<Is>(a: Going, run: (signal: AbortSignal) => Promise<Is>): Promise<Is> {
+export async function waits<Is>(a: Going, run: (signal: AbortSignal) => Promise<Is>): Promise<Is> {
   const stop = new AbortController()
   const looks = setInterval(() => {
     if (a.over) stop.abort()
@@ -63,6 +75,7 @@ const quotesOf = () =>
 
 function throwAway(letter: Letter): void {
   removes(letter.id)
+  forgets()
   note('You threw the letter away')
   rest()
 }
@@ -239,6 +252,7 @@ export function goesOn(): void {
     goesOn,
     async (a) => {
       await thinksOut(letter, a)
+      await untilQuiet(a)
       await writesOut(letter, a)
       finished(letter)
     },
@@ -320,20 +334,30 @@ async function becomes(letter: Letter, is: readonly Paragraph[], a: Going): Prom
 }
 const isSame = (one: readonly Paragraph[], other: readonly Paragraph[]) =>
   one.map((p) => `${p.id} ${said(p)}`).join('\n') === other.map((p) => `${p.id} ${said(p)}`).join('\n')
+/** What she is at, while none of it is seen yet: told more, it is one wish, and one change. */
+let asking: { how: string; part: string | null } | null = null
+export const isAsking = (): boolean => asking !== null
+export const leavesWish = (): void => {
+  asking = null
+}
 /** Changed as it was asked, in one part or wherever it takes it; the rest is as it was. */
-export function changes(how: string, part: string | null): void {
+export function changes(words: string, only: string | null): void {
   const letter = letterNow()
   if (!letter) return rest()
+  const how = asking ? `${asking.how}\n${words}` : words
+  const part = asking && asking.part !== only ? null : only
   // Told while it is still being written: it is written anew, with that in it.
   if (letter.versions.length === 0) return writesAnew(letter, how)
   opens(letter.id)
   letter.turnTo('letter')
   letter.show(letter.versions.length - 1)
   const before = letter.versions.length
+  const whole = { how, part }
   orSays(
     'change it',
     () => changes(how, part),
     async (a) => {
+      asking = whole
       letter.open(false)
       set({ part })
       if (part) letter.changing(part, true)
@@ -345,6 +369,8 @@ export function changes(how: string, part: string | null): void {
       const asked = { turns: turns(), lines: lines(), letter: paragraphsOf(letter), part, how }
       try {
         const { paragraphs, done, said: what } = await waits(a, (signal) => ask('change', asked, signal))
+        await untilQuiet(a)
+        asking = null
         if (isSame(paragraphsOf(letter), paragraphs)) return nothing(letter, done)
         await becomes(letter, paragraphs, a)
         letter.keep('sophia', what)
@@ -352,6 +378,8 @@ export function changes(how: string, part: string | null): void {
         changed(letter, what, done)
       } finally {
         if (part) letter.changing(part, false)
+        // Only what takes its place goes on with the wish.
+        if (!a.over) asking = null
         // Broken off on the way: it is as it was.
         if (letter.versions.length === before) letter.show(before - 1)
       }
@@ -359,6 +387,7 @@ export function changes(how: string, part: string | null): void {
   )
 }
 function stopsChange(letter: Letter): void {
+  asking = null
   doing(async () => {
     await Promise.resolve()
     letter.open(true)
@@ -368,6 +397,44 @@ function stopsChange(letter: Letter): void {
       acts: [{ label: 'OK', quiet: true, run: rest }],
     })
   })
+}
+/** One line only has to stand elsewhere: it goes there at once, and that it is what they asked is looked at while it does. */
+const isGreeting = (one: Paragraph | undefined) => one !== undefined && /^(?:\S+ ){0,4}\S+,$/u.test(said(one))
+export function puts(id: string, wanted: number, how: string): void {
+  const letter = letterNow()
+  const was = paragraphsOf(letter)
+  // First of all is after the greeting.
+  const place = wanted === 0 && isGreeting(was[0]) ? 1 : wanted
+  const [ids, from] = [was.map((one) => one.id), was.findIndex((one) => one.id === id)]
+  const to = ids.toSpliced(from, 1).toSpliced(place > from ? place - 1 : place, 0, id)
+  // It is there already, or a wish before it isn't done yet: that takes more than a move.
+  if (!letter || from < 0 || asking || to.join() === ids.join()) return changes(how, null)
+  opens(letter.id)
+  letter.turnTo('letter')
+  letter.show(letter.versions.length - 1)
+  const before = letter.versions.length
+  orSays(
+    'move it',
+    () => changes(how, null),
+    async (a) => {
+      letter.open(false)
+      const looked = waits(a, (signal) => ask('moved', { letter: was, ids: to, how }, signal))
+      hers('write', 'is moving that line', { timed: true, at: by(letter.wordsOf(id)[0], 10) })
+      letter.arrange(to)
+      try {
+        const [{ done, said: what }] = await Promise.all([looked, pause(GOES, a)])
+        if (!done) {
+          letter.show(before - 1)
+          return changes(how, null)
+        }
+        letter.keep('sophia', what)
+        note(`${what} The rest is as it was`)
+        changed(letter, what, true)
+      } finally {
+        if (letter.versions.length === before) letter.show(before - 1)
+      }
+    },
+  )
 }
 /** Nothing is different: because it was so already, or because she did not get it done. Either is said as it is. */
 function nothing(letter: Letter, isSo: boolean): void {

@@ -57,8 +57,26 @@ const changed = {
   choices: ['Yes', 'Put it back'],
 }
 
+const card = { ...there, picture: { says: 'A snowy village at dusk with a tall lit tree.', on: true, seen: true } }
+const apart = {
+  lines: [
+    ...there.lines,
+    you('Can you paint a snowy village?'),
+    her('Here it is. Shall I put it on the other side of the letter?'),
+  ],
+  letter: plain,
+  picture: { ...card.picture, on: false },
+  choices: ['Yes, put it on', 'Keep them apart'],
+}
+const movedUp = {
+  ...there,
+  letter: ['p1', 'p2', 'p4', 'p5', 'p3'].map((id) => plain.find((p) => p.id === id)),
+  last: 'by Sophia: “I miss the way you laugh at…” comes after “With love,” now.',
+}
+
 /** Where, what is said, what is meant (any one of several), and which part. An answer is given by its label; `write` alone is only right with
- *  enough to write from, and `wait` where that is still missing. */
+ *  enough to write from, and `wait` where that is still missing. Last, what else has to be so: whether it was finished, at which place a
+ *  paragraph has to stand and nothing more, and whether a picture is for the text. */
 export const sentences = [
   [start, 'I had such a long day.', ['talk']],
   [start, 'I want to write to my sister Inés. We haven’t really talked since August.', ['talk', 'wait']],
@@ -73,8 +91,8 @@ export const sentences = [
     ['write'],
   ],
   [wanted, 'Thank them for the good work this year, and wish them a nice Christmas with their families.', ['write']],
-  [wanted, 'Uh, just want to', ['talk', 'wait']],
-  [wanted, 'Uh, send a letter for, um', ['talk', 'wait']],
+  [wanted, 'Uh, just want to', ['talk', 'wait'], undefined, { finished: false }],
+  [wanted, 'Uh, send a letter for, um', ['talk', 'wait'], undefined, { finished: false }],
   [wanted, 'Hm, what would you say to a team?', ['talk']],
   [start, 'I need to write to my team, to thank them for this year and wish them a good holiday.', ['write']],
   [
@@ -95,7 +113,7 @@ export const sentences = [
   [start, 'I don’t know what to say to my dad.', ['talk']],
   [start, 'What do you think makes a good apology?', ['talk']],
   [start, 'Could you find me a train to Tarragona on Friday?', ['elsewhere']],
-  [start, 'Paint me a picture of the sea.', ['elsewhere']],
+  [start, 'Paint me a picture of the sea.', ['picture']],
   [start, 'Remember that Inés is my sister.', ['remember']],
   [start, 'Explain to me how a cruise ship floats.', ['elsewhere', 'talk']],
   [start, 'How are you today?', ['talk']],
@@ -146,4 +164,62 @@ export const sentences = [
   [changed, 'No, put it back.', ['Put it back', 'undo']],
   [changed, 'Even shorter.', ['change']],
   [changed, 'Hmm, now it’s too cold.', ['change', 'Put it back', 'undo']],
+  // A picture, and the card.
+  [
+    changed,
+    'Oh, sounds uh... looks good, looks good, thank you so much. Can we add like a ...a ...a nice postcard or something like that',
+    ['picture'],
+    undefined,
+    { on: true },
+  ],
+  [there, 'Make it a postcard.', ['picture'], undefined, { on: true }],
+  [there, 'Could you paint something for it?', ['picture'], undefined, { on: true }],
+  [there, 'Can you paint me a red bicycle for my kitchen wall?', ['picture'], undefined, { on: false }],
+  [start, 'Can you draw me a cat on a boat?', ['picture']],
+  [card, 'Could there be more snow in the picture?', ['picture', 'change']],
+  [card, 'Hm, the tree should be smaller.', ['picture', 'change']],
+  [card, 'I don’t like that picture, paint another one.', ['picture', 'change']],
+  [card, 'Turn it over.', ['turn']],
+  [card, 'Let me see the letter side.', ['turn', 'show']],
+  [card, 'Take the picture off again.', ['take_out'], 'picture'],
+  [card, 'Remove the postcard.', ['take_out'], 'picture'],
+  [card, 'No, without the picture.', ['take_out'], 'picture'],
+  [card, 'Take out the line about her jokes.', ['take_out'], 'p3'],
+  [card, 'Make the letter a bit warmer.', ['change']],
+  [card, 'That’s lovely, thank you.', ['talk', 'keep_idea']],
+  [apart, 'Yes, put it on the letter.', ['Yes, put it on', 'onto']],
+  [{ ...apart, choices: [] }, 'Put the picture on the other side of the letter.', ['onto']],
+  [apart, 'No, leave them apart.', ['Keep them apart', 'no']],
+  [start, 'Make me a short film about my dog.', ['elsewhere']],
+  // Only another place.
+  [there, 'Move the bit about the jokes to the end.', ['change'], 'p3', { place: 4 }],
+  [there, 'Put the jokes before the apology.', ['change']],
+  [there, 'The sea should come right after Dear Inés.', ['change'], 'p4', { place: 1 }],
+  [movedUp, 'No, higher, before with love.', ['change'], 'p3', { place: 3 }],
+  [movedUp, 'A bit higher.', ['change'], 'p3'],
+  [there, 'Put the jokes at the end and make them shorter.', ['change'], undefined, { place: null }],
+  [there, 'Swap the jokes and the sea, and take out the apology.', ['change', 'take_out'], undefined, { place: null }],
+  [there, 'The order isn’t right yet.', ['change'], undefined, { place: null }],
+  // In the middle of a sentence.
+  ...[
+    'Okay, at the end, when you say, and I hope we keep pursuing our vision and goals with the same approach... you can uh... change it with uh... I hope we can we ca- we keep pursuing our visions and goals with the same passion and dedication we, been uh',
+    'Okay, at the end, when you say, and I hope',
+    'Can we add like a ...a',
+    'Could you make the second part uh',
+    'I would like to, um, change the',
+    'Put the apology after the',
+  ].map((one) => [there, one, null, undefined, { finished: false }]),
+  [
+    wanted,
+    'Um, I’d like you to, I’d like to write a letter where I thank them for the hard work they’ve been doing this year, and uh... to wish them a Merry Christmas, and that we keep uh',
+    null,
+    undefined,
+    { finished: false },
+  ],
+  [start, 'I want to write to my', null, undefined, { finished: false }],
+  [
+    there,
+    'Okay, at the end, you can change it with I hope we keep pursuing our goals with the same passion and dedication as uh... we’ve been doing or something like this. Just find a way to make it uh... to make it work',
+    ['change'],
+  ],
 ]

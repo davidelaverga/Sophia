@@ -1,19 +1,25 @@
 // The person's own space with the real Sophia (`fx=map,self=live`, next-personal.ts): she is talked with (live-voice.ts) or written to, and
 // writes a letter with the person's own words (live-letter.ts). What was meant is decided for each thing that is said, and nothing here is a
 // script. It asks a server on this computer (live/server.mjs), needs a key and costs money: it is no part of the Studio, nor of any check.
-import { asks, cant, closes, fixes, hers, note, rest } from '../src/next/self/acts.ts'
+import { asks, closes, fixes, hers, note, rest } from '../src/next/self/acts.ts'
 import { direct, type Can, type Director } from '../src/next/self/director.ts'
 import { now, set, type Act } from '../src/next/self/store.ts'
 import { doing, isGoing, pause, stops, type Going } from './self-act.ts'
 import { ask, whyOf, type Decided } from './live-ask.ts'
+import './live.css'
+import { forgets, freeBy, later } from './live-later.ts'
 import * as said from './live-lines.ts'
 import {
   changes,
   goesOn,
+  isAsking,
   isUnfinished,
   keepsIdea,
   letterNow,
   paragraphsOf,
+  leavesWish,
+  puts,
+  quietBy,
   saysBy,
   shows,
   takesOut,
@@ -21,6 +27,19 @@ import {
   moves,
   writesLetter,
 } from './live-letter.ts'
+import {
+  dropsStopped,
+  goesOnPainting,
+  isPainting,
+  isStopped,
+  joinsBoth,
+  pictureNow,
+  stopsPainting,
+  takesOff,
+  turnsOver,
+  undoesPicture,
+  wantsPicture,
+} from './live-picture.ts'
 import * as voice from './live-voice.ts'
 import type { SelfServer } from './next-self.ts'
 
@@ -92,8 +111,14 @@ const OFFERS = /\b(?:shall i|should i|want me to|like me to|can i|let me)\b[^.?!
 /** She offers to write it: it can be answered with a press as well. */
 function offered(): void {
   const last = said.lastOf('sophia')
-  if (isGoing() || now().choices.length > 0 || !OFFERS.test(last.slice(-160)) || !last.trim().endsWith('?')) return
-  if (letterNow() && said.lines().at(-1)?.who !== 'sophia') return
+  if (
+    letterNow() ||
+    isGoing() ||
+    now().choices.length > 0 ||
+    !OFFERS.test(last.slice(-160)) ||
+    !last.trim().endsWith('?')
+  )
+    return
   asks([
     { label: 'Yes, write it', run: () => writesLetter('Yes, write it, with my words.') },
     { label: 'Not yet', run: notNow },
@@ -124,19 +149,29 @@ async function remembers(): Promise<void> {
 }
 const sayNow = (aloud: string, written: string): void => (voice.isTalking() ? tells('says', aloud) : writes(written))
 
-const NOT_HERE = 'I can’t do that here yet. In this first part we can talk, and I can write with your words.'
+/** What of a card is not the text. */
+const PICTURE = 'picture'
+const NOT_HERE =
+  'I can’t do that here yet. Here we can talk, I can write with your words, and I can paint a picture for it.'
 /** A few words that ask for it to go: what is pressed goes, and nothing has to be worked out. */
 const isPlain = (words: string): boolean => words.split(/\s+/u).length < 7
 function out(part: string | null, latest: string): void {
   const idea = paragraphsOf(letterNow()).find((one) => one.idea)?.id ?? null
   const pressed = now().part
-  if (part !== null && part === idea) takesOut(part)
+  if (part === PICTURE) takesOff()
+  else if (part !== null && part === idea) takesOut(part)
   else if (pressed !== null && isPlain(latest)) takesOut(pressed)
   else if (part === null && idea !== null && isPlain(latest)) takesOut(idea)
   // A sentence or a thought of it: what is left has to read well.
   else changes(latest, null)
 }
 function stopsWork(): void {
+  leavesWish()
+  if (isPainting()) {
+    stopsPainting()
+    return sayNow('The painting is stopped, and nothing else was changed. Say so in a few words.', 'Stopped.')
+  }
+  forgets()
   stops()
   note('You stopped her', 'stop')
   hers('stopped', 'stopped: you asked her to', {
@@ -149,13 +184,23 @@ function stopsWork(): void {
   sayNow('The work is stopped, and what there is of it is kept. Say so in a few words.', 'Stopped.')
 }
 /** What is done for each thing that can be meant, with the part it is about and the words themselves. */
-const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, (part: string | null, latest: string) => void>> = {
+type Doing = (part: string | null, latest: string, is: Decided) => void
+const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
+  picture: (_part, latest, { on }) => wantsPicture(latest, on),
+  onto: joinsBoth,
+  turn: turnsOver,
   write: (_part, latest) => (isUnfinished() ? changes(latest, null) : writesLetter(latest)),
   // Only what they have pressed is the one part that may change; the one they name is told by their words.
-  change: (_part, latest) => changes(latest, now().part),
+  change: (part, latest, { place }) => {
+    if (part === PICTURE) wantsPicture(latest, false)
+    else if (part !== null && place !== null && !isUnfinished()) puts(part, place, latest)
+    else changes(latest, now().part)
+  },
   take_out: out,
   keep_idea: () => keepsIdea(),
-  undo: undoes,
+  undo: () => {
+    if (!undoesPicture()) undoes()
+  },
   show: () => {
     shows()
     sayNow('It is open in front of them now. Say so in a few words.', 'There it is.')
@@ -165,7 +210,7 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, (part: string | 
     sayNow('It is put away, and they can open it again below. Say so in a few words.', 'Put away. You find it below.')
   },
   stop: stopsWork,
-  go_on: goesOn,
+  go_on: () => (isStopped() ? goesOnPainting() : goesOn()),
   remember: () => void remembers(),
   no: notNow,
   elsewhere: (_part, latest) => {
@@ -196,7 +241,7 @@ const isUnderstood = (): void => {
 /** What she is at. That she thinks about what was just written to her is no work of hers. */
 function workNow(): string | null {
   const { her } = now()
-  return isGoing() && her?.is !== 'think' ? (her?.says ?? 'at work') : null
+  return isGoing() && (isPainting() || her?.is !== 'think') ? (her?.says ?? 'at work') : null
 }
 /** They want something written, and have not said yet what it should say: whether she was told to ask. */
 function waitsToHear(): boolean {
@@ -208,21 +253,48 @@ function waitsToHear(): boolean {
   )
   return true
 }
-/** Understood, and done where there is something to do; whether there was. */
-async function understands(latest: string): Promise<boolean> {
+/** As she has it before her when she is asked what was meant. */
+function lastDone(): string | null {
+  const last = letterNow()?.versions
+  const is = last && last.length > 1 ? last.at(-1) : null
+  return is ? `${is.by === 'you' ? 'by the person' : 'by Sophia'}: ${is.what}` : null
+}
+function picture(): { says: string; on: boolean; seen: boolean } | null {
+  const [is, letter] = [pictureNow(), letterNow()]
+  if (!is || is.versions.length === 0) return null
+  return { says: is.says, on: letter?.picture === is, seen: letter?.faces ?? false }
+}
+function decides(latest: string): Promise<Decided> {
   const { choices, part } = now()
-  const letter = letterNow()
   const working = workNow()
   const asked = {
     lines: said.lines(),
-    letter: paragraphsOf(letter),
+    letter: paragraphsOf(letterNow()),
     part,
+    picture: picture(),
+    last: lastDone(),
     choices: choices.map(({ label }) => label),
     working,
-    stopped: isUnfinished() && !working,
+    stopped: (isUnfinished() || isStopped()) && !working,
     latest,
   }
-  const is = await ask('decide', asked)
+  return ask('decide', asked)
+}
+/** What changes the same thing as the picture that is being painted, or would call her away from it. */
+const WAITS: ReadonlySet<Decided['action']> = new Set(['write', 'change', 'take_out', 'keep_idea', 'undo', 'onto'])
+/** What would call her away from the letter; what it should say as well is taken in where it is. */
+const AWAITS: ReadonlySet<Decided['action']> = new Set(['picture', 'change', 'take_out', 'keep_idea', 'onto', 'turn'])
+/** What she has to finish before she does it. */
+function comesAfter({ action, part }: Decided): string | null {
+  if (isPainting()) return WAITS.has(action) && part !== PICTURE ? 'the picture is there' : null
+  if (workNow() === null || !AWAITS.has(action)) return null
+  const isTakenIn = part !== PICTURE && (isUnfinished() || isAsking()) && (action === 'change' || action === 'take_out')
+  return isTakenIn ? null : 'this is done'
+}
+/** Understood, and done where there is something to do; whether there was. */
+const understands = async (latest: string): Promise<boolean> => does(await decides(latest), latest)
+function does(is: Decided, latest: string): boolean {
+  const { choices } = now()
   const answer = is.answer === null ? undefined : choices[is.answer]
   // The question may have gone by now, answered with a press.
   if (answer && now().choices.includes(answer)) {
@@ -235,9 +307,17 @@ async function understands(latest: string): Promise<boolean> {
   }
   if (is.action === 'talk') return false
   if (is.action === 'write' && !is.enough) return waitsToHear()
-  // Work that goes on isn't left for a second wish without a word: the new one takes its place, and the old is kept as it is.
+  const run = DOES[is.action]
+  const before = comesAfter(is)
+  if (before !== null) {
+    note(`Does that as soon as ${before}`)
+    later(() => run(is.part, latest, is))
+    sayNow(`You will do that as soon as ${before}. Say so in a few words.`, `I’ll do that as soon as ${before}.`)
+    return true
+  }
   set({ choices: [] })
-  DOES[is.action](is.part, latest)
+  if (WAITS.has(is.action) && is.part !== PICTURE) dropsStopped()
+  run(is.part, latest, is)
   return true
 }
 
@@ -261,22 +341,71 @@ function leftToSay(id: string | null, why: string | null): void {
         : `You could not do that. The reason: ${why} Say so in one sentence.`,
     )
 }
-async function handles(id: string | null): Promise<void> {
+/** So long after their last word a sentence that isn't finished is taken as it is. */
+const LEAVES = 4500
+let looked = 0
+/** Nothing is done in the middle of a sentence: it is looked at again as it goes on, or once they leave it like that. */
+async function handles(id: string | null, late = false): Promise<void> {
+  if (id !== null) owed = id
   await arrived()
   const latest = latestOf()
   if (latest === '' || AGAIN.test(latest)) {
-    if (id !== null) voice.tells('knows', 'Nothing new was asked: it is being done, or was done already.', id)
+    if (id !== null) tells('knows', 'Nothing new was asked: it is being done, or was done already.')
+    return
+  }
+  await looksAt(latest, late)
+}
+/** They are in the middle of it, and may still go on. */
+const goesOnSaying = (is: Decided | null, late: boolean): boolean =>
+  is !== null && !is.finished && !late && is.action !== 'stop'
+async function looksAt(latest: string, late: boolean): Promise<void> {
+  looked += 1
+  const [mine, spoken] = [looked, lastWord]
+  const { is, why } = await decides(latest).then(
+    (one) => ({ is: one, why: null }),
+    (e: unknown) => ({ is: null, why: whyOf(e) }),
+  )
+  // They went on, or it is being looked at anew.
+  if (mine !== looked || lastWord !== spoken) return
+  if (goesOnSaying(is, late)) {
+    window.clearTimeout(waiting)
+    waiting = window.setTimeout(() => void handles(null, true), Math.max(0, LEAVES - (performance.now() - lastWord)))
     return
   }
   isUnderstood()
-  owed = id
-  if (!isGoing() && !speaking) hers('think', 'is thinking', { timed: true, acts: [notThat] })
-  const { did, why } = await understands(latest).then(
-    (is) => ({ did: is, why: null }),
-    (e: unknown) => ({ did: false, why: whyOf(e) }),
-  )
-  if (!did) leftToSay(id, why)
+  means(null)
+  if (!is || !does(is, latest)) leftToSay(owed, why)
   if (!isGoing() && now().her?.is === 'think') seems()
+}
+/** They have paused, and there is nothing left that wasn't understood. */
+const isStill = (): boolean => {
+  const latest = latestOf()
+  return performance.now() - lastWord > 900 && (latest === '' || AGAIN.test(latest))
+}
+
+/* ── While they still speak: what they seem to mean is shown, and nothing is done yet ── */
+const FEW = 5
+let shown = { asked: false, words: 0 }
+function means(part: string | null): void {
+  if (part === null) shown = { ...shown, words: 0 }
+  const letter = letterNow()
+  for (const el of letter?.el.querySelectorAll('[data-meant]') ?? []) el.removeAttribute('data-meant')
+  if (part !== null) letter?.elOf(part)?.setAttribute('data-meant', '')
+}
+function prepares(): void {
+  const letter = letterNow()
+  const latest = latestOf()
+  const many = latest.split(/\s+/u).length
+  if (!letter || letter.versions.length === 0 || now().open !== letter.id || letter.faces) return
+  if (shown.asked || isGoing() || many < FEW || many - shown.words < 3) return
+  shown = { asked: true, words: many }
+  ask('means', { letter: paragraphsOf(letter), latest })
+    .then(({ part }) => {
+      if (latestOf() !== '' && !isGoing()) means(part)
+    })
+    // It is only shown: without it all goes on as it would.
+    .catch(() => undefined)
+    .finally(() => (shown = { ...shown, asked: false }))
 }
 /** Where she doesn't hand it over herself, it is looked at all the same once they have paused. */
 function waitsFor(): void {
@@ -317,6 +446,7 @@ const hearing: voice.Hears = {
     window.clearTimeout(silence)
     lastWord = performance.now()
     waitsFor()
+    prepares()
   },
   asked: (id) => {
     window.clearTimeout(waiting)
@@ -545,7 +675,7 @@ const live: Director = {
     if (open !== null && open === letterNow()?.id)
       return part
         ? ['Make it shorter', 'Make it warmer', 'Take it out']
-        : ['Make it shorter', 'Say it more simply', 'Undo that']
+        : ['Make it shorter', pictureNow() ? 'Another picture for it' : 'Make it a postcard', 'Undo that']
     return said.lines().length === 0
       ? ['I want to write to someone, and I don’t know how to begin']
       : ['Write it, with my words']
@@ -555,7 +685,7 @@ const live: Director = {
     else changes(HOW[how], part)
   },
   moves,
-  joins: () => cant('That isn’t here yet', 'Pictures come in the next part.'),
+  joins: joinsBoth,
   from: (part) => said.lineOf(letterNow()?.from(part) ?? null),
 }
 
@@ -579,6 +709,8 @@ function hearsPresses(): void {
 export function startLive(server: SelfServer): void {
   server.followedBy(takes)
   direct(live)
+  quietBy(isStill)
+  freeBy(() => workNow() === null && !isUnfinished())
   hearsPresses()
   window.addEventListener('pagehide', () => voice.ends())
   window.addEventListener('offline', () => note('The connection dropped', 'no'))

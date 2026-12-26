@@ -1,0 +1,15 @@
+/* The live space only (live-self.ts). */
+.self-still canvas {
+  cursor: grab;
+}
+/* While they still speak: the part she takes them to mean. */
+.self-letter [data-p] {
+  border-radius: 8px;
+  transition:
+    background-color 260ms ease,
+    box-shadow 260ms ease;
+}
+.self-letter [data-p][data-meant] {
+  background-color: color-mix(in srgb, var(--of, #8b7bd8) 14%, transparent);
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--of, #8b7bd8) 14%, transparent);
+}

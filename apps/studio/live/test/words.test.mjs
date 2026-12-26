@@ -131,11 +131,38 @@ test('unsure what is meant, she talks and does nothing', () => {
   assert.equal(chosen([said('action', 'write', 0.4)], []).action, 'talk')
   assert.deepEqual(
     chosen([said('action', 'change', 0.9), said('where', 'p2', 0.8), said('answer', 'none', 0.9)], ['Yes']),
-    { action: 'change', sure: 0.9, enough: true, part: 'p2', answer: null },
+    {
+      action: 'change',
+      sure: 0.9,
+      enough: true,
+      part: 'p2',
+      finished: true,
+      place: null,
+      on: false,
+      answer: null,
+    },
   )
   assert.equal(chosen([said('action', 'talk', 0.9), said('answer', 'answer 2', 0.8)], ['Yes', 'Put it back']).answer, 1)
   assert.equal(
     chosen([said('action', 'talk', 0.9), said('answer', 'answer 3', 0.8)], ['Yes', 'Put it back']).answer,
     null,
   )
+})
+test('a paragraph is moved at once only where it is clear which, where to, and that nothing else is wanted', () => {
+  const asks = (only, which, to) =>
+    chosen(
+      [
+        said('action', 'change', 0.9),
+        said('only', 'yes', only),
+        said('which', 'p3', which),
+        said('to', 'before 1', to),
+        said('finished', 'yes', 0.9),
+      ],
+      [],
+    )
+  assert.deepEqual([asks(0.9, 0.9, 0.9).part, asks(0.9, 0.9, 0.9).place], ['p3', 1])
+  for (const unsure of [asks(0.4, 0.9, 0.9), asks(0.9, 0.4, 0.9), asks(0.9, 0.9, 0.4)]) assert.equal(unsure.place, null)
+})
+test('in the middle of a sentence it is known that they have not finished', () => {
+  assert.equal(chosen([said('action', 'change', 0.9), said('finished', 'yes', 0.2)], []).finished, false)
 })

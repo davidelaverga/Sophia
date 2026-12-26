@@ -1,9 +1,9 @@
 // A letter Sophia writes with the person's own words: it is written word by word by whoever tells it, and then it is written in. What the
 // person said is marked, and so is what was only her idea. One paragraph is changed and the rest is as it was. It never goes anywhere.
-import type { Space } from '../types.ts'
-import { bothSides, Card, type Side } from './card.ts'
+import type { Space, Version } from '../types.ts'
+import { bothSides, Card, type Picture, type Side } from './card.ts'
 import { changed } from './changed.ts'
-import type { Sea } from './sea.ts'
+import { Sea } from './sea.ts'
 import { make, saveFile, Sheet, type About } from './thing.ts'
 
 export interface Part {
@@ -59,6 +59,7 @@ const wordsIn = (el: HTMLElement | null) => [...(el?.querySelectorAll<HTMLElemen
 const isSeen = (word: HTMLElement) => word.classList.contains(SEEN)
 
 export class Letter extends Sheet<readonly Paragraph[]> {
+  readonly side = 'letter'
   private readonly content: LetterContent
   private readonly page = make('div', { class: 'self-in' })
   private readonly loose = make('div', { class: 'self-quotes', 'aria-hidden': 'true' })
@@ -270,6 +271,15 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     this.page.replaceChildren(...is.map((p) => this.paragraph(p, true)))
     this.open(this.isLast)
   }
+  protected override adds(version: Version<readonly Paragraph[]>): void {
+    super.adds(version)
+    this.picture?.stands?.(version, true)
+  }
+  override show(at: number): void {
+    super.show(at)
+    const version = this.versions[at]
+    if (version) this.picture?.stands?.(version, false)
+  }
   override get comparable(): boolean {
     return this.at > 0 && !this.faces
   }
@@ -298,18 +308,30 @@ export class Letter extends Sheet<readonly Paragraph[]> {
   }
 
   /* ── A card, with the picture on its other side ── */
-  join(sea: Sea): void {
+  join(picture: Picture): void {
     const turned = () => this.space.part(this, null)
-    this.card = new Card(this.page, sea, { busy: () => this.space.busy(), turned })
+    this.card = new Card(this.page, picture, { busy: () => this.space.busy(), turned })
     this.el.classList.add('self-two')
     this.el.replaceChildren(this.card.el)
+  }
+  /** It is only a letter again; gives what was on its other side. */
+  apart(): Picture | null {
+    const picture = this.picture
+    this.card = null
+    this.el.classList.remove('self-two')
+    this.page.inert = false
+    this.el.replaceChildren(this.page, this.loose)
+    return picture
   }
   get two(): boolean {
     return this.card !== null
   }
   /** The picture on it; null while it is only a letter. */
+  get picture(): Picture | null {
+    return this.card?.shows ?? null
+  }
   get sea(): Sea | null {
-    return this.card?.sea ?? null
+    return this.picture instanceof Sea ? this.picture : null
   }
   /** The picture's side is the one that is seen. */
   get faces(): boolean {
@@ -323,7 +345,7 @@ export class Letter extends Sheet<readonly Paragraph[]> {
   }
   /** The hour of the picture, for the page it is on, while that side is seen. */
   tint(): { up: string; low: string } | null {
-    return this.faces ? (this.sea?.tones() ?? null) : null
+    return this.faces ? (this.picture?.tones() ?? null) : null
   }
   draw(dt: number): void {
     this.card?.draw(dt)
@@ -339,7 +361,7 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     }
     const letters = getComputedStyle(this.page).fontFamily
     const paragraphs = (this.now ?? []).map((p) => textOf(p.parts))
-    bothSides(this.card.sea.picture, paragraphs, letters).toBlob((blob) => {
+    bothSides(this.card.shows.picture, paragraphs, letters).toBlob((blob) => {
       if (blob) saveFile(this.content.card, blob)
     })
   }

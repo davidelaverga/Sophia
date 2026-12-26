@@ -15,7 +15,7 @@ const stops = (why) => {
 }
 const key = process.env.OPENAI_API_KEY ?? stops('Set OPENAI_API_KEY first.')
 const PORT = 4762
-const LIMIT = Number(process.env.LIMIT ?? 3)
+const LIMIT = Number(process.env.LIMIT ?? 2)
 if (!(LIMIT > 0 && LIMIT < Infinity))
   stops(`LIMIT has to be an amount in dollars, such as 1.50. It is "${String(process.env.LIMIT)}".`)
 const PAGE = join(here, process.env.PAGE ?? 'page')
@@ -56,6 +56,11 @@ const answers = {
   change: ask.change,
   answer: ask.answer,
   note: ask.note,
+  means: ask.means,
+  moved: ask.moved,
+  scene: ask.scene,
+  seen: ask.seen,
+  paint: ask.paint,
   async voice({ sdp }) {
     hold(0.05)()
     const { transport } = await ask.voice(sdp)
@@ -100,7 +105,8 @@ const TYPE = {
   '.glb': 'model/gltf-binary',
 }
 const address = `http://127.0.0.1:${String(PORT)}`
-const MOST = 2e6
+/** A picture goes along where it has to be changed. */
+const MOST = 6e6
 async function bodyOf(req) {
   let all = ''
   for await (const part of req) {
@@ -146,11 +152,20 @@ const server = createServer(async (req, res) => {
         .writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
         .end(JSON.stringify(value))
   }
+  /** What comes on the way, a line each; from the first one on the answer is lines as well. */
+  const came = (value) => {
+    if (res.destroyed) return
+    if (!res.headersSent) res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' })
+    res.write(`${JSON.stringify(value)}\n`)
+  }
   try {
-    says(200, await answers[what](await bodyOf(req), stop.signal))
+    const is = await answers[what](await bodyOf(req), stop.signal, came)
+    if (res.headersSent) res.end(JSON.stringify(is))
+    else says(200, is)
   } catch (e) {
     if (stop.signal.aborted) return
     console.error(`${what} failed: ${e.message}`)
+    if (res.headersSent) return res.end(JSON.stringify({ error: e.message }))
     says(502, { error: e.message })
   }
 })

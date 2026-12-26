@@ -12,12 +12,16 @@ const left = [...sentences]
 async function works() {
   const one = left.shift()
   if (!one) return
-  const [where, latest, meant, part] = one
+  const [where, latest, meant, part, more = {}] = one
   const is = await ask.decide({ ...where, lines: [...where.lines, { who: 'you', text: latest }], latest })
   const does = is.action === 'write' && !is.enough ? 'wait' : is.action
   const got = is.answer === null ? does : where.choices[is.answer]
   const isPart = part === undefined || is.answer !== null || is.part === part
-  if (!meant.includes(got) || !isPart) missed.push(`"${latest}" meant ${meant.join(' or ')}, got ${JSON.stringify(is)}`)
+  const isSo = Object.entries({ finished: true, ...more }).every(([name, value]) => is[name] === value)
+  if ((meant && !meant.includes(got)) || !isPart || !isSo)
+    missed.push(
+      `"${latest}" meant ${meant?.join(' or ') ?? 'anything'} ${JSON.stringify(more)}, got ${JSON.stringify(is)}`,
+    )
   await works()
 }
 await Promise.all([works(), works(), works(), works(), works(), works()])

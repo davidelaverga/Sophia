@@ -42,6 +42,8 @@ export interface Thing {
   /** How wide it is where there is room for all of it. */
   readonly wide: number
   readonly made: Date
+  /** Which side of a card it could be; nothing where it is no side of any. */
+  readonly side?: 'letter' | 'picture'
   readonly versions: readonly Version<unknown>[]
   /** Which of them is seen. */
   readonly at: number
