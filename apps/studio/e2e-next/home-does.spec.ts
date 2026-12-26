@@ -2,6 +2,9 @@
 // and a project is opened by its own line, where she stops listening, and says so before. Simulated.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { home, listed, ON, signedIn } from './support.ts'
+import { MORNING } from './self-support.ts'
+
+test.use(MORNING)
 
 test.setTimeout(90_000)
 const TASK = 'Send Ana the two contracts'

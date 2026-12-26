@@ -2,6 +2,9 @@
 // a sheet of the places over it, which leaves it where it was. Simulated.
 import { expect, test, type Page } from '@playwright/test'
 import { home, listed, ON, signedIn } from './support.ts'
+import { MORNING } from './self-support.ts'
+
+test.use(MORNING)
 
 const HOME = `${ON}/?work=lost&clean=1&scene=1&fx=map,map=many,map=at-11`
 const TASK = 'Send Ana the two contracts'
