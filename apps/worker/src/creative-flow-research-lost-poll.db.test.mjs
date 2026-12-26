@@ -26,9 +26,8 @@ import pg from ${JSON.stringify(import.meta.resolve('pg'))}
 
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'))
 export function openPrivateResearchRuntime(launch, stop) {
-  const { service, policy, paths, privateSenderUrl, scopedApiUrl } = json(new URL('./fixture.json', import.meta.url))
+  const { service, policy, paths, privateSenderUrl } = json(new URL('./fixture.json', import.meta.url))
   const privateSender = new pg.Pool({ connectionString: privateSenderUrl, max: 1 })
-  const scopedApi = new pg.Pool({ connectionString: scopedApiUrl, max: 1 })
   const record = (value) => appendFileSync(paths.trace, value + '\n')
   const originalRequest = https.request
   https.request = () => {
@@ -41,7 +40,6 @@ export function openPrivateResearchRuntime(launch, stop) {
     operation: () => existsSync(paths.selected) ? json(paths.selected) : undefined,
     openSender: () => ({
       privateSender,
-      scopedApi,
       promotionalCutoff: '2027-01-09T23:00:00Z',
       lease: { id: paths.lease, runtimeUnitId: paths.unit, expiresAt: launch.expiresAt, stop,
         vaultSource: 'fictional-finch-vault', policy: { ...policy, ...json(paths.approved) } },
@@ -62,7 +60,7 @@ export function openPrivateResearchRuntime(launch, stop) {
     }),
     close: () => {
       https.request = originalRequest
-      return Promise.allSettled([privateSender.end(), scopedApi.end()])
+      return privateSender.end()
     },
   }
 }
@@ -161,9 +159,11 @@ test(
       writeFileSync(bootstrapPath, bootstrap, { mode: 0o600 })
       const { executorDigest } = measurePrivateResearchRuntime(root, bootstrapPath)
       const world = await researchFixture(t, {
+        senderTurn: true,
+        ownerMetered: true,
         installed: true,
         runtimeUnitId: unit.id,
-        limits: { executorDigest, model: 'finch-fixture-snapshot', timeoutMs: 20_000 },
+        limits: { executorDigest, timeoutMs: 20_000 },
       })
       proxy = await dropOnePoll(await world.listen(), () => existsSync(paths.trace))
       writeFileSync(
@@ -171,7 +171,6 @@ test(
         JSON.stringify({
           service: { baseUrl: proxy.baseUrl, token: world.token },
           policy: { ...world.policy, nativeResourceId: world.nativeResourceId },
-          scopedApiUrl: world.scopedApiUrl,
           privateSenderUrl: world.privateSenderUrl,
           paths,
         }),
@@ -240,7 +239,7 @@ test(
       assert.deepEqual(rows, [
         {
           state: 'reserved',
-          reserved_usd: '0.042880',
+          reserved_usd: '0.052480',
           settled_usd: null,
           provider_request_id: null,
           metered_response: null,

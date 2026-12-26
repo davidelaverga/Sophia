@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { it } from 'node:test'
-import { RESEARCH_PROVIDER, type ResearchClaimRequest } from './creative-flow-research-ledger.ts'
+import {
+  RESEARCH_PROVIDER,
+  requireSettledResearchTurn,
+  type ResearchClaimRequest,
+} from './creative-flow-research-ledger.ts'
 import { createCreativeFlowResearchAccess, type CreativeFlowResearchPolicy } from './creative-flow-research-sender.ts'
 import { bindResearchRequest } from './creative-flow-research-metering.ts'
 import { admitResearch, researchFixture } from './creative-flow-research-fixture.ts'
@@ -33,6 +37,7 @@ function providerOptions(policy: CreativeFlowResearchPolicy, credential: string,
     },
     body: JSON.stringify({
       model: policy.model,
+      reasoning: { effort: 'medium' },
       max_output_tokens: policy.maxOutputTokens,
       service_tier: 'default',
       stream: false,
@@ -51,8 +56,8 @@ function deniedBy(message: string) {
 }
 
 it('checks committed Research sends and refuses revoked or closed reservations after vault lookup', async (t) => {
-  const world = await researchFixture(t)
-  const { owner, api, privateSender, runtime, tokenSha256, runtimeUnit, bridge } = world
+  const world = await researchFixture(t, { ownerMetered: true, senderTurn: true })
+  const { owner, privateSender, runtime, tokenSha256, runtimeUnit, bridge } = world
   assert.ok(world.enrollment)
   const policy = { ...world.policy, ...world.enrollment }
   const { taskId, attemptId, nativeSessionId } = await admitResearch(world)
@@ -67,7 +72,6 @@ it('checks committed Research sends and refuses revoked or closed reservations a
   let mutated = false
   const connector = createCreativeFlowResearchAccess({
     privateSender,
-    scopedApi: api,
     policy,
     resolveQualifiedVault: async (locator) => {
       lookups++
@@ -159,7 +163,6 @@ it('checks committed Research sends and refuses revoked or closed reservations a
   const first = await reserve('first')
   const overprivileged = createCreativeFlowResearchAccess({
     privateSender: owner,
-    scopedApi: api,
     policy,
     resolveQualifiedVault: () => {
       throw new Error('Overprivileged caller reached the vault')
@@ -179,7 +182,6 @@ it('checks committed Research sends and refuses revoked or closed reservations a
   const alteredConnector = (altered: CreativeFlowResearchPolicy) =>
     createCreativeFlowResearchAccess({
       privateSender,
-      scopedApi: api,
       policy: altered,
       resolveQualifiedVault: () => assert.fail('Changed approval reached the vault'),
       openTransport: () => assert.fail('Changed approval reached the transport'),
@@ -191,9 +193,12 @@ it('checks committed Research sends and refuses revoked or closed reservations a
     () => alteredConnector({ ...policy, approval: { ...policy.approval, cacheRetention: 'extended' } }),
     /Invalid private Research approval/,
   )
+  assert.throws(
+    () => alteredConnector({ ...policy, prices: { ...policy.prices, cacheRead: 0.2 } }),
+    /Invalid private Research pilot rates/,
+  )
   const drift = [
     { ...policy, maxInputBytes: policy.maxInputBytes + 1, framingTokens: policy.framingTokens - 1 },
-    { ...policy, prices: { ...policy.prices, cacheRead: 0.2 } },
     { ...policy, approval: { ...policy.approval, pricingRegion: 'another-fictional-region' } },
     { ...policy, approval: { ...policy.approval, senderLogin: 'different_finch_sender' } },
     { ...policy, approval: { ...policy.approval, approvalRef: randomUUID() } },
@@ -211,20 +216,44 @@ it('checks committed Research sends and refuses revoked or closed reservations a
   }
   assert.equal(await claims(), 0, 'altered approval terms cannot consume a claim')
 
-  const wrongCap = alteredConnector({ ...policy, boundMicros: policy.boundMicros + 1 })
-  await assert.rejects(
-    wrongCap.withSendScope({ ...evidence, boundMicros: evidence.boundMicros + 1 }, async () => {
-      await wrongCap.access.claim(first, signal)
-      return { providerRequestId: responseId }
-    }),
+  assert.throws(
+    () => alteredConnector({ ...policy, boundMicros: policy.boundMicros + 1 }),
+    /Invalid private Research pilot rates/,
   )
   assert.equal(await claims(), 0, 'a mismatched cap rolls the fresh claim back')
+  await assert.rejects(privateSender.query('SELECT id FROM sophia.research_reservations'), { code: '42501' })
+  await assert.rejects(world.api.query('SELECT sophia.check_creative_flow_research_sender_turn(NULL,NULL,NULL,NULL)'), {
+    code: '42501',
+  })
+  const turnGrant = 'EXECUTE ON FUNCTION sophia.check_creative_flow_research_sender_turn(bytea,text,text,jsonb)'
+  await owner.query(`REVOKE ${turnGrant} FROM sophia_creative_flow_research_sender`)
+  try {
+    await assert.rejects(send(first), deniedBy('Private Research sender unavailable'))
+    assert.deepEqual([lookups, posts, await claims()], [0, 0, 0])
+  } finally {
+    await owner.query(`GRANT ${turnGrant} TO sophia_creative_flow_research_sender`)
+  }
   atVault = async () => assert.equal(await claims(), 1, 'a separate connection can see the claim before vault access')
   const result = await send(first)
   assert.deepEqual(result, { status: 200, providerRequestId: responseId })
   await assert.rejects(send(first), /Already claimed/)
   assert.deepEqual([lookups, posts, await claims()], [1, 1, 1])
+  const predecessor = { taskId, reservationId: first.request.reservationId, policySha256: policy.policySha256 }
+  const control = () => ({ signal, deadline: performance.now() + 5000 })
+  await assert.rejects(
+    requireSettledResearchTurn(privateSender, first, predecessor, control()),
+    deniedBy('Previous private Research turn is unconfirmed'),
+  )
   await settle(first, 'settled')
+  await requireSettledResearchTurn(privateSender, first, predecessor, control())
+  await assert.rejects(
+    requireSettledResearchTurn(
+      privateSender,
+      { ...first, request: { ...first.request, nativeSessionId: 'foreign-fictional-session' } },
+      predecessor,
+      control(),
+    ),
+  )
 
   const mismatched = await reserve('wrong-vault')
   atVault = undefined
@@ -239,6 +268,8 @@ it('checks committed Research sends and refuses revoked or closed reservations a
   await assert.rejects(send(unknown), /Private Research operation unavailable/)
   assert.deepEqual([lookups, posts, await claims()], [3, 2, 3])
   await settle(unknown, 'uncertain')
+  await assert.rejects(send(unknown))
+  assert.deepEqual([lookups, posts, await claims()], [3, 2, 3])
   const release = await runtime('research/settle', { ...unknown.request, outcome: 'released' })
   assert.equal(release.statusCode, 403, release.body)
   ambiguous = false
@@ -271,8 +302,8 @@ it('checks committed Research sends and refuses revoked or closed reservations a
     [policy.projectId, [revoked.request.reservationId, unknown.request.reservationId]],
   )
   assert.deepEqual(ledger.rows, [
-    { state: 'uncertain', reserved_usd: '0.042880' },
-    { state: 'uncertain', reserved_usd: '0.042880' },
+    { state: 'uncertain', reserved_usd: '0.052480' },
+    { state: 'uncertain', reserved_usd: '0.052480' },
   ])
   t.diagnostic(
     JSON.stringify({

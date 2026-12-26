@@ -4,6 +4,7 @@ import { PRIVATE_FINCH_MEMBERSHIP_SQL, withService, type ServiceControl } from '
 
 const claimRoutine = 'sophia.claim_creative_flow_research_metered_send(bytea,text,text,jsonb,jsonb)'
 const receiptRoutine = 'sophia.record_creative_flow_research_metered_response(uuid,jsonb)'
+const turnRoutine = 'sophia.check_creative_flow_research_sender_turn(bytea,text,text,jsonb)'
 const roleSafety = `
   NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole
   AND NOT pg_has_role(r.oid,n.nspowner,'USAGE')`
@@ -27,13 +28,6 @@ const senderReady = `SELECT (
 JOIN pg_namespace n ON n.nspname='sophia'
 LEFT JOIN pg_proc p ON p.oid=to_regprocedure($1)
 WHERE r.rolname=current_user`
-
-const scopeReady = `SELECT (
-  ${roleSafety}
-  AND sophia.actor_id() IS NULL
-  AND pg_has_role(r.oid,'sophia_api','USAGE')
-  AND NOT pg_has_role(r.oid,'sophia_worker','MEMBER')
-) IS TRUE AS ready FROM pg_roles r JOIN pg_namespace n ON n.nspname='sophia' WHERE r.rolname=current_user`
 
 export const RESEARCH_ROUTE = 'creative-flow-research-model-v1'
 export const RESEARCH_PROVIDER = 'openai-creative-flow-research'
@@ -111,8 +105,25 @@ export interface ResearchResponseEvidence {
   readonly totalTokens: number
 }
 
-function claimArgs({ tokenSha256, runtimeUnitId, bridgeInstanceId, request }: ResearchClaimRequest) {
-  return [Buffer.from(tokenSha256), runtimeUnitId, bridgeInstanceId, JSON.stringify(request)] as const
+function runtimeArgs({ tokenSha256, runtimeUnitId, bridgeInstanceId }: ResearchClaimRequest) {
+  return [Buffer.from(tokenSha256), runtimeUnitId, bridgeInstanceId] as const
+}
+
+type CheckedResearchTurn = { readonly taskId: string; readonly reservationId: string; readonly policySha256: string }
+type ResearchTurnCheck = CheckedResearchTurn &
+  (
+    | { readonly action: 'previous_settled' }
+    | { readonly action: 'authorize_launch'; readonly requestSha256: string; readonly boundMicros: number }
+  )
+
+async function checkSenderTurn(client: pg.PoolClient, request: ResearchClaimRequest, check: ResearchTurnCheck) {
+  await requirePrivateRoutine(client, turnRoutine)
+  const { attemptId, nativeSessionId } = request.request
+  const { rows } = await client.query<{ authorized: boolean }>(
+    'SELECT sophia.check_creative_flow_research_sender_turn($1::bytea,$2::text,$3::text,$4::jsonb) AS authorized',
+    [...runtimeArgs(request), JSON.stringify({ attemptId, nativeSessionId, ...check })],
+  )
+  return rows.length === 1 && rows[0]?.authorized === true
 }
 
 async function requirePrivateRoutine(client: pg.PoolClient, signature: string) {
@@ -157,7 +168,14 @@ async function requireMeterApproval(client: pg.PoolClient, terms: ResearchApprov
 
 const committedClaim = Symbol('committed Research claim')
 type ClaimTicket = { readonly kind: typeof committedClaim }
-const committed = new WeakMap<ClaimTicket, { request: ResearchClaimRequest; authority: ResearchSendAuthority }>()
+const committed = new WeakMap<
+  ClaimTicket,
+  {
+    request: ResearchClaimRequest
+    authority: ResearchSendAuthority
+    evidence: Readonly<ResearchRequestEvidence>
+  }
+>()
 
 /** Check the exact payer and cap inside the claiming transaction. Resolve only after its successful COMMIT. */
 export async function claimCreativeFlowResearch(
@@ -172,10 +190,11 @@ export async function claimCreativeFlowResearch(
     async (client) => {
       await requirePrivateRoutine(client, claimRoutine)
       await requirePrivateRoutine(client, receiptRoutine)
+      await requirePrivateRoutine(client, turnRoutine)
       await requireMeterApproval(client, terms, evidence.policySha256)
       const { rows } = await client.query<{ authority: unknown }>(
         'SELECT sophia.claim_creative_flow_research_metered_send($1,$2,$3,$4,$5) AS authority',
-        [...claimArgs(request), JSON.stringify(evidence)],
+        [...runtimeArgs(request), JSON.stringify(request.request), JSON.stringify(evidence)],
       )
       if (!rows[0]) throw new Error('Private Research claim unavailable')
       return rows[0].authority === null ? null : qualify(rows[0].authority)
@@ -184,7 +203,7 @@ export async function claimCreativeFlowResearch(
   )
   if (authority === null) return null
   const ticket: ClaimTicket = Object.freeze({ kind: committedClaim })
-  committed.set(ticket, { request, authority })
+  committed.set(ticket, { request, authority, evidence })
   return { authority, ticket }
 }
 
@@ -211,51 +230,25 @@ export function recordCreativeFlowResearchResponse(
 
 /** A later model turn requires the preceding private receipt to have settled through the runtime. */
 export function requireSettledResearchTurn(
-  scopedApi: pg.Pool,
-  binding: { projectId: string; ownerId: string; taskId: string; reservationId: string },
+  privateSender: pg.Pool,
+  request: ResearchClaimRequest,
+  binding: CheckedResearchTurn,
   control: ServiceControl,
 ) {
   return withService(
-    scopedApi,
+    privateSender,
     async (client) => {
-      const { rows: roles } = await client.query<{ ready: boolean }>(scopeReady)
-      if (roles[0]?.ready !== true) throw new Error('Research scope reader unavailable')
-      await client.query("SELECT set_config('sophia.actor_id',$1,true)", [binding.ownerId])
-      const { rows } = await client.query<{ settled: boolean }>(
-        `SELECT EXISTS (
-         SELECT FROM sophia.research_reservations r
-         JOIN sophia.research_allowances a ON (a.project_id,a.id)=(r.project_id,r.allowance_id)
-         WHERE (r.project_id,r.id,a.root_job_id)=($1::uuid,$2::uuid,$3::uuid)
-           AND r.kind='model' AND r.provider=$4 AND r.purpose='call' AND r.state='settled'
-       ) AS settled`,
-        [binding.projectId, binding.reservationId, binding.taskId, RESEARCH_PROVIDER],
-      )
-      if (rows[0]?.settled !== true) throw new Error('Previous private Research turn is unconfirmed')
+      if (!(await checkSenderTurn(client, request, { ...binding, action: 'previous_settled' }))) {
+        throw new Error('Previous private Research turn is unconfirmed')
+      }
     },
     control,
   )
 }
 
-const activeReservation = `
- SELECT EXISTS (
-   SELECT 1 FROM sophia.research_reservations r
-   JOIN sophia.research_allowances a ON (a.project_id,a.id)=(r.project_id,r.allowance_id)
-   WHERE (r.project_id,r.id,a.root_job_id)=($1::uuid,$2::uuid,$3::uuid)
-    AND starts_with(r.reservation_key,$4::text||':')
-    AND r.kind='model' AND r.provider=$5 AND r.purpose='call' AND r.state='reserved'
-    AND r.reserved_usd*1000000=$6::bigint
-    AND a.source_policy='creative-flow-model-v1' AND a.headroom_usd=0
-    AND a.reserved_usd>=r.reserved_usd AND a.overrun_usd<=a.reconciled_overrun_usd
-    AND a.reserved_usd+a.spent_usd+a.uncertain_usd<=a.cap_usd
- ) AS ready`
-
-/**
- * Research context takes the existing project fence and checks 0200's current authority. The reservation read
- * uses incumbent API RLS for the owner from the committed claim. Only the task ID leaves the context call.
- * The launch must return a wrapper immediately, so no provider wait holds any database lock.
- */
+/** Keep the database fence through transport initiation. The result wrapper lets the provider wait outside it. */
 export function withCreativeFlowResearchSend<T>(
-  scopedApi: pg.Pool,
+  privateSender: pg.Pool,
   ticket: ClaimTicket,
   authority: ResearchSendAuthority,
   control: ServiceControl,
@@ -266,27 +259,19 @@ export function withCreativeFlowResearchSend<T>(
   if (claim?.authority !== authority || claim.request.request.reservationId !== authority.reservationId) {
     throw new Error('No matching committed Research claim')
   }
-  const { request } = claim
+  const { request, evidence } = claim
   return withService(
-    scopedApi,
+    privateSender,
     async (client) => {
-      const { rows: roles } = await client.query<{ ready: boolean }>(scopeReady)
-      if (roles[0]?.ready !== true) throw new Error('Research scope reader unavailable')
-      const { rows: contexts } = await client.query<{ task_id: string | null }>(
-        "SELECT sophia.runtime_research_context($1,$2,$3,$4)->>'taskId' AS task_id",
-        [...claimArgs(request)],
-      )
-      if (contexts[0]?.task_id !== authority.taskId) throw new Error('Research task unavailable')
-      await client.query("SELECT set_config('sophia.actor_id',$1,true)", [authority.ownerId])
-      const { rows } = await client.query<{ ready: boolean }>(activeReservation, [
-        authority.projectId,
-        authority.reservationId,
-        authority.taskId,
-        request.request.nativeSessionId,
-        RESEARCH_PROVIDER,
-        authority.boundMicros,
-      ])
-      if (rows[0]?.ready !== true || Date.parse(authority.expiresAt) <= Date.now()) {
+      const authorized = await checkSenderTurn(client, request, {
+        action: 'authorize_launch',
+        taskId: authority.taskId,
+        reservationId: authority.reservationId,
+        policySha256: evidence.policySha256,
+        requestSha256: evidence.requestSha256,
+        boundMicros: evidence.boundMicros,
+      })
+      if (!authorized || Date.parse(authority.expiresAt) <= Date.now()) {
         throw new Error('Research reservation unavailable')
       }
       control.signal.throwIfAborted()

@@ -136,7 +136,7 @@ for (const failure of ['short-second', 'lost-second']) {
         assert.equal(rows.filter(({ state }) => state === 'uncertain').length, 1)
         assert.ok(rows.every(({ claims, delivered }) => claims === 2 && delivered === 1))
         const uncertain = rows.find(({ state }) => state === 'uncertain')
-        assert.equal(uncertain?.reserved_usd, '0.042880')
+        assert.equal(uncertain?.reserved_usd, '0.052480')
         assert.equal(uncertain?.provider_request_id, null)
         const before = readFileSync(trace, 'utf8')
         const posts = before.split('\n').filter((line) => line.startsWith('provider:'))
@@ -223,10 +223,10 @@ for (const revokedScope of [null, 'stage', 'tariff']) {
         assert.equal(duringVault.length, 1)
         assert.equal(duringVault[0].delivered, 1)
         assert.equal(duringVault[0].state, 'reserved')
-        assert.equal(duringVault[0].reserved_usd, '0.042880')
+        assert.equal(duringVault[0].reserved_usd, '0.052480')
         assert.equal(duringVault[0].metering.policy_sha256, policySha256)
         assert.equal(duringVault[0].metering.input_cap, 16_896)
-        assert.equal(duringVault[0].metering.output_cap, 64)
+        assert.equal(duringVault[0].metering.output_cap, 1024)
         assert.equal(duringVault[0].metering.metered_response, null)
         assert.equal(readFileSync(trace, 'utf8'), 'vault-after-claim\n')
         if (revokedScope === 'stage') {
@@ -271,7 +271,7 @@ for (const revokedScope of [null, 'stage', 'tariff']) {
           await until(async () => (await readMeter(world, attempt))[0]?.ended, 'Signed turn/end was absent')
         }
         const replay = await attempt.replay()
-        assert.equal(replay.statusCode, revokedScope === 'stage' ? 503 : 202, replay.body)
+        assert.equal(replay.statusCode, revoke ? 503 : 202, replay.body)
         if (!revoke) {
           const body = /** @type {{ task: { taskId: string }} } */ (JSON.parse(replay.body))
           assert.equal(body.task.taskId, attempt.taskId)
@@ -307,7 +307,7 @@ for (const revokedScope of [null, 'stage', 'tariff']) {
 
 for (const drift of ['model', 'rates']) {
   test(
-    `denies changed installed ${drift} before claim or transport with the same digest and quote`,
+    `denies changed installed ${drift} before claim or transport`,
     { timeout: 65_000, skip: artifacts ? false : 'Verified installed runtime artifact required' },
     async (t) => {
       const root = mkdtempSync(join(tmpdir(), 'sophia-research-approval-drift-'))
@@ -322,15 +322,18 @@ for (const drift of ['model', 'rates']) {
         const attempt = await fixture.admit()
         const [receipt] = await until(async () => {
           const rows = await readMeter(world, attempt)
-          return (rows[0]?.state === 'uncertain' || rows[0]?.state === 'settled') && rows
-        }, 'The installed attempt did not finish its signed settlement')
+          const row = rows[0]
+          if (!row) return false
+          return (drift === 'rates' ? row.ended : row.state === 'uncertain' || row.state === 'settled') && rows
+        }, 'The installed attempt did not finish its denied turn')
         assert.equal(receipt.delivered, 1)
-        assert.equal(receipt.reserved_usd, '0.042880')
-        assert.equal(receipt.state, 'uncertain')
+        // Invalid Sol rates fail during sender preparation, before the stock reservation call.
+        assert.equal(receipt.reserved_usd, drift === 'rates' ? null : '0.052480')
+        assert.equal(receipt.state, drift === 'rates' ? null : 'uncertain')
         assert.equal(receipt.claims, 0)
         assert.equal(existsSync(trace), false)
         const replay = await attempt.replay()
-        assert.equal(replay.statusCode, 202, replay.body)
+        assert.equal(replay.statusCode, drift === 'rates' ? 503 : 202, replay.body)
         assert.deepEqual(
           (await readMeter(world, attempt)).map((row) => [row.id, row.claims]),
           [[receipt.id, 0]],

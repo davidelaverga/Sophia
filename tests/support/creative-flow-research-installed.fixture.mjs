@@ -33,11 +33,10 @@ import pg from ${JSON.stringify(pgEntry.href)}
 
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'))
 export async function openPrivateResearchRuntime(identity, stop) {
-  const { lease, unitId, service, trace, proceed, approval, selection, privateSenderUrl, scopedApiUrl, publish, failure } =
+  const { lease, unitId, service, trace, proceed, approval, selection, privateSenderUrl, publish, failure } =
     json(new URL('./bootstrap.json', import.meta.url))
   assert.equal(identity.executorDigest, lease.policy.executorDigest)
   const privateSender = new pg.Pool({ connectionString: privateSenderUrl, max: 1 })
-  const scopedApi = new pg.Pool({ connectionString: scopedApiUrl, max: 1 })
   const record = (phase) => appendFileSync(trace, phase + '\n')
   let turns = 0
   let inputs
@@ -49,7 +48,8 @@ export async function openPrivateResearchRuntime(identity, stop) {
     const body = JSON.parse(bytes.toString('utf8'))
     assert.equal(body.model, lease.policy.model)
     assert.equal(body.service_tier, 'default')
-    assert.equal(body.max_output_tokens, 64)
+    assert.equal(body.max_output_tokens, 1024)
+    assert.deepEqual(body.reasoning, { effort: 'medium' })
     assert.equal(body.tools.length, 4)
     const toolOutputs = body.input.filter(({ type }) => type === 'function_call_output')
     let name = 'research_report_blocker'
@@ -151,7 +151,7 @@ export async function openPrivateResearchRuntime(identity, stop) {
     policy: lease.policy,
     operation: () => existsSync(selection) ? json(selection) : undefined,
     openSender: () => ({
-      privateSender, scopedApi, promotionalCutoff: '2027-01-09T23:00:00Z',
+      privateSender, promotionalCutoff: '2027-01-09T23:00:00Z',
       lease: { ...lease, stop, policy: { ...lease.policy, ...json(approval) } },
       vault: {
         name: lease.vaultSource,
@@ -172,7 +172,7 @@ export async function openPrivateResearchRuntime(identity, stop) {
       Date.now = originalNow
       provider.closeAllConnections()
       return Promise.allSettled([
-        privateSender.end(), scopedApi.end(), new Promise((resolve) => provider.close(resolve)),
+        privateSender.end(), new Promise((resolve) => provider.close(resolve)),
       ])
     },
   }
@@ -205,8 +205,10 @@ export async function installedFixture(t, root, drift = '', publish = false, fai
   const { executorDigest } = measurePrivateResearchRuntime(root, modulePath)
   const world = await researchFixture(t, {
     installed: true,
+    senderTurn: true,
+    ownerMetered: true,
     runtimeUnitId: unit.id,
-    limits: { executorDigest, model: 'finch-fixture-snapshot', timeoutMs: 15_000 },
+    limits: { executorDigest, timeoutMs: 15_000 },
   })
   const trace = join(root, 'fixture-trace.txt')
   const proceed = join(root, 'vault-reviewed')
@@ -226,7 +228,6 @@ export async function installedFixture(t, root, drift = '', publish = false, fai
       publish,
       failure,
       privateSenderUrl: world.privateSenderUrl,
-      scopedApiUrl: world.scopedApiUrl,
       lease: {
         id: randomUUID(),
         runtimeUnitId: unit.id,

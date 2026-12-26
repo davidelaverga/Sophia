@@ -1,6 +1,14 @@
 import type pg from 'pg'
-import { CREATIVE_FLOW_SOL_CATALOG, CREATIVE_FLOW_SOL_INSTALLED } from '@sophia/persistence'
-import { LIVE_ASK_METERING_SCHEMA, withoutActor } from '@sophia/persistence'
+import {
+  CREATIVE_FLOW_SOL_CATALOG,
+  CREATIVE_FLOW_SOL_INSTALLED,
+  LIVE_ASK_METERING_SCHEMA,
+  RESEARCH_SENDER_TURN_DEFINITION_MD5,
+  RESEARCH_SENDER_TURN_PRESENT,
+  RESEARCH_SENDER_TURN_ROUTINE,
+  RESEARCH_SENDER_TURN_SIGNATURE,
+  withoutActor,
+} from '@sophia/persistence'
 import { prototypeError, prototypeSwitch, type PrototypeAuthority } from './finch-prototype-authority.ts'
 import { SOURCED_EXPLORE_SCHEMA } from './routes/sourced-explore-pair.ts'
 
@@ -252,7 +260,7 @@ const researchRecoveryFootprint = `SELECT EXISTS(
 ) AS present`
 
 // A partial metered installation cannot activate through the historical Research or Explore profiles.
-const meteredResearchFootprint = `SELECT ((${researchRecoveryFootprint})
+const meteredResearchFootprint = `SELECT ((${researchRecoveryFootprint}) OR ${RESEARCH_SENDER_TURN_PRESENT}
   OR to_regclass('sophia.creative_flow_research_meter_policies') IS NOT NULL
   OR EXISTS(SELECT FROM pg_attribute a WHERE a.attrelid=to_regclass('sophia.creative_flow_research_sends')
     AND NOT a.attisdropped AND a.attname IN ('policy_sha256','request_sha256','request_bytes','input_cap','output_cap',
@@ -264,9 +272,28 @@ const meteredResearchFootprint = `SELECT ((${researchRecoveryFootprint})
             'runtime_research_context','close_creative_flow_research')
       AND p.prosrc ~ 'requires a metered claim|creative_flow_research_require_metered_|metered_response')))) AS present`
 
-// A provisioned login may have exactly the paired private metered entry grants. Its policy is checked in SQL at use.
+const deliveryCatalog = `SELECT coalesce((
+ SELECT relrowsecurity AND NOT has_table_privilege(oid,'SELECT,INSERT,UPDATE,DELETE')
+ FROM pg_class WHERE oid=to_regclass('sophia.creative_flow_research_delivery_mailbox')
+),false) AND NOT EXISTS (
+ SELECT FROM unnest(ARRAY['start_work_research_delivery(uuid,uuid,text,text)',
+  'stage_work_research_delivery(uuid,uuid,bytea)','runtime_work_research_delivery(bytea,text,text,jsonb)',
+  'read_work_research_delivery(uuid,uuid,uuid,text)','prune_work_research_delivery()']) x(signature)
+ LEFT JOIN pg_proc p ON p.oid=to_regprocedure('sophia.'||x.signature)
+ LEFT JOIN pg_namespace n ON n.oid=p.pronamespace
+ WHERE p.oid IS NULL OR NOT p.prosecdef OR p.proowner<>n.nspowner
+  OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog, sophia']
+  OR NOT has_function_privilege(p.oid,'EXECUTE')
+  OR EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+    WHERE a.privilege_type='EXECUTE' AND a.grantee<>p.proowner
+      AND (a.grantee<>to_regrole('sophia_api') OR a.is_grantable))
+) AS ok`
+
+// A provisioned login needs the exact private metered entries for the installed profile.
 export const meteredResearchCatalog = `WITH recovery_profile AS (
   ${researchRecoveryFootprint}
+), research_sender_turn_profile AS (
+  SELECT ${RESEARCH_SENDER_TURN_PRESENT} AS present
 ), recovery_routine(signature,historical,successor,api) AS (VALUES
   ('sophia.creative_flow_research_current(sophia.creative_flow_research_runs)','3b0b58a50692af48f789cca53eaa3bc7','943e7c6100b9836b97c5b5d959390d3f',false),
   ('sophia.creative_flow_research_executor_current(sophia.creative_flow_research_executors)','39ca3abbded8c1fb44423bed10a6e712','1891e16ec3aa15f9d87ff8ca3e1e808c',false),
@@ -312,6 +339,8 @@ export const meteredResearchCatalog = `WITH recovery_profile AS (
   SELECT * FROM base_routine
   UNION ALL SELECT d.signature, CASE WHEN p.present THEN d.successor ELSE d.historical END, false, d.api
     FROM recovery_routine d CROSS JOIN recovery_profile p WHERE p.present OR d.historical IS NOT NULL
+  UNION ALL SELECT '${RESEARCH_SENDER_TURN_SIGNATURE}','${RESEARCH_SENDER_TURN_DEFINITION_MD5}',true,false
+    FROM research_sender_turn_profile WHERE present
 ), installed AS (
   SELECT expected.*, p.oid,p.proowner,p.proacl,n.nspowner
   FROM routine expected LEFT JOIN pg_proc p ON p.oid=to_regprocedure(expected.signature)
@@ -320,7 +349,10 @@ export const meteredResearchCatalog = `WITH recovery_profile AS (
   SELECT p.oid,p.sender,p.api,p.proowner,a.grantor,a.grantee,a.privilege_type,a.is_grantable
   FROM installed p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
 )
-SELECT ${CREATIVE_FLOW_SOL_CATALOG} AND to_regprocedure('sophia.read_native_sourced_explore_eligibility(uuid,uuid,uuid,uuid,text,uuid,uuid)') IS NOT NULL
+SELECT ${CREATIVE_FLOW_SOL_CATALOG}
+  AND (NOT (SELECT present FROM research_sender_turn_profile)
+    OR (${CREATIVE_FLOW_SOL_INSTALLED} AND (SELECT present FROM recovery_profile) AND (${deliveryCatalog})))
+  AND to_regprocedure('sophia.read_native_sourced_explore_eligibility(uuid,uuid,uuid,uuid,text,uuid,uuid)') IS NOT NULL
   AND (${sourcedCatalog})
   AND (NOT (SELECT present FROM recovery_profile) OR EXISTS (
     SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -343,17 +375,21 @@ SELECT ${CREATIVE_FLOW_SOL_CATALOG} AND to_regprocedure('sophia.read_native_sour
   ) AND NOT EXISTS (
     SELECT FROM routine_acl a LEFT JOIN pg_roles r ON r.oid=a.grantee
     WHERE a.grantor<>a.proowner OR a.is_grantable OR a.privilege_type<>'EXECUTE'
+      OR (a.oid=to_regprocedure('${RESEARCH_SENDER_TURN_SIGNATURE}')
+        AND a.grantee<>a.proowner AND a.grantee IS DISTINCT FROM to_regrole('sophia_creative_flow_research_sender'))
       OR (a.grantee<>a.proowner AND NOT (a.api AND a.grantee=to_regrole('sophia_api')) AND (a.sender AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole)
         AND NOT pg_has_role(r.oid,a.proowner,'MEMBER')
         AND NOT pg_has_role(r.oid,'sophia_api','MEMBER') AND NOT pg_has_role(r.oid,'sophia_worker','MEMBER')
         AND NOT pg_has_role(r.oid,'sophia_conversation_assembler','MEMBER')) IS DISTINCT FROM true)
   ) AND NOT EXISTS (
-    SELECT FROM routine_acl a WHERE a.sender AND a.grantee<>a.proowner GROUP BY a.grantee HAVING count(*)<>2
+    SELECT FROM routine_acl a WHERE a.sender AND a.grantee<>a.proowner GROUP BY a.grantee
+    HAVING count(*)<>CASE WHEN (SELECT present FROM research_sender_turn_profile)
+      AND a.grantee=to_regrole('sophia_creative_flow_research_sender') THEN 3 ELSE 2 END
   ) AND NOT EXISTS (
     SELECT FROM pg_proc p WHERE p.pronamespace=to_regnamespace('sophia')
       AND (p.proname ~ 'creative_flow_research_meter|creative_flow_research_require_metered_'
         OR md5(p.prosrc) IN ('9e979d159cdf71775b90bc1544c21594','0fce77abf790f7d6cc322a76217c92e7')
-        OR ${researchRecoveryRoutineIdentity})
+        OR ${researchRecoveryRoutineIdentity} OR ${RESEARCH_SENDER_TURN_ROUTINE})
       AND NOT EXISTS (SELECT FROM installed r WHERE r.oid=p.oid)
   ) AND NOT EXISTS (
     SELECT FROM protected_relation s LEFT JOIN pg_class c ON c.oid=to_regclass(s.name)
@@ -413,23 +449,6 @@ async function passesFundedResearchCatalog(pool: pg.Pool): Promise<boolean> {
   ])
   return rows[0]?.ok === true && (await pool.query<{ ok: boolean }>(researchSchema)).rows[0]?.ok === true
 }
-
-const deliveryCatalog = `SELECT coalesce((
- SELECT relrowsecurity AND NOT has_table_privilege(oid,'SELECT,INSERT,UPDATE,DELETE')
- FROM pg_class WHERE oid=to_regclass('sophia.creative_flow_research_delivery_mailbox')
-),false) AND NOT EXISTS (
- SELECT FROM unnest(ARRAY['start_work_research_delivery(uuid,uuid,text,text)',
-  'stage_work_research_delivery(uuid,uuid,bytea)','runtime_work_research_delivery(bytea,text,text,jsonb)',
-  'read_work_research_delivery(uuid,uuid,uuid,text)','prune_work_research_delivery()']) x(signature)
- LEFT JOIN pg_proc p ON p.oid=to_regprocedure('sophia.'||x.signature)
- LEFT JOIN pg_namespace n ON n.oid=p.pronamespace
- WHERE p.oid IS NULL OR NOT p.prosecdef OR p.proowner<>n.nspowner
-  OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog, sophia']
-  OR NOT has_function_privilege(p.oid,'EXECUTE')
-  OR EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
-    WHERE a.privilege_type='EXECUTE' AND a.grantee<>p.proowner
-      AND (a.grantee<>to_regrole('sophia_api') OR a.is_grantable))
-) AS ok`
 
 async function researchFailure(
   pool: pg.Pool,
