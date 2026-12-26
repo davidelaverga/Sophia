@@ -18,6 +18,7 @@ interface Props {
 }
 export function Talked({ props, entries, page }: Props) {
   const { turns, actions, list, earlier } = props
+  const waits = props.rows.some((row) => row.kind === 'typing')
   const [noteAt, setNoteAt] = useState<string | null>(null)
   const fresh = useFresh(entries)
   const { fixing } = useSelf()
@@ -37,7 +38,7 @@ export function Talked({ props, entries, page }: Props) {
       {entries.map((entry) => (
         <Said
           key={entry.key}
-          {...{ entry, page }}
+          {...{ entry, page, waits }}
           fixing={fixing === entry.key}
           fresh={fresh(entry.key)}
           row={entry.row && <RowView row={entry.row} {...{ turns, noteAt, setNoteAt, actions }} onDays={nothing} />}

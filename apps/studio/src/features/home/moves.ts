@@ -8,7 +8,7 @@ export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').
 /** Goes a little past where it stops, and comes back. */
 export const SPRING =
   'linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1)'
-const TAKES = { grows: 720, born: 860, back: 460, room: 640, stays: 1700, fades: 260 }
+const TAKES = { grows: 720, glides: 900, born: 860, back: 460, room: 640, stays: 1700, fades: 260 }
 /** Between one that comes and the next. */
 const APART = 80
 
@@ -28,7 +28,7 @@ export interface Stood {
 type Places = ReadonlyMap<string, Stood>
 
 /** Where it will be, and not where it is on its way there. */
-function stands(one: HTMLElement, board: HTMLElement): Stood {
+export function stands(one: HTMLElement, board: HTMLElement): Stood {
   const [w, h] = [one.offsetWidth, one.offsetHeight]
   let [x, y] = [w / 2, h / 2]
   for (let up: Element | null = one; up instanceof HTMLElement && up !== board; up = up.offsetParent)
@@ -52,11 +52,60 @@ function goes(one: HTMLElement, was: Stood, to: Stood): void {
   // What is about as large as it was only goes there: it is read all the way.
   if (Math.abs(was.w / to.w - 1) < 0.2 && Math.abs(was.h / to.h - 1) < 0.35) return
   for (const inside of one.children)
-    inside.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], {
+    inside.animate([{ opacity: 0 }, { opacity: 0, offset: 0.08 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], {
       duration: TAKES.grows * 0.7,
       easing: 'ease-out',
     })
 }
+
+/* ── While one talks with Sophia ── */
+const GLIDES = 'glides'
+/** It sets out and gets there little by little, and never past it: nobody pressed it, it was asked for. */
+export const GLIDE = 'cubic-bezier(0.4, 0.04, 0.1, 1)'
+const glidingOf = (one: HTMLElement) => one.getAnimations().find((a) => a.id === GLIDES)
+/** With what is on its way where it will be, for as long as it is asked about. */
+export function whereItWillBe<T>(board: HTMLElement, asks: () => T): T {
+  const all = piecesOf(board).flatMap((one) => glidingOf(one) ?? [])
+  const times = all.map(({ currentTime }) => currentTime)
+  for (const a of all) a.cancel()
+  const is = asks()
+  for (const [i, a] of all.entries()) {
+    a.play()
+    a.currentTime = times[i] ?? null
+  }
+  return is
+}
+/**
+ * From where it was to where it stands, as wide and as high on the way as it is then: what is in it is as large as it will be from the
+ * beginning, and is read all the way. It takes the room it will have, so nothing else moves for it.
+ */
+function glides(one: HTMLElement, was: Stood, to: Stood): void {
+  if (Math.abs(was.x - to.x) + Math.abs(was.y - to.y) + Math.abs(was.w - to.w) + Math.abs(was.h - to.h) < 0.5) return
+  const now = glidingOf(one)
+  const { m41, m42 } = new DOMMatrix(getComputedStyle(one).transform)
+  const [w, h] = now ? [one.offsetWidth, one.offsetHeight] : [was.w, was.h]
+  now?.cancel()
+  for (const old of ownMoves(one)) old.cancel()
+  const [x, y] = [was.x - was.w / 2 - (to.x - to.w / 2) + m41, was.y - was.h / 2 - (to.y - to.h / 2) + m42]
+  one.animate(
+    [
+      { transform: `translate(${px(x)}, ${px(y)})`, width: px(w), height: px(h), marginBottom: px(to.h - h) },
+      { transform: 'none', width: px(to.w), height: px(to.h), marginBottom: '0px' },
+    ].map((at) => ({ ...at, overflow: 'clip' })),
+    { id: GLIDES, duration: TAKES.glides, easing: GLIDE },
+  )
+  if (Math.abs(w / to.w - 1) < 0.2 && Math.abs(h / to.h - 1) < 0.35) return
+  for (const inside of one.children)
+    inside.animate([{ opacity: 0 }, { opacity: 1 }], { duration: TAKES.glides * 0.4, easing: 'ease-out' })
+}
+
+/** What wasn't there is, where it is: nothing flies as one talks. */
+const shows = (one: HTMLElement) =>
+  one.animate([{ opacity: 0, translate: '0 8px' }, { opacity: 1 }], {
+    duration: calm() ? TAKES.fades : TAKES.glides * 0.6,
+    easing: GLIDE,
+    fill: 'backwards',
+  })
 
 const GROWS = 'grows'
 /** Where it was, only it holds more now: it grows, or shrinks, from there down, and what is in it goes on being read. */
@@ -176,13 +225,17 @@ function placesOf(board: HTMLElement): Places {
 }
 
 /** Each from where it stood to where it stands now; what stood nowhere is given back. */
-function settles(board: HTMLElement, before: Places, is: Places): HTMLElement[] {
+function settles(board: HTMLElement, before: Places, is: Places, quietly: boolean): HTMLElement[] {
   const all = piecesOf(board)
   const stoodAt = (one: HTMLElement) => before.get(nameOf(one)) ?? (isFirst(one) ? before.get(FIRST) : undefined)
   const grown = all.filter((one) => holdsMore(stoodAt(one), is.get(nameOf(one))))
   for (const one of calm() ? [] : all) {
     const [at, to] = [stoodAt(one), is.get(nameOf(one))]
     if (!at || !to || to.w === 0) continue
+    if (quietly) {
+      glides(one, at, to)
+      continue
+    }
     if (grown.includes(one)) growsTo(one, at, to)
     else if (!goesWith(one, grown)) goes(one, at, to)
   }
@@ -196,6 +249,7 @@ function settles(board: HTMLElement, before: Places, is: Places): HTMLElement[] 
  */
 export function useMoves(ref: RefObject<HTMLElement | null>): void {
   const was = useRef<Places | null>(null)
+  const talked = useRef(false)
   useLayoutEffect(() => {
     const board = ref.current
     if (!board) return
@@ -206,16 +260,20 @@ export function useMoves(ref: RefObject<HTMLElement | null>): void {
       was.current = new Map([...from].map(([name, rect]) => [name, onBoard(board, rect)]))
     }
     const before = growing(board, was.current)
-    was.current = placesOf(board)
+    was.current = whereItWillBe(board, () => placesOf(board))
+    // As a talk is over too, it goes back as it came.
+    const quietly = talked.current || board.dataset.talks !== undefined
+    talked.current = board.dataset.talks !== undefined
     if (!before) return
-    const came = settles(board, before, was.current)
-    if (board.dataset.brought !== undefined) arrive(board, came)
+    const came = settles(board, before, was.current, quietly)
+    if (quietly) for (const one of came) shows(one)
+    else if (board.dataset.brought !== undefined) arrive(board, came)
   })
   // The window changed and nothing on the board did: it stands where it now is.
   useLayoutEffect(() => {
     const board = ref.current
     if (!board) return undefined
-    const sizes = new ResizeObserver(() => (was.current = placesOf(board)))
+    const sizes = new ResizeObserver(() => (was.current = whereItWillBe(board, () => placesOf(board))))
     sizes.observe(board)
     return () => sizes.disconnect()
   }, [ref])

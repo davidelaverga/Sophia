@@ -2,17 +2,15 @@
 // meeting is pressed to see to its room, and a task to open it where it is.
 import { useState } from 'react'
 import { inWords, type Day, type Meets, type Mine } from '../map/day.ts'
-import type { Identity } from '../../app/dev-identity.ts'
 import { isMarked, useFinished, withFinished, type Shown, type Stands } from './finished.ts'
 import { TaskMark, Ticks } from './Marks.tsx'
-import { useFinish, type Finishes } from './use-finish.ts'
+import type { Finishes } from './use-finish.ts'
 
 const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'long' })
 const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long' })
 const MOST = { meets: 3, mine: 4 }
 
 interface Props {
-  identity: Identity
   day: Day
   /** What is on it is known. */
   known: boolean
@@ -21,6 +19,7 @@ interface Props {
   now: Date
   onEnter: (projectId: string, from: HTMLElement) => void
   onTask: (task: Mine) => void
+  finishes: Finishes
 }
 
 interface NextProps extends Pick<Props, 'onEnter' | 'now'> {
@@ -32,6 +31,7 @@ const Next = ({ meets: { title, project, projectId, at, on }, now, today, onEnte
     type="button"
     className="hb-next"
     data-far={!today || undefined}
+    data-item="meets:0"
     data-about={projectId}
     onClick={(e) => onEnter(projectId, e.currentTarget)}
   >
@@ -103,7 +103,7 @@ function Row({ onTask, ...row }: RowProps) {
   const { task, is, at, finishes } = row
   const by = is ? null : task.given?.by
   return (
-    <li data-done={(is && isMarked(is)) || undefined}>
+    <li data-done={(is && isMarked(is)) || undefined} data-item={`task:${String(at)}`}>
       {task.given && <Tick {...row} />}
       <button type="button" className="hb-task" data-about={task.of} onClick={() => onTask(task)}>
         {!task.given && <TaskMark moving={task.moving} />}
@@ -120,9 +120,8 @@ function Row({ onTask, ...row }: RowProps) {
 }
 
 /** Theirs, whoever gave them; as many as there is room for, and the rest where they are asked for. */
-function Tasks({ mine, identity, onTask }: { mine: readonly Mine[] } & Pick<Props, 'onTask' | 'identity'>) {
+function Tasks({ mine, finishes, onTask }: { mine: readonly Mine[] } & Pick<Props, 'onTask' | 'finishes'>) {
   const [all, setAll] = useState(false)
-  const finishes = useFinish(identity)
   const tasks = withFinished(mine, useFinished())
   const shown = all ? tasks : tasks.slice(0, MOST.mine)
   const more = tasks.length - shown.length
@@ -144,7 +143,7 @@ function Tasks({ mine, identity, onTask }: { mine: readonly Mine[] } & Pick<Prop
   )
 }
 
-export function Today({ day: { meets, today, mine }, identity, known, begun, now, onEnter, onTask }: Props) {
+export function Today({ day: { meets, today, mine }, finishes, known, begun, now, onEnter, onTask }: Props) {
   const [next, ...later] = known ? meets : []
   return (
     <section className="hb-piece hb-today" data-moves="today" aria-label="Today">
@@ -162,8 +161,8 @@ export function Today({ day: { meets, today, mine }, identity, known, begun, now
       )}
       {later.length > 0 && (
         <ul className="hb-later">
-          {later.slice(0, MOST.meets).map(({ id, at, title, projectId }) => (
-            <li key={id}>
+          {later.slice(0, MOST.meets).map(({ id, at, title, projectId }, i) => (
+            <li key={id} data-item={`meets:${String(i + 1)}`}>
               <button type="button" data-about={projectId} onClick={(e) => onEnter(projectId, e.currentTarget)}>
                 <time>{at.clock}</time>
                 <span>{title}</span>
@@ -172,7 +171,7 @@ export function Today({ day: { meets, today, mine }, identity, known, begun, now
           ))}
         </ul>
       )}
-      {known && <Tasks {...{ mine, identity, onTask }} />}
+      {known && <Tasks {...{ mine, finishes, onTask }} />}
     </section>
   )
 }

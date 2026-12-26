@@ -117,7 +117,7 @@ export function wantsWords(wish: string): void {
   card?.turnTo('picture')
   doing(async (a) => {
     try {
-      hers('write', 'is writing on the picture', { timed: true, at: brush(still) })
+      hers('write', 'is writing on the picture', { at: brush(still) })
       const had = still.words !== null
       const is = await lettered(still, wish, a)
       const words = is.text.trim() === '' ? null : is
@@ -157,7 +157,7 @@ export function wantsWords(wish: string): void {
 }
 
 async function paintsOut({ still, wish }: Job, a: Going): Promise<{ scene: Scene; seen: Seen | null }> {
-  hers('think', 'is thinking out the picture', { timed: true, acts: [stop(still)] })
+  hers('think', 'is thinking out the picture', { acts: [stop(still)] })
   const letter = paragraphsOf(letterNow())
   const asked = { lines: lines(), letter, wish, picture: still.painted || null }
   const scene = await waits(a, (signal) => ask('scene', asked, signal))
@@ -165,7 +165,7 @@ async function paintsOut({ still, wish }: Job, a: Going): Promise<{ scene: Scene
   // Words are no part of the painting: they are thought out meanwhile, and written over it.
   const words =
     scene.words === '' ? null : lettered(still, `${wish}\nTo be written on it: ${scene.words}`, a).catch(() => null)
-  hers('write', 'is painting it', { timed: true, acts: [stop(still)], at: brush(still) })
+  hers('write', 'is painting it', { acts: [stop(still)], at: brush(still) })
   const was = scene.anew ? null : still.data
   // A half of it may be read later than the whole.
   let isWhole = false
@@ -176,7 +176,7 @@ async function paintsOut({ still, wish }: Job, a: Going): Promise<{ scene: Scene
   }
   const data = await waits(a, (signal) => paints({ paint: scene.paint, was: was ?? null }, comes, signal))
   isWhole = true
-  hers('check', 'is looking at it once more', { timed: true, at: brush(still) })
+  hers('check', 'is looking at it once more', { at: brush(still) })
   // That nobody could look at it is no reason to throw it away: then she says what was meant to be in it.
   const [image, seen] = await Promise.all([
     imageOf(data),
@@ -197,7 +197,7 @@ async function paintsOut({ still, wish }: Job, a: Going): Promise<{ scene: Scene
 /** The picture goes over to the letter, and is its other side. */
 async function lands(letter: Letter, still: Still, a: Going): Promise<void> {
   opens(letter.id)
-  hers('write', 'is putting the picture on the letter', { timed: true, at: by(still.picture, -40) })
+  hers('write', 'is putting the picture on the letter', { at: by(still.picture, -40) })
   set({ lands: still.id })
   await pause(760, a).finally(() => set({ lands: null }))
   removes(still.id)

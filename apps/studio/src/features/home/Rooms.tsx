@@ -73,6 +73,7 @@ export function Projects({ projects, shelved, now, begun, changed, live, onEnter
               <button
                 type="button"
                 data-about={project.projectId}
+                data-item={`project:${String(i)}`}
                 onClick={(e) => onEnter(project.projectId, e.currentTarget)}
                 data-live={(project.room?.people.length ?? 0) > 0 || undefined}
               >

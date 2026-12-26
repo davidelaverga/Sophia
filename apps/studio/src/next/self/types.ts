@@ -1,6 +1,8 @@
 // The person's own space with Sophia (docs/plans/personal-face-to-face.md): what the stage, what she makes and whoever tells it what
 // goes on have in common. Nothing here is of any one story: what is said and made comes from outside (director.ts).
 
+import type { Look } from './taste.ts'
+
 export interface Point {
   x: number
   y: number
@@ -34,6 +36,16 @@ export interface Space {
   sized: () => void
 }
 
+/** What the page takes of something that is open: at its top, at its foot, and how much, all of it where nothing is said. */
+export interface Hour {
+  up: string
+  low: string
+  much?: number
+}
+
+/** It isn't as it was asked, and is left so for now: she was stopped, or couldn't go on; she will, later; or it is kept nowhere but here. */
+export type Rests = 'unfinished' | 'later' | 'unsaved'
+
 /** Something she made, as the stage and what is beside it have it. */
 export interface Thing {
   readonly id: string
@@ -65,6 +77,11 @@ export interface Thing {
   open: (on: boolean) => void
   copy: () => Promise<void>
   save: () => void
+  /** On what paper it is, and in what letters; null for what has its own. */
+  readonly look: Look | null
+  wears: (look: Look) => void
+  readonly rests: Rests | null
+  stays: (rests: Rests | null) => void
   /** Drawn at every frame, for what lives. */
   draw?: (dt: number) => void
 }

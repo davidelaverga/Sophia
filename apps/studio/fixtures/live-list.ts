@@ -23,7 +23,7 @@ export function wantsList(latest: string, memory: () => string): void {
     list ? 'change the list' : 'write the list',
     () => wantsList(latest, memory),
     async (a) => {
-      hers('write', list ? 'is changing the list' : 'is writing the list', { timed: true })
+      hers('write', list ? 'is changing the list' : 'is writing the list')
       const asked = { items: list?.items ?? null, name: list?.name ?? '', memory: memory(), lines: lines(), latest }
       const is = await waits(a, (signal) => ask('list', asked, signal))
       await untilQuiet(a)

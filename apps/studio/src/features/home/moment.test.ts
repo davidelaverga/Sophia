@@ -70,3 +70,19 @@ void test('every piece has one place in every shape', () => {
   for (const shape of ['wide', 'half', 'narrow'] as const)
     for (const calm of [false, true]) assert.deepEqual(columnsOf(shape, calm).flat().toSorted(), every)
 })
+
+void test('what Sophia speaks of comes before what waits, where that is, and is nowhere else', () => {
+  for (const shape of ['wide', 'half'] as const) {
+    const columns = columnsOf(shape, false, 'today')
+    const first = columns.find((column) => column.includes('waits')) ?? []
+    assert.equal(first[first.indexOf('waits') - 1], 'today')
+    assert.deepEqual(columns.flat().toSorted(), columnsOf(shape, false).flat().toSorted())
+  }
+  // In one column it is over all of it.
+  assert.equal(columnsOf('narrow', false, 'notes')[0]?.[0], 'notes')
+})
+
+void test('one of the things that wait being spoken of moves no piece', () => {
+  assert.deepEqual(columnsOf('wide', false, 'waits'), columnsOf('wide', false))
+  assert.deepEqual(columnsOf('wide', false, null), columnsOf('wide', false))
+})

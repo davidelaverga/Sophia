@@ -5,7 +5,10 @@ import { closes, goesTo, note, turned } from './acts.ts'
 import { ago } from './ago.ts'
 import { directorNow } from './director.ts'
 import type { Entry } from './said.ts'
-import type { Self } from './store.ts'
+import { RESTS } from './Paper.tsx'
+import { Looks } from './Taste.tsx'
+import { TASTE, type Taste } from './taste.ts'
+import type { Mode, Self } from './store.ts'
 import type { Thing } from './types.ts'
 
 /** A press here isn't one outside what is looked at: it keeps its place. */
@@ -114,9 +117,16 @@ function Versions({ thing }: { thing: Thing }) {
 /** The last of its versions is taken away with one; an earlier one is gone back to. */
 function Taken({ thing, last }: { thing: Thing; last: boolean }) {
   const name = thing.name.toLowerCase()
+  const [couldnt, setCouldnt] = useState(false)
   const save = () => {
-    thing.save()
-    note(`You saved ${name} as a file`)
+    try {
+      thing.save()
+      setCouldnt(false)
+      note(`You saved ${name} as a file`)
+    } catch {
+      setCouldnt(true)
+      note(`Couldn’t save ${name} as a file`, 'no')
+    }
   }
   const back = () => {
     thing.goBack()
@@ -133,44 +143,50 @@ function Taken({ thing, last }: { thing: Thing; last: boolean }) {
     <>
       <Copy thing={thing} />
       <button type="button" onClick={save}>
-        Save as a file
+        {couldnt ? 'Couldn’t save it: try again' : 'Save as a file'}
       </button>
     </>
   )
 }
 
-function Takes({ thing, page }: { thing: Thing; page: boolean }) {
-  const last = thing.at === thing.versions.length - 1
-  const faces = hasSides(thing) && thing.faces
-  const compare = () => {
-    thing.compare(!thing.compares)
+/** To the other side of a card. */
+function TurnOver({ thing }: { thing: Thing & Sided }) {
+  const { faces } = thing
+  const turn = () => {
+    thing.turnTo(faces ? 'letter' : 'picture')
     turned()
   }
   return (
+    <button type="button" className="self-main" onClick={turn}>
+      {faces ? 'Turn to the letter' : 'Turn to the picture'}
+    </button>
+  )
+}
+function Takes({ thing, page, taste }: { thing: Thing; page: boolean; taste: Taste | null }) {
+  const last = thing.at === thing.versions.length - 1
+  const faces = hasSides(thing) && thing.faces
+  return (
     <>
-      {hasSides(thing) && (
-        <button
-          type="button"
-          className="self-main"
-          onClick={() => {
-            thing.turnTo(faces ? 'letter' : 'picture')
-            turned()
-          }}
-        >
-          {faces ? 'Turn to the letter' : 'Turn to the picture'}
-        </button>
-      )}
-      {thing.at > 0 && thing.comparable && !faces && (
-        <button type="button" aria-pressed={thing.compares} onClick={compare}>
-          {thing.compares ? 'Hide what changed' : 'See what changed'}
-        </button>
-      )}
+      {hasSides(thing) && <TurnOver thing={thing} />}
+      {thing.at > 0 && thing.comparable && !faces && <Compares thing={thing} />}
       <Taken {...{ thing, last }} />
+      {last && taste && <Looks thing={thing} taste={taste} />}
       <button type="button" onClick={closes}>
         {page ? 'Done' : 'Close'}
       </button>
       {last && !thing.compares && thing.how && <How thing={thing} faces={faces} />}
     </>
+  )
+}
+function Compares({ thing }: { thing: Thing }) {
+  const compare = () => {
+    thing.compare(!thing.compares)
+    turned()
+  }
+  return (
+    <button type="button" aria-pressed={thing.compares} onClick={compare}>
+      {thing.compares ? 'Hide what changed' : 'See what changed'}
+    </button>
   )
 }
 function How({ thing, faces }: { thing: Thing; faces: boolean }) {
@@ -187,20 +203,68 @@ function How({ thing, faces }: { thing: Thing; faces: boolean }) {
   )
 }
 
+/** What is said by her name says it too, with what can be done: here it is once that is over. */
+const SAYS: ReadonlySet<Mode> = new Set<Mode>(['write', 'check', 'think', 'speak', 'stuck', 'stopped', 'offline'])
+/** It isn't as it was asked: it is gone on with, saved, or thrown away, whenever one comes back to it. */
+function Left({ thing, at }: { thing: Thing; at: Mode }) {
+  const director = directorNow()
+  if (!thing.rests || SAYS.has(at)) return null
+  const { id, rests } = thing
+  return (
+    <>
+      <p className="self-of">{RESTS[rests]}</p>
+      {rests !== 'later' && (
+        <button type="button" className="self-main" onClick={() => director?.goesOn(id)}>
+          {rests === 'unsaved' ? 'Save it again' : 'Go on with it'}
+        </button>
+      )}
+      {rests === 'unsaved' && <Copy thing={thing} />}
+      {rests === 'unfinished' && (
+        <button type="button" onClick={() => director?.throws(id)}>
+          Throw it away
+        </button>
+      )}
+      <button type="button" onClick={closes}>
+        Close
+      </button>
+    </>
+  )
+}
+
 interface Props {
   box: Ref<HTMLElement>
   self: Self
   entries: readonly Entry[]
   page: boolean
 }
+/** What can be done with it as it is, or with the part of it one is at. */
+interface WholeProps extends Pick<Props, 'entries' | 'page'> {
+  thing: Thing
+  part: string | null
+  taste: Taste | null
+}
+function Whole({ thing, part, entries, page, taste }: WholeProps) {
+  if (part !== null) return <Part {...{ part, entries }} />
+  return (
+    <>
+      <Versions thing={thing} />
+      <Takes thing={thing} page={page} taste={taste} />
+    </>
+  )
+}
 export function Beside({ box, self, entries, page }: Props) {
   const thing = self.things.find((one) => one.id === self.open)
-  const there = thing && thing.versions.length > 0
-  const part = there && thing.at === thing.versions.length - 1 ? self.part : null
+  const whole = thing && thing.versions.length > 0 && thing.rests !== 'unsaved'
+  const part = thing && thing.at === thing.versions.length - 1 ? self.part : null
   return (
     <aside ref={box} className="self-margin" aria-label="What you can do with it">
-      {there && (part !== null ? <Part {...{ part, entries }} /> : <Versions thing={thing} />)}
-      {there && part === null && <Takes thing={thing} page={page} />}
+      {whole && <Whole {...{ thing, part, entries, page }} taste={self.taste} />}
+      {thing && !whole && <Left thing={thing} at={self.her?.is ?? 'rest'} />}
+      {thing?.id === TASTE && (
+        <button type="button" onClick={closes}>
+          Close
+        </button>
+      )}
     </aside>
   )
 }

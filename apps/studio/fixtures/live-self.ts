@@ -87,7 +87,7 @@ function writes(text: string): void {
   const words = text.trim().split(/\s+/u)
   const key = `live-${String(performance.now())}`
   set({
-    live: [...now().live, { key, who: 'sophia', words, line: null, shown: 0, at: new Date() }],
+    live: [...now().live, { key, who: 'sophia', words, line: null, shown: 0, at: new Date(), doubt: null, put: null }],
     reads: false,
     held: null,
     back: null,
@@ -107,7 +107,6 @@ saysBy((aloud, written) => {
 
 /* ── By her name: what goes on, where no work of hers says it ── */
 const cutIn: Act = { label: 'Cut in', quiet: true, run: () => cutsIn() }
-const notThat: Act = { label: 'That’s not what I said', quiet: true, run: () => putsRight() }
 /** She is at work, or it went wrong: that is said, and only that she can be cut in on besides. */
 function besides(): void {
   const { her } = now()
@@ -128,7 +127,7 @@ function seems(): void {
 function isNow(): void {
   const { her, choices, muted } = now()
   if (isGoing() || her?.is === 'stuck' || her?.is === 'offline') return besides()
-  if (speaking) return hers('speak', 'is speaking', { acts: said.lastHeard() ? [notThat, cutIn] : [cutIn] })
+  if (speaking) return hers('speak', 'is speaking', { acts: [cutIn] })
   if (muted)
     return hers('rest', 'can’t hear you', {
       why: 'Your microphone is muted.',
@@ -236,7 +235,7 @@ const isPostcard = (): boolean =>
 /** One thing they want to know, looked up; where it is from is written down, and nothing is made of it. */
 function looksUp(latest: string): void {
   doing(async (a) => {
-    hers('check', 'is looking it up', { timed: true })
+    hers('check', 'is looking it up')
     try {
       const asked = { lines: said.lines(), latest, memory: memory() }
       const is = await waits(a, (signal) =>
@@ -640,7 +639,6 @@ const hearing: voice.Hears = {
       note('The connection was weak for a moment', 'no')
       hers('offline', 'may not hear you just now', {
         why: 'The connection is weak. It is being tried again.',
-        timed: true,
       })
     } else if (now().her?.is === 'offline') {
       rest()
@@ -649,7 +647,7 @@ const hearing: voice.Hears = {
   },
   unplugged: () => {
     note('Your microphone was disconnected', 'no')
-    set({ deaf: 'Not hearing you' })
+    set({ deaf: 'gone' })
     const last = said.lastOf('you').split(' ').slice(-4).join(' ')
     hers('stuck', 'stopped hearing you', {
       why: `Your microphone was disconnected.${last ? ` The last words she heard are “${last}”.` : ''}`,
@@ -683,7 +681,7 @@ const cantHear = (why: string): void =>
 async function begins(): Promise<void> {
   if (voice.isTalking()) return
   set({ talks: true, muted: false, deaf: null })
-  if (!isGoing()) hers('check', 'is on her way', { timed: true })
+  if (!isGoing()) hers('check', 'is on her way')
   try {
     await voice.begins(hearing)
   } catch (e) {
@@ -749,12 +747,11 @@ function cutsIn(): void {
 }
 const box = () => document.querySelector<HTMLElement>('.self-fix')
 /** It isn't what one said: it is put right where it is, and what she made of it is let go. */
-function putsRight(): void {
-  const key = said.lastHeard()
-  if (!key) return
+function putsRight(key: string, word: number | null): void {
+  if (now().fixing !== null || key !== said.lastHeard()) return
   if (speaking) cutsIn()
   said.closes(key)
-  set({ deaf: 'Paused' })
+  set({ deaf: 'waits' })
   voice.mutes(true)
   const was = said.lastOf('you')
   hers('wait', 'is waiting for you to correct your words', {
@@ -772,14 +769,14 @@ function putsRight(): void {
       },
     ],
   })
-  fixes(key)
+  fixes(key, word)
 }
 function corrected(): void {
   set({ deaf: null })
   voice.mutes(now().muted)
   const is = said.lastOf('you')
   isUnderstood()
-  hers('think', 'is thinking', { timed: true })
+  hers('think', 'is thinking')
   if (!voice.isTalking()) return rest()
   voice.tells('knows', `You misheard them. What they really said is: “${is}”`)
   understands(is).then(
@@ -798,7 +795,7 @@ function corrected(): void {
 /* ── Written ── */
 /** A moment for what she has read, as anyone needs. */
 async function answersIn(text: string, a: Going): Promise<void> {
-  hers('think', 'is thinking', { timed: true })
+  hers('think', 'is thinking')
   try {
     await pause(200, a)
     if (await understands(text)) {
@@ -853,7 +850,12 @@ const live: Director = {
   ends,
   mutes,
   cutsIn,
+  wrong: putsRight,
   corrected,
+  // Its paper and what was left unfinished are of the simulated evening: here a thing says itself how it goes on.
+  dressed: () => undefined,
+  goesOn: () => undefined,
+  throws: () => undefined,
   loud: voice.loudness,
   hints: () => {
     const { open, part } = now()

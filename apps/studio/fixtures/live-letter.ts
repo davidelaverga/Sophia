@@ -111,7 +111,7 @@ async function goesOver(letter: Letter, a: Going, done: { is: boolean }) {
 async function thinksOut(letter: Letter, a: Going): Promise<void> {
   const content = contents.get(letter)
   if (!content || content.paragraphs.length > 0) return
-  hers('write', 'is going over what you told her', { timed: true, acts: [stop(letter)] })
+  hers('write', 'is going over what you told her', { acts: [stop(letter)] })
   const done = { is: false }
   const asked = waits(a, (signal) =>
     ask('write', { turns: turns(), lines: lines(), wish, facts: facts() }, signal),
@@ -130,7 +130,7 @@ async function thinksOut(letter: Letter, a: Going): Promise<void> {
 
 const isEnd = (word: HTMLElement) => /[.,!?:]$/u.test(word.textContent)
 async function writesOut(letter: Letter, a: Going): Promise<void> {
-  hers('write', 'is writing it', { timed: true, acts: [stop(letter)], at: by(letter.next()?.word, 14) })
+  hers('write', 'is writing it', { acts: [stop(letter)], at: by(letter.next()?.word, 14) })
   let paragraph = ''
   for (let next = letter.next(); next; next = letter.next()) {
     if (paragraph !== '' && next.paragraph !== paragraph) await pause(170, a)
@@ -378,7 +378,6 @@ export function changes(words: string, only: string | null): void {
       set({ part })
       if (part) letter.changing(part, true)
       hers('write', part ? 'is changing that part' : 'is changing it', {
-        timed: true,
         at: part ? by(letter.wordsOf(part)[0], 10) : null,
         acts: [{ label: 'Stop', quiet: true, run: () => stopsChange(letter) }],
       })
@@ -435,7 +434,7 @@ export function puts(id: string, wanted: number, how: string): void {
     async (a) => {
       letter.open(false)
       const looked = waits(a, (signal) => ask('moved', { letter: was, ids: to, how }, signal))
-      hers('write', 'is moving that line', { timed: true, at: by(letter.wordsOf(id)[0], 10) })
+      hers('write', 'is moving that line', { at: by(letter.wordsOf(id)[0], 10) })
       letter.arrange(to)
       try {
         const [{ done, said: what }] = await Promise.all([looked, pause(GOES, a)])

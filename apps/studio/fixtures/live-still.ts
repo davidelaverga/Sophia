@@ -198,7 +198,7 @@ export class Still extends Sheet<Shot | null> implements Picture {
     }
     return { up: mean(0), low: mean(5) }
   }
-  tint(): { up: string; low: string } | null {
+  override tint(): { up: string; low: string } | null {
     return this.shot ? this.toned() : null
   }
   private readonly tinted = new WeakMap<Shot, { up: string; low: string }>()

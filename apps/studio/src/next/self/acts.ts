@@ -2,18 +2,24 @@
 // is doing, asks, and is answered; what she made is opened and put away; and one turns back to what was said. All that happens is
 // written down, with why where it didn't.
 import { newKey, now, set, type Act, type Done, type HerIs, type Mode } from './store.ts'
+import { madeOf, makes, makingNow } from '../../features/personal/face/making.ts'
+import { pictureOf } from './copies.ts'
 import type { Thing, Who } from './types.ts'
 
 export const note = (what: string, how: Done['how'] = 'ok'): void =>
   set({ did: [...now().did, { what, how, when: new Date() }] })
 
-type More = Partial<Pick<HerIs, 'why' | 'acts' | 'at' | 'name'>> & { timed?: boolean }
-export function hers(
-  is: Mode,
-  does: string,
-  { why = '', acts = [], at = null, name = 'Sophia', timed = false }: More = {},
-): void {
-  set({ her: { is, name, says: does, why, acts, at, since: timed ? performance.now() : null } })
+/** Something went well that she had a hand in: she is seen to be glad of it. */
+export const glad = (): void => set({ glad: now().glad + 1 })
+
+type More = Partial<Omit<HerIs, 'is' | 'says'>>
+const PLAIN = { name: 'Sophia', short: '', why: '', acts: [], at: null, allows: false } as const
+export function hers(is: Mode, does: string, more: More = {}): void {
+  set({ her: { ...PLAIN, near: is === 'offline' ? 'far' : 'here', ...more, is, says: does } })
+  const at = thingOf(now().open)
+  makes(
+    madeOf(makingNow(), { at: at?.name ?? null, mode: is, says: does, ...(at && { picture: () => pictureOf(at) }) }),
+  )
 }
 /** She goes to something as she says what of it. */
 export function herTo(at: HerIs['at']): void {
@@ -27,7 +33,7 @@ export function nowSays(does: string): void {
 }
 /** Nothing goes on: the talk says how she is, or that she listens. */
 export const rest = (): void => {
-  if (now().talks) hers('listen', 'is listening to you')
+  if (now().talks) hers('listen', 'is listening')
   else set({ her: null })
 }
 const AT_WORK: ReadonlySet<Mode> = new Set<Mode>(['write', 'think', 'check', 'speak'])
@@ -38,7 +44,7 @@ const READ = 9000
 /** What was asked by hand can't be: said where everything is, with why. */
 export function cant(what: string, why: string): void {
   note(`${what}. ${why}`, 'no')
-  hers('stopped', '', { name: what, why, acts: [{ label: 'OK', quiet: true, run: rest }] })
+  hers('stopped', '', { name: what, short: why, acts: [{ label: 'OK', quiet: true, run: rest }] })
   const mine = now().her
   setTimeout(() => {
     if (now().her === mine) rest()
@@ -46,14 +52,14 @@ export function cant(what: string, why: string): void {
 }
 
 export function asks(choices: readonly Act[]): void {
-  set({ choices })
+  set({ choices, spreads: false })
   hers('wait', now().talks ? 'is listening for your answer' : 'waits for your answer')
 }
 /** What was pressed is what one said. */
 export function answers(choice: Act): void {
   set({ choices: [] })
   note(`You answered: ${choice.label}`)
-  says('you', choice.label, null, true)
+  if (!choice.aside) says('you', choice.label, null, true)
   choice.run()
 }
 
@@ -63,7 +69,7 @@ export function says(who: Who, text: string, line: string | null, whole = false)
   const key = newKey()
   const { live } = now()
   set({
-    live: [...live, { key, who, words, line, shown: whole ? words.length : 0, at: new Date() }],
+    live: [...live, { key, who, words, line, shown: whole ? words.length : 0, at: new Date(), doubt: null, put: null }],
     reads: false,
     held: null,
     back: null,
@@ -75,14 +81,20 @@ export function shows(key: string, shown: number): void {
   set({ live: now().live.map((one) => (one.key === key ? { ...one, shown: Math.max(one.shown, shown) } : one)) })
 }
 
-/** What was heard wrong is put right by the person, where it is; left empty, it stays as it was. */
-export const fixes = (key: string | null): void => set({ fixing: key })
+/** What was heard wrong is put right by the person, where it is, from that word or from its end; left empty, it stays as it was. */
+export const fixes = (key: string | null, word: number | null = null): void => set({ fixing: key, word })
+/** Whether that word is the one that was said is asked, or known. */
+export const doubts = (key: string, doubt: number | null): void =>
+  set({ live: now().live.map((one) => (one.key === key ? { ...one, doubt } : one)) })
 export function fixed(key: string, text: string): boolean {
   const words = text.trim().split(/\s+/u).filter(Boolean)
-  set({ fixing: null })
-  if (words.length === 0) return false
-  set({ live: now().live.map((one) => (one.key === key ? { ...one, words, shown: words.length } : one)) })
-  note('You put right what she heard')
+  const was = now().live.find((one) => one.key === key)
+  set({ fixing: null, word: null })
+  if (!was || words.length === 0) return false
+  const put = words.findIndex((word, i) => word !== was.words[i])
+  const is = { words, shown: words.length, doubt: null, put: put === -1 ? null : put }
+  set({ live: now().live.map((one) => (one.key === key ? { ...one, ...is } : one)) })
+  if (put !== -1) note(`You put right what she heard: “${words[put] ?? ''}”`)
   return true
 }
 
@@ -99,7 +111,7 @@ const byHand = (thing: Thing) => !busy() && thing.at === thing.versions.length -
 export function opens(id: string, looks = false): void {
   for (const one of now().things) one.open(one.id === id && byHand(one))
   const { reads } = now()
-  set({ open: id, part: null, looks, held: null, back: null, up: null, reads: looks && reads })
+  set({ open: id, part: null, looks, held: null, back: null, up: null, spreads: false, reads: looks && reads })
 }
 export function closes(): void {
   const thing = thingOf(now().open)
@@ -113,9 +125,14 @@ export function closes(): void {
 
 export const readsBack = (): void => {
   closes()
-  set({ reads: true, held: null, back: null })
+  set({ reads: true, spreads: false, held: null, back: null })
 }
-export const toNow = (): void => set({ reads: false, held: null, back: null })
+/** All that is put away, seen at once: one is opened by a press, and it all goes back to its place. */
+export const spreads = (): void => {
+  closes()
+  if (now().open === null) set({ spreads: true, up: null })
+}
+export const toNow = (): void => set({ reads: false, spreads: false, held: null, back: null })
 export const goesTo = (key: string): void => {
   closes()
   set({ reads: true, back: key })

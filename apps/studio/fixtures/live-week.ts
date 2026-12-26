@@ -93,7 +93,7 @@ async function takesIn(plan: LiveWeek, a: Going): Promise<void> {
   const refused: Refusal[] = []
   let [question, isHeard] = ['', false]
   while (told.length > 0) {
-    hers('write', 'is putting it into your week', { timed: true })
+    hers('write', 'is putting it into your week')
     const [some, stands] = [told.length, plan.whole.blocks]
     const is = await waits(a, (signal) =>
       ask(

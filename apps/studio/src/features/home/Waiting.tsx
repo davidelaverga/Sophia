@@ -6,6 +6,8 @@ import { Done } from './Marks.tsx'
 
 interface Props {
   given: Given
+  /** Something else comes first now: all of it is lines. */
+  spoken: boolean
   lead: Waits | undefined
   /** The others, in the order of the moment. */
   rest: readonly Waits[]
@@ -64,14 +66,15 @@ const Instead = ({ children, name }: { children: ReactNode; name: string }) => (
   </section>
 )
 
-export function Waiting({ given, lead, rest, most, acts, calm, onChoose }: Props) {
+export function Waiting({ given, spoken, lead, rest, most, acts, calm, onChoose }: Props) {
   const { notice, stale, since, receipts } = given
   const [all, setAll] = useState(false)
   const more = all ? 0 : rest.length - most
   if (notice) return <Instead name="notice">{notice}</Instead>
   return (
     <>
-      {lead ? <Lead key={lead.id} is={lead} {...{ acts, since }} /> : <Instead name="clear">{calm}</Instead>}
+      {!spoken && lead && <Lead key={lead.id} is={lead} {...{ acts, since }} />}
+      {!spoken && !lead && <Instead name="clear">{calm}</Instead>}
       {stale}
       {(rest.length > 0 || receipts.length > 0) && (
         <ul className="hb-lines" aria-label="Also waiting">

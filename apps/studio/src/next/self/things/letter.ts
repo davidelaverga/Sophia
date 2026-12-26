@@ -1,6 +1,6 @@
 // A letter Sophia writes with the person's own words: it is written word by word by whoever tells it, and then it is written in. What the
 // person said is marked, and so is what was only her idea. One paragraph is changed and the rest is as it was. It never goes anywhere.
-import type { Space, Version } from '../types.ts'
+import type { Hour, Space, Version } from '../types.ts'
 import { bothSides, Card, type Picture, type Side } from './card.ts'
 import { changed } from './changed.ts'
 import { Sea } from './sea.ts'
@@ -343,9 +343,9 @@ export class Letter extends Sheet<readonly Paragraph[]> {
   peeks(): void {
     this.card?.peeks()
   }
-  /** The hour of the picture, for the page it is on, while that side is seen. */
-  tint(): { up: string; low: string } | null {
-    return this.faces ? (this.picture?.tones() ?? null) : null
+  /** The hour of the picture, for the page it is on, while that side is seen; and of the other, its paper. */
+  override tint(): Hour | null {
+    return this.faces ? (this.picture?.tones() ?? null) : super.tint()
   }
   draw(dt: number): void {
     this.card?.draw(dt)

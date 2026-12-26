@@ -479,7 +479,7 @@ export function readiesMail(about: Decided['about'] = null): void {
   const is = finished(goes)
   is.opensMail()
   doing(async (a) => {
-    hers('think', 'is getting it ready to send', { timed: true })
+    hers('think', 'is getting it ready to send')
     try {
       const asked = {
         lines: lines(),

@@ -1,12 +1,18 @@
 // What the person's own space (SelfSpace.tsx) takes from what is served and from what goes on here: the notes as a paper, what is new, what could be written, and how one comes and goes.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { isAskedHome } from '../../app/passage.ts'
 import { fromHome, leavesFace } from '../../features/personal/face/from-home.ts'
+import { seesMade } from '../../features/personal/face/making.ts'
 import type { SelfSpaceProps } from '../../features/personal/face/self-props.ts'
 import { closes, opens, thingOf } from './acts.ts'
 import { directorNow } from './director.ts'
+import { carriesHome } from './elsewhere.ts'
+import { bare } from './bare.ts'
 import { NOTES, notesPaper } from './notes.ts'
+import { knows, lookOf, TASTE, TONES, type Taste } from './taste.ts'
 import type { Entry } from './said.ts'
-import { empty, now as selfNow, set, type Mode } from './store.ts'
+import { soundOf, sounds, type Heard } from './sounds.ts'
+import { empty, now as selfNow, set, type Mode, type Self } from './store.ts'
 import type { useStage } from './use-stage.ts'
 
 /** All of it is of one person and one space: emptied, or with another here, nothing of it is left. */
@@ -40,6 +46,27 @@ export function useNotes({ kept, notes }: SelfSpaceProps, open: string | null): 
     if (!notes.open && open === NOTES) closes()
   }, [notes.open, open])
   return paper.panel
+}
+/** One's taste is a paper too, once there is any of it, or while it is open: made as they like. */
+export function useTaste(taste: Taste | null, open: string | null): HTMLElement {
+  const paper = useMemo(() => {
+    const el = document.createElement('article')
+    el.className = 'self-thing self-taste'
+    el.ariaLabel = 'Your taste'
+    const thing = bare({ id: TASTE, name: 'Your taste', el, wide: 440, made: new Date(0) })
+    // The page takes some of it too, as of anything on that paper.
+    return { ...thing, tint: () => TONES[lookOf(selfNow().taste).paper] }
+  }, [])
+  const there = knows(taste) || open === TASTE
+  useEffect(() => {
+    if (!there) return undefined
+    set({ things: [...thingsBut(TASTE), paper] })
+    return () => set({ things: thingsBut(TASTE) })
+  }, [paper, there])
+  useLayoutEffect(() => {
+    Object.assign(paper.el.dataset, lookOf(taste))
+  }, [paper, taste])
+  return paper.el
 }
 const thingsBut = (id: string) => selfNow().things.filter((one) => one.id !== id)
 const isOpen = (id: string) => selfNow().open === id
@@ -77,16 +104,24 @@ export function useBegins({ hidden, rows, write }: SelfSpaceProps, stage: Return
   const keeps = useRef(write)
   keeps.current = write
   const loaded = rows.length > 0 && !hidden
+  const gone = useRef<ReturnType<typeof setTimeout>>(undefined)
   useLayoutEffect(() => {
     if (!loaded) return undefined
+    clearTimeout(gone.current)
     const on = stage.current
     if (on) fromHome(on)
+    seesMade()
     directorNow()?.begins({ keep: (text) => keeps.current(text) })
     return () => {
-      // She hears nobody who isn't here.
-      if (selfNow().talks) directorNow()?.ends()
+      // She hears nobody who isn't here; on Home one goes on being with her. Not where React only takes it up again.
+      const home = isAskedHome()
+      gone.current = setTimeout(() => {
+        if (!selfNow().talks) return
+        if (home) carriesHome()
+        else directorNow()?.ends()
+      })
       const at = on?.herAt()
-      if (at) leavesFace(new DOMRect(at.x - at.r, at.y - at.r, at.r * 2, at.r * 2))
+      if (at) leavesFace(new DOMRect(at.x - at.r, at.y - at.r, at.r * 2, at.r * 2), () => on?.still())
     }
   }, [loaded, stage])
 }
@@ -97,4 +132,15 @@ export function useAnswered(entries: readonly Entry[], reads: boolean): boolean 
   const was = useRef(last)
   if (!reads) was.current = last
   return reads && last !== was.current
+}
+
+/** What happens to a talk aloud is heard too: one may not be looking. */
+export function useSounds({ talks, muted, deaf }: Self, near: Heard['near'], mode: Mode): void {
+  const was = useRef<Heard>({ talks: false, muted: false, deaf: null, near: 'here', mode: 'rest' })
+  useEffect(() => {
+    const is = { talks, muted, deaf, near, mode }
+    const sound = soundOf(was.current, is)
+    was.current = is
+    if (sound) sounds(sound)
+  }, [talks, muted, deaf, near, mode])
 }

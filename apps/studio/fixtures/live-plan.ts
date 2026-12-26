@@ -141,7 +141,7 @@ const placeOf = ({ where, isPlace }: Trip) => (isPlace ? where : 'a place that f
 /** What is known of it; null where something has to be asked first, and that is asked. */
 async function knows(mine: Job, a: Going): Promise<Trip | null> {
   if (mine.trip) return mine.trip
-  hers('think', 'is putting together what you told her', { timed: true })
+  hers('think', 'is putting together what you told her')
   const asked = { lines: lines(), memory: memory(), asked: mine.asked }
   const { trip, missing } = await waits(a, (signal) => ask('trip', asked, signal))
   if (trip.kind === 'week') {
@@ -165,7 +165,7 @@ async function looksFor(mine: Job, trip: Trip, plan: LivePlan, a: Going): Promis
     `You are looking up what there is in ${placeOf(trip)} now: what is open, the way there and the weather. It takes about half a minute. Say so in one short sentence, and that they can go on talking or tell you what they like.`,
     'I’m looking up what there is. Tell me what you like meanwhile.',
   )
-  hers('check', `is looking for ${placeOf(trip)}`, { timed: true, acts: [stop()] })
+  hers('check', `is looking for ${placeOf(trip)}`, { acts: [stop()] })
   const is = await waits(a, (signal) => asksLong('found', { trip }, (tell) => finds(plan, tell), signal))
   mine.found = is
   const checked = is.places.filter(({ known }) => known).length
@@ -183,7 +183,7 @@ async function plansOn(a: Going): Promise<void> {
   opens(plan.id)
   const found = await looksFor(mine, trip, plan, a)
   mine.isAt = 'plans'
-  hers('think', 'is planning the days', { timed: true, acts: [stop()] })
+  hers('think', 'is planning the days', { acts: [stop()] })
   plan.trip = mine.trip ?? trip
   const asked = { trip: plan.trip, found, lines: lines() }
   const is = await waits(a, (signal) => ask('plan', asked, signal))
@@ -238,7 +238,7 @@ async function arrives(plan: LivePlan, a: Going): Promise<void> {
   const { days } = plan.whole
   for (const [day, { name }] of days.entries()) {
     const its = plan.blocks.filter((b) => b.day === day && !(plan.blockEl(b.id)?.hasAttribute('data-on') ?? true))
-    if (its.length > 0) hers('write', `is planning ${name.split(' ')[0] ?? ''}`, { timed: true })
+    if (its.length > 0) hers('write', `is planning ${name.split(' ')[0] ?? ''}`)
     for (const { id } of its.toSorted((x, y) => x.from - y.from)) {
       herTo(by(plan.blockEl(id), -16))
       await pause(150, a)
@@ -260,7 +260,7 @@ export function changesPlan(latest: string): void {
     'change the plan',
     () => changesPlan(latest),
     async (a) => {
-      hers('think', 'is looking at the plan', { timed: true })
+      hers('think', 'is looking at the plan')
       const asked = { plan: plan.whole, latest, lines: lines(), pressed: plan.pressed }
       const is = await waits(a, (signal) => ask('moves', asked, signal))
       try {
@@ -345,7 +345,6 @@ const rearranges = (latest: string, why: string): void => {
 }
 async function thinksAnew(plan: LivePlan, latest: string, search: string, a: Going): Promise<void> {
   hers(search ? 'check' : 'think', search ? `is looking for ${search}` : 'is changing the plan', {
-    timed: true,
     acts: [{ label: 'Stop', quiet: true, run: () => stopsChange(plan) }],
   })
   if (search)
