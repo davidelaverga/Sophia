@@ -570,6 +570,12 @@ export type CreativeFlowPilotScope = { "actorId": string; "projectId": string; "
 export type QualifiedWorkResearchReceiptRead = { "attemptId": string; "taskId": string; };
 export type RuntimeWorkResearchDeliveryRequest = { "action": "status" | "claim" | "ack"; "projectId": string; "ownerId": string; "conversationId": string; "briefDecisionId": string; "executorId": string; "leaseId": string; "executorDigest": string; "leaseEpoch": number; "receiptSha256"?: string; };
 export type RuntimeWorkResearchDeliveryReply = { "state": "empty"; } | { "state": "preparing" | "staged" | "claimed" | "bound" | "expired" | "held"; "attemptId": string; "taskId": string; "receiptSha256": string | null; "expiresAt"?: string; "body"?: string; };
+export type RetainedB2Receipt = { "transferId": string; "approvalId": string; "viewId": string; "sha256": string; "sealedAt": string; };
+export type RetainedB2Review = { "projectId": string; "conversationId": string; "actorId": string; "expiresAt": string; "grantId": string; "versionId": string; "manifestSha256": string; "sourcePackageSha256": string; "entrySha256": string; "ownerStatement": string; "criterion": string; "feedback": string; "repositoryId": string; "repository": string; "ref": string; "seedCommit": string; "receipt": RetainedB2Receipt | null; };
+export type RetainedB2ViewRequest = { "grantId": string; "versionId": string; "manifestSha256": string; };
+export type RetainedB2View = { "viewId": string; "entrySha256": string; "html": string; };
+export type RetainedB2SealRequest = { "grantId": string; "versionId": string; "manifestSha256": string; "viewId": string; "ownerStatement": string; "criterion": string; "consent": true; };
+export type RetainedB2Bundle = { "manifest": string; "sha256": string; "files": ReadonlyArray<{ "path": string; "sha256": string; "text": string; }>; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -882,4 +888,8 @@ export interface Operations {
   "recoverFinchConversationMessage": { method: "POST"; path: "/api/v1/conversations/{conversationId}/messages/receipt"; request: ConversationSend; response: ConversationMessageSent; };
   "readQualifiedWorkResearchReceipt": { method: "GET"; path: "/api/v1/conversations/{conversationId}/research/qualified/receipt"; request: undefined; response: QualifiedWorkResearchReceiptRead; };
   "runtimeWorkResearchDelivery": { method: "POST"; path: "/v1/runtime/research/delivery"; request: RuntimeWorkResearchDeliveryRequest; response: RuntimeWorkResearchDeliveryReply; };
+  "readRetainedB2": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/retained-b2/{conversationId}"; request: undefined; response: RetainedB2Review; };
+  "viewRetainedB2": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/retained-b2/{conversationId}/view"; request: RetainedB2ViewRequest; response: RetainedB2View; };
+  "sealRetainedB2": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/retained-b2/{conversationId}/seal"; request: RetainedB2SealRequest; response: RetainedB2Receipt; };
+  "downloadRetainedB2": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/retained-b2/{conversationId}/bundle/{transferId}"; request: undefined; response: RetainedB2Bundle; };
 }

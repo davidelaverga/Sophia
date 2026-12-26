@@ -9,6 +9,7 @@ import {
   fullBuildReviewPath,
   transferScope,
 } from './routes/founder-build-handoff.ts'
+import { retainedB2Path, retainedB2Routes } from './routes/retained-b2.ts'
 import { projectParams, UUID_PATTERN } from './routes/schemas.ts'
 
 const scopePath = '/api/v1/projects/:projectId/creative-flow-pilot'
@@ -105,6 +106,8 @@ function requireExactAddress(req: FastifyRequest, route: string, scope: Creative
     return
   }
   if (field(req.params, 'projectId') !== scope.projectId) throw unavailable()
+  if (route.startsWith(retainedB2Path) && field(req.params, 'conversationId') !== scope.conversationId)
+    throw unavailable()
   // These existing artifact routes take their Work address from the request as well as a project/version path.
   if (
     route === artifactQuestion &&
@@ -138,6 +141,7 @@ export function registerCreativeFlowPilot(
       await requireCurrentWork(pool, scope, req)
     }
   })
+  if (scope) retainedB2Routes(app, pool)
   app.get<{ Reply: CreativeFlowPilotScope }>(
     scopePath,
     { schema: { params: projectParams, response: { 200: { $ref: 'CreativeFlowPilotScope#' } } } },
