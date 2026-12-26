@@ -9,6 +9,7 @@ import { dirname, extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { asker } from './ask.mjs'
 import { mailer } from './mail.mjs'
+import { calendarFile } from './plan-rules.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const stops = (why) => {
@@ -64,6 +65,18 @@ const answers = {
   seen: ask.seen,
   paint: ask.paint,
   lettering: ask.lettering,
+  trip: ask.trip,
+  found: ask.found,
+  plan: ask.plan,
+  moves: ask.moves,
+  replan: ask.replan,
+  list: ask.list,
+  carry: ask.carry,
+  look: ask.look,
+  week: ask.week,
+  outing: ask.outing,
+  /** The plan as a file that any calendar opens. */
+  calendar: ({ plan }) => ({ file: calendarFile(plan) }),
   mail: async (asked, signal) => ({ ...(await ask.mail(asked, signal)), sends: Boolean(process.env.RESEND_API_KEY) }),
   /** Only ever asked for by a press on Send. */
   send: mailer({ key: process.env.RESEND_API_KEY, folder: join(here, 'runs', 'mail') }),

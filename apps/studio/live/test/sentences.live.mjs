@@ -1,6 +1,11 @@
 // Costs less than a cent: OPENAI_API_KEY=... node test/sentences.live.mjs
 import { asker } from '../ask.mjs'
-import { sentences } from './sentences.mjs'
+import { planned } from './sentences-plan.mjs'
+import { sentences as written } from './sentences.mjs'
+
+// `plan`, `text`, or both.
+const which = process.argv[2]
+const sentences = [...(which === 'plan' ? [] : written), ...(which === 'text' ? [] : planned)]
 
 let spent = 0
 const charge = (_what, usd) => {
@@ -24,6 +29,6 @@ async function works() {
     )
   await works()
 }
-await Promise.all([works(), works(), works(), works(), works(), works()])
+await Promise.all(Array.from({ length: 12 }, works))
 console.log(`${sentences.length - missed.length} of ${sentences.length} understood, ${spent.toFixed(4)} dollars`)
 console.log(missed.join('\n'))

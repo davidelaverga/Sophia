@@ -99,9 +99,9 @@ export function unsaid(text, lines) {
 }
 
 /** One paragraph as the page may show it. `turns` are the person's own lines, `{ id, text }`. */
-export function settled({ id, parts, idea }, turns) {
+export function settled({ id, parts, idea }, turns, facts = '') {
   const own = new Map(turns.map((turn) => [turn.id, turn.text]))
-  const lines = [...own.values()]
+  const lines = [...own.values(), facts]
   const whole = parts.flatMap(({ t, from }) => {
     const text = t.replaceAll(/\s+/gu, ' ').trim()
     if (!text) return []
