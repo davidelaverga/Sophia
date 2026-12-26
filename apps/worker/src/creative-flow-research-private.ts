@@ -196,7 +196,7 @@ class ResearchTurns<Prepared extends QuotedCall> {
   }
 }
 
-function qualifyPreparedResearch<Prepared extends QuotedCall>(policy: PrivateResearchPolicy, value: Prepared) {
+export function qualifyPreparedResearch<Prepared extends QuotedCall>(policy: PrivateResearchPolicy, value: Prepared) {
   if (policy.model === finchPilotResponses.model && !matchesFinchPilotResearchBody(value.body, policy.maxOutputTokens))
     throw new Error('Private Research pilot request differs from the enrolled model')
   return { value, evidence: bindResearchRequest(policy, value) }

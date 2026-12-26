@@ -2,6 +2,7 @@
 import type { ResearchClaimRequest } from './creative-flow-research-ledger.ts'
 import {
   composePrivateResearchSender,
+  qualifyPreparedResearch,
   type PrivateResearchOperation,
   type PrivateResearchPolicy,
   type PrivateResearchSession,
@@ -55,11 +56,23 @@ interface InstalledBundle {
   ControlBridge: new (ctx: Context, settings: Record<string, unknown>) => { start(): () => Promise<void> }
 }
 
+type BrokerQuote = (
+  options: unknown,
+  meter: unknown,
+) => {
+  value: QuotedCall
+  requestSha256: string
+}
+interface BrokeredResearchSession {
+  readonly lease: PrivateResearchSession['lease']
+  bindBrokerSender(prepare: BrokerQuote, stop: AbortSignal, order: OrderResearchRequest): InstalledSender
+}
+
 export interface PrivateResearchRuntimeHost {
   service: ResearchService
   policy: AdvertisedPolicy
   operation(): PrivateResearchOperation | undefined
-  openSender(): PrivateResearchSession
+  openSender(): PrivateResearchSession | BrokeredResearchSession
   close(): void | Promise<unknown>
 }
 
@@ -141,6 +154,23 @@ function signalExit() {
   }
 }
 
+function brokeredSender(session: BrokeredResearchSession, stop: AbortSignal, order: OrderResearchRequest) {
+  const policy = session.lease.policy
+  // Only the existing installed preparer is used in the worker. Paid capabilities remain in the broker.
+  const refuse = (): never => {
+    throw unavailable()
+  }
+  const quote = new installed.FundedResearchSender(policy, { claim: refuse, resolveVault: refuse, fetch: refuse })
+  return session.bindBrokerSender(
+    (options, meter) => {
+      const { value, evidence } = qualifyPreparedResearch(policy, quote.prepare(options, meter))
+      return { value, requestSha256: evidence.requestSha256 }
+    },
+    stop,
+    order,
+  )
+}
+
 function installedSender(
   host: PrivateResearchRuntimeHost,
   policy: AdvertisedPolicy,
@@ -162,11 +192,16 @@ function installedSender(
       !advertisedMatches(policy, terms)
     )
       throw unavailable()
+    const active = AbortSignal.any([stop, session.lease.stop])
+    if ('bindBrokerSender' in session) {
+      sender = brokeredSender(session, active, order)
+      return sender
+    }
     sender = composePrivateResearchSender(
       {
         ...session,
         order,
-        lease: { ...session.lease, stop: AbortSignal.any([stop, session.lease.stop]) },
+        lease: { ...session.lease, stop: active },
       },
       (approved, access) => new installed.FundedResearchSender(approved, access),
       target,
