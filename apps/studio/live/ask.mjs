@@ -87,6 +87,10 @@ const talk = (lines) =>
     .join('\n')
 
 const ON_PICTURE = new Set(['change', 'picture', 'take_out'])
+/** The letter has no size and no colour of its own: with words on the picture, that is said of them. */
+const LOOKS = /\b(?:bigger|larger|smaller|colou?r|font|lettering)\b/iu
+/** What words on the picture are easily taken for. */
+const MISTAKEN = new Set(['talk', ...ON_PICTURE])
 const ACTIONS = {
   talk: 'They only talk: they tell something, think aloud, answer a question about themselves or their life, ask what Sophia thinks, greet or thank. Also when they describe what they would like to say to somebody and nothing was offered yet.',
   write:
@@ -117,7 +121,19 @@ const ACTIONS = {
 }
 /** With a text there, that is what they speak of; a new one is another matter. */
 const ANOTHER =
-  'They want one more text, besides the one that is there: to somebody else, or for another occasion. Not when they want the one that is there written differently, better or again.'
+  'They want one more text, besides the one that is there: to somebody else, or for another occasion. Not when they want the one that is there written differently, better, again, or as an email. Not when they want a postcard or a card to add to it: that is a picture.'
+const LETTERED = {
+  yes: 'Yes: words are to be written on the picture, or the ones written there are to be others, larger, elsewhere, in another colour, gone, or with stars, snowflakes or something else round them.',
+  no: 'No: it is about what is painted, about the letter, about the mail or whether it was sent, about something else, or they only talk or say that they like it.',
+}
+const BESIDES = {
+  yes: 'Yes: another letter, message or text, to somebody else or for another occasion, with other words than the one that is there. Or they want to begin a new one.',
+  no: 'No: it is about the text that is there, which is changed, finished, put together, made into a card or an email, or sent. Or they want a picture, or a postcard or card to add to it, or no text at all.',
+}
+const NEW_ENOUGH = {
+  yes: 'They have said who the new text is for and at least one thing it should say, or what it is for says it.',
+  no: 'It is not known yet who the new text is for, or what it should say. What was said for the text that is there does not count.',
+}
 const FINISHED = {
   yes: 'They have come to the end of what they are saying: it can be done or answered as it stands. Also when it is only a word or two, such as "yes" or "stop", and when they hesitated on the way but the last sentence is whole.',
   no: 'They are in the middle of it: the very last words are "uh", "um", "and", "like", "with the" or a word that asks for another, or the last sentence is only begun.',
@@ -352,6 +368,12 @@ export function asker({ key, charge, hold, note = () => {} }) {
             ...((has || working) && { write: ANOTHER }),
           },
         ),
+        ...(has
+          ? [
+              choice('besides', 'Do they want a new text now, besides the one that is there?', BESIDES),
+              choice('enough', 'If they want a new text: is there already something to write it from?', NEW_ENOUGH),
+            ]
+          : []),
         ...(has || working
           ? []
           : [
@@ -365,6 +387,9 @@ export function asker({ key, charge, hold, note = () => {} }) {
             ]),
         choice('finished', 'Have they finished saying it, or are they still in the middle of it?', FINISHED),
         ...(has ? [...ofText(letter, picture), choice('on', 'If they want a picture, what is it for?', ON_TEXT)] : []),
+        ...(picture
+          ? [choice('lettered', 'Is something about the words written on the picture to be different?', LETTERED)]
+          : []),
         ...(choices.length > 0
           ? [
               choice('answer', 'Do they answer what she has just asked, and how?', {
@@ -376,7 +401,8 @@ export function asker({ key, charge, hold, note = () => {} }) {
       ]
       const is = chosen(await decides('understand', input, questions, signal), choices)
       // Whatever is to become of the words on the picture, neither the text nor the painting changes with it.
-      return is.part === 'words' ? { ...is, part: null, ...(ON_PICTURE.has(is.action) && { action: 'words' }) } : is
+      const ofWords = is.part === 'words' || (picture?.words && is.part === null && LOOKS.test(latest))
+      return ofWords ? { ...is, part: null, ...(ON_PICTURE.has(is.action) && { action: 'words' }) } : is
     },
     async write({ turns, lines, wish }, signal) {
       const content = `The talk so far:\n${talk(lines)}\n\n${said(turns)}\n\nWhat they want now: ${wish}`
@@ -478,6 +504,13 @@ function placeOf(probabilities) {
   const [place = null, probability = 0] = [...sure].toSorted((a, b) => b[1] - a[1])[0] ?? []
   return { place, probability }
 }
+/** The others, as likely as they are without that one. */
+function without({ probabilities = [], ...rest }, one) {
+  const others = probabilities.filter(({ value }) => value !== one)
+  const all = others.reduce((sum, { probability }) => sum + probability, 0)
+  if (all < 0.02) return { ...rest, value: 'talk', probabilities: [{ value: 'talk', probability: 1 }] }
+  return { ...rest, probabilities: others.map((is) => ({ ...is, probability: is.probability / all })) }
+}
 /** From the likelihoods, one thing to do; with doubt, it is only talk. */
 export function chosen(answers, choices) {
   const by = Object.fromEntries((answers ?? []).map((one) => [one.name, one]))
@@ -486,6 +519,13 @@ export function chosen(answers, choices) {
       value: by[name]?.value ?? null,
       probability: by[name]?.value ? 1 : 0,
     }
+  // With a text there, only who clearly wants another one gets a new one: whatever else was heard is what they want of that.
+  const isBesides = (by.besides?.probabilities ?? []).find(({ value }) => value === 'yes')?.probability ?? 1
+  if (isBesides < 0.6 && by.action) by.action = without(by.action, 'write')
+  // Asked by itself, it is clearer than among all that could be meant.
+  const isLettered = by.action && by.lettered?.probabilities?.some((is) => is.value === 'yes' && is.probability >= 0.8)
+  if (isLettered && MISTAKEN.has(top('action').value))
+    by.action = { ...by.action, value: 'words', probabilities: [{ value: 'words', probability: 1 }] }
   const [action, answer, where] = [top('action'), top('answer'), top('where')]
   const nth = /^answer (\d+)$/u.exec(answer.value ?? '')?.[1]
   const sure = action.value !== 'talk' && action.probability >= SURE
@@ -498,7 +538,7 @@ export function chosen(answers, choices) {
   const place = only && which.value !== 'none' ? to.place : undefined
   // They asked for it before, and now it is told what it should say: that is all there is to wait for.
   const briefed = action.value === 'talk' && !nth && isYes('wants') >= SURE && top('tells').value === 'several'
-  const rest = { finished, place: null, on: isYes('on') >= 0.5 }
+  const rest = { finished, place: null, on: isYes('on') >= 0.2 }
   if (briefed)
     return { action: 'write', sure: top('tells').probability, enough: true, part: null, answer: null, ...rest }
   // The postcard is the letter as well: where something goes, and it is no part of the text, it is the picture.

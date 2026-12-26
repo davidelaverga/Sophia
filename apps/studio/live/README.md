@@ -30,7 +30,8 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 - "Write Merry Christmas on it, in red", "add some gold stars around the text", "put it at the bottom", "take the text off". The words are a
   layer of their own: the painting under them stays exactly as it is.
 - "Show me both sides next to each other."
-- "Let's send it." The card, the subject and who it goes to are before you to look over, with the names she only heard, to be put right.
+- "Let's send it", or "package it in one email". It is made of the letter you are at; if a picture is there and not on it, you are asked first.
+  The card, the subject and who it goes to are before you to look over, with the names she only heard, to be put right.
   An address is only taken if you said or typed it, and nothing goes before you press Send.
 - Take your time in a sentence. The part you mean is lit while you speak, and nothing is changed before you have finished.
 - Ask for something else while she writes or paints: it is done as soon as that is. "Stop" stops it.

@@ -41,7 +41,7 @@ import {
   wantsPicture,
   wantsWords,
 } from './live-picture.ts'
-import { readiesMail, showsBoth } from './live-mail.ts'
+import { isMailOpen, readiesMail, showsBoth } from './live-mail.ts'
 import * as voice from './live-voice.ts'
 import type { SelfServer } from './next-self.ts'
 
@@ -185,11 +185,17 @@ function stopsWork(): void {
   })
   sayNow('The work is stopped, and what there is of it is kept. Say so in a few words.', 'Stopped.')
 }
+/** A postcard, as they called it just now or right before, is one of the letter that is there. */
+const isPostcard = (): boolean =>
+  said
+    .turns()
+    .slice(-3)
+    .some(({ text }) => /\bpost ?card|\bcartolin/iu.test(text))
 /** What is done for each thing that can be meant, with the part it is about and the words themselves. */
 type Doing = (part: string | null, latest: string, is: Decided) => void
 const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
-  picture: (_part, latest, { on }) => wantsPicture(latest, on),
-  onto: joinsBoth,
+  picture: (_part, latest, { on }) => wantsPicture(latest, on || isPostcard()),
+  onto: () => joinsBoth(isMailOpen() ? readiesMail : null),
   turn: turnsOver,
   words: (_part, latest) => wantsWords(latest),
   both: showsBoth,
@@ -710,7 +716,7 @@ const live: Director = {
     else changes(HOW[how], part)
   },
   moves,
-  joins: joinsBoth,
+  joins: () => joinsBoth(),
   from: (part) => said.lineOf(letterNow()?.from(part) ?? null),
 }
 

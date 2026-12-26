@@ -20,6 +20,19 @@ export function pictureNow(): Still | null {
 }
 const cardOf = (still: Still): Letter | null => (letterNow()?.picture === still ? letterNow() : null)
 
+/** They want these apart: it isn't offered again. */
+const keptApart = new WeakSet<Still>()
+/** A picture that is there and not on the letter, and nobody said that it should not be. */
+export function besideNow(letter: Letter | null): Still | null {
+  const still = pictureNow()
+  if (!letter || letter.two || !still || still.versions.length === 0 || keptApart.has(still)) return null
+  return still
+}
+export function keepsApart(): void {
+  const still = pictureNow()
+  if (still) keptApart.add(still)
+}
+
 /* ── What is being painted, and what waits for it ── */
 interface Job {
   still: Still
@@ -217,8 +230,15 @@ function told(still: Still, seen: Seen | null, isCard: boolean): void {
   const letter = letterNow()
   if (!isCard && letter && letter.versions.length > 0 && !letter.two) {
     asks([
-      { label: 'Yes, put it on', run: joinsBoth },
-      { label: 'Keep them apart', quiet: true, run: rest },
+      { label: 'Yes, put it on', run: () => joinsBoth() },
+      {
+        label: 'Keep them apart',
+        quiet: true,
+        run: () => {
+          keepsApart()
+          rest()
+        },
+      },
     ])
     return saysIt(
       `The picture is painted, and you looked at it. ${where} What is really in it: ${still.says} Say in one short sentence that it is there, and ask whether it should go on the other side of the letter.`,
@@ -299,14 +319,17 @@ export function wantsPicture(words: string, on: boolean): void {
 }
 
 /* ── One thing of two, and two of one ── */
-export function joinsBoth(): void {
+/** `then`: what goes on with the card, instead of only saying that it is one. */
+export function joinsBoth(then: (() => void) | null = null): void {
   const [letter, still] = [letterNow(), pictureNow()]
   if (!letter || !still || letter.versions.length === 0 || still.versions.length === 0)
     return cant('There’s nothing to put together yet', 'It takes a letter and a picture.')
   if (letter.two) return cant('It is a card already', 'Say what the picture should show instead.')
   doing(async (a) => {
+    keptApart.delete(still)
     await lands(letter, still, a)
     rest()
+    if (then) return then()
     saysIt(
       'The picture is on the other side of the letter now: it is a card, and they can turn it over. Say so in one short sentence.',
       'It’s a card now. Turn it over.',
@@ -328,6 +351,7 @@ export function takesOff(): void {
     return saysIt('The picture is gone. Say so in a few words.', 'It’s gone.')
   }
   opens(letter.id)
+  keptApart.add(still)
   apart(letter, still)
   keeps(letter, 'off', still, 'Took the picture off')
   note('Took the picture off the letter')

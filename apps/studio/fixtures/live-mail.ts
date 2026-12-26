@@ -1,13 +1,14 @@
 // The card as it is finished: both its sides next to each other, and, where it is to go to somebody, what the mail needs besides. It is
 // looked over by the person here, and leaves only as they press Send: nothing that is said sends it.
-import { adds, cant, hers, note, opens, rest } from '../src/next/self/acts.ts'
+import { adds, asks, cant, hers, note, opens, rest } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now } from '../src/next/self/store.ts'
 import { textOf, type Letter } from '../src/next/self/things/letter.ts'
 import { make, Sheet } from '../src/next/self/things/thing.ts'
 import type { Space } from '../src/next/self/types.ts'
 import { ask, whyOf, type Mail, type Sent } from './live-ask.ts'
-import { letterNow, paragraphsOf, saysIt, waits } from './live-letter.ts'
+import { isMadeOf, letterNow, paragraphsOf, saysIt, waits } from './live-letter.ts'
+import { besideNow, joinsBoth, keepsApart } from './live-picture.ts'
 import { lines } from './live-lines.ts'
 import { doing } from './self-act.ts'
 
@@ -37,6 +38,9 @@ class Finished extends Sheet<null> {
   private readonly mail = make('form', { class: 'live-mail', hidden: true, 'aria-label': 'The mail' })
   /** Names the person has looked at: they aren't asked for again. */
   private readonly known = new Set<string>()
+  private readonly without = make('div', { class: 'live-name', hidden: true })
+  private letter: Letter | null = null
+  private beside: object | null = null
   private seen: object | null = null
   private sends = true
   private isBusy = false
@@ -46,7 +50,16 @@ class Finished extends Sheet<null> {
   constructor(on: Space) {
     super(on, { id: 'finished', name: 'The finished card', file: 'The finished card.txt' }, 'live-finished', WIDTH)
     const [to, subject, name, replies] = [this.to, this.subject, this.sender, this.replies].map(({ row }) => row)
+    const [puts, leaves] = ['Put it on', 'Send without it'].map((label) => make('button', { type: 'button' }, label))
+    puts?.addEventListener('click', () => joinsBoth(readiesMail))
+    leaves?.addEventListener('click', () => {
+      keepsApart()
+      note('It goes without the picture: you said so')
+      this.fills()
+    })
+    this.without.append(make('span', {}, 'Your picture is not on the card.'), puts ?? '', leaves ?? '')
     this.mail.append(
+      this.without,
       this.names,
       ...[to, subject, name, replies].filter((row) => row !== undefined),
       make('div', { class: 'live-goes' }, this.said, this.send),
@@ -58,23 +71,33 @@ class Finished extends Sheet<null> {
       make('div', { class: 'self-in live-both' }, make('div', { class: 'live-sides' }, this.picture, this.words)),
       this.mail,
     )
-    this.fills()
-    this.keep('sophia', 'Put both sides next to each other')
+    this.keep('sophia', 'The card, as it is finished')
   }
 
-  /** The letter is what it is made of: what is changed there is seen here. */
-  private get letter(): Letter | null {
-    return letterNow()
+  /** The letter it is made of: what is changed there is seen here. */
+  of(letter: Letter): void {
+    this.letter = letter
+    isMadeOf(this.id, letter)
+    this.fills()
+  }
+  get hasPicture(): boolean {
+    return !this.picture.hidden
+  }
+  /** A picture is there, and would not go along. */
+  get leavesOut(): boolean {
+    return this.beside !== null
   }
   draw(): void {
     const version = this.letter?.versions[this.letter.at]
-    if (version && version !== this.seen) this.fills()
+    if ((version && version !== this.seen) || besideNow(this.letter) !== this.beside) this.fills()
   }
   private fills(): void {
     const { letter } = this
     const picture = letter?.picture?.picture ?? null
     this.seen = letter?.versions[letter.at] ?? null
     this.picture.hidden = picture === null
+    this.beside = besideNow(letter)
+    this.without.hidden = this.beside === null
     this.el.toggleAttribute('data-one', picture === null)
     if (picture) {
       ;[this.picture.width, this.picture.height] = [picture.width, picture.height]
@@ -93,6 +116,9 @@ class Finished extends Sheet<null> {
   get asked(): { subject: string } {
     return { subject: this.subject.input.value.trim() }
   }
+  get isMail(): boolean {
+    return !this.mail.hidden
+  }
   opensMail(): void {
     this.mail.hidden = false
     this.looks()
@@ -108,8 +134,16 @@ class Finished extends Sheet<null> {
     this.looks()
     this.space.sized()
   }
+  /** What was said of it, if it went out as it is now. */
+  get out(): string | null {
+    return this.gone?.mail === this.whole() ? this.gone.said : null
+  }
   get unsure(): string[] {
     return [...this.names.querySelectorAll<HTMLInputElement>('input')].map((one) => one.defaultValue)
+  }
+  get needsAddress(): boolean {
+    const all = addressesIn(this.to.input.value)
+    return all.length === 0 || !all.every((one) => ADDRESS.test(one))
   }
   /** What is still missing before it can go, in the person's words; null where nothing is. */
   get missing(): string | null {
@@ -118,7 +152,8 @@ class Finished extends Sheet<null> {
     const wrong = all.find((one) => !ADDRESS.test(one))
     if (wrong !== undefined) return `“${wrong}” isn’t a whole address.`
     const replies = this.replies.input.value.trim()
-    return replies !== '' && !ADDRESS.test(replies) ? `“${replies}” isn’t a whole address.` : null
+    if (replies !== '' && !ADDRESS.test(replies)) return `“${replies}” isn’t a whole address.`
+    return this.leavesOut ? 'First say whether the picture goes along.' : null
   }
   /** A name that was only heard: right as it is, or written as it should be, all through the letter. */
   private asksOf(name: string): HTMLElement {
@@ -176,7 +211,7 @@ class Finished extends Sheet<null> {
     this.says(
       missing ??
         (this.sends
-          ? 'Nobody sees who else gets it.'
+          ? `${this.hasPicture ? 'The picture and the letter go' : 'Only the letter goes, without a picture'}. Nobody sees who else gets it.`
           : 'No mail service is connected: the mail is only made as a file, and nothing is sent.'),
     )
   }
@@ -285,19 +320,35 @@ function jpeg(canvas: HTMLCanvasElement): Promise<string> {
 }
 
 /** The one there is, or a new one; open before them. */
-function finished(): Finished {
+function finished(letter: Letter): Finished {
   const there = now().things.find((one) => one instanceof Finished)
   const is = there ?? new Finished(space)
+  is.of(letter)
   if (!there) adds(is)
   opens(is.id)
   return is
 }
+/** They look at the mail just now. */
+export function isMailOpen(): boolean {
+  const is = now().things.find((one) => one.id === now().open)
+  return is instanceof Finished && is.isMail
+}
 export function showsBoth(): void {
   const letter = letterNow()
   if (!letter || letter.versions.length === 0) return cant('There’s nothing to show yet', 'It takes a letter first.')
-  finished()
-  rest()
+  const is = finished(letter)
   const { two } = letter
+  if (is.leavesOut) {
+    asks([
+      { label: 'Yes, put it on', run: () => joinsBoth(showsBoth) },
+      { label: 'Keep them apart', quiet: true, run: leavesApart },
+    ])
+    return saysIt(
+      'Only the letter is before them as it is finished: the picture that is there was not put on it yet. Say so in one short sentence, and ask whether it should go on.',
+      'This is only the letter: the picture isn’t on it yet. Shall I put it on?',
+    )
+  }
+  rest()
   saysIt(
     two
       ? 'Both sides of the card are next to each other before them now: the picture and the letter. Say so in one short sentence.'
@@ -305,11 +356,15 @@ export function showsBoth(): void {
     two ? 'Here are both sides, next to each other.' : 'Here it is as it’s finished. There’s no picture on it.',
   )
 }
+function leavesApart(): void {
+  keepsApart()
+  rest()
+}
 /** All the mail needs is put before them; whether it goes is for their hand alone. */
 export function readiesMail(): void {
   const letter = letterNow()
   if (!letter || letter.versions.length === 0) return cant('There’s nothing to send yet', 'It takes a letter first.')
-  const is = finished()
+  const is = finished(letter)
   is.opensMail()
   doing(async (a) => {
     hers('think', 'is getting it ready to send', { timed: true })
@@ -333,17 +388,42 @@ export function readiesMail(): void {
   })
 }
 function asksFor(is: Finished, { sends }: Mail): void {
-  const { missing, unsure } = is
-  const names = unsure.map((one) => `“${one}”`).join(', ')
-  const needs = [
-    ...(missing === null ? [] : ['the address of whoever gets it, which they type beside it']),
-    ...(names === '' ? [] : [`whether these names are spelled right, as you only heard them: ${names}`]),
-  ].join(', and ')
+  if (is.out !== null)
+    return saysIt(
+      `That mail is out already, just as it stands before them: ${sends ? is.out : 'it was made as a file, and nothing was sent.'} Say so in one short sentence. It doesn’t go a second time.`,
+      is.out,
+    )
+  const open = openIn(is)
   const goes = sends
-    ? 'It goes only when they press Send; you can’t send it yourself.'
-    : 'No mail service is connected here: it can only be made as a file, and nothing is sent.'
+    ? ['It goes only when they press Send; you can’t send it yourself.', 'It goes only when you press Send.']
+    : [
+        'No mail service is connected here: it can only be made as a file, and nothing is sent.',
+        'No mail service is connected here, so I can only make it as a file.',
+      ]
+  const what = is.hasPicture
+    ? 'What goes is the picture and the letter.'
+    : 'What goes is ONLY the letter: there is NO picture in it. Never say that there is one.'
+  const still = open.map(([aloud]) => aloud).join(', and ')
   saysIt(
-    `The mail is before them to look over: both sides of the card, the subject and who it goes to. ${goes} ${needs === '' ? 'Nothing is missing.' : `Still open: ${needs}.`} Say this in at most two short sentences. Read out no address.`,
-    `It’s ready for you to look over.${missing === null ? '' : ' Type in who it goes to.'}${names === '' ? '' : ` I only heard ${names}: is it spelled like that?`} ${sends ? 'It goes only when you press Send.' : 'No mail service is connected here, so I can only make it as a file.'}`,
+    `The mail is before them to look over, with the subject and who it goes to. ${what} ${goes[0] ?? ''} ${still === '' ? 'Nothing is missing.' : `Still open: ${still}.`} Say this in at most two short sentences. Read out no address.`,
+    ['It’s before you to look over.', ...open.map(([, written]) => written), goes[1]].join(' '),
   )
+}
+/** What has to be settled first: as she says it aloud, and as she writes it. */
+function openIn(is: Finished): (readonly [string, string])[] {
+  const names = is.unsure.map((one) => `“${one}”`).join(', ')
+  const all: (readonly [string, string])[] = []
+  if (is.leavesOut)
+    all.push([
+      'whether the picture that is there goes on the card as well; they press “Put it on” or “Send without it”, or tell you',
+      'The picture isn’t on the card: shall I put it on?',
+    ])
+  if (is.needsAddress)
+    all.push(['the address of whoever gets it, which they type beside it', 'Type in who it goes to.'])
+  if (names !== '')
+    all.push([
+      `whether these names are spelled right, as you only heard them: ${names}`,
+      `I only heard ${names}: is it spelled like that?`,
+    ])
+  return all
 }

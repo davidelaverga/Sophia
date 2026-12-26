@@ -29,10 +29,17 @@ async function untilQuiet(a: Going): Promise<void> {
 
 type Content = Omit<LetterContent, 'paragraphs'> & { paragraphs: readonly Paragraph[] }
 const contents = new WeakMap<Letter, Content>()
-/** The one that is open, or the last one there is. */
+/** What is made of a letter, by its id: with that open, it is that letter they are at. */
+const madeOf = new Map<string, Letter>()
+export const isMadeOf = (id: string, letter: Letter): unknown => madeOf.set(id, letter)
+let lastAt: Letter | null = null
+/** The one that is open, or the one they were at last. */
 export const letterNow = (): Letter | null => {
-  const all = now().things.filter((one) => one instanceof Letter)
-  return all.find((one) => one.id === now().open) ?? all.at(-1) ?? null
+  const { things, open } = now()
+  const all = things.filter((one) => one instanceof Letter)
+  const at = all.find((one) => one.id === open) ?? madeOf.get(open ?? '') ?? lastAt
+  lastAt = at && all.includes(at) ? at : (all.at(-1) ?? null)
+  return lastAt
 }
 /** What it says now, as it is told to whoever changes it. */
 export const paragraphsOf = (letter: Letter | null): readonly Paragraph[] => letter?.versions.at(-1)?.is ?? []

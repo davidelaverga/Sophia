@@ -148,6 +148,22 @@ test('unsure what is meant, she talks and does nothing', () => {
     null,
   )
 })
+const share = (name, all) => ({
+  name,
+  value: null,
+  probabilities: Object.entries(all).map(([value, probability]) => ({ value, probability })),
+})
+test('with a text there, a new one is only written for who wants one besides it', () => {
+  const heard = share('action', { write: 0.8, picture: 0.2 })
+  assert.equal(chosen([heard, share('besides', { yes: 0.1, no: 0.9 })], []).action, 'picture')
+  assert.equal(chosen([heard, share('besides', { yes: 0.9, no: 0.1 })], []).action, 'write')
+  assert.equal(chosen([share('action', { write: 1 }), share('besides', { yes: 0.1, no: 0.9 })], []).action, 'talk')
+})
+test('what is about the words on the picture changes neither the letter nor the painting', () => {
+  const about = share('lettered', { yes: 0.95, no: 0.05 })
+  assert.equal(chosen([share('action', { change: 0.6, words: 0.4 }), about], []).action, 'words')
+  assert.equal(chosen([share('action', { mail: 0.6, words: 0.4 }), about], []).action, 'mail')
+})
 test('a paragraph is moved at once only where it is clear which, where to, and that nothing else is wanted', () => {
   const asks = (only, which, to) =>
     chosen(

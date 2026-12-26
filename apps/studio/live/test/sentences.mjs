@@ -80,6 +80,19 @@ const ready = {
   ...lettered,
   lines: [...lettered.lines, you('Let’s send it.'), her('It’s ready for you to look over. Who does it go to?')],
 }
+const gone = {
+  ...ready,
+  lines: [...ready.lines, her('It’s on its way to one person.')],
+}
+const beside = {
+  ...ready,
+  lines: [
+    ...apart.lines,
+    you('Send it, please.'),
+    her('It’s before you to look over. The picture isn’t on the card: shall I put it on?'),
+  ],
+  picture: apart.picture,
+}
 const movedUp = {
   ...there,
   letter: ['p1', 'p2', 'p4', 'p5', 'p3'].map((id) => plain.find((p) => p.id === id)),
@@ -207,6 +220,9 @@ export const sentences = [
   [card, 'Uh, can you add like a merry Christmas text somewhere nicely, maybe red', ['words']],
   [card, 'Can you write Happy New Year on the picture?', ['words']],
   [lettered, 'Looks nice. Would you add some gold stars around the text', ['words']],
+  [lettered, 'Make the text a bit bigger.', ['words']],
+  [lettered, 'Nice. Would you add some gold stars around it?', ['words']],
+  [lettered, 'Yeah, it’s very pretty. Thank you.', ['talk']],
   [lettered, 'Make the text on the picture a bit bigger.', ['words']],
   [lettered, 'Can the Merry Christmas go at the bottom, in white?', ['words']],
   [lettered, 'Take the text off the picture.', ['words']],
@@ -223,6 +239,27 @@ export const sentences = [
   [ready, 'Call it a Christmas wish from Davide.', ['mail']],
   [ready, 'Yes, send it.', ['mail']],
   [ready, 'Hm, make the letter a bit shorter first.', ['change']],
+  [
+    there,
+    "Yeah, that's right. Thank you so much. Can we create also a postcard to add to the letter? A Christmas postcard.",
+    ['picture'],
+    undefined,
+    { on: true },
+  ],
+  [
+    { ...lettered, picture: { ...lettered.picture, on: false } },
+    'Okay, thank you so much. Would you now package everything in one email that I can send to my team?',
+    ['mail'],
+  ],
+  [there, 'Can you make an email of it?', ['mail', 'change']],
+  [there, 'Put it all together in an email for my sister.', ['mail']],
+  [ready, 'Okay, ready to be sent.', ['mail']],
+  [gone, 'Okay, very good. Thank you. Just let me know when is sent.', ['talk', 'mail']],
+  [gone, 'Did it arrive?', ['talk', 'mail']],
+  [beside, 'Yes, put it on.', ['onto']],
+  [beside, 'Yes please, with the postcard.', ['onto', 'mail']],
+  [there, 'Can we start a new letter?', ['wait']],
+  [there, 'I’d like to write another one, to my boss.', ['wait', 'write']],
   [start, 'Can you send an email to my boss that I’m sick today?', ['write', 'elsewhere', 'talk', 'wait']],
   // Only another place.
   [there, 'Move the bit about the jokes to the end.', ['change'], 'p3', { place: 4 }],
