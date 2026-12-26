@@ -172,6 +172,10 @@ export class Stage {
   evening(on: boolean): void {
     this.light.wants.night = on ? 1 : 0
   }
+  /** She is drawn as she is now, for whoever takes her from there. */
+  still(): void {
+    this.light.draw(0)
+  }
   /** Where her light is seen, for whatever has it next. */
   herAt(): { x: number; y: number; r: number } {
     const { left, top } = this.parts.root.getBoundingClientRect()

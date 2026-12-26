@@ -109,6 +109,12 @@
   visibility: visible;
 }
 
+/* On the way Home she is seen on it until Home has her. */
+.places.self-stays {
+  z-index: 5;
+  pointer-events: none;
+}
+
 /* What is looked for was said: Find is with everything that was, on paper over it. */
 .places[data-face]:has(.self:not([data-page])) .c3-find-toggle {
   display: none;

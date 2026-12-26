@@ -112,7 +112,7 @@ export function useBegins({ hidden, rows, write }: SelfSpaceProps, stage: Return
       // She hears nobody who isn't here.
       if (selfNow().talks) directorNow()?.ends()
       const at = on?.herAt()
-      if (at) leavesFace(new DOMRect(at.x - at.r, at.y - at.r, at.r * 2, at.r * 2))
+      if (at) leavesFace(new DOMRect(at.x - at.r, at.y - at.r, at.r * 2, at.r * 2), () => on?.still())
     }
   }, [loaded, stage])
 }

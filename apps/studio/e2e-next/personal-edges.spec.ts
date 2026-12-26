@@ -250,3 +250,51 @@ for (const size of SIZES)
     await page.locator('.self-tab', { hasText: 'Winter coat' }).click()
     await expect(page.locator('.self-thing[data-id="had-2"]')).toHaveAttribute('data-open', '')
   })
+
+/** How many of her are seen, each time that changes, from a press on Home on. */
+const hersHome = (page: Page) =>
+  page.evaluate(async () => {
+    const all: number[] = []
+    const began = performance.now()
+    const places = [...document.querySelectorAll<HTMLElement>('.places-switch button')]
+    places.find((one) => one.innerText.includes('Home'))?.click()
+    while (performance.now() - began < 2500) {
+      // Under the one that stays, on its own ground, Home's isn't seen until it has her.
+      const from = document.querySelector('.self-stays') ?? document
+      const seen = [...from.querySelectorAll('canvas.self-orb, .hb-her')].filter((el) =>
+        el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+      )
+      if (all.at(-1) !== seen.length) all.push(seen.length)
+      await new Promise((next) => {
+        requestAnimationFrame(next)
+      })
+    }
+    return all
+  })
+test('on the way Home she is there all along, and there is one of her', async ({ context }) => {
+  const page = await open(context, 'self=tonight')
+  await still(page)
+  expect(await hersHome(page)).toEqual([1])
+  // And what was said there isn't on the page any more, nor anything that stands for it.
+  await expect(page.locator('.self-stays')).toHaveCount(0)
+  await expect(page.locator('.hb-lead')).toBeVisible()
+})
+
+test('nothing of Personal stays over a place that isn’t Home', async ({ context }) => {
+  const page = await open(context, 'self=tonight')
+  await still(page)
+  await page
+    .locator('.places-switch')
+    .getByRole('button', { name: /^Projects/ })
+    .click()
+  await expect(page.locator('.self-stays')).toHaveCount(0)
+  await page.goBack()
+  await still(page)
+  // To Home, and before it is there to another.
+  await home(page)
+  await page.evaluate(() => {
+    history.pushState(null, '', '/projects')
+    dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect(page.locator('.self-stays')).toHaveCount(0, { timeout: 400 })
+})
