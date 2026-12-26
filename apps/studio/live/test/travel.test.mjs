@@ -64,6 +64,15 @@ describe('a train as it was looked up', () => {
       ],
     )
   })
+  it('leaves out one that changes more and takes longer', () => {
+    const direct = connectionOf(route(ride('A', 'C', 9, 11, 'IC')), DATE)
+    const changed = connectionOf(route(ride('A', 'B', 8.5, 9.5, 'R'), ride('B', 'C', 10, 11.5, 'R')), DATE)
+    const sooner = connectionOf(route(ride('A', 'B', 8, 9, 'R'), ride('B', 'C', 9.25, 10, 'R')), DATE)
+    assert.deepEqual(
+      inOrder([direct, changed, sooner], 't').map(({ leaves }) => leaves),
+      [8, 9],
+    )
+  })
 })
 
 const hourly = {
