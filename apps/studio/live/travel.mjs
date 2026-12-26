@@ -66,11 +66,16 @@ export function connectionOf(route, date) {
     rides,
   }
 }
+/** Nobody changes more often to be on the way for longer; nor, leaving at the same time, to be there later. */
+const isWorse = (one, other) =>
+  (one.changes > other.changes && one.leaves <= other.leaves && one.arrives >= other.arrives) ||
+  (one.changes >= other.changes && one.leaves === other.leaves && one.arrives > other.arrives)
 /** Each once, as they go. */
 export function inOrder(some, called) {
   const key = ({ leaves, arrives }) => `${leaves.toFixed(3)} ${arrives.toFixed(3)}`
   return [...new Map(some.filter(Boolean).map((one) => [key(one), one])).values()]
     .toSorted((a, b) => a.leaves - b.leaves || a.arrives - b.arrives)
+    .filter((one, _, all) => !all.some((other) => isWorse(one, other)))
     .map((one, i) => ({ id: `${called}${String(i + 1)}`, ...one }))
 }
 
