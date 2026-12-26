@@ -4,11 +4,12 @@ import { adds, asks, cant, hers, note, opens, removes, rest, turned } from '../s
 import { space } from '../src/next/self/made.ts'
 import { now, set } from '../src/next/self/store.ts'
 import type { Letter } from '../src/next/self/things/letter.ts'
-import { ask, paints, whyOf, type Scene, type Seen } from './live-ask.ts'
+import { ask, paints, whyOf, type Lettering, type Scene, type Seen } from './live-ask.ts'
 import { letterNow, paragraphsOf, saysIt, waits } from './live-letter.ts'
 import { isAwaited } from './live-later.ts'
 import { lines } from './live-lines.ts'
 import { imageOf, Still } from './live-still.ts'
+import { handOf } from './live-words.ts'
 import { by, doing, pause, stopper, type Going } from './self-act.ts'
 
 /** On the letter that is there, or by itself: the one that is open, or the last. */
@@ -86,35 +87,98 @@ export function dropsStopped(): void {
   job = null
 }
 
+/** What is written on it, and how; the hand that writes it is there. */
+async function lettered(still: Still, wish: string, a: Going): Promise<Lettering> {
+  const { words } = still
+  const asked = { lines: lines(), letter: paragraphsOf(letterNow()), picture: still.painted, now: words, wish }
+  const is = await waits(a, (signal) => ask('lettering', asked, signal))
+  await handOf(is.hand)
+  return is
+}
+/** On the picture that is there: only the words change, and it takes a moment, not a new painting. */
+export function wantsWords(wish: string): void {
+  const still = pictureNow()
+  if (!still || still.versions.length === 0) return wantsPicture(wish, true)
+  const card = cardOf(still)
+  opens(card?.id ?? still.id)
+  card?.turnTo('picture')
+  doing(async (a) => {
+    try {
+      hers('write', 'is writing on the picture', { timed: true, at: brush(still) })
+      const had = still.words !== null
+      const is = await lettered(still, wish, a)
+      const words = is.text.trim() === '' ? null : is
+      if (!words && !had) {
+        rest()
+        return saysIt(
+          'Nothing is written on the picture. Say so in a few words, and ask what it should say.',
+          'Nothing is written on it. What should it say?',
+        )
+      }
+      still.writesOn(words)
+      await pause(1700, a)
+      const what = words ? `“${words.text}” is on the picture` : 'Took the words off the picture'
+      still.keep('sophia', what)
+      if (card) keeps(card, 'painted', still, what)
+      note(`${what}. The painting is as it was`)
+      rest()
+      saysIt(
+        `${words ? `It is done: ${is.said}` : 'The words are off the picture.'} The painting itself was not touched. Say in one short sentence what is different, and nothing of the painting.`,
+        words ? is.said : 'The words are off it.',
+      )
+    } catch (e) {
+      if (a.over) throw e
+      const why = whyOf(e)
+      still.leaves()
+      note(`Couldn’t write on the picture: ${why}`, 'no')
+      hers('stuck', 'couldn’t write on it', {
+        why: `${why} The picture is as it was.`,
+        acts: [
+          { label: 'Try again', run: () => wantsWords(wish) },
+          { label: 'Leave it', quiet: true, run: rest },
+        ],
+      })
+      saysIt(`You could not write on the picture. The reason: ${why} Say so plainly in one sentence.`, '')
+    }
+  })
+}
+
 async function paintsOut({ still, wish }: Job, a: Going): Promise<{ scene: Scene; seen: Seen | null }> {
   hers('think', 'is thinking out the picture', { timed: true, acts: [stop(still)] })
   const letter = paragraphsOf(letterNow())
-  const asked = { lines: lines(), letter, wish, picture: still.says || null }
+  const asked = { lines: lines(), letter, wish, picture: still.painted || null }
   const scene = await waits(a, (signal) => ask('scene', asked, signal))
   if (scene.anew || still.versions.length === 0) still.named(scene.name)
+  // Words are no part of the painting: they are thought out meanwhile, and written over it.
+  const words =
+    scene.words === '' ? null : lettered(still, `${wish}\nTo be written on it: ${scene.words}`, a).catch(() => null)
   hers('write', 'is painting it', { timed: true, acts: [stop(still)], at: brush(still) })
   const was = scene.anew ? null : still.data
-  const comes = (data: string) => {
-    void imageOf(data).then((image) => {
-      if (!a.over) still.comes(image)
+  // A half of it may be read later than the whole.
+  let isWhole = false
+  const comes = (half: string) => {
+    void imageOf(half).then((image) => {
+      if (!a.over && !isWhole) still.comes(image)
     })
   }
-  const data = await waits(a, (signal) =>
-    paints({ paint: scene.paint, words: scene.words, was: was ?? null }, comes, signal),
-  )
+  const data = await waits(a, (signal) => paints({ paint: scene.paint, was: was ?? null }, comes, signal))
+  isWhole = true
   hers('check', 'is looking at it once more', { timed: true, at: brush(still) })
   // That nobody could look at it is no reason to throw it away: then she says what was meant to be in it.
   const [image, seen] = await Promise.all([
     imageOf(data),
-    waits(a, (signal) => ask('seen', { picture: data, scene: scene.says, words: scene.words }, signal)).catch(
-      (e: unknown) => {
-        if (a.over) throw e
-        return null
-      },
-    ),
+    waits(a, (signal) => ask('seen', { picture: data, scene: scene.says }, signal)).catch((e: unknown) => {
+      if (a.over) throw e
+      return null
+    }),
   ])
-  still.is({ image, data, says: seen?.says ?? scene.says })
+  still.is({ image, data, says: seen?.says ?? scene.says, words: still.words })
   await pause(1300, a)
+  const on = await words
+  if (on) {
+    still.writesOn(on.text === '' ? null : on)
+    await pause(1700, a)
+  }
   return { scene, seen }
 }
 /** The picture goes over to the letter, and is its other side. */

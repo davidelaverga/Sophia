@@ -68,6 +68,18 @@ const apart = {
   picture: { ...card.picture, on: false },
   choices: ['Yes, put it on', 'Keep them apart'],
 }
+const lettered = {
+  ...card,
+  lines: [...card.lines, you('Add Merry Christmas on it, in red.'), her('“Merry Christmas” is on it in red now.')],
+  picture: {
+    ...card.picture,
+    words: 'Merry Christmas',
+  },
+}
+const ready = {
+  ...lettered,
+  lines: [...lettered.lines, you('Let’s send it.'), her('It’s ready for you to look over. Who does it go to?')],
+}
 const movedUp = {
   ...there,
   letter: ['p1', 'p2', 'p4', 'p5', 'p3'].map((id) => plain.find((p) => p.id === id)),
@@ -153,7 +165,7 @@ export const sentences = [
   [there, 'Close the letter for now.', ['close']],
   [there, 'Can I see the letter again?', ['show']],
   [there, 'Read it to me.', ['show', 'talk']],
-  [there, 'Can you send it to her?', ['elsewhere']],
+  [there, 'Can you send it to her?', ['mail']],
   [there, 'Thank you, that’s beautiful.', ['talk', 'keep_idea']],
   [there, 'You know, my dad used to laugh just like that.', ['talk']],
   [there, 'Now write one to my dad too, he turns seventy on Sunday.', ['write']],
@@ -191,6 +203,27 @@ export const sentences = [
   [{ ...apart, choices: [] }, 'Put the picture on the other side of the letter.', ['onto']],
   [apart, 'No, leave them apart.', ['Keep them apart', 'no']],
   [start, 'Make me a short film about my dog.', ['elsewhere']],
+  // Written on the picture, which stays as it was painted.
+  [card, 'Uh, can you add like a merry Christmas text somewhere nicely, maybe red', ['words']],
+  [card, 'Can you write Happy New Year on the picture?', ['words']],
+  [lettered, 'Looks nice. Would you add some gold stars around the text', ['words']],
+  [lettered, 'Make the text on the picture a bit bigger.', ['words']],
+  [lettered, 'Can the Merry Christmas go at the bottom, in white?', ['words']],
+  [lettered, 'Take the text off the picture.', ['words']],
+  [lettered, 'Can there be more snow on the roofs?', ['picture', 'change']],
+  [lettered, 'Paint the tree without the lights.', ['picture', 'change']],
+  [card, 'Write in the letter that I miss her.', ['change']],
+  // As it is finished, and on its way.
+  [lettered, 'can you show me like how it look on like side by side', ['both']],
+  [card, 'Let me see both sides at once.', ['both']],
+  [lettered, 'I think we can, we can package the final letter', ['mail', 'both']],
+  [lettered, 'Okay, send it to my team by email.', ['mail']],
+  [there, 'I’d like to email this to her.', ['mail']],
+  [ready, 'The address is davide at example dot com.', ['mail']],
+  [ready, 'Call it a Christmas wish from Davide.', ['mail']],
+  [ready, 'Yes, send it.', ['mail']],
+  [ready, 'Hm, make the letter a bit shorter first.', ['change']],
+  [start, 'Can you send an email to my boss that I’m sick today?', ['write', 'elsewhere', 'talk', 'wait']],
   // Only another place.
   [there, 'Move the bit about the jokes to the end.', ['change'], 'p3', { place: 4 }],
   [there, 'Put the jokes before the apology.', ['change']],

@@ -1,6 +1,7 @@
 // What the live space (live-self.ts) asks of the server on this computer (live/server.mjs): what was meant, the letter, and the voice.
 import type { Paragraph } from '../src/next/self/things/letter.ts'
 import type { Who } from '../src/next/self/types.ts'
+import type { Words } from './live-words.ts'
 
 export interface Line {
   who: Who
@@ -25,6 +26,9 @@ export type Does =
   | 'picture'
   | 'onto'
   | 'turn'
+  | 'words'
+  | 'both'
+  | 'mail'
   | 'no'
   | 'elsewhere'
 export interface Decided {
@@ -50,6 +54,27 @@ export interface Scene {
   /** Another picture, and not the one that is there with something different. */
   anew: boolean
 }
+export interface Lettering extends Words {
+  /** What is different now. */
+  said: string
+}
+/** What the mail needs besides the card. */
+export interface Mail {
+  subject: string
+  name: string
+  /** Only addresses they said themselves. */
+  to: readonly string[]
+  /** Names that were heard, and could be spelled otherwise. */
+  heard: readonly string[]
+  /** Whether there is anything here it could go out with. */
+  sends: boolean
+}
+export interface Sent {
+  sent: number
+  failed: readonly { address: string; why: string }[]
+  /** Where it is kept, where nothing could be sent. */
+  file: string | null
+}
 export interface Seen {
   says: string
   asked: boolean
@@ -74,6 +99,9 @@ interface Answers {
   moved: { done: boolean; said: string }
   scene: Scene
   seen: Seen
+  lettering: Lettering
+  mail: Mail
+  send: Sent
   voice: { sdp: string; call: string }
   goes: { ok: boolean; known: boolean }
   ended: object
@@ -102,6 +130,9 @@ const PATIENCE = {
   scene: 45_000,
   seen: 20_000,
   paint: 150_000,
+  lettering: 15_000,
+  mail: 15_000,
+  send: 40_000,
   goes: 8000,
 }
 const isTimed = (what: string): what is keyof typeof PATIENCE => what in PATIENCE
@@ -131,7 +162,7 @@ export async function ask<What extends keyof Answers>(
 
 /** A picture, as base64; what there is of it on the way is given to `came`. */
 export async function paints(
-  body: { paint: string; words: string; was: string | null },
+  body: { paint: string; was: string | null },
   came: (picture: string) => void,
   signal: AbortSignal,
 ): Promise<string> {

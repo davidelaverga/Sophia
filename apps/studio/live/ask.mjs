@@ -1,6 +1,7 @@
 // Everything that asks a model something for the live space: what was meant, the letter, a change to it, an answer in writing, and the voice.
 // The key is read by the server and passed in; it never reaches the page. Astra writes, answers and thinks out a picture; Sunburst paints it;
 // Luna only decides, looks and phrases a note.
+import { saidOf } from './mail.mjs'
 import { painter } from './paint.mjs'
 import { settled, unsaid } from './words.mjs'
 
@@ -30,6 +31,11 @@ If they say that you did not follow them, left something out or did not write wh
 If they ask about one paragraph, only that one may change.
 Shorter means clearly shorter. Warmer means closer and more personal, with what they themselves told you, not with bigger words.
 "said" is one plain sentence of at most 14 words that says what is different now, such as "The apology comes first now."`
+const MAIL = `A person has a letter that is to go out as an email, and you prepare what else it needs. They spoke aloud, and names may have been heard wrong.
+"subject": what the mail is called, two to eight words, in the letter's language, as that person would write it. Where it is called something already, exactly that, unless they asked for another.
+"to": the email addresses they said or wrote for whoever gets it, written as addresses ("davide at example dot com" is davide@example.com). Empty if they said none. Never make one up from a name.
+"name": who sends it: the name the letter is signed with, or empty.
+"heard": the names of people, companies, products and places in the letter that could be spelled otherwise than they were heard, at most 4. Each whole, letter by letter as it stands in the letter: a company of two words is one name ("Blue Nile", not "Blue" and "Nile"). Not the name of who signs it. Not the names of holidays, months or cities everybody knows, and no titles.`
 const ANSWER = `You are Sophia, a warm, quick and thoughtful partner, alone with one person in their own space. They write to you, and you answer in writing. One to three short sentences, natural and plain, in their language. Have a view when they ask for one. Ask at most one question, and only if it helps them.
 When they tell you about something they want to say to somebody, get what matters in their own words, with one question at a time, and once there is enough, two or three things of substance, offer to write it with their words. Never put the text itself, or a draft of it, into your answer: once they say yes, it is written beside you.
 Where they want a picture, or a postcard, it is painted beside you as well. You cannot look things up, plan trips or send anything in this test, and say so if they ask. Never claim that you did something unless it stands in the conversation. No markdown, no emoji.`
@@ -80,14 +86,15 @@ const talk = (lines) =>
     .map(({ who, text: t }) => `${who === 'you' ? 'Person' : 'Sophia'}: ${t}`)
     .join('\n')
 
+const ON_PICTURE = new Set(['change', 'picture', 'take_out'])
 const ACTIONS = {
   talk: 'They only talk: they tell something, think aloud, answer a question about themselves or their life, ask what Sophia thinks, greet or thank. Also when they describe what they would like to say to somebody and nothing was offered yet.',
   write:
     'They want a text written now: a letter, a message, a card, an e-mail, a note, a speech, or say yes to the offer to write it. Any sentence that says "write ..." to Sophia, however little she knows yet. Also when she has just asked what the text should say, and they tell it now.',
   change:
-    'They want the words or the order of the text that is there to be different: other words, more, less, warmer, shorter, another order or tone, a sentence at another place, something added. Also when they go on telling what it should say, when they say that something in it is wrong or at the wrong place, and when they complain that it is not what they asked for or told her.',
+    'They want the words or the order of the text that is there to be different: other words, more, less, warmer, shorter, another order or tone, a sentence at another place, something added. Also when they go on telling what it should say, when they say that something in it is wrong or at the wrong place, and when they complain that it is not what they asked for or told her. Not how words look, nor words on the picture: there is no size, colour or lettering in the text itself.',
   take_out:
-    'They want a sentence, a part or an idea out of the text, or the picture taken off it or thrown away, and nothing in its place.',
+    'They want a sentence, a part or an idea out of the text, or no picture on it: the picture taken off or thrown away, and nothing in its place.',
   keep_idea: 'They are fine with what Sophia had thought of herself in the text, and it may stay.',
   undo: 'They want the last change taken back, or how it was before, or they liked the one before better.',
   show: 'They want to see or read the text that is there, or have it opened again.',
@@ -98,11 +105,15 @@ const ACTIONS = {
     'They tell Sophia to remember something or to keep it in mind: "remember that ...", "keep in mind that ...", "don\'t forget ...". It is for her memory and changes nothing in the text.',
   no: 'They turn down what Sophia has just offered or asked, or want to leave it for now.',
   picture:
-    'They want something to look at: a picture, a painting, a drawing, an illustration, a photo, a picture for the text that is there, or the text made into a postcard, a card or something prettier with a picture; or they want the picture that is there to be different, or another one.',
+    'They want something to look at: a picture, a painting, a drawing, an illustration, a photo, a picture for the text that is there or for something else, or the text made into a postcard, a card or something prettier with a picture; or they want what is painted in the picture that is there to be different, or another one. Not when it is only about words written on it.',
+  words:
+    'They want a few words written on the picture that is there, such as "add a Merry Christmas text somewhere", "add Merry Christmas in red" or "put a text on it"; or the words that are written on the picture are to be others, bigger, elsewhere, in another colour, with stars or snowflakes round them, or gone.',
   onto: 'They want the picture that is there put on the text that is there, onto its other side, so that the two are one card. Such as "put it on" or "put it on the letter".',
   turn: 'They want to see the other side of the card: the picture, where they see the text, or the text, where they see the picture. Or they want the card turned over.',
+  both: 'They want to see all of it together as it is finished: both sides next to each other, side by side, or the whole card at once.',
+  mail: 'They want the text or the card made ready to go to somebody, or sent: packaged, finished, sent off, sent by email, or they say who it goes to, an email address, or what the mail is called.',
   elsewhere:
-    'They want something made or done that is neither a text nor a picture: a plan, a list, a lesson, a prototype, a film, something looked up, booked, bought or sent.',
+    'They want something made or done that is neither a text nor a picture, nor sending those: a plan, a list, a lesson, a prototype, a film, something looked up, booked or bought.',
 }
 /** With a text there, that is what they speak of; a new one is another matter. */
 const ANOTHER =
@@ -227,7 +238,8 @@ export function asker({ key, charge, hold, note = () => {} }) {
     )
     const sure = (name) =>
       answers.find((one) => one.name === name)?.probabilities?.find(({ value }) => value === 'yes')?.probability ?? 0
-    return { done: sure('done') >= 0.5, isTrue: sure('true') >= 0.5 }
+    // What really is missing is far below that; what was only spoken in pieces is about half.
+    return { done: sure('done') >= 0.35, isTrue: sure('true') >= 0.5 }
   }
 
   /** Before or after which paragraph: `chosen` makes one place of both. */
@@ -257,6 +269,9 @@ export function asker({ key, charge, hold, note = () => {} }) {
       {
         ...Object.fromEntries(letter.map((p) => [p.id, plain(p).slice(0, 160)])),
         ...(picture && { picture: `the picture, the postcard or the card: ${picture.says}` }),
+        ...(picture?.words && {
+          words: `the text on the picture, “${picture.words}”: what it says, how large it is, its colour, its place, what is round it`,
+        }),
         all: picture
           ? 'the text: all of it, several paragraphs, or none in particular'
           : 'all of it, several of them, or none in particular',
@@ -301,6 +316,9 @@ export function asker({ key, charge, hold, note = () => {} }) {
       const can = {
         onto: has && picture && !picture.on,
         turn: picture?.on,
+        words: picture,
+        both: has,
+        mail: has,
         change: has || working,
         take_out: has,
         keep_idea: letter?.some((p) => p.idea),
@@ -315,7 +333,7 @@ export function asker({ key, charge, hold, note = () => {} }) {
         `The conversation:\n${talk(lines)}`,
         has ? `The text that is there:\n${written(letter)}` : 'No text is there yet.',
         picture &&
-          `The picture that is there${picture.on ? ', on the other side of the text, so that they are a card. They see the ' + (picture.seen ? 'picture' : 'text') + ' now' : ', by itself'}: ${picture.says}`,
+          `The picture that is there${picture.on ? ', on the other side of the text, so that they are a card. They see the ' + (picture.seen ? 'picture' : 'text') + ' now' : ', by itself'}: ${picture.says}${picture.words ? ` Written over it: “${picture.words}”.` : ''}`,
         last && `The last thing that was done: ${last}`,
         part && `They have pressed paragraph ${part}, so "this" means that one.`,
         working && `She is at work now: ${working}`,
@@ -356,7 +374,9 @@ export function asker({ key, charge, hold, note = () => {} }) {
             ]
           : []),
       ]
-      return chosen(await decides('understand', input, questions, signal), choices)
+      const is = chosen(await decides('understand', input, questions, signal), choices)
+      // Whatever is to become of the words on the picture, neither the text nor the painting changes with it.
+      return is.part === 'words' ? { ...is, part: null, ...(ON_PICTURE.has(is.action) && { action: 'words' }) } : is
     },
     async write({ turns, lines, wish }, signal) {
       const content = `The talk so far:\n${talk(lines)}\n\n${said(turns)}\n\nWhat they want now: ${wish}`
@@ -399,6 +419,25 @@ export function asker({ key, charge, hold, note = () => {} }) {
       return told(again.done || again.differs ? again : first, letter)
     },
     looks,
+    /** What the mail needs besides the card: what it is called, who they said it goes to, and which names were only heard. */
+    async mail({ lines, letter, now }, signal) {
+      const is = await shaped('mail', {
+        model: MODEL.decides,
+        rules: MAIL,
+        content: `The talk, as it was heard:\n${talk(lines)}\n\nThe letter:\n${letter.map(plain).join('\n')}\n\nWhat the mail is called now: ${now?.subject || 'nothing yet'}`,
+        schema: obj({ subject: text, to: list(text), name: text, heard: list(text) }),
+        most: 900,
+        keep: 0.003,
+        signal,
+      })
+      const whole = letter.map(plain).join('\n')
+      return {
+        subject: is.subject,
+        name: is.name,
+        to: saidOf(is.to, lines),
+        heard: [...new Set(is.heard)].filter((one) => one !== '' && whole.includes(one)).slice(0, 4),
+      }
+    },
     /** What she answers in writing. */
     answer: ({ lines, letter }, signal) =>
       shaped('answer', {

@@ -39,7 +39,9 @@ import {
   turnsOver,
   undoesPicture,
   wantsPicture,
+  wantsWords,
 } from './live-picture.ts'
+import { readiesMail, showsBoth } from './live-mail.ts'
 import * as voice from './live-voice.ts'
 import type { SelfServer } from './next-self.ts'
 
@@ -152,7 +154,7 @@ const sayNow = (aloud: string, written: string): void => (voice.isTalking() ? te
 /** What of a card is not the text. */
 const PICTURE = 'picture'
 const NOT_HERE =
-  'I can’t do that here yet. Here we can talk, I can write with your words, and I can paint a picture for it.'
+  'I can’t do that here yet. Here we can talk, I can write with your words, paint a picture for it, and get it ready to send.'
 /** A few words that ask for it to go: what is pressed goes, and nothing has to be worked out. */
 const isPlain = (words: string): boolean => words.split(/\s+/u).length < 7
 function out(part: string | null, latest: string): void {
@@ -189,6 +191,9 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
   picture: (_part, latest, { on }) => wantsPicture(latest, on),
   onto: joinsBoth,
   turn: turnsOver,
+  words: (_part, latest) => wantsWords(latest),
+  both: showsBoth,
+  mail: readiesMail,
   write: (_part, latest) => (isUnfinished() ? changes(latest, null) : writesLetter(latest)),
   // Only what they have pressed is the one part that may change; the one they name is told by their words.
   change: (part, latest, { place }) => {
@@ -259,10 +264,10 @@ function lastDone(): string | null {
   const is = last && last.length > 1 ? last.at(-1) : null
   return is ? `${is.by === 'you' ? 'by the person' : 'by Sophia'}: ${is.what}` : null
 }
-function picture(): { says: string; on: boolean; seen: boolean } | null {
+function picture(): { says: string; words: string | null; on: boolean; seen: boolean } | null {
   const [is, letter] = [pictureNow(), letterNow()]
   if (!is || is.versions.length === 0) return null
-  return { says: is.says, on: letter?.picture === is, seen: letter?.faces ?? false }
+  return { says: is.painted, words: is.words?.text ?? null, on: letter?.picture === is, seen: letter?.faces ?? false }
 }
 function decides(latest: string): Promise<Decided> {
   const { choices, part } = now()
@@ -281,9 +286,29 @@ function decides(latest: string): Promise<Decided> {
   return ask('decide', asked)
 }
 /** What changes the same thing as the picture that is being painted, or would call her away from it. */
-const WAITS: ReadonlySet<Decided['action']> = new Set(['write', 'change', 'take_out', 'keep_idea', 'undo', 'onto'])
+const WAITS: ReadonlySet<Decided['action']> = new Set([
+  'write',
+  'change',
+  'take_out',
+  'keep_idea',
+  'undo',
+  'onto',
+  'words',
+  'both',
+  'mail',
+])
 /** What would call her away from the letter; what it should say as well is taken in where it is. */
-const AWAITS: ReadonlySet<Decided['action']> = new Set(['picture', 'change', 'take_out', 'keep_idea', 'onto', 'turn'])
+const AWAITS: ReadonlySet<Decided['action']> = new Set([
+  'picture',
+  'words',
+  'change',
+  'take_out',
+  'keep_idea',
+  'onto',
+  'turn',
+  'both',
+  'mail',
+])
 /** What she has to finish before she does it. */
 function comesAfter({ action, part }: Decided): string | null {
   if (isPainting()) return WAITS.has(action) && part !== PICTURE ? 'the picture is there' : null

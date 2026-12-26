@@ -1,12 +1,14 @@
 // The live space on one's own computer: Luis's page as it is built (vite.live.config.ts), and behind it what asks the models.
 //   OPENAI_API_KEY=... node server.mjs        then open http://127.0.0.1:4762
-// It stops spending at LIMIT dollars each time it is started. The key stays in this process, and nothing is sent to anyone but OpenAI.
+// It stops spending at LIMIT dollars each time it is started. The key stays in this process, and nothing goes to anyone but OpenAI,
+// except a mail the person sends themselves with a press, where it was started with RESEND_API_KEY too (mail.mjs).
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { asker } from './ask.mjs'
+import { mailer } from './mail.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const stops = (why) => {
@@ -61,6 +63,10 @@ const answers = {
   scene: ask.scene,
   seen: ask.seen,
   paint: ask.paint,
+  lettering: ask.lettering,
+  mail: async (asked, signal) => ({ ...(await ask.mail(asked, signal)), sends: Boolean(process.env.RESEND_API_KEY) }),
+  /** Only ever asked for by a press on Send. */
+  send: mailer({ key: process.env.RESEND_API_KEY, folder: join(here, 'runs', 'mail') }),
   async voice({ sdp }) {
     hold(0.05)()
     const { transport } = await ask.voice(sdp)

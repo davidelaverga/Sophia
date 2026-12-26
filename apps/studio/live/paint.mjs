@@ -8,15 +8,25 @@ const SIZE = '1360x864'
 const SCENE = `You think out one picture for a person, and somebody else paints it from your words alone. It may be the front of a postcard whose other side is a text they wrote.
 What they asked for is what is in it. Where they left it open, find one simple, real scene that has the feeling of the text and of what they said: one moment in one place, that somebody who knows them would smile at. Never a collection of symbols, never a picture of a letter, a card or a screen.
 "paint" is for the painter: 50 to 110 words, in plain sentences. The scene, the light and the hour, the colours, and how it is painted: soft gouache with visible brushwork, unless they want another way. What matters is in the middle; at the edges is only what surrounds it, for they may be cut off. People are small, seen from behind or far away, and nobody is a certain person.
-"words" is what has to be written in the picture, letter by letter, only if they asked for words in it; otherwise empty.
+"words" is what has to be written on the picture, letter by letter, only if they asked for words on it; otherwise empty. They are not painted: somebody writes them over it afterwards. So neither "paint" nor "says" speaks of words, and where there are to be some it leaves a calm, dark or light stretch at the top for them.
 "says" is one sentence of at most 22 words for someone who can't see it: what is in it, nothing else.
 "name" is what it is called on the screen, two to four words.
 If there is a picture already and they want it different, keep all of it that they did not speak of: "paint" then says only what has to be different, and that all the rest stays exactly as it is. If they want another one, "anew" is true and "paint" is the whole new scene. Without a picture "anew" is true.`
+const LETTERING = `Words are written over a picture, as on the front of a postcard, and you decide what and how. A program writes them from what you give; the painting stays as it is.
+"text": the words, exactly as they want them, with capitals as on a card ("Merry Christmas"), at most 12 words. Only what they asked for. Empty if they want the words gone.
+"hand": elegant is a flowing script for wishes and love, brush is hand-painted, classic is a book's serif, playful is round and merry.
+"colour" and "aroundColour": six digits with a #. Take the colour they name as it looks good in print: red #b3121f, gold #e2b13c, green #1f6b3a, white #fffaf0. Without one, choose what reads well on this picture.
+"place" and "side": where on the picture. Without a wish: top and center.
+"size": middle, unless they want it otherwise or it is only two or three words, then large.
+"around": what is strewn round the words, only if they ask for it.
+Where something is written already, keep all of it that they did not speak of, letter by letter.
+"said": what is different now, one plain sentence of at most 14 words, such as "“Merry Christmas” is written in red across the sky."`
 const LOOK =
   'Look at the picture somebody painted, and at what was to be in it. "says": what is really in it, one plain sentence of at most 22 words. "asked": true if the main things that were to be in it are there; small differences of place, light, number or manner do not count. "missing": which of the main things is not there or is plainly another one, in a few words, or empty. "faults": anything that is plainly broken, such as garbled letters or a face or hand gone wrong, in a few words, or empty.'
 
 const text = { type: 'string' }
 const bool = { type: 'boolean' }
+const one = (...all) => ({ type: 'string', enum: all })
 const obj = (properties) => ({
   type: 'object',
   properties,
@@ -68,11 +78,32 @@ export function painter({ headers, read, charge, hold, shaped, talk, written, mo
         keep: 0.05,
         signal,
       }),
+    /** What is written over the picture, and how; the painting itself stays as it is. */
+    lettering: ({ lines, letter, picture, now, wish }, signal) =>
+      shaped('lettering', {
+        model: looks,
+        rules: LETTERING,
+        content: `The talk so far:\n${talk(lines)}\n\n${letter?.length ? `The text on the other side:\n${written(letter)}\n\n` : ''}The picture: ${picture}\n\nWhat is written on it now: ${now ? JSON.stringify(now) : 'nothing'}\n\nWhat they want now: ${wish}`,
+        schema: obj({
+          text,
+          hand: one('elegant', 'brush', 'classic', 'playful'),
+          colour: text,
+          place: one('top', 'middle', 'bottom'),
+          side: one('left', 'center', 'right'),
+          size: one('small', 'middle', 'large'),
+          around: one('none', 'stars', 'snowflakes', 'hearts', 'dots'),
+          aroundColour: text,
+          said: text,
+        }),
+        most: 900,
+        keep: 0.004,
+        signal,
+      }),
     /** Painted; what comes on the way is given to `came`. */
-    async paint({ paint, words, was }, signal, came) {
+    async paint({ paint, was }, signal, came) {
       const free = hold(0.08)
       try {
-        const prompt = `${paint}\n${words ? `Written in it, exactly: "${words}". No other words or letters.` : 'No words, letters, numbers, signature or frame anywhere.'}`
+        const prompt = `${paint}\nNo words, letters, numbers, signature or frame anywhere.`
         const body = {
           model: PAINTS,
           prompt,
@@ -89,14 +120,14 @@ export function painter({ headers, read, charge, hold, shaped, talk, written, mo
       }
     },
     /** Looked at, by another than who painted it: what is said of it is said from here. */
-    seen: ({ picture, scene, words }, signal) =>
+    seen: ({ picture, scene }, signal) =>
       shaped('look', {
         model: looks,
         rules: LOOK,
         content: [
           {
             type: 'input_text',
-            text: `What was to be in it: ${scene}${words ? ` Written in it: "${words}"` : ' Nothing written.'}`,
+            text: `What was to be in it: ${scene} No words: whatever is to be written on it is added afterwards, and is not missing.`,
           },
           { type: 'input_image', image_url: `data:image/jpeg;base64,${picture}`, detail: 'low' },
         ],

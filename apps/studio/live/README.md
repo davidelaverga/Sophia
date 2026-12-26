@@ -14,6 +14,9 @@ OPENAI_API_KEY=... node live/server.mjs             # then open http://127.0.0.1
 
 On a Mac, `start.command` asks for the key in a hidden window and opens the page. The key stays in the running program.
 
+- `RESEND_API_KEY` is only needed to send a real email; on a Mac a second window asks for it, and "Without email" goes on without. From
+  Resend's own test address a mail reaches only the address of that Resend account. With a domain of your own there, set
+  `MAIL_FROM=sophia@your-domain`. Without a key the finished mail is made as a file in `live/runs/mail/`, and nothing is sent.
 - `LIMIT` is what it may spend each time it is started, in dollars (2 if nothing is said). A painted picture is about 5 cents.
 - What was said and written is kept as text in `live/runs/` after a talk, with no sound. The folder is not committed.
 
@@ -24,6 +27,11 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 - "Put the apology at the end", "make it a bit warmer", "I liked it better before". Or press a line and change it by hand.
 - "Can we make it a postcard?" She paints a picture for your letter while you go on talking, looks at it herself, and puts it on the other side.
   Then: "turn it over", "more snow in the picture", "take it off", or drag it onto the letter yourself.
+- "Write Merry Christmas on it, in red", "add some gold stars around the text", "put it at the bottom", "take the text off". The words are a
+  layer of their own: the painting under them stays exactly as it is.
+- "Show me both sides next to each other."
+- "Let's send it." The card, the subject and who it goes to are before you to look over, with the names she only heard, to be put right.
+  An address is only taken if you said or typed it, and nothing goes before you press Send.
 - Take your time in a sentence. The part you mean is lit while you speak, and nothing is changed before you have finished.
 - Ask for something else while she writes or paints: it is done as soon as that is. "Stop" stops it.
 - Cut in while she speaks, mute yourself, or press "That's not what I said" and correct the words.
@@ -36,13 +44,16 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 | `server.mjs`                                             | Serves the page to this computer only, holds the key, counts what is spent                       |
 | `ask.mjs`                                                | Every question to a model: what was meant, the letter, a change, an answer in writing, the voice |
 | `paint.mjs`                                              | The picture: thought out from the talk and the letter, painted, and looked at                    |
+| `mail.mjs`                                               | The mail as it goes out, one for each person, or as a file where there is no key                 |
 | `words.mjs`                                              | Checks whose words are whose, so that nothing is marked as said that wasn't                      |
 | `../fixtures/live-self.ts`                               | Who speaks, what is done for what is meant, what is said when something fails                    |
 | `../fixtures/live-voice.ts`, `live-lines.ts`             | The talk itself, and its words as they grow                                                      |
 | `../fixtures/live-letter.ts`                             | The letter: written, changed a part at a time, put back                                          |
 | `../fixtures/live-picture.ts`, `live-still.ts`           | The picture: painted while you talk, put on the letter, taken off; and how it looks              |
+| `../fixtures/live-words.ts`, `live-fonts/`               | What is written on the picture, in four kinds of lettering (open licence, `live-fonts/OFL.txt`)  |
+| `../fixtures/live-mail.ts`                               | Both sides next to each other, and the last look before it is sent                               |
 | `../fixtures/live-later.ts`                              | What was asked for while she is at something else                                                |
-| `test/words.test.mjs`                                    | `node --test test/words.test.mjs`                                                                |
-| `test/sentences.live.mjs` (needs a key, about two cents) | Natural sentences, and what should be understood by each                                         |
+| `test/words.test.mjs`, `test/mail.test.mjs`              | `node --test test/words.test.mjs test/mail.test.mjs`                                             |
+| `test/sentences.live.mjs` (needs a key, about three cents) | Natural sentences, and what should be understood by each                                         |
 
 The talk works with OpenAI's live voice here. Which models the product uses is not decided by this test.

@@ -304,7 +304,7 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     if (!this.isLast || this.compares) return null
     return this.faces
       ? 'Drag it to turn it, too.'
-      : 'Press a line to change it. The letter is only here: Sophia doesn’t send it.'
+      : 'Press a line to change it. The letter is only here: Sophia never sends it by herself.'
   }
 
   /* ── A card, with the picture on its other side ── */

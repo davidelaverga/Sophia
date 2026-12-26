@@ -13,3 +13,126 @@
   background-color: color-mix(in srgb, var(--of, #8b7bd8) 14%, transparent);
   box-shadow: 0 0 0 7px color-mix(in srgb, var(--of, #8b7bd8) 14%, transparent);
 }
+/* The finished card (live-mail.ts): both sides next to each other, and under them what the mail needs. */
+.live-finished {
+  container-type: inline-size;
+}
+.live-both {
+  padding: 26px 26px 22px;
+}
+.live-sides {
+  display: grid;
+  gap: 24px;
+  align-items: center;
+}
+.live-sides canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+.live-sides canvas[hidden],
+.live-mail[hidden] {
+  display: none;
+}
+.live-words {
+  padding: 6px 10px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.live-words p + p {
+  margin-top: 10px;
+}
+.live-mail {
+  display: grid;
+  gap: 2px;
+  padding: 14px 36px 24px;
+  border-top: 1px solid var(--self-line);
+  font-size: 15px;
+}
+.live-field {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  align-items: center;
+  border-bottom: 1px solid var(--self-line);
+}
+.live-field span,
+.live-name span,
+.live-said {
+  color: var(--self-soft);
+}
+.live-field input {
+  width: 100%;
+  min-height: 40px;
+}
+.live-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: var(--self-idea);
+}
+.live-name input {
+  flex: 1 1 140px;
+  min-height: 36px;
+  font-weight: 600;
+}
+.live-name button {
+  min-height: 36px;
+  color: var(--hb-hers);
+  font-weight: 560;
+  cursor: pointer;
+}
+.live-goes {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  position: sticky;
+  bottom: 0;
+  justify-content: space-between;
+  margin: 8px -36px -24px;
+  padding: 10px 36px 20px;
+  background: var(--of, var(--hb-paper));
+}
+.live-said {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.live-said[data-how='no'] {
+  color: var(--hb-stop);
+}
+
+.live-finished .live-send {
+  flex: none;
+  min-height: 44px;
+  padding: 0 24px;
+  border-radius: 22px;
+  background: var(--hb-ink);
+  color: var(--hb-paper);
+  font-weight: 560;
+  cursor: pointer;
+}
+.live-finished .live-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@container (min-width: 600px) {
+  .live-finished:not([data-one]) .live-sides {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .live-mail {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+  }
+  .live-mail > :not(.live-field),
+  .live-field:nth-of-type(-n + 2) {
+    grid-column: 1 / -1;
+  }
+  .live-field:nth-of-type(3) {
+    grid-template-columns: 112px 1fr;
+  }
+}
