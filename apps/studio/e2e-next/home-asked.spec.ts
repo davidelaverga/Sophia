@@ -42,8 +42,10 @@ const inSight = (page: Page, name: string) =>
 
 /** The least contrast between what is written on the line she is at and what it is on, with whatever is under that. */
 const litReads = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
     const line = document.querySelector('.hb [data-spoken]')
+    // As it is once it is lit, and not on its way.
+    await Promise.all((line?.getAnimations() ?? []).map(({ finished }) => finished))
     const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
     if (!line || !pen) return 0
     /** One over another, as they are painted. */
@@ -111,12 +113,12 @@ for (const hour of [11, 21])
     await asks(page, 'What’s my schedule today?')
     for (const item of ['meets:0', 'meets:1']) {
       await expect(home(page).locator(`[data-item="${item}"][data-spoken]`)).toBeVisible({ timeout: 15_000 })
-      await expect.poll(() => litReads(page), { intervals: [60] }).toBeGreaterThanOrEqual(4.5)
+      expect(await litReads(page)).toBeGreaterThanOrEqual(4.5)
     }
     await expect(says(page)).toContainText('is here', { timeout: 20_000 })
     await asks(page, 'Read me my notes')
     await expect(home(page).locator('[data-item="note:0"][data-spoken]')).toBeVisible({ timeout: 15_000 })
-    await expect.poll(() => litReads(page), { intervals: [60] }).toBeGreaterThanOrEqual(4.5)
+    expect(await litReads(page)).toBeGreaterThanOrEqual(4.5)
   })
 
 test('hung up as she reads, she is back at once, nothing is left lit, and no field comes for it', async ({
