@@ -172,7 +172,16 @@ function laysOut(parts: Parts, seen: Self, items: readonly Item[], phone: boolea
   return laid
 }
 
-const REST = { mode: 'rest', at: () => null, open: null, close: false, near: 'here', tried: 0 } as const
+const REST = {
+  mode: 'rest',
+  at: () => null,
+  open: null,
+  close: false,
+  near: 'here',
+  tried: 0,
+  muted: false,
+  glad: 0,
+} as const
 const loud = () => directorNow()?.loud() ?? 0
 
 export function useStage({ self, mode, near, evening, hidden }: Goes) {
@@ -192,7 +201,7 @@ export function useStage({ self, mode, near, evening, hidden }: Goes) {
     const goes = laysOut(parts, seen, items, phone)
     const laid = held || seen.talks ? keeps(goes, last.current, held) : goes
     dresses(parts.root, laid, items, seen.open, on.tabs)
-    on.lays(laid, items, `${String(seen.reads)} ${String(seen.open !== null)}`, first.current)
+    on.lays(laid, items, first.current)
     follows.current([...items.map(({ el }) => el), parts.her, parts.margin])
     first.current = false
     last.current = laid
@@ -219,7 +228,17 @@ export function useStage({ self, mode, near, evening, hidden }: Goes) {
   useLayoutEffect(() => {
     const open = thingOf(self.open) ?? null
     const close = self.her?.is === 'write' && self.open === 'letter'
-    stage.current?.tells({ mode, open, loud, at: () => now().her?.at?.() ?? null, close, near, tried: self.tried })
+    stage.current?.tells({
+      mode,
+      open,
+      loud,
+      at: () => now().her?.at?.() ?? null,
+      close,
+      near,
+      tried: self.tried,
+      muted: self.talks && self.muted,
+      glad: self.glad,
+    })
     lays()
   })
   return useMemo(() => ({ refs, stage, last, lays }), [refs, lays])

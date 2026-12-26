@@ -2,15 +2,21 @@
 // is doing, asks, and is answered; what she made is opened and put away; and one turns back to what was said. All that happens is
 // written down, with why where it didn't.
 import { newKey, now, set, type Act, type Done, type HerIs, type Mode } from './store.ts'
+import { madeOf, makes, makingNow } from '../../features/personal/face/making.ts'
 import type { Thing, Who } from './types.ts'
 
 export const note = (what: string, how: Done['how'] = 'ok'): void =>
   set({ did: [...now().did, { what, how, when: new Date() }] })
 
+/** Something went well that she had a hand in: she is seen to be glad of it. */
+export const glad = (): void => set({ glad: now().glad + 1 })
+
 type More = Partial<Omit<HerIs, 'is' | 'says'>>
 const PLAIN = { name: 'Sophia', short: '', why: '', acts: [], at: null, allows: false } as const
-export const hers = (is: Mode, does: string, more: More = {}): void =>
+export function hers(is: Mode, does: string, more: More = {}): void {
   set({ her: { ...PLAIN, near: is === 'offline' ? 'far' : 'here', ...more, is, says: does } })
+  makes(madeOf(makingNow(), { at: thingOf(now().open)?.name ?? null, mode: is, says: does }))
+}
 /** She goes to something as she says what of it. */
 export function herTo(at: HerIs['at']): void {
   const { her } = now()

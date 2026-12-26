@@ -5,7 +5,8 @@ import { closes, goesTo, note, turned } from './acts.ts'
 import { ago } from './ago.ts'
 import { directorNow } from './director.ts'
 import type { Entry } from './said.ts'
-import type { Self } from './store.ts'
+import { RESTS } from './Paper.tsx'
+import type { Mode, Self } from './store.ts'
 import type { Thing } from './types.ts'
 
 /** A press here isn't one outside what is looked at: it keeps its place. */
@@ -104,9 +105,16 @@ function Versions({ thing }: { thing: Thing }) {
 /** The last of its versions is taken away with one; an earlier one is gone back to. */
 function Taken({ thing, last }: { thing: Thing; last: boolean }) {
   const name = thing.name.toLowerCase()
+  const [couldnt, setCouldnt] = useState(false)
   const save = () => {
-    thing.save()
-    note(`You saved ${name} as a file`)
+    try {
+      thing.save()
+      setCouldnt(false)
+      note(`You saved ${name} as a file`)
+    } catch {
+      setCouldnt(true)
+      note(`Couldn’t save ${name} as a file`, 'no')
+    }
   }
   const back = () => {
     thing.goBack()
@@ -123,7 +131,7 @@ function Taken({ thing, last }: { thing: Thing; last: boolean }) {
     <>
       <Copy thing={thing} />
       <button type="button" onClick={save}>
-        Save as a file
+        {couldnt ? 'Couldn’t save it: try again' : 'Save as a file'}
       </button>
     </>
   )
@@ -177,20 +185,63 @@ function How({ thing, faces }: { thing: Thing; faces: boolean }) {
   )
 }
 
+/** What is said by her name says it too, with what can be done: here it is once that is over. */
+const SAYS: ReadonlySet<Mode> = new Set<Mode>(['write', 'check', 'think', 'speak', 'stuck', 'stopped', 'offline'])
+/** It isn't as it was asked: it is gone on with, saved, or thrown away, whenever one comes back to it. */
+function Left({ thing, at }: { thing: Thing; at: Mode }) {
+  const director = directorNow()
+  if (!thing.rests || SAYS.has(at)) return null
+  const { id, rests } = thing
+  return (
+    <>
+      <p className="self-of">{RESTS[rests]}</p>
+      {rests !== 'later' && (
+        <button type="button" className="self-main" onClick={() => director?.goesOn(id)}>
+          {rests === 'unsaved' ? 'Save it again' : 'Go on with it'}
+        </button>
+      )}
+      {rests === 'unsaved' && <Copy thing={thing} />}
+      {rests === 'unfinished' && (
+        <button type="button" onClick={() => director?.throws(id)}>
+          Throw it away
+        </button>
+      )}
+      <button type="button" onClick={closes}>
+        Close
+      </button>
+    </>
+  )
+}
+
 interface Props {
   box: Ref<HTMLElement>
   self: Self
   entries: readonly Entry[]
   page: boolean
 }
+/** What can be done with it as it is, or with the part of it one is at. */
+function Whole({
+  thing,
+  part,
+  entries,
+  page,
+}: { thing: Thing; part: string | null } & Pick<Props, 'entries' | 'page'>) {
+  if (part !== null) return <Part {...{ part, entries }} />
+  return (
+    <>
+      <Versions thing={thing} />
+      <Takes thing={thing} page={page} />
+    </>
+  )
+}
 export function Beside({ box, self, entries, page }: Props) {
   const thing = self.things.find((one) => one.id === self.open)
-  const there = thing && thing.versions.length > 0
-  const part = there && thing.at === thing.versions.length - 1 ? self.part : null
+  const whole = thing && thing.versions.length > 0 && thing.rests !== 'unsaved'
+  const part = thing && thing.at === thing.versions.length - 1 ? self.part : null
   return (
     <aside ref={box} className="self-margin" aria-label="What you can do with it">
-      {there && (part !== null ? <Part {...{ part, entries }} /> : <Versions thing={thing} />)}
-      {there && part === null && <Takes thing={thing} page={page} />}
+      {whole && <Whole {...{ thing, part, entries, page }} />}
+      {thing && !whole && <Left thing={thing} at={self.her?.is ?? 'rest'} />}
     </aside>
   )
 }

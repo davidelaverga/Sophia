@@ -27,6 +27,8 @@ export function notesPaper(onOpen: (on: boolean) => void): NotesPaper {
     compares: false,
     comparable: false,
     how: null,
+    rests: null,
+    stays: () => undefined,
     panel,
     says: (texts) => {
       seen.replaceChildren(

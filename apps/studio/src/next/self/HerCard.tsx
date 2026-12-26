@@ -1,5 +1,5 @@
 // By her name, what she is doing, and where it isn't as it was asked, why and what can be done; and, pressed, all that has happened.
-import { useEffect, useState, type Ref } from 'react'
+import { useEffect, useState, type ReactNode, type Ref } from 'react'
 import { Icon } from '@sophia/ui'
 import type { Act, Done, HerIs } from './store.ts'
 
@@ -84,15 +84,23 @@ const Allow = () => (
 const heardOf = ({ name, says, short, why }: HerIs) =>
   why || short ? [`${name} ${says}`.trim(), short, why].filter(Boolean).join('. ').replaceAll('..', '.') : ''
 
-function Said({ her }: { her: HerIs }) {
+interface SaidProps {
+  her: HerIs
+  /** What it begins with, which has all that happened behind it. */
+  children: ReactNode
+}
+function Said({ her, children }: SaidProps) {
   const [asked, setAsked] = useState(false)
   return (
     <>
-      {her.why && (
-        <button type="button" className="self-ask" aria-expanded={asked} onClick={() => setAsked(!asked)}>
-          Why?
-        </button>
-      )}
+      <p className="self-line">
+        {children} {her.says && <span>{her.says}</span>}{' '}
+        {her.why && (
+          <button type="button" className="self-ask" aria-expanded={asked} onClick={() => setAsked(!asked)}>
+            Why?
+          </button>
+        )}
+      </p>
       {her.short && <p className="self-short">{her.short}</p>}
       {asked && <p className="self-why">{her.why}</p>}
       {her.allows && <Allow />}
@@ -116,18 +124,18 @@ export function HerCard({ card, her, did }: Props) {
         {her && heardOf(her)}
       </p>
       <div ref={card} className="self-her" data-is={her?.is ?? 'rest'} hidden={!her}>
-        <p className="self-line">
-          <button
-            type="button"
-            aria-expanded={told}
-            aria-label={`${her?.name ?? 'Sophia'}: what has happened`}
-            onClick={() => setTold(!told)}
-          >
-            {her?.name}
-          </button>{' '}
-          {her?.says && <span>{her.says}</span>}
-        </p>
-        {her && <Said key={`${her.name} ${her.says}`} her={her} />}
+        {her && (
+          <Said key={`${her.name} ${her.says}`} her={her}>
+            <button
+              type="button"
+              aria-expanded={told}
+              aria-label={`${her.name}: what has happened`}
+              onClick={() => setTold(!told)}
+            >
+              {her.name}
+            </button>
+          </Said>
+        )}
         {told && <Did did={did} />}
       </div>
     </>

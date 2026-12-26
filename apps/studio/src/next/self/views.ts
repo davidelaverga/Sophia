@@ -99,6 +99,11 @@ function measure(el: HTMLElement, w: number, size?: Size): number {
   if (size) el.dataset['size'] = size
   return el.offsetHeight
 }
+/** What is by her name is as it will be seen before it is measured. */
+function sets(her: HTMLElement, align: Laid['align'], width: string): void {
+  her.dataset['align'] = align
+  her.style.width = width
+}
 const shows = (el: HTMLElement) => el.childElementCount > 0
 const natural = (thing: Thing, c: Asked) => (c.phone ? c.w - 28 : thing.wide)
 
@@ -167,7 +172,7 @@ function alone(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid 
   const long = now.some((item) => item.long)
   const sizeOf = (item: Item): Size => (item.who === 'sophia' ? (long ? 'read' : 'big') : 'said')
   const heights = now.map((item) => measure(item.el, w, sizeOf(item)))
-  c.her.style.width = ''
+  sets(c.her, 'center', '')
   c.choices.style.width = `${String(w)}px`
   const choices = shows(c.choices) ? c.choices.offsetHeight + 24 : 0
   const words = heights.reduce((n, h) => n + h + 14, 0) + choices
@@ -213,7 +218,7 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
     at.set(open, { x: x0 + col + 40, y, s: 1, o: 1 })
   }
   const from = Math.min(y, 40 + room * 0.12)
-  c.her.style.width = `${String(col - 58)}px`
+  sets(c.her, 'left', `${String(col - 58)}px`)
   c.choices.style.width = `${String(col)}px`
   let down = from + Math.max(52, c.her.offsetHeight + 18)
   for (const item of now) {
@@ -239,7 +244,7 @@ function under(c: Asked, { at, foot, over, floor, now }: Standing): Laid {
   const { open } = c
   const w = c.w - 32
   const last = now.findLast((item) => item.kind === 'said') ?? null
-  c.her.style.width = `${String(w - 40)}px`
+  sets(c.her, 'left', `${String(w - 40)}px`)
   c.choices.style.width = `${String(w)}px`
   const card = Math.max(34, c.her.offsetHeight)
   const words = last ? measure(last.el, w, 'small') : 0
@@ -293,7 +298,7 @@ export function page(c: Asked): Laid {
   const col = c.phone ? c.w - 32 : Math.min(680, c.w - 380)
   const x = c.phone ? 16 : (c.w - col) / 2
   const back = c.held !== null ? 124 : 170
-  c.her.style.width = ''
+  sets(c.her, 'left', '')
   c.her.style.maxWidth = `${String(c.phone ? col - 34 - back : col - back)}px`
   const hy = foot.y - c.hints - c.her.offsetHeight - 10
   const r = c.phone ? 13 : c.voice ? 27 : 19

@@ -19,8 +19,15 @@ export const tale = {
   unplugged: false,
   weak: false,
   mishears: false,
-  /** She thinks for long, and says so. */
+  /** She thinks for long, and says so; and is as long at what she makes. */
   slow: false,
+  /** Of what she makes (self-fails.ts): it breaks off, and once more; it can't be begun, changed, kept, or joined; there is no more today. */
+  stuckAgain: false,
+  noStart: false,
+  unchanged: false,
+  unsaved: false,
+  unjoined: false,
+  spent: false,
   offered: false,
 }
 export interface Going {
@@ -101,6 +108,15 @@ function teller(id: LineId, cues: Cues) {
     run?.()
   }
   return { words, show }
+}
+/** What has no line of its own: written, also in a talk. */
+export async function writes(text: string, a: Going): Promise<void> {
+  const key = says('sophia', text, null)
+  hers('speak', 'is answering')
+  for (const nth of text.split(' ').keys()) {
+    shows(key, nth + 1)
+    await pause(52, a)
+  }
 }
 /** She says it: aloud in a talk, and in writing to whoever writes. */
 export async function tells(id: LineId, a: Going, cues: Cues = {}): Promise<void> {

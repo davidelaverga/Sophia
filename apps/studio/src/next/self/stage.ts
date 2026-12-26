@@ -3,9 +3,11 @@
 import type { Item, Laid, Place } from './views.ts'
 import { calm } from '../../features/home/moves.ts'
 import type { Near } from '../../features/personal/face/told.ts'
+import { FELT, feelingOf, gestureOf, type Feeling, type Gesture } from './feels.ts'
 import { BALL, CANVAS, Orb, type Mood } from './orb.ts'
 import type { Mode } from './store.ts'
 import { Spring, Springs } from './spring.ts'
+import { Turns } from './turns.ts'
 import type { Point, Thing } from './types.ts'
 
 export interface Parts {
@@ -32,6 +34,10 @@ export interface Live {
   near: Near
   /** How many times it was tried to reach her again, by itself or by a press. */
   tried: number
+  /** One's microphone is off, by one's own hand. */
+  muted: boolean
+  /** How many things went well that she had a hand in. */
+  glad: number
 }
 type Pos = Springs<'x' | 'y' | 's' | 'o'>
 
@@ -43,9 +49,9 @@ const MOVES: Readonly<Record<Mode, Partial<Mood>>> = {
   write: { work: 1 },
   check: { work: 1, think: 0.5 },
   wait: { listen: 0.5 },
-  stuck: { pale: 0.7 },
-  offline: { pale: 1 },
-  stopped: { pale: 0.3 },
+  stuck: { pale: 0.12 },
+  offline: { pale: 0.6 },
+  stopped: {},
   yours: { listen: 0.5 },
 }
 /** As large as she is seen: out of reach she is far, and tried again she comes nearer for a moment. */
@@ -53,7 +59,28 @@ const FAR = 0.56
 const NEARER = 0.7
 const TRIES = 700
 /** Something got to her: her light takes it in. */
-const TAKES = 420
+const TAKES = 620
+/** For so long what went well is seen in her. */
+const GLAD = 2200
+/** What each does to how she stands, at once: how fast it moves and swells her. */
+const GESTURES: Readonly<Record<Gesture, { y?: number; r?: number; shivers?: boolean }>> = {
+  startles: { r: -0.95, y: -34, shivers: true },
+  sinks: { y: 70, r: -0.3 },
+  lifts: { y: -60, r: 0.35 },
+  leaves: { y: -30, r: -0.25 },
+  returns: { r: 0.8 },
+  takes: { r: 0.42 },
+  blooms: { r: 0.62 },
+}
+const SHIVERS = 620
+const WRONG: ReadonlySet<Feeling> = new Set<Feeling>(['troubled', 'startled', 'faint', 'gone'])
+const SINKS: ReadonlySet<Feeling> = new Set<Feeling>(['troubled', 'gone', 'hushed'])
+/** By her name, what is read or pressed by itself. */
+const SAID = '.self-line > *, .self-short, .self-why, .self-allow, .self-acts > button'
+/** Further than that it isn't seen to go: it is here no more, and there. */
+const ELSEWHERE = 90
+/** For so long what was pressed may become what one said. */
+const PRESSED = 400
 /** The key of what is on its way (conversation-view.ts), and how long it takes to go back. */
 export const SENDING = 'sending'
 const BACK = 460
@@ -65,6 +92,7 @@ const isWriting = (foot: HTMLElement) => {
   const at = document.activeElement
   return at instanceof HTMLTextAreaElement && at.value !== '' && foot.contains(at)
 }
+const isFresh = ({ when }: { when: number }) => performance.now() - when < PRESSED
 const between = (x: number) => Math.max(0, Math.min(1, x))
 
 export class Stage {
@@ -81,16 +109,28 @@ export class Stage {
   private rolled = false
   private frame = 0
   private last = 0
-  private leaves = -Infinity
   private comes = -Infinity
-  private where = ''
   private sent: HTMLElement | null = null
-  private tall = 0
+  private readonly says: Turns
+  private readonly offers: Turns
+  /** Where the middle of what is by her name is. */
+  private middle = 0
+  /** What was pressed, and when: it is what one said, and goes to where that is. */
+  private pressed: { at: DOMRect; label: string; when: number } | null = null
   private tried = -Infinity
   private took = -Infinity
+  private well = -Infinity
+  private shook = -Infinity
+  private feeling: Feeling = 'calm'
+  /** How she stands: a little lower, or larger, than where she is; it goes back by itself. */
+  private readonly stands = new Springs({ y: 0, r: 0 }, 62, 9.5)
+  private breath = 0
+  private color = ''
+  /** What is lit by her: the page of the space, whose values are made of her colour (theme/self.css). */
+  private readonly lit: HTMLElement
   private readonly pointer = { x: 0, y: 0, on: false }
   private readonly tones = { up: '', low: '' }
-  private readonly orb = new Springs({ x: 0, y: 0, r: 20 }, 120, 19)
+  private readonly orb = new Springs({ x: 0, y: 0, r: 20 }, 54, 13.8)
   private readonly her = new Springs({ x: 0, y: 0 })
   private readonly foot = new Springs({ x: 0, y: 0, w: 640 })
   private readonly margin = new Springs({ x: 0, y: 0, o: 0 })
@@ -102,6 +142,9 @@ export class Stage {
     this.parts = parts
     this.live = live
     this.light = new Orb(parts.orb)
+    this.lit = parts.root.closest<HTMLElement>('[data-face]') ?? parts.root
+    this.says = new Turns(parts.her, SAID)
+    this.offers = new Turns(parts.choices, 'button')
     const follow = (e: PointerEvent) => {
       const { left, top } = parts.root.getBoundingClientRect()
       Object.assign(this.pointer, { x: e.clientX - left, y: e.clientY - top, on: e.pointerType !== 'touch' })
@@ -111,6 +154,7 @@ export class Stage {
       cancelAnimationFrame(this.frame)
       window.removeEventListener('pointermove', follow)
       this.light.stop()
+      this.lit.style.removeProperty('--feels')
     }
     this.frame = requestAnimationFrame((at) => this.step(at))
   }
@@ -118,6 +162,7 @@ export class Stage {
 
   tells(live: Live): void {
     if (live.tried > this.live.tried) this.tried = performance.now()
+    if (live.glad > this.live.glad) this.well = performance.now()
     this.live = live
     Object.assign(this.light.wants, { listen: 0, think: 0, speak: 0, work: 0, pale: 0 }, MOVES[live.mode])
   }
@@ -135,35 +180,56 @@ export class Stage {
     this.orb.at({ x: x - left, y: y - top, r })
     if (this.laid) this.orb.to(this.laid.orb)
     this.comes = performance.now()
-    this.leaves = this.comes
   }
 
   /** What there is has another place. `begins`: it is only now seen, and is where it is; as all is with less motion. */
-  lays(laid: Laid, items: readonly Item[], where: string, begins: boolean): void {
+  lays(laid: Laid, items: readonly Item[], begins: boolean): void {
     const first = begins || calm()
     this.items = items
     this.laid = laid
-    if (!first && where !== this.where) this.leaves = performance.now()
-    this.where = where
-    this.makesRoom()
     this.turnsTo(laid)
     const goes = first ? 'at' : 'to'
     this.orb[goes](laid.orb)
-    this.her[goes](laid.her)
+    this.herSays(laid, first)
     this.foot[goes](laid.foot)
     this.margin[goes](laid.margin ? { x: laid.margin.x, y: laid.margin.y, o: 1 } : { o: 0 })
     this.sentOn(items, first)
-    this.choices[goes]({ x: laid.choices.x, y: laid.choices.y, o: Number(this.parts.choices.childElementCount > 0) })
+    this.asks(laid, first)
     for (const item of items) this.puts(item, laid.at.get(item), first)
     const gone = new Set(items.map((item) => item.key))
     for (const key of this.pos.keys()) if (!gone.has(key)) this.pos.delete(key)
     if (first) this.scroll.at(laid.roll?.to ?? 0)
   }
-  /** There is more to be said by her name, or less: it is read once what is under it has made room. */
-  private makesRoom(): void {
-    const tall = this.parts.her.offsetHeight
-    if (Math.abs(tall - this.tall) > 20) this.leaves = Math.max(this.leaves, performance.now() - 200)
-    this.tall = tall
+  /** What is by her name changes where it is; and with her elsewhere, it is said there. */
+  private herSays({ her: goes }: Laid, first: boolean): void {
+    const from = { x: this.her.get('x'), y: this.her.get('y') }
+    const middle = goes.x + this.parts.her.offsetWidth / 2
+    const apart = Math.hypot(middle - this.middle, goes.y - from.y) > ELSEWHERE
+    this.middle = middle
+    // Its own words go sideways, each to its place: all of it only makes room.
+    this.her.one('x').at(goes.x)
+    this.her.one('y')[first || apart ? 'at' : 'to'](goes.y)
+    this.says.turns(from, goes, { apart, still: first, flies: '' })
+  }
+  private asks({ choices: { x, y } }: Laid, first: boolean): void {
+    const rolled = this.rolls.get('choices') ? this.scroll.x : 0
+    const from = { x: this.choices.get('x'), y: this.choices.get('y') - rolled }
+    const flies = this.pressed && isFresh(this.pressed) ? this.pressed.label : ''
+    this.choices.at({ x, o: 1 })
+    this.choices.one('y')[first || Math.abs(y - from.y) > ELSEWHERE ? 'at' : 'to'](y)
+    this.offers.turns(from, { x, y }, { apart: false, still: first, flies })
+  }
+  /** One of the ways was pressed: it is what one says, and goes there from the button. */
+  presses(button: HTMLElement): void {
+    this.pressed = { at: button.getBoundingClientRect(), label: button.textContent, when: performance.now() }
+  }
+  private fromPressed(item: Item, at: { x: number; y: number; o: number; s: number }) {
+    const { pressed } = this
+    if (item.who !== 'you' || !pressed || !isFresh(pressed) || !item.el.textContent.includes(pressed.label)) return null
+    this.pressed = null
+    const { left, top } = this.parts.root.getBoundingClientRect()
+    const [x, y] = [pressed.at.left + pressed.at.width / 2, pressed.at.top + pressed.at.height / 2]
+    return { ...at, x: x - left - item.el.offsetWidth / 2, y: y - top - item.el.offsetHeight / 2, o: 1 }
   }
   /**
    * What is on its way is the one that got there, under another name: it stays where it is. One that didn't get there goes back to
@@ -177,6 +243,7 @@ export class Stage {
     if (heir) {
       this.pos.set(heir.key, pos)
       this.took = performance.now()
+      this.does('takes')
     } else if (this.sent && !first) this.goesBack(this.sent, pos)
     this.sent = null
   }
@@ -209,7 +276,7 @@ export class Stage {
   }
   private puts(item: Item, place: Place | undefined, first: boolean): void {
     const was = this.pos.get(item.key)
-    const pos = was ?? new Springs({ x: 0, y: 0, s: 1, o: 0 }, 150, item.thing ? 21 : 22)
+    const pos = was ?? new Springs({ x: 0, y: 0, s: 1, o: 0 }, 112, item.thing ? 19 : 20)
     this.pos.set(item.key, pos)
     if (this.carried.has(item.key)) return
     if (!place) {
@@ -230,7 +297,7 @@ export class Stage {
     if (item.thing && !item.apart) return { x: this.orb.get('x'), y: this.orb.get('y'), s: 0.03, o: 0.4 }
     // What one writes leaves the field it was written in.
     if (item.key === SENDING) return { ...at, y: this.foot.get('y') - 8, o: 0.3 }
-    return { ...at, y: at.y + 30, o: 0 }
+    return this.fromPressed(item, at) ?? { ...at, y: at.y + 30, o: 0 }
   }
   /** Its letters are of another size: it goes there from the size it was. */
   private grew({ el, thing }: Item, pos: Pos): void {
@@ -249,16 +316,52 @@ export class Stage {
   }
   private draws(laid: Laid, dt: number, at: number): void {
     const loud = this.live.loud()
+    this.feels(at)
     this.lights(loud, at)
     this.herGoes(laid, at)
     for (const one of [this.orb, this.her, this.foot, this.margin, this.choices, this.scroll]) one.step(dt)
     this.looks()
     this.light.draw(dt)
-    this.drawsHer(laid, loud, at)
+    this.drawsHer(loud, at, this.standsAt(dt, at))
     this.drawsRound(laid)
     this.tints(dt)
     const comes = between((at - this.comes - 300) / 260)
     for (const item of this.items) this.drawsOne(item, laid, dt, item.thing ? 1 : comes)
+  }
+  /** What she feels now, and what that does to her. */
+  private feels(now: number): void {
+    const { mode, near, muted } = this.live
+    const is = feelingOf(mode, near, muted)
+    // What went well is seen before she goes on, unless something is wrong by then.
+    const feeling = now - this.well < GLAD && !WRONG.has(is) ? 'glad' : is
+    if (feeling === this.feeling) return
+    const gesture = gestureOf(this.feeling, feeling)
+    this.feeling = feeling
+    this.light.feels(feeling, calm())
+    if (gesture) this.does(gesture)
+  }
+  private does(gesture: Gesture): void {
+    if (calm()) return
+    const { y = 0, r = 0, shivers = false } = GESTURES[gesture]
+    this.stands.one('y').v += y
+    this.stands.one('r').v += r
+    if (shivers) this.shook = performance.now()
+  }
+  /** Where she is seen, with how she stands and breathes: a little, always, and never the same as anything about her. */
+  private standsAt(dt: number, now: number): { x: number; y: number; r: number } {
+    const [x, y, r] = [this.orb.get('x'), this.orb.get('y'), this.orb.get('r')]
+    if (calm()) return { x, y, r }
+    const [seconds, deep] = FELT[this.feeling].breath
+    this.breath = (this.breath + dt / seconds) % 1
+    this.stands.one('y').to(SINKS.has(this.feeling) ? 7 : 0)
+    this.stands.step(dt)
+    const shook = now - this.shook
+    const shivers = shook < SHIVERS ? Math.sin(shook / 17) * 3.4 * (1 - shook / SHIVERS) ** 2 : 0
+    // In as one breathes in, sooner than out.
+    const turn = this.breath * 2 * Math.PI
+    const breath = Math.sin(turn + 0.5 * Math.sin(turn)) * deep
+    const of = r / BALL
+    return { x: x + shivers * of, y: y + this.stands.get('y') * of, r: r * (1 + breath + this.stands.get('r')) }
   }
   /** Her light with whoever speaks, with what gets to her, and with how well she is reached. */
   private lights(loud: number, now: number): void {
@@ -268,9 +371,9 @@ export class Stage {
     wants.amp = Math.max(loud, takes)
     if (takes > 0) wants.listen = 1
     else if (this.live.mode === 'think') wants.listen = 0
-    if (this.live.near === 'far') wants.pale = tries ? 0.35 : 1
-    // It comes and goes, and never evenly: that is how it is heard too.
-    if (this.live.near === 'weak') wants.pale = calm() || Math.sin(now / 170) + Math.sin(now / 73) > 0.2 ? 0.9 : 0.1
+    if (this.live.near === 'far') wants.pale = tries ? 0 : 0.6
+    // It comes and goes, slowly and never evenly: that is how it is heard too.
+    if (this.live.near === 'weak') wants.pale = calm() ? 0.5 : 0.45 + 0.4 * Math.sin(now / 310) * Math.sin(now / 137)
   }
   /** How large she is seen, of what there is room for. */
   private seenAs(now: number): number {
@@ -293,16 +396,16 @@ export class Stage {
     // One is writing: it is there she looks.
     this.light.looks = isWriting(this.parts.foot) ? { x: 0, y: 0.9 } : { x: (x / far) * near, y: (y / far) * near }
   }
-  private drawsHer(laid: Laid, loud: number, at: number): void {
+  private drawsHer(loud: number, at: number, { x, y, r }: { x: number; y: number; r: number }): void {
     const { orb, glow, her } = this.parts
-    const [x, y, r] = [this.orb.get('x'), this.orb.get('y'), this.orb.get('r')]
     orb.style.transform = to(x - CANVAS / 2, y - CANVAS / 2, r / BALL)
     glow.style.transform = to(x - 300, y - 300, 0.16 + r / 118 + loud * 0.16)
+    const color = this.light.color()
+    if (color !== this.color) this.lit.style.setProperty('--feels', color)
+    this.color = color
     her.style.transform = to(this.her.get('x'), this.her.get('y'))
-    // What she does steps aside on a long way, and is read again once it is there.
-    const far = Math.hypot(this.her.one('x').t - this.her.get('x'), this.her.one('y').t - this.her.get('y'))
-    her.style.opacity = String(between(Math.min(1.5 - far / 90, (at - this.leaves - 380) / 200)))
-    her.dataset['align'] = laid.align
+    // From Home she comes first, and what she says once she is there.
+    her.style.opacity = String(between((at - this.comes - 380) / 240))
   }
   private drawsRound(laid: Laid): void {
     const { choices, foot, back, hints } = this.parts

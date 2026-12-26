@@ -34,6 +34,9 @@ export interface Space {
   sized: () => void
 }
 
+/** It isn't as it was asked, and is left so for now: she was stopped, or couldn't go on; she will, later; or it is kept nowhere but here. */
+export type Rests = 'unfinished' | 'later' | 'unsaved'
+
 /** Something she made, as the stage and what is beside it have it. */
 export interface Thing {
   readonly id: string
@@ -63,6 +66,8 @@ export interface Thing {
   open: (on: boolean) => void
   copy: () => Promise<void>
   save: () => void
+  readonly rests: Rests | null
+  stays: (rests: Rests | null) => void
   /** Drawn at every frame, for what lives. */
   draw?: (dt: number) => void
 }

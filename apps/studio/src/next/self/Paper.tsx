@@ -5,7 +5,14 @@ import { busy, opens } from './acts.ts'
 import { carries } from './carry.ts'
 import type { Stage } from './stage.ts'
 import { now, set } from './store.ts'
-import type { Thing } from './types.ts'
+import type { Rests, Thing } from './types.ts'
+
+/** Put away, that it isn't as it was asked is by its name. */
+export const RESTS: Readonly<Record<Rests, string>> = {
+  unfinished: 'Unfinished',
+  later: 'Being finished',
+  unsaved: 'Not saved',
+}
 
 interface Props {
   thing: Thing
@@ -53,6 +60,7 @@ export function Paper({ thing, stage, lays }: Props) {
   return (
     <button ref={tab} type="button" className="self-tab" data-of={thing.id} onKeyDown={key}>
       {thing.name}
+      {thing.rests && <small data-rests={thing.rests}>{RESTS[thing.rests]}</small>}
     </button>
   )
 }

@@ -10,8 +10,10 @@
   --self-voice: #d9762c;
   --self-heard: rgb(217 118 44 / 0.22);
   /* Her light, on what she is by. */
-  --self-lit: rgb(125 104 236 / 0.15);
-  --self-glow: radial-gradient(closest-side, rgb(125 104 236 / 0.13), rgb(125 104 236 / 0.05) 44%, transparent);
+  --self-lit: rgb(var(--feels) / 0.16);
+  /* Her light on the page, in the colour of what she feels: set there, by the stage (next/self/feels.ts). */
+  --feels: 113 91 217;
+  --self-glow: radial-gradient(closest-side, rgb(var(--feels) / 0.15), rgb(var(--feels) / 0.055) 44%, transparent);
   --self-near: rgb(125 104 236 / 0.1);
   /* Her, where the page has nothing to draw her with. */
   --self-ball: radial-gradient(circle at 42% 34%, #ffffff, #b9a9ff 12%, #6d5bd0 46%, #4331a8);
@@ -78,8 +80,8 @@
   --self-line: rgb(255 255 255 / 0.12);
   --self-voice: #f0a468;
   --self-heard: rgb(240 164 104 / 0.26);
-  --self-lit: rgb(150 130 255 / 0.26);
-  --self-glow: radial-gradient(closest-side, rgb(150 130 255 / 0.13), rgb(150 130 255 / 0.05) 44%, transparent);
+  --self-lit: rgb(var(--feels) / 0.28);
+  --self-glow: radial-gradient(closest-side, rgb(var(--feels) / 0.2), rgb(var(--feels) / 0.07) 44%, transparent);
   --self-near: rgb(150 130 255 / 0.18);
   --self-mark: rgb(240 164 104 / 0.3);
   --self-idea: rgb(150 130 255 / 0.08);

@@ -97,6 +97,9 @@ export class Weekend extends Sheet<readonly Spot[]> {
     this.there.add(id)
     this.place()
   }
+  has(id: string): boolean {
+    return this.there.has(id)
+  }
   /** All of it is seen at once, as far as it had come. */
   allArrive(): void {
     for (const b of this.all) this.there.add(b.id)

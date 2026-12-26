@@ -3,6 +3,7 @@
 import type { SpaceRead } from '../../api/personal.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { browserStore, seenOf, standsOf } from '../personal/face/answered.ts'
+import { useMaking, type Making } from '../personal/face/making.ts'
 import { readKept } from '../personal/draft.ts'
 
 interface Left {
@@ -27,13 +28,18 @@ function leftOf(space: SpaceRead | undefined, account: string): Left | null {
   return stands ? { is: 'failed', says: 'Sophia couldn’t answer this one', words } : { says: null, words }
 }
 
+/** What she is making there, or made while one was here. */
+const MADE = { making: 'thinking', ready: 'answered', stuck: 'failed' } as const
+const madeAs = ({ is, says, name }: Making): Left => ({ is: MADE[is], says, words: name })
+
 interface SpaceProps {
   space: SpaceRead | undefined
   account: string
   onPersonal: () => void
 }
 export function Space({ space, account, onPersonal }: SpaceProps) {
-  const left = leftOf(space, account)
+  const making = useMaking()
+  const left = making ? madeAs(making) : leftOf(space, account)
   if (!left) return null
   return (
     <button
@@ -46,7 +52,7 @@ export function Space({ space, account, onPersonal }: SpaceProps) {
     >
       <Mark size={26} />
       <span className="hb-only">{left.says ?? 'Your conversation with Sophia'}</span>
-      <span className="hb-said">{left.is === 'answered' ? left.words : `“${left.words.trim()}”`}</span>
+      <span className="hb-said">{making || left.is === 'answered' ? left.words : `“${left.words.trim()}”`}</span>
     </button>
   )
 }

@@ -444,6 +444,11 @@ p:has(> .self-wrong) .self-w:hover {
 .self-her[data-align='center'] :is(.self-line, .self-acts) {
   justify-content: center;
 }
+/* In a narrow place it is read as any sentence is, one word after another. */
+.self-her[data-align='left'] .self-line {
+  display: block;
+  padding-block: 7px;
+}
 .self-line button {
   text-align: inherit;
   border-radius: 6px;
@@ -467,15 +472,13 @@ p:has(> .self-wrong) .self-w:hover {
 .self-her[data-align='center'] {
   justify-content: center;
 }
-.self-ask {
-  height: 28px;
+.self-line .self-ask {
   color: var(--self-soft);
   font-size: 14px;
-  text-decoration: underline;
+  font-weight: 400;
   text-decoration-color: var(--self-line);
-  text-underline-offset: 4px;
 }
-.self-ask:is(:hover, [aria-expanded='true']) {
+.self-line .self-ask:is(:hover, [aria-expanded='true']) {
   color: var(--hb-ink);
 }
 /* Each of these on a line of its own. */
@@ -535,7 +538,8 @@ p:has(> .self-wrong) .self-w:hover {
   flex-wrap: wrap;
   gap: 8px;
 }
-.self-her:has(:is(.self-short, .self-why, .self-allow, .self-ask)) .self-acts {
+.self-her:has(:is(.self-short, .self-why, .self-allow, .self-ask)) .self-acts,
+.self-her[data-align='left'] .self-acts {
   flex: 1 0 100%;
   margin-top: 8px;
 }
@@ -683,6 +687,19 @@ p:has(> .self-wrong) .self-w:hover {
   border-radius: 30px;
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self-up);
+}
+/* What is beside the field takes its room little by little. */
+.self .self-foot .message-bar.message-bar {
+  transition: padding-inline-start var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-goes);
+}
+.self-talk > * {
+  animation: self-arrives var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-goes) backwards;
+}
+@keyframes self-arrives {
+  from {
+    opacity: 0;
+    scale: 0.86;
+  }
 }
 .self .self-foot .message-bar.message-bar:focus-within {
   box-shadow: var(--vn-shadow-self-field);
@@ -865,6 +882,9 @@ p:has(> .self-wrong) .self-w:hover {
 .self-talk canvas {
   width: 112px;
   height: 28px;
+  /* With less room, the last of it, and not all of it squeezed. */
+  object-fit: cover;
+  object-position: right;
   color: var(--hb-hers);
 }
 .self-hints {
@@ -953,6 +973,20 @@ p:has(> .self-wrong) .self-w:hover {
   pointer-events: auto;
   touch-action: none;
   transition: width var(--vn-motion-duration-self-press) linear;
+}
+/* It isn't as it was asked: a word of it under its name, where it is put away. */
+.self-tab:has(small) {
+  line-height: 14px;
+}
+.self-tab small {
+  display: block;
+  color: var(--self-soft);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 13px;
+}
+.self-tab small:is([data-rests='unfinished'], [data-rests='unsaved']) {
+  color: var(--self-yours);
 }
 .self-notes,
 .self-tab[data-of='notes'] {
@@ -1119,6 +1153,9 @@ p:has(> .self-wrong) .self-w:hover {
   box-shadow: var(--vn-shadow-self);
   font-size: 14px;
 }
+.self-margin[data-row] > .self-main {
+  background: var(--hb-ink);
+}
 .self-rail {
   position: absolute;
   top: 26px;
@@ -1212,6 +1249,7 @@ p:has(> .self-wrong) .self-w:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .self-w,
+  .self .self-foot .message-bar.message-bar,
   .self :is(button, .self-tab) {
     transition: none;
   }
@@ -1220,6 +1258,7 @@ p:has(> .self-wrong) .self-w:hover {
   .self-did {
     animation-duration: 0s;
   }
+  .self-talk > *,
   .self-got,
   .self-got path,
   .self-allow i,

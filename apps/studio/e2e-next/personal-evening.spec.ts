@@ -50,7 +50,7 @@ test('talked with, what is said is seen as it is said, and she can be cut in on,
   await expect(page.getByRole('button', { name: /unmute/i })).toHaveCount(1)
   await press(page, 'Unmute me')
   await press(page, 'Hang up')
-  await expect(her(page)).toContainText('is here, not listening')
+  await expect(her(page)).toContainText('Your microphone is off.')
   // By the keyboard too: the space bar talks and mutes, and Esc puts away what is open.
   await page.locator('#c-log').focus()
   await page.keyboard.press('Space')
@@ -97,7 +97,7 @@ test('stopped, or broken off, what is written stays, and it goes on from there',
   const page = await open(context, 'self=tonight')
   await tells(page)
   await page.getByText('Simulation').click()
-  await press(page, 'Break the letter')
+  await press(page, 'Break it halfway')
   await press(page, 'Yes, write it')
   await expect(her(page)).toContainText('is writing the letter', { timeout: 12_000 })
   await press(page, 'Stop')

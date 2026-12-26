@@ -18,7 +18,7 @@ export async function open(context: BrowserContext, more: string, size: Size = S
   await expect(page.locator('.self-said[data-now]').first()).toBeVisible({ timeout: 20_000 })
   return page
 }
-export const her = (page: Page): Locator => page.locator('.self-her')
+export const her = (page: Page): Locator => page.locator('.self-her:not([inert])')
 /** What is said, seen now. */
 export const now = (page: Page): Locator => page.locator('.self-said[data-kind="said"][data-now]')
 export const press = (page: Page, name: string): Promise<void> =>
@@ -38,14 +38,16 @@ interface Seen {
   rolls: boolean
 }
 const PARTS = [
-  '.self-orb, .self-line > *, .self-ask, .self-short, .self-why, .self-allow, .self-acts, .self-said, .self-choices button, .self-hints button, .self-margin > *',
+  '.self-orb, .self-line, .self-short, .self-why, .self-allow, .self-acts, .self-said, .self-choices button, .self-hints button, .self-margin > *',
   '.self-thing[data-open], .self-tab:not([hidden]), .self-turn, .message-bar, .c3-ai-line, .c3-find-toggle',
 ].join()
 const seen = (page: Page): Promise<Seen[]> =>
   page.evaluate(
     (parts) =>
       [...document.querySelectorAll(parts)]
-        .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        .filter(
+          (el) => !el.closest('[inert]') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        )
         .map((el) => {
           const { left, top, right, bottom, width } = el.getBoundingClientRect()
           // Her canvas is larger than she is.

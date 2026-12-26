@@ -398,6 +398,9 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 - **Needed.** `GET /api/v1/personal/things`, and what changes in them after a revision, as the turns have: per thing its kind, name, versions
   (`{ by, what, when }` and what it says), and what goes on in it now: a step in plain words, since when, and, where it stopped, why and whether it can go on.
   Then, with an `Idempotency-Key`: ask for one, stop, go on, change a part (`{ part, how }` or the words themselves), keep a version the person made, and forget it.
+- **How it ends, when it doesn't end well.** Told apart, for each is another thing to do: it couldn't begin, it broke off (and what there is of it is kept), it broke off again, it was
+  stopped, it is made and not saved, a change wasn't made (and it is as it was), there is no more today. One that broke off twice can be left to be
+  finished by itself: tried again on the server, and told once it is there. One thrown away can be had back for a while.
 - **Whose words are whose.** Each part of a text says which of the person's turns it comes from, or that it is her own idea. The page marks both, so it can't be
   guessed.
 - **What was looked up says so.** A fact of it that comes from outside (a train's hour) has whether it was checked and when. Unchecked, it is drawn as unchecked.

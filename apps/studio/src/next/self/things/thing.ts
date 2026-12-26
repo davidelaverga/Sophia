@@ -1,6 +1,6 @@
 // What the things Sophia makes have in common (docs/plans/personal-face-to-face.md): how one is built on the page, the versions it keeps
 // with who left each like that, and how it is taken out of here. What one is used as is its own: a letter, a weekend, a picture, a list.
-import type { Space, Thing, Version, Who } from '../types.ts'
+import type { Rests, Space, Thing, Version, Who } from '../types.ts'
 import '../../theme/self.css'
 import './things.css'
 
@@ -46,6 +46,7 @@ export abstract class Sheet<Is> implements Thing {
   readonly versions: Version<Is>[] = []
   at = -1
   compares = false
+  rests: Rests | null = null
   protected readonly space: Space
   protected readonly file: string
 
@@ -81,6 +82,12 @@ export abstract class Sheet<Is> implements Thing {
     return null
   }
 
+  stays(rests: Rests | null): void {
+    this.rests = rests
+    if (rests) this.el.dataset['rests'] = rests
+    else delete this.el.dataset['rests']
+    this.told()
+  }
   keep(by: Who, what: string): void {
     this.adds({ by, what, is: this.snapshot(), when: new Date() })
   }

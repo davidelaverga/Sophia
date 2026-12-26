@@ -2,7 +2,7 @@
 // letter, plans a weekend, paints its sea and makes a card of two of them, saying all along what she is doing and, where she can't, why. It
 // is what would tell the space of it in the app (next/self/director.ts), where nobody does yet. All of it is made up, and nothing leaves
 // the page.
-import { adds, asks, busy, hers, note, opens, rest, says, shows, thingOf } from '../src/next/self/acts.ts'
+import { adds, asks, busy, glad, hers, note, opens, rest, says, shows, thingOf } from '../src/next/self/acts.ts'
 import { direct, type Can, type Director } from '../src/next/self/director.ts'
 import { space } from '../src/next/self/made.ts'
 import { now, set } from '../src/next/self/store.ts'
@@ -23,10 +23,11 @@ import {
   type Going,
 } from './self-act.ts'
 import { FLAT } from './self-content.ts'
-import { changesPart, letterNow, offerLetter, partAloud, takesOut } from './self-letter.ts'
+import { changesPart, letterNow, offerLetter, partAloud, takesOut, writeLetter } from './self-letter.ts'
 import { LINES, type LineId } from './self-lines.ts'
+import { savesAgain, throwsAway } from './self-fails.ts'
 import { goesOn } from './self-next.ts'
-import { joinsCard, offersSea } from './self-sea.ts'
+import { joinsCard, offersSea, paintsSea } from './self-sea.ts'
 import { hush, loudness, sayLine } from './self-voice.ts'
 import { checksTrain, plansWeekend, weekendNow } from './self-weekend.ts'
 import { nextWords, understands } from './self-words.ts'
@@ -50,6 +51,7 @@ const offersKeep = act(async (a) => {
     const kept = (await can?.keep(KEEPS)) === true
     if (!kept) return hers('stuck', 'couldn’t keep it', { short: 'You can write it there yourself.' })
     note('Kept, because you said so: it’s in your notes')
+    glad()
     await tells('s10y', b)
     rest()
   })
@@ -196,6 +198,9 @@ export function takes(text: string): (() => void) | null {
   })
 }
 
+/** What each of them is gone on with by. */
+const GOES: Readonly<Record<string, () => void>> = { letter: writeLetter, sea: paintsSea, weekend: plansWeekend }
+const NAMES: Readonly<Record<string, string>> = { letter: 'letter', sea: 'picture', weekend: 'weekend' }
 const story: Director = {
   begins: (is) => (can = is),
   talks: begins,
@@ -219,6 +224,11 @@ const story: Director = {
       })
   },
   joins: () => joinsCard(),
+  goesOn: (id) => {
+    if (thingOf(id)?.rests === 'unsaved') return savesAgain(id)
+    GOES[id]?.()
+  },
+  throws: (id) => throwsAway(id, `the ${NAMES[id] ?? 'paper'}`),
   from: (part) => {
     const line = TALK.find(([mine]) => mine === letterNow()?.from(part))
     return line ? LINES[line[0]].text : null

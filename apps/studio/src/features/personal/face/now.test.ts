@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Row } from '../conversation-view.ts'
-import { hasMore, nowOf, waited } from './now.ts'
+import { hasMore, nowOf } from './now.ts'
 
 const turn = (key: string, author: 'person' | 'sophia', text = key, createdAt = '2026-12-25T20:00:00.000Z'): Row => ({
   kind: 'turn',
@@ -41,11 +41,5 @@ describe('what is now', () => {
     assert.deepEqual(nowOf(rows), rows)
     assert.equal(hasMore(rows, nowOf(rows)), false)
     assert.deepEqual(nowOf([]), [])
-  })
-})
-
-describe('how long it has been', () => {
-  it('counts a wait only once it is one, and only while something true is known of it', () => {
-    assert.deepEqual([1, 12.7, 130, 4000, -5].map(waited), ['', '12 s', '2 min', '', ''])
   })
 })

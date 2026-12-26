@@ -1,6 +1,6 @@
 // The person's own space, face to face with Sophia (docs/plans/personal-face-to-face.md): what there is to see and to press. Where each piece
 // stands and how it goes there is the stage's (use-stage.ts); what is served, its words and its writes are the personal space's own.
-import { useMemo, type RefObject } from 'react'
+import { useMemo, useRef, type MouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { daysOf, type Row } from '../../features/personal/conversation-view.ts'
 import { FindLens } from '../../features/personal/Find.tsx'
@@ -12,6 +12,7 @@ import { HerCard } from './HerCard.tsx'
 import { NOTES } from './notes.ts'
 import { Paper } from './Paper.tsx'
 import { entriesOf } from './said.ts'
+import type { Stage } from './stage.ts'
 import { useSelf, type Act, type HerIs, type Mode, type Self } from './store.ts'
 import { Talked } from './Talked.tsx'
 import { AT_REST, useAnswered, useBegins, useHints, useNotes, useOwn, useSounds } from './use-self.ts'
@@ -61,7 +62,16 @@ function Rail({ self, rows }: { self: Self; rows: readonly Row[] }) {
   )
 }
 
-function Choices({ box, choices }: { box: RefObject<HTMLDivElement | null>; choices: readonly Act[] }) {
+interface ChoicesProps {
+  box: RefObject<HTMLDivElement | null>
+  choices: readonly Act[]
+  stage: RefObject<Stage | null>
+}
+function Choices({ box, choices, stage }: ChoicesProps) {
+  const press = (choice: Act) => (e: MouseEvent<HTMLButtonElement>) => {
+    if (!choice.aside) stage.current?.presses(e.currentTarget)
+    answers(choice)
+  }
   return (
     <div ref={box} className="self-choices">
       {choices.map((choice, i) => (
@@ -69,7 +79,7 @@ function Choices({ box, choices }: { box: RefObject<HTMLDivElement | null>; choi
           key={choice.label}
           type="button"
           data-first={(i === 0 && !choice.aside) || undefined}
-          onClick={() => answers(choice)}
+          onClick={press(choice)}
         >
           {choice.label}
         </button>
@@ -149,7 +159,9 @@ function useSaid(props: SelfSpaceProps, is: Self, page: boolean) {
     [rows, is.live, only],
   )
   const begun = is.did.length > 0 || entries.some((one) => one.now && one.who === 'you')
-  const told = useTold(props, { begun, answered: useAnswered(entries, page) })
+  const talked = useRef(false)
+  if (is.talks) talked.current = true
+  const told = useTold(props, { begun, talked: talked.current, answered: useAnswered(entries, page) })
   const more = entries.some((one) => !one.now && one.kind !== 'day')
   return { entries, her: saysOf(is.her, told), more }
 }
@@ -188,7 +200,7 @@ export function SelfSpace(props: SelfSpaceProps) {
         <Beside box={refs.margin} {...{ self, entries, page }} />
         <canvas ref={refs.orb} className="self-orb" aria-hidden />
         <HerCard card={refs.her} her={her} did={is.did} />
-        <Choices box={refs.choices} choices={is.choices} />
+        <Choices box={refs.choices} choices={is.choices} stage={stage} />
         <Hints box={refs.hints} hints={hints} onSay={(words) => void props.actions.start(words)} />
         <Turn button={refs.back} page={page} hidden={!turns} open={self.open !== null} />
         <Foot foot={refs.foot} composer={props.composer} {...{ talks: is.talks, muted: is.muted, deaf: is.deaf }} />

@@ -1,6 +1,7 @@
 // What the person's own space (SelfSpace.tsx) takes from what is served and from what goes on here: the notes as a paper, what is new, what could be written, and how one comes and goes.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { fromHome, leavesFace } from '../../features/personal/face/from-home.ts'
+import { seesMade } from '../../features/personal/face/making.ts'
 import type { SelfSpaceProps } from '../../features/personal/face/self-props.ts'
 import { closes, opens, thingOf } from './acts.ts'
 import { directorNow } from './director.ts'
@@ -82,6 +83,7 @@ export function useBegins({ hidden, rows, write }: SelfSpaceProps, stage: Return
     if (!loaded) return undefined
     const on = stage.current
     if (on) fromHome(on)
+    seesMade()
     directorNow()?.begins({ keep: (text) => keeps.current(text) })
     return () => {
       // She hears nobody who isn't here.

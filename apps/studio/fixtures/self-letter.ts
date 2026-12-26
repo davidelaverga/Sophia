@@ -1,12 +1,13 @@
 // The letter to her sister, in the simulated evening (self-story.ts): written from what Mara said, looked over, changed a part at a time, and
 // told what changed in the weekend.
-import { adds, asks, cant, hers, herTo, note, opens, removes, rest, thingOf } from '../src/next/self/acts.ts'
+import { adds, asks, cant, glad, hers, herTo, note, opens, rest, thingOf } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now, set } from '../src/next/self/store.ts'
 import { Letter, textOf, type Way } from '../src/next/self/things/letter.ts'
 import { act, by, doing, hears, pause, points, stopper, tale, tells, thinks, type Going } from './self-act.ts'
 import { LETTER } from './self-content.ts'
 import { LINES, type LineId } from './self-lines.ts'
+import { begins, breaks, breaksOff, keptSafe, slowly, throwsAway, type Making } from './self-fails.ts'
 import { goesOn } from './self-next.ts'
 
 export const letterNow = (): Letter | null => {
@@ -24,16 +25,14 @@ export function offerLetter(): void {
     { label: 'Not yet', run: notYet },
   ])
 }
-function throwAway(): void {
-  removes('letter')
-  note('You threw the letter away')
-  offerLetter()
-}
-const stop = () =>
-  stopper('the letter', 'What’s written is kept.', [
-    { label: 'Go on', run: writeLetter },
+const throwAway = () => throwsAway('letter', 'the letter')
+const stop = () => {
+  const acts = [
+    { label: 'Go on', run: () => writeLetter() },
     { label: 'Throw it away', quiet: true, run: throwAway },
-  ])
+  ]
+  return stopper('the letter', 'What’s written is kept.', acts, () => letterNow()?.stays('unfinished'))
+}
 
 const FROM: readonly LineId[] = ['m1', 'm2', 'm3']
 async function goesOver(letter: Letter, a: Going) {
@@ -50,27 +49,35 @@ async function goesOver(letter: Letter, a: Going) {
   quotes[0]?.classList.remove('on')
   await pause(200, a)
 }
-/** The service she writes with breaks off here, where the page was asked to have it fail. */
-const BREAKS = { paragraph: 'miss', word: 6 }
-function breaksOff(): void {
-  tale.stuck = false
-  note('The letter broke off halfway: the writing service closed the connection', 'no')
-  const again = () => {
-    removes('letter')
-    writeLetter()
-  }
-  hers('stuck', 'couldn’t finish the letter', {
-    short: 'What’s written is kept.',
-    why: 'The service she writes with closed the connection halfway. Nothing is lost.',
-    acts: [
-      { label: 'Go on from there', run: writeLetter },
-      { label: 'Start again', quiet: true, run: again },
-    ],
-  })
+/** It breaks off here, where the page was asked to have it fail; and the second time, a little further on. */
+const BREAKS = [
+  { paragraph: 'miss', word: 6 },
+  { paragraph: 'come', word: 4 },
+] as const
+const breaksAt = (paragraph: string, nth: number) => {
+  const { paragraph: at, word } = BREAKS[tale.stuck ? 0 : 1]
+  return breaks() && paragraph === at && nth === word
+}
+const finishes = () => {
+  const letter = letterNow()
+  for (const word of letter?.wordsOf() ?? []) word.classList.add('on')
+  letter?.keep('sophia', 'The letter, with your words')
+  letter?.marksYours(true)
+  letter?.marksIdea(true)
+  glad()
+}
+const MAKING: Making = {
+  id: 'letter',
+  what: 'the letter',
+  kept: 'What’s written is kept.',
+  goesOn: () => writeLetter(),
+  at: () => by(letterNow()?.next()?.word, 10)(),
+  finishes,
 }
 /** Word by word, each line of hers from where it was said; whether it came to its end. */
 async function writes(letter: Letter, a: Going): Promise<boolean> {
   hers('write', 'is writing the letter', { acts: [stop()], at: by(letter.next()?.word, 14) })
+  const waits = slowly('the letter', 'is writing the letter')
   let [paragraph, nth] = ['', 0]
   for (let next = letter.next(); next; next = letter.next()) {
     if (next.paragraph !== paragraph) {
@@ -85,21 +92,31 @@ async function writes(letter: Letter, a: Going): Promise<boolean> {
     letter.writes(next.word)
     nth += 1
     herTo(by(next.word, 14))
-    await pause(62 + (/[.,]$/u.test(next.word.textContent) ? 190 : 0), a)
-    if (tale.stuck && paragraph === BREAKS.paragraph && nth === BREAKS.word) return false
+    await waits(a, 62 + (/[.,]$/u.test(next.word.textContent) ? 190 : 0))
+    if (breaksAt(paragraph, nth)) return false
   }
   return true
 }
 export const writeLetter = act(async (a) => {
   const begun = letterNow()
+  if (!begun && !(await begins(MAKING, a))) return
   const letter = begun ?? new Letter(space, LETTER)
   if (!begun) adds(letter)
+  letter.stays(null)
   opens('letter')
   if (!begun) await goesOver(letter, a)
-  if (!(await writes(letter, a))) return breaksOff()
+  if (!(await writes(letter, a))) return breaksOff(MAKING)
   hers('check', 'is checking it against what you said')
   await pause(1100, a)
   letter.keep('sophia', 'The letter, with your words')
+  if (!keptSafe(MAKING, () => showsLetter())) return
+  showsLetter()
+})
+const showsLetter = act(async (a) => {
+  const letter = letterNow()
+  if (!letter) return rest()
+  opens('letter')
+  glad()
   note('Wrote the letter. One part is her own idea: the weekend by the sea')
   await tells('s4', a, {
     marked: () => {
@@ -148,6 +165,22 @@ export async function takesOut(letter: Letter, id: string, a: Going): Promise<vo
   note('Took a part out of the letter')
 }
 
+/** It couldn't be changed: its words are as they were, and so is all the rest. */
+function unchanged(letter: Letter, id: string, how: Way): void {
+  tale.unchanged = false
+  for (const word of letter.wordsOf(id)) word.classList.add('on')
+  letter.changing(id, false)
+  letter.open(true)
+  note('Couldn’t change that part: the service she writes with didn’t answer', 'no')
+  hers('stuck', 'couldn’t change that part', {
+    short: 'It’s just as it was.',
+    why: 'The service she writes with didn’t answer.',
+    acts: [
+      { label: 'Try again', run: act((a) => changes(how, a)) },
+      { label: 'Leave it', quiet: true, run: rest },
+    ],
+  })
+}
 /** A part of the letter, changed there and nowhere else. */
 async function changes(how: Way, a: Going) {
   const [letter, id] = [letterNow(), now().part]
@@ -170,6 +203,10 @@ async function changes(how: Way, a: Going) {
     herTo(by(word, 8))
     await pause(15, a)
   }
+  if (tale.unchanged) {
+    await pause(1200, a)
+    return unchanged(letter, id, how)
+  }
   const words = letter.replace(id, to)
   await pause(180, a)
   for (const word of words) {
@@ -180,6 +217,7 @@ async function changes(how: Way, a: Going) {
   letter.changing(id, false)
   letter.keep('sophia', `Made a part ${how}`)
   note(`Made a part of the letter ${how}. The rest is as it was`)
+  glad()
   letter.open(true)
   set({ part: id })
   await tells('s11', a)

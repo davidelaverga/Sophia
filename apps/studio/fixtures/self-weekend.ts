@@ -1,11 +1,12 @@
 // The weekend by the sea, in the simulated evening (self-story.ts): planned a day at a time, its train looked up (the first time nobody
 // answers), and put right by what that says.
-import { adds, hers, herTo, note, nowSays, opens, rest, thingOf } from '../src/next/self/acts.ts'
+import { adds, glad, hers, herTo, note, nowSays, opens, rest, thingOf } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { Weekend } from '../src/next/self/things/weekend.ts'
 import { act, by, doing, nudge, pause, points, stopper, tale, tells, type Going } from './self-act.ts'
 import { WEEKEND } from './self-content.ts'
 import { offersTrain, saysTrain } from './self-letter.ts'
+import { begins, breaks, breaksOff, keptSafe, slowly, type Making } from './self-fails.ts'
 import { goesOn } from './self-next.ts'
 
 export const weekendNow = (): Weekend | null => {
@@ -22,20 +23,54 @@ function stop(weekend: Weekend) {
     weekend.keep('sophia', 'As far as it had come')
   })
 }
-export const plansWeekend = act(async (a) => {
-  const weekend = new Weekend(space, WEEKEND)
-  adds(weekend)
-  opens('weekend')
-  for (const [nth, day] of ['Friday', 'Saturday', 'Sunday'].entries()) {
-    hers('write', `is planning ${day}`, { acts: [stop(weekend)] })
-    for (const { id } of weekend.blocks.filter((block) => block.day === nth)) {
+const DAYS = ['Friday', 'Saturday', 'Sunday']
+/** On which day it breaks off, and does once more. */
+const BREAKS = { first: 1, again: 2 }
+const MAKING: Making = {
+  id: 'weekend',
+  what: 'the weekend',
+  kept: 'What’s planned is kept.',
+  goesOn: () => plansWeekend(),
+  at: () => {
+    const weekend = weekendNow()
+    const next = weekend?.blocks.find(({ id }) => !weekend.has(id))
+    return next ? by(weekend?.blockEl(next.id), -16)() : null
+  },
+  finishes: () => {
+    weekendNow()?.allArrive()
+    weekendNow()?.keep('sophia', 'The weekend')
+    glad()
+  },
+}
+async function plans(weekend: Weekend, a: Going): Promise<boolean> {
+  const waits = slowly('the weekend', 'is planning the weekend')
+  for (const [nth, day] of DAYS.entries()) {
+    const left = weekend.blocks.filter((block) => block.day === nth && !weekend.has(block.id))
+    if (left.length > 0) hers('write', `is planning ${day}`, { acts: [stop(weekend)] })
+    for (const [i, { id }] of left.entries()) {
       hersAt(weekend, id)
-      await pause(330, a)
+      await waits(a, 330)
       weekend.arrives(id)
-      await pause(200, a)
+      await waits(a, 200)
+      if (breaks() && i === 1 && nth === (tale.stuck ? BREAKS.first : BREAKS.again)) return false
     }
   }
+  return true
+}
+export const plansWeekend = act(async (a) => {
+  const begun = weekendNow()
+  if (!begun && !(await begins(MAKING, a))) return
+  const weekend = begun ?? new Weekend(space, WEEKEND)
+  if (!begun) adds(weekend)
+  weekend.stays(null)
+  opens('weekend')
+  if (!(await plans(weekend, a))) return breaksOff(MAKING)
   weekend.keep('sophia', 'The weekend')
+  if (keptSafe(MAKING, () => planned())) planned()
+})
+const planned = act(async (a) => {
+  opens('weekend')
+  glad()
   note('Planned the weekend, with a free afternoon on Saturday')
   await checks(a)
 })

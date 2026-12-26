@@ -21,9 +21,3 @@ export function nowOf(rows: readonly Row[]): readonly Row[] {
 /** Whether there is more to the talk than that. */
 export const hasMore = (rows: readonly Row[], now: readonly Row[]): boolean =>
   rows.filter((row) => row.kind !== 'day').length > now.length
-
-/** «12 s»: from three on, for a moment isn't a wait; over an hour nothing true is known of it. */
-export function waited(seconds: number): string {
-  if (!(seconds >= 3 && seconds < 3600)) return ''
-  return seconds < 60 ? `${String(Math.floor(seconds))} s` : `${String(Math.floor(seconds / 60))} min`
-}

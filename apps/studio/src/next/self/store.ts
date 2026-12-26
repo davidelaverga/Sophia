@@ -79,8 +79,9 @@ export interface Self {
   muted: boolean
   /** She hears nothing just now: the microphone is gone, or it waits while something is put right; null while she does. */
   deaf: 'gone' | 'waits' | null
-  /** How many times she was tried to be reached again. */
+  /** How many times she was tried to be reached again; and how many things went well that she had a hand in. */
   tried: number
+  glad: number
   did: readonly Done[]
   /** Something of one that is open has changed: its versions, or how it is seen. */
   turn: number
@@ -106,6 +107,7 @@ const NEW: Self = {
   muted: false,
   deaf: null,
   tried: 0,
+  glad: 0,
   did: [],
   turn: 0,
 }

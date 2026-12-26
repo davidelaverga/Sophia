@@ -82,6 +82,7 @@ const FEATURES = new Set([
   'features/personal/Conversation.tsx',
   'features/personal/conversation-view.ts',
   'features/personal/Find.tsx',
+  'features/personal/face/making.ts',
   'features/personal/face/now.ts',
   'features/personal/face/from-home.ts',
   'features/personal/face/self-props.ts',

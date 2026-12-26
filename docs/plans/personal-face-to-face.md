@@ -63,8 +63,8 @@ one leaves out why.
 | She can't answer here | she is pale, and the field shut | can't answer right now | Check again |
 | She couldn't answer one | said under it, as everywhere | | Ask again |
 
-A talk aloud, simulated. She says it herself where she can, for one may not be looking; and where she can't, a plucked string does (`next/self/sounds.ts`): joined, gone,
-muted, unplugged, broken off, and that it is one's turn.
+A talk aloud, simulated. She says it herself where she can, for one may not be looking; and where she can't, a soft low note does, far under her voice (`next/self/sounds.ts`): joined,
+gone, muted, unplugged, broken off.
 
 | What happens | What is seen | What is heard | What can be done |
 | --- | --- | --- | --- |
@@ -76,6 +76,31 @@ muted, unplugged, broken off, and that it is one's turn.
 | The connection is weak; gone | her light comes and goes; she is far | it breaks; back, «You're back. I have everything you said.», and what was cut is said again | nothing |
 | She isn't sure of a word | that word is marked | «Did you say “write”, or “ride”?» | either, by a press |
 | She heard wrong | any word of it can be pressed, and changed there | | Done, Cancel |
+
+**What she makes** goes wrong in as many ways, and the same way whatever it is (simulated, `fixtures/self-fails.ts`). What there is of it is never lost, she stands where
+it broke off, and there is always a way on.
+
+| What happens | What is said | What can be done |
+| --- | --- | --- |
+| She can't begin it | couldn't start it; nothing you told her is lost | Try again, Not now; nothing is left behind |
+| It breaks off halfway | couldn't finish it; what's written is kept | Go on from there, Leave it for now |
+| And again | couldn't finish it this time either | Finish it later: she does it by herself, and says when it is there. Try once more |
+| It takes long (7 s) | is still at it; you can do something else meanwhile | Stop |
+| It is stopped | stopped: you asked her to | Go on, or leave it |
+| It can't be changed, or joined to another | it's just as it was; both are | Try again, Leave it |
+| It can't be saved | it's only on this page for now | Save it again; until then it isn't shown as one that is kept |
+| No more today | can't make more today; you can go on talking to her | |
+| It is thrown away | that it was | Bring it back |
+| One comes back to one that was left | Unfinished, Being finished or Not saved, by its name | Go on with it, Throw it away, Save it again |
+| One is at Home meanwhile | what she is at, that it's ready, or that she couldn't | its own piece, which leads there |
+
+**What she feels** is seen in her light (`next/self/feels.ts`): thirteen feelings, each with its colours, its breath and, where something happens to her, a gesture. They are made in one
+space of colour (OKLCH), so none is louder than another, and what runs through her is near what she is. Each comes over her from where it happens: red from
+below, where the person is, when a microphone is lost; and with no connection her colour leaves her from the edge in. The page's own light has her colour too. It is never
+the only thing that says it.
+
+**What is by her name turns into what comes next** (`next/self/turns.ts`): a word that is still there goes to its new place, one that isn't goes out where it was, and a new one comes
+once there is room for it. What is pressed as an answer goes from the button to where it is what one said.
 
 **Not there when she answers.** Her answer is waited for anywhere in the app (`face/Watch.ts`). Home says she thinks, that she answered, that she couldn't, and what was
 left unsent. The tab's name says it came. A notification, to whoever asked for it on that browser, says only that she did, never what. Back in the space, when
@@ -97,5 +122,5 @@ she answered is by her name. What was seen last is one number, kept on the devic
 
 ## Checked
 
-`e2e-next/personal-face.spec.ts` (what is served), `e2e-next/personal-known.spec.ts` (each way it can fail, provoked) and `e2e-next/personal-evening.spec.ts` (the evening), at 1440, 1280, 1024 and 390; unit tests beside each
+`e2e-next/personal-face.spec.ts` (what is served), `e2e-next/personal-known.spec.ts` (each way a message can fail, provoked), `e2e-next/personal-making.spec.ts` (each way what she makes can) and `e2e-next/personal-evening.spec.ts` (the evening), at 1440, 1280, 1024 and 390; unit tests beside each
 pure file; the four things compared with the prototype's own, picture by picture. Not checked: a real phone, a screen reader, a modest graphics card, a real voice.

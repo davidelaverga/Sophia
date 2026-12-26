@@ -14,6 +14,20 @@ interface Button {
   run: () => void
 }
 const DAY = 86_400_000
+type Fails = 'noStart' | 'stuck' | 'stuckAgain' | 'slow' | 'unchanged' | 'unsaved' | 'unjoined' | 'spent'
+/** What she makes, as it is made to go wrong, each once. */
+const MADE: readonly (readonly [Fails, string])[] = [
+  ['noStart', 'Fail to start it'],
+  ['stuck', 'Break it halfway'],
+  ['stuckAgain', 'Break it again'],
+  ['slow', 'Take long'],
+  ['unchanged', 'Fail to change it'],
+  ['unsaved', 'Fail to save it'],
+  ['unjoined', 'Fail to join them'],
+  ['spent', 'Nothing more today'],
+]
+const madeOf = (): readonly Button[] =>
+  MADE.map(([is, name]) => ({ label: () => name, on: () => tale[is], run: () => (tale[is] = !tale[is]) }))
 /** The same page with another of the evenings, or at another hour. */
 function goesTo(change: (fx: readonly string[]) => readonly string[]): void {
   const url = new URL(location.href)
@@ -53,7 +67,6 @@ const groupsOf = (first: boolean, server: SelfServer): readonly (readonly Button
     { label: () => 'Block the microphone', on: () => tale.deaf, run: () => (tale.deaf = !tale.deaf) },
     { label: () => 'Unplug it as I talk', on: () => tale.unplugged, run: () => (tale.unplugged = !tale.unplugged) },
     { label: () => 'Plug it back in', run: plugsBack },
-    { label: () => 'Think for long', on: () => tale.slow, run: () => (tale.slow = !tale.slow) },
     { label: () => 'Say nothing', on: () => tale.silent, run: () => (tale.silent = !tale.silent) },
     { label: () => 'Hear me wrong', on: () => tale.mishears, run: () => (tale.mishears = !tale.mishears) },
     { label: () => 'Weaken the connection', on: () => tale.weak, run: () => (tale.weak = !tale.weak) },
@@ -62,7 +75,6 @@ const groupsOf = (first: boolean, server: SelfServer): readonly (readonly Button
       on: () => tale.offline,
       run: () => goesOffline(!tale.offline),
     },
-    { label: () => 'Break the letter', on: () => tale.stuck, run: () => (tale.stuck = !tale.stuck) },
   ],
   [
     {
@@ -108,7 +120,7 @@ const LONG = 20_000
 export function startEvening(first: boolean, server: SelfServer): void {
   startStory(first)
   server.followedBy(takes)
-  draws([...groupsOf(first, server), serverOf(server)])
+  draws([...groupsOf(first, server), madeOf(), serverOf(server)])
 }
 /** The talk as it is served, and by it how its server can be made to fail. */
 export const startServer = (server: SelfServer): void => draws([serverOf(server)])

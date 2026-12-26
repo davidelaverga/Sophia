@@ -112,18 +112,24 @@ const MODE: Readonly<Record<Told['is'], Mode>> = {
   offline: 'offline',
   yours: 'yours',
 }
+/** What is said of a talk that isn't on. */
 interface Been {
-  /** Something was said already, or done. */
+  /** Something was said already, or done; and there was a talk aloud, that is over. */
   begun: boolean
+  talked: boolean
   /** She answered since one turned back. */
   answered: boolean
 }
 /** With a voice to talk with, how that begins; and, read back, that she answered below. */
-function wordsOf({ name, words, is }: Told, { begun, answered }: Been): Pick<HerIs, 'name' | 'says'> {
-  if (is !== 'rest') return { name, says: words }
-  if (answered) return { name, says: 'has answered' }
-  if (words !== 'is here' || !directorNow()) return { name, says: words }
-  return begun ? { name, says: 'is here, not listening' } : { name: 'Press Talk', says: 'and Sophia listens' }
+function wordsOf(
+  { name, words, short, is }: Told,
+  { begun, talked, answered }: Been,
+): Pick<HerIs, 'name' | 'says' | 'short'> {
+  if (is !== 'rest') return { name, says: words, short }
+  if (answered) return { name, says: 'has answered', short }
+  if (words !== 'is here' || !directorNow()) return { name, says: words, short }
+  if (talked) return { name, says: words, short: 'Your microphone is off.' }
+  return begun ? { name, says: words, short } : { name: 'Press Talk', says: 'and Sophia listens', short }
 }
 
 const SECOND = 1000
@@ -153,11 +159,10 @@ export function useTold(props: SelfSpaceProps, been: Been): HerIs | null {
     unreached: waits.unreached,
   })
   if (!is) return null
-  const { short, why, near } = is
+  const { why, near } = is
   return {
     is: MODE[is.is],
     ...wordsOf(is, been),
-    short,
     why,
     near,
     at: null,
