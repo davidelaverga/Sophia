@@ -7,7 +7,20 @@ import { direct, type Can, type Director } from '../src/next/self/director.ts'
 import { space } from '../src/next/self/made.ts'
 import { now, set } from '../src/next/self/store.ts'
 import { Checklist } from '../src/next/self/things/list.ts'
-import { act, cutsIn, doing, hears, isGoing, mutes, stops, tale, tells, thinks } from './self-act.ts'
+import {
+  act,
+  cutsIn,
+  doing,
+  hears,
+  isGoing,
+  mutes,
+  stops,
+  tale,
+  tells,
+  thinks,
+  writesInstead,
+  type Going,
+} from './self-act.ts'
 import { FLAT } from './self-content.ts'
 import { changesPart, letterNow, offerLetter, partAloud, takesOut } from './self-letter.ts'
 import { LINES, type LineId } from './self-lines.ts'
@@ -54,6 +67,23 @@ const offersKeep = act(async (a) => {
 /* ── The talk ── */
 const talks = act(async (a) => {
   if (now().part !== null && now().open === 'letter') return partAloud(a)
+  await goesOnTalking(a)
+})
+/** What was heard was put right: she answers that, and the talk goes on. */
+const corrected = (key: string): void =>
+  doing(async (a) => {
+    set({ deaf: null })
+    const line = now().live.find((one) => one.key === key)?.line
+    const at = TALK.findIndex(([mine]) => mine === line)
+    const heard = TALK[at]
+    if (heard) {
+      await thinks(a)
+      tale.talked = at + 1
+      await tells(heard[1], a)
+    }
+    await goesOnTalking(a)
+  })
+async function goesOnTalking(a: Going): Promise<void> {
   for (let next = nextLine(); next; next = nextLine()) {
     const [mine, hersNext] = next
     await hears(mine, a)
@@ -66,10 +96,6 @@ const talks = act(async (a) => {
   hers('listen', 'is listening to you', {
     why: 'In this simulation she only hears Mara’s story. Write to her what you’d like: “plan the weekend”, “paint the sea”.',
   })
-})
-const writesInstead = () => {
-  rest()
-  document.querySelector<HTMLElement>('#c-input')?.focus()
 }
 function deaf(): void {
   note('Your browser is blocking the microphone', 'no')
@@ -155,6 +181,7 @@ const story: Director = {
   ends,
   mutes,
   cutsIn,
+  corrected,
   loud: loudness,
   hints: () => {
     const next = nextLine()

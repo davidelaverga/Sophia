@@ -11,8 +11,11 @@ export const SETTLE_MS = 1_500
 
 /** The turn, in the document and drawn: a space kept mounted under a hidden place (PersonalSpace) has it and shows nothing. */
 const drawnTurn = (turnId: string): HTMLElement | null => {
-  const turn = document.querySelector<HTMLElement>(`.msg[data-turn="${CSS.escape(turnId)}"]`)
-  return turn !== null && turn.getClientRects().length > 0 ? turn : null
+  const is = `[data-turn="${CSS.escape(turnId)}"]`
+  // Face to face each is a piece of the stage, there also while it isn't seen (next/self/Said.tsx).
+  const turn = document.querySelector<HTMLElement>(`.msg${is}, .self-said${is}`)
+  const seen = turn !== null && turn.getClientRects().length > 0 && getComputedStyle(turn).visibility !== 'hidden'
+  return seen ? turn : null
 }
 
 /** In sight: its box meets its log's (`.msgs`, the scrollport) and the window's. */

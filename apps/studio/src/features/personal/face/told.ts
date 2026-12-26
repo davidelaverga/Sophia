@@ -5,7 +5,7 @@ import type { Row } from '../conversation-view.ts'
 
 export type Does = 'rest' | 'listen' | 'think' | 'stuck' | 'offline'
 /** What can be done now, by name: the page gives each its words and what it does (next/self/use-told.ts). */
-export type Way = 'send' | 'stop' | 'open' | 'ask' | 'tell' | 'untell' | 'copy' | 'reload' | 'check'
+export type Way = 'send' | 'stop' | 'open' | 'ask' | 'tell' | 'untell' | 'signIn' | 'check'
 export interface Told {
   is: Does
   words: string
@@ -60,14 +60,17 @@ const askedAt = (now: readonly Row[]): number | null => {
 const waits = (now: readonly Row[]) => now.some((row) => row.kind === 'typing')
 
 function offline({ now }: Happens): Told {
-  const why = waits(now) ? 'Your message got to her. Her answer will be here once you’re back online.' : ''
-  return say('offline', 'can’t be reached while you’re offline', { why })
+  return waits(now)
+    ? say('offline', 'got your message', {
+        why: 'You’re offline now. Her answer will be here when you’re back online.',
+      })
+    : say('offline', 'can’t be reached while you’re offline')
 }
 
 function opens({ read, at }: Happens): Told | null {
   if (read.state === 'failed')
     return say('stuck', 'couldn’t open your conversation', {
-      why: 'The server didn’t answer. Everything you’ve said is safe there, and it’s tried again every few seconds.',
+      why: 'The server didn’t answer. Everything you’ve said is safe. We try again every few seconds.',
       ways: ['open'],
     })
   if (read.state !== 'loading') return null
@@ -82,30 +85,29 @@ function opens({ read, at }: Happens): Told | null {
 const UNSENT: Readonly<Record<Unsent, { words: string; why: string; ways: readonly Way[] }>> = {
   refused: {
     words: 'didn’t get your message',
-    why: 'The server couldn’t take it. Your words are back in the field, just as you wrote them.',
+    why: 'Something went wrong on our side. Your words are in the box below, just as you wrote them.',
     ways: ['send'],
   },
   unconfirmed: {
     words: 'may not have got your message',
-    why: 'The connection broke on the way. Send it again: if it did get there, it won’t be there twice.',
+    why: 'The connection broke. You can send it again: she’ll only get it once.',
     ways: ['send'],
   },
   ended: {
     words: 'didn’t get your message',
-    why: 'Your session has ended. Copy your words first: signing in again clears them from this device.',
-    ways: ['copy', 'reload'],
+    why: 'You’ve been signed out. This button copies your words. After you sign in, paste them here.',
+    ways: ['signIn'],
   },
 }
 /** Its key is of those very words: changed, it is another message. */
-const CHANGED =
-  'The connection broke on the way. You’ve changed it since: if the first one did get there, both will be.'
+const CHANGED = 'The connection broke. You’ve changed your message since, so she may get both.'
 
 function sends({ sending, unsent, at }: Happens): Told | null {
   if (sending !== null) {
     const long = at - sending >= LONG.sending
-    return say('think', 'is getting your message', {
+    return say('think', long ? 'hasn’t got your message yet' : 'is getting your message', {
       since: sending,
-      why: long ? 'It’s taking longer than usual. If it doesn’t get there, your words come back to you.' : '',
+      why: long ? 'It’s taking longer than usual. You won’t lose your words.' : '',
       ways: long ? ['stop'] : [],
     })
   }
@@ -115,16 +117,16 @@ function sends({ sending, unsent, at }: Happens): Told | null {
 }
 
 const TELLS: Readonly<Record<Tells, { why: string; ways: readonly Way[] }>> = {
-  can: { why: 'You can leave: her answer will be here when you’re back.', ways: ['tell'] },
-  does: { why: 'You can leave: you’ll be told when she answers.', ways: ['untell'] },
-  blocked: { why: 'You can leave: her answer will be here when you’re back.', ways: [] },
+  can: { why: 'You can do something else meanwhile. Her answer will stay here for you.', ways: ['tell'] },
+  does: { why: 'You can do something else meanwhile. You’ll get a notification when she answers.', ways: ['untell'] },
+  blocked: { why: 'You can do something else meanwhile. Her answer will stay here for you.', ways: [] },
 }
 function answers({ now, unreached, tells, at }: Happens): Told | null {
   if (!waits(now)) return null
   const since = askedAt(now)
   if (unreached)
-    return say('offline', 'can’t be reached just now', {
-      why: 'Your message got to her. Her answer will show here as soon as the server is back.',
+    return say('offline', 'got your message', {
+      why: 'The connection was lost after that. Her answer will show here when the connection is back.',
       ways: ['ask'],
     })
   const long = since !== null && at - since >= LONG.answer
@@ -140,7 +142,7 @@ export function told(is: Happens): Told | null {
   if (is.now.some((row) => row.kind === 'failed' || row.kind === 'stale')) return null
   if (!is.can)
     return say('stuck', 'can’t answer here right now', {
-      why: 'What you write would not be kept, so the field waits. What you’ve said and your notes are here.',
+      why: 'What you write now wouldn’t be kept, so it can’t be sent. What you’ve said and your notes are here.',
       ways: ['check'],
     })
   return say('rest', is.away === null ? 'is here' : `answered ${is.away}, while you were away`)

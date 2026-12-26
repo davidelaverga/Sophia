@@ -132,7 +132,12 @@ const marksOf = ({ reads, open }: Self, { unsent }: SelfSpaceProps) => ({
 /** All that was said, and what is said by her name now. */
 function useSaid(props: SelfSpaceProps, is: Self, page: boolean) {
   const { rows } = props
-  const entries = useMemo(() => entriesOf(rows, is.live), [rows, is.live])
+  // What didn't get there is in the box, and what was said before isn't what failed: it makes way.
+  const only = props.unsent !== null
+  const entries = useMemo(
+    () => entriesOf(rows, is.live).map((one) => (only ? { ...one, now: false } : one)),
+    [rows, is.live, only],
+  )
   const begun = is.did.length > 0 || entries.some((one) => one.now && one.who === 'you')
   const told = useTold(props, { begun, answered: useAnswered(entries, page) })
   const more = entries.some((one) => !one.now && one.kind !== 'day')
@@ -175,7 +180,7 @@ export function SelfSpace(props: SelfSpaceProps) {
         <Choices box={refs.choices} choices={is.choices} />
         <Hints box={refs.hints} hints={hints} onSay={(words) => void props.actions.start(words)} />
         <Turn button={refs.back} page={page} hidden={!turns} open={self.open !== null} />
-        <Foot foot={refs.foot} composer={props.composer} talks={is.talks} muted={is.muted} />
+        <Foot foot={refs.foot} composer={props.composer} {...{ talks: is.talks, muted: is.muted, deaf: is.deaf }} />
       </div>
     </FindLens>
   )

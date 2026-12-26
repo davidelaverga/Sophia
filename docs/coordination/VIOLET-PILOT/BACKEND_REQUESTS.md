@@ -399,3 +399,11 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 - **What was looked up says so.** A fact of it that comes from outside (a train's hour) has whether it was checked and when. Unchecked, it is drawn as unchecked.
 - **Erasure** takes the things with the space, and their versions and files.
 - **Open for the owner.** Which kinds there are first; whether a thing can be carried to a project as a note can; and what it spends.
+
+### 19. Told that she answered, with the page closed
+
+- **What the person gets.** They asked to be notified; they close the tab, and the notification still comes. Pressed, it opens their space at the answer.
+- **Today.** The page itself waits for the answer (`GET /api/v1/personal/turns`), in the background too once they asked. Closed, nobody waits.
+- **Needed.** Web push for the owner of a space: keep a browser's subscription, by account and device; send once a reply they asked for is answered or fails;
+  drop it on sign-out, on erasure and when the browser refuses it. The message carries no words of the talk, only that there is an answer: it is read by whoever is near.
+- **Open for the owner.** Whether it is wanted for the personal space alone, or with what a project needs of someone.

@@ -46,6 +46,10 @@ const groupsOf = (first: boolean, server: SelfServer): readonly (readonly Button
   ],
   [
     { label: () => 'Block the microphone', on: () => tale.deaf, run: () => (tale.deaf = !tale.deaf) },
+    { label: () => 'Unplug it as I talk', on: () => tale.unplugged, run: () => (tale.unplugged = !tale.unplugged) },
+    { label: () => 'Say nothing', on: () => tale.silent, run: () => (tale.silent = !tale.silent) },
+    { label: () => 'Hear me wrong', on: () => tale.mishears, run: () => (tale.mishears = !tale.mishears) },
+    { label: () => 'Weaken the connection', on: () => tale.weak, run: () => (tale.weak = !tale.weak) },
     {
       label: () => (tale.offline ? 'Bring the connection back' : 'Drop the connection'),
       on: () => tale.offline,

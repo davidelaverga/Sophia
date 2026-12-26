@@ -35,7 +35,7 @@
   --vn-shadow-self-away: 0 0 0 1px var(--self-line), 0 -30px 120px -20px rgb(30 28 44 / 0.2);
   --vn-shadow-self-takes: 0 0 0 4px rgb(125 104 236 / 0.5), var(--vn-shadow-self-up);
   /* The field, with what didn't get there. */
-  --vn-shadow-self-back: 0 0 0 2px var(--hb-stop), var(--vn-shadow-self-up);
+  --vn-shadow-self-back: 0 0 0 2px var(--self-yours), var(--vn-shadow-self-up);
   /* The field, while it is written in. */
   --vn-shadow-self-field: 0 0 0 2px var(--hb-hers), var(--vn-shadow-self-up);
   --vn-shadow-self-new: 0 0 0 3px var(--self-new);

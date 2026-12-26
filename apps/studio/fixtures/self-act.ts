@@ -1,6 +1,6 @@
 // What goes on in the simulated evening, one thing at a time (self-story.ts): it can be stopped, she can be cut in on, and it waits while there
 // is no connection. And how she says a line and hears one, with what each word she says does as it is said.
-import { herTo, hers, note, says, shows } from '../src/next/self/acts.ts'
+import { fixes, herTo, hers, note, rest, says, shows } from '../src/next/self/acts.ts'
 import { now, set } from '../src/next/self/store.ts'
 import type { Act as Choice } from '../src/next/self/store.ts'
 import type { Where } from '../src/next/self/types.ts'
@@ -14,6 +14,11 @@ export const tale = {
   deaf: false,
   stuck: false,
   trainFails: true,
+  /** As one talks: nobody speaks, the microphone goes, the connection is weak, she hears another thing. */
+  silent: false,
+  unplugged: false,
+  weak: false,
+  mishears: false,
   offered: false,
 }
 export interface Going {
@@ -107,7 +112,7 @@ export async function tells(id: LineId, a: Going, cues: Cues = {}): Promise<void
     }
     return check(a)
   }
-  hers('speak', 'is speaking', { acts: [{ label: 'Cut in', quiet: true, run: cutsIn }] })
+  hers('speak', 'is speaking', { acts: [{ label: 'Cut in', quiet: true, run: cutsIn }, notThat] })
   let heard = 0
   const whole = await sayLine(id, (nth) => {
     heard = nth + 1
@@ -137,17 +142,127 @@ export function mutes(on: boolean): void {
   if (on && is === 'listen') unheard(() => mutes(false))
   else if (!on && is === 'rest') hers('listen', 'is listening to you')
 }
+/** She waits until one of those ways is taken. */
+async function until(a: Going, ways: (go: () => void) => void): Promise<void> {
+  const way = { taken: false }
+  ways(() => {
+    way.taken = true
+  })
+  while (!way.taken) await pause(60, a)
+}
+export const writesInstead = (): void => {
+  set({ talks: false, muted: false, deaf: null })
+  stops()
+  rest()
+  document.querySelector<HTMLElement>('#c-input')?.focus()
+}
+const instead = { label: 'Write instead', quiet: true, run: writesInstead }
+
+/** Nobody says anything: she waits, and after a while it may not be them, but the microphone. */
+async function silent(a: Going): Promise<void> {
+  if (!tale.silent) return
+  await pause(6000, a)
+  hers('listen', 'is listening to you', { why: 'Take your time.' })
+  await pause(6000, a)
+  await until(a, (go) =>
+    hers('listen', 'hasn’t heard anything yet', {
+      why: 'If you did speak, it may be another microphone, or this one may be too low.',
+      acts: [{ label: 'I’m here', run: go }, instead],
+    }),
+  )
+  tale.silent = false
+  hers('listen', 'is listening to you')
+  await pause(900, a)
+}
+/** So many words in, the microphone is gone; what was heard up to there is kept. */
+const HEARD = 6
+async function unplugged(key: string, words: readonly string[], a: Going): Promise<void> {
+  tale.unplugged = false
+  hasWords(key, [...words.slice(0, HEARD), '…'])
+  note('Your microphone was disconnected', 'no')
+  set({ deaf: 'Not hearing you' })
+  await until(a, (go) =>
+    hers('stuck', 'stopped hearing you', {
+      why: `Your microphone was disconnected. The last words she heard are “${words.slice(HEARD - 3, HEARD).join(' ')}”.`,
+      acts: [{ label: 'It’s back: keep talking', run: go }, instead],
+    }),
+  )
+  set({ deaf: null })
+  note('The microphone works again')
+  hasWords(key, words)
+  hers('listen', 'is listening to you')
+}
+const hasWords = (key: string, words: readonly string[]) =>
+  set({ live: now().live.map((one) => (one.key === key ? { ...one, words, shown: words.length } : one)) })
+/** The connection is weak: what was said is with her, and she goes on by herself. */
+async function catchesUp(a: Going): Promise<void> {
+  if (!tale.weak) return
+  tale.weak = false
+  note('The connection was weak for a moment', 'no')
+  hers('offline', 'is catching up', {
+    why: 'The connection is weak. She has all you’ve said up to here, and goes on by herself.',
+    timed: true,
+  })
+  await pause(4200, a)
+}
+
+/** What she makes of a line where she hears it wrong. */
+const WRONG: Partial<Record<LineId, string>> = {
+  m1: 'I want to ride to my sister. We haven’t really talked since August.',
+  m2: 'Nothing big. I counselled her twice, and then it felt too late to call.',
+  m3: 'The way she leaves her own jokes before she finishes them.',
+}
+let last: string | null = null
+export const lastHeard = (): string | null => last
+/** It isn't what one said: it is put right there, and what she made of it goes. */
+export const notThat = {
+  label: 'That’s not what I said',
+  quiet: true,
+  run: () => {
+    const key = last
+    if (!key) return
+    stops()
+    const { live } = now()
+    const at = live.findIndex((one) => one.key === key)
+    set({ live: live.slice(0, at + 1), choices: [] })
+    const ends = (cancels: boolean) => () => {
+      const box = document.querySelector<HTMLElement>('.self-fix')
+      if (cancels && box) box.textContent = live[at]?.words.join(' ') ?? ''
+      box?.blur()
+    }
+    hers('wait', 'is waiting for you to correct your words', {
+      why: 'Click the sentence and change what’s wrong. Then press Done.',
+      acts: [
+        { label: 'Done', run: ends(false) },
+        { label: 'Cancel', quiet: true, run: ends(true) },
+      ],
+    })
+    set({ deaf: 'Paused' })
+    fixes(key)
+  },
+}
 export async function hears(id: LineId, a: Going): Promise<void> {
   hers('listen', 'is listening to you')
   await pause(650, a)
   await unmuted(a)
-  const key = says('you', LINES[id].text, id)
-  await sayLine(id, (nth) => shows(key, nth + 1))
-  shows(key, LINES[id].text.split(' ').length)
+  await silent(a)
+  const text = (tale.mishears && WRONG[id]) || LINES[id].text
+  const words = text.split(' ')
+  const key = says('you', text, id)
+  last = key
+  const mic = { gone: false }
+  await sayLine(id, (nth) => {
+    mic.gone ||= tale.unplugged && nth === HEARD
+    if (mic.gone) hush()
+    else shows(key, nth + 1)
+  })
   check(a)
+  if (mic.gone) await unplugged(key, words, a)
+  shows(key, words.length)
+  await catchesUp(a)
 }
 export async function thinks(a: Going, ms = 900): Promise<void> {
-  hers('think', 'is thinking', { timed: true })
+  hers('think', 'is thinking', { timed: true, acts: now().talks && last ? [notThat] : [] })
   await pause(ms, a)
 }
 /** Stopped by hand: what is there stays, and what can be done with it is said. */

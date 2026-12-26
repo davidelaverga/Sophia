@@ -68,7 +68,7 @@ describe('what is said by her name', () => {
 
   it('says a wait is long only once it is, and since when', () => {
     assert.deepEqual([says({ sending: ago(9) })?.why, says({ sending: ago(9) })?.since], ['', ago(9)])
-    assert.match(says({ sending: ago(10) })?.why ?? '', /your words come back to you/)
+    assert.match(says({ sending: ago(10) })?.why ?? '', /You won’t lose your words/)
     assert.equal(says({ now: [asked(19), typing] })?.why, '')
     assert.deepEqual(seen(says({ now: [asked(20), typing] })), ['think', 'is thinking', 'tell'])
     assert.deepEqual(seen(says({ now: [asked(20), typing], tells: 'does' })), ['think', 'is thinking', 'untell'])
@@ -76,8 +76,8 @@ describe('what is said by her name', () => {
   })
 
   it('promises it won’t be there twice only for the very same words', () => {
-    assert.match(says({ unsent: { why: 'unconfirmed', same: true } })?.why ?? '', /won’t be there twice/)
-    assert.match(says({ unsent: { why: 'unconfirmed', same: false } })?.why ?? '', /both will be/)
+    assert.match(says({ unsent: { why: 'unconfirmed', same: true } })?.why ?? '', /only get it once/)
+    assert.match(says({ unsent: { why: 'unconfirmed', same: false } })?.why ?? '', /she may get both/)
   })
 
   it('is one thing at a time: offline before the rest, and a new try before how the last one ended', () => {
@@ -85,7 +85,7 @@ describe('what is said by her name', () => {
     assert.equal(says({ online: false, unsent, unreached: true })?.words, 'can’t be reached while you’re offline')
     assert.equal(says({ sending: ago(1), unsent })?.words, 'is getting your message')
     // Offline, what got to her is said to have, and what is only written isn't.
-    assert.match(says({ online: false, now: [asked(3), typing] })?.why ?? '', /got to her/)
+    assert.match(says({ online: false, now: [asked(3), typing] })?.why ?? '', /Her answer will be here/)
     assert.equal(says({ online: false })?.why, '')
   })
 

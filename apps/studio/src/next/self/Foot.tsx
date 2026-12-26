@@ -33,7 +33,7 @@ function Heard() {
 }
 
 /** What stands beside the field takes its room from it. */
-function useRoom(talks: boolean, muted: boolean) {
+function useRoom(what: string) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const [el, foot] = [box.current, box.current?.parentElement]
@@ -41,7 +41,7 @@ function useRoom(talks: boolean, muted: boolean) {
     const sizes = new ResizeObserver(() => foot.style.setProperty('--talk', `${String(el.offsetWidth)}px`))
     sizes.observe(el)
     return () => sizes.disconnect()
-  }, [talks, muted])
+  }, [what])
   return box
 }
 
@@ -58,15 +58,26 @@ function useOrWrite(box: RefObject<HTMLElement | null>, talks: boolean) {
   }, [box, talks])
 }
 
+/** One's own voice, as it is heard, and to stop that. */
+const Hearing = ({ muted }: { muted: boolean }) => (
+  <>
+    <button type="button" data-muted={muted || undefined} onClick={() => directorNow()?.mutes(!muted)}>
+      {muted ? 'Unmute me' : 'Mute me'}
+    </button>
+    <Heard />
+  </>
+)
+
 interface Props {
   foot: Ref<HTMLDivElement>
   composer: ReactNode
   talks: boolean
   muted: boolean
+  deaf: string | null
 }
-export function Foot({ foot, composer, talks, muted }: Props) {
+export function Foot({ foot, composer, talks, muted, deaf }: Props) {
   const director = directorNow()
-  const box = useRoom(talks, muted)
+  const box = useRoom(`${String(talks)} ${String(muted)} ${deaf ?? ''}`)
   useOrWrite(box, talks)
   return (
     <div ref={foot} className="self-foot" data-talks={talks || undefined} data-voice={director !== null || undefined}>
@@ -75,10 +86,7 @@ export function Foot({ foot, composer, talks, muted }: Props) {
         <div ref={box} className="self-talk">
           {talks ? (
             <>
-              <button type="button" data-muted={muted || undefined} onClick={() => director.mutes(!muted)}>
-                {muted ? 'Unmute me' : 'Mute me'}
-              </button>
-              <Heard />
+              {deaf ? <span className="self-deaf">{deaf}</span> : <Hearing muted={muted} />}
               <button type="button" className="self-main" onClick={director.ends}>
                 End talk
               </button>

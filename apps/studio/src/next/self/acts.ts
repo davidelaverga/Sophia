@@ -75,6 +75,17 @@ export function shows(key: string, shown: number): void {
   set({ live: now().live.map((one) => (one.key === key ? { ...one, shown: Math.max(one.shown, shown) } : one)) })
 }
 
+/** What was heard wrong is put right by the person, where it is; left empty, it stays as it was. */
+export const fixes = (key: string | null): void => set({ fixing: key })
+export function fixed(key: string, text: string): boolean {
+  const words = text.trim().split(/\s+/u).filter(Boolean)
+  set({ fixing: null })
+  if (words.length === 0) return false
+  set({ live: now().live.map((one) => (one.key === key ? { ...one, words, shown: words.length } : one)) })
+  note('You put right what she heard')
+  return true
+}
+
 export const thingOf = (id: string | null): Thing | undefined => now().things.find((one) => one.id === id)
 export const adds = (thing: Thing): void => set({ things: [...now().things, thing] })
 export function removes(id: string): void {

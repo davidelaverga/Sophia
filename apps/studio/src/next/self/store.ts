@@ -45,6 +45,8 @@ export interface Self {
   her: HerIs | null
   choices: readonly Act[]
   live: readonly Live[]
+  /** One of them was heard wrong, and is being put right where it is. */
+  fixing: string | null
   things: readonly Thing[]
   open: string | null
   /** The part of it that is looked at. */
@@ -60,6 +62,8 @@ export interface Self {
   lands: string | null
   talks: boolean
   muted: boolean
+  /** She hears nothing just now, and why in two words, for the bar; null while she does. */
+  deaf: 'Not hearing you' | 'Paused' | null
   did: readonly Done[]
   /** Something of one that is open has changed: its versions, or how it is seen. */
   turn: number
@@ -70,6 +74,7 @@ const NEW: Self = {
   her: null,
   choices: [],
   live: [],
+  fixing: null,
   things: [],
   open: null,
   part: null,
@@ -81,6 +86,7 @@ const NEW: Self = {
   lands: null,
   talks: false,
   muted: false,
+  deaf: null,
   did: [],
   turn: 0,
 }

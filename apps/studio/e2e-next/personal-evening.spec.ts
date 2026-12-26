@@ -186,3 +186,40 @@ test('leaving ends the talk, and the next day she takes up what was left', async
   await page.locator('.self-list li button').nth(2).click()
   await expect(page.locator('.self-margin')).toContainText('Version 2 of 2')
 })
+
+test('talked aloud, each thing that goes wrong is told apart, with the way on', async ({ context }) => {
+  const page = await open(context, 'self=tonight')
+  await page.getByText('Simulation').click()
+  for (const name of ['Unplug it as I talk', 'Hear me wrong', 'Weaken the connection']) await press(page, name)
+  await press(page, 'Talk')
+  // The microphone goes as one speaks: what was heard is kept.
+  await expect(her(page)).toContainText('Your microphone was disconnected.', { timeout: 15_000 })
+  await expect(now(page).last()).toContainText('I want to ride to my …')
+  await still(page)
+  await press(page, 'It’s back: keep talking')
+  await expect(her(page)).toContainText('is catching up')
+  // Heard wrong, it is put right where it is, and she goes on from there.
+  await press(page, 'That’s not what I said')
+  const fix = page.getByRole('textbox', { name: 'What you said, to put right' })
+  await expect(fix).toBeFocused()
+  await still(page)
+  // She isn't listening meanwhile, and nothing says she is.
+  await expect(page.locator('.self-talk')).toContainText('Paused')
+  await fix.fill('I want to write to my sister.')
+  await press(page, 'Done')
+  await expect(now(page).first()).toContainText('I want to write to my sister.')
+  await expect(now(page).last()).toContainText('What happened, if you want to tell me?', { timeout: 15_000 })
+})
+
+test('when nobody speaks she waits, and then says it may be the microphone', async ({ context }) => {
+  const page = await open(context, 'self=tonight')
+  await page.getByText('Simulation').click()
+  await press(page, 'Say nothing')
+  await press(page, 'Talk')
+  await expect(her(page)).toContainText('Take your time.', { timeout: 12_000 })
+  await expect(her(page)).toContainText('hasn’t heard anything yet', { timeout: 12_000 })
+  await still(page)
+  await press(page, 'Write instead')
+  await expect(page.getByRole('textbox', { name: 'Message Sophia' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Talk', exact: true })).toBeVisible()
+})

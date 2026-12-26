@@ -23,6 +23,8 @@ for (const size of SIZES)
     await send(page, SAID)
     await expect(her(page)).toContainText('Sophia didn’t get your message')
     await expect(field(page)).toHaveValue(SAID)
+    // What was said before isn't what failed.
+    await expect(now(page)).toHaveCount(0)
     await still(page)
     // Said once: nowhere else on the page too.
     await expect(page.locator('.c3-over:visible')).toHaveCount(0)
@@ -49,9 +51,9 @@ test('one that never got there is sent again as the same one; changed, that it c
 }) => {
   const page = await open(context, 'self,self=loses')
   await send(page, SAID)
-  await expect(her(page)).toContainText('it won’t be there twice')
+  await expect(her(page)).toContainText('she’ll only get it once')
   await field(page).fill(`${SAID}, today`)
-  await expect(her(page)).toContainText('both will be')
+  await expect(her(page)).toContainText('she may get both')
   await field(page).fill('')
   await expect(her(page)).toHaveText(/Sophia is here/)
 })
@@ -60,19 +62,20 @@ test('a send that is stuck can be left, and its words come back', async ({ conte
   test.setTimeout(45_000)
   const page = await open(context, 'self,self=hangs')
   await send(page, SAID)
-  await expect(her(page)).toContainText(/is getting your message\s+\d+ s/, { timeout: 6000 })
-  await press(page, 'Stop waiting')
+  await expect(her(page)).toContainText(/hasn’t got your message yet\s+\d+ s/, { timeout: 14_000 })
+  await press(page, 'Stop sending')
   await expect(her(page)).toContainText('may not have got your message')
   await expect(field(page)).toHaveValue(SAID)
 })
 
-test('a session that is over says to keep one’s words first', async ({ context }) => {
+test('a session that is over takes one’s words along to the sign-in', async ({ context }) => {
   const page = await open(context, 'self,self=ends')
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await send(page, SAID)
-  await expect(her(page)).toContainText('Your session has ended.')
-  await press(page, 'Copy my words')
-  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await expect(her(page)).toContainText('You’ve been signed out.')
+  const loads = page.waitForEvent('load')
+  await press(page, 'Copy my words and sign in')
+  await loads
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SAID)
 })
 
@@ -84,8 +87,8 @@ test('with the server down as she answers, it is not she who is slow; and it goe
   await send(page, SAID)
   await expect(her(page)).toContainText('is thinking')
   await server(page, 'Server down')
-  await expect(her(page)).toContainText('can’t be reached just now', { timeout: 10_000 })
-  await expect(her(page)).toContainText('Your message got to her.')
+  await expect(her(page)).toContainText('The connection was lost after that.', { timeout: 10_000 })
+  await expect(her(page)).toContainText('Sophia got your message')
   await server(page, 'Server down')
   await answered(page)
 })
@@ -95,7 +98,7 @@ test('the talk itself that can’t be opened says so, and is there once the serv
   const page = await signedIn(context, ON)
   await page.goto(`${ON}/personal${FX},self,self=down`)
   await expect(her(page)).toContainText('is opening your conversation', { timeout: 20_000 })
-  await expect(her(page)).toContainText('Everything you’ve said is safe there', { timeout: 20_000 })
+  await expect(her(page)).toContainText('Everything you’ve said is safe', { timeout: 20_000 })
   await server(page, 'Server down')
   await expect(now(page).last()).toContainText('What makes you hesitate?', { timeout: 20_000 })
 })
@@ -108,8 +111,8 @@ test('a long answer says one can leave, and to be told is asked for there', asyn
     Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'default' }),
   )
   await send(page, SAID)
-  await expect(her(page)).toContainText('You can leave', { timeout: 26_000 })
-  await expect(page.getByRole('button', { name: 'Tell me when she answers' })).toBeVisible()
+  await expect(her(page)).toContainText('You can do something else meanwhile', { timeout: 26_000 })
+  await expect(page.getByRole('button', { name: 'Notify me when she answers' })).toBeVisible()
 })
 
 test('from Home one knows she thinks, that she answered, and what was left unsent', async ({ context }) => {

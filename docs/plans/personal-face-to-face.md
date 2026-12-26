@@ -32,6 +32,33 @@ one place to another, and nothing is cut.
 What they need is asked in `BACKEND_REQUESTS.md`, 17 and 18. The app has a place for whoever tells it of them (`next/self/director.ts`), and nobody is
 in it.
 
+## What can happen
+
+One always knows three things without looking for them: what goes on, whether what was sent is with her, and what can be done. All of it is said in one place, by
+her name, and never that she is here while something isn't as it was asked (`features/personal/face/told.ts`, one rule with its tests).
+
+| What happens | What is said | What is kept | What can be done |
+| --- | --- | --- | --- |
+| It is on its way | is getting your message, and from 3 s for how long; from 10 s, that she hasn't got it yet | its words, on the device | Stop sending |
+| It was refused | didn't get your message | its words, back in the box | Send it again |
+| The connection broke | may not have got your message | the same, under the same key: she won't get it twice | Send it again |
+| Changed after that | that she may get both, for it is another message | | Send it again |
+| It got there, and its answer was lost | nothing: it is seen to be in the talk, once, and the box is free | | |
+| The session ended | didn't get your message; one was signed out | its words go along, copied | Copy my words and sign in |
+| She takes long (20 s) | is thinking, for how long, and that one needn't wait here | the answer is made all the same | Notify me when she answers |
+| The server goes while she answers | has your message; the connection was lost | it is asked again every 5 s | Check now |
+| No connection | can't be reached, or has your message where she does | what is written waits in the box | |
+| The talk can't be opened | couldn't open your conversation; all of it is safe | it is asked again every 10 s | Try again |
+| She can't answer here | can't answer here right now, and that nothing new would be kept | what was said, and the notes | Check again |
+| She couldn't answer one | said under it, as everywhere | the message | Ask again |
+| Aloud, simulated: no microphone, unplugged, muted, silent, weak connection, heard wrong | each apart; the bar says «Not hearing you» while she doesn't | the last she heard | Keep talking, Write instead, or put right what she heard, where it is |
+
+**Not there when she answers.** Her answer is waited for anywhere in the app (`face/Watch.ts`). Home says she thinks, that she answered, that she couldn't, and what was
+left unsent. The tab's name says it came. A notification, to whoever asked for it on that browser, says only that she did, never what. Back in the space, when
+she answered is by her name. What was seen last is one number, kept on the device by account (`face/answered.ts`).
+
+**What stays with the server** (`BACKEND_REQUESTS.md`): being told with the browser closed.
+
 ## How
 
 - `features/personal/PersonalSpace.tsx` has the reads, the writes, the field and the notes, as before, and hands them to be seen (`face/self-props.ts`).
@@ -46,5 +73,5 @@ in it.
 
 ## Checked
 
-`e2e-next/personal-face.spec.ts` (what is served) and `e2e-next/personal-evening.spec.ts` (the evening), at 1440, 1280, 1024 and 390; unit tests beside each
+`e2e-next/personal-face.spec.ts` (what is served), `e2e-next/personal-known.spec.ts` (each way it can fail, provoked) and `e2e-next/personal-evening.spec.ts` (the evening), at 1440, 1280, 1024 and 390; unit tests beside each
 pure file; the four things compared with the prototype's own, picture by picture. Not checked: a real phone, a screen reader, a modest graphics card, a real voice.

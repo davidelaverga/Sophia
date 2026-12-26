@@ -14,6 +14,8 @@ export interface Director {
   mutes: (on: boolean) => void
   /** She is speaking, and the person goes in. */
   cutsIn: () => void
+  /** What was heard was put right, or was right after all: it goes on from there. */
+  corrected: (key: string) => void
   /** How loud whoever speaks is just now, 0…1. */
   loud: () => number
   /** What it could be told in writing now. */

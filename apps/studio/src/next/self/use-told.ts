@@ -11,8 +11,8 @@ import { directorNow } from './director.ts'
 import type { Act, HerIs, Mode } from './store.ts'
 
 const SAID = 2600
-/** What was copied, or wasn't, said on the button for a moment. */
-function useCopied(copy: () => Promise<void>): Act {
+/** Signing in takes what is in the box from this device: it goes along, copied; and where it can't be, one stays. */
+function useSignIn(copy: () => Promise<void>): Act {
   const [said, setSaid] = useState<string | null>(null)
   useEffect(() => {
     if (!said) return undefined
@@ -21,26 +21,25 @@ function useCopied(copy: () => Promise<void>): Act {
   }, [said])
   const run = () => {
     copy().then(
-      () => setSaid('Copied'),
-      () => setSaid('Couldn’t copy: select them in the field'),
+      () => window.location.reload(),
+      () => setSaid('Couldn’t copy: select your words below'),
     )
   }
-  return { label: said ?? 'Copy my words', run }
+  return { label: said ?? 'Copy my words and sign in', run }
 }
 
 function useWays(props: SelfSpaceProps, reads: () => void): Readonly<Record<Way, Act>> {
   const { waits, onSend, onStop } = props
-  const copy = useCopied(props.onCopy)
+  const signIn = useSignIn(props.onCopy)
   return {
-    copy,
+    signIn,
     send: { label: 'Send it again', run: onSend },
-    stop: { label: 'Stop waiting', run: onStop, quiet: true },
-    open: { label: 'Try again', run: reads },
+    stop: { label: 'Stop sending', run: onStop, quiet: true },
+    open: { label: 'Try now', run: reads },
     check: { label: 'Check again', run: reads },
-    ask: { label: 'Try now', run: waits.ask },
-    tell: { label: 'Tell me when she answers', run: () => void askToBeTold(), quiet: true },
-    untell: { label: 'Don’t tell me', run: stopBeingTold, quiet: true },
-    reload: { label: 'Sign in again', run: () => window.location.reload(), quiet: true },
+    ask: { label: 'Check now', run: waits.ask },
+    tell: { label: 'Notify me when she answers', run: () => void askToBeTold(), quiet: true },
+    untell: { label: 'Don’t notify me', run: stopBeingTold, quiet: true },
   }
 }
 

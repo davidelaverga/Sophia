@@ -146,6 +146,15 @@
   }
 }
 
+/* What she heard, while one puts it right. */
+.self .self-said .self-fix {
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: var(--self-writes);
+  outline: none;
+  cursor: text;
+}
+
 /* What is served has rows that say and offer more: here they are words, and what they offer comes with the hand. */
 .self .self-said .msg {
   display: block;
@@ -380,7 +389,7 @@
   margin-inline: auto;
   text-wrap: balance;
 }
-.self-her:is([data-is='stuck'], [data-is='offline']) .self-line {
+.self-her[data-is='stuck'] .self-line {
   color: var(--hb-stop);
 }
 .self-acts {
@@ -600,6 +609,12 @@
   border-radius: 22px;
   background: var(--hb-act);
   font-weight: 560;
+}
+.self-deaf {
+  padding: 0 14px;
+  color: var(--self-soft);
+  font-weight: 560;
+  white-space: nowrap;
 }
 .self-talk .self-main {
   background: var(--hb-ink);

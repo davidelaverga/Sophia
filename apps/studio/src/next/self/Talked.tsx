@@ -5,6 +5,7 @@ import { RowView } from '../../features/personal/Conversation.tsx'
 import type { SelfSpaceProps } from '../../features/personal/face/self-props.ts'
 import type { Entry } from './said.ts'
 import { Said } from './Said.tsx'
+import { useSelf } from './store.ts'
 import { useFresh } from './use-self.ts'
 
 /** The day's own name opens nothing here: each is gone to by its name, at the side. */
@@ -19,6 +20,7 @@ export function Talked({ props, entries, page }: Props) {
   const { turns, actions, list, earlier } = props
   const [noteAt, setNoteAt] = useState<string | null>(null)
   const fresh = useFresh(entries)
+  const { fixing } = useSelf()
   const box = useCallback(
     (el: HTMLDivElement | null) => {
       list.current = el
@@ -36,6 +38,7 @@ export function Talked({ props, entries, page }: Props) {
         <Said
           key={entry.key}
           {...{ entry, page }}
+          fixing={fixing === entry.key}
           fresh={fresh(entry.key)}
           row={entry.row && <RowView row={entry.row} {...{ turns, noteAt, setNoteAt, actions }} onDays={nothing} />}
         />
