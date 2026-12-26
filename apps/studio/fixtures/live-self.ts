@@ -46,19 +46,21 @@ import { listNow, undoesList, wantsList } from './live-list.ts'
 import { isMailOpen, readiesMail, showsBoth } from './live-mail.ts'
 import { listWords, memory, watches } from './live-memory.ts'
 import { LivePlan } from './live-plan-card.ts'
+import { movedByHand } from './live-carry.ts'
+import { awaitsWeek, isFilling, isOpenOuting, weekAsks } from './live-week.ts'
 import {
   changesPlan,
   goesOnPlanning,
   hearsMore,
   isPlanning,
   leaves,
-  movedByHand,
   planAsks,
   planNow,
   remembersBy,
   toCalendar,
   undoesPlan,
   wantsPlan,
+  weekNow,
 } from './live-plan.ts'
 import { Checklist } from '../src/next/self/things/list.ts'
 import * as voice from './live-voice.ts'
@@ -189,7 +191,7 @@ const sayNow = (aloud: string, written: string): void => (voice.isTalking() ? te
 /** What of a card is not the text. */
 const PICTURE = 'picture'
 const NOT_HERE =
-  'I can’t do that here yet. Here we can talk, I can write with your words, paint a picture, plan a weekend, keep a list, look things up, and get it all ready to send.'
+  'I can’t do that here yet. Here we can talk, I can write with your words, paint a picture, plan a weekend or your week, keep a list, look things up, and get it all ready to send.'
 /** A few words that ask for it to go: what is pressed goes, and nothing has to be worked out. */
 const isPlain = (words: string): boolean => words.split(/\s+/u).length < 7
 function out(part: string | null, latest: string): void {
@@ -273,6 +275,7 @@ const showsIt = (id: string): void => {
   rest()
   opens(id)
 }
+const ANOTHER = /\b(?:another|a new|a different|separate)\b[^.?!]*\b(?:plan|week|weekend|trip)\b/iu
 const CALENDAR = /\bcalend[ae]r/iu
 /** What is done for each thing that can be meant, with the part it is about and the words themselves. */
 type Doing = (part: string | null, latest: string, is: Decided) => void
@@ -283,10 +286,16 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
   words: (_part, latest) => wantsWords(latest),
   both: showsBoth,
   mail: (_part, latest, { about }) => (CALENDAR.test(latest) && planNow() ? toCalendar() : readiesMail(about)),
-  plan: (_part, latest) => (isPlanning() ? hearsMore(latest) : wantsPlan()),
+  plan: (_part, latest) => {
+    if (isPlanning()) hearsMore(latest)
+    // What they tell while their week is open belongs in it, unless it is said to be another.
+    else if (weekNow() && !ANOTHER.test(latest)) changesPlan(latest)
+    else wantsPlan()
+  },
   replan: (_part, latest) => (isPlanning() ? hearsMore(latest) : changesPlan(latest)),
   list: (_part, latest) => wantsList(latest, memory),
-  look_up: (_part, latest) => looksUp(latest),
+  look_up: (_part, latest) =>
+    isOpenOuting(weekNow()) && !latest.trim().endsWith('?') ? changesPlan(latest) : looksUp(latest),
   write: (_part, latest) => (isUnfinished() ? changes(latest, null) : writesLetter(latest)),
   // Only what they have pressed is the one part that may change; the one they name is told by their words.
   change: (part, latest, { place }) => {
@@ -376,10 +385,10 @@ function decides(latest: string): Promise<Decided> {
   const working = workNow()
   const [plan, list] = [planNow(), listNow()]
   const asked = {
-    plan: plan && { title: plan.name, text: plan.inWords },
+    plan: plan && { title: plan.name, text: plan.inWords, isWeek: weekNow() !== null },
     list: list && { name: list.name, text: listWords(list) },
     open: now().open === null ? null : meant(null),
-    planning: planAsks(),
+    planning: planAsks() ?? (weekNow() ? weekAsks() : null),
     lines: said.lines(),
     letter: paragraphsOf(letterNow()),
     part,
@@ -427,7 +436,7 @@ const AWAITS: ReadonlySet<Decided['action']> = new Set([
 ])
 /** More of what she is at just now, told while there is nothing of it yet: it counts there. */
 function isTakenIn(action: Decided['action'], part: string | null): boolean {
-  if (isPlanning()) return action === 'plan' || action === 'replan'
+  if (isPlanning() || isFilling()) return action === 'plan' || action === 'replan'
   if (action === 'write') return isUnfinished()
   return part !== PICTURE && (isUnfinished() || isAsking()) && (action === 'change' || action === 'take_out')
 }
@@ -435,6 +444,15 @@ function isTakenIn(action: Decided['action'], part: string | null): boolean {
 function comesAfter({ action, part }: Decided): string | null {
   if (isPainting()) return WAITS.has(action) && part !== PICTURE ? 'the picture is there' : null
   return workNow() === null || !AWAITS.has(action) || isTakenIn(action, part) ? null : 'this is done'
+}
+/** A day or an hour, told while their week is open, is for the week even where it sounds like talk. */
+const WHEN =
+  /\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekdays|every day|\d{1,2}(?::\d\d)? ?(?:o.clock|[ap]\.?m)|\d{1,2}:\d\d|at (?:noon|\d))/iu
+function isOfWeek(latest: string): boolean {
+  const week = weekNow()
+  if (!week || now().open !== week.id || !(awaitsWeek() || WHEN.test(latest))) return false
+  changesPlan(latest)
+  return true
 }
 /** Understood, and done where there is something to do; whether there was. */
 const understands = async (latest: string): Promise<boolean> => does(await decides(latest), latest)
@@ -450,7 +468,7 @@ function does(is: Decided, latest: string): boolean {
     if (owed) tells('knows', `They mean: ${answer.label}. It is taken care of.`)
     return true
   }
-  if (is.action === 'talk') return false
+  if (is.action === 'talk') return isOfWeek(latest)
   if (is.action === 'write' && !is.enough) return waitsToHear()
   const run = DOES[is.action]
   const before = comesAfter(is)

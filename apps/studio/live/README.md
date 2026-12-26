@@ -1,7 +1,7 @@
 # The live letter
 
 The person's own space (`src/next/self/`) with the real Sophia in place of the simulated evening: you talk or write with her, and she writes a
-letter, a message or a card with your own words, paints a picture that goes on its other side, and plans a weekend with you. It is a test on one's own computer. Nothing of it is part of the Studio's build, of its API or of
+letter, a message or a card with your own words, paints a picture that goes on its other side, plans a weekend with you, and puts your week together. It is a test on one's own computer. Nothing of it is part of the Studio's build, of its API or of
 the required checks.
 
 ## Start it
@@ -17,7 +17,7 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 - `RESEND_API_KEY` is only needed to send a real email; on a Mac a second window asks for it, and "Without email" goes on without. From
   Resend's own test address a mail reaches only the address of that Resend account. With a domain of your own there, set
   `MAIL_FROM=sophia@your-domain`. Without a key the finished mail is made as a file in `live/runs/mail/`, and nothing is sent.
-- `LIMIT` is what it may spend each time it is started, in dollars (2 if nothing is said). A painted picture is about 5 cents, a planned weekend 15 to 30, most of it for the searches.
+- `LIMIT` is what it may spend each time it is started, in dollars (2 if nothing is said). A painted picture is about 5 cents, a planned weekend 15 to 30, most of it for the searches; a week a few cents, with an outing to look up about 10.
 - What was said and written is kept as text in `live/runs/` after a talk, with no sound. The folder is not committed.
 
 ## Try
@@ -34,6 +34,11 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
   hours, the way there and the weather (about half a minute, talk on meanwhile), and lays the plan. Press a part to see where it is from.
 - "Move the dinner to Saturday", "the train is at ten thirty", "no museum", "somewhere quieter for lunch", "could we stay until Monday?". Or drag a part,
   or pull its lower edge. The rest makes room; where it can't, she says why. Nothing goes where a place is known to be closed.
+- "Help me organize my week. I work Monday to Friday from nine to six." A calendar from Monday to Sunday, which fills while you talk.
+  What has its time is where you said. "I want four workouts, only between six and eight": she finds room, outlined, and says what has none.
+  "And a hike on Sunday, by car from Milan": that alone is looked up, with the drive there and back.
+- "Move the Wednesday workout to Thursday at seven in the morning", "the meeting on Saturday is cancelled", "how does my Thursday look?". Or drag it.
+  What you moved stays there. Two things at once: she asks first. Nothing is in your week that you did not ask for.
 - "What do we need to pack?" A list next to the plan. "Is the museum open on Sunday?" She looks it up and says where it is from.
 - Move something the letter speaks of: she asks whether the letter should follow.
 - "Put it in my calendar": a file that every calendar opens. "Package everything in one email": the letter, the plan and that file.
@@ -54,6 +59,7 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 | `ask.mjs`                                                 | Every question to a model: what was meant, the letter, a change, an answer in writing, the voice                  |
 | `paint.mjs`                                               | The picture: thought out from the talk and the letter, painted, and looked at                                     |
 | `plan.mjs`, `plan-rules.mjs`                              | The weekend: what is missing, what there is, the plan, its changes, the list; and what must hold, without a model |
+| `week.mjs`                                                | A week: what was told of it, taken apart; and an outing, looked up                                                |
 | `mail.mjs`                                                | The mail as it goes out, one for each person, or as a file where there is no key                                  |
 | `words.mjs`                                               | Checks whose words are whose, so that nothing is marked as said that wasn't                                       |
 | `../fixtures/live-self.ts`                                | Who speaks, what is done for what is meant, what is said when something fails                                     |
@@ -63,6 +69,8 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 | `../fixtures/live-words.ts`, `live-fonts/`                | What is written on the picture, in four kinds of lettering (open licence, `live-fonts/OFL.txt`)                   |
 | `../fixtures/live-mail.ts`                                | Both sides next to each other, and the last look before it is sent                                                |
 | `../fixtures/live-plan.ts`, `live-plan-card.ts`           | The plan as a talk, and as the card you move with your hand                                                       |
+| `../fixtures/live-week.ts`, `live-week-card.ts`           | The week as a talk, and as the card                                                                               |
+| `../fixtures/live-week-rules.ts`                          | Where everything in a week finds room, without a model (`node --test ../fixtures/live-week-rules.test.ts`)        |
 | `../fixtures/live-list.ts`, `live-memory.ts`              | The list; and what everything here says now, the same for the talk and for the writing                            |
 | `../fixtures/live-later.ts`                               | What was asked for while she is at something else                                                                 |
 | `test/*.test.mjs`                                         | `node --test test/words.test.mjs test/mail.test.mjs test/plan.test.mjs`                                           |

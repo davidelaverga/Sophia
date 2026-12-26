@@ -53,6 +53,8 @@ export interface Decided {
 }
 /* ── A plan (live/plan.mjs) ── */
 export interface Trip {
+  /** Their own days with what belongs in them, or some time away. */
+  kind: 'trip' | 'week'
   where: string
   isPlace: boolean
   start: string
@@ -101,6 +103,8 @@ export interface Planned {
   hours: { from: number; to: number }
   blocks: readonly PlanBlock[]
   found: Found
+  /** For a week of one's own: what it is made of. */
+  own?: { state: WeekState; is: WeekIs }
 }
 export interface Move {
   does: 'move' | 'time' | 'length' | 'remove' | 'days' | 'new' | 'unclear' | 'nothing'
@@ -112,6 +116,85 @@ export interface Move {
   exact: boolean
   search: string
   ask: string
+}
+/* ── A week of one's own (live/week.mjs, live-week-rules.ts) ── */
+/** One thing that belongs in it, however often. */
+export interface Entry {
+  id: string
+  name: string
+  kind: 'set' | 'flexible' | 'outing'
+  look: PlanBlock['look']
+  /** The days it is on, or may be on; none is any. */
+  days: readonly number[]
+  from: number | null
+  len: number
+  lenSaid: boolean
+  times: number
+  earliest: number | null
+  latest: number | null
+  where: string
+  home: string
+  by: PlanBlock['by'] | 'unknown'
+  /** Something was said of when or how often; before that it was only named. */
+  told: boolean
+  /** At the same time as something else, and they want it there. */
+  anyway: boolean
+  /** What had to be guessed of it, such as morning or evening. */
+  took: string
+  /** Looked up: how long one way takes, what it is, and where from. */
+  drive?: number | null
+  what?: string
+  source?: string
+  weather?: Found['weather']
+}
+export interface Put {
+  day: number
+  from: number
+  len: number
+}
+export interface WeekState {
+  entries: readonly Entry[]
+  /** What was put somewhere by itself, by hand or as they said. */
+  put: Readonly<Record<string, Put>>
+  /** Single ones that were taken out. */
+  out: readonly string[]
+}
+export interface Part extends Put {
+  id: string
+  entry: string
+  is: 'set' | 'room' | 'outing' | 'there' | 'back'
+}
+/** What is not in it yet, and why. */
+export interface Room {
+  entry: string
+  why: 'clash' | 'hour' | 'room' | 'named'
+  many: number
+  with: Part | null
+  at: Part | null
+  offer: (Put & { isTight: boolean }) | null
+  day?: number | undefined
+}
+export interface WeekIs {
+  parts: readonly Part[]
+  open: readonly Room[]
+}
+export interface WeekTold {
+  entries: readonly Entry[]
+  gone: readonly string[]
+  puts: readonly (Put & { id: string })[]
+  outs: readonly string[]
+  start: string
+  ask: string
+}
+export interface Outing {
+  name: string
+  what: string
+  len: number
+  drive: number | null
+  way: string
+  weather: string
+  isForecast: boolean
+  sources: { place: string; way: string; weather: string }
 }
 /** What it is at on the web, on the way. */
 export interface Tell {
@@ -184,6 +267,8 @@ interface Answers {
   list: { name: string; items: readonly { t: string; done: boolean }[]; said: string }
   carry: { needs: boolean; how: string; ask: string }
   look: { says: string; source: string; found: boolean }
+  week: WeekTold
+  outing: Outing
   calendar: { file: string }
   voice: { sdp: string; call: string }
   goes: { ok: boolean; known: boolean }
@@ -224,6 +309,8 @@ const PATIENCE = {
   list: 45_000,
   carry: 8000,
   look: 45_000,
+  week: 20_000,
+  outing: 90_000,
   goes: 8000,
 }
 const isTimed = (what: string): what is keyof typeof PATIENCE => what in PATIENCE
@@ -273,7 +360,7 @@ async function inLines<Is>(r: Response, came: (line: object) => void): Promise<I
   return takes(left) as Is
 }
 /** As `ask`, where it takes a while and tells what it is at. */
-export async function asksLong<What extends 'found' | 'replan' | 'look'>(
+export async function asksLong<What extends 'found' | 'replan' | 'look' | 'outing'>(
   what: What,
   body: object,
   came: (tell: Tell) => void,

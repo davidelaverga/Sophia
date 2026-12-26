@@ -65,7 +65,7 @@ const EMPTY = { weather: { says: '', isForecast: false, source: '' }, places: []
 
 export class LivePlan extends Weekend {
   /** Everything known of it, as it was last given; where each part stands now is on the card. */
-  private is: Planned
+  protected is: Planned
   private readonly heading: HTMLElement | null
   private readonly notes = make('p', { class: 'live-plan-notes' })
   private readonly finds = make('ul', { class: 'live-plan-finds', 'aria-label': 'Found so far' })
@@ -90,6 +90,7 @@ export class LivePlan extends Weekend {
       days: days.map(({ name }) => name),
       hours: plan.hours,
       blocks: [],
+      ...(trip.kind === 'week' && { tall: 34 }),
     }
     super(space, content)
     this.is = plan
@@ -136,7 +137,7 @@ export class LivePlan extends Weekend {
     this.space.sized()
   }
   /** What is said of all of it: where, who, when, the weather, and what is not certain. */
-  private tellsOf(): void {
+  protected tellsOf(): void {
     const { found, blocks, days } = this.is
     const sub = this.el.querySelector('.self-sub')
     if (sub) sub.textContent = [found.place, this.trip.party, daysAre(days)].filter(Boolean).join(', ')
@@ -146,8 +147,12 @@ export class LivePlan extends Weekend {
     if (weather.says !== '' && weather.source !== '') some.push(link(weather.source), ' ')
     if (blocks.some(({ state }) => state === 'simulated'))
       some.push(make('b', {}, 'Travel times are simulated, not looked up.'))
-    this.notes.replaceChildren(...some)
+    this.notes.replaceChildren(...some, ...this.besides())
     this.about()
+  }
+  /** What else there is to say of it. */
+  protected besides(): readonly (Node | string)[] {
+    return []
   }
   private about(): void {
     const b = this.whole.blocks.find(({ id }) => id === this.picked)
@@ -161,7 +166,13 @@ export class LivePlan extends Weekend {
     const hours = isAlways
       ? 'always open'
       : open.map(({ from, until }) => `${clock(from)} to ${clock(until)}`).join(' and ')
-    const says = {
+    const says = this.saysOf(b, isAlways, hours)
+    const more = [place?.what, b.note].filter(Boolean).join(' ')
+    this.foot.replaceChildren(make('b', {}, b.name), ` ${says} ${more} `, ...(b.source === '' ? [] : [link(b.source)]))
+  }
+  /** How sure one of it is, and why. */
+  protected saysOf(b: PlanBlock, isAlways: boolean, hours: string): string {
+    return {
       simulated: `This time is simulated. ${TOLD}`,
       said: 'You gave this time.',
       own: b.kind === 'free' ? '' : 'My own idea: there’s nothing to check.',
@@ -173,8 +184,6 @@ export class LivePlan extends Weekend {
           )} ${hours}.`,
       unsure: 'I didn’t find when it’s open. Check before you go.',
     }[b.state]
-    const more = [place?.what, b.note].filter(Boolean).join(' ')
-    this.foot.replaceChildren(make('b', {}, b.name), ` ${says} ${more} `, ...(b.source === '' ? [] : [link(b.source)]))
   }
   private picks(id: string): void {
     this.picked = id

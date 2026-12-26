@@ -4,7 +4,7 @@ cd "$(dirname "$0")" || exit 1
 command -v node >/dev/null || { echo "Node 22 or later is needed: https://nodejs.org"; exit 1; }
 if [ -z "$OPENAI_API_KEY" ]; then
   if command -v osascript >/dev/null; then
-    OPENAI_API_KEY=$(osascript -e 'text returned of (display dialog "OpenAI key for Sophia. It stays in the running program and is not saved." default answer "" with hidden answer with title "Sophia: letter and weekend" buttons {"Cancel", "Start"} default button "Start")') || exit 1
+    OPENAI_API_KEY=$(osascript -e 'text returned of (display dialog "OpenAI key for Sophia. It stays in the running program and is not saved." default answer "" with hidden answer with title "Sophia: letter, weekend and week" buttons {"Cancel", "Start"} default button "Start")') || exit 1
   else
     read -r -s -p "OpenAI key (it is not shown or saved): " OPENAI_API_KEY; echo
   fi

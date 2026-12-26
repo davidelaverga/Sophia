@@ -40,7 +40,61 @@ const card = {
   picture: { says: 'The bay in winter light', words: null, on: true, seen: false },
 }
 
+const week = {
+  title: 'Your week',
+  isWeek: true,
+  text: `Monday 28: 9:00 to 18:00 Work, 18:00 to 19:00 Workout
+Tuesday 29: 9:00 to 18:00 Work, 19:00 to 20:00 Meeting
+Wednesday 30: 9:00 to 18:00 Work, 18:00 to 19:00 Workout
+Thursday 31: 9:00 to 18:00 Work, 19:15 to 20:15 Meeting
+Friday 1: 9:00 to 18:00 Work, 18:00 to 19:00 Workout
+Saturday 2: nothing
+Sunday 3: 9:30 to 14:30 Hike
+Not in it yet: Dinner with Sam: no day yet.`,
+}
+const empty = {
+  lines: [you('I want to organize my week.'), her('Here’s your week. What is already fixed?')],
+  plan: { ...week, text: 'Nothing is in it yet.' },
+  open: 'plan',
+  planning: 'what is already fixed in their week, and what should find room in it',
+}
+const filled = {
+  lines: [her('Your workouts are on Monday, Wednesday and Friday. What else belongs in your week?')],
+  plan: week,
+  open: 'plan',
+  planning: 'what else belongs in their week',
+}
+const when = {
+  lines: [her('When would you like the dinner with Sam, or shall I find a time?')],
+  plan: week,
+  open: 'plan',
+  planning: 'when Dinner with Sam should be, or whether she should find a time',
+  choices: ['Find a time', 'Later'],
+}
+/** What lands in the week either way. */
+const IN = ['plan', 'replan']
+
 export const planned = [
+  [start, 'Would you help me plan one activity for this week?', ['plan']],
+  [start, 'I want to organize my week, and I need your help to fit some activities in the calendar.', ['plan']],
+  [start, 'My week was exhausting.', ['talk']],
+  [empty, 'I work Monday to Friday from nine to six.', IN],
+  [empty, 'I need to organize my gym workouts, my work meetings and a dinner with Sam.', IN],
+  [empty, 'I have three meetings, Tuesday at 7 p.m., Thursday at 7:15 and Saturday at three.', IN],
+  [filled, 'And I’d like to go hiking on Sunday, by car from Milan.', IN],
+  [filled, 'Move the Wednesday workout to Thursday morning.', IN],
+  [filled, 'The meeting on Tuesday is cancelled.', IN],
+  [filled, 'Now organize all the other activities I told you about in one full week.', IN],
+  [filled, 'What about the rest of the week that I told you to plan?', [...IN, 'talk']],
+  [filled, 'I also have the dentist on Wednesday at half past five.', IN],
+  [filled, 'Put it in my calendar.', ['mail']],
+  [filled, 'Thank you, that looks great.', ['talk', 'no']],
+  [filled, 'Write a message to Sam about the dinner.', ['write']],
+  [filled, 'I’m a bit nervous about that meeting.', ['talk']],
+  [when, 'You choose.', [...IN, 'Find a time']],
+  [when, 'Friday at half past eight.', IN],
+  [when, 'Leave it for now.', ['no', 'Later']],
+
   [start, 'I’d like to plan a weekend by the sea with Inés in January.', ['plan']],
   [start, 'Can you plan a day in Rome for me and my mother next Saturday?', ['plan']],
   [start, 'Help me organize three days in Lisbon with the team.', ['plan']],

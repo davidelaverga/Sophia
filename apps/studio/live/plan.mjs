@@ -26,6 +26,13 @@ export function calendar(today, many = 45) {
     return `${day.toISOString().slice(0, 10)} ${name}${i === 0 ? ' (today)' : ''}`
   }).join('\n')
 }
+/** The Monday of the week they most likely mean: that one, and from Saturday on the next. */
+export function weekOf(date) {
+  const at = new Date(`${date}T12:00:00Z`)
+  const day = (at.getUTCDay() + 6) % 7
+  at.setUTCDate(at.getUTCDate() - day + (day > 4 ? 7 : 0))
+  return at.toISOString().slice(0, 10)
+}
 /** «Friday 15», for each day of it. */
 export function daysOf({ start, days }) {
   const from = Date.parse(`${start}T12:00:00Z`)
@@ -39,10 +46,11 @@ export function daysOf({ start, days }) {
 }
 
 const TRIP = `Someone wants time planned: a weekend, a trip, a day out, an evening. You write down what they said about it, and nothing they did not say.
+"kind": "week" if it is about their own days and what belongs in them: work, workouts, meetings, appointments, errands, dinners, all of it in one calendar, even if an outing or a hike is among it. "help me organize my week", "plan my day tomorrow" and "plan an activity for this week" are that. "trip" if it is about one thing: some days away, a weekend together, a day out or an evening, where the question is what to do there.
 "where": the town, the region or the kind of place they want, in their words ("Camogli", "somewhere by the sea in Liguria"). Empty if they said nothing about it. For time at home or in their own town, that.
 "isPlace": true if "where" names one town or place, false if it is still open which.
 "start": the first day as a date from the calendar, empty if they did not say when. "This weekend" is the coming Saturday, or today if it is Saturday or Sunday; "next weekend" is the one after that; "a weekend in January" is the first whole one in it that is still to come. For a weekend with Friday, the Friday.
-"days": how many days, 1 to 5. A weekend is 2, and 3 if they leave on Friday or say a long weekend. A day or an evening is 1.
+"days": how many days, 1 to 7. Their week is 7, whatever is in it. A weekend is 2, and 3 if they leave on Friday or say a long weekend. A day or an evening is 1.
 "from": where they start from, empty if they did not say.
 "by": how they travel. "none" if they stay where they are, "unknown" if they did not say.
 "party": who comes along, short, such as "with Inés" or "with the team, eight people". Empty if they did not say.
@@ -146,7 +154,7 @@ const bare = (url) => {
     : null
 }
 /** Only a page that was really among what it saw counts. */
-const seenOnly = (url, seen) => (seen.has(bare(url) ?? '') ? url : '')
+export const seenOnly = (url, seen) => (seen.has(bare(url) ?? '') ? url : '')
 
 const about = ({ trip, days }) =>
   [
@@ -212,6 +220,7 @@ export function planner({ shaped, searched, talk, models, note = () => {}, now =
         TRIP,
         `The calendar:\n${calendar(today(), 60)}\n\n${memory ? `What is beside them:\n${memory}\n\n` : ''}The conversation:\n${talk(lines)}`,
         obj({
+          kind: one('trip', 'week'),
           where: text,
           isPlace: flag,
           start: text,
@@ -225,7 +234,12 @@ export function planner({ shaped, searched, talk, models, note = () => {}, now =
         signal,
       )
       const isDate = /^\d{4}-\d\d-\d\d$/u.test(is.start) && is.start >= today()
-      const trip = { ...is, start: isDate ? is.start : '', days: Math.max(1, Math.min(5, is.days)) }
+      const trip = { ...is, start: isDate ? is.start : '', days: Math.max(1, Math.min(7, is.days)) }
+      // Their own week begins on its Monday, unless they said another day; nothing has to be known before it is open.
+      if (trip.kind === 'week') {
+        const start = trip.days === 7 ? weekOf(trip.start || today()) : trip.start || today()
+        return { trip: { ...trip, start }, missing: null }
+      }
       const open = [
         ['where', trip.where === ''],
         ['when', trip.start === ''],

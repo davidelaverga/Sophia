@@ -15,7 +15,7 @@ export const listWords = (list: Checklist | null): string =>
 const planWords = (plan: LivePlan): string => {
   const { found, why } = plan.whole
   const more = [found.weather.says && `Weather: ${found.weather.says}`, why && `Thought: ${why}`].filter(Boolean)
-  return `The plan, “${plan.name}”, in ${found.place}:\n${plan.inWords}${more.length > 0 ? `\n${more.join('\n')}` : ''}`
+  return `The plan, “${plan.name}”${found.place === '' ? '' : `, in ${found.place}`}:\n${plan.inWords}${more.length > 0 ? `\n${more.join('\n')}` : ''}`
 }
 const letterWords = (): string => {
   const letter = letterNow()

@@ -73,6 +73,8 @@ const answers = {
   list: ask.list,
   carry: ask.carry,
   look: ask.look,
+  week: ask.week,
+  outing: ask.outing,
   /** The plan as a file that any calendar opens. */
   calendar: ({ plan }) => ({ file: calendarFile(plan) }),
   mail: async (asked, signal) => ({ ...(await ask.mail(asked, signal)), sends: Boolean(process.env.RESEND_API_KEY) }),

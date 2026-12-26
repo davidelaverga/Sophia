@@ -2,7 +2,18 @@
 // can't go, that is seen before it is let go, and said with why. With the keyboard the arrows do the same, half an hour or a day each.
 import type { Space, Who } from '../types.ts'
 import { make, Sheet, type About } from './thing.ts'
-import { clock, dayName, fits, within, type Block, type Hours, type Move, type Plan } from './weekend-plan.ts'
+import {
+  clock,
+  dayName,
+  fits,
+  within,
+  type Block,
+  type Fits,
+  type Hours,
+  type Move,
+  type Plan,
+  type Refused,
+} from './weekend-plan.ts'
 
 export type BlockContent = Omit<Block, 'sure'> & {
   /** Whether its hour was looked up; a train's isn't, where nothing is said. */
@@ -14,6 +25,8 @@ export type BlockContent = Omit<Block, 'sure'> & {
 export interface WeekendContent extends About {
   /** Where, with whom and when. */
   of: string
+  /** How tall an hour is, where many days are beside each other. */
+  tall?: number
   days: readonly string[]
   hours: Hours
   blocks: readonly BlockContent[]
@@ -40,7 +53,7 @@ export class Weekend extends Sheet<readonly Spot[]> {
   private days: readonly string[] = []
   private hours: Hours = { from: 0, to: 24 }
   private all: Block[] = []
-  private readonly tall = hourTall()
+  private readonly tall: number
   private readonly els = new Map<string, HTMLElement>()
   private readonly there = new Set<string>()
   private readonly grid = make('div', { class: 'self-days' })
@@ -48,6 +61,7 @@ export class Weekend extends Sheet<readonly Spot[]> {
 
   constructor(space: Space, content: WeekendContent) {
     super(space, content, 'self-weekend', WIDE)
+    this.tall = content.tall ?? hourTall()
     const words = [make('h2', {}, content.name), make('p', { class: 'self-sub' }, content.of)]
     this.el.append(make('div', { class: 'self-in' }, ...words, this.grid))
     this.lays(content)
@@ -202,9 +216,13 @@ export class Weekend extends Sheet<readonly Spot[]> {
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', cancel)
   }
+  /** What a move does to the rest of it. */
+  protected fit(to: Move): Fits | Refused {
+    return fits(this.plan, to)
+  }
   /** While it is held the rest make way for it already; where it can't go, that is seen before it is let go. */
   private tries(to: Move): void {
-    const is = fits(this.plan, to)
+    const is = this.fit(to)
     this.els.get(to.id)?.toggleAttribute('data-no', is.no)
     for (const b of this.all) {
       if (b.id === to.id) this.says(b.id, `${clock(to.from)} to ${clock(to.from + b.len)}`)
@@ -223,7 +241,7 @@ export class Weekend extends Sheet<readonly Spot[]> {
       this.place()
       return
     }
-    const is = fits(this.plan, to)
+    const is = this.fit(to)
     if (is.no) {
       this.place()
       this.space.cant(is.says, is.why)
