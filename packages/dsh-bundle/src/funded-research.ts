@@ -1,7 +1,8 @@
 /** Private provider edge for migration 0200. Only an isolated, explicitly supplied sender can serve this route. */
 import { attributionHeaders, LlmAdapter } from '@deepseek-ai/dsh-llm'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { ContentBlock, GenerateOptions, StreamChunk, ToolCallId, TokenUsage } from '@deepseek-ai/dsh-llm'
+import { FINCH_PILOT_EFFORT, FINCH_PILOT_MODEL, FINCH_PILOT_PRICES } from './finch-pilot-responses.js'
+import type { ContentBlock, GenerateOptions, ReasoningEffortId, StreamChunk, ToolCallId, TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { RoutePrices } from './control-bridge.js'
 import { FINALIZE_TOOL_NAMES } from './research-tools.js'
 
@@ -40,6 +41,10 @@ export interface FundedResearchPolicy {
   readonly maxOutputTokens: number
   readonly timeoutMs: number
   readonly prices: RoutePrices
+}
+
+export function fundedResearchEffort(policy: Pick<FundedResearchPolicy, 'model'>) {
+  return policy.model === FINCH_PILOT_MODEL ? FINCH_PILOT_EFFORT : null
 }
 
 export interface FundedResearchClaimRequest {
@@ -104,7 +109,9 @@ export class FundedResearchCatalog extends LlmAdapter {
   constructor(private readonly policy: FundedResearchPolicy) { super() }
   override async resolveModel(provider: string, model: string) {
     if (provider !== FUNDED_RESEARCH_PROVIDER || model !== this.policy.model) throw new Error('unqualified Research model')
-    return { provider, id: model, name: model, inputModalities: ['text'] as const, defaultMaxTokens: this.policy.maxOutputTokens }
+    const effort = fundedResearchEffort(this.policy)
+    return { provider, id: model, name: model, inputModalities: ['text'] as const, defaultMaxTokens: this.policy.maxOutputTokens,
+      ...(effort ? { reasoning: { efforts: [{ id: brandString<ReasoningEffortId>(effort), name: 'Medium' }] } } : {}) }
   }
   override providerRetryPolicy() { return { mode: 'normal' as const, maxRetries: 0, retryableCodes: [], initialDelayMs: 1, maxDelayMs: 1, jitterRatio: 0 } }
   async *stream(): AsyncGenerator<StreamChunk> { throw new Error('funded Research requires the private bridge') }
@@ -131,6 +138,10 @@ export class FundedResearchSender {
     if (inputBound + maxOutputTokens >= SOL_FLAT_PRICE_CONTEXT_THRESHOLD) {
       throw new Error('funded Research policy must stay below the recorded flat-price context threshold')
     }
+    if (model === FINCH_PILOT_MODEL && (prices.input !== FINCH_PILOT_PRICES.input || prices.cacheRead !== FINCH_PILOT_PRICES.cacheRead ||
+      prices.cacheWrite !== FINCH_PILOT_PRICES.cacheWrite || prices.output !== FINCH_PILOT_PRICES.output)) {
+      throw new Error('funded Finch Research prices differ from the recorded Standard tariff')
+    }
     this.policy = Object.freeze({ ...policy, prices: Object.freeze({ ...prices }) })
     this.inputBound = inputBound
   }
@@ -138,15 +149,17 @@ export class FundedResearchSender {
   prepare(options: GenerateOptions, cost: ModelCost): PreparedResearchCall {
     const policy = this.policy
     const tools = options.tools ?? []
+    const effort = fundedResearchEffort(policy)
     if (options.provider !== FUNDED_RESEARCH_PROVIDER || options.model !== policy.model || options.maxTokens !== policy.maxOutputTokens ||
-      options.purpose !== undefined || options.reasoningEffort !== undefined || options.stop !== undefined || options.temperature !== undefined ||
+      options.purpose !== undefined || options.reasoningEffort !== (effort ?? undefined) || options.stop !== undefined || options.temperature !== undefined ||
       tools.length !== FINALIZE_TOOL_NAMES.size || new Set(tools.map((tool) => tool.name)).size !== tools.length ||
       tools.some((tool) => !FINALIZE_TOOL_NAMES.has(tool.name) || tool.deferLoading)) throw new Error('ineligible funded Research request')
     const body = JSON.stringify({ model: policy.model, input: wireHistory(options), tools: tools.map(({ name, description, parameters }) =>
-      ({ type: 'function', name, description, parameters, strict: false })), store: false, stream: false,
+      ({ type: 'function', name, description, parameters, strict: false })),
+      ...(effort ? { reasoning: { effort } } : {}), store: false, stream: false,
       parallel_tool_calls: false, service_tier: 'default', max_output_tokens: policy.maxOutputTokens })
     const bytes = Buffer.byteLength(body)
-    if (bytes > policy.maxInputBytes) throw new Error('funded Research wire input exceeds the pinned limit')
+    if ((effort && !body.isWellFormed()) || bytes > policy.maxInputBytes) throw new Error('funded Research wire input exceeds the pinned limit')
     // Quote the whole approved envelope, including its qualified framing margin, at the highest input-side tariff.
     const inputBound = this.inputBound
     const maxInputPrice = Math.max(policy.prices.input, policy.prices.cacheRead, policy.prices.cacheWrite)

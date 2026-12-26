@@ -946,21 +946,28 @@ test('mentions · a read on its way, kept under two cursors, then the padlock sh
   await expect.poll(() => kept(page)).toContain('reply:t9')
 })
 
-test('mentions · a call that shuts the padlock: the room’s mentions read is forgotten and not read again while it is shut (P1 4309009938)', async ({
+test('mentions · a call shuts nothing; a screen it shares forgets the room’s mentions read and reads none while it lasts, and stopping it reads again (hide-while-sharing.md)', async ({
   page,
 }) => {
   await countedNeeds(page)
-  await page.goto(`${MENTIONED_ROOM}&padlock=call`)
+  await page.goto(`${MENTIONED_ROOM}&padlock=screen`)
   await expect(leave(page)).toBeVisible()
   await chatToggle(page).click()
-  await expect(discussion(page).locator(`[data-message="${MENTIONED_IN}"]`)).toBeVisible()
+  await expect.poll(() => kept(page), 'the call alone hides nothing').toContain('reply:t9')
+  const controls = page.getByRole('navigation', { name: 'Room controls' })
+  await controls.getByRole('button', { name: 'Share your screen' }).click()
+  await expect(controls.getByRole('button', { name: 'Stop sharing' })).toBeVisible()
   await expect.poll(() => kept(page)).toBe('[]')
-  const shut = await needsGets(page)
+  await expect(discussion(page).locator('[data-mention-need]')).toHaveCount(0)
+  const hidden = await needsGets(page)
   // Fixed wait kept: negative check: no read may follow in this window, and no event marks an absence
   await page.waitForTimeout(1500)
-  expect(await needsGets(page)).toBe(shut)
-  expect(await kept(page)).toBe('[]')
-  await expect(discussion(page).locator('[data-mention-need]')).toHaveCount(0)
+  expect(await needsGets(page)).toBe(hidden)
+  await controls.getByRole('button', { name: 'Stop sharing' }).click()
+  await expect.poll(() => needsGets(page)).toBeGreaterThan(hidden)
+  await expect.poll(() => kept(page)).toContain('reply:t9')
+  const padlock = await page.evaluate(() => localStorage.getItem(window.fixture?.padlockKey() ?? ''))
+  expect(padlock, 'the share wrote no padlock: nothing to unlock after it').toBeNull()
 })
 
 test('mentions · another tab shuts the padlock (device storage): the read is forgotten here too and not read while shut (P1 4309009938)', async ({

@@ -1,3 +1,4 @@
+import type { CreativeFlowPilotScope } from '@sophia/contracts'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
 import type pg from 'pg'
@@ -81,7 +82,10 @@ import { creativeFlowResourceRoutes } from './routes/creative-flow-resources.ts'
 import { creativeFlowLiveRoutes } from './routes/creative-flow-live.ts'
 import { LIVE_WORK_SCHEMA } from './creative-flow-live.ts'
 import { liveWorkResearchRoutes } from './routes/live-work-research.ts'
+import { RESEARCH_DELIVERY_ROUTE, researchDeliveryRoutes } from './routes/research-delivery.ts'
 import { signedCreativeFlowFailure } from './signed-creative-flow.ts'
+import { registerCreativeFlowPilot } from './creative-flow-pilot.ts'
+import { FINCH_WORK_REPLY_SCHEMA } from './finch-work-reply.ts'
 import { sourceRoutes } from './routes/sources.ts'
 import type { LiveKitConfig } from './livekit.ts'
 import { NotificationHub } from './notification-hub.ts'
@@ -219,6 +223,7 @@ export interface AppDeps {
   creativeFlowLiveWork?: true
   /** Funded, model-only Work Research has a separate signed admission switch. */
   creativeFlowLiveResearch?: boolean
+  creativeFlowResearchDelivery?: boolean
   /** Private interactive starts require an explicit application opt-in and separate installation qualification. */
   nativeInteractive?: boolean
   /** Private child admission has its own opt-in and does not inherit the root start switch. */
@@ -420,6 +425,11 @@ export const writeOnceStore = (pool: pg.Pool, store: ByteStore | null | undefine
     : null
 
 export function buildApp(deps: AppDeps): FastifyInstance {
+  if (deps.creativeFlowResearchDelivery) throw new Error('Private Research delivery requires the signed API')
+  return buildApplication(deps)
+}
+
+function buildApplication(deps: AppDeps, finchReply?: CreativeFlowPilotScope): FastifyInstance {
   // Refuses automatic inputs without conversations, and answers without a live profile, before anything exists.
   refuseMisconfiguration(deps)
   const app = Fastify({
@@ -451,7 +461,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerAuthentication(app, deps.verifyActor, deps.mediaBridgeTokenSha256 ?? null)
   app.setErrorHandler(handleError)
   const voice = deps.voiceQualification === true
-  registerHealth(app, deps.pool, healthOf(deps))
+  registerHealth(app, deps.pool, healthOf(deps), finchReply !== undefined)
   const store = writeOnceStore(deps.pool, deps.byteStore)
 
   projectRoutes(app, { pool: deps.pool, livekit: deps.livekit })
@@ -483,10 +493,44 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   coordinationRoutes(app, { pool: deps.pool })
   eventRoutes(app, { pool: deps.pool, hub, heartbeatMs: deps.eventPollMs ?? 10_000 })
   registerPersonal(app, deps)
-  registerConversationWrites(app, deps)
+  registerConversationWrites(app, deps, finchReply)
   registerNativeRunner(app, deps)
   // Member API contributions (A48, 0094): the whole boundary only when the API is built with it; off by default.
   if (deps.apiContributions === true) apiContributionRoutes(app, { pool: deps.pool })
+  return app
+}
+
+function requireSignedPilot(deps: AppDeps, pilot: CreativeFlowPilotScope | null, finchWorkReplies: boolean) {
+  const admissions = [
+    finchWorkReplies,
+    deps.creativeFlowLiveWork,
+    deps.creativeFlowLiveResearch,
+    deps.sourcedExplore,
+    deps.managedExplore,
+    deps.nativeInteractive,
+    deps.nativeInteractiveRevision,
+    deps.founderBuildHandoff,
+  ]
+  if (!pilot && admissions.some(Boolean))
+    throw new Error('Enabled Creative Flow routes require a configured signed pilot scope')
+  if (pilot && !deps.conversations) throw new Error('The signed Creative Flow pilot requires conversations')
+  if (deps.creativeFlowResourceSimulation || deps.creativeFlowAskSimulation || deps.syntheticSourceBoundWork) {
+    throw new Error('Creative Flow simulations require the isolated local composition')
+  }
+}
+
+/** The standard signed server always installs the pilot boundary, including when its scope is disabled. */
+export function buildSignedApp(
+  deps: AppDeps,
+  pilot: CreativeFlowPilotScope | null,
+  finchWorkReplies = false,
+): FastifyInstance {
+  requireSignedPilot(deps, pilot, finchWorkReplies)
+  if (deps.creativeFlowResearchDelivery && (!pilot || !deps.creativeFlowLiveResearch))
+    throw new Error('Private Research delivery requires signed scoped Work Research')
+  const app = buildApplication(deps, finchWorkReplies ? (pilot ?? undefined) : undefined)
+  if (pilot && deps.creativeFlowResearchDelivery) researchDeliveryRoutes(app, deps.pool, pilot)
+  registerCreativeFlowPilot(app, deps.pool, pilot)
   return app
 }
 
@@ -524,7 +568,11 @@ function registerNativeRunner(app: FastifyInstance, deps: AppDeps): void {
   projectResourceRoutes(app, { pool: deps.pool })
   if (deps.creativeFlowResourceSimulation) creativeFlowResourceRoutes(app, deps.pool)
   if (deps.creativeFlowLiveWork) creativeFlowLiveRoutes(app, deps.pool)
-  liveWorkResearchRoutes(app, { pool: deps.pool, enabled: deps.creativeFlowLiveResearch === true })
+  liveWorkResearchRoutes(app, {
+    pool: deps.pool,
+    enabled: deps.creativeFlowLiveResearch === true,
+    delivery: deps.creativeFlowResearchDelivery === true,
+  })
 }
 
 /**
@@ -641,7 +689,11 @@ function coordinationTokenOf(req: FastifyRequest): Buffer {
 }
 
 /** The runtime capability's routes: the bridge's own, the research operations and the source reviewer's. */
-const CAPABILITY_RUNTIME_ROUTES: ReadonlySet<string> = new Set([...RUNTIME_ROUTES, ...REVIEW_RUNTIME_ROUTES])
+const CAPABILITY_RUNTIME_ROUTES: ReadonlySet<string> = new Set([
+  ...RUNTIME_ROUTES,
+  ...REVIEW_RUNTIME_ROUTES,
+  RESEARCH_DELIVERY_ROUTE,
+])
 
 function requireMediaCapability(req: FastifyRequest, expected: Buffer | null): void {
   const token = /^Bearer ([A-Za-z0-9._~+/=-]{32,512})$/.exec(req.headers.authorization ?? '')?.[1]
@@ -738,7 +790,7 @@ function localContents(deps: AppDeps) {
 }
 
 /** Mount the saved-conversation and addressed-input routes under their configured switches. */
-function registerConversationWrites(app: FastifyInstance, deps: AppDeps): void {
+function registerConversationWrites(app: FastifyInstance, deps: AppDeps, finchReply?: CreativeFlowPilotScope): void {
   const projectGitHubContents = localContents(deps)
   if (
     deps.creativeFlowAskSimulation &&
@@ -754,6 +806,7 @@ function registerConversationWrites(app: FastifyInstance, deps: AppDeps): void {
       simulateAsk: deps.creativeFlowAskSimulation === true,
       sourceBoundWork: deps.syntheticSourceBoundWork === true,
       projectGitHubContents,
+      finchReply,
     })
   if (inputsOn(deps) && deps.conversationInputAddressing !== 'replay') conversationInputRoutes(app, { pool: deps.pool })
   if (addressingOn(deps)) {
@@ -814,6 +867,7 @@ interface Health {
   founderBuildHandoff: boolean
   creativeFlowLiveWork: boolean
   creativeFlowLiveResearch: boolean
+  creativeFlowResearchDelivery: boolean
   commit: string | null
 }
 
@@ -840,6 +894,7 @@ const healthOf = (deps: AppDeps): Health => ({
   founderBuildHandoff: deps.founderBuildHandoff === true,
   creativeFlowLiveWork: deps.creativeFlowLiveWork === true,
   creativeFlowLiveResearch: deps.creativeFlowLiveResearch === true,
+  creativeFlowResearchDelivery: deps.creativeFlowResearchDelivery === true,
   commit: deps.commit ?? null,
 })
 
@@ -867,12 +922,14 @@ async function schemaReady(
     founderBuildHandoff,
     creativeFlowLiveWork,
   }: Health,
+  finchWorkReplies: boolean,
 ): Promise<boolean> {
   const part = async (on: boolean, sql: string) => !on || (await pool.query<{ ok: boolean }>(sql)).rows[0]?.ok === true
   const parts = [
     [true, REQUIRED_SCHEMA],
     [stores, STORE_SCHEMA],
     [conversations, CONVERSATION_SCHEMA],
+    [finchWorkReplies, FINCH_WORK_REPLY_SCHEMA],
     [conversationInputs, CONVERSATION_INPUTS_SCHEMA],
     [conversationInputAddressing, CONVERSATION_INPUT_ADDRESSING_SCHEMA],
     [syntheticSourceBoundWork, SOURCE_BOUND_WORK_SCHEMA],
@@ -897,13 +954,13 @@ async function schemaReady(
   return true
 }
 
-function registerHealth(app: FastifyInstance, pool: pg.Pool, health: Health): void {
+function registerHealth(app: FastifyInstance, pool: pg.Pool, health: Health, finchWorkReplies: boolean): void {
   const { companion, commit } = health
   app.get('/health', () => ({ ok: true, commit }))
   app.get('/ready', async (_req, reply) => {
     try {
       await checkRoleSafety(pool)
-      if (!(await schemaReady(pool, health)) || (await signedCreativeFlowFailure(pool, health)))
+      if (!(await schemaReady(pool, health, finchWorkReplies)) || (await signedCreativeFlowFailure(pool, health)))
         return await reply.status(503).send({ ready: false, reason: 'schema' })
       // The live companion's payer is still admitted (0073): without it no personal answer could be asked.
       if (!(await companionReady(companion))) return await reply.status(503).send({ ready: false, reason: 'companion' })

@@ -3,7 +3,14 @@ import https from 'node:https'
 import { checkServerIdentity } from 'node:tls'
 
 export const openAIResponsesEndpoint = 'https://api.openai.com/v1/responses'
+export const openAIPromotionCutoff = Date.parse('2027-01-09T23:00:00Z')
 const origin = new URL(openAIResponsesEndpoint)
+
+/** A committed claim may end sooner than the operator's transport lease. This stays in process. */
+export const openAIRequestExpiry = Symbol('openAIRequestExpiry')
+export interface PrivateOpenAIRequestInit extends RequestInit {
+  readonly [openAIRequestExpiry]?: number | undefined
+}
 
 export interface OpenAIResponsesBinding {
   readonly providerOrg: string
@@ -33,17 +40,51 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+// Only fields emitted by the reviewed Ask, Research and Finch serializers. Keep cache and pricing defaults.
+const approvedFields = new Set([
+  'model',
+  'input',
+  'tools',
+  'tool_choice',
+  'parallel_tool_calls',
+  'instructions',
+  'reasoning',
+  'text',
+  'store',
+  'stream',
+  'background',
+  'truncation',
+  'service_tier',
+  'max_output_tokens',
+])
+
+function plainInput(input: unknown): boolean {
+  // The trusted cursors serialize message content, tool arguments and tool results as text.
+  // Structured content blocks would allow per-breakpoint cache overrides.
+  return (
+    typeof input === 'string' ||
+    (Array.isArray(input) &&
+      input.every(
+        (item: unknown) =>
+          isRecord(item) &&
+          !Object.hasOwn(item, 'prompt_cache_breakpoint') &&
+          (!('content' in item) || typeof item.content === 'string'),
+      ))
+  )
+}
+
 function approvedPayload(body: string, binding: OpenAIResponsesBinding): boolean {
   const value: unknown = JSON.parse(body)
   return (
     isRecord(value) &&
+    Object.keys(value).every((key) => approvedFields.has(key)) &&
+    plainInput(value.input) &&
     value.model === binding.model &&
     value.max_output_tokens === binding.maxOutputTokens &&
     value.service_tier === 'default' &&
     value.store === false &&
     value.stream === false &&
-    (!('background' in value) || value.background === false) &&
-    !('prompt_cache_retention' in value)
+    (!('background' in value) || value.background === false)
   )
 }
 
@@ -163,10 +204,11 @@ function genericTools(body: string): boolean {
   const value: unknown = JSON.parse(body)
   return (
     isRecord(value) &&
-    !('previous_response_id' in value) &&
-    !('conversation' in value) &&
     Array.isArray(value.tools) &&
-    value.tools.every((tool) => isRecord(tool) && typeof tool.name === 'string' && researchTools.has(tool.name))
+    value.tools.every(
+      (tool) =>
+        isRecord(tool) && tool.type === 'function' && typeof tool.name === 'string' && researchTools.has(tool.name),
+    )
   )
 }
 
@@ -198,18 +240,19 @@ function bindResponses(binding: OpenAIResponsesBinding, wireAllowed: (body: stri
   ) {
     throw denied()
   }
+  const latestStart = Math.min(pinned.latestStart, Math.min(pinned.expiresAt, openAIPromotionCutoff) - pinned.timeoutMs)
   let consumed = false
-  return async (url, init) => {
+  return async (url, init?: PrivateOpenAIRequestInit) => {
     if (consumed) throw denied()
     consumed = true
     try {
       if (!init?.signal || init.signal.aborted || pinned.stop.aborted) throw denied()
       const outbound = outboundRequest(url, init, pinned)
       if (!wireAllowed(outbound.body)) throw denied()
-      const now = Date.now()
-      const remaining = Math.floor(Math.min(pinned.expiresAt - now, pinned.timeoutMs))
-      if (now > pinned.latestStart || remaining < 1) throw denied()
-      const signal = AbortSignal.any([init.signal, pinned.stop, AbortSignal.timeout(remaining)])
+      const requestExpiry = init[openAIRequestExpiry] ?? pinned.expiresAt
+      if (!Number.isFinite(requestExpiry) || Date.now() > Math.min(latestStart, requestExpiry - pinned.timeoutMs))
+        throw denied()
+      const signal = AbortSignal.any([init.signal, pinned.stop, AbortSignal.timeout(pinned.timeoutMs)])
       return await sendHttps(outbound, pinned, signal)
     } catch {
       // The socket, provider body and header errors are untrusted and may contain private material.

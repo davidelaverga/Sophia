@@ -5,6 +5,7 @@ import https from 'node:https'
 import { Readable } from 'node:stream'
 import { test, type TestContext } from 'node:test'
 import type pg from 'pg'
+import { finchPilotResponses } from './creative-flow-finch-pilot-responses.ts'
 import type { PrivateFinchSenderSession } from './creative-flow-finch-private.ts'
 import { createPrivateFinchRouter, type FinchSupervisorObservation } from './creative-flow-finch-router.ts'
 import { b1Tools, b2Tools } from './creative-flow-finch-tool-vectors.ts'
@@ -381,4 +382,54 @@ test('a bridge already pinned to one child cannot be enrolled for a different ch
   await router.enroll(b1.peer, b1.enrollment, signal)
   await assert.rejects(router.enroll(b2.peer, enrollment, signal), denied)
   assert.deepEqual([...b1.events, ...b2.events], [])
+})
+
+test('failed sender construction leaves both the bridge and peer free for valid enrollment', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: clock })
+  const b1 = fixture('b1')
+  const b2 = fixture('b2')
+  const alternatePeer = Object.freeze({})
+  const router = createPrivateFinchRouter({
+    verifyAttempt: (peer, attemptId) => {
+      const observation = attemptId === b1.binding.attemptId ? b1.observation : b2.observation
+      return Promise.resolve({ ...observation, peer })
+    },
+  })
+
+  await assert.rejects(
+    router.enroll(
+      b1.peer,
+      { ...b1.enrollment, session: { ...b1.enrollment.session, vaultSource: 'wrong-fixture' } },
+      signal,
+    ),
+    /Private Finch sender refused/,
+  )
+  await router.enroll(alternatePeer, b1.enrollment, signal)
+  await router.enroll(b1.peer, b2.enrollment, signal)
+})
+
+test('Sol requires an independent current model witness before enrollment and every dispatch', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: clock })
+  const f = fixture('b1')
+  const { model } = finchPilotResponses
+  const enrollment = {
+    ...f.enrollment,
+    session: {
+      ...f.enrollment.session,
+      approval: { ...f.enrollment.session.approval, model },
+    },
+  }
+  let observation = f.observation
+  const router = createPrivateFinchRouter({ verifyAttempt: () => Promise.resolve(observation) })
+  await assert.rejects(router.enroll(f.peer, enrollment, signal), denied)
+  observation = { ...observation, model }
+  await router.enroll(f.peer, enrollment, signal)
+  await assert.rejects(router.dispatch(f.peer, { ...f.binding, body: f.body }, signal), denied)
+  const body = f.body.replace(finchModel, model)
+  observation = { ...observation, model: finchModel }
+  await assert.rejects(
+    router.dispatch(f.peer, { ...f.binding, model, body, requestSha256: finchSha(body) }, signal),
+    denied,
+  )
+  assert.deepEqual(f.events, [])
 })

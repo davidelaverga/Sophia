@@ -35,7 +35,7 @@ DO $$ DECLARE f record; pickers text[]:=ARRAY['admit_research_task','admit_nativ
   'source_review_availability','register_runtime'];
  -- Pinned byte-for-byte by existing invariant suites, so not replaced: they filter by the conversation role, and the
  -- 0094 trigger guarantees a contribution runtime never holds that role.
- role_pinned text[]:=ARRAY['conversation_ask','conversation_ask_capability'];
+ role_pinned text[]:=ARRAY['conversation_ask','conversation_reply_capability_for'];
  -- Selectors scoped to a binding, a token, a known resource or a runtime already chosen: they choose no runtime for new work.
  scoped text[]:=ARRAY['conversation_dispatch','conversation_execution_claim','conversation_execution_go','dispatch_runtime_outbox',
   'runtime_authenticate','runtime_conversation_acknowledged','runtime_conversation_claim','runtime_conversation_go',
@@ -95,7 +95,38 @@ DO $$ DECLARE f record; pickers text[]:=ARRAY['admit_research_task','admit_nativ
    'SELECT * INTO STRICT rt FROM sophia.runtime_instances WHERE id=NEW.runtime_id;',
    'why:=sophia.creative_flow_research_delivery(o,b,rt);',
    'IF why IS NOT NULL THEN RAISE EXCEPTION']);
+ delivery_entry regprocedure:=to_regprocedure('sophia.start_work_research_delivery(uuid,uuid,text,text)');
+ delivery_runtime regprocedure:=to_regprocedure('sophia.runtime_work_research_delivery(bytea,text,text,jsonb)');
+ delivery_fragments text[]:=ARRAY['receipt:=sophia.start_qualified_work_research(',
+  '(project_id,attempt_id)=(c.project_id,(receipt->''task''->>''attemptId'')::uuid)',
+  '(project_id,id,resource_id,runtime_unit_id)=(e.project_id,e.runtime_id,e.native_resource_id,e.runtime_unit_id)',
+  'sophia.contribution_resource(rt.project_id,rt.resource_id)', 'e.owner_id IS DISTINCT FROM sophia.actor_id()'];
 BEGIN
+ IF delivery_entry IS NOT NULL THEN
+  IF delivery_runtime IS NULL OR EXISTS (SELECT FROM unnest(ARRAY[
+   'rt:=sophia.runtime_lease(p_token,p_unit,p_bridge)',
+   'sophia.contribution_resource(rt.project_id,rt.resource_id)',
+   '(runtime_id,lease_id)=(rt.id,rt.lease_id)', 'sophia.creative_flow_research_current(run)'
+  ]) fragment WHERE position(fragment IN pg_get_functiondef(delivery_runtime))=0)
+   OR has_function_privilege('sophia_worker',delivery_entry,'EXECUTE')
+   OR has_function_privilege('sophia_worker',delivery_runtime,'EXECUTE')
+  THEN RAISE EXCEPTION 'Private Research delivery lost its scoped contribution denial'; END IF;
+ END IF;
+ IF to_regprocedure('sophia.creative_flow_research_executor_allowed(sophia.creative_flow_research_executors,boolean)') IS NOT NULL THEN
+  research_scoped:=research_scoped||jsonb_build_object(
+   'sophia.creative_flow_research_executor_allowed(sophia.creative_flow_research_executors,boolean)'::regprocedure::oid::text, ARRAY[
+   '(i.project_id,i.id,i.resource_id,i.runtime_unit_id)=',
+   '(e.project_id,e.runtime_id,e.native_resource_id,e.runtime_unit_id)',
+   'i.lease_id=e.lease_id AND i.ready_state=''ready''',
+   'jsonb_array_length(i.roles)=1',
+   '"id":"sophia-research-md-v1","route":"creative-flow-research-model-v1"',
+   'AND NOT sophia.contribution_resource(n.project_id,n.id)']);
+  IF position('sophia.creative_flow_research_executor_allowed(e,false)' IN pg_get_functiondef(
+    'sophia.creative_flow_research_executor_current(sophia.creative_flow_research_executors)'::regprocedure))=0
+   OR position('sophia.creative_flow_research_authorized(run,false)' IN pg_get_functiondef(
+    'sophia.creative_flow_research_current(sophia.creative_flow_research_runs)'::regprocedure))=0
+  THEN RAISE EXCEPTION 'Funded Research delivery lost its live readiness fence'; END IF;
+ END IF;
  FOR f IN SELECT p.oid, p.proname, p.prosrc FROM pg_proc p WHERE p.pronamespace='sophia'::regnamespace
    AND p.prosrc ~* 'from\s+sophia\.runtime_instances' LOOP
   IF f.proname=ANY(pickers) THEN
@@ -108,6 +139,9 @@ BEGIN
   ELSIF research_scoped ? f.oid::text THEN
    IF EXISTS(SELECT 1 FROM jsonb_array_elements_text(research_scoped->(f.oid::text)) fragment WHERE position(fragment IN f.prosrc)=0)
    THEN RAISE EXCEPTION 'Funded Research runtime lookup % lost its original scope', f.proname; END IF;
+  ELSIF f.oid=delivery_entry::oid THEN
+   IF EXISTS(SELECT FROM unnest(delivery_fragments) fragment WHERE position(fragment IN f.prosrc)=0)
+   THEN RAISE EXCEPTION 'Private Research admission lookup lost its exact qualified binding'; END IF;
   ELSIF NOT f.proname=ANY(scoped) THEN
    RAISE EXCEPTION 'Unclassified runtime selector %: decide whether it must exclude contribution resources', f.proname;
   END IF;

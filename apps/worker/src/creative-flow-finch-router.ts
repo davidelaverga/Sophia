@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { createFinchPeerBindings } from './creative-flow-finch-peer.ts'
 import { createPrivateFinchSender, type PrivateFinchSenderSession } from './creative-flow-finch-private.ts'
 import {
   finchCount,
@@ -9,6 +10,7 @@ import {
   finchProvider,
   finchUuid,
   type FundedFinchCallBinding,
+  type FundedFinchModel,
   type FundedFinchDispatchRequest,
   type FundedFinchSettlement,
 } from './creative-flow-finch-wire.ts'
@@ -47,6 +49,7 @@ export interface PrivateFinchAttemptEnrollment {
 /** Read the delivered command from trusted host/service state. A child message is never this observation. */
 export interface FinchSupervisorObservation {
   readonly peer: FinchSupervisorPeer
+  readonly model?: FundedFinchModel
   readonly scope: AttemptScope
   readonly actorId: string
   readonly nativeGrantId: string
@@ -120,6 +123,7 @@ function exactObservation(
   return (
     observed.peer === peer &&
     exactScope(observed.scope, approval) &&
+    (observed.model ?? finchModel) === (approval.model ?? finchModel) &&
     isDeepStrictEqual(
       [
         observed.actorId,
@@ -192,7 +196,7 @@ function checkCall(attempt: Attempt, binding: FundedFinchCallBinding): void {
     !exactScope(binding, approval) ||
     !isDeepStrictEqual(
       [binding.stage, binding.routeId, binding.provider, binding.model],
-      ['prototype', finchPhase[approval.phase].routeId, finchProvider, finchModel],
+      ['prototype', finchPhase[approval.phase].routeId, finchProvider, approval.model ?? finchModel],
     ) ||
     binding.ordinal !== attempt.calls.size + 1 ||
     binding.ordinal > approval.maxCalls ||
@@ -218,8 +222,7 @@ function settlementCall(request: FundedFinchSettlement): FundedFinchCallBinding 
 class PrivateFinchRouter {
   private readonly attempts = new Map<string, Attempt>()
   private readonly commands = new Set<string>()
-  private readonly bridges = new Map<string, FinchSupervisorPeer>()
-  private readonly peers = new WeakMap<FinchSupervisorPeer, string>()
+  private readonly bindPeer = createFinchPeerBindings()
   private readonly supervisor: PrivateFinchSupervisor
 
   constructor(supervisor: PrivateFinchSupervisor) {
@@ -235,8 +238,7 @@ class PrivateFinchRouter {
     if (
       this.attempts.has(attemptId) ||
       this.commands.has(commandId) ||
-      (this.bridges.get(bridgeInstanceId) ?? peer) !== peer ||
-      (this.peers.get(peer) ?? bridgeInstanceId) !== bridgeInstanceId
+      !this.bindPeer.canBind(peer, bridgeInstanceId)
     ) {
       throw refused()
     }
@@ -245,10 +247,9 @@ class PrivateFinchRouter {
     const revoked = new AbortController()
     const stop = AbortSignal.any([session.approval.stop, observation.stop, observation.host.stop, revoked.signal])
     const sender = createPrivateFinchSender({ ...session, approval: { ...session.approval, stop } })
+    if (!this.bindPeer(peer, bridgeInstanceId)) throw refused()
     this.attempts.set(attemptId, { peer, enrollment, observation, sender, stop, revoked, calls: new Map() })
     this.commands.add(commandId)
-    this.bridges.set(bridgeInstanceId, peer)
-    this.peers.set(peer, bridgeInstanceId)
   }
 
   private attempt(peer: FinchSupervisorPeer, attemptId: string): Attempt {

@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Membership, MissionEntry } from '@sophia/contracts'
 import { accountOf } from '../../app/auth-callback.ts'
+import { pilotExplore, usePilot } from '../../app/creative-flow-pilot.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import type { ExploreResultAddress } from '../../app/route.ts'
 import { PROJECT_DRAFT_FENCE, projectDraftReadRefused, projectDraftsFenced } from '../../app/revision-retention.ts'
@@ -28,6 +29,7 @@ interface Props {
 
 export function useExploreAuthority(projectId: string, viewer: string, actorId: string | undefined) {
   const client = useQueryClient()
+  const pilot = usePilot()
   const subscribe = useCallback(
     (onChange: () => void) => {
       if (!enabled) return () => undefined
@@ -44,6 +46,7 @@ export function useExploreAuthority(projectId: string, viewer: string, actorId: 
     const membership = client.getQueryState<Membership>(membershipKey(projectId, viewer))
     return (
       enabled &&
+      pilotExplore(pilot?.current()) &&
       !!actorId &&
       membership?.data?.actorId === actorId &&
       canInvite(membership.data) &&

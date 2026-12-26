@@ -14,7 +14,7 @@ import { createHash, randomUUID } from 'node:crypto'
 /** The receipt of the fixture's review page (WBC-02, Codex on #107): a review cites a source with it. */
 export const REVIEW_RECEIPT = 'fedcba9876543210fedcba9876543210'
 
-export async function startFixtureService({ token = randomUUID(), runtimeUnitId, bindings = [] } = {}) {
+export async function startFixtureService({ token = randomUUID(), runtimeUnitId, bindings = [], projectId = 'proj-fixture' } = {}) {
   const outbox = [] // { seq, command }
   const receipts = []
   const observations = []
@@ -101,7 +101,7 @@ export async function startFixtureService({ token = randomUUID(), runtimeUnitId,
     const json = body ? JSON.parse(body) : undefined
     if (req.method === 'POST' && url.pathname === '/v1/runtime/hello') {
       hellos.push(json)
-      return reply(200, { projectId: 'proj-fixture', leaseId: `lease-${hellos.length}`, authorityEpoch: 1, bindings: state.bindings, cursor: 0 })
+      return reply(200, { projectId, leaseId: `lease-${hellos.length}`, authorityEpoch: 1, bindings: state.bindings, cursor: 0 })
     }
     if (req.method === 'GET' && url.pathname === '/v1/runtime/commands') {
       polls += 1

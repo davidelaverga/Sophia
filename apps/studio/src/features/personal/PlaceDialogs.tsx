@@ -335,7 +335,7 @@ export function UnlockSheet({ me, inCall, lockedBy, onUnlocked, onPrivacy, onClo
   const shown = otherWaysShown({ ways, failed: loading.failed, asked: asked || !passkey })
   return (
     <Sheet id="c-unlock-h" title={UNLOCK.title} onClose={onClose} returnTo={placeLanding}>
-      {lockedBy && <p className="sheet-lead">{UNLOCK.why[lockedBy]}</p>}
+      {lockedBy === 'you' && <p className="sheet-lead">{UNLOCK.why.you}</p>}
       <p className="sheet-lead">{passkey ? UNLOCK.withPasskey : UNLOCK.plain}</p>
       {passkey && (
         <button

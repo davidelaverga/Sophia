@@ -35,16 +35,16 @@ export type ResendableInit = Omit<RequestInit, 'body'> & { body?: string }
  * handling anything, so nothing is done twice. A second 401 is the answer, as is a 401 nothing renews; a 403 never
  * renews. A request aborted while its token is renewed ends as an abort.
  */
-export async function apiFetch(input: string, init: ResendableInit): Promise<Response> {
+export async function apiFetch(input: string, init: ResendableInit, mayRenew?: () => boolean): Promise<Response> {
   const reply = await fetch(input, init)
   const renew = renewal
-  if (reply.status !== 401 || !renew) return reply
+  if (reply.status !== 401 || !renew || mayRenew?.() === false) return reply
   const headers = new Headers(init.headers)
   const stale = bearerOf(headers)
   if (!stale) return reply
   const fresh = await untilAborted(renew(stale), init.signal)
   init.signal?.throwIfAborted()
-  if (!fresh || fresh === stale) return reply
+  if (!fresh || fresh === stale || mayRenew?.() === false) return reply
   void reply.body?.cancel().catch(() => undefined)
   headers.set('authorization', `Bearer ${fresh}`)
   return fetch(input, { ...init, headers })

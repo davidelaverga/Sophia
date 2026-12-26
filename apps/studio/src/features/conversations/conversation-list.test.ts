@@ -706,8 +706,8 @@ describe('the request a message asked, never the clock (CON01-A09)', () => {
 })
 
 // Every reason the API can put in `capability.askReason`: A33 types it as a code (a pattern, no enum), and
-// `sophia.conversation_ask_capability` (0089, or whichever migration last defines it) is the only function that writes
-// it. Read from the migration itself, so a reason added there fails here until it is placed.
+// The project capability's SQL reasons still have their historical copy contract. The two Finch API scope markers
+// are consumed before they reach that copy and have their own presentation tests.
 const MIGRATIONS = new URL('../../../../../db/migrations/', import.meta.url)
 
 /** A migration that (re)defines the function, and the body it gives it, between any `$tag$` pair. */
@@ -732,9 +732,28 @@ function askReasonsInDatabase(): string[] {
     .filter((f) => f.endsWith('.sql'))
     .toSorted()
     .map((f) => readFileSync(new URL(f, MIGRATIONS), 'utf8'))
-  const body = definedBodies(migrations).at(-1)
-  assert.ok(body !== undefined, 'no migration defines sophia.conversation_ask_capability')
-  return [...new Set([...body.matchAll(/RETURN '([a-z_]+)'/g)].map(([, reason]) => reason ?? ''))].toSorted()
+  return askReasonsFrom(migrations)
+}
+
+function askReasonsFrom(migrations: readonly string[]): string[] {
+  const bodies = definedBodies(migrations)
+  const latest = bodies.at(-1)
+  assert.ok(latest !== undefined, 'no migration defines sophia.conversation_ask_capability')
+  const sources = [latest]
+  if (/^\s*SELECT sophia\.conversation_reply_capability_for\(p_project,NULL,false\)\s*$/u.test(latest)) {
+    // 0209's wrapper delegates to a byte-checked predecessor, with an additional Finch-specific refusal.
+    const migration = migrations.findLast((sql) => DEFINES.test(sql))
+    const inherited = bodies.at(-2)
+    const rewrite =
+      /DECLARE d text:=pg_get_functiondef\('sophia\.conversation_ask_capability\(uuid\)'::regprocedure\);[\s\S]*?END \$\$;/u.exec(
+        migration ?? '',
+      )?.[0]
+    assert.ok(inherited && rewrite, 'read the inherited capability body and its Work scope rewrite')
+    sources.push(inherited, rewrite.replaceAll("''", "'"))
+  }
+  return [
+    ...new Set([...sources.join(' ').matchAll(/RETURN '([a-z_]+)'/g)].map(([, reason]) => reason ?? '')),
+  ].toSorted()
 }
 
 const YET = 'Sophia doesn’t answer here yet'

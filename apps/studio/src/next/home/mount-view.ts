@@ -1,5 +1,7 @@
 // The words the signed-in mount adds around Home: the places beside it, the call that is still going, and the shut
 // padlock. Without React so a node test holds them.
+import { HIDDEN, type LockedBy } from '../../features/personal/places-view.ts'
+
 export const PLACES_NAME = 'Places'
 export const PROJECTS_LABEL = 'Projects'
 export const PERSONAL_LABEL = 'Personal'
@@ -9,6 +11,20 @@ export const TODAYS_HOME = 'Back to today’s Home'
 export const LOCKED_TITLE = 'Personal is locked'
 export const LOCKED_BODY = 'What needs you includes Sophia’s replies, so it is not read while Personal is locked.'
 export const OPEN_PERSONAL_TO_UNLOCK = 'Open Personal to unlock it'
+export const HIDDEN_BODY = 'What needs you includes Sophia’s replies, so it is not read until you stop sharing.'
+
+export interface HiddenWords {
+  title: string
+  body: string
+  /** The way back, where it is the person's to open. A shared screen has none here: it shows again by itself. */
+  press: string | null
+}
+/** Why Home isn't there; null while it is only being asked whether a screen is shared (features/personal/lock.ts), which is said nowhere. */
+export function hiddenWords(by: LockedBy | null): HiddenWords | null {
+  if (by === null) return null
+  if (by === 'screen') return { title: HIDDEN, body: HIDDEN_BODY, press: null }
+  return { title: LOCKED_TITLE, body: LOCKED_BODY, press: OPEN_PERSONAL_TO_UNLOCK }
+}
 
 /** The call that is still going: where, and the way back to it. */
 export const inCallWords = (title: string): string => `In a call · ${title}`

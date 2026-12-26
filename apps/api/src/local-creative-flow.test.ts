@@ -23,6 +23,7 @@ const profile = {
   nativeInteractiveRevision: true,
 }
 const nativeOnly = { ...local, SOPHIA_LOCAL_CREATIVE_FLOW: 'finch-native-v1' }
+const signedPilot = { ...local, SOPHIA_LOCAL_CREATIVE_FLOW: 'finch-pilot-v1' }
 
 test('Finch composes only the existing local features with either explicit signing mode', () => {
   assert.deepEqual(localCreativeFlowFromEnv(local, listen), profile)
@@ -47,6 +48,14 @@ test('native-only Finch enables both native admissions without Work or Resources
     ),
     nativeProfile,
   )
+})
+
+test('local signed Finch selects both Prototype admissions without the Work simulation', () => {
+  assert.deepEqual(localCreativeFlowFromEnv(signedPilot, listen), {
+    nativeInteractive: true,
+    nativeInteractiveRevision: true,
+    signedPrototypePilot: true,
+  })
 })
 
 test('Finch refuses remote, ambiguous, or mixed configuration before using external services', () => {
@@ -81,7 +90,7 @@ test('Finch refuses remote, ambiguous, or mixed configuration before using exter
     ['SOPHIA_CONVERSATIONS', undefined],
     ['SOPHIA_CONVERSATION_INPUT_ADDRESSING', 'replay'],
   ]
-  for (const env of [local, nativeOnly]) {
+  for (const env of [local, nativeOnly, signedPilot]) {
     for (const [name, value] of mismatches) {
       assert.throws(
         () => localCreativeFlowFromEnv({ ...env, [name]: value }, listen),

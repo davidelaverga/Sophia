@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, describe, it } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { PoolClient } from 'pg'
+import pg, { type PoolClient } from 'pg'
 import { parseConversationMessageSent, parseCreativeFlowResourceView } from '@sophia/contracts/validate'
 import {
   ANSWER,
@@ -236,57 +236,75 @@ it('fences a selected binding switched after the real post and before the incumb
   }
 })
 
+interface ExpiryWaitLocks {
+  hold?: (client: PoolClient) => Promise<unknown>
+  waiterPid?: number
+}
+
 async function throughExpiryWait<T>(
   fixture: Fixture,
-  setExpiry: () => Promise<Date>,
+  setExpiry: () => Promise<string>,
   start: () => Promise<T>,
-  hold: (client: PoolClient) => Promise<unknown> = (client) =>
-    client.query('SELECT 1 FROM sophia.creative_flow_budget FOR UPDATE'),
+  { hold, waiterPid }: ExpiryWaitLocks = {},
 ) {
   const blocker = await fixture.owner.connect()
   let pending: Promise<T> | undefined
   try {
     await blocker.query('BEGIN')
-    await hold(blocker)
+    if (hold) await hold(blocker)
+    else {
+      const budget = await blocker.query('SELECT 1 FROM sophia.creative_flow_budget WHERE singleton FOR UPDATE')
+      assert.equal(budget.rowCount, 1)
+    }
     const expiry = await setExpiry()
     pending = start()
-    void pending.catch(() => {})
+    const completion: { early?: { cause?: unknown } } = {}
+    void pending.then(
+      () => {
+        completion.early = {}
+      },
+      (cause: unknown) => {
+        completion.early = { cause }
+      },
+    )
     const timeout = AbortSignal.timeout(5_000)
     while (true) {
-      const status = await observeExpiryWait(blocker, expiry)
-      if (status?.blocked) {
-        assert.equal(status.before_expiry, true, 'the request must be blocked before expiry')
-        break
-      }
+      const status = await observeExpiryWait(blocker, expiry, waiterPid)
+      if (completion.early) throw new Error('The request ended before the expected lock wait', completion.early)
+      assert.equal(status?.before_expiry, true, 'the request must reach the lock before expiry')
+      if (status.blocked) break
       await delay(15, undefined, { signal: timeout })
     }
     await blocker.query('SELECT pg_sleep(GREATEST(0,extract(epoch FROM $1::timestamptz-clock_timestamp()))+0.03)', [
       expiry,
     ])
-    assert.deepEqual(await observeExpiryWait(blocker, expiry), { blocked: true, before_expiry: false })
+    assert.deepEqual(await observeExpiryWait(blocker, expiry, waiterPid), { blocked: true, before_expiry: false })
   } finally {
-    await blocker.query('ROLLBACK')
-    blocker.release()
+    try {
+      await blocker.query('ROLLBACK')
+    } finally {
+      blocker.release()
+    }
   }
   assert.ok(pending)
   return pending
 }
 
-async function observeExpiryWait(client: PoolClient, expiry: Date) {
+async function observeExpiryWait(client: PoolClient, expiry: string, waiterPid?: number) {
   await client.query('SELECT pg_stat_clear_snapshot()')
   const { rows } = await client.query<{ blocked: boolean; before_expiry: boolean }>(
-    `SELECT clock_timestamp()<$1 AS before_expiry,
+    `SELECT clock_timestamp()<$1::timestamptz AS before_expiry,
       EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
-        AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS blocked`,
-    [expiry],
+        AND ($2::integer IS NULL OR pid=$2) AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS blocked`,
+    [expiry, waiterPid ?? null],
   )
   return rows[0]
 }
 
-async function expireGrant(fixture: Fixture): Promise<Date> {
-  const { rows } = await fixture.owner.query<{ expires_at: Date }>(
+async function expireGrant(fixture: Fixture): Promise<string> {
+  const { rows } = await fixture.owner.query<{ expires_at: string }>(
     `UPDATE sophia.conversation_grants SET expires_at=clock_timestamp()+interval '2 seconds'
-     WHERE project_id=$1 AND current RETURNING expires_at`,
+     WHERE project_id=$1 AND current RETURNING expires_at::text AS expires_at`,
     [FINCH],
   )
   const expiry = rows[0]?.expires_at
@@ -294,8 +312,8 @@ async function expireGrant(fixture: Fixture): Promise<Date> {
   return expiry
 }
 
-async function seedExpiringResource(fixture: Fixture, id: string, seconds = 3): Promise<Date> {
-  const { rows } = await fixture.owner.query<{ expires_at: Date }>(
+async function seedExpiringResource(fixture: Fixture, id: string, seconds = 3): Promise<string> {
+  const { rows } = await fixture.owner.query<{ expires_at: string }>(
     `INSERT INTO sophia.creative_flow_resources (id,project_id,owner_id,account_id,provider_org,provider_project,
        secret_ref,qualification_ref,no_cash_evidence_ref,expiry_evidence,funding_limit_micros)
      SELECT $1,r.project_id,r.owner_id,r.account_id,r.provider_org,'proj_finch_budget_wait',
@@ -303,7 +321,7 @@ async function seedExpiringResource(fixture: Fixture, id: string, seconds = 3): 
        to_char((clock_timestamp()+make_interval(secs => $3)) AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
        r.funding_limit_micros
      FROM sophia.creative_flow_resources r WHERE r.id=$2
-     RETURNING expiry_evidence::timestamptz AS expires_at`,
+     RETURNING expiry_evidence AS expires_at`,
     [id, bindings.first, seconds],
   )
   await fixture.owner.query('INSERT INTO sophia.creative_flow_simulated_resources(resource_id) VALUES ($1)', [id])
@@ -367,61 +385,116 @@ it('does not save or queue a signed ordinary Ask when only the resource expires 
   }
 })
 
-async function reserveSimulation(fixture: Fixture, replyId: string, resourceId: string) {
-  try {
-    await fixture.owner.query('SELECT sophia.conversation_reserve($1,$2,1,$3)', [
-      FINCH,
-      replyId,
-      {
-        routeId: 'creative-flow-simulated-ask-v1',
-        credentialRef: `cf-sim:${resourceId}`,
-        ownerResourceRef: resourceId,
-        tokens: 0,
-        priceMicros: BOUND,
-        unit: 'usd',
-      },
-    ])
-    return 'reserved'
-  } catch (error) {
-    if (error instanceof Error && 'code' in error) return error.code
-    throw error
-  }
+async function stageSimulationReservation(fixture: Fixture, resourceId: string) {
+  const selection = header(resourceId, await select(fixture, resourceId))
+  const replyId = replyIdOf(await send(fixture, { selection }))
+  // Stage only the runtime lifecycle state to isolate the incumbent reservation boundary.
+  await fixture.owner.query("UPDATE sophia.conversation_replies SET state='running' WHERE id=$1", [replyId])
+  return replyId
+}
+
+function reserveSimulation(client: pg.Client, replyId: string, resourceId: string) {
+  return client.query('SELECT sophia.conversation_reserve($1,$2,1,$3)', [
+    FINCH,
+    replyId,
+    {
+      routeId: 'creative-flow-simulated-ask-v1',
+      credentialRef: `cf-sim:${resourceId}`,
+      ownerResourceRef: resourceId,
+      tokens: 0,
+      priceMicros: BOUND,
+      unit: 'usd',
+    },
+  ])
 }
 
 for (const authority of ['grant', 'resource'] as const) {
   it(`does not create a reservation or claim after the simulator waits past ${authority} expiry`, async () => {
-    const fixture = await installSimulatedWorkFixture({ dispatch: false, includeKnowledge: true })
+    // The test drives the reservation directly. An idle poll may take a project lock
+    // and cause a NOWAIT refusal before the reservation reaches the budget lock.
+    const fixture = await installSimulatedWorkFixture({
+      dispatch: false,
+      includeKnowledge: true,
+      manualExecution: true,
+    })
     try {
-      const resourceId = authority === 'resource' ? randomUUID() : bindings.first
-      let resourceExpiry: Date | null = null
-      if (authority === 'resource') {
-        await qualifySimulatedWorkFixture(fixture.owner, {
-          projectId: FINCH,
-          actorId: OWNER,
-          resourceId,
-          totalCallCap: 4,
-          includeKnowledge: true,
+      // A separate connection leaves the fixture pool free to hold the budget and arm the expiry.
+      const requester = new pg.Client({ connectionString: fixture.ownerUrl })
+      try {
+        await requester.connect()
+        const {
+          rows: [backend],
+        } = await requester.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
+        assert.ok(backend)
+        const resourceId = authority === 'resource' ? randomUUID() : bindings.first
+        let resourceExpiry: string | null = null
+        if (authority === 'resource') {
+          await qualifySimulatedWorkFixture(fixture.owner, {
+            projectId: FINCH,
+            actorId: OWNER,
+            resourceId,
+            totalCallCap: 4,
+            includeKnowledge: true,
+          })
+          resourceExpiry = await seedExpiringResource(fixture, resourceId)
+        }
+        const replyId = await stageSimulationReservation(fixture, resourceId)
+        await assert.rejects(
+          throughExpiryWait(
+            fixture,
+            () => (resourceExpiry ? Promise.resolve(resourceExpiry) : expireGrant(fixture)),
+            () => reserveSimulation(requester, replyId, resourceId),
+            { waiterPid: backend.pid },
+          ),
+          {
+            code: '40001',
+            message: 'The simulated Ask authority is unavailable',
+          },
+        )
+        assert.deepEqual(await meter(fixture, replyId), {
+          state: 'running',
+          answer: null,
+          operation: 'queued',
+          reservation: null,
+          amount: null,
+          used: null,
         })
-        resourceExpiry = await seedExpiringResource(fixture, resourceId)
+        const { rows } = await fixture.owner.query(
+          `SELECT g.reserved_calls::text, g.reserved_price_micros::text,
+            (SELECT count(*)::int FROM sophia.conversation_reply_allowances
+             WHERE (project_id,reply_id)=($1,$2)) AS allowances
+           FROM sophia.conversation_grants g WHERE g.project_id=$1 AND g.current`,
+          [FINCH, replyId],
+        )
+        assert.deepEqual(rows, [{ reserved_calls: '0', reserved_price_micros: '0', allowances: 0 }])
+        assert.equal(fixture.traces.length, 0)
+      } finally {
+        await requester.end()
       }
-      const selection = header(resourceId, await select(fixture, resourceId))
-      const replyId = replyIdOf(await send(fixture, { selection }))
-      // Stage only the runtime lifecycle state to isolate the incumbent reservation boundary.
-      await fixture.owner.query("UPDATE sophia.conversation_replies SET state='running' WHERE id=$1", [replyId])
-      const result = await throughExpiryWait(
-        fixture,
-        () => (resourceExpiry ? Promise.resolve(resourceExpiry) : expireGrant(fixture)),
-        () => reserveSimulation(fixture, replyId, resourceId),
-      )
-      assert.equal(result, '40001')
-      const row = await meter(fixture, replyId)
-      assert.deepEqual([row.operation, row.reservation, row.amount], ['queued', null, null])
-      assert.equal(fixture.traces.length, 0)
     } finally {
       await fixture.close()
     }
   })
 }
+
+it('claims and reserves a signed simulated Ask with current authority at the same reservation seam', async () => {
+  const fixture = await installSimulatedWorkFixture({ dispatch: false, includeKnowledge: true, manualExecution: true })
+  try {
+    const replyId = await stageSimulationReservation(fixture, bindings.first)
+    const requester = new pg.Client({ connectionString: fixture.ownerUrl })
+    try {
+      await requester.connect()
+      await reserveSimulation(requester, replyId, bindings.first)
+    } finally {
+      await requester.end()
+    }
+    const row = await meter(fixture, replyId)
+    assert.deepEqual([row.operation, row.reservation, row.amount], ['claimed', 'reserved', String(BOUND)])
+    assert.equal(fixture.traces.length, 0)
+  } finally {
+    await fixture.close()
+  }
+})
 
 it('fences unknown current payer evidence before a queued signed Work send can dispatch', async () => {
   const fixture = await installSimulatedWorkFixture({ dispatch: false, includeKnowledge: true })
@@ -557,11 +630,13 @@ for (const stage of ['claim', 'GO'] as const) {
             fixture,
             () => (expiry ? Promise.resolve(expiry) : expireGrant(fixture)),
             () => (claim ? transport.conversationClaim(request) : transport.conversationGo(request)),
-            (client) =>
-              client.query(`SELECT 1 FROM sophia.${relation} WHERE project_id=$1 AND ${idColumn}=$2 FOR UPDATE`, [
-                FINCH,
-                request.attemptId,
-              ]),
+            {
+              hold: (client) =>
+                client.query(`SELECT 1 FROM sophia.${relation} WHERE project_id=$1 AND ${idColumn}=$2 FOR UPDATE`, [
+                  FINCH,
+                  request.attemptId,
+                ]),
+            },
           ),
           (error: unknown) => error instanceof TransportError && error.status === 409,
         )

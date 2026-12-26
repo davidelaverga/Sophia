@@ -13,6 +13,7 @@ import { createTestDatabase, registerRuntime, seedProject, type TestDatabase } f
 import { syntheticWorkAuth } from '../../api/scripts/synthetic-work-seed.ts'
 import { buildApp } from '../../api/src/app.ts'
 import { liveWorkResearchRoutes } from '../../api/src/routes/live-work-research.ts'
+import { finchPilotResponses, maxFinchPilotResponsesMicros } from './creative-flow-finch-pilot-responses.ts'
 import { RESEARCH_ROUTE } from './creative-flow-research-ledger.ts'
 import type { CreativeFlowResearchPolicy } from './creative-flow-research-sender.ts'
 
@@ -22,8 +23,10 @@ const prices = Object.freeze({ input: 2, output: 10, cacheRead: 0.1, cacheWrite:
 
 const executor = createHash('sha256').update('fictional Finch private Research executor').digest('hex')
 
-async function connectSender(db: TestDatabase, owner: pg.Pool) {
-  const role = 'fictional_research_sender_' + randomBytes(8).toString('hex')
+async function connectSender(db: TestDatabase, owner: pg.Pool, namedSender: boolean, senderTurn: boolean) {
+  const role = namedSender
+    ? 'sophia_creative_flow_research_sender'
+    : 'fictional_research_sender_' + randomBytes(8).toString('hex')
   const password = randomBytes(32).toString('hex')
   await owner.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOINHERIT`)
   const dropRole = async () => {
@@ -41,6 +44,11 @@ async function connectSender(db: TestDatabase, owner: pg.Pool) {
     `GRANT EXECUTE ON FUNCTION sophia.claim_creative_flow_research_metered_send(bytea,text,text,jsonb,jsonb),
      sophia.record_creative_flow_research_metered_response(uuid,jsonb) TO ${role}`,
   )
+  if (senderTurn) {
+    await owner.query(
+      `GRANT EXECUTE ON FUNCTION sophia.check_creative_flow_research_sender_turn(bytea,text,text,jsonb) TO ${role}`,
+    )
+  }
   const url = new URL(db.ownerUrl)
   url.username = role
   url.password = password
@@ -48,7 +56,8 @@ async function connectSender(db: TestDatabase, owner: pg.Pool) {
 }
 
 async function qualifyPayer(owner: pg.Pool, policy: FixturePolicy) {
-  const { projectId, ownerId, resourceId, payerAccountId, vaultRef, providerOrg, providerProject } = policy
+  const { projectId, ownerId, resourceId, payerAccountId, vaultRef, providerOrg, providerProject, executorDigest } =
+    policy
   const expiry = new Date(Date.now() + 60 * 60_000).toISOString()
   const assurance = randomUUID()
   await owner.query(
@@ -81,13 +90,45 @@ async function qualifyPayer(owner: pg.Pool, policy: FixturePolicy) {
   await owner.query(
     `INSERT INTO sophia.creative_flow_live_stage_grants(resource_id,stage,route_id,executor_digest,
        grant_limit_micros,operation_limit_micros,expiry) VALUES($1,'research',$2,$3,2000000,1000000,$4)`,
-    [resourceId, RESEARCH_ROUTE, executor, expiry],
+    [resourceId, RESEARCH_ROUTE, executorDigest, expiry],
   )
   await owner.query('INSERT INTO sophia.creative_flow_budget(singleton,limit_micros) VALUES(true,3000000)')
 }
 
-async function openSignedFixture(t: TestContext) {
-  const db = await createTestDatabase(undefined, { throughMigration: '0204', assembler: false })
+async function qualifyOwnerPayer(owner: pg.Pool, policy: FixturePolicy, conversationId: string) {
+  const { projectId, ownerId, resourceId, payerAccountId, vaultRef, providerOrg, providerProject, executorDigest } =
+    policy
+  const cap = 2_706_880
+  const expiry = new Date(Date.now() + 60 * 60_000).toISOString()
+  await owner.query(
+    "INSERT INTO sophia.api_accounts(id,owner_id,provider,label,total_cap_usd) VALUES($1,$2,'openai','Fictional Finch',3)",
+    [payerAccountId, ownerId],
+  )
+  await owner.query(
+    `INSERT INTO sophia.creative_flow_resources(id,project_id,owner_id,account_id,provider_org,provider_project,
+      secret_ref,qualification_ref,expiry_evidence,funding_limit_micros)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [resourceId, projectId, ownerId, payerAccountId, providerOrg, providerProject, vaultRef, randomUUID(), expiry, cap],
+  )
+  const scope = await owner.query(
+    `INSERT INTO sophia.creative_flow_sol_work(resource_id,project_id,actor_id,conversation_id,
+      membership_revision,settings_revision,approval_ref,cap_micros,expires_at)
+     SELECT $1,$2,$3,$4,m.revision,s.revision,$5,$6,$7 FROM sophia.project_members m
+     JOIN sophia.conversation_settings s ON s.project_id=m.project_id WHERE (m.project_id,m.actor_id)=($2,$3)`,
+    [resourceId, projectId, ownerId, conversationId, randomUUID(), cap, expiry],
+  )
+  assert.equal(scope.rowCount, 1)
+  await owner.query(
+    `INSERT INTO sophia.creative_flow_live_stage_grants(resource_id,stage,route_id,executor_digest,
+      grant_limit_micros,operation_limit_micros,expiry) VALUES($1,'research',$2,$3,$4,1000000,$5)`,
+    [resourceId, RESEARCH_ROUTE, executorDigest, cap, expiry],
+  )
+  await owner.query('INSERT INTO sophia.creative_flow_budget(singleton,limit_micros) VALUES(true,3000000)')
+}
+
+async function openSignedFixture(t: TestContext, ownerMetered: boolean, senderTurn: boolean) {
+  const throughMigration = senderTurn ? '0212' : ownerMetered ? '0210' : '0204'
+  const db = await createTestDatabase(undefined, { throughMigration, assembler: false })
   const owner = createPool(db.ownerUrl)
   const api = createPool(db.apiUrl)
   const worker = createPool(db.workerUrl)
@@ -102,7 +143,7 @@ async function openSignedFixture(t: TestContext) {
     await db.drop()
     await resources.sender?.dropRole()
   })
-  resources.sender = await connectSender(db, owner)
+  resources.sender = await connectSender(db, owner, ownerMetered || senderTurn, senderTurn)
   const { projectId } = await seedProject(db.ownerUrl, { admin: ownerId })
   const identity = auth.identities.find((item) => item.role === 'admin')
   assert.ok(identity)
@@ -112,8 +153,12 @@ async function openSignedFixture(t: TestContext) {
 function fixturePolicy(
   projectId: string,
   ownerId: string,
-  limits: Partial<Pick<CreativeFlowResearchPolicy, 'model' | 'timeoutMs'>>,
+  ownerMetered: boolean,
+  limits: Partial<Pick<CreativeFlowResearchPolicy, 'model' | 'timeoutMs' | 'executorDigest'>>,
 ) {
+  const maxInputBytes = 16_384
+  const framingTokens = 512
+  const maxOutputTokens = ownerMetered ? 1024 : 64
   return {
     projectId,
     ownerId,
@@ -123,12 +168,12 @@ function fixturePolicy(
     providerOrg: 'org-fictional-finch',
     providerProject: 'proj-fictional-finch',
     executorDigest: executor,
-    boundMicros: 42_880,
-    framingTokens: 512,
+    boundMicros: ownerMetered ? maxFinchPilotResponsesMicros(maxInputBytes + framingTokens, maxOutputTokens) : 42_880,
+    framingTokens,
     prices,
-    model: 'finch-fixture',
-    maxInputBytes: 16_384,
-    maxOutputTokens: 64,
+    model: ownerMetered ? finchPilotResponses.model : 'finch-fixture',
+    maxInputBytes,
+    maxOutputTokens,
     timeoutMs: 5000,
     ...limits,
   } satisfies FixturePolicy
@@ -161,7 +206,7 @@ async function startFixtureConversation({
   )
 }
 
-async function qualifyRuntime(owner: pg.Pool, runtimeId: string, resourceId: string) {
+async function qualifyRuntime(owner: pg.Pool, runtimeId: string, resourceId: string, executorDigest: string) {
   const qualified = await owner.query<{ id: string }>(
     `INSERT INTO sophia.creative_flow_research_executors(project_id,resource_id,owner_id,native_resource_id,runtime_id,
      runtime_unit_id,lease_id,native_resource_revision,executor_digest,vault_ref,installation_evidence_ref,
@@ -170,7 +215,7 @@ async function qualifyRuntime(owner: pg.Pool, runtimeId: string, resourceId: str
     $4,$5,clock_timestamp()+interval '30 minutes'
    FROM sophia.runtime_instances i JOIN sophia.executor_resources n ON (n.project_id,n.id)=(i.project_id,i.resource_id)
    JOIN sophia.creative_flow_resources r ON (r.project_id,r.id)=(i.project_id,$2) WHERE i.id=$1 RETURNING id`,
-    [runtimeId, resourceId, executor, randomUUID(), randomUUID()],
+    [runtimeId, resourceId, executorDigest, randomUUID(), randomUUID()],
   )
   assert.equal(qualified.rowCount, 1)
   assert.ok(qualified.rows[0])
@@ -250,7 +295,7 @@ async function fixtureRuntime(
     })
   if (!installed) {
     const hello = await runtime('hello', {
-      roles: [{ id: 'sophia-research-md-v1', route: RESEARCH_ROUTE, presetDigest: `sha256:${executor}` }],
+      roles: [{ id: 'sophia-research-md-v1', route: RESEARCH_ROUTE, presetDigest: `sha256:${policy.executorDigest}` }],
       bundle: '@sophia/dsh-bundle@0.1.0',
       protocolVersion: 1,
       dshVersion: '0.2.0-rc.2',
@@ -274,17 +319,21 @@ export async function researchFixture(
   t: TestContext,
   {
     installed = false,
+    ownerMetered = false,
+    senderTurn = false,
     runtimeUnitId = 'fictional-private-research',
     limits = {},
   }: {
     installed?: boolean
+    ownerMetered?: boolean
+    senderTurn?: boolean
     runtimeUnitId?: string
-    limits?: Partial<Pick<CreativeFlowResearchPolicy, 'model' | 'timeoutMs'>>
+    limits?: Partial<Pick<CreativeFlowResearchPolicy, 'model' | 'timeoutMs' | 'executorDigest'>>
   } = {},
 ) {
-  const fixture = await openSignedFixture(t)
+  const fixture = await openSignedFixture(t, ownerMetered, senderTurn)
   const { db, owner, api, worker, app, ownerId, projectId, identity, sender } = fixture
-  const policy = fixturePolicy(projectId, ownerId, limits)
+  const policy = fixturePolicy(projectId, ownerId, ownerMetered, limits)
   const { conversationId } = await startFixtureConversation(fixture)
   const signed = (url: string, payload: object, key = randomUUID()) =>
     app.inject({
@@ -293,11 +342,12 @@ export async function researchFixture(
       payload,
       headers: { authorization: `Bearer ${identity.token}`, 'idempotency-key': key },
     })
-  await qualifyPayer(owner, policy)
+  if (ownerMetered) await qualifyOwnerPayer(owner, policy, conversationId)
+  else await qualifyPayer(owner, policy)
 
   const native = await fixtureRuntime(fixture, policy, runtimeUnitId, installed)
   const qualify = async () => {
-    const executorId = await qualifyRuntime(owner, native.runtimeId, policy.resourceId)
+    const executorId = await qualifyRuntime(owner, native.runtimeId, policy.resourceId, policy.executorDigest)
     return qualifyMeter(owner, policy, executorId, sender.role)
   }
   const enrollment = installed ? null : await qualify()
@@ -311,6 +361,12 @@ export async function researchFixture(
     qualify,
     conversationId,
     listen: () => app.listen({ host: '127.0.0.1', port: 0 }),
+    read: (url: string) =>
+      app.inject({
+        method: 'GET',
+        url,
+        headers: { authorization: `Bearer ${identity.token}` },
+      }),
     scopedApiUrl: db.apiUrl,
     privateSenderUrl: sender.url,
     privateSender: sender.pool,
@@ -319,7 +375,7 @@ export async function researchFixture(
 }
 
 async function acceptResearchBrief({ owner, policy, signed }: Awaited<ReturnType<typeof researchFixture>>) {
-  const { projectId, resourceId, ownerId } = policy
+  const { projectId, resourceId, ownerId, executorDigest } = policy
   const mission = `/api/v1/projects/${projectId}/mission`
   const note = await signed(mission + '/entries', {
     kind: 'observation',
@@ -343,7 +399,7 @@ async function acceptResearchBrief({ owner, policy, signed }: Awaited<ReturnType
     `INSERT INTO sophia.creative_flow_live_research_reviews(project_id,resource_id,owner_id,brief_decision_id,
        scope_sha256,executor_digest,review_ref)
      VALUES($1,$2,$3,$4,sophia.creative_flow_live_research_scope($1,$4),$5,$6)`,
-    [projectId, resourceId, ownerId, decisionId, executor, randomUUID()],
+    [projectId, resourceId, ownerId, decisionId, executorDigest, randomUUID()],
   )
   return decisionId
 }
@@ -375,7 +431,11 @@ async function acknowledgeFixtureCommand(
   assert.equal(delivered.statusCode, 204, delivered.body)
 }
 
-export async function admitResearch(fixture: Awaited<ReturnType<typeof researchFixture>>, installed = false) {
+export async function admitResearch(
+  fixture: Awaited<ReturnType<typeof researchFixture>>,
+  installed = false,
+  beforeDispatch?: (task: { taskId: string; attemptId: string }) => void,
+) {
   const { worker, policy, conversationId, signed, runtime } = fixture
   const { projectId } = policy
   const decisionId = await acceptResearchBrief(fixture)
@@ -392,6 +452,7 @@ export async function admitResearch(fixture: Awaited<ReturnType<typeof researchF
   const started = await replay()
   assert.equal(started.statusCode, 202, started.body)
   const { task } = started.json<{ task: { taskId: string; attemptId: string } }>()
+  beforeDispatch?.(task)
   const outbox = await claimRuntimeOutbox(worker, 'fictional-private-research', 10, 30)
   const item = outbox.find((row) => row.project_id === projectId && row.destination === 'native.create')
   assert.ok(item?.lease_token)

@@ -7,6 +7,7 @@
  * It says nothing about a live provider's behavior.
  */
 
+import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
@@ -14,11 +15,27 @@ import { stringify } from 'yaml'
 import { REPO_ROOT } from '../../scripts/lib/common.mjs'
 import { parseCordisYaml } from '../../scripts/lib/patch-lint.mjs'
 
-export async function startMockLlm() {
+const privateSenders = new WeakMap()
+
+export function privateMockDispatch(sender) {
+  const dispatch = privateSenders.get(sender)
+  if (!dispatch) throw new Error('Local Finch requires an active private deterministic sender')
+  return dispatch
+}
+
+export function startPrivateMockLlm() {
+  return startMockLlm(randomBytes(32).toString('base64url'))
+}
+
+export async function startMockLlm(privateKey) {
   const requests = []
   const queue = []
   let active = 0
   const server = createServer(async (req, res) => {
+    if (privateKey && req.headers.authorization !== 'Bearer ' + privateKey) {
+      res.writeHead(401).end()
+      return
+    }
     let raw = ''
     for await (const chunk of req) raw += chunk
     if (req.method === 'GET' && req.url.endsWith('/models')) {
@@ -35,6 +52,13 @@ export async function startMockLlm() {
     active += 1
     let closed = false
     res.on('close', () => { closed = true })
+    if (privateKey && step.waitFor) {
+      await Promise.race([step.waitFor, new Promise((resolve) => res.once('close', resolve))])
+      if (closed) {
+        active -= 1
+        return
+      }
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
     const send = (payload) => { if (!closed) res.write(`data: ${JSON.stringify(payload)}\n\n`) }
     const base = { id: `chatcmpl-${requests.length}`, object: 'chat.completion.chunk', created: 0, model: body.model }
@@ -61,7 +85,7 @@ export async function startMockLlm() {
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address()
-  return {
+  const sender = {
     baseURL: `http://127.0.0.1:${port}/v1`,
     requests,
     /**
@@ -72,8 +96,20 @@ export async function startMockLlm() {
     /** All user-visible text the model has been sent so far. */
     sentText: () => JSON.stringify(requests.map((r) => r.messages)),
     get active() { return active },
-    close: () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve) }),
+    close: () => new Promise((resolve) => {
+      privateSenders.delete(sender)
+      server.closeAllConnections?.()
+      server.close(resolve)
+    }),
   }
+  if (privateKey) {
+    const target = sender.baseURL + '/chat/completions'
+    privateSenders.set(sender, (body, signal) => fetch(target, {
+      method: 'POST', redirect: 'error', body, signal,
+      headers: { authorization: 'Bearer ' + privateKey, 'content-type': 'application/json' },
+    }))
+  }
+  return sender
 }
 
 /**

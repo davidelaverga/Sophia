@@ -184,6 +184,25 @@
             compat:
               supportsStrictMode: false
               supportsLongCacheRetention: false
+      # This text-only provider is used by the opt-in Finch service reply.
+      # The context window is a local ceiling for the bounded Work context.
+      openai-finch-reply:
+        displayName: OpenAI (Finch conversation)
+        apiKeyEnv: OPENAI_API_KEY
+        api: openai-responses
+        baseURL: https://api.openai.com/v1
+        defaultMaxTokens: 4096
+        models:
+          - id: gpt-6.2-sol
+            name: GPT-6.2 Sol
+            contextWindow: 160000
+            maxTokens: 4096
+            input: [text]
+            reasoningEfforts:
+              medium: medium
+            compat:
+              supportsStrictMode: false
+              supportsLongCacheRetention: false
 
 # Compaction (SMC-M03, decision D9): the research route compacts at 45% of its
 # window instead of 80%, so a long research session stays cheap per request and
@@ -363,6 +382,16 @@
               cacheRead: 0.01
               cacheWrite: 0.125
               output: 0.5
+          conversation-service-finch-sol-medium-v1:
+            provider: openai-finch-reply
+            model: gpt-6.2-sol
+            reasoningEffort: medium
+            maxTokens: 4096
+            prices:
+              input: 2
+              cacheRead: 0.1
+              cacheWrite: 2.5
+              output: 10
         # The design roles (SDD-01) run on the research route, which declares image input; their calls are metered
         # against the research lineage's allowance through the design operations.
         roleRoutes:

@@ -346,8 +346,39 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       ('creative_flow_finch_send_immutable','creative_flow_finch_sends','d9ac6db830b2f7f544d532b30dadae14'),
       ('creative_flow_finch_hold_guard','creative_flow_operations','750548a252764954e6a81865bb77f443'),
       ('creative_flow_finch_close_job','jobs','00da03a46fb63fc3c42eade315b0b7bd')),
+     ask_delivery_def(f,h,body_md5,sha) AS (VALUES
+      ('sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)',
+       'f27bacceaf9b5b05a1c314af235b24d9','3791409294953febf4c560de071f2c72',
+       'ddf203136f1abd66a52ff2da41c0ba1667576aa2656fb6c04ae95151cf020582')),
+     ask_delivery_routines AS (
+      SELECT p.oid FROM pg_proc p CROSS JOIN ask_delivery_def d
+       WHERE p.pronamespace=to_regnamespace('sophia')
+        -- A renamed copy of the superseded draft still makes the final catalog mandatory.
+        AND (p.proname='resolve_creative_flow_ask_delivery'
+             OR md5(p.prosrc) IN (d.body_md5,'ef3dcff69532dc309ec9affc563b5444'))),
+     research_recovery_defs(f,h,body_md5,api) AS (VALUES
+      ('sophia.creative_flow_research_authorized(sophia.creative_flow_research_runs,boolean)',
+       '6afd980b2d4e6d26ee72f504b341e16b','085be6b0efabf58812659dd70ba7f076',false),
+      ('sophia.creative_flow_research_current(sophia.creative_flow_research_runs)',
+       '943e7c6100b9836b97c5b5d959390d3f','cca4b1b87c91a21268fdd04f187efbae',false),
+      ('sophia.creative_flow_research_executor_allowed(sophia.creative_flow_research_executors,boolean)',
+       'c59a6a4c1df9a13d90522c99243c9ee0','5beefe2752d9103be0cbaf12ffe991ad',false),
+      ('sophia.creative_flow_research_executor_current(sophia.creative_flow_research_executors)',
+       '1891e16ec3aa15f9d87ff8ca3e1e808c','f4cdb574af91fa47065ebb485b740e92',false),
+      ('sophia.start_qualified_work_research(uuid,uuid,text,text)',
+       '615ade6f395a31611f5d79d196522f86','186f34848530b6641fe3b2fb2ed6cbfb',true),
+      ('sophia.runtime_poll(bytea,text,text,bigint,integer)',
+       '0014e29751365b7d7945138ca240164e','d2e19fdbce72c4b0895e7b8dd4ecaafe',true)),
+     research_recovery_routines AS (
+      SELECT p.oid FROM pg_proc p WHERE p.pronamespace=to_regnamespace('sophia')
+       AND (p.proname IN ('creative_flow_research_authorized','creative_flow_research_executor_allowed')
+            OR EXISTS(SELECT FROM research_recovery_defs d WHERE md5(p.prosrc)=d.body_md5))),
+     research_recovery_profile AS (SELECT EXISTS(SELECT FROM research_recovery_routines) AS present),
+     ask_delivery_profile AS (
+      SELECT ((SELECT present FROM research_recovery_profile) OR EXISTS(SELECT FROM ask_delivery_routines)) AS present),
      metered_finch_profile AS (
-      SELECT (EXISTS(SELECT FROM pg_class c WHERE c.relnamespace=to_regnamespace('sophia')
+      SELECT ((SELECT present FROM ask_delivery_profile)
+       OR EXISTS(SELECT FROM pg_class c WHERE c.relnamespace=to_regnamespace('sophia')
                  AND starts_with(c.relname,'creative_flow_finch_'))
        OR EXISTS(SELECT FROM pg_proc p WHERE p.pronamespace=to_regnamespace('sophia')
                  AND (position('creative_flow_finch' IN p.proname)>0
@@ -443,7 +474,9 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
         LEFT JOIN pg_class c ON c.oid=to_regclass('sophia.'||d.r)
         WHERE c.oid IS NULL OR c.relkind<>'r' OR c.relpersistence<>'p' OR pg_get_userbyid(c.relowner)<>'postgres'
          OR NOT c.relrowsecurity OR c.relforcerowsecurity
-         OR coalesce(c.relacl,acldefault('r',c.relowner))::text<>'{postgres=arwdDxt/postgres}'
+         OR coalesce(c.relacl,acldefault('r',c.relowner))::text IS DISTINCT FROM
+            CASE WHEN current_setting('server_version_num')='170006'
+              THEN '{postgres=arwdDxtm/postgres}' ELSE '{postgres=arwdDxt/postgres}' END
          OR EXISTS(SELECT FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attacl IS NOT NULL)
          OR EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=c.oid))
        AND NOT EXISTS(
@@ -765,7 +798,77 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
      metered_ask_relations(r,columns_sha,constraints_sha) AS (VALUES
       ('creative_flow_live_ask_dispatches','2b4b820ca1ff1f508484ee6e6a877c74eabd0de88f3e144697888373c74b0c1f','340320a77ed40d2384c12f617f44c009c1d2ce4fd068504b7254b03ea71b134e'),
       ('creative_flow_live_ask_egress','8cb17f6e1f57ee4c5fbd3603fe8fd2044fda98852b5b8e41167f62429f591faa','904a4e2b49e74120cbefacae63da361f227467755351b3f97335982de4cdcb45')),
-     creative_flow_defs(f,h,api) AS (
+     research_delivery_defs(f,h,api) AS (VALUES
+      ('sophia.prune_work_research_delivery()','704d19808232b92668ff64dbbb60aa17',true),
+      ('sophia.read_work_research_delivery(uuid,uuid,uuid,text)','4985f4ec757453478913dbf903a40e60',true),
+      ('sophia.runtime_work_research_delivery(bytea,text,text,jsonb)','719864bd61ed235438f42fa091ee8dc6',true),
+      ('sophia.stage_work_research_delivery(uuid,uuid,bytea)','1addcc5ccbdedb57a8ab987b423beffd',true),
+      ('sophia.start_work_research_delivery(uuid,uuid,text,text)','2784dd974d8affedccab11396d3952bc',true)),
+     research_delivery_routines AS (
+      SELECT p.oid FROM pg_proc p
+      WHERE p.pronamespace=to_regnamespace('sophia') AND EXISTS(
+       SELECT FROM research_delivery_defs d WHERE p.proname=split_part(split_part(d.f,'(',1),'.',2))),
+     research_delivery_profile AS (
+      SELECT (EXISTS(SELECT FROM research_delivery_routines)
+       OR EXISTS(SELECT FROM pg_class c WHERE c.relnamespace=to_regnamespace('sophia')
+        AND starts_with(c.relname,'creative_flow_research_delivery_'))) AS present),
+     research_sender_turn_def(f,h,sha,api) AS (VALUES
+      ('sophia.check_creative_flow_research_sender_turn(bytea,text,text,jsonb)','8968e36304988542585490e23f225d4e',
+       'b9c06cb3e59c148b0ae3f9ebd3edfaf6ad01a6c2e1189bd20dd5a98333901146',false)),
+     research_sender_turn_routines AS (
+      SELECT p.oid FROM pg_proc p WHERE p.pronamespace=to_regnamespace('sophia')
+       AND (p.proname='check_creative_flow_research_sender_turn' OR md5(p.prosrc)='5544b55786448d8c2600b23cf6bc6252')),
+     research_sender_turn_profile AS (
+      SELECT EXISTS(SELECT FROM research_sender_turn_routines) AS present),
+     research_delivery_relations(r,columns_sha,constraints_sha) AS (VALUES
+      ('creative_flow_research_delivery_mailbox','6967035075375196d622d1ca46689c3f967b0867042faee6ddc4845cd181665d','705ac2fd8a635f08172a6dbe715497b3e6a9e88784eab1801a195b3f2560db47')),
+     research_delivery_indexes(r,n,h,is_unique) AS (VALUES
+      ('creative_flow_research_delivery_mailbox','creative_flow_research_delivery_mailb_project_id_attempt_id_key','f8f3615af151eb67b1365bae051fb71c',true),
+      ('creative_flow_research_delivery_mailbox','creative_flow_research_delivery_mailbox_pkey','ac636fb01daa7dcafb87c46448de19d1',true)),
+     sol_profile AS (
+      SELECT (to_regclass('sophia.creative_flow_sol_work') IS NOT NULL
+       OR EXISTS(SELECT FROM pg_proc p WHERE p.pronamespace=to_regnamespace('sophia')
+        AND (p.proname LIKE 'creative_flow_sol_%'
+         OR p.proname IN ('creative_flow_stage_payer','creative_flow_live_funding_denial')
+         OR p.prosrc LIKE '%creative_flow_sol_%'))
+       OR EXISTS(SELECT FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+        WHERE c.relnamespace=to_regnamespace('sophia')
+         AND (t.tgname LIKE 'creative_flow_sol_%' OR t.tgname='creative_flow_stage_payer'))) AS present),
+     sol_defs(f,h,api) AS (VALUES
+      ('sophia.creative_flow_claim_core(uuid,uuid,text,boolean)','354b257b7ff6188058df8d426af0b58a',false),
+      ('sophia.creative_flow_finch_scope(bytea,text,text,jsonb)','4389ea04ca5a255514ee3b854f0c97ab',false),
+      ('sophia.creative_flow_live_check(sophia.creative_flow_operations)','eb532dd0e8da743076009298446881d0',false),
+      ('sophia.creative_flow_live_funding_denial(sophia.creative_flow_resources,sophia.creative_flow_operations,boolean)','70b3cb928cbe93ae3401a382564f927a',false),
+      ('sophia.creative_flow_payer_isolated(uuid)','288356799c88108c01942e104948c7aa',false),
+      ('sophia.creative_flow_queue_core(uuid,text,jsonb,boolean)','59dbd9ef7ddee0593f204b51db111e46',false),
+      ('sophia.creative_flow_research_authorized(sophia.creative_flow_research_runs,boolean)','bf64633bbddf1a44f6414592a25af40b',false),
+      ('sophia.creative_flow_sol_finch_grant_current(sophia.native_interactive_grants)','6e00f2920d75f9e064b97e3e1b6f4750',false),
+      ('sophia.creative_flow_sol_finch_policy()','be07a534f72a995215d0043326015ea6',false),
+      ('sophia.creative_flow_sol_finch_sources(sophia.native_interactive_runs,sophia.creative_flow_finch_policies,sophia.native_sourced_explore_inputs,sophia.native_interactive_revisions)','b109aa8e94a95a4d66a1521db713e08d',false),
+      ('sophia.creative_flow_sol_live_check(sophia.creative_flow_operations,sophia.creative_flow_resources)','516242b5cc278246e38949f5e6b8e7ed',false),
+      ('sophia.creative_flow_sol_research_current(sophia.creative_flow_research_executors,uuid)','f70089ae546139cb75f3b12b68e80102',false),
+      ('sophia.creative_flow_sol_research_policy()','ad82b5613e6820357bc56b2319364447',false),
+      ('sophia.creative_flow_sol_scope_current(sophia.creative_flow_sol_work,sophia.creative_flow_resources)','ec9c5594a4bd167120cf83a677d1c5be',false),
+      ('sophia.creative_flow_sol_work_enroll()','85d0d7232cd8cdac46c1e785e96ab0b7',false),
+      ('sophia.creative_flow_stage_payer()','db5b8940e34583e4c99110d10170d74f',false),
+      ('sophia.native_interactive_qualified(sophia.native_interactive_grants,sophia.runtime_instances)','341bbdcd5b45bcae615d2acc4dbc2269',false),
+      ('sophia.start_qualified_work_research(uuid,uuid,text,text)','b051a887232bc02ae2fe09577a7b3cf4',true)),
+     sol_relations(r,columns_sha,constraints_sha) AS (VALUES
+      ('creative_flow_finch_policies','f4fd6684db1db59f1956d74f17dbb669a7292fc52de23baf917f844a4a3e12ac','664e549dc4e5cf1986aa8378a0147e1677ec99f444b082115e52ec18ce83d708'),
+      ('creative_flow_live_stage_grants','d5e0ace55b4c2fd3a725dba278416ee2c310ccc26220601a7e7fb05230393bab','c6bc2b8b1f04e877a1541c2a5dca184bee054c146c89af4a6b2a74ea70706461'),
+      ('creative_flow_sol_work','39bb0d904164423c60bbeadd333ea6ed781c4691d5b457fed1c359133829d391','1bcc72fc4742c2ea8ba3359138ec9cd14998dda37e05c37d1cb799edc3696e58')),
+     sol_indexes(r,n,h,is_unique) AS (VALUES
+      ('creative_flow_sol_work','creative_flow_sol_work_pkey','a875af277b980b5920f10efe873a14bd',true),
+      ('creative_flow_sol_work','creative_flow_sol_work_approval_ref_key','e62fc86e372c1cb1430e1595fdf11b66',true),
+      ('creative_flow_sol_work','creative_flow_sol_work_current','a3517e3e556f26c3d387c0c9a313babf',true)),
+     sol_triggers(n,r,h) AS (VALUES
+      ('creative_flow_sol_finch_policy','creative_flow_finch_policies','a3facecb8b2fa3fa40e9e59639ba56fd'),
+      ('creative_flow_stage_payer','creative_flow_live_payer','9c967ed6889a2c23b9b257e25000574a'),
+      ('creative_flow_stage_payer','creative_flow_live_stage_grants','1fdb2945d72eff36aafb37e86735d89d'),
+      ('creative_flow_sol_research_policy','creative_flow_research_meter_policies','fa4e716920680006ee925d829040f83e'),
+      ('creative_flow_sol_work_enroll','creative_flow_sol_work','3cac727a44ad6e4ff18eaa8f2a7273fe'),
+      ('creative_flow_sol_work_immutable','creative_flow_sol_work','6c4fb317d5867a73106adbd0a18eafc4')),
+     creative_flow_defs_through_0209(f,h,api) AS (
       SELECT d.* FROM creative_flow_defs_0193 d, live_funding_profile f
        WHERE NOT f.present OR NOT EXISTS(SELECT FROM live_funding_defs n WHERE n.f=d.f)
       UNION ALL SELECT d.f,d.h,false FROM live_funding_defs d, live_funding_profile f WHERE f.present
@@ -777,12 +880,23 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       UNION ALL SELECT d.* FROM funded_research_defs d, funded_research_profile r, metered_research_profile m
        WHERE r.present AND d.f<>'sophia.runtime_poll(bytea,text,text,bigint,integer)'
         AND (NOT m.present OR NOT EXISTS(SELECT FROM metered_research_defs n WHERE n.f=d.f))
+        AND (NOT (SELECT present FROM research_recovery_profile)
+             OR NOT EXISTS(SELECT FROM research_recovery_defs n WHERE n.f=d.f))
+      UNION ALL SELECT d.f,d.h,d.api FROM research_recovery_defs d, research_recovery_profile r WHERE r.present
+       AND d.f<>'sophia.runtime_poll(bytea,text,text,bigint,integer)'
       UNION ALL SELECT d.* FROM metered_research_defs d, metered_research_profile m WHERE m.present
       UNION ALL SELECT d.* FROM sourced_explore_defs d, sourced_explore_profile s
        WHERE s.present AND d.f<>'sophia.managed_explore_version_entry(sophia.managed_explore_versions,uuid)'
       UNION ALL SELECT d.* FROM sourced_eligibility_defs d, sourced_eligibility_profile s WHERE s.present
-      UNION ALL SELECT d.f,d.h,false FROM metered_finch_defs d, metered_finch_profile f WHERE f.present),
-     creative_flow_relations(r,columns_sha,constraints_sha) AS (
+      UNION ALL SELECT d.f,d.h,false FROM metered_finch_defs d, metered_finch_profile f WHERE f.present
+      UNION ALL SELECT d.f,d.h,false FROM ask_delivery_def d, ask_delivery_profile p WHERE p.present),
+     creative_flow_defs(f,h,api) AS (
+      SELECT d.* FROM creative_flow_defs_through_0209 d, sol_profile s
+       WHERE NOT s.present OR NOT EXISTS(SELECT FROM sol_defs n WHERE n.f=d.f)
+      UNION ALL SELECT d.* FROM sol_defs d, sol_profile s WHERE s.present
+      UNION ALL SELECT d.* FROM research_delivery_defs d, research_delivery_profile r WHERE r.present
+      UNION ALL SELECT d.f,d.h,d.api FROM research_sender_turn_def d, research_sender_turn_profile r WHERE r.present),
+     creative_flow_relations_through_0209(r,columns_sha,constraints_sha) AS (
       SELECT d.* FROM creative_flow_relations_0193 d, live_funding_profile f
        WHERE NOT f.present OR NOT EXISTS(SELECT FROM live_funding_relations n WHERE n.r=d.r)
       UNION ALL SELECT d.* FROM live_funding_relations d, live_funding_profile f, joined_live_profile j
@@ -796,6 +910,11 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       UNION ALL SELECT d.* FROM sourced_explore_relations d, sourced_explore_profile s WHERE s.present
       UNION ALL SELECT d.* FROM sourced_eligibility_relations d, sourced_eligibility_profile s WHERE s.present
       UNION ALL SELECT d.* FROM metered_finch_relations d, metered_finch_profile f WHERE f.present),
+     creative_flow_relations(r,columns_sha,constraints_sha) AS (
+      SELECT d.* FROM creative_flow_relations_through_0209 d, sol_profile s
+       WHERE NOT s.present OR NOT EXISTS(SELECT FROM sol_relations n WHERE n.r=d.r)
+      UNION ALL SELECT d.* FROM sol_relations d, sol_profile s WHERE s.present
+      UNION ALL SELECT d.* FROM research_delivery_relations d, research_delivery_profile r WHERE r.present),
      creative_flow_indexes(r,n,h,is_unique) AS (
       SELECT * FROM creative_flow_indexes_0193
       UNION ALL SELECT d.* FROM live_funding_indexes d, live_funding_profile f WHERE f.present
@@ -804,7 +923,9 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       UNION ALL SELECT d.* FROM metered_research_indexes d, metered_research_profile m WHERE m.present
       UNION ALL SELECT d.* FROM sourced_explore_indexes d, sourced_explore_profile s WHERE s.present
       UNION ALL SELECT d.* FROM sourced_eligibility_indexes d, sourced_eligibility_profile s WHERE s.present
-      UNION ALL SELECT d.* FROM metered_finch_indexes d, metered_finch_profile f WHERE f.present),
+      UNION ALL SELECT d.* FROM metered_finch_indexes d, metered_finch_profile f WHERE f.present
+      UNION ALL SELECT d.* FROM sol_indexes d, sol_profile s WHERE s.present
+      UNION ALL SELECT d.* FROM research_delivery_indexes d, research_delivery_profile r WHERE r.present),
      creative_flow_triggers(n,r,h) AS (
       SELECT * FROM creative_flow_triggers_0193
       UNION ALL SELECT d.* FROM live_funding_triggers d, live_funding_profile f WHERE f.present
@@ -814,9 +935,10 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       UNION ALL SELECT d.* FROM metered_research_triggers d, metered_research_profile m WHERE m.present
       UNION ALL SELECT d.* FROM sourced_explore_triggers d, sourced_explore_profile s WHERE s.present
       UNION ALL SELECT d.* FROM sourced_eligibility_triggers d, sourced_eligibility_profile s WHERE s.present
-      UNION ALL SELECT d.* FROM metered_finch_triggers d, metered_finch_profile f WHERE f.present),
+      UNION ALL SELECT d.* FROM metered_finch_triggers d, metered_finch_profile f WHERE f.present
+      UNION ALL SELECT d.* FROM sol_triggers d, sol_profile s WHERE s.present),
      creative_flow_catalog AS (
-      SELECT ((SELECT present FROM live_funding_profile)
+      SELECT ((SELECT present FROM live_funding_profile) OR (SELECT present FROM research_delivery_profile)
        OR EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                  WHERE n.nspname='sophia' AND starts_with(c.relname,'creative_flow_'))
        OR EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='sophia'
@@ -838,6 +960,10 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
           THEN replace(pg_get_constraintdef(k.oid),
             format('%L::timestamp with time zone',TIMESTAMPTZ '2027-01-10 00:00:00+00'),
             '''2027-01-10 00:00:00+00''::timestamp with time zone')
+          WHEN c.relname='creative_flow_sol_work' AND k.conname='creative_flow_sol_work_expires_at_check'
+          THEN replace(pg_get_constraintdef(k.oid),
+            format('%L::timestamp with time zone',TIMESTAMPTZ '2027-01-09 23:00:00+00'),
+            '''2027-01-09 23:00:00+00''::timestamp with time zone')
           ELSE pg_get_constraintdef(k.oid) END) ORDER BY k.conname COLLATE "C")::text,'UTF8')),'hex')
         FROM pg_constraint k WHERE k.conrelid=c.oid) AS actual_constraints
       FROM (SELECT d.*,NULL::text[] AS read_roles,NULL::text AS policies_sha
@@ -866,7 +992,9 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       UNION ALL SELECT f,h FROM scoped_defs d CROSS JOIN compiler v WHERE (v.a80 OR v.a96) AND (NOT d.requires_a79 OR v.a79)
       UNION ALL SELECT d.f,CASE WHEN cf.present AND e.f IS NOT NULL THEN e.h
        WHEN r.present AND d.f='sophia.runtime_poll(bytea,text,text,bigint,integer)'
-        THEN (SELECT n.h FROM funded_research_defs n WHERE n.f=d.f)
+        THEN CASE WHEN (SELECT present FROM research_recovery_profile)
+             THEN (SELECT n.h FROM research_recovery_defs n WHERE n.f=d.f)
+             ELSE (SELECT n.h FROM funded_research_defs n WHERE n.f=d.f) END
        WHEN v.a103 AND d.f='sophia.interactive_work_packet(uuid,uuid)' THEN p.packet_sha
        WHEN q.reviewed AND d.f IN ('sophia.managed_explore_verified_package(sophia.managed_explore_versions,uuid)',
         'sophia.managed_explore_version_entry(sophia.managed_explore_versions,uuid)')
@@ -890,14 +1018,14 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
      -- Exact grantees, grantors and options for the entire reviewed callable chain, not only the assembler's
      -- negative allowlist. Extra API/PUBLIC/peer grants on a SECURITY DEFINER entry point are authority too;
      -- missing required grants must hold instead of making a negative scan silently empty (automatic review).
-     -- The 06L enrollment is a separate, exact 0205 profile. A target-local privilege for a named
-     -- login makes the whole enrollment mandatory. Bare, unprivileged logins may be preprovisioned.
+     -- A target-local privilege for a named login requires the exact 0205 or 0206 enrollment.
+     -- Bare, unprivileged logins may be preprovisioned.
      private_enrollment_names(scope,login) AS (VALUES
       ('viewer',   'sophia_creative_flow_viewer'),
       ('ask',      'sophia_creative_flow_ask_sender'),
       ('research', 'sophia_creative_flow_research_sender'),
       ('finch',    'sophia_creative_flow_finch_sender')),
-     private_enrollment_defs(scope,f,sha) AS (VALUES
+     private_enrollment_defs_through_0205(scope,f,sha) AS (VALUES
       ('viewer', 'sophia.resolve_managed_explore_preview(text)', '7c59119c74a422fe296e21f5fc20257bcc65c8b672ced2b9f174156483e5c893'),
       ('viewer', 'sophia.mark_managed_explore_preview_served(text)', '140ed66c1e050a8fc9324f6d5e7a384c8af37296d0e93b685a7268c17167fec8'),
       ('ask', 'sophia.read_creative_flow_live_ask_authorization(uuid,uuid,text)', '54a8887bd2ef47b73916ac611112e42eb3569c31f206a9ed16ece8b9f08e3404'),
@@ -909,6 +1037,10 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       ('finch', 'sophia.claim_creative_flow_finch_send(bytea,text,text,jsonb)', '6ed4356ad329a7a2913ea56ef4900c2f18139000a822b60deec47d47ee2f59a3'),
       ('finch', 'sophia.authorize_creative_flow_finch_send(bytea,text,text,uuid,jsonb)', '57a66ed713520f7c4974e7578fa970cf394dda9e8cceef6171a98b95a7d1aaae'),
       ('finch', 'sophia.record_creative_flow_finch_outcome(uuid,jsonb)', 'c118f5be2fab210ccbbc01c4824fa51c4421d7c97a3892c691b9415807f82938')),
+     private_enrollment_defs(scope,f,sha) AS (
+      SELECT * FROM private_enrollment_defs_through_0205
+      UNION ALL SELECT 'ask',d.f,d.sha FROM ask_delivery_def d, ask_delivery_profile p WHERE p.present
+      UNION ALL SELECT 'research',d.f,d.sha FROM research_sender_turn_def d, research_sender_turn_profile p WHERE p.present),
      private_enrollment_roles AS (
       SELECT e.scope,e.login,r.* FROM private_enrollment_names e LEFT JOIN pg_roles r ON r.rolname=e.login),
      private_enrollment_objects AS (
@@ -931,7 +1063,139 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       JOIN pg_namespace n ON n.nspname='sophia'
       WHERE r.rolcanlogin AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
        AND r.rolconnlimit<>0 AND (r.rolvaliduntil IS NULL OR r.rolvaliduntil>clock_timestamp())
-       AND NOT EXISTS(SELECT FROM pg_auth_members m WHERE r.oid IN(m.member,m.roleid))
+       -- No direct edge also excludes inherited PG17 pg_maintain and other transitive authority.
+       -- BEGIN PRIVATE_FINCH_MEMBERSHIP_SQL
+       AND (
+         WITH target AS (
+           SELECT d.oid,d.datdba
+           FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database()
+         ), private_roles AS (
+           SELECT q.*,pg_catalog.shobj_description(q.oid,'pg_authid') AS marker
+           FROM pg_catalog.pg_roles q WHERE q.rolname IN (
+             'sophia_creative_flow_ask_sender','sophia_creative_flow_finch_sender',
+             'sophia_creative_flow_research_sender','sophia_creative_flow_viewer')
+         ), previous_expected(login,signature) AS (VALUES
+           ('sophia_creative_flow_ask_sender','sophia.read_creative_flow_live_ask_authorization(uuid,uuid,text)'),
+           ('sophia_creative_flow_ask_sender','sophia.claim_creative_flow_live_ask(uuid,uuid,text)'),
+           ('sophia_creative_flow_ask_sender','sophia.authorize_creative_flow_live_ask_send(uuid,uuid,text,uuid)'),
+           ('sophia_creative_flow_ask_sender','sophia.record_creative_flow_live_ask_outcome(uuid,uuid,text,uuid,jsonb)'),
+           ('sophia_creative_flow_ask_sender','sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)'),
+           ('sophia_creative_flow_finch_sender','sophia.claim_creative_flow_finch_send(bytea,text,text,jsonb)'),
+           ('sophia_creative_flow_finch_sender','sophia.authorize_creative_flow_finch_send(bytea,text,text,uuid,jsonb)'),
+           ('sophia_creative_flow_finch_sender','sophia.record_creative_flow_finch_outcome(uuid,jsonb)'),
+           ('sophia_creative_flow_research_sender','sophia.claim_creative_flow_research_metered_send(bytea,text,text,jsonb,jsonb)'),
+           ('sophia_creative_flow_research_sender','sophia.record_creative_flow_research_metered_response(uuid,jsonb)'),
+           ('sophia_creative_flow_viewer','sophia.resolve_managed_explore_preview(text)'),
+           ('sophia_creative_flow_viewer','sophia.mark_managed_explore_preview_served(text)')
+         ), expected(login,signature,sha) AS (
+           SELECT login,signature,NULL::text FROM previous_expected
+           UNION ALL SELECT 'sophia_creative_flow_research_sender','sophia.check_creative_flow_research_sender_turn(bytea,text,text,jsonb)',
+             'b9c06cb3e59c148b0ae3f9ebd3edfaf6ad01a6c2e1189bd20dd5a98333901146'
+           WHERE EXISTS (
+         SELECT FROM pg_catalog.pg_proc p WHERE p.pronamespace=pg_catalog.to_regnamespace('sophia')
+           AND (p.proname='check_creative_flow_research_sender_turn'
+         OR pg_catalog.md5(p.prosrc)='5544b55786448d8c2600b23cf6bc6252')
+       )
+         ), edges AS (
+           SELECT q.oid AS login_oid,q.rolname,m.*
+           FROM private_roles q JOIN pg_catalog.pg_auth_members m ON q.oid IN(m.member,m.roleid)
+         )
+         SELECT CASE WHEN NOT EXISTS (
+           SELECT FROM private_roles q WHERE q.marker LIKE 'sophia:creative-flow-managed-owner:%'
+         ) THEN
+           NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members m WHERE r.oid IN(m.member,m.roleid))
+         ELSE pg_catalog.current_setting('server_version_num')='170006'
+           AND EXISTS (SELECT FROM private_roles q WHERE q.oid=r.oid)
+           AND EXISTS (SELECT FROM pg_catalog.pg_roles q JOIN pg_catalog.pg_namespace n ON n.nspowner=q.oid
+             WHERE n.nspname='sophia' AND q.oid=target.datdba AND q.rolname='postgres' AND NOT q.rolsuper AND q.rolcreaterole)
+           AND EXISTS (SELECT FROM pg_catalog.pg_roles q WHERE q.oid=10 AND q.rolname='supabase_admin' AND q.rolsuper)
+           AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members m WHERE m.roleid=target.datdba)
+           AND (SELECT count(*) FROM private_roles)=4
+           AND (SELECT count(*) FROM edges)=4 AND (SELECT count(DISTINCT login_oid) FROM edges)=4
+           AND NOT EXISTS (SELECT FROM edges e WHERE
+             (e.roleid=e.login_oid AND e.member=target.datdba AND e.grantor=10
+              AND e.admin_option AND NOT e.inherit_option AND NOT e.set_option) IS DISTINCT FROM TRUE)
+           AND NOT EXISTS (SELECT FROM edges e JOIN private_roles q ON q.oid=e.login_oid WHERE q.marker IS DISTINCT FROM
+             'sophia:creative-flow-managed-owner:v1 db='||target.oid||' owner='||target.datdba||
+             ' role='||q.oid||' edge='||e.oid)
+           AND NOT EXISTS (
+             SELECT FROM private_roles q WHERE NOT q.rolcanlogin OR q.rolinherit OR q.rolconnlimit=0
+               OR q.rolvaliduntil<=pg_catalog.clock_timestamp()
+               OR q.rolsuper OR q.rolcreatedb OR q.rolcreaterole OR q.rolreplication OR q.rolbypassrls
+               OR NOT pg_catalog.has_database_privilege(q.oid,target.oid,'CONNECT')
+               OR pg_catalog.has_database_privilege(q.oid,target.oid,'CREATE, CONNECT WITH GRANT OPTION, TEMP WITH GRANT OPTION')
+               OR EXISTS (SELECT FROM pg_catalog.pg_shdepend d WHERE d.refclassid='pg_catalog.pg_authid'::regclass
+                 AND d.refobjid=q.oid AND d.deptype='o')
+               OR EXISTS (SELECT FROM pg_catalog.pg_db_role_setting s CROSS JOIN LATERAL unnest(s.setconfig) c(setting)
+                 WHERE s.setdatabase IN (0,target.oid) AND s.setrole IN (0,q.oid)
+                   AND c.setting ~ '^(sophia[.]actor_id|role|session_authorization|session_replication_role)=')
+               OR NOT EXISTS (SELECT FROM pg_catalog.pg_namespace n CROSS JOIN LATERAL pg_catalog.aclexplode(n.nspacl) a
+                 WHERE n.nspname='sophia' AND a.grantee=q.oid AND a.grantor=target.datdba
+                   AND a.privilege_type='USAGE' AND NOT a.is_grantable)
+               OR EXISTS (SELECT FROM pg_catalog.pg_namespace n WHERE n.nspname !~ '^pg_' AND n.nspname<>'information_schema'
+                 AND pg_catalog.has_schema_privilege(q.oid,n.oid,'CREATE, USAGE WITH GRANT OPTION'))
+               OR EXISTS (SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+                 WHERE n.nspname !~ '^pg_' AND n.nspname<>'information_schema' AND CASE
+                   WHEN c.relkind='S' THEN pg_catalog.has_sequence_privilege(q.oid,c.oid,'USAGE,SELECT,UPDATE')
+                   WHEN c.relkind IN ('r','p','v','m','f') THEN
+                     pg_catalog.has_table_privilege(q.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+                     OR pg_catalog.has_any_column_privilege(q.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+                   ELSE false END AND NOT (
+         pg_catalog.current_setting('server_version_num')='170006'
+         AND c.relkind='v' AND c.relname IN ('pg_stat_statements','pg_stat_statements_info')
+         AND EXISTS (
+           SELECT FROM pg_catalog.pg_namespace n JOIN pg_catalog.pg_extension e ON e.extnamespace=n.oid
+           JOIN pg_catalog.pg_database d ON d.datname=pg_catalog.current_database()
+           WHERE n.oid=c.relnamespace AND n.nspname='extensions'
+             AND e.extname='pg_stat_statements' AND e.extversion='1.11'
+             AND c.relowner=d.datdba AND n.nspowner=d.datdba AND e.extowner=d.datdba
+             AND (SELECT count(*) FROM pg_catalog.pg_depend x
+               WHERE x.classid='pg_catalog.pg_class'::regclass AND x.objid=c.oid AND x.deptype='e')=1
+             AND EXISTS (SELECT FROM pg_catalog.pg_depend x
+               WHERE x.classid='pg_catalog.pg_class'::regclass AND x.objid=c.oid AND x.objsubid=0
+                 AND x.refclassid='pg_catalog.pg_extension'::regclass AND x.refobjid=e.oid
+                 AND x.refobjsubid=0 AND x.deptype='e')
+             AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(n.nspacl) x
+               WHERE x.grantee=0 AND x.privilege_type IN ('CREATE','USAGE'))
+             AND NOT EXISTS (SELECT FROM pg_catalog.pg_roles q WHERE q.rolname IN (
+                 'sophia_creative_flow_ask_sender','sophia_creative_flow_finch_sender',
+                 'sophia_creative_flow_research_sender','sophia_creative_flow_viewer')
+               AND (pg_catalog.shobj_description(q.oid,'pg_authid') LIKE 'sophia:creative-flow-managed-owner:%'
+                 AND NOT pg_catalog.has_schema_privilege(q.oid,n.oid,'USAGE,CREATE')) IS DISTINCT FROM TRUE)
+         )
+         AND EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) x
+           WHERE x.grantee=0 AND x.grantor=c.relowner AND x.privilege_type='SELECT' AND NOT x.is_grantable)
+         AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) x WHERE
+           (x.grantee=0 AND (x.grantor<>c.relowner OR x.privilege_type<>'SELECT' OR x.is_grantable))
+           OR x.grantee IN (SELECT q.oid FROM pg_catalog.pg_roles q WHERE q.rolname IN (
+             'sophia_creative_flow_ask_sender','sophia_creative_flow_finch_sender',
+             'sophia_creative_flow_research_sender','sophia_creative_flow_viewer')))
+         AND NOT EXISTS (SELECT FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid AND a.attacl IS NOT NULL)
+       ))
+               OR EXISTS (SELECT FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+                 WHERE n.nspname !~ '^pg_' AND n.nspname<>'information_schema'
+                   AND pg_catalog.has_schema_privilege(q.oid,n.oid,'USAGE') AND pg_catalog.has_function_privilege(q.oid,p.oid,'EXECUTE')
+                   AND NOT EXISTS (SELECT FROM expected f WHERE f.login=q.rolname AND pg_catalog.to_regprocedure(f.signature)=p.oid))
+           )
+           AND NOT EXISTS (
+             SELECT FROM expected f JOIN private_roles q ON q.rolname=f.login
+             WHERE NOT EXISTS (SELECT FROM pg_catalog.pg_proc p CROSS JOIN LATERAL pg_catalog.aclexplode(p.proacl) a
+               WHERE p.oid=pg_catalog.to_regprocedure(f.signature) AND p.prosecdef AND p.proowner=target.datdba
+                 AND (f.sha IS NULL OR pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(
+                   pg_catalog.pg_get_functiondef(p.oid),'UTF8')),'hex')=f.sha)
+                 AND a.grantee=q.oid AND a.grantor=target.datdba AND a.privilege_type='EXECUTE' AND NOT a.is_grantable
+                 AND NOT pg_catalog.has_function_privilege(q.oid,p.oid,'EXECUTE WITH GRANT OPTION')
+                 AND (f.login<>'sophia_creative_flow_viewer' OR EXISTS (
+                   SELECT FROM pg_catalog.aclexplode(p.proacl) api WHERE api.grantee=pg_catalog.to_regrole('sophia_api')
+                     AND api.grantor=target.datdba AND api.privilege_type='EXECUTE' AND NOT api.is_grantable))
+                 AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(p.proacl) other
+                   WHERE other.privilege_type='EXECUTE' AND other.grantee NOT IN (q.oid,p.proowner)
+                     AND (f.login='sophia_creative_flow_viewer' AND other.grantee=pg_catalog.to_regrole('sophia_api')
+                       AND other.grantor=target.datdba AND NOT other.is_grantable) IS DISTINCT FROM TRUE))
+           )
+         END FROM target
+       ) IS TRUE
+       -- END PRIVATE_FINCH_MEMBERSHIP_SQL
        AND has_database_privilege(r.oid,t.oid,'CONNECT')
        AND NOT has_database_privilege(r.oid,t.oid,'CREATE, CONNECT WITH GRANT OPTION, TEMP WITH GRANT OPTION')
        AND NOT EXISTS(SELECT FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl) x
@@ -957,13 +1221,50 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
         WHERE has_schema_privilege(r.oid,s.oid,'USAGE') AND has_function_privilege(r.oid,p.oid,'EXECUTE')
          AND NOT EXISTS(SELECT FROM private_enrollment_objects e WHERE (e.login_oid,e.routine_oid)=(r.oid,p.oid)))
        AND NOT EXISTS(SELECT FROM pg_class c JOIN private_enrollment_scope s ON s.oid=c.relnamespace
-        WHERE EXISTS(SELECT FROM aclexplode(c.relacl) x WHERE x.grantee IN(0,r.oid))
+        WHERE (EXISTS(SELECT FROM aclexplode(c.relacl) x WHERE x.grantee IN(0,r.oid))
          OR EXISTS(SELECT FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x
             WHERE a.attrelid=c.oid AND x.grantee IN(0,r.oid)))
+        -- BEGIN MANAGED_FINCH_EXTENSION_VIEW_SQL
+        AND NOT (
+          pg_catalog.current_setting('server_version_num')='170006'
+          AND c.relkind='v' AND c.relname IN ('pg_stat_statements','pg_stat_statements_info')
+          AND EXISTS (
+            SELECT FROM pg_catalog.pg_namespace n JOIN pg_catalog.pg_extension e ON e.extnamespace=n.oid
+            JOIN pg_catalog.pg_database d ON d.datname=pg_catalog.current_database()
+            WHERE n.oid=c.relnamespace AND n.nspname='extensions'
+              AND e.extname='pg_stat_statements' AND e.extversion='1.11'
+              AND c.relowner=d.datdba AND n.nspowner=d.datdba AND e.extowner=d.datdba
+              AND (SELECT count(*) FROM pg_catalog.pg_depend x
+                WHERE x.classid='pg_catalog.pg_class'::regclass AND x.objid=c.oid AND x.deptype='e')=1
+              AND EXISTS (SELECT FROM pg_catalog.pg_depend x
+                WHERE x.classid='pg_catalog.pg_class'::regclass AND x.objid=c.oid AND x.objsubid=0
+                  AND x.refclassid='pg_catalog.pg_extension'::regclass AND x.refobjid=e.oid
+                  AND x.refobjsubid=0 AND x.deptype='e')
+              AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(n.nspacl) x
+                WHERE x.grantee=0 AND x.privilege_type IN ('CREATE','USAGE'))
+              AND NOT EXISTS (SELECT FROM pg_catalog.pg_roles q WHERE q.rolname IN (
+                  'sophia_creative_flow_ask_sender','sophia_creative_flow_finch_sender',
+                  'sophia_creative_flow_research_sender','sophia_creative_flow_viewer')
+                AND (pg_catalog.shobj_description(q.oid,'pg_authid') LIKE 'sophia:creative-flow-managed-owner:%'
+                  AND NOT pg_catalog.has_schema_privilege(q.oid,n.oid,'USAGE,CREATE')) IS DISTINCT FROM TRUE)
+          )
+          AND EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) x
+            WHERE x.grantee=0 AND x.grantor=c.relowner AND x.privilege_type='SELECT' AND NOT x.is_grantable)
+          AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) x WHERE
+            (x.grantee=0 AND (x.grantor<>c.relowner OR x.privilege_type<>'SELECT' OR x.is_grantable))
+            OR x.grantee IN (SELECT q.oid FROM pg_catalog.pg_roles q WHERE q.rolname IN (
+              'sophia_creative_flow_ask_sender','sophia_creative_flow_finch_sender',
+              'sophia_creative_flow_research_sender','sophia_creative_flow_viewer')))
+          AND NOT EXISTS (SELECT FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid AND a.attacl IS NOT NULL)
+        )
+        -- END MANAGED_FINCH_EXTENSION_VIEW_SQL
+       )
        AND NOT EXISTS(SELECT FROM pg_largeobject_metadata x CROSS JOIN LATERAL aclexplode(x.lomacl) d WHERE d.grantee=0)
        AND NOT current_setting('lo_compat_privileges')::boolean),
      private_enrollment AS (
-      SELECT (EXISTS(SELECT FROM private_enrollment_dependencies d CROSS JOIN t WHERE d.dbid=t.oid)
+      SELECT (EXISTS(SELECT FROM private_enrollment_roles r
+        WHERE shobj_description(r.oid,'pg_authid') LIKE 'sophia:creative-flow-managed-owner:%')
+       OR EXISTS(SELECT FROM private_enrollment_dependencies d CROSS JOIN t WHERE d.dbid=t.oid)
        OR ((SELECT present FROM metered_finch_profile) AND (
         EXISTS(SELECT FROM private_enrollment_roles r WHERE r.rolsuper OR r.rolbypassrls
          OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication
@@ -973,7 +1274,14 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
         OR EXISTS(SELECT FROM private_enrollment_roles r CROSS JOIN t JOIN pg_database d ON d.oid=t.oid
            CROSS JOIN LATERAL aclexplode(d.datacl) x WHERE x.grantee=r.oid
             AND (x.grantor<>d.datdba OR x.privilege_type<>'CONNECT' OR x.is_grantable))))) AS present,
-       ((SELECT present FROM metered_finch_profile) AND current_setting('server_version_num')::integer/10000=16
+       ((SELECT present FROM metered_finch_profile) AND (
+         current_setting('server_version_num')::integer/10000=16
+         OR (current_setting('server_version_num')='170006'
+          AND EXISTS(SELECT FROM pg_database d JOIN t ON d.oid=t.oid WHERE d.datdba=to_regrole('postgres'))
+          -- Built-in defaults and PUBLIC database TEMP keep their existing treatment.
+          AND NOT EXISTS(SELECT FROM pg_default_acl d CROSS JOIN LATERAL aclexplode(d.defaclacl) x
+           WHERE x.grantee=0 AND (d.defaclnamespace=0
+             OR d.defaclnamespace IN (SELECT oid FROM private_enrollment_scope)))))
         AND (SELECT count(*) FROM private_enrollment_ok)=4
         AND NOT EXISTS(SELECT FROM private_enrollment_objects e WHERE e.definition_ok IS DISTINCT FROM true OR NOT e.granted)) AS reviewed),
      fn_acl_expected(f,grantee,grantor,privilege_type,is_grantable) AS (
@@ -1184,6 +1492,10 @@ UNION ALL SELECT 'hold','semantic: scoped Work constraints changed: '||s.r
 UNION ALL SELECT 'hold','semantic: Creative Flow Work prerequisites incomplete'
  FROM creative_flow_catalog cf CROSS JOIN compiler v CROSS JOIN precision_catalog p
  WHERE cf.present AND (NOT v.a96 OR NOT v.a103 OR p.reviewed IS DISTINCT FROM true)
+UNION ALL SELECT 'hold','semantic: Research delivery requires the complete Sol Work profile'
+ FROM research_delivery_profile d, sol_profile s WHERE d.present AND NOT s.present
+UNION ALL SELECT 'hold','semantic: Research sender turn requires the complete Research delivery profile'
+ FROM research_sender_turn_profile s, research_delivery_profile d WHERE s.present AND NOT d.present
 UNION ALL SELECT 'hold','semantic: Creative Flow scoped storage or authority changed: '||s.r
  FROM creative_flow_storage s
  WHERE s.oid IS NULL OR pg_get_userbyid(s.relowner) IS DISTINCT FROM 'postgres'
@@ -1220,7 +1532,9 @@ UNION ALL SELECT 'hold','semantic: unexpected joined Creative Flow index: '||c.r
          WHERE m.present AND d.r<>'creative_flow_research_sends'
        UNION ALL SELECT d.r FROM sourced_explore_relations d, sourced_explore_profile s WHERE s.present
        UNION ALL SELECT d.r FROM sourced_eligibility_relations d, sourced_eligibility_profile s WHERE s.present
-       UNION ALL SELECT d.r FROM metered_finch_relations d, metered_finch_profile f WHERE f.present) scoped
+       UNION ALL SELECT d.r FROM metered_finch_relations d, metered_finch_profile f WHERE f.present
+       UNION ALL SELECT 'creative_flow_sol_work' FROM sol_profile s WHERE s.present
+       UNION ALL SELECT d.r FROM research_delivery_relations d, research_delivery_profile r WHERE r.present) scoped
  JOIN pg_class c ON c.oid=to_regclass('sophia.'||scoped.r)
  JOIN pg_index x ON x.indrelid=c.oid JOIN pg_class i ON i.oid=x.indexrelid
  WHERE NOT EXISTS(SELECT FROM creative_flow_indexes d WHERE (d.r,d.n)=(c.relname,i.relname))
@@ -1240,6 +1554,11 @@ UNION ALL SELECT 'hold','semantic: unexpected Creative Flow function: '||p.oid::
   AND (position('creative_flow' IN p.proname)>0 OR position('native_sourced_explore' IN p.proname)>0
        OR md5(p.prosrc) IN ('41dcae4a5ea5a404382b803d79e764cd','9e979d159cdf71775b90bc1544c21594','0fce77abf790f7d6cc322a76217c92e7')
        OR EXISTS(SELECT FROM metered_finch_defs d WHERE d.body_sha=md5(p.prosrc))
+       OR p.oid IN (SELECT oid FROM ask_delivery_routines)
+       OR p.oid IN (SELECT oid FROM research_delivery_routines)
+       OR p.oid IN (SELECT oid FROM research_sender_turn_routines)
+       OR (p.oid IN (SELECT oid FROM research_recovery_routines)
+         AND p.oid IS DISTINCT FROM to_regprocedure('sophia.runtime_poll(bytea,text,text,bigint,integer)'))
        OR p.proname IN ('prepare_knowledge_only_work','start_qualified_work_research'))
   AND NOT EXISTS(SELECT FROM creative_flow_defs d WHERE p.oid=to_regprocedure(d.f))
 UNION ALL SELECT 'hold','semantic: mapped precision catalog incomplete or changed'

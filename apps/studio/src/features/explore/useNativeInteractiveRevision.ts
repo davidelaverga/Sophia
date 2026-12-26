@@ -10,6 +10,7 @@ import type {
   NativeInteractiveRevisionReceipt,
   NativeInteractiveRevisionStartRequest,
 } from '@sophia/contracts'
+import { usePilot } from '../../app/creative-flow-pilot.ts'
 import { ApiError } from '../../api/client.ts'
 import type { ExploreVersion } from '../../api/managed-explore.ts'
 import { getMission } from '../../api/mission.ts'
@@ -371,26 +372,58 @@ function priorReceipts(admitted: Admitted | null): History['previous'] {
   return [...previous, { id, taskId, goalId, attemptId }]
 }
 
-export function useNativeInteractiveRevision(
-  options: Options,
+function useRevisionSelection(
+  { scope, version, proof, mayAct }: Options,
+  saved: readonly ManagedExploreFeedback[],
+  canChoose: boolean,
   hasSavedReceipt: (feedback: ManagedExploreFeedback) => boolean,
 ) {
-  const { at, proof, child, mayAct } = options
-  const tab = useNativeFollowUpTab(at, true, decode)
-  const admitted = tab.record.kind === 'receipt' ? tab.record : null
-  const progress = useRevisionProgress(options, admitted)
+  const intent = usePilot()?.prototypeIntent
+  const address = JSON.stringify([
+    scope.actorId,
+    scope.projectId,
+    scope.sessionId,
+    scope.versionId,
+    version.manifestSha256,
+    version.entrySha256,
+  ])
+  const receiptId = intent?.feedback?.version === address ? intent.feedback.receiptId : undefined
   const [picked, setPicked] = useState<Picked | null>(null)
   const selection = useRef<Picked | null>(null)
   const select = (next: Picked | null) => {
     selection.current = next
     setPicked(next)
+    if (mayAct()) intent?.keep({ feedback: next ? { version: address, receiptId: next.feedback.id } : undefined })
   }
-  const close = () => select(null)
+  const resumed =
+    !picked && proof?.viewId && receiptId && canChoose
+      ? saved.find((feedback) => feedback.id === receiptId && hasSavedReceipt(feedback))
+      : undefined
+  return { picked, resumed, select, selection }
+}
+
+export function useNativeInteractiveRevision(
+  options: Options,
+  saved: readonly ManagedExploreFeedback[],
+  hasSavedReceipt: (feedback: ManagedExploreFeedback) => boolean,
+) {
+  const { at, child, mayAct, proof } = options
+  const tab = useNativeFollowUpTab(at, true, decode)
+  const admitted = tab.record.kind === 'receipt' ? tab.record : null
+  const progress = useRevisionProgress(options, admitted)
   const canChoose = () => !child && (tab.record.kind === 'empty' || progress.canTryAgain())
+  const { picked, resumed, select, selection } = useRevisionSelection(options, saved, canChoose(), hasSavedReceipt)
+  const close = () => select(null)
   const selectionCurrent = (feedback: ManagedExploreFeedback) =>
     !!proof?.viewId && mayAct() && canChoose() && hasSavedReceipt(feedback)
   const read = useTerms(options, picked, canChoose() && !!picked && hasSavedReceipt(picked.feedback))
   const send = useRevisionSend(options, tab, close)
+  const pick = (feedback: ManagedExploreFeedback) => {
+    if (send.checking || !selectionCurrent(feedback)) return false
+    send.clearNotice()
+    select({ feedback, id: crypto.randomUUID() })
+    return true
+  }
   return {
     ...send,
     tab,
@@ -402,14 +435,10 @@ export function useNativeInteractiveRevision(
       const checked = progress.currentProgress()
       return current.kind === 'receipt' && current.id === checked?.runId ? checked : undefined
     },
-    picked: picked?.feedback,
+    picked: picked?.feedback ?? resumed,
+    resume: resumed ? () => pick(resumed) : undefined,
     close,
-    pick(feedback: ManagedExploreFeedback) {
-      if (send.checking || !selectionCurrent(feedback)) return false
-      send.clearNotice()
-      select({ feedback, id: crypto.randomUUID() })
-      return true
-    },
+    pick,
     confirm: (terms: ReadyTerms) => {
       const feedback = picked?.feedback
       if (!feedback || terms.request.feedbackId !== feedback.id || read.data !== terms || read.isFetching) return

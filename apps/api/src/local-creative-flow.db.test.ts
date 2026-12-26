@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { get } from 'node:http'
 import { test } from 'node:test'
 import { SignJWT } from 'jose'
 import pg from 'pg'
-import { parseConversationInputStarted } from '@sophia/contracts/validate'
+import { parseConversationInputStarted, parseConversationStarted } from '@sophia/contracts/validate'
 import { createTestDatabase, seedProject } from '@sophia/test-support'
 import { viewerAuthority, viewerRole } from '../../../deploy/creative-flow-viewer/authority.ts'
 import { assertLocalCreativeFlowDatabase } from './local-creative-flow.ts'
@@ -272,6 +272,25 @@ test('hosted Prototype cannot activate on 0204 and default signed starts remain 
   )
 
   const authorization = 'Bearer ' + (await token(admin))
+  await owner.query("SELECT sophia.set_conversation_settings($1, 'enabled', 'Fictional Finch Work')", [projectId])
+  let conversationId: string | undefined
+  await withStockServer(stockSettings(db.apiUrl), async (base) => {
+    const opened = await fetch(base + root + '/conversations', {
+      method: 'POST',
+      headers: { authorization, 'content-type': 'application/json', 'idempotency-key': randomUUID() },
+      body: JSON.stringify({ title: 'Fictional Finch Work', text: 'Keep an ordinary Team note.', askSophia: false }),
+      signal: AbortSignal.timeout(5000),
+    })
+    assert.equal(opened.status, 202)
+    conversationId = parseConversationStarted(await opened.json()).conversation.id
+  })
+  assert.ok(conversationId)
+  const pilot = {
+    ...env,
+    SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: admin,
+    SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: projectId,
+    SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: conversationId,
+  }
   const binding = {
     missionRevision: 1,
     decisionId: randomUUID(),
@@ -297,7 +316,7 @@ test('hosted Prototype cannot activate on 0204 and default signed starts remain 
     ).rows
   const before = await counts()
 
-  await withStockServer({ ...env, SOPHIA_CREATIVE_FLOW_LIVE_PROTOTYPE: 'off' }, async (base) => {
+  await withStockServer({ ...pilot, SOPHIA_CREATIVE_FLOW_LIVE_PROTOTYPE: 'off' }, async (base) => {
     const post = (path: string, body: object) =>
       fetch(base + path, {
         method: 'POST',
@@ -351,7 +370,7 @@ const after0193 = [
   '0197_creative_flow_live_research_preflight.sql',
   '0198_creative_flow_live_ask_completion.sql',
   '0199_sourced_explore_preview.sql',
-]
+] as const
 const fundedResearch = '0200_creative_flow_funded_research.sql'
 const catalogRefusal = /complete 0193 or 0200 Creative Flow catalog/
 
@@ -512,6 +531,14 @@ test('signed native Finch qualifies exact 0205 with the four restricted operator
   await owner.query('CREATE TABLE sophia.finch_acl_fixture (id uuid)')
   await withStockServer(env, async (base) => {
     assert.equal((await read(base + '/ready')).status, 200)
+    if ((await owner.query("SELECT current_setting('server_version_num') AS version")).rows[0]?.version === '170006') {
+      await readinessHolds(
+        base,
+        owner,
+        `GRANT pg_maintain TO ${sender} WITH INHERIT TRUE`,
+        `REVOKE pg_maintain FROM ${sender}`,
+      )
+    }
     for (const [change, restore] of [
       [revokeExecute(served, viewerRole), grantExecute(served, viewerRole)],
       [revokeExecute(receipt, sender), grantExecute(receipt, sender)],
@@ -543,6 +570,82 @@ test('signed native Finch qualifies exact 0205 with the four restricted operator
     await owner.query(revokeExecute(askRoutines, ask))
     assert.equal((await read(base + '/ready')).status, 200)
   })
+})
+
+test('signed local Finch on 17.6 rejects catalog drift and maintenance authority', disposable, async (t) => {
+  const db = await createTestDatabase(undefined, { throughMigration: '0193', assembler: false })
+  const owner = new pg.Client(db.ownerUrl)
+  const api = new pg.Pool({ connectionString: db.apiUrl })
+  t.after(async () => {
+    await api.end()
+    await owner.end()
+    await db.drop()
+  })
+  await owner.connect()
+  if ((await owner.query("SELECT current_setting('server_version_num') AS version")).rows[0]?.version !== '170006') {
+    return t.skip('requires PostgreSQL 17.6')
+  }
+  const env = {
+    ...stockSettings(db.apiUrl),
+    SOPHIA_LOCAL_CREATIVE_FLOW: 'finch-pilot-v1',
+    SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: randomUUID(),
+    SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: randomUUID(),
+    SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: randomUUID(),
+  }
+  const relation = 'sophia.creative_flow_operations'
+  const maintains = async () => {
+    const { rows } = await api.query<{ allowed: boolean }>("SELECT has_table_privilege($1, 'MAINTAIN') AS allowed", [
+      relation,
+    ])
+    return rows[0]?.allowed
+  }
+  const intermediary = 'finch_maintenance_fixture_' + randomBytes(6).toString('hex')
+  await owner.query(`CREATE ROLE ${intermediary} NOLOGIN`)
+  try {
+    await withStockServer(env, async (base) => {
+      assert.equal((await read(base + '/ready')).status, 200)
+      assert.equal(await maintains(), false)
+      for (const [change, restore] of [
+        [`GRANT MAINTAIN ON ${relation} TO sophia_api`, `REVOKE MAINTAIN ON ${relation} FROM sophia_api`],
+        ['GRANT pg_maintain TO sophia_api WITH INHERIT TRUE', 'REVOKE pg_maintain FROM sophia_api'],
+        [
+          `GRANT pg_maintain TO ${intermediary} WITH INHERIT TRUE; GRANT ${intermediary} TO sophia_api WITH INHERIT TRUE`,
+          `REVOKE ${intermediary} FROM sophia_api; REVOKE pg_maintain FROM ${intermediary}`,
+        ],
+      ] as const) {
+        await owner.query(change)
+        try {
+          assert.equal(await maintains(), true)
+          assert.equal((await read(base + '/ready')).status, 503)
+        } finally {
+          await owner.query(restore)
+        }
+        assert.equal(await maintains(), false)
+        assert.equal((await read(base + '/ready')).status, 200)
+      }
+      for (const migration of after0193) {
+        await applyFinchMigration(owner, migration)
+        assert.equal((await read(base + '/ready')).status, 503, migration)
+      }
+      const profiles = (await readdir(new URL('../../../db/migrations/', import.meta.url)))
+        .filter((name) => /^020[0-5]_.*\.sql$/.test(name))
+        .toSorted()
+      assert.equal(profiles.length, 6)
+      for (const migration of profiles) {
+        await applyFinchMigration(owner, migration)
+        assert.equal((await read(base + '/ready')).status, 200, migration)
+      }
+      // A dropped column retains its slot, which would shift attnum for later migrations.
+      await readinessHolds(
+        base,
+        owner,
+        `ALTER TABLE ${relation} ADD COLUMN unexpected_finch_column boolean`,
+        `ALTER TABLE ${relation} DROP COLUMN unexpected_finch_column`,
+      )
+    })
+  } finally {
+    await owner.query(`DROP ROLE ${intermediary}`)
+  }
 })
 
 test('Finch listens on exact 0193 and 0200 catalogs and holds every intermediate', disposable, async (t) => {
@@ -672,5 +775,187 @@ test('Finch rejects mixed database authority and the ambient media bridge hash',
       'GRANT ' + workerCall + ' TO ' + db.apiRole,
       'REVOKE ' + workerCall + ' FROM ' + db.apiRole,
     )
+  })
+})
+
+test('stock signed Finch startup and readiness require the complete 0208 Research successor', disposable, async (t) => {
+  const db = await createTestDatabase(undefined, { throughMigration: '0206', assembler: false })
+  const owner = new pg.Client(db.ownerUrl)
+  t.after(async () => {
+    await owner.end()
+    await db.drop()
+  })
+  await owner.connect()
+  await owner.query('SET search_path=pg_catalog')
+  const actorId = randomUUID()
+  const { projectId } = await seedProject(db.ownerUrl, { title: 'Fictional Finch', admin: actorId })
+  await owner.query("SELECT sophia.set_conversation_settings($1, 'enabled', 'Fictional Finch Work')", [projectId])
+  const authorization = 'Bearer ' + (await token(actorId))
+  const projectPath = '/api/v1/projects/' + projectId
+  let conversationId: string | undefined
+  await withStockServer(stockSettings(db.apiUrl), async (base) => {
+    const opened = await fetch(base + projectPath + '/conversations', {
+      method: 'POST',
+      headers: { authorization, 'content-type': 'application/json', 'idempotency-key': randomUUID() },
+      body: JSON.stringify({ title: 'Fictional Finch Work', text: 'Keep an ordinary Team note.', askSophia: false }),
+      signal: AbortSignal.timeout(5000),
+    })
+    assert.equal(opened.status, 202)
+    conversationId = parseConversationStarted(await opened.json()).conversation.id
+  })
+  assert.ok(conversationId)
+  const env = {
+    ...stockSettings(db.apiUrl),
+    SOPHIA_CREATIVE_FLOW_LIVE_RESEARCH: 'on',
+    SOPHIA_SOURCED_EXPLORE: 'on',
+    SOPHIA_MANAGED_EXPLORE: 'on',
+  }
+  const local = { ...env, SOPHIA_LOCAL_CREATIVE_FLOW: 'finch-native-v1' }
+  const pilot = {
+    ...env,
+    SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: actorId,
+    SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: projectId,
+    SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: conversationId,
+  }
+  const poll = 'sophia.runtime_poll(bytea,text,text,bigint,integer)'
+  const recover = 'sophia.creative_flow_research_authorized(sophia.creative_flow_research_runs,boolean)'
+  const writer = 'sophia.start_qualified_work_research(uuid,uuid,text,text)'
+  async function definition(signature: string): Promise<string> {
+    const { rows } = await owner.query<{ body: string }>('SELECT pg_get_functiondef($1::regprocedure) AS body', [
+      signature,
+    ])
+    assert.ok(rows[0]?.body)
+    return rows[0].body
+  }
+
+  const legacyPoll = await definition(poll)
+  const legacyWriter = await definition(writer)
+  await withStockServer(local, async (base) => assert.equal((await read(base + '/ready')).status, 200))
+  const recovery = await readFile('db/migrations/0207_creative_flow_research_receipt_recovery.sql', 'utf8')
+  const ordering = await readFile('db/migrations/0208_runtime_poll_lock_order.sql', 'utf8')
+  const refuse = /requires the exact metered Research catalog/
+  await owner.query(ordering)
+  await stockRefuses(pilot, refuse)
+  await owner.query(legacyPoll)
+  await owner.query(recovery)
+  await stockRefuses(local, refuse)
+  await owner.query(ordering)
+  const finalPoll = await definition(poll)
+  const finalWriter = await definition(writer)
+
+  // Both the standalone signed guard and the complete local catalog must qualify the intended successor.
+  for (const settings of [pilot, local]) {
+    await withStockServer(settings, async (base) => {
+      assert.equal((await read(base + '/ready')).status, 200)
+      if (settings === pilot) {
+        const scope = await read(base + projectPath + '/creative-flow-pilot', { authorization })
+        assert.equal(scope.status, 200)
+        assert.deepEqual(await scope.json(), { actorId, projectId, conversationId })
+      }
+      for (const [change, restore] of [
+        [legacyPoll, finalPoll],
+        [legacyWriter, finalWriter],
+        [`ALTER FUNCTION ${poll} SET statement_timeout=1000`, `ALTER FUNCTION ${poll} RESET statement_timeout`],
+        [
+          `GRANT EXECUTE ON FUNCTION ${recover} TO sophia_worker`,
+          `REVOKE EXECUTE ON FUNCTION ${recover} FROM sophia_worker`,
+        ],
+        [`REVOKE EXECUTE ON FUNCTION ${poll} FROM sophia_api`, `GRANT EXECUTE ON FUNCTION ${poll} TO sophia_api`],
+      ] as const) {
+        await readinessHolds(base, owner, change, restore)
+      }
+    })
+  }
+})
+
+test(
+  'stock local Finch qualifies exact 0210 and holds partial owner-metered scope or authority drift',
+  disposable,
+  async (t) => {
+    const db = await createTestDatabase(undefined, { throughMigration: '0209', assembler: false })
+    const owner = new pg.Client(db.ownerUrl)
+    await owner.connect()
+    t.after(async () => {
+      await owner.end()
+      await db.drop()
+    })
+
+    const env = finchSettings(db.apiUrl)
+    const solWork = 'sophia.creative_flow_sol_work'
+    const payerCheck = 'sophia.creative_flow_live_check(sophia.creative_flow_operations)'
+    const legacyBody = await routineDefinition(owner, payerCheck)
+
+    await withStockServer(env, async (base) => {
+      assert.equal((await read(base + '/ready')).status, 200)
+      await readinessHolds(base, owner, 'CREATE TABLE ' + solWork + '(resource_id uuid)', 'DROP TABLE ' + solWork)
+    })
+    await applyFinchMigration(owner, '0210_creative_flow_sol_work.sql')
+    const currentBody = await routineDefinition(owner, payerCheck)
+    assert.notEqual(currentBody, legacyBody)
+
+    await withStockServer(env, async (base) => {
+      assert.equal((await read(base + '/ready')).status, 200)
+      await readinessHolds(base, owner, legacyBody, currentBody)
+      await readinessHolds(
+        base,
+        owner,
+        'ALTER TABLE ' + solWork + ' DISABLE TRIGGER creative_flow_sol_work_enroll',
+        'ALTER TABLE ' + solWork + ' ENABLE TRIGGER creative_flow_sol_work_enroll',
+      )
+      await readinessHolds(
+        base,
+        owner,
+        'GRANT SELECT (resource_id) ON ' + solWork + ' TO sophia_api',
+        'REVOKE SELECT (resource_id) ON ' + solWork + ' FROM sophia_api',
+      )
+      const guard = 'sophia.creative_flow_sol_work_enroll()'
+      await readinessHolds(
+        base,
+        owner,
+        'GRANT EXECUTE ON FUNCTION ' + guard + ' TO sophia_worker',
+        'REVOKE EXECUTE ON FUNCTION ' + guard + ' FROM sophia_worker',
+      )
+    })
+  },
+)
+
+test('stock local Finch qualifies exact 0211 and holds partial delivery or catalog drift', disposable, async (t) => {
+  const db = await createTestDatabase(undefined, { throughMigration: '0210', assembler: false })
+  const owner = new pg.Client(db.ownerUrl)
+  t.after(async () => {
+    await owner.end()
+    await db.drop()
+  })
+  await owner.connect()
+  const env = finchSettings(db.apiUrl)
+  const prune = 'sophia.prune_work_research_delivery()'
+  const partial = `CREATE FUNCTION ${prune} RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END $$`
+  await withStockServer(env, async (base) => {
+    await readinessHolds(base, owner, partial, `DROP FUNCTION ${prune}`)
+  })
+  await owner.query(partial)
+  try {
+    await stockRefuses(env, catalogRefusal)
+  } finally {
+    await owner.query(`DROP FUNCTION ${prune}`)
+  }
+  await applyFinchMigration(owner, '0211_creative_flow_research_delivery.sql')
+  const mailbox = 'sophia.creative_flow_research_delivery_mailbox'
+  const apiEntry = 'sophia.runtime_work_research_delivery(bytea,text,text,jsonb)'
+  const copied = 'sophia.unreviewed_research_maintenance()'
+  const clone = (await routineDefinition(owner, prune)).replace(prune, copied)
+  assert.ok(clone.includes(copied))
+  await withStockServer(env, async (base) => {
+    assert.equal((await read(base + '/ready')).status, 200)
+    for (const [change, restore] of [
+      [`ALTER FUNCTION ${apiEntry} SET statement_timeout=1000`, `ALTER FUNCTION ${apiEntry} RESET statement_timeout`],
+      [`REVOKE EXECUTE ON FUNCTION ${apiEntry} FROM sophia_api`, `GRANT EXECUTE ON FUNCTION ${apiEntry} TO sophia_api`],
+      [`GRANT EXECUTE ON FUNCTION ${prune} TO sophia_worker`, `REVOKE EXECUTE ON FUNCTION ${prune} FROM sophia_worker`],
+      [`ALTER TABLE ${mailbox} DISABLE ROW LEVEL SECURITY`, `ALTER TABLE ${mailbox} ENABLE ROW LEVEL SECURITY`],
+      [`GRANT SELECT (body) ON ${mailbox} TO sophia_api`, `REVOKE SELECT (body) ON ${mailbox} FROM sophia_api`],
+      [clone, `DROP FUNCTION ${copied}`],
+    ] as const) {
+      await readinessHolds(base, owner, change, restore)
+    }
   })
 })

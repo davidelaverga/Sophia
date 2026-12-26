@@ -4,6 +4,7 @@ import type {
   NativeInteractiveProgress,
   NativeInteractiveRevisionResource,
 } from '@sophia/contracts'
+import { usePilot } from '../../app/creative-flow-pilot.ts'
 import { routePath } from '../../app/route.ts'
 import { linkHash, TASK } from '../resources/link.ts'
 import { SavedPreviewFeedback } from './SavedPreviewFeedback.tsx'
@@ -156,9 +157,11 @@ function RevisionTerms({ state, proof, enter }: { state: State; proof: Props['pr
   const terms = read.data
   const check = () => {
     enter()
-    void read.refetch()
+    if (state.resume) state.resume()
+    else void read.refetch()
   }
   if (!proof?.viewId) return <TermsStatus text="Reopen B1 to check the revision terms." />
+  if (state.resume) return <TermsStatus text="Check current revision terms for this feedback." check={check} />
   if (read.isFetching) return <TermsStatus text="Checking revision terms…" />
   if (read.isError) return <TermsStatus text={revisionTermsFailure(read.error)} check={check} />
   if (terms?.kind === 'unavailable')
@@ -318,7 +321,12 @@ function RevisionActivity({
 }
 
 export function NativeInteractiveRevision(props: Props) {
-  const state = useNativeInteractiveRevision(props, props.hasSavedReceipt)
+  const mountKey = usePilot()?.prototypeIntent?.mountKey
+  return <RevisionReview key={mountKey} {...props} />
+}
+
+function RevisionReview(props: Props) {
+  const state = useNativeInteractiveRevision(props, props.saved, props.hasSavedReceipt)
   const { saved, recent, version } = props
   const heading = useRef<HTMLHeadingElement>(null)
   const savedHeading = useRef<HTMLHeadingElement>(null)

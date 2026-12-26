@@ -3,6 +3,8 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { addAbortListener } from 'node:events'
 import type { ServiceControl } from '@sophia/persistence'
 import type pg from 'pg'
+import { finchPilotResponses, maxFinchPilotResponsesMicros } from './creative-flow-finch-pilot-responses.ts'
+import { openAIRequestExpiry, type PrivateOpenAIRequestInit } from './creative-flow-openai-http.ts'
 import {
   RESEARCH_ROUTE,
   claimCreativeFlowResearch,
@@ -16,6 +18,7 @@ import {
   type ResearchVaultLocator,
 } from './creative-flow-research-ledger.ts'
 import { inspectResearchResponse, matchesResearchRequest, researchSha256 } from './creative-flow-research-metering.ts'
+import type { OrderResearchRequest } from './creative-flow-research-readiness.ts'
 
 const endpoint = 'https://api.openai.com/v1/responses'
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
@@ -41,14 +44,15 @@ export interface CreativeFlowResearchPolicy extends ResearchVaultLocator, Resear
 interface SenderOptions {
   readonly privateSender: pg.Pool
   /** A separate existing API service connector. No sender grant is given to it. */
-  readonly scopedApi: pg.Pool
+  readonly order?: OrderResearchRequest
   readonly policy: CreativeFlowResearchPolicy
+  readonly taskId?: string
   readonly resolveQualifiedVault: (
     locator: ResearchVaultLocator,
     signal: AbortSignal,
   ) => Promise<ResearchVaultLocator & { readonly credential: string }>
-  /** The isolated caller supplies a single-send transport with no fallback or redirects. */
-  readonly transport: (url: string, init: RequestInit) => Promise<Response>
+  /** Allocated only for the committed send, under its current database authority. */
+  readonly openTransport: () => (url: string, init: PrivateOpenAIRequestInit) => Promise<Response>
 }
 
 type ClaimTicket = NonNullable<Awaited<ReturnType<typeof claimCreativeFlowResearch>>>['ticket']
@@ -123,6 +127,21 @@ function freezeApprovalTerms(policy: CreativeFlowResearchPolicy) {
     throw new Error('Invalid private Research approval')
   }
   return Object.freeze({ ...policy, approval, prices })
+}
+
+function qualifyPilotMeter(policy: CreativeFlowResearchPolicy) {
+  const { prices, maxInputBytes, framingTokens, maxOutputTokens, boundMicros } = policy
+  const { price } = finchPilotResponses
+  if (
+    !inRange(maxInputBytes, 1, 262_144) ||
+    !inRange(maxOutputTokens, 16, 16_000) ||
+    prices.input !== price.inputMicrosPerMillion / 1_000_000 ||
+    prices.cacheRead !== price.cachedMicrosPerMillion / 1_000_000 ||
+    prices.cacheWrite !== price.cacheWriteMicrosPerMillion / 1_000_000 ||
+    prices.output !== price.outputMicrosPerMillion / 1_000_000 ||
+    boundMicros !== maxFinchPilotResponsesMicros(maxInputBytes + framingTokens, maxOutputTokens)
+  )
+    throw new Error('Invalid private Research pilot rates')
 }
 
 function copyRequest({
@@ -219,7 +238,25 @@ async function bounded<T>(signal: AbortSignal, operation: () => Promise<T>): Pro
   }
 }
 
-function approvedBody(body: string, policy: CreativeFlowResearchPolicy) {
+export function matchesFinchPilotResearchBody(body: string, maxOutputTokens: number): boolean {
+  return approvedBody(body, finchPilotResponses.model, maxOutputTokens, true)
+}
+
+export function matchesIncumbentResearchBody(body: string, model: string, maxOutputTokens: number): boolean {
+  return approvedBody(body, model, maxOutputTokens, false)
+}
+
+function matchesApprovedResearchBody(
+  body: string,
+  policy: Pick<CreativeFlowResearchPolicy, 'model' | 'maxOutputTokens'>,
+) {
+  const { model, maxOutputTokens } = policy
+  return model === finchPilotResponses.model
+    ? matchesFinchPilotResearchBody(body, maxOutputTokens)
+    : matchesIncumbentResearchBody(body, model, maxOutputTokens)
+}
+
+function approvedBody(body: string, model: string, maxOutputTokens: number, pilot: boolean) {
   let payload: unknown
   try {
     payload = JSON.parse(body)
@@ -228,15 +265,34 @@ function approvedBody(body: string, policy: CreativeFlowResearchPolicy) {
   }
   return (
     record(payload) &&
-    Object.keys(payload).length === 8 &&
-    payload.model === policy.model &&
+    approvedBodyShape(payload, body, maxOutputTokens, pilot) &&
+    payload.model === model &&
     payload.service_tier === 'default' &&
-    payload.max_output_tokens === policy.maxOutputTokens &&
+    payload.max_output_tokens === maxOutputTokens &&
     payload.store === false &&
     payload.stream === false &&
     payload.parallel_tool_calls === false &&
     Array.isArray(payload.input) &&
     approvedTools(payload.tools)
+  )
+}
+
+function approvedBodyShape(
+  payload: Record<string, unknown>,
+  body: string,
+  maxOutputTokens: number,
+  pilot: boolean,
+): boolean {
+  if (Object.keys(payload).length !== (pilot ? 9 : 8)) return false
+  if (!pilot) return true
+  return (
+    Number.isSafeInteger(maxOutputTokens) &&
+    maxOutputTokens > 0 &&
+    body.isWellFormed() &&
+    JSON.stringify(payload) === body &&
+    record(payload.reasoning) &&
+    Object.keys(payload.reasoning).length === 1 &&
+    payload.reasoning.effort === finchPilotResponses.reasoningEffort
   )
 }
 
@@ -256,8 +312,8 @@ function providerRequest(
   init: RequestInit,
   policy: CreativeFlowResearchPolicy,
   authorization: { credential: string; evidence: ResearchRequestEvidence },
-  signal: AbortSignal,
-): RequestInit {
+  scope: { signal: AbortSignal; expiresAt: number },
+): PrivateOpenAIRequestInit {
   const headers = new Headers(init.headers)
   const userAgent = headers.get('user-agent')
   if (
@@ -270,7 +326,7 @@ function providerRequest(
     headers.get('content-type') !== 'application/json' ||
     typeof init.body !== 'string' ||
     !matchesResearchRequest(init.body, authorization.evidence) ||
-    !approvedBody(init.body, policy)
+    !matchesApprovedResearchBody(init.body, policy)
   ) {
     throw new Error('Research request exceeds its qualification')
   }
@@ -278,7 +334,8 @@ function providerRequest(
     method: 'POST',
     redirect: 'error',
     body: init.body,
-    signal,
+    signal: scope.signal,
+    [openAIRequestExpiry]: scope.expiresAt,
     headers: {
       ...(userAgent && { 'User-Agent': userAgent }),
       authorization: `Bearer ${authorization.credential}`,
@@ -293,11 +350,17 @@ class ResearchAccess {
   private readonly options: SenderOptions
   private readonly scopes = new AsyncLocalStorage<{ call: Call; evidence: ResearchRequestEvidence }>()
 
+  /** Gate only the ledger transaction. Vault lookup and provider response streaming stay outside this queue. */
+  private inDatabase<T>(run: () => Promise<T>): Promise<T> {
+    return this.options.order ? this.options.order(run) : run()
+  }
+
   constructor(options: SenderOptions) {
     const policy = freezeApprovalTerms(options.policy)
-    if (!validPolicy(policy) || options.privateSender === options.scopedApi) {
+    if (!validPolicy(policy)) {
       throw new Error('Invalid private Research qualification')
     }
+    if (policy.model === finchPilotResponses.model) qualifyPilotMeter(policy)
     this.options = { ...options, policy }
   }
 
@@ -306,15 +369,17 @@ class ResearchAccess {
     const frame = this.scopes.getStore()
     if (frame?.call.phase !== 'unused') throw new Error('No unused Research send scope')
     frame.call = { phase: 'spent' }
+    if (policy.model !== finchPilotResponses.model) throw new Error('Private Research requires the owner-metered model')
     const request = copyRequest(input)
     const control = remaining(policy.timeoutMs, signal)
     const { evidence } = frame
-    const claim = await claimCreativeFlowResearch(
-      privateSender,
-      request,
-      { evidence, terms: policy },
-      control,
-      (value) => boundAuthority(value, policy, request.request.reservationId, evidence),
+    const claim = await this.inDatabase(() =>
+      claimCreativeFlowResearch(privateSender, request, { evidence, terms: policy }, control, (value) => {
+        const authority = boundAuthority(value, policy, request.request.reservationId, evidence)
+        if (this.options.taskId !== undefined && authority.taskId !== this.options.taskId)
+          throw new Error('Research claim belongs to another operation')
+        return authority
+      }),
     )
     control.signal.throwIfAborted()
     if (!claim) return null
@@ -345,20 +410,31 @@ class ResearchAccess {
     return value.credential
   }
   fetch = async (url: string, init: RequestInit) => {
-    const { policy, scopedApi, transport } = this.options
+    const { policy, privateSender, openTransport } = this.options
     const frame = this.scopes.getStore()
     if (frame?.call.phase !== 'ready' || !init.signal) throw new Error('No qualified Research send scope')
     const { ticket, authority, control: prior, credential } = frame.call
     frame.call = { phase: 'spent' }
     const control = remaining(policy.timeoutMs, init.signal, prior, authority)
     const { evidence } = frame
-    const outbound = providerRequest(url, init, policy, { credential, evidence }, control.signal)
-    const { response } = await withCreativeFlowResearchSend(scopedApi, ticket, authority, control, () => {
-      const launched = bounded(control.signal, () => transport(endpoint, outbound))
-      // Preserve uncertainty if the scope transaction fails after launching the request.
-      void launched.catch(() => undefined)
-      return { response: launched }
-    })
+    const outbound = providerRequest(
+      url,
+      init,
+      policy,
+      { credential, evidence },
+      {
+        signal: control.signal,
+        expiresAt: Date.parse(authority.expiresAt),
+      },
+    )
+    const { response } = await this.inDatabase(() =>
+      withCreativeFlowResearchSend(privateSender, ticket, authority, control, () => {
+        const launched = bounded(control.signal, () => openTransport()(endpoint, outbound))
+        // Preserve uncertainty if the scope transaction fails after launching the request.
+        void launched.catch(() => undefined)
+        return { response: launched }
+      }),
+    )
     const received = await bounded(control.signal, async () =>
       inspectResearchResponse(await response, evidence, policy.model, control.signal),
     )
@@ -385,7 +461,7 @@ class ResearchAccess {
         if (outcome.providerRequestId !== receipt.responseId) {
           throw new Error('Installed Research response differs from the private receipt')
         }
-        await recordCreativeFlowResearchResponse(privateSender, reservationId, receipt, control)
+        await this.inDatabase(() => recordCreativeFlowResearchResponse(privateSender, reservationId, receipt, control))
         return outcome
       } finally {
         frame.call = { phase: 'spent' }

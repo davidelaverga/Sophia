@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { viewerAuthority, viewerPool } from './authority.ts'
+import { viewerAuthority, viewerPool, viewerTransport } from './authority.ts'
 
 const previewOrigin = 'https://frontend-psi-eight-75.vercel.app'
 const studioOrigin = 'https://studio.sophia-ei.com'
@@ -68,11 +68,13 @@ function bindViewer(
 export function viewerEntry(
   makeHandler: FixedHandler,
   paths: { entry: string; document: string; shell: string },
+  sessionCa?: string,
 ): NodeHandler {
   if (process.env.SOPHIA_CREATIVE_FLOW_VIEWER === 'fixed-v1') {
     try {
-      const pool = viewerPool(process.env.SOPHIA_CREATIVE_FLOW_VIEWER_DATABASE_URL ?? '')
-      return bindViewer(makeHandler, viewerAuthority(pool), paths)
+      const transport = viewerTransport(process.env.SOPHIA_CREATIVE_FLOW_VIEWER_DATABASE_TRANSPORT)
+      const pool = viewerPool(process.env.SOPHIA_CREATIVE_FLOW_VIEWER_DATABASE_URL ?? '', transport, sessionCa)
+      return bindViewer(makeHandler, viewerAuthority(pool, transport), paths)
     } catch {
       // Keep connection strings, SQL errors, and permit values out of the platform error stream.
     }

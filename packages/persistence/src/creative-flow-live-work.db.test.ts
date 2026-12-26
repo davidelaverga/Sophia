@@ -6,12 +6,15 @@ import { createInterface } from 'node:readline'
 import { test, type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createTestDatabase, seedProject, type TestDatabase } from '@sophia/test-support'
+import type { CreativeFlowPilotScope } from '@sophia/contracts'
 import {
   parseConversationMessagePage,
   parseConversationMessageSent,
   parseConversationStarted,
 } from '@sophia/contracts/validate'
 import type pg from 'pg'
+import { buildSignedApp } from '../../../apps/api/src/app.ts'
+import { createActorVerifier } from '../../../apps/api/src/auth.ts'
 import { CREATIVE_FLOW_OPENAI_ROUTE } from './creative-flow-ask.ts'
 import { claimCreativeFlowLive, finishCreativeFlowLive } from './creative-flow-live-funding.ts'
 import {
@@ -29,7 +32,12 @@ const question = 'What changes after the fictional Finch vessel acknowledges the
 const expires = () => new Date(Date.now() + 3_600_000).toISOString()
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
-async function startStockApi(t: TestContext, db: TestDatabase) {
+function bearer(actor: string, secret: string): string {
+  const token = `${encode({ alg: 'HS256' })}.${encode({ sub: actor, iss: issuer, aud: 'authenticated', role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600 })}`
+  return 'Bearer ' + token + '.' + createHmac('sha256', secret).update(token).digest('base64url')
+}
+
+async function startStockApi(t: TestContext, db: TestDatabase, pilot: CreativeFlowPilotScope) {
   const secret = randomBytes(32).toString('base64url')
   const child = spawn(process.execPath, ['apps/api/src/server.ts'], {
     env: {
@@ -39,6 +47,9 @@ async function startStockApi(t: TestContext, db: TestDatabase) {
       SOPHIA_API_DATABASE_URL: db.apiUrl,
       SOPHIA_CONVERSATIONS: 'on',
       SOPHIA_CREATIVE_FLOW_LIVE_WORK: 'on',
+      SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: pilot.actorId,
+      SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: pilot.projectId,
+      SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: pilot.conversationId,
       SUPABASE_JWT_ISSUER: issuer,
       SUPABASE_JWT_SECRET: secret,
       STUDIO_ORIGINS: 'http://127.0.0.1:4173',
@@ -62,21 +73,50 @@ async function startStockApi(t: TestContext, db: TestDatabase) {
   })
   const origin = await Promise.race([listening.promise, closed.then(() => null), delay(10_000, null, { ref: false })])
   assert.ok(origin, stderr)
-  const bearer = (actor: string) => {
-    const token = `${encode({ alg: 'HS256' })}.${encode({ sub: actor, iss: issuer, aud: 'authenticated', role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600 })}`
-    return 'Bearer ' + token + '.' + createHmac('sha256', secret).update(token).digest('base64url')
-  }
   return async (path: string, method: 'GET' | 'PUT' | 'POST', actor?: string, payload?: object, key?: string) =>
     fetch(origin + path, {
       method,
       signal: AbortSignal.timeout(5_000),
       headers: {
-        ...(actor ? { authorization: bearer(actor) } : {}),
+        ...(actor ? { authorization: bearer(actor, secret) } : {}),
         ...(key ? { 'idempotency-key': key } : {}),
         ...(payload ? { 'content-type': 'application/json' } : {}),
       },
       ...(payload ? { body: JSON.stringify(payload) } : {}),
     })
+}
+
+async function openPilotWork(
+  pool: pg.Pool,
+  store: pg.Pool,
+  { actorId, projectId }: Pick<CreativeFlowPilotScope, 'actorId' | 'projectId'>,
+  { title, text }: { title: string; text: string },
+): Promise<CreativeFlowPilotScope> {
+  await store.query("SELECT sophia.set_conversation_settings($1,'enabled','Fictional Finch signed live Work')", [
+    projectId,
+  ])
+  const secret = randomBytes(32).toString('base64url')
+  const app = buildSignedApp(
+    {
+      pool,
+      conversations: true,
+      verifyActor: createActorVerifier({ issuer, audience: 'authenticated', secret }),
+    },
+    null,
+  )
+  try {
+    const opened = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/conversations`,
+      headers: { authorization: bearer(actorId, secret), 'idempotency-key': randomUUID() },
+      payload: { title, text, askSophia: false },
+    })
+    assert.equal(opened.statusCode, 202)
+    const { conversation } = parseConversationStarted(opened.json<unknown>())
+    return { actorId, projectId, conversationId: conversation.id }
+  } finally {
+    await app.close()
+  }
 }
 
 async function enrollFixture(store: pg.Pool, project: string, founder: string, metered = false) {
@@ -85,9 +125,6 @@ async function enrollFixture(store: pg.Pool, project: string, founder: string, m
   const secretRef = randomUUID()
   const evidence = randomUUID()
   const expiry = expires()
-  await store.query("SELECT sophia.set_conversation_settings($1,'enabled','Fictional Finch signed live Work')", [
-    project,
-  ])
   await store.query(
     "INSERT INTO sophia.api_accounts(id,owner_id,provider,label,total_cap_usd) VALUES($1,$2,'openai','Fictional Finch pilot',150)",
     [payer, founder],
@@ -182,10 +219,19 @@ test('stock signed live Work atomically saves one private reply, replays its key
     await Promise.all([store.end(), api.end()])
     await db.drop()
   })
-  const request = await startStockApi(t, db)
   const founder = randomUUID()
   const editor = randomUUID()
   const { projectId } = await seedProject(db.ownerUrl, { title: 'Fictional Finch', admin: founder, editors: [editor] })
+  const pilot = await openPilotWork(
+    api,
+    store,
+    { actorId: founder, projectId },
+    {
+      title: 'Finch signed live Work',
+      text: 'Fictional shared Team context.',
+    },
+  )
+  const request = await startStockApi(t, db, pilot)
   const resources = `/api/v1/projects/${projectId}/creative-flow-live-resources`
   assert.equal((await request('/ready', 'GET')).status, 200)
   assert.equal((await request(resources, 'GET', founder)).status, 403)
@@ -196,21 +242,12 @@ test('stock signed live Work atomically saves one private reply, replays its key
   for (const hidden of [secretRef, evidence, digest]) assert.ok(!initial.raw.includes(hidden))
   assert.match(initial.raw, /verified_no_cash/)
   assert.match(initial.raw, /"capMicros":3000/)
-  const opened = await request(
-    `/api/v1/projects/${projectId}/conversations`,
-    'POST',
-    founder,
-    { title: 'Finch signed live Work', text: 'Fictional shared Team context.', askSophia: false },
-    randomUUID(),
-  )
-  assert.equal(opened.status, 202)
-  const { conversation } = parseConversationStarted(await opened.json())
-  const askPath = `/api/v1/conversations/${conversation.id}/creative-flow-live-ask`
+  const askPath = `/api/v1/conversations/${pilot.conversationId}/creative-flow-live-ask`
   const connect = { action: 'connect', resourceId: resource, selectionRevision: initial.revision }
   assert.equal((await request(resources, 'PUT', editor, connect)).status, 403)
   const priorToConnect = await withActor(api, founder, 'write', (client) =>
     client.query('SELECT sophia.send_creative_flow_live_ask($1,$2,$3,NULL,$4,$5) AS receipt', [
-      conversation.id,
+      pilot.conversationId,
       randomUUID(),
       question,
       resource,
@@ -240,14 +277,14 @@ test('stock signed live Work atomically saves one private reply, replays its key
   assert.equal(sent.reply?.state, 'running')
   assert.equal(sent.message.text, question)
   assert.equal((await request(askPath, 'POST', founder, { ...ask, text: question + ' Again?' }, key)).status, 409)
-  const ordinary = `/api/v1/conversations/${conversation.id}/messages`
+  const ordinary = `/api/v1/conversations/${pilot.conversationId}/messages`
   assert.equal((await request(ordinary, 'POST', founder, { text: question, askSophia: false }, key)).status, 409)
 
   const busyKey = randomUUID()
   const denied = await withActor(api, founder, 'write', (client) =>
     client.query<{ receipt: { state: string } }>(
       'SELECT sophia.send_creative_flow_live_ask($1,$2,$3,NULL,$4,$5) AS receipt',
-      [conversation.id, busyKey, 'Fictional second message must remain a draft.', resource, connected.revision],
+      [pilot.conversationId, busyKey, 'Fictional second message must remain a draft.', resource, connected.revision],
     ),
   )
   assert.equal(denied.rows[0]?.receipt.state, 'denied')
@@ -331,9 +368,18 @@ async function completionFixture(t: TestContext) {
     await Promise.all([store.end(), api.end()])
     await db.drop()
   })
-  const request = await startStockApi(t, db)
   const actor = randomUUID()
   const { projectId } = await seedProject(db.ownerUrl, { title: 'Fictional Finch completion', admin: actor })
+  const pilot = await openPilotWork(
+    api,
+    store,
+    { actorId: actor, projectId },
+    {
+      title: 'Fictional Finch provider completion',
+      text: 'Fictional Team discussion.',
+    },
+  )
+  const request = await startStockApi(t, db, pilot)
   const { resource } = await enrollFixture(store, projectId, actor, true)
   const resources = `/api/v1/projects/${projectId}/creative-flow-live-resources`
   const initial = await selection(await request(resources, 'GET', actor))
@@ -344,21 +390,8 @@ async function completionFixture(t: TestContext) {
       selectionRevision: initial.revision,
     }),
   )
-  const opened = await request(
-    `/api/v1/projects/${projectId}/conversations`,
-    'POST',
-    actor,
-    {
-      title: 'Fictional Finch provider completion',
-      text: 'Fictional Team discussion.',
-      askSophia: false,
-    },
-    randomUUID(),
-  )
-  assert.equal(opened.status, 202)
-  const { conversation } = parseConversationStarted(await opened.json())
   const key = randomUUID()
-  const asks = `/api/v1/conversations/${conversation.id}/creative-flow-live-ask`
+  const asks = `/api/v1/conversations/${pilot.conversationId}/creative-flow-live-ask`
   const envelope = { text: question, resourceId: resource, selectionRevision: revision }
   const post = () => request(asks, 'POST', actor, envelope, key)
   const sentResponse = await post()
@@ -391,7 +424,7 @@ async function completionFixture(t: TestContext) {
   const revoke = () =>
     request(resources, 'PUT', actor, { action: 'revoke', resourceId: resource, selectionRevision: revision })
   const messages = async () => {
-    const response = await request(`/api/v1/conversations/${conversation.id}/messages`, 'GET', actor)
+    const response = await request(`/api/v1/conversations/${pilot.conversationId}/messages`, 'GET', actor)
     assert.equal(response.status, 200)
     return parseConversationMessagePage(await response.json()).messages
   }

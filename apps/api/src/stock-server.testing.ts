@@ -45,8 +45,9 @@ async function runStockServer(
 }
 
 export function withStockServer(env: Record<string, string>, check: (base: string) => Promise<void>): Promise<void> {
-  return runStockServer(env, (base) => {
-    assert.ok(base, 'Stock API exited before listening')
+  return runStockServer(env, (base, stderr) => {
+    const localGuard = /^Error: (SOPHIA_LOCAL_CREATIVE_FLOW [^\r\n]+)$/m.exec(stderr)?.[1]
+    assert.ok(base, localGuard ?? 'Stock API exited before listening')
     return check(base)
   })
 }

@@ -1,6 +1,17 @@
 # CF-07D private Ask sender
 
-The trusted operator launcher invokes one already admitted operation using the reviewed worker artifact and an absolute, operator-controlled bootstrap module. Keep the module and its delivery binding outside the application source. The launcher is the sole entry point.
+The operator runs the queued Ask launcher as a separate process from the stock worker, using the reviewed worker artifact and an absolute, operator-controlled bootstrap module. Keep that module and its protected delivery and lease source outside the application.
+
+```sh
+/absolute/path/to/node-24.21.0 apps/worker/src/creative-flow-ask-launch.ts \
+  /absolute/path/to/operator-owned/ask-bootstrap.mjs DELIVERY_UUID
+```
+
+The bootstrap implements `PrivateAskLauncherBinding` in `creative-flow-ask-launch.ts`. `takePrivateAskDelivery` takes one named, already authorized delivery for this host and returns the signed project, actor, conversation, reply and original idempotency key, plus the private egress approval reference and executor artifact digest. It supplies the private Ask connection and its exact login. The 0206 resolver checks all seven fields and the existing signed Ask authorization. It returns only the original queued operation UUID. The launcher then calls `openPrivateAskLease` with the delivery and resolved operation UUIDs and keeps the same private pool and login through dispatch and settlement.
+
+The operator owns delivery authentication, one-use acceptance, and reconciliation after lost acknowledgement. The approval service supplies the immutable 0198 egress approval, exact receipt scope, and executor qualification. The launcher never obtains approval on the owner's behalf. There is no queue scan, worker fallback, default activation, or new public API. The 0206 migration installs the resolver with owner-only access. Catalog qualification and a separate, explicit, non-grantable EXECUTE on its exact signature are required for the private Ask login. The four existing sender EXECUTEs are still required.
+
+For an already known operation bound to a reviewed private lease, the existing one-operation command remains available to the qualified operator:
 
 ```sh
 /absolute/path/to/node-24.21.0 apps/worker/src/creative-flow-ask-run.ts \

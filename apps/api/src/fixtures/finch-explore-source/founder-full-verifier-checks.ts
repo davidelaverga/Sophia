@@ -37,6 +37,7 @@ interface VerifierFixture {
   editor: string
   tester: string
   author: string
+  checkSourceReviewer?: (path: string, reviewer: string) => Promise<void>
   otherApprovalId: string
   approval: { id: string }
   schema?: 'installed'
@@ -447,6 +448,7 @@ export async function exerciseFullVerifier(
   assert.deepEqual(pending.receipts, [])
   assert.equal((await f.freshRead(run.summaryPath.replace(f.approval.id, f.otherApprovalId))).statusCode, 404)
   const source = await checkSource(f, run, build)
+  await f.checkSourceReviewer?.(run.reviewPath, source.actor)
   const app = await checkApp(f, run, returned, build.active, source.repo.artifactSha256)
   const oldReviewerPath = root + '/verifications/source-evidence?returnId=' + returned.return.id
   assert.equal((await f.freshRead(oldReviewerPath, source.actor)).statusCode, 404)

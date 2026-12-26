@@ -97,9 +97,9 @@
     "source_commit": null,
     "source_commit_note": "a commit cannot contain its own id; the release tag records it, and `pnpm artifacts` proves a checkout reproduces the recorded archive bytes",
     "archive": "sophia-dsh-bundle-0.1.0.tgz",
-    "archive_sha256": "3445b68a70424a47ec79009017c5e24869a36d30fae832752a01a89ded35fa0c",
-    "archive_integrity": "sha512-ZeSxjhmN5CmdwMVjTRJ4pvKfTjf26Ntr11NlRqguagnf7MjKRnhPccR0gH4zHBOtF8FU5NUg7gb8/r4uuCjN5g==",
-    "artifact_digest": "sha256:3445b68a70424a47ec79009017c5e24869a36d30fae832752a01a89ded35fa0c",
+    "archive_sha256": "bfc13f0f1b0119c5540d0dac99f4d19c942d5bbbddc9568edbd0c2a8f8ce79a2",
+    "archive_integrity": "sha512-j0cgvUFptV6Jm2V1eu9wRTWeqIixkCbSRw1P7y2zgaEDaeJBooL/IdxO7dQFrh9O1cGmsuu8VOmLu/oxFZnTRw==",
+    "artifact_digest": "sha256:bfc13f0f1b0119c5540d0dac99f4d19c942d5bbbddc9568edbd0c2a8f8ce79a2",
     "bridge_protocol_version": 1,
     "bridge_readiness": "ready only after hello, binding reconciliation and the service's ready acknowledgement; not_ready without a service binding (S1-03)"
   },
@@ -256,6 +256,59 @@
       "model_entry_source": "declared in the Sophia bundle patch with the values of the pi-ai 0.87.1 catalog entry openai/gpt-6-luna that this pin ships (window 272,000, the compat of model_route), its output capped at 4,096 and its input text only. Prices for Sophia's own spend accounting, from that catalog entry: $0.10 input, $0.01 cached input, $0.125 cache write, $0.50 output per million tokens below 272,000 input tokens",
       "live_verified": false,
       "live_checklist": "Owner-approved only, under a pinned grant: one reply per call, reserved before and settled from usage; no hidden retry (one HTTP request per call); no session, title or compaction call; the effective provider, model and effort as recorded"
+    },
+    "conversation-service-finch-sol-medium-v1": {
+      "status": "conversation_service_route",
+      "execution": "service",
+      "provider": "openai-finch-reply",
+      "api": "openai-responses",
+      "baseURL": "https://api.openai.com/v1",
+      "credential_ref": "OPENAI_API_KEY",
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": "medium",
+      "serviceTier": "default",
+      "maxTokens": 4096,
+      "prices": {
+        "input": 2,
+        "cacheRead": 0.1,
+        "cacheWrite": 2.5,
+        "output": 10
+      },
+      "price_source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "live_verified": false,
+      "adapter": "@deepseek-ai/dsh-llm-pi-ai",
+      "contextWindow": 160000,
+      "cacheRetention": null,
+      "compat": {
+        "supportsStrictMode": false,
+        "supportsLongCacheRetention": false
+      },
+      "model_entry_source": "Text-only Finch service reply with a local context ceiling for bounded Work.",
+      "live_checklist": "Verify the signed Finch Work grant, executor closure, provider model, medium effort and effective Standard tier. The pinned adapter leaves service_tier unset."
+    }
+  },
+  "private_funded_routes": {
+    "finch_solo_pilot": {
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": "medium",
+      "serviceTier": "default",
+      "research": {
+        "route": "creative-flow-research-model-v1",
+        "provider": "openai-creative-flow-research"
+      },
+      "prototype": {
+        "b1": "native-interactive-v1",
+        "b2": "native-interactive-revision-v1",
+        "provider": "openai-creative-flow-finch"
+      },
+      "prices": {
+        "input": 2,
+        "cacheRead": 0.1,
+        "cacheWrite": 2.5,
+        "output": 10
+      },
+      "authority": "A dedicated measured private executor and exact scoped approval are required.",
+      "live_verified": false
     }
   },
   "role_routes": {

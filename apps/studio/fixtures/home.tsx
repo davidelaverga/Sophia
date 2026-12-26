@@ -488,6 +488,8 @@ const turn = (text: string): PersonalTurn => ({
 })
 const fresh = query.get('you') === 'new'
 const locked = query.get('locked') === '1'
+/** Needs you read from the API behind the person's padlock (`needs=api&locked=1`): its place says so. */
+const NEEDS_LOCKED_BY = viaApi && locked ? 'you' : null
 
 /** Whether Sophia answers in the personal space, as the API's `companion` says: unknown while it is read. */
 function answersOf(companion: string | null): boolean | undefined {
@@ -700,7 +702,7 @@ function Home() {
           inCallProject={inCall}
           all={allProjects(projects)}
           locked={locked}
-          {...{ hidden: away, here: !away, invited: INVITED_BAND, answers, needsLocked: viaApi && locked }}
+          {...{ hidden: away, here: !away, invited: INVITED_BAND, answers, needsLocked: NEEDS_LOCKED_BY }}
           firstRun={firstRun}
           needs={
             fromApi.seen ?? (needs ? { items: needs, open: (need) => pressed.push(`need ${need.id}`) } : undefined)

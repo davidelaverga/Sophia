@@ -11,7 +11,7 @@ import {
   exactFinchKeys,
   finchCount,
   finchHash,
-  finchModel,
+  isFundedFinchModel,
   finchRecord,
   finchUuid,
 } from './creative-flow-finch-wire.ts'
@@ -63,7 +63,7 @@ function validOutcome(value: unknown, requestSha256: string): value is FinchSett
     value.requestSha256 !== requestSha256 ||
     typeof value.responseId !== 'string' ||
     /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/.exec(value.responseId)?.[0] !== value.responseId ||
-    value.model !== finchModel ||
+    !isFundedFinchModel(value.model) ||
     value.serviceTier !== 'default'
   )
     return false

@@ -46,7 +46,7 @@ import { wire } from './runtime-wire.generated.js'
 import type { RuntimeCommand, RuntimeReceipt, ReceiptStage } from './protocol.js'
 import { PDF_PROMPT, RESEARCH_PROMPT } from './research-prompt.js'
 import { FINALIZE_NOTICE, FINALIZE_TOOL_NAMES, researchTools, reservedModel, type ResearchSources } from './research-tools.js'
-import { FUNDED_RESEARCH_INPUT, FUNDED_RESEARCH_PROMPT, FUNDED_RESEARCH_PROVIDER, FUNDED_RESEARCH_ROLE, FUNDED_RESEARCH_ROUTE, FundedResearchCatalog, type FundedResearchSender } from './funded-research.js'
+import { FUNDED_RESEARCH_INPUT, FUNDED_RESEARCH_PROMPT, FUNDED_RESEARCH_PROVIDER, FUNDED_RESEARCH_ROLE, FUNDED_RESEARCH_ROUTE, FundedResearchCatalog, fundedResearchEffort, type FundedResearchSender } from './funded-research.js'
 import { FUNDED_FINCH_PROVIDER, FundedFinchCatalog, type FundedFinchSender } from './funded-finch.js'
 import { loadDesignAssets, type AssetsOutcome, type LoadedAssets } from './design-assets.js'
 import { designTools, type ImageStore } from './design-tools.js'
@@ -411,7 +411,7 @@ export class ControlBridge {
     const funded = this.settings.fundedResearch
     const finch = this.settings.fundedFinch
     const offFunded = funded ? ctx.llm.registerAdapter([FUNDED_RESEARCH_PROVIDER], new FundedResearchCatalog(funded.policy)) : undefined
-    const offFinch = finch ? ctx.llm.registerAdapter([FUNDED_FINCH_PROVIDER], new FundedFinchCatalog(finch.policy)) : undefined
+    const offFinch = finch ? ctx.llm.registerAdapter([FUNDED_FINCH_PROVIDER], new FundedFinchCatalog(finch.policy, finch.model)) : undefined
     const offPreStep = ctx.on('agent/pre-step', async (payload, next) => {
       const attempt = this.bySession.get(payload.agent.id)
       if (!attempt || attempt.fence === 'active') return next()
@@ -1223,7 +1223,8 @@ export class ControlBridge {
   private routeFor(role: RolePreset, requested: string | undefined): ExecutionIdentity['route'] {
     if (this.settings.fundedResearch) {
       if (role.id !== FUNDED_RESEARCH_ROLE || requested !== FUNDED_RESEARCH_ROUTE || !this.transport) throw new ProtocolError('isolated Research requires its named route')
-      return { provider: FUNDED_RESEARCH_PROVIDER, model: this.settings.fundedResearch.policy.model, reasoningEffort: null }
+      return { provider: FUNDED_RESEARCH_PROVIDER, model: this.settings.fundedResearch.policy.model,
+        reasoningEffort: fundedResearchEffort(this.settings.fundedResearch.policy) }
     }
     if (isInteractiveRole(role.id)) {
       const qualified = this.interactiveProfile(role.id)

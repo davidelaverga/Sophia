@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import pg from 'pg'
@@ -326,6 +326,136 @@ test('Finch qualifies the exact owner-only 0205 delta and holds partial install 
     await owner.query(change)
     try {
       await assert.rejects(ready, denied)
+    } finally {
+      await owner.query(restore)
+    }
+    await ready()
+  }
+})
+
+test('Finch qualifies 0206 only with the exact Ask delivery resolver and complete sender grants', async (t) => {
+  const db = await createTestDatabase(undefined, { assembler: false, throughMigration: '0205' })
+  const owner = new pg.Client(db.ownerUrl)
+  const api = new pg.Pool({ connectionString: db.apiUrl, max: 1 })
+  const sender = 'sophia_creative_flow_ask_sender'
+  const otherLogins = [
+    [
+      'sophia_creative_flow_viewer',
+      ['sophia.resolve_managed_explore_preview(text)', 'sophia.mark_managed_explore_preview_served(text)'],
+    ],
+    [
+      'sophia_creative_flow_research_sender',
+      [
+        'sophia.claim_creative_flow_research_metered_send(bytea,text,text,jsonb,jsonb)',
+        'sophia.record_creative_flow_research_metered_response(uuid,jsonb)',
+      ],
+    ],
+    [
+      'sophia_creative_flow_finch_sender',
+      [
+        'sophia.claim_creative_flow_finch_send(bytea,text,text,jsonb)',
+        'sophia.authorize_creative_flow_finch_send(bytea,text,text,uuid,jsonb)',
+        'sophia.record_creative_flow_finch_outcome(uuid,jsonb)',
+      ],
+    ],
+  ] as const
+  const createdRoles: string[] = []
+  const resolver = 'sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)'
+  const legacy = [
+    'sophia.read_creative_flow_live_ask_authorization(uuid,uuid,text)',
+    'sophia.claim_creative_flow_live_ask(uuid,uuid,text)',
+    'sophia.authorize_creative_flow_live_ask_send(uuid,uuid,text,uuid)',
+    'sophia.record_creative_flow_live_ask_outcome(uuid,uuid,text,uuid,jsonb)',
+  ].join(', ')
+  const ready = () =>
+    assertLocalCreativeFlowDatabase(
+      api,
+      { nativeInteractive: true, nativeInteractiveRevision: true },
+      { sourcedExplore: true, creativeFlowLiveResearch: true },
+    )
+  const deny = () => assert.rejects(ready, /exact 0206 Ask delivery profile/)
+  t.after(async () => {
+    for (const role of createdRoles) await owner.query(`DROP OWNED BY ${role}; DROP ROLE ${role}`)
+    await owner.end()
+    await api.end()
+    await db.drop()
+  })
+  await owner.connect()
+  await owner.query(`SET search_path=pg_catalog; CREATE ROLE ${sender} LOGIN NOINHERIT`)
+  createdRoles.push(sender)
+  await ready()
+  await owner.query(`GRANT USAGE ON SCHEMA sophia TO ${sender}; GRANT EXECUTE ON FUNCTION ${legacy} TO ${sender}`)
+  await ready()
+  await owner.query(await readFile('db/migrations/0206_creative_flow_ask_delivery.sql', 'utf8'))
+  await deny()
+  await owner.query(`REVOKE EXECUTE ON FUNCTION ${legacy} FROM ${sender}; REVOKE USAGE ON SCHEMA sophia FROM ${sender}`)
+  await ready()
+  const { rows } = await owner.query<{ name: string; allowed: boolean }>(
+    `SELECT name,has_function_privilege(name,$1,'EXECUTE') AS allowed
+     FROM unnest(ARRAY['sophia_api','sophia_worker','public','sophia_creative_flow_ask_sender']) name`,
+    [resolver],
+  )
+  assert.ok(rows.every(({ allowed }) => !allowed))
+  await owner.query(`GRANT USAGE ON SCHEMA sophia TO ${sender}; GRANT EXECUTE ON FUNCTION ${resolver} TO ${sender}`)
+  await deny()
+  await owner.query(`GRANT EXECUTE ON FUNCTION ${legacy} TO ${sender}`)
+  await ready()
+  for (const [login, routines] of otherLogins) {
+    await owner.query(`CREATE ROLE ${login} LOGIN NOINHERIT`)
+    createdRoles.push(login)
+    await owner.query(`GRANT USAGE ON SCHEMA sophia TO ${login};
+      GRANT EXECUTE ON FUNCTION ${routines.join(', ')} TO ${login}`)
+  }
+  await ready()
+  await assert.rejects(() => assertLocalCreativeFlowDatabase(api), /exact 0206 Ask delivery profile/)
+  const { rows: definitions } = await owner.query<{ definition: string }>(
+    'SELECT pg_get_functiondef($1::regprocedure) AS definition',
+    [resolver],
+  )
+  const original = definitions[0]?.definition
+  assert.ok(original)
+  const changedBody = original.replace('RETURN operation;', 'RETURN NULL;')
+  assert.notEqual(changedBody, original)
+  const superseded = original.replace(
+    '(length(p_request_key) BETWEEN 1 AND 160)',
+    () => `(p_request_key COLLATE "C" ~ '^[!-~]{1,160}$')`,
+  )
+  assert.equal(
+    createHash('sha256').update(superseded).digest('hex'),
+    '7fe9050c82c1513d89d735278e7b7b584e3964a6b40dd6d5b2fdd0a549de1722',
+  )
+  const alias = 'superseded_ask_delivery'
+  for (const [change, restore] of [
+    [changedBody, original],
+    [superseded, original],
+    [
+      superseded.replace('resolve_creative_flow_ask_delivery', alias),
+      `DROP FUNCTION sophia.${alias}(uuid,uuid,uuid,uuid,text,uuid,text)`,
+    ],
+    [`ALTER FUNCTION ${resolver} SECURITY INVOKER`, `ALTER FUNCTION ${resolver} SECURITY DEFINER`],
+    [
+      `ALTER FUNCTION ${resolver} RENAME TO unreviewed_ask_delivery`,
+      'ALTER FUNCTION sophia.unreviewed_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text) RENAME TO resolve_creative_flow_ask_delivery',
+    ],
+    [
+      'CREATE FUNCTION sophia.resolve_creative_flow_ask_delivery(uuid) RETURNS uuid LANGUAGE sql AS $$ SELECT $1 $$',
+      'DROP FUNCTION sophia.resolve_creative_flow_ask_delivery(uuid)',
+    ],
+    [
+      `GRANT EXECUTE ON FUNCTION ${resolver} TO ${sender} WITH GRANT OPTION`,
+      `REVOKE GRANT OPTION FOR EXECUTE ON FUNCTION ${resolver} FROM ${sender}`,
+    ],
+    ...['PUBLIC', 'sophia_api', 'sophia_worker'].map(
+      (role) =>
+        [
+          `GRANT EXECUTE ON FUNCTION ${resolver} TO ${role}`,
+          `REVOKE EXECUTE ON FUNCTION ${resolver} FROM ${role}`,
+        ] as const,
+    ),
+  ] as const) {
+    await owner.query(change)
+    try {
+      await deny()
     } finally {
       await owner.query(restore)
     }

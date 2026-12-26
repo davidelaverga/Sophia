@@ -13,8 +13,8 @@ const BASE_WORKFLOW_SHA256 = '563dee616e8a31875fd359aee16ed50c9e060f7cd5f5b4c433
 const baseJob = parse(BASE_AUTH_BLOCK)['supabase-live']
 
 const DATABASE_BLOCK = /^  database:\n[\s\S]*?(?=^  room-media:\n)/m
-// Exact PostgreSQL 16 loopback job reviewed at 0237690cf and published at d674834ff.
-const REVIEWED_DATABASE_SHA256 = '5e93a1cf3d5e450d8ff448452627b42021c5dc52565bf2dfee59f4945f745ecc'
+// Exact PostgreSQL 16 loopback job from 38daef743, with the reviewed 75-minute timeout and comment from 1b221ce0f.
+const REVIEWED_DATABASE_SHA256 = '14dd5b1b8a12604205d58a9146482f0a53c348b43c263a5e7c2f4151e1ffb044'
 const BASE_DATABASE_BLOCK = `  database:
     name: SQL, persistence and API on PostgreSQL 16
     runs-on: ubuntu-24.04
@@ -284,7 +284,7 @@ describe('reviewed Supabase and PostgreSQL CI jobs on the exact b81 workflow bas
   })
 
   const databaseCases = [
-    ['job timeout drift', 'timeout-minutes: 60', 'timeout-minutes: 61'],
+    ['job timeout drift', 'timeout-minutes: 75', 'timeout-minutes: 76'],
     ['non-loopback binding', 'listen_addresses=127.0.0.1', 'listen_addresses=0.0.0.0'],
     ['database test bypass', 'run: pnpm test:db', 'run: pnpm --version'],
     ['cleanup condition drift', 'if: always() &&', 'if: success() &&'],

@@ -123,6 +123,7 @@ interface TransferFixture {
   tester: string
   author: string
   approval: ManagedExploreApproval
+  checkSourceReviewer?: (path: string, reviewer: string) => Promise<void>
   otherApprovalId: string
   source: ManagedExploreSourcePackage
   b3: Version

@@ -15,6 +15,7 @@ import {
   mentionsAt,
   replySlot,
   retireWithdrawn,
+  withConversationDraft,
   withDraftMentions,
   withReplyArtifact,
   withReplyDraft,
@@ -444,6 +445,36 @@ describe('messages held with no reply, kept in the tab (reliability-held-on-relo
     }
   })
 
+  it('restores a held Finch reply with its original body, key and scope only in the same account', () => {
+    const items = inTab()
+    try {
+      forgetKept()
+      const finchReplyScope = {
+        actorId: '00000000-0000-4000-8000-000000006010',
+        projectId: '00000000-0000-4000-8000-000000006011',
+        conversationId: '00000000-0000-4000-8000-000000006012',
+      }
+      const ask = { ...ASK, askSophia: true, finchReplyScope }
+      changeKept(TAB_PLACE, (was) => ({ ...was, holds: { c1: { key: 'k1', ask, sending: true } } }))
+      forgetKept()
+      assert.deepEqual(keptAt(TAB_PLACE)?.holds.c1, { key: 'k1', ask, sending: false })
+      assert.equal(keptAt('project-tab different-account')?.holds.c1, undefined)
+
+      forgetKept()
+      items.set(
+        TAB_KEY,
+        JSON.stringify({
+          c1: { key: 'k1', ask: { ...ask, askSophia: false } },
+          c2: { key: 'k2', ask: { ...ask, finchReplyScope: { ...finchReplyScope, actorId: 'invalid' } } },
+        }),
+      )
+      assert.equal(keptAt(TAB_PLACE)?.holds.c1, undefined)
+      assert.equal(keptAt(TAB_PLACE)?.holds.c2, undefined)
+    } finally {
+      outOfTab()
+    }
+  })
+
   it('reads nothing back from an entry that isn’t a held message', () => {
     const items = inTab()
     try {
@@ -459,6 +490,58 @@ describe('messages held with no reply, kept in the tab (reliability-held-on-relo
 describe('unsent words kept in the tab (drafts-survive-reload.md)', () => {
   const TAB_PLACE = 'project-tab luis'
   const TAB_KEY = 'sophia.drafts.v1:["luis","talk","project-tab"]'
+
+  it('saves the confirmed Team default with the first nonblank edit and restores it after reload', () => {
+    const items = inTab()
+    try {
+      forgetKept()
+      changeKept(TAB_PLACE, (k) => withConversationDraft(k, 'c1', '  ', true))
+      assert.equal(keptAt(TAB_PLACE)?.asks.c1, undefined)
+      assert.equal(items.has(TAB_KEY), false)
+      changeKept(TAB_PLACE, (k) => withConversationDraft(k, 'c1', 'To the team', true))
+      changeKept(TAB_PLACE, (k) => withConversationDraft(k, 'c2', 'Ordinary default', false))
+      forgetKept()
+      assert.deepEqual(keptAt(TAB_PLACE)?.drafts, { c1: 'To the team', c2: 'Ordinary default' })
+      assert.deepEqual(keptAt(TAB_PLACE)?.asks, { c1: false, c2: true })
+    } finally {
+      outOfTab()
+    }
+  })
+
+  it('preserves explicit choices, earlier words without a choice, and a held request', () => {
+    const request = { key: 'held-work', ask: { text: 'Original request', askSophia: true }, sending: false }
+    const original = keptWith({
+      asks: { sophia: true, team: false },
+      holds: { held: request },
+      drafts: { earlier: 'Earlier draft without a recipient' },
+    })
+    const edited = ['sophia', 'team', 'held', 'earlier'].reduce(
+      (k, id) => withConversationDraft(k, id, 'Edited draft', true),
+      original,
+    )
+    assert.equal(edited.asks, original.asks)
+    assert.equal(edited.holds, original.holds)
+    assert.deepEqual(edited.drafts, {
+      sophia: 'Edited draft',
+      team: 'Edited draft',
+      held: 'Edited draft',
+      earlier: 'Edited draft',
+    })
+  })
+
+  it('keeps restored ambiguous recipient metadata when edited under the Team default', () => {
+    const items = inTab()
+    try {
+      forgetKept()
+      items.set(TAB_KEY, JSON.stringify({ c1: { text: 'Legacy draft', askSophia: true } }))
+      changeKept(TAB_PLACE, (k) => withConversationDraft(k, 'c1', 'Legacy draft edited', true))
+      forgetKept()
+      assert.equal(keptAt(TAB_PLACE)?.asks.c1, true)
+      assert.equal(keptAt(TAB_PLACE)?.drafts.c1, 'Legacy draft edited')
+    } finally {
+      outOfTab()
+    }
+  })
 
   it('keeps each draft with words and its Ask Sophia in the tab, and lets it go once cleared', () => {
     const items = inTab()

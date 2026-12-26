@@ -14,6 +14,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import { shortName } from '../../features/voice/room-view.ts'
 import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
+import { lockedBy, type Lock } from '../../features/personal/lock.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { Lands } from '../../app/passage.ts'
 import { useOnline } from '../../features/personal/online.ts'
@@ -27,9 +28,6 @@ import { Composer, ComposerHeld } from './Composer.tsx'
 import { HOME_NAME } from './home-view.ts'
 import type { Destination } from './handlers.ts'
 import {
-  LOCKED_BODY,
-  LOCKED_TITLE,
-  OPEN_PERSONAL_TO_UNLOCK,
   BACK_TO_ROOM,
   inCallWords,
   LOCK_NOW,
@@ -39,6 +37,7 @@ import {
   PROJECTS_LABEL,
   readsNeeds,
   todaysHomeChoice,
+  hiddenWords,
 } from './mount-view.ts'
 import { combineReads } from './needs-read.ts'
 import type { ProjectsRead } from './needs-read.ts'
@@ -90,8 +89,8 @@ export interface NextHomeMountProps {
   onSignIn: () => void
   /** The call that is still going, wherever the person is. */
   call: Call | null
-  /** The personal padlock is shut: nothing personal is read while it is. */
-  locked: boolean
+  /** The personal padlock is shut, or a screen is shared from a call: nothing personal is read while it is. */
+  lock: Lock
   /** Today's account menu, as SignedIn draws it over a project: sign out, your data, privacy and the rest. */
   account: ReactNode
   /** Shuts the personal padlock (the places' own «Lock now»). */
@@ -149,7 +148,8 @@ function Places({ onGo, account, inCall, onLock }: Top) {
   )
 }
 
-function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account: ReactNode; call: Call | null }) {
+function Locked({ lock, onGo, account, call }: Pick<NextHomeMountProps, 'lock' | 'onGo' | 'account' | 'call'>) {
+  const words = hiddenWords(lockedBy(lock))
   return (
     <main data-next className="vh-home" aria-label={HOME_NAME}>
       <div className="vh-page">
@@ -159,13 +159,17 @@ function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account
         </div>
         {ONE_ROOM && <Say words={null} />}
         <Lands />
-        <section className="vh-notice" data-notice="locked" role="status">
-          <h1 className="vh-notice-title">{LOCKED_TITLE}</h1>
-          <p>{LOCKED_BODY}</p>
-          <button type="button" className="vn-pill vh-button" onClick={() => onGo('personal')}>
-            {OPEN_PERSONAL_TO_UNLOCK}
-          </button>
-        </section>
+        {words && (
+          <section className="vh-notice" data-notice="locked" role="status">
+            <h1 className="vh-notice-title">{words.title}</h1>
+            <p>{words.body}</p>
+            {words.press && (
+              <button type="button" className="vn-pill vh-button" onClick={() => onGo('personal')}>
+                {words.press}
+              </button>
+            )}
+          </section>
+        )}
         {call && !ONE_ROOM && (
           <div className="vh-footer">
             <CallRow call={call} />
@@ -177,8 +181,8 @@ function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account
 }
 
 export function NextHomeMount(props: NextHomeMountProps) {
-  const { locked, onGo, account, call } = props
-  return locked ? <Locked onGo={onGo} account={account} call={call} /> : <Open {...props} />
+  const { lock, onGo, account, call } = props
+  return lock.locked ? <Locked {...{ lock, onGo, account, call }} /> : <Open {...props} />
 }
 
 /** How the projects read stands, for Home's one state: a list (even an empty one) is an answer; no list and an error is not. */
@@ -446,7 +450,7 @@ const Foot = ({ board, talk, ...dock }: FootProps) => (
 function Open(props: NextHomeMountProps) {
   const { identity, openAt, onSignIn, call, account, onLock, onGo: goes } = props
   const { onGo, ...ways } = useWays(props)
-  const { reading, state, list, entrance, epoch, answered, found, again } = useReads(identity, props.locked)
+  const { reading, state, list, entrance, epoch, answered, found, again } = useReads(identity, props.lock.locked)
   const navigate = useNavigate(goes, openAt)
   const { markSeen, letIn } = useAnswers(identity.token)
   const decisions = useDecisions(identity)

@@ -126,6 +126,7 @@ function HandoffContents({
         scope={{ ...scope, sessionId, approvalId: approval.id }}
         account={account}
         approved={handoff}
+        versionNumber={version.number}
         native={native}
       />
     </section>
@@ -216,6 +217,15 @@ interface FeedbackProps {
   mayUsePermit: () => boolean
 }
 
+const isNativeRoot = (version: ExploreVersion) => version.number === 1 && version.parentVersionId === null
+
+function isNativeFeedbackVersion(version: ExploreVersion, parent: ExploreVersion | undefined) {
+  return (
+    isNativeRoot(version) ||
+    (version.number === 2 && parent !== undefined && isNativeRoot(parent) && version.directionId === parent.directionId)
+  )
+}
+
 function nativeRevisionProps(
   props: Props & FeedbackProps,
   at: NativeInteractiveRevisionContext['at'],
@@ -223,7 +233,7 @@ function nativeRevisionProps(
   mayAct: () => boolean,
 ): NativeInteractiveRevisionContext | undefined {
   const { session, version, proof, refreshSession, onOpenVersion } = props
-  if (!NATIVE_INTERACTIVE_REVISION || !('origin' in session)) return undefined
+  if (!NATIVE_INTERACTIVE_REVISION || !('origin' in session) || !isNativeRoot(version)) return undefined
   return {
     at,
     scope,
@@ -359,9 +369,6 @@ function PrototypeHeading({ number, focus }: { number: number; focus: boolean })
   )
 }
 
-const nativeFeedbackReady = (version: ExploreVersion, offered: boolean) =>
-  offered && version.number === 1 && version.parentVersionId === null
-
 function PrototypeApproval({
   approval,
   frame,
@@ -404,7 +411,7 @@ function RetainedReview({
   parent: ExploreVersion | undefined
 }) {
   const { version, previewOnly = false } = props
-  const showFeedback = !frame.refused && (!previewOnly || nativeFeedbackReady(version, frame.offered))
+  const showFeedback = !frame.refused && (!previewOnly || (frame.offered && isNativeFeedbackVersion(version, parent)))
   return (
     <div className="managed-prototype-review">
       {previewOnly && version.number === 3 && parent && (

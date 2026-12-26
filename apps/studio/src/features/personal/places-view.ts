@@ -77,7 +77,7 @@ export const PRIVACY_RULES = [
   },
   {
     lead: 'The padlock locks your personal space.',
-    rest: 'Opening it again asks you to confirm it’s you. It also locks by itself when you join a room, and stays locked until you open it.',
+    rest: 'It stays locked until you confirm it’s you. Joining a room leaves Personal available. Sharing your screen from Studio hides Personal until you stop sharing.',
   },
 ] as const
 
@@ -85,14 +85,17 @@ export const PRIVACY_RULES = [
 export const LOCK_TIP = {
   open: { label: 'Lock your personal space', keys: 'L' },
   you: { label: 'Unlock: confirm it’s you', keys: 'L' },
-  room: { label: 'Locked when you joined a room. Unlock: confirm it’s you', keys: 'L' },
 } as const
+
+/** While a screen is shared from a call, the space is hidden (hide-while-sharing.md); Luis's words, 2026-12-08. */
+export const HIDDEN = 'Hidden while you share your screen'
+export const HIDDEN_WHILE_SHARING = `${HIDDEN}.`
 
 /** The edge from Work to Personal: where it goes, or why it is shut. */
 export const EDGE_TIP = {
   open: 'Cross to Personal',
   you: 'Your personal space is locked. Opening it asks you to confirm it’s you.',
-  room: 'Your personal space locked when you joined a room. Opening it asks you to confirm it’s you.',
+  screen: HIDDEN_WHILE_SHARING,
 } as const
 
 /** Confirming it's the same person before the personal space opens again. */
@@ -100,7 +103,6 @@ export const UNLOCK = {
   title: 'Unlock your personal space',
   /** Why it is shut, above the way to confirm (lock-says-why.md). */
   why: {
-    room: 'It locked when you joined a room, so nothing private shows on a shared screen.',
     you: 'You locked it.',
   },
   withPasskey: 'Confirm it’s you with your passkey.',
@@ -188,7 +190,8 @@ export function lightOf(now: Date): HourLight {
 export const dateLine = (now: Date) =>
   now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })
 
-export type LockedBy = 'you' | 'room'
+/** Who hid the space: the person's padlock, or a screen shared from a call while it lasts. */
+export type LockedBy = 'you' | 'screen'
 
 export interface YouDoor {
   verb: string
@@ -209,13 +212,8 @@ export function youDoor(input: {
   notes: number
   now: Date
 }): YouDoor | null {
-  if (input.locked) {
-    return {
-      verb: 'Unlock',
-      meta: input.locked === 'room' ? 'Locked when you joined a room' : 'Locked on this device',
-      notes: null,
-    }
-  }
+  if (input.locked === 'screen') return { verb: 'Open', meta: HIDDEN, notes: null }
+  if (input.locked) return { verb: 'Unlock', meta: 'Locked on this device', notes: null }
   if (!input.turns) return { verb: 'Open', meta: '', notes: null }
   const said = input.turns.filter((t) => t.author === 'person')
   const last = said.at(-1)

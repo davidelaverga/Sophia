@@ -32,9 +32,10 @@ import { WAY, type WayInProps } from './way.ts'
 
 // Invitation links are a separate door: their page loads only when someone opens one.
 const JoinFlow = lazy(() => import('../features/access/JoinFlow.tsx').then((m) => ({ default: m.JoinFlow })))
-const BuildReview =
+// Build review checks its pilot scope on its own signed-in route.
+const ScopedBuildReview =
   import.meta.env.VITE_SOPHIA_MANAGED_EXPLORE === '1'
-    ? lazy(() => import('../features/explore/BuildReview.tsx').then((m) => ({ default: m.BuildReview })))
+    ? lazy(() => import('../features/explore/ScopedBuildReview.tsx').then((m) => ({ default: m.ScopedBuildReview })))
     : null
 // The Violet pilot's look for the pages before and beside the signed-in app (sign-in, an invitation, the terms, a load
 // that failed): with the pilot on, a person came in through a dark door to a light Home. Its own small chunk, asked for
@@ -250,31 +251,29 @@ function JoinPage(props: {
 function BuildReviewPage({
   queryClient,
   address,
-  identity,
-  onSignOut,
+  ...entry
 }: {
   queryClient: ReturnType<typeof useAccountCache>
   address: BuildReviewAddress | null
   identity: Identity
   onSignOut: () => Promise<boolean>
 }) {
-  const account = accountOf(identity)
+  const unavailable = (
+    <Centered title="Build review is unavailable">
+      <HomeLink />
+    </Centered>
+  )
+  if (!ScopedBuildReview || !address) return unavailable
   return (
     <QueryClientProvider client={queryClient}>
       <LoadFailed>
         <Suspense fallback={<Centered title="Opening Build review…" busy />}>
-          {BuildReview && address ? (
-            <BuildReview
-              key={JSON.stringify([account, address])}
-              scope={{ ...address, token: identity.token }}
-              account={account}
-              onSignOut={onSignOut}
-            />
-          ) : (
-            <Centered title="Build review is unavailable">
-              <HomeLink />
-            </Centered>
-          )}
+          <ScopedBuildReview
+            key={JSON.stringify([accountOf(entry.identity), address])}
+            address={address}
+            unavailable={unavailable}
+            {...entry}
+          />
         </Suspense>
       </LoadFailed>
     </QueryClientProvider>

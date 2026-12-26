@@ -26,8 +26,11 @@ interface World {
   api: pg.Pool
 }
 
-async function open(assembler: boolean): Promise<World> {
-  const db = await createTestDatabase(undefined, { assembler })
+async function open(assembler: boolean, throughMigration?: string): Promise<World> {
+  const db = await createTestDatabase(undefined, {
+    assembler,
+    ...(throughMigration === undefined ? {} : { throughMigration }),
+  })
   return {
     db,
     owner: new pg.Pool({ connectionString: db.ownerUrl, max: 3 }),
@@ -449,27 +452,29 @@ describe('0089: its surface', () => {
         table,
       )
   })
+})
 
-  it('leaves conversation_ask exactly as 0071 wrote it, and 0089 defines this one function alone', async () => {
-    const m0071 = migration('0071_conversation_context_before_dispatch.sql')
-    const from = m0071.indexOf('CREATE OR REPLACE FUNCTION sophia.conversation_ask(')
-    const body = m0071.slice(
-      m0071.indexOf('AS $$', from) + 'AS $$'.length,
-      m0071.indexOf('END $$;', from) + 'END '.length,
-    )
-    const { rows } = await w.owner.query<{ src: string }>(
-      "SELECT prosrc AS src FROM pg_proc WHERE oid='sophia.conversation_ask(uuid,uuid,sophia.conversation_messages)'::regprocedure",
-    )
-    assert.equal(rows[0]?.src, body)
-    const m0089 = migration('0089_conversation_ask_capability.sql')
-      .split('\n')
-      .filter((l) => !l.startsWith('--'))
-      .join('\n')
-    assert.deepEqual(m0089.match(/\b(CREATE|ALTER|DROP)\b[^;(]*/g), [
-      'CREATE FUNCTION sophia.conversation_ask_capability',
-    ])
-    assert.deepEqual(m0089.match(/\bGRANT\b[^;]*/g), [
-      'GRANT EXECUTE ON FUNCTION sophia.conversation_ask_capability(uuid) TO sophia_api',
-    ])
-  })
+it('0089 alone leaves the 0071 Ask bytes intact in the pre-Finch schema', async (t) => {
+  const predecessor = await open(false, '0208')
+  t.after(() => close(predecessor))
+  const m0071 = migration('0071_conversation_context_before_dispatch.sql')
+  const from = m0071.indexOf('CREATE OR REPLACE FUNCTION sophia.conversation_ask(')
+  const body = m0071.slice(
+    m0071.indexOf('AS $$', from) + 'AS $$'.length,
+    m0071.indexOf('END $$;', from) + 'END '.length,
+  )
+  const { rows } = await predecessor.owner.query<{ src: string }>(
+    "SELECT prosrc AS src FROM pg_proc WHERE oid='sophia.conversation_ask(uuid,uuid,sophia.conversation_messages)'::regprocedure",
+  )
+  assert.equal(rows[0]?.src, body)
+  const m0089 = migration('0089_conversation_ask_capability.sql')
+    .split('\n')
+    .filter((l) => !l.startsWith('--'))
+    .join('\n')
+  assert.deepEqual(m0089.match(/\b(CREATE|ALTER|DROP)\b[^;(]*/g), [
+    'CREATE FUNCTION sophia.conversation_ask_capability',
+  ])
+  assert.deepEqual(m0089.match(/\bGRANT\b[^;]*/g), [
+    'GRANT EXECUTE ON FUNCTION sophia.conversation_ask_capability(uuid) TO sophia_api',
+  ])
 })

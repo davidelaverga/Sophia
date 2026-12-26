@@ -432,6 +432,7 @@ test('carries exact saved Research into B1, holds denial, and replays the same s
   await start(page).click()
   await expect(entry(page).getByRole('alert')).toContainText('Research and citations couldn’t be confirmed')
   expect(state.posts).toEqual([])
+  await expect(checkResearch).toBeVisible()
 
   research.allow(true)
   await checkResearch.click()
