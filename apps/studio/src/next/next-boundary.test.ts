@@ -29,6 +29,8 @@ const under = (path: string) => relative(SRC, path).replaceAll('\\', '/')
  * component but the ones section 4 lets the pilot embed whole, and no feature stylesheet.
  */
 const FEATURES = new Set([
+  'features/personal/lock.ts',
+  'features/personal/places-view.ts',
   'features/personal/draft.ts',
   'features/personal/once.ts',
   'features/personal/write-words.ts',
