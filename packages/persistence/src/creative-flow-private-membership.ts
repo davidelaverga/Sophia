@@ -1,3 +1,9 @@
+import {
+  RESEARCH_SENDER_TURN_DEFINITION_SHA256,
+  RESEARCH_SENDER_TURN_PRESENT,
+  RESEARCH_SENDER_TURN_SIGNATURE,
+} from './creative-flow-research-sender-catalog.ts'
+
 // Only alongside PRIVATE_FINCH_MEMBERSHIP_SQL. This predicate shares the caller's relation row c.
 // A relation ACL alone cannot make these extension views accessible without schema USAGE.
 export const MANAGED_FINCH_EXTENSION_VIEW_SQL = `(
@@ -44,7 +50,7 @@ export const PRIVATE_FINCH_MEMBERSHIP_SQL = `(
     FROM pg_catalog.pg_roles q WHERE q.rolname IN (
       'sophia_creative_flow_ask_sender','sophia_creative_flow_finch_sender',
       'sophia_creative_flow_research_sender','sophia_creative_flow_viewer')
-  ), expected(login,signature) AS (VALUES
+  ), previous_expected(login,signature) AS (VALUES
     ('sophia_creative_flow_ask_sender','sophia.read_creative_flow_live_ask_authorization(uuid,uuid,text)'),
     ('sophia_creative_flow_ask_sender','sophia.claim_creative_flow_live_ask(uuid,uuid,text)'),
     ('sophia_creative_flow_ask_sender','sophia.authorize_creative_flow_live_ask_send(uuid,uuid,text,uuid)'),
@@ -57,6 +63,11 @@ export const PRIVATE_FINCH_MEMBERSHIP_SQL = `(
     ('sophia_creative_flow_research_sender','sophia.record_creative_flow_research_metered_response(uuid,jsonb)'),
     ('sophia_creative_flow_viewer','sophia.resolve_managed_explore_preview(text)'),
     ('sophia_creative_flow_viewer','sophia.mark_managed_explore_preview_served(text)')
+  ), expected(login,signature,sha) AS (
+    SELECT login,signature,NULL::text FROM previous_expected
+    UNION ALL SELECT 'sophia_creative_flow_research_sender','${RESEARCH_SENDER_TURN_SIGNATURE}',
+      '${RESEARCH_SENDER_TURN_DEFINITION_SHA256}'
+    WHERE ${RESEARCH_SENDER_TURN_PRESENT}
   ), edges AS (
     SELECT q.oid AS login_oid,q.rolname,m.*
     FROM private_roles q JOIN pg_catalog.pg_auth_members m ON q.oid IN(m.member,m.roleid)
@@ -111,6 +122,8 @@ export const PRIVATE_FINCH_MEMBERSHIP_SQL = `(
       SELECT FROM expected f JOIN private_roles q ON q.rolname=f.login
       WHERE NOT EXISTS (SELECT FROM pg_catalog.pg_proc p CROSS JOIN LATERAL pg_catalog.aclexplode(p.proacl) a
         WHERE p.oid=pg_catalog.to_regprocedure(f.signature) AND p.prosecdef AND p.proowner=target.datdba
+          AND (f.sha IS NULL OR pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(
+            pg_catalog.pg_get_functiondef(p.oid),'UTF8')),'hex')=f.sha)
           AND a.grantee=q.oid AND a.grantor=target.datdba AND a.privilege_type='EXECUTE' AND NOT a.is_grantable
           AND NOT pg_catalog.has_function_privilege(q.oid,p.oid,'EXECUTE WITH GRANT OPTION')
           AND (f.login<>'sophia_creative_flow_viewer' OR EXISTS (

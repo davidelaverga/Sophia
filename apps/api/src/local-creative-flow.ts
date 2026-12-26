@@ -1,7 +1,12 @@
 import { isIP } from 'node:net'
 import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
-import { withoutActor } from '@sophia/persistence'
+import {
+  RESEARCH_SENDER_TURN_PRESENT,
+  RESEARCH_SENDER_TURN_ROUTINE,
+  RESEARCH_SENDER_TURN_SIGNATURE,
+  withoutActor,
+} from '@sophia/persistence'
 import type { AppDeps } from './app.ts'
 import { parseOrigins } from './cors.ts'
 import {
@@ -211,6 +216,16 @@ export function localCreativeFlowFromEnv(env: Env, listen: Listen): LocalCreativ
 // The historical routine/trigger pins come from the 0193 fixed-assembly activation check.
 // The catalog fingerprints bind the entire scoped installation under search_path=pg_catalog.
 // Each accepted profile comes from a disposable migration fixture and requires no migration ledger.
+const FINCH_0211_FINGERPRINTS = {
+  routines: '09b896bfda1b2cdfa8c7244d80e527785d984385edccf6fbb5b0635510535ec9',
+  relations: '0752f8d6d51fa314bf484127498347f6ec7c1871566262374857227216dc3d21',
+  columns: 'f7beecd05a62d239a6a589bda622f6099393e0297e68e73dc3720cc4fa07a3db',
+  constraints: 'c97c4ff7a954f67571db6dd7bcfc2c04ad090c9c43c122c43e48182d2bd011b0',
+  indexes: 'e4cdc018c2df19e609669a4769fef749ea2142b50394ab26d053d0b5bb34e873',
+  policies: '02bb6e728fac3194c8efb1ef17b036f8bc5e9a734061d51928c7c865ae6483b6',
+  triggers: '2d71f9fe5075e00b48b3460f3d8c2cca85b09feeaae915ddcce478c437f8f322',
+} as const
+
 const FINCH_CATALOG_PROFILES = [
   {
     version: '0193',
@@ -332,22 +347,21 @@ const FINCH_CATALOG_PROFILES = [
       triggers: '9411fdc39e57c9cb0f61b812ab19d9209e45b9d11886e81fc89b7954662a6542',
     },
   },
+  { version: '0211', fingerprints: FINCH_0211_FINGERPRINTS },
+
+  // 0212 adds one routine. Fingerprint its full definition and ACL separately from the 0211 sections.
   {
-    version: '0211',
+    version: '0212',
     fingerprints: {
-      routines: '09b896bfda1b2cdfa8c7244d80e527785d984385edccf6fbb5b0635510535ec9',
-      relations: '0752f8d6d51fa314bf484127498347f6ec7c1871566262374857227216dc3d21',
-      columns: 'f7beecd05a62d239a6a589bda622f6099393e0297e68e73dc3720cc4fa07a3db',
-      constraints: 'c97c4ff7a954f67571db6dd7bcfc2c04ad090c9c43c122c43e48182d2bd011b0',
-      indexes: 'e4cdc018c2df19e609669a4769fef749ea2142b50394ab26d053d0b5bb34e873',
-      policies: '02bb6e728fac3194c8efb1ef17b036f8bc5e9a734061d51928c7c865ae6483b6',
-      triggers: '2d71f9fe5075e00b48b3460f3d8c2cca85b09feeaae915ddcce478c437f8f322',
+      ...FINCH_0211_FINGERPRINTS,
+      research_sender_turn: 'c3f1cdffab388dbda41320db79c7d665ff09f76379bae42598cc28a73ded68bc',
     },
   },
 ] as const
 
-// Measured on 17.6. All six other sections match the corresponding PG16 pins.
+// Measured on 17.6. All other sections match the corresponding PG16 pins.
 // Keep the full relation digest, including the owner MAINTAIN entry and its grant-option bit.
+const FINCH_0211_PG17_6_RELATIONS = 'c00febe61b60971cfd8d75f34a10d9438866e9dec89323fa93ed4c611e4b74a6'
 const FINCH_PG17_6_RELATIONS: Readonly<Record<(typeof FINCH_CATALOG_PROFILES)[number]['version'], string>> = {
   '0193': '7e9fcfe3736eb53b6394618fa238cd977eeeb21878c4d9f0e4239ad8591c55f2',
   '0200': 'f992631f96351ff71e60f056570a4e2a3d1e2acf3c5a516da9f58e10db829cab',
@@ -359,7 +373,8 @@ const FINCH_PG17_6_RELATIONS: Readonly<Record<(typeof FINCH_CATALOG_PROFILES)[nu
   '0206': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
   '0208': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
   '0210': 'be77a4a174f0415833ef8b1c112fe2324fb93877d06748df480df04806161253',
-  '0211': 'c00febe61b60971cfd8d75f34a10d9438866e9dec89323fa93ed4c611e4b74a6',
+  '0211': FINCH_0211_PG17_6_RELATIONS,
+  '0212': FINCH_0211_PG17_6_RELATIONS,
 }
 const FINCH_PG16_CATALOG = FINCH_CATALOG_PROFILES.map((profile) => ({
   ...profile,
@@ -485,6 +500,8 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
       JOIN sophia_namespace n ON n.oid=c.relnamespace WHERE starts_with(t.tgname,'creative_flow_finch_'))) AS present
 ), ask_delivery_profile AS (
   SELECT to_regprocedure('sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)') IS NOT NULL AS present
+), research_sender_turn_profile AS (
+  SELECT ${RESEARCH_SENDER_TURN_PRESENT} AS present
 ), scoped_relation AS (
   SELECT c.*,n.nspowner FROM pg_class c JOIN sophia_namespace n ON c.relnamespace=n.oid
   WHERE c.relkind NOT IN ('i','I') AND (
@@ -509,6 +526,7 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
     -- Include renamed copies of the final and superseded resolver bodies in the fingerprint.
     OR md5(p.prosrc) IN ('3791409294953febf4c560de071f2c72','ef3dcff69532dc309ec9affc563b5444')
     OR (${researchRecoveryRoutineIdentity})
+    OR ${RESEARCH_SENDER_TURN_ROUTINE}
     -- Bind the 0211 mailbox entry points even under the older profiles, including renamed copies.
     OR p.proname IN ('start_work_research_delivery','stage_work_research_delivery','runtime_work_research_delivery',
                      'read_work_research_delivery','prune_work_research_delivery')
@@ -572,7 +590,7 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
 ), private_role(kind,name,entry_count) AS (VALUES
   ('viewer','sophia_creative_flow_viewer',2),
   ('ask','sophia_creative_flow_ask_sender',CASE WHEN (SELECT present FROM ask_delivery_profile) THEN 5 ELSE 4 END),
-  ('research','sophia_creative_flow_research_sender',2),
+  ('research','sophia_creative_flow_research_sender',CASE WHEN (SELECT present FROM research_sender_turn_profile) THEN 3 ELSE 2 END),
   ('finch','sophia_creative_flow_finch_sender',3)
 ), private_entry(kind,signature) AS (VALUES
   ('ask','sophia.read_creative_flow_live_ask_authorization(uuid,uuid,text)'),
@@ -582,6 +600,7 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   ('ask','sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)'),
   ('research','sophia.claim_creative_flow_research_metered_send(bytea,text,text,jsonb,jsonb)'),
   ('research','sophia.record_creative_flow_research_metered_response(uuid,jsonb)'),
+  ('research','${RESEARCH_SENDER_TURN_SIGNATURE}'),
   ('finch','sophia.claim_creative_flow_finch_send(bytea,text,text,jsonb)'),
   ('finch','sophia.authorize_creative_flow_finch_send(bytea,text,text,uuid,jsonb)'),
   ('finch','sophia.record_creative_flow_finch_outcome(uuid,jsonb)'),
@@ -637,7 +656,9 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
 ), qualified_private_grant AS (
   SELECT routine,grantee,version FROM qualified_research_grant WHERE NOT (SELECT present FROM metered_finch_profile)
   UNION ALL
-  SELECT a.routine,a.grantee,CASE WHEN (SELECT present FROM ask_delivery_profile) THEN '0206' ELSE '0205' END
+  SELECT a.routine,a.grantee,CASE
+    WHEN a.routine=to_regprocedure('${RESEARCH_SENDER_TURN_SIGNATURE}') THEN '0212'
+    WHEN (SELECT present FROM ask_delivery_profile) THEN '0206' ELSE '0205' END
   FROM private_entry_acl a JOIN qualified_private_login l USING (kind,grantee)
   WHERE a.kind<>'research' OR EXISTS (
     SELECT FROM qualified_research_grant g WHERE (g.routine,g.grantee)=(a.routine,a.grantee)
@@ -657,7 +678,9 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   SELECT kind,oid,subid,jsonb_agg(entry ORDER BY entry::text COLLATE "C") AS entries
   FROM acl_entry GROUP BY kind,oid,subid
 ), catalog_row(kind,definition) AS (
-  SELECT 'routines',jsonb_build_array(p.oid::regprocedure::text,p.prokind,
+  SELECT CASE WHEN p.oid=to_regprocedure('${RESEARCH_SENDER_TURN_SIGNATURE}')
+    THEN 'research_sender_turn' ELSE 'routines' END,
+    jsonb_build_array(p.oid::regprocedure::text,p.prokind,
     CASE WHEN p.prokind<>'a' THEN pg_get_functiondef(p.oid) END,
     CASE WHEN p.proowner<>p.nspowner THEN pg_get_userbyid(p.proowner) END,a.entries)
   FROM scoped_routine p LEFT JOIN scoped_acl a ON a.kind='routine' AND a.oid=p.oid
@@ -742,7 +765,7 @@ SELECT host(inet_server_addr()) AS server, host(inet_client_addr()) AS client,
   )
   AND NOT EXISTS (
     SELECT FROM required_routine r CROSS JOIN sophia_namespace n CROSS JOIN matched_profile m
-    LEFT JOIN funded_wrapper w ON m.version IN ('0200','0201','0202','0203','0204','0205','0206','0208','0210','0211') AND w.signature=r.signature
+    LEFT JOIN funded_wrapper w ON m.version IN ('0200','0201','0202','0203','0204','0205','0206','0208','0210','0211','0212') AND w.signature=r.signature
     LEFT JOIN pg_proc p ON p.oid=to_regprocedure(r.signature)
     WHERE md5(pg_get_functiondef(p.oid)) IS DISTINCT FROM coalesce(w.digest,r.digest)
       OR p.proowner IS DISTINCT FROM n.nspowner
@@ -805,7 +828,7 @@ export async function assertLocalCreativeFlowDatabase(
   if (peer.privileged) invalid('requires an API-only database login without worker or assembler authority')
   if (!peer.installed)
     invalid(
-      'requires the complete 0193 or 0200 Creative Flow catalog, exact 0201 sourced Explore profile, exact 0202 Ask metering profile, exact 0203 sourced eligibility profile, exact 0204 Research metering profile, exact 0205 Finch metering profile, exact 0206 Ask delivery profile, exact 0208 Research recovery and runtime poll profile, exact 0210 owner-metered scope profile, or exact 0211 Research delivery profile and API grants',
+      'requires the complete 0193 or 0200 Creative Flow catalog, exact 0201 sourced Explore profile, exact 0202 Ask metering profile, exact 0203 sourced eligibility profile, exact 0204 Research metering profile, exact 0205 Finch metering profile, exact 0206 Ask delivery profile, exact 0208 Research recovery and runtime poll profile, exact 0210 owner-metered scope profile, exact 0211 Research delivery profile, or exact 0212 Research sender turn profile and API grants',
     )
 }
 

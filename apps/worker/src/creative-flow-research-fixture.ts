@@ -23,8 +23,8 @@ const prices = Object.freeze({ input: 2, output: 10, cacheRead: 0.1, cacheWrite:
 
 const executor = createHash('sha256').update('fictional Finch private Research executor').digest('hex')
 
-async function connectSender(db: TestDatabase, owner: pg.Pool, ownerMetered: boolean) {
-  const role = ownerMetered
+async function connectSender(db: TestDatabase, owner: pg.Pool, namedSender: boolean, senderTurn: boolean) {
+  const role = namedSender
     ? 'sophia_creative_flow_research_sender'
     : 'fictional_research_sender_' + randomBytes(8).toString('hex')
   const password = randomBytes(32).toString('hex')
@@ -44,6 +44,11 @@ async function connectSender(db: TestDatabase, owner: pg.Pool, ownerMetered: boo
     `GRANT EXECUTE ON FUNCTION sophia.claim_creative_flow_research_metered_send(bytea,text,text,jsonb,jsonb),
      sophia.record_creative_flow_research_metered_response(uuid,jsonb) TO ${role}`,
   )
+  if (senderTurn) {
+    await owner.query(
+      `GRANT EXECUTE ON FUNCTION sophia.check_creative_flow_research_sender_turn(bytea,text,text,jsonb) TO ${role}`,
+    )
+  }
   const url = new URL(db.ownerUrl)
   url.username = role
   url.password = password
@@ -121,8 +126,9 @@ async function qualifyOwnerPayer(owner: pg.Pool, policy: FixturePolicy, conversa
   await owner.query('INSERT INTO sophia.creative_flow_budget(singleton,limit_micros) VALUES(true,3000000)')
 }
 
-async function openSignedFixture(t: TestContext, ownerMetered: boolean) {
-  const db = await createTestDatabase(undefined, { throughMigration: ownerMetered ? '0210' : '0204', assembler: false })
+async function openSignedFixture(t: TestContext, ownerMetered: boolean, senderTurn: boolean) {
+  const throughMigration = senderTurn ? '0212' : ownerMetered ? '0210' : '0204'
+  const db = await createTestDatabase(undefined, { throughMigration, assembler: false })
   const owner = createPool(db.ownerUrl)
   const api = createPool(db.apiUrl)
   const worker = createPool(db.workerUrl)
@@ -137,7 +143,7 @@ async function openSignedFixture(t: TestContext, ownerMetered: boolean) {
     await db.drop()
     await resources.sender?.dropRole()
   })
-  resources.sender = await connectSender(db, owner, ownerMetered)
+  resources.sender = await connectSender(db, owner, ownerMetered || senderTurn, senderTurn)
   const { projectId } = await seedProject(db.ownerUrl, { admin: ownerId })
   const identity = auth.identities.find((item) => item.role === 'admin')
   assert.ok(identity)
@@ -314,16 +320,18 @@ export async function researchFixture(
   {
     installed = false,
     ownerMetered = false,
+    senderTurn = false,
     runtimeUnitId = 'fictional-private-research',
     limits = {},
   }: {
     installed?: boolean
     ownerMetered?: boolean
+    senderTurn?: boolean
     runtimeUnitId?: string
     limits?: Partial<Pick<CreativeFlowResearchPolicy, 'model' | 'timeoutMs' | 'executorDigest'>>
   } = {},
 ) {
-  const fixture = await openSignedFixture(t, ownerMetered)
+  const fixture = await openSignedFixture(t, ownerMetered, senderTurn)
   const { db, owner, api, worker, app, ownerId, projectId, identity, sender } = fixture
   const policy = fixturePolicy(projectId, ownerId, ownerMetered, limits)
   const { conversationId } = await startFixtureConversation(fixture)

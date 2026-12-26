@@ -523,6 +523,12 @@ export {
 } from './api-contributions.ts'
 export { readProjectNativeResources } from './project-resources.ts'
 export { CREATIVE_FLOW_SOL_CATALOG, CREATIVE_FLOW_SOL_INSTALLED } from './creative-flow-sol-catalog.ts'
+export {
+  RESEARCH_SENDER_TURN_DEFINITION_MD5,
+  RESEARCH_SENDER_TURN_PRESENT,
+  RESEARCH_SENDER_TURN_ROUTINE,
+  RESEARCH_SENDER_TURN_SIGNATURE,
+} from './creative-flow-research-sender-catalog.ts'
 export { MANAGED_FINCH_EXTENSION_VIEW_SQL, PRIVATE_FINCH_MEMBERSHIP_SQL } from './creative-flow-private-membership.ts'
 export { changeCreativeFlowResource, readCreativeFlowResources } from './creative-flow-resources.ts'
 export {

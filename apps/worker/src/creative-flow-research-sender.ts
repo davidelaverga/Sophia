@@ -44,7 +44,6 @@ export interface CreativeFlowResearchPolicy extends ResearchVaultLocator, Resear
 interface SenderOptions {
   readonly privateSender: pg.Pool
   /** A separate existing API service connector. No sender grant is given to it. */
-  readonly scopedApi: pg.Pool
   readonly order?: OrderResearchRequest
   readonly policy: CreativeFlowResearchPolicy
   readonly taskId?: string
@@ -358,7 +357,7 @@ class ResearchAccess {
 
   constructor(options: SenderOptions) {
     const policy = freezeApprovalTerms(options.policy)
-    if (!validPolicy(policy) || options.privateSender === options.scopedApi) {
+    if (!validPolicy(policy)) {
       throw new Error('Invalid private Research qualification')
     }
     if (policy.model === finchPilotResponses.model) qualifyPilotMeter(policy)
@@ -370,6 +369,7 @@ class ResearchAccess {
     const frame = this.scopes.getStore()
     if (frame?.call.phase !== 'unused') throw new Error('No unused Research send scope')
     frame.call = { phase: 'spent' }
+    if (policy.model !== finchPilotResponses.model) throw new Error('Private Research requires the owner-metered model')
     const request = copyRequest(input)
     const control = remaining(policy.timeoutMs, signal)
     const { evidence } = frame
@@ -410,7 +410,7 @@ class ResearchAccess {
     return value.credential
   }
   fetch = async (url: string, init: RequestInit) => {
-    const { policy, scopedApi, openTransport } = this.options
+    const { policy, privateSender, openTransport } = this.options
     const frame = this.scopes.getStore()
     if (frame?.call.phase !== 'ready' || !init.signal) throw new Error('No qualified Research send scope')
     const { ticket, authority, control: prior, credential } = frame.call
@@ -428,7 +428,7 @@ class ResearchAccess {
       },
     )
     const { response } = await this.inDatabase(() =>
-      withCreativeFlowResearchSend(scopedApi, ticket, authority, control, () => {
+      withCreativeFlowResearchSend(privateSender, ticket, authority, control, () => {
         const launched = bounded(control.signal, () => openTransport()(endpoint, outbound))
         // Preserve uncertainty if the scope transaction fails after launching the request.
         void launched.catch(() => undefined)

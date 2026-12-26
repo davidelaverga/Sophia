@@ -185,6 +185,32 @@ function logReadiness(message: string) {
   if (message === 'readiness=ready') process.stderr.write('private Research readiness=ready\n')
 }
 
+function manageBridge(
+  ctx: Context,
+  bridge: { start(): () => Promise<void> },
+  lifecycle: {
+    channel: Awaited<ReturnType<typeof researchGateway>>
+    host: PrivateResearchRuntimeHost
+    stop: AbortSignal
+    shutdown: () => void
+    end: AbortController
+  },
+) {
+  const { channel, host, stop, shutdown, end } = lifecycle
+  ctx.effect(() => {
+    const dispose = bridge.start()
+    stop.addEventListener('abort', shutdown, { once: true })
+    if (stop.aborted) shutdown()
+    return async () => {
+      stop.removeEventListener('abort', shutdown)
+      end.abort()
+      await channel.close()
+      await dispose()
+      await host.close()
+    }
+  })
+}
+
 export async function apply(ctx: Context) {
   const end = new AbortController()
   const remaining = Date.parse(launch.expiresAt) - Date.now()
@@ -198,6 +224,7 @@ export async function apply(ctx: Context) {
   )
   const policy = Object.freeze({ ...host.policy, prices: Object.freeze({ ...host.policy.prices }) })
   const shutdown = signalExit()
+  const paidWork = new AbortController()
   const order = orderResearchRequests()
   let gateway: Awaited<ReturnType<typeof researchGateway>> | undefined
   try {
@@ -205,6 +232,7 @@ export async function apply(ctx: Context) {
     gateway = await researchGateway(host.service, policy.projectId, () => host.operation(), {
       stop,
       finished: shutdown,
+      fencePaidWork: () => paidWork.abort(),
       readiness: launch.readiness,
       order,
       failed: () => end.abort(),
@@ -223,21 +251,10 @@ export async function apply(ctx: Context) {
       routes: {},
       roleRoutes: {},
       research: null,
-      fundedResearch: installedSender(host, policy, channel.operation, stop, order),
+      fundedResearch: installedSender(host, policy, channel.operation, AbortSignal.any([stop, paidWork.signal]), order),
       log: logReadiness,
     })
-    ctx.effect(() => {
-      const dispose = bridge.start()
-      stop.addEventListener('abort', shutdown, { once: true })
-      if (stop.aborted) shutdown()
-      return async () => {
-        stop.removeEventListener('abort', shutdown)
-        end.abort()
-        await channel.close()
-        await dispose()
-        await host.close()
-      }
-    })
+    manageBridge(ctx, bridge, { channel, host, stop, shutdown, end })
   } catch {
     end.abort()
     await gateway?.close()

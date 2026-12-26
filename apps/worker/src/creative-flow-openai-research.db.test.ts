@@ -166,7 +166,6 @@ async function settleResponse(
 }
 
 for (const { limited, pilot } of [
-  { limited: false, pilot: false },
   { limited: true, pilot: false },
   { limited: false, pilot: true },
   { limited: true, pilot: true },
@@ -174,15 +173,16 @@ for (const { limited, pilot } of [
   const behavior = limited
     ? 'signed Research holds the committed exposure on a loopback 429 without retry'
     : 'signed Research commits the receipt and settles a single bounded HTTPS request'
-  const fixture = { ownerMetered: pilot }
+  const fixture = { ownerMetered: pilot, senderTurn: true }
   const admittedPassage = pilot ? readOwnerMeteredPassage : () => undefined
   const verifyPublication = pilot && !limited ? publishAndReopenCitation : () => undefined
   // The installed producer's measured peak was 7,125 bytes. The approved 16,384 byte envelope with 512 framing
   // tokens and 1,024 output tokens reserves 52,480 micro-USD per turn under the job's 1,000,000 micro-USD hold.
   const expectedBound = pilot ? 52_480 : 42_880
-  const title = pilot ? 'Sol medium with 0210 owner terms' : 'Incumbent'
+  const title = pilot ? 'Sol medium with 0210 owner terms' : 'Legacy promotional Research'
   const publication = pilot && !limited ? ' and reopens its cited report' : ''
-  test(`${title}: ${behavior}${publication}`, { timeout: 45_000 }, async (t) => {
+  const expected = pilot ? behavior + publication : 'refuses a sender-only launch before any provider claim'
+  test(`${title}: ${expected}`, { timeout: 45_000 }, async (t) => {
     const world = await researchFixture(t, fixture)
     assert.ok(world.enrollment)
     const policy = { ...world.policy, ...world.enrollment, nativeResourceId: world.nativeResourceId }
@@ -238,7 +238,6 @@ for (const { limited, pilot } of [
     const openTransport = preparePrivateResearchOpenAITransport(lease, cutoff)
     const connector = createCreativeFlowResearchAccess({
       privateSender: world.privateSender,
-      scopedApi: world.api,
       policy,
       resolveQualifiedVault: async (locator, signal) => {
         signal.throwIfAborted()
@@ -290,6 +289,17 @@ for (const { limited, pilot } of [
         assert.deepEqual(value, meteredResponse(policy))
         return { providerRequestId: responseId }
       })
+    if (!pilot) {
+      await assert.rejects(send(), /Private Research requires the owner-metered model/)
+      assert.equal(vault.mock.callCount(), 0)
+      assert.equal(dial.mock.callCount(), 0)
+      const claims = await world.owner.query(
+        'SELECT 1 FROM sophia.creative_flow_research_sends WHERE reservation_id=$1',
+        [reservationId],
+      )
+      assert.equal(claims.rowCount, 0)
+      return
+    }
     if (limited) await assert.rejects(send(), /Private Research operation unavailable/)
     else assert.deepEqual(await send(), { providerRequestId: responseId })
     await settleResponse(world, request, policy.model, limited)

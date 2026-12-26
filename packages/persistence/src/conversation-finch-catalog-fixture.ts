@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import type pg from 'pg'
+import {
+  RESEARCH_SENDER_TURN_DEFINITION_SHA256,
+  RESEARCH_SENDER_TURN_SIGNATURE,
+} from './creative-flow-research-sender-catalog.ts'
 
 // Full pg_get_functiondef fingerprints reviewed on 0209, separate from the sealed S1-S4 bodies.
 const changedFunctions = [
@@ -308,8 +312,9 @@ export async function assertFinchRoutines(prior: Awaited<ReturnType<typeof sophi
     ...addedFunctions,
     ...solAddedFunctions,
     ...researchDeliveryFunctions,
-  ]) {
-    assert.equal(expected.has(signature), false, `${signature} must be new in 0209, 0210 or 0211`)
+    [RESEARCH_SENDER_TURN_SIGNATURE, RESEARCH_SENDER_TURN_DEFINITION_SHA256, true, 'v', 'pg_catalog, sophia', false],
+  ] as const) {
+    assert.equal(expected.has(signature), false, `${signature} must be new in 0209, 0210, 0211 or 0212`)
     expected.set(signature, {
       digest,
       owner,

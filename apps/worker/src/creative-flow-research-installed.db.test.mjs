@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { loadRuntimeUnit } from '../../../scripts/lib/common.mjs'
 import { homeLayout } from '../../../scripts/lib/profile.mjs'
 import { stageRecordedProfile } from '../../../tests/support/recorded-profile.mjs'
+import { dispatchOnce } from './runtime-dispatch.ts'
 import { launchPrivateResearchRuntime, measurePrivateResearchRuntime } from './creative-flow-research-run.ts'
 import {
   artifacts,
@@ -93,6 +94,87 @@ test(
       assert.equal(reloaded.sourceId, result.sourceId)
       assert.equal(reloaded.sha256, result.sha256)
       assert.equal(reloaded.outputs?.[0]?.artifactVersionId, markdown.artifactVersionId)
+      const projectId = world.policy.projectId
+      const goals = await world.read(`/api/v1/projects/${projectId}/snapshot`)
+      assert.equal(goals.statusCode, 200)
+      const snapshot = /** @type {import('../../../packages/contracts/src/generated-types.ts').Snapshot} */ (
+        goals.json()
+      )
+      const goal = snapshot.goals.find(({ id }) => id === task.goalId)
+      assert.equal(goal?.status, 'completed')
+      const generation = async () => {
+        const { rows } = await world.owner.query(
+          'SELECT lease_id,lease_epoch,bridge_instance_id,ready_state FROM sophia.runtime_instances WHERE id=$1',
+          [world.runtimeId],
+        )
+        return /** @type {{ lease_id: string; lease_epoch: string; bridge_instance_id: string; ready_state: string }} */ (
+          rows[0]
+        )
+      }
+      const ready = await generation()
+      assert.equal(ready.ready_state, 'ready')
+      const bindingBefore = await world.owner.query('SELECT state FROM sophia.execution_bindings WHERE attempt_id=$1', [
+        attempt.attemptId,
+      ])
+      assert.deepEqual(bindingBefore.rows, [{ state: 'running' }])
+      const retire = await world.signed(`/api/v1/projects/${projectId}/commands`, {
+        kind: 'retire_sessions',
+        goalId: goal.id,
+        expectedGoalRevision: goal.revision,
+        expectedAuthorityEpoch: goal.authorityEpoch,
+        bodySourceId: null,
+      })
+      assert.equal(retire.statusCode, 202, retire.body)
+      const receipt = /** @type {import('../../../packages/contracts/src/generated-types.ts').Receipt} */ (
+        retire.json()
+      )
+      assert.equal(receipt.stage, 'admitted')
+      assert.deepEqual(
+        receipt.targets?.map(({ attemptId }) => attemptId),
+        [attempt.attemptId],
+      )
+      const dispatch = await dispatchOnce(world.worker, { workerId: 'fictional-completed-research-retirement' })
+      assert.deepEqual(
+        dispatch.outcomes.map((outcome) => outcome.result),
+        ['enqueued'],
+      )
+      const cleanup = await until(async () => {
+        const { rows } = await world.owner.query(
+          `SELECT c.state AS command,r.answered_stage AS runtime,o.state AS outbox,b.state AS binding,g.status AS goal
+            FROM sophia.commands c JOIN sophia.outbox o ON (o.project_id,o.command_id)=(c.project_id,c.id)
+            JOIN sophia.execution_bindings b ON (b.project_id,b.id)=(o.project_id,o.binding_id)
+            JOIN sophia.goals g ON (g.project_id,g.id)=(c.project_id,c.goal_id)
+            JOIN sophia.runtime_commands r ON (r.project_id,r.outbox_id)=(o.project_id,o.id)
+            WHERE c.id=$1 AND c.goal_id=$2 AND b.attempt_id=$3 AND c.kind='retire_sessions'`,
+          [receipt.commandId, task.goalId, attempt.attemptId],
+        )
+        const state =
+          /** @type {{ command: string; runtime: string; outbox: string; binding: string; goal: string } | undefined} */ (
+            rows[0]
+          )
+        return state?.command === 'checked' && state
+      }, 'The original completed Research session did not receive checked cleanup')
+      assert.deepEqual(cleanup, {
+        command: 'checked',
+        runtime: 'checked',
+        outbox: 'settled',
+        binding: 'settled',
+        goal: 'completed',
+      })
+      const runtime = fixture.runtime
+      const retirement = await until(
+        () => runtime.child.exitCode !== null && runtime.retirement,
+        'The Research runtime did not exit after checked cleanup',
+      )
+      assert.equal(retirement, 'retired')
+      assert.deepEqual(await generation(), { ...ready, ready_state: 'not_ready' })
+      const final = await signedTask(world, attempt.taskId)
+      assert.equal(final.task.phase, 'result_ready')
+      assert.equal(final.result?.sha256, result.sha256)
+      assert.deepEqual(
+        await readMeter(world, attempt),
+        receipts.map((row) => ({ ...row, ended: true })),
+      )
       assert.equal(readFileSync(trace, 'utf8'), before)
       t.diagnostic(
         JSON.stringify({
@@ -102,6 +184,8 @@ test(
           citedSourceId: citation,
           citedSha256: evidence.sha256,
           deliveries: 1,
+          checkedCleanup: true,
+          retirement,
           settledReservations: receipts.length,
           providerCalls: 5,
         }),
@@ -136,7 +220,7 @@ for (const failure of ['short-second', 'lost-second']) {
         assert.equal(rows.filter(({ state }) => state === 'uncertain').length, 1)
         assert.ok(rows.every(({ claims, delivered }) => claims === 2 && delivered === 1))
         const uncertain = rows.find(({ state }) => state === 'uncertain')
-        assert.equal(uncertain?.reserved_usd, '0.042880')
+        assert.equal(uncertain?.reserved_usd, '0.052480')
         assert.equal(uncertain?.provider_request_id, null)
         const before = readFileSync(trace, 'utf8')
         const posts = before.split('\n').filter((line) => line.startsWith('provider:'))
@@ -223,10 +307,10 @@ for (const revokedScope of [null, 'stage', 'tariff']) {
         assert.equal(duringVault.length, 1)
         assert.equal(duringVault[0].delivered, 1)
         assert.equal(duringVault[0].state, 'reserved')
-        assert.equal(duringVault[0].reserved_usd, '0.042880')
+        assert.equal(duringVault[0].reserved_usd, '0.052480')
         assert.equal(duringVault[0].metering.policy_sha256, policySha256)
         assert.equal(duringVault[0].metering.input_cap, 16_896)
-        assert.equal(duringVault[0].metering.output_cap, 64)
+        assert.equal(duringVault[0].metering.output_cap, 1024)
         assert.equal(duringVault[0].metering.metered_response, null)
         assert.equal(readFileSync(trace, 'utf8'), 'vault-after-claim\n')
         if (revokedScope === 'stage') {
@@ -271,7 +355,7 @@ for (const revokedScope of [null, 'stage', 'tariff']) {
           await until(async () => (await readMeter(world, attempt))[0]?.ended, 'Signed turn/end was absent')
         }
         const replay = await attempt.replay()
-        assert.equal(replay.statusCode, revokedScope === 'stage' ? 503 : 202, replay.body)
+        assert.equal(replay.statusCode, revoke ? 503 : 202, replay.body)
         if (!revoke) {
           const body = /** @type {{ task: { taskId: string }} } */ (JSON.parse(replay.body))
           assert.equal(body.task.taskId, attempt.taskId)
@@ -307,7 +391,7 @@ for (const revokedScope of [null, 'stage', 'tariff']) {
 
 for (const drift of ['model', 'rates']) {
   test(
-    `denies changed installed ${drift} before claim or transport with the same digest and quote`,
+    `denies changed installed ${drift} before claim or transport`,
     { timeout: 65_000, skip: artifacts ? false : 'Verified installed runtime artifact required' },
     async (t) => {
       const root = mkdtempSync(join(tmpdir(), 'sophia-research-approval-drift-'))
@@ -322,15 +406,18 @@ for (const drift of ['model', 'rates']) {
         const attempt = await fixture.admit()
         const [receipt] = await until(async () => {
           const rows = await readMeter(world, attempt)
-          return (rows[0]?.state === 'uncertain' || rows[0]?.state === 'settled') && rows
-        }, 'The installed attempt did not finish its signed settlement')
+          const row = rows[0]
+          if (!row) return false
+          return (drift === 'rates' ? row.ended : row.state === 'uncertain' || row.state === 'settled') && rows
+        }, 'The installed attempt did not finish its denied turn')
         assert.equal(receipt.delivered, 1)
-        assert.equal(receipt.reserved_usd, '0.042880')
-        assert.equal(receipt.state, 'uncertain')
+        // Invalid Sol rates fail during sender preparation, before the stock reservation call.
+        assert.equal(receipt.reserved_usd, drift === 'rates' ? null : '0.052480')
+        assert.equal(receipt.state, drift === 'rates' ? null : 'uncertain')
         assert.equal(receipt.claims, 0)
         assert.equal(existsSync(trace), false)
         const replay = await attempt.replay()
-        assert.equal(replay.statusCode, 202, replay.body)
+        assert.equal(replay.statusCode, drift === 'rates' ? 503 : 202, replay.body)
         assert.deepEqual(
           (await readMeter(world, attempt)).map((row) => [row.id, row.claims]),
           [[receipt.id, 0]],

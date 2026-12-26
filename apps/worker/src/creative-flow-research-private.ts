@@ -64,7 +64,6 @@ interface PrivateResearchVault {
 export interface PrivateResearchSession {
   readonly lease: PrivateResearchLease
   readonly privateSender: pg.Pool
-  readonly scopedApi: pg.Pool
   readonly order?: OrderResearchRequest
   readonly vault: PrivateResearchVault
   readonly promotionalCutoff: string
@@ -125,7 +124,6 @@ function readVault(lease: ReturnType<typeof bindLease>, vault: PrivateResearchVa
 function privateAccess(session: PrivateResearchSession, lease: ReturnType<typeof bindLease>, taskId?: string) {
   return createCreativeFlowResearchAccess({
     privateSender: session.privateSender,
-    scopedApi: session.scopedApi,
     policy: lease.policy,
     ...(session.order && { order: session.order }),
     ...(taskId === undefined ? {} : { taskId }),
@@ -240,16 +238,15 @@ export function composePrivateResearchSender<
       const duration = Math.max(0, Math.min(lease.policy.timeoutMs, lease.cutoff - Date.now()))
       const combined = AbortSignal.any([signal, lease.stop, AbortSignal.timeout(duration)])
       if (target && previous) {
-        await requireSettledResearchTurn(
-          session.scopedApi,
-          {
-            projectId: lease.policy.projectId,
-            ownerId: lease.policy.ownerId,
-            taskId: target.taskId,
-            reservationId: previous,
-          },
-          { deadline: performance.now() + duration, signal: combined },
-        )
+        const control = { deadline: performance.now() + duration, signal: combined }
+        const check = () =>
+          requireSettledResearchTurn(
+            session.privateSender,
+            claim,
+            { taskId: target.taskId, reservationId: previous, policySha256: lease.policy.policySha256 },
+            control,
+          )
+        await (session.order ? session.order(check) : check())
       }
       return withSendScope(evidence, () => sendInstalled(prepared, claim, combined, () => usable() && current(), meter))
     })
