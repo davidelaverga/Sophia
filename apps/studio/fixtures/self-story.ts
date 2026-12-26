@@ -27,6 +27,7 @@ import { changesPart, letterNow, offerLetter, partAloud, takesOut, writeLetter }
 import { LINES, type LineId } from './self-lines.ts'
 import { savesAgain, throwsAway } from './self-fails.ts'
 import { goesOn } from './self-next.ts'
+import { dressed, startTaste } from './self-taste.ts'
 import { joinsCard, offersSea, paintsSea } from './self-sea.ts'
 import { hush, loudness, sayLine } from './self-voice.ts'
 import { checksTrain, plansWeekend, weekendNow } from './self-weekend.ts'
@@ -228,6 +229,7 @@ const story: Director = {
     if (thingOf(id)?.rests === 'unsaved') return savesAgain(id)
     GOES[id]?.()
   },
+  dressed: (id) => dressed(id, `the ${NAMES[id] ?? 'paper'}`),
   throws: (id) => throwsAway(id, `the ${NAMES[id] ?? 'paper'}`),
   from: (part) => {
     const line = TALK.find(([mine]) => mine === letterNow()?.from(part))
@@ -235,7 +237,8 @@ const story: Director = {
   },
 }
 
-export function startStory(first: boolean): void {
+export function startStory(first: boolean, taste: boolean): void {
+  if (taste) startTaste()
   Object.assign(goesOn, { weekend: plansWeekend, sea: offersSea, keep: offersKeep, train: checksTrain })
   if (!first) adds(new Checklist(space, FLAT))
   direct(story)

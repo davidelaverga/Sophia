@@ -1,5 +1,6 @@
 // The notes the person keeps, as one more paper behind the field: put away it has their own words, and open it is the notes themselves
 // (NotesPanel.tsx), which React draws in it. They have no versions here, and nothing beside them.
+import { bare } from './bare.ts'
 import type { Thing } from './types.ts'
 
 export const NOTES = 'notes'
@@ -17,18 +18,7 @@ export function notesPaper(onOpen: (on: boolean) => void): NotesPaper {
   el.ariaLabel = 'Your notes'
   el.append(seen, panel)
   return {
-    id: NOTES,
-    name: 'Your notes',
-    el,
-    wide: 440,
-    made: new Date(0),
-    versions: [],
-    at: -1,
-    compares: false,
-    comparable: false,
-    how: null,
-    rests: null,
-    stays: () => undefined,
+    ...bare({ id: NOTES, name: 'Your notes', el, wide: 440, made: new Date(0) }),
     panel,
     says: (texts) => {
       seen.replaceChildren(
@@ -40,12 +30,5 @@ export function notesPaper(onOpen: (on: boolean) => void): NotesPaper {
       )
     },
     open: onOpen,
-    show: () => undefined,
-    compare: () => undefined,
-    keep: () => undefined,
-    goBack: () => undefined,
-    undo: () => undefined,
-    copy: () => Promise.resolve(),
-    save: () => undefined,
   }
 }

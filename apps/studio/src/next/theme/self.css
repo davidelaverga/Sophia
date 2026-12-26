@@ -1,6 +1,23 @@
 /* What the things Sophia makes with someone in their own space (next/self/things/things.css) take their values from, by day and in the
    evening. Paper, ink and what is hers are the board's (board.css); here is what they have of their own: her light on them, the marks on
    a letter, what the pieces of a weekend are on, and how each of them moves. */
+/* A paper goes from one colour to another little by little, all of it at once: at its top, at its foot, and what is laid on it. */
+@property --self-top {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --self-low {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --self-day {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f5f4f8;
+}
+
 .places[data-face] {
   --self-scheme: light;
   --self-soft: var(--hb-soft);
@@ -28,6 +45,26 @@
   --self-peach: #f8e4d7;
   --self-mint: #dcebe2;
   --self-note: #fff6dc;
+  /* The papers one may like things on, and the letters of a book. */
+  /* Each at its top, nearly the page's own, and at its foot; and as it is shown to be chosen, where it has to be told from the rest. */
+  --self-peach-top: #fffbf8;
+  --self-peach-low: #fcf1e9;
+  --self-peach-dot: #f6d9c7;
+  --self-mint-top: #fbfefc;
+  --self-mint-low: #eef6f1;
+  --self-mint-dot: #cde4d6;
+  --self-sky-top: #fbfcff;
+  --self-sky-low: #edf3fb;
+  --self-sky-dot: #cbdcf5;
+  --self-night-top: #2e2c39;
+  --self-night: #24222e;
+  --self-night-ink: #f4f1fb;
+  --self-night-soft: #b8b3c9;
+  --self-night-yours: #f0a468;
+  --self-blank: #ffffff;
+  --self-block-ink: #17161c;
+  --self-block-soft: #5d5966;
+  --self-book: ui-serif, Charter, 'Iowan Old Style', Georgia, Cambria, serif;
   --self-train: #1b1a20;
   --self-train-ink: #fbfafc;
   /* The list is on a note. */
@@ -47,6 +84,9 @@
   --vn-shadow-self-came: 0 0 0 2px var(--self-came);
   /* A word that is asked about, or was put right, as marked with a pen. */
   --vn-shadow-self-word: 0 0 0 4px var(--self-mark);
+  /* The one that is chosen, of several colours. */
+  --vn-shadow-self-chosen: 0 0 0 3px var(--hb-paper), 0 0 0 5px var(--hb-ink);
+  --vn-shadow-self-chosen-night: 0 0 0 3px var(--self-night), 0 0 0 5px var(--self-night-ink);
   --vn-shadow-self-edge: inset 0 0 0 1px var(--self-line);
   --vn-shadow-self-unsure: inset 0 0 0 2px var(--hb-stop);
   --vn-shadow-self-no: inset 0 0 0 2px var(--hb-stop), var(--vn-shadow-self-up);
@@ -63,6 +103,10 @@
   --vn-motion-duration-self-settles: 1000ms;
   --vn-motion-duration-self-read: 2400ms;
   /* What goes on, for as long as it does. */
+  --vn-motion-duration-self-dyes: 1500ms;
+  /* What is written turns halfway, where it is read as well on the one as on the other. */
+  --vn-motion-duration-self-inks: 180ms;
+  --vn-motion-duration-self-half: 600ms;
   --vn-motion-duration-self-waits: 1500ms;
   --vn-motion-easing-self-breathes: ease-in-out;
   --vn-motion-easing-self-word: cubic-bezier(0.2, 1.2, 0.4, 1);
@@ -92,6 +136,20 @@
   --self-peach: #4a3a32;
   --self-mint: #2e4038;
   --self-note: #3a352a;
+  --self-peach-top: #2b2928;
+  --self-peach-low: #352e2a;
+  --self-peach-dot: #6b5040;
+  --self-mint-top: #272b2a;
+  --self-mint-low: #28322d;
+  --self-mint-dot: #3f5f50;
+  --self-sky-top: #272a2f;
+  --self-sky-low: #28303a;
+  --self-sky-dot: #42587a;
+  --self-night-top: #17161f;
+  --self-night: #12111a;
+  --self-blank: #26272c;
+  --self-block-ink: #f4f1ec;
+  --self-block-soft: #b3aeab;
   --self-train: #f4f1ec;
   --self-train-ink: #1c1b1f;
   --self-done: #8b8069;

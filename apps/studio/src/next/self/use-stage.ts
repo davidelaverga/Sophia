@@ -8,6 +8,8 @@ import type { Near } from '../../features/personal/face/told.ts'
 import { SENDING, Stage, type Parts } from './stage.ts'
 import { now, type Mode, type Self } from './store.ts'
 import { NOTES } from './notes.ts'
+import { isSample } from './samples.ts'
+import { TASTE } from './taste.ts'
 import type { Thing } from './types.ts'
 import { face, keeps, page, type Asked, type Item, type Laid } from './views.ts'
 
@@ -73,7 +75,8 @@ const madeOf = (thing: Thing): Came => ({
     now: false,
     long: false,
     thing,
-    apart: thing.id === NOTES,
+    apart: thing.id === NOTES || thing.id === TASTE || isSample(thing.id),
+    sample: isSample(thing.id),
   },
 })
 /** All there is, in the order it came: what she made stands where it was made. */
@@ -104,6 +107,7 @@ function asked(parts: Parts, self: Self, items: readonly Item[], { phone, works 
     margin,
     works,
     open: items.find((item) => item.key === self.open) ?? null,
+    picks: self.picks.flatMap((key) => items.filter((item) => item.key === key)),
     up: self.up,
     lands: self.lands,
     field: bar?.offsetHeight ?? 60,
@@ -181,6 +185,7 @@ const REST = {
   tried: 0,
   muted: false,
   glad: 0,
+  heirs: {},
 } as const
 const loud = () => directorNow()?.loud() ?? 0
 
@@ -199,7 +204,7 @@ export function useStage({ self, mode, near, evening, hidden }: Goes) {
     const items = itemsOf(parts.root, seen.things)
     const held = parts.her.querySelector('.self-acts:hover') !== null
     const goes = laysOut(parts, seen, items, phone)
-    const laid = held || seen.talks ? keeps(goes, last.current, held) : goes
+    const laid = (held || seen.talks) && seen.picks.length === 0 ? keeps(goes, last.current, held) : goes
     dresses(parts.root, laid, items, seen.open, on.tabs)
     on.lays(laid, items, first.current)
     follows.current([...items.map(({ el }) => el), parts.her, parts.margin])
@@ -238,6 +243,7 @@ export function useStage({ self, mode, near, evening, hidden }: Goes) {
       tried: self.tried,
       muted: self.talks && self.muted,
       glad: self.glad,
+      heirs: self.heirs,
     })
     lays()
   })

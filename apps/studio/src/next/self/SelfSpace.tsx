@@ -13,9 +13,11 @@ import { NOTES } from './notes.ts'
 import { Paper } from './Paper.tsx'
 import { entriesOf } from './said.ts'
 import type { Stage } from './stage.ts'
-import { useSelf, type Act, type HerIs, type Mode, type Self } from './store.ts'
+import { set, useSelf, type Act, type HerIs, type Mode, type Self } from './store.ts'
 import { Talked } from './Talked.tsx'
-import { AT_REST, useAnswered, useBegins, useHints, useNotes, useOwn, useSounds } from './use-self.ts'
+import { lookOf, TASTE } from './taste.ts'
+import { TasteSheet } from './Taste.tsx'
+import { AT_REST, useAnswered, useBegins, useHints, useNotes, useOwn, useSounds, useTaste } from './use-self.ts'
 import { useKeys } from './use-keys.ts'
 import { useStage } from './use-stage.ts'
 import { useTold } from './use-told.ts'
@@ -33,7 +35,7 @@ const DAYS = 4
 
 /** What was made, and the days there were, to go to by their name. */
 function Rail({ self, rows }: { self: Self; rows: readonly Row[] }) {
-  const made = self.things.filter((one) => one.id !== NOTES)
+  const made = self.things.filter(({ id }) => id !== NOTES && id !== TASTE)
   const days = daysOf(rows)
   return (
     <div className="self-rail">
@@ -64,10 +66,13 @@ function Rail({ self, rows }: { self: Self; rows: readonly Row[] }) {
 
 interface ChoicesProps {
   box: RefObject<HTMLDivElement | null>
-  choices: readonly Act[]
+  self: Self
   stage: RefObject<Stage | null>
 }
-function Choices({ box, choices, stage }: ChoicesProps) {
+function Choices({ box, self: { choices, picks, up }, stage }: ChoicesProps) {
+  const over = (pick: string | undefined) => () => {
+    if (picks.length > 0 && up !== (pick ?? null)) set({ up: pick ?? null })
+  }
   const press = (choice: Act) => (e: MouseEvent<HTMLButtonElement>) => {
     if (!choice.aside) stage.current?.presses(e.currentTarget)
     answers(choice)
@@ -78,7 +83,11 @@ function Choices({ box, choices, stage }: ChoicesProps) {
         <button
           key={choice.label}
           type="button"
-          data-first={(i === 0 && !choice.aside) || undefined}
+          data-first={(i === 0 && !choice.aside && !choice.equal) || undefined}
+          // Over one of the ways it is shown, or over its button, both are seen to be the one.
+          data-up={(picks[i] !== undefined && up === picks[i]) || undefined}
+          onPointerMove={over(picks[i])}
+          onPointerLeave={over(undefined)}
           onClick={press(choice)}
         >
           {choice.label}
@@ -140,10 +149,11 @@ const saysOf = (here: HerIs | null, told: HerIs | null): HerIs | null =>
 /** What is said under her name says it. */
 const UNSAID = { is: 'stuck', near: 'here' } as const
 /** How it is seen, for the sheet: all of it, something open, and what was written that isn't with her. */
-const marksOf = ({ reads, open }: Self, { unsent }: SelfSpaceProps, her: HerIs | null) => ({
+const marksOf = ({ reads, open, picks }: Self, { unsent }: SelfSpaceProps, her: HerIs | null) => ({
   'data-near': her?.near ?? 'here',
   'data-page': reads || undefined,
   'data-open': open !== null || undefined,
+  'data-picks': picks.length > 0 || undefined,
   'data-unsent': unsent !== null || undefined,
   // It is sent again by her name, and there is one button for it.
   'data-again': unsent?.same || undefined,
@@ -173,6 +183,7 @@ export function SelfSpace(props: SelfSpaceProps) {
   const self = seenIn(is, props)
   const page = self.reads
   const panel = useNotes(props, is.open)
+  const sheet = useTaste(is.taste, is.open)
   const { entries, her, more } = useSaid(props, is, page)
   const { is: mode, near } = her ?? UNSAID
   useSounds(is, near, mode)
@@ -192,15 +203,16 @@ export function SelfSpace(props: SelfSpaceProps) {
         <div className="self-things" />
         <div className="self-tabs" hidden={page}>
           {is.things.map((thing) => (
-            <Paper key={thing.id} {...{ thing, stage, lays }} />
+            <Paper key={thing.id} {...{ thing, stage, lays }} on={thing.id === TASTE ? lookOf(is.taste) : thing.look} />
           ))}
         </div>
         {notes.open && createPortal(props.notesPanel, panel)}
+        {is.taste && createPortal(<TasteSheet taste={is.taste} />, sheet)}
         {page && <Rail {...{ self, rows }} />}
         <Beside box={refs.margin} {...{ self, entries, page }} />
         <canvas ref={refs.orb} className="self-orb" aria-hidden />
         <HerCard card={refs.her} her={her} did={is.did} />
-        <Choices box={refs.choices} choices={is.choices} stage={stage} />
+        <Choices box={refs.choices} self={is} stage={stage} />
         <Hints box={refs.hints} hints={hints} onSay={(words) => void props.actions.start(words)} />
         <Turn button={refs.back} page={page} hidden={!turns} open={self.open !== null} />
         <Foot foot={refs.foot} composer={props.composer} {...{ talks: is.talks, muted: is.muted, deaf: is.deaf }} />

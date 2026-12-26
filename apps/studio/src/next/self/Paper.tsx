@@ -1,9 +1,11 @@
 // Something she made, on the stage: it draws itself (types.ts), and here it is hung there, with its name where it is put away. A press
 // opens it; it is taken by hand too (carry.ts).
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { busy, opens } from './acts.ts'
+import { answers, busy, opens } from './acts.ts'
 import { carries } from './carry.ts'
 import type { Stage } from './stage.ts'
+import { isSample } from './samples.ts'
+import type { Look } from './taste.ts'
 import { now, set } from './store.ts'
 import type { Rests, Thing } from './types.ts'
 
@@ -19,20 +21,32 @@ interface Props {
   stage: RefObject<Stage | null>
   /** Everything has its place again. */
   lays: () => void
+  /** On what paper it is: its name is on that too. */
+  on: Look | null
 }
 
-function hangs(thing: Thing, tab: HTMLElement, { stage, lays }: Omit<Props, 'thing'>, signal: AbortSignal): void {
+function hangs(
+  thing: Thing,
+  tab: HTMLElement,
+  { stage, lays }: Pick<Props, 'stage' | 'lays'>,
+  signal: AbortSignal,
+): void {
   const { id, el } = thing
   const rises = (on: boolean) => () => {
-    if (now().open !== id) set({ up: on ? id : null })
+    const up = on ? id : null
+    if (now().open !== id && now().up !== up) set({ up })
   }
   const press = (e: PointerEvent) => {
-    if (now().open === id || !stage.current) return
+    // One of the ways something is shown: pressed, it is chosen, as by its button.
+    const choice = now().choices[now().picks.indexOf(id)]
+    if (choice) return answers(choice)
+    if (now().open === id || !stage.current || isSample(id)) return
     if (!now().reads) carries(e, { id, stage: stage.current, el, tab, lays })
     else if (!busy()) opens(id, true)
   }
   for (const one of [tab, el]) {
-    one.addEventListener('pointerenter', rises(true), { signal })
+    // Of the ways something is shown, only a hand that moves is over one: it comes under the hand by itself.
+    one.addEventListener(isSample(id) ? 'pointermove' : 'pointerenter', rises(true), { signal })
     one.addEventListener('pointerleave', rises(false), { signal })
     one.addEventListener('pointerdown', press, { signal })
   }
@@ -43,7 +57,7 @@ function hangs(thing: Thing, tab: HTMLElement, { stage, lays }: Omit<Props, 'thi
   el.addEventListener('click', holds, { capture: true, signal })
 }
 
-export function Paper({ thing, stage, lays }: Props) {
+export function Paper({ thing, stage, lays, on }: Props) {
   const tab = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     const [name, own] = [tab.current, new AbortController()]
@@ -58,7 +72,15 @@ export function Paper({ thing, stage, lays }: Props) {
     if (e.key === 'Enter' || e.key === ' ') opens(thing.id, true)
   }
   return (
-    <button ref={tab} type="button" className="self-tab" data-of={thing.id} onKeyDown={key}>
+    <button
+      ref={tab}
+      type="button"
+      className="self-tab"
+      data-of={thing.id}
+      data-paper={on?.paper}
+      hidden={isSample(thing.id)}
+      onKeyDown={key}
+    >
       {thing.name}
       {thing.rests && <small data-rests={thing.rests}>{RESTS[thing.rests]}</small>}
     </button>

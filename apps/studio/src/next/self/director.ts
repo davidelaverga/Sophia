@@ -24,6 +24,8 @@ export interface Director {
   hints: () => readonly string[]
   /** A part of something, changed as it was asked. */
   changes: (part: string, how: 'shorter' | 'warmer' | 'out') => void
+  /** The person had that one another way: whether it is for that one alone can be asked. */
+  dressed: (id: string) => void
   /** What was left as it was is gone on with, saved again, or thrown away. */
   goesOn: (id: string) => void
   throws: (id: string) => void

@@ -57,7 +57,7 @@ export class Turns {
     if (how.still || calm()) return
     const stays = how.apart ? [] : was
     if (old && was.length > 0) this.goes(old, from, new Set([...(how.apart ? [] : keysOf(now)), how.flies]))
-    const by = { stays, by: from.x - to.x, waits: how.apart ? WAITS * 2 : WAITS }
+    const by = { stays, by: from.x - to.x, waits: how.apart ? WAITS * 4 : WAITS }
     for (const [i, el] of all.entries()) seen(el, now[i], by)
   }
   /** As it was, where it was: what is said no more goes out. */

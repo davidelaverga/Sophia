@@ -17,6 +17,8 @@ export interface Item {
   thing: Thing | null
   /** It is on its way to her, and not with her yet. */
   way?: boolean
+  /** One of the ways something is shown, to choose from. */
+  sample?: boolean
   /** Nothing of the talk: it has no place among what was said. */
   apart?: boolean
 }
@@ -61,6 +63,8 @@ export interface Asked {
   phone: boolean
   items: readonly Item[]
   open: Item | null
+  /** The ways something is shown, to choose from; none where nothing is asked. */
+  picks: readonly Item[]
   /** The one the pointer is over comes up. */
   up: string | null
   /** One that goes onto the one that is open. */
@@ -89,9 +93,11 @@ const PAPERS = 46
 const WAY_UP = 0.6
 /** The way to everything: how high over the field, and how much of its width it takes. */
 const OVER = 44
-const WAY = 150
+const WAY = 176
 const clamp = (x: number, least: number, most: number) => Math.max(least, Math.min(most, x))
 const isOpen = (c: Asked, item: Item) => c.open?.key === item.key
+/** It is what is shown now in more than one way: it isn't put away meanwhile. */
+const isAsked = (c: Asked, item: Item) => c.picks.some(({ thing }) => thing?.name === item.thing?.name)
 
 /** As high as it is, so wide and in letters of that size. */
 function measure(el: HTMLElement, w: number, size?: Size): number {
@@ -109,7 +115,7 @@ const natural = (thing: Thing, c: Asked) => (c.phone ? c.w - 28 : thing.wide)
 
 /** What is put away stands behind the field, each by its name. */
 function papers(c: Asked, at: Map<Item, Place>, foot: Laid['foot']): number {
-  const away = c.items.filter((item) => item.thing && !isOpen(c, item))
+  const away = c.items.filter((item) => item.thing && !item.sample && !isOpen(c, item) && !isAsked(c, item))
   if (away.length === 0) return 0
   // Beside the way to everything, where there is room for both; on a phone that stands over them.
   const room = foot.w - 40 - (c.more && !c.phone ? WAY : 0)
@@ -150,6 +156,7 @@ export function face(c: Asked): Laid {
   const floor = foot.y - shelf - c.hints - 18 - (over > OVER ? 30 : 0)
   c.her.style.maxWidth = ''
   const now = c.items.filter((item) => item.now && !item.thing)
+  if (c.picks.length > 0) return apart(c, { at, foot, shelf, over, floor, now })
   if (c.open) {
     const laid = (c.phone ? under : beside)(c, { at, foot, shelf, over, floor, now })
     onto(c, at)
@@ -200,6 +207,51 @@ function alone(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid 
     over,
     roll: null,
     choices: { x: (c.w - w) / 2, y: y + 10, w, scrolls: false },
+  }
+}
+
+/** Two ways to have one thing, one beside the other, as large as there is room for: she asks over them, and is answered under them. */
+function apart(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid {
+  const [r, pad, gap] = c.phone ? [24, 16, 12] : [32, 60, 40]
+  const w = Math.min(c.w - 2 * pad, 760)
+  sets(c.her, 'center', '')
+  c.choices.style.width = `${String(w)}px`
+  let y = 12 + 2 * r + 12
+  const her = { x: c.w / 2 - c.her.offsetWidth / 2, y }
+  y += c.her.offsetHeight + 4
+  const says = now.findLast((item) => item.who === 'sophia')
+  if (says) {
+    const h = measure(says.el, w, 'middle')
+    at.set(says, { x: (c.w - w) / 2, y, o: 1 })
+    y += h + 18
+  }
+  const low = floor - (shows(c.choices) ? c.choices.offsetHeight + 12 : 60)
+  const wide = c.picks.map(({ thing }) => (thing ? natural(thing, c) : 0))
+  for (const [i, { el }] of c.picks.entries()) {
+    el.style.width = `${String(wide[i] ?? 0)}px`
+    el.style.maxHeight = ''
+  }
+  const tall = Math.max(...c.picks.map(({ el }) => el.offsetHeight))
+  const all = wide.reduce((n, one) => n + one, 0)
+  const s = Math.min((c.w - 2 * pad - gap * (c.picks.length - 1)) / all, (low - y) / tall, 1)
+  let x = (c.w - all * s - gap * (c.picks.length - 1)) / 2
+  for (const [i, item] of c.picks.entries()) {
+    const up = c.up === item.key ? 1.025 : 1
+    const own = (wide[i] ?? 0) * s
+    at.set(item, { x: x - (own * (up - 1)) / 2, y: y - (tall * s * (up - 1)) / 2, s: s * up, o: 1 })
+    x += own + gap
+  }
+  return {
+    orb: { x: c.w / 2, y: 12 + r, r },
+    her,
+    at,
+    foot,
+    over,
+    papers: shelf,
+    align: 'center',
+    margin: null,
+    roll: null,
+    choices: { x: (c.w - w) / 2, y: y + tall * s + 16, w, scrolls: false },
   }
 }
 

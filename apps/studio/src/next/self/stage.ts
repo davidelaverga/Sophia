@@ -8,7 +8,7 @@ import { BALL, CANVAS, Orb, type Mood } from './orb.ts'
 import type { Mode } from './store.ts'
 import { Spring, Springs } from './spring.ts'
 import { Turns } from './turns.ts'
-import type { Point, Thing } from './types.ts'
+import type { Hour, Point, Thing } from './types.ts'
 
 export interface Parts {
   root: HTMLDivElement
@@ -38,6 +38,8 @@ export interface Live {
   muted: boolean
   /** How many things went well that she had a hand in. */
   glad: number
+  /** What comes out of what is seen already, and from where. */
+  heirs: Readonly<Record<string, string>>
 }
 type Pos = Springs<'x' | 'y' | 's' | 'o'>
 
@@ -129,14 +131,15 @@ export class Stage {
   /** What is lit by her: the page of the space, whose values are made of her colour (theme/self.css). */
   private readonly lit: HTMLElement
   private readonly pointer = { x: 0, y: 0, on: false }
-  private readonly tones = { up: '', low: '' }
+  /** What the page has of what is open, now, and what it goes to: six numbers, three at its top and three at its foot. */
+  private hue: readonly number[] = []
   private readonly orb = new Springs({ x: 0, y: 0, r: 20 }, 54, 13.8)
   private readonly her = new Springs({ x: 0, y: 0 })
   private readonly foot = new Springs({ x: 0, y: 0, w: 640 })
   private readonly margin = new Springs({ x: 0, y: 0, o: 0 })
   private readonly choices = new Springs({ x: 0, y: 0, o: 0 })
   private readonly scroll = new Spring(0, 130, 22)
-  private readonly tint = new Spring(0, 26, 10)
+  private readonly tint = new Spring(0, 7, 5)
 
   constructor(parts: Parts, live: Live) {
     this.parts = parts
@@ -287,9 +290,16 @@ export class Stage {
     }
     const { x, y, o, s = 1, scrolls = false } = place
     if (!was || first) pos.at(this.bornAt(item, { x, y, o, s }, first))
+    this.inherits(item.key, pos)
     this.seenAt(item.key, scrolls, pos.one('y'))
     this.grew(item, pos)
     pos.to({ x, y, s, o })
+  }
+  /** It comes out of another that is seen: it is there, as that is, and goes on from there. */
+  private inherits(key: string, pos: Pos): void {
+    const from = this.pos.get(this.live.heirs[key] ?? '')
+    // Only as it comes: once it has a place, it has it.
+    if (from && pos.one('o').t < 0.5) pos.at({ x: from.get('x'), y: from.get('y'), s: from.get('s'), o: 1 })
   }
   /** What she makes comes out of her light; what is said, from a little under its place. */
   private bornAt(item: Item, at: { x: number; y: number; o: number; s: number }, first: boolean) {
@@ -460,18 +470,31 @@ export class Stage {
 
   /** The page takes the hour of the picture that is looked at. */
   private tints(dt: number): void {
-    const tones = tonesOf(this.live.open)
-    if (tones) Object.assign(this.tones, tones)
-    this.tint.to(tones ? 1 : 0).step(dt)
+    const hour = tonesOf(this.live.open)
+    if (hour) {
+      const next = [...numbersOf(hour.up), ...numbersOf(hour.low)]
+      // From nothing it only comes; from another colour it goes there, as slowly.
+      const how = this.tint.x < 0.02 || calm() ? 1 : 1 - Math.exp(-dt * DYES)
+      this.hue = next.map((x, k) => (this.hue[k] ?? x) + (x - (this.hue[k] ?? x)) * how)
+    }
+    this.tint.to(hour ? (hour.much ?? 1) : 0).step(dt)
     const { tint } = this.parts
-    if (this.tint.x > 0.004) tint.style.background = `linear-gradient(${this.tones.up}, ${this.tones.low})`
+    const [up, low] = [this.hue.slice(0, 3), this.hue.slice(3)].map((c) => `rgb(${c.map(Math.round).join(' ')})`)
+    if (this.tint.x > 0.004) tint.style.background = `linear-gradient(${up ?? ''}, ${low ?? ''})`
     tint.style.opacity = String(this.tint.x * 0.3)
   }
 }
 
+/** How soon the page has another colour, a second. */
+const DYES = 2.6
+/** A colour as three numbers, from how it is written: `#b9dcc8`, or `rgb(…)`. */
+const numbersOf = (color: string): number[] =>
+  color.startsWith('#')
+    ? [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16))
+    : (color.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number)
 /** Of what is open, where it has an hour of its own. */
-interface Hour {
-  tint: () => { up: string; low: string } | null
+interface HasHour {
+  tint: () => Hour | null
 }
-const hasHour = (thing: Thing): thing is Thing & Hour => 'tint' in thing && typeof thing.tint === 'function'
+const hasHour = (thing: Thing): thing is Thing & HasHour => 'tint' in thing && typeof thing.tint === 'function'
 const tonesOf = (thing: Thing | null) => (thing && hasHour(thing) ? thing.tint() : null)

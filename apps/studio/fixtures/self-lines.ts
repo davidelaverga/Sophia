@@ -189,5 +189,23 @@ export const LINES = {
     at: [0.0, 0.12, 0.44, 0.72, 0.88, 1.2, 1.46],
     loud: 'AFMWZRDTUQONMICADBAAANQPLMSPFKBQVQGMSPDCQPPOOMMQOKJHFFFDCBAAA',
   },
+  t1: {
+    text: 'Same words, two looks. Which should I use for you from now on?',
+    dur: 3.54,
+    at: [0.0, 0.28, 0.66, 0.84, 1.46, 1.82, 1.96, 2.08, 2.3, 2.48, 2.62, 2.8, 2.96],
+    loud: 'AEIKQWVUSVVUTSQPPPPJGJHACMGPSRNKOLHDAAHIIHCAAAAAAAAAARUDOOMXMXZWTPNRTSMMICFPNKNRPFEMMPONMNPNLOROLJHFGGEAAAA',
+  },
+  t2: {
+    text: 'Good. I’ll make the next ones like this.',
+    dur: 2.07,
+    at: [0.0, 0.36, 0.7, 0.78, 0.9, 1.1, 1.28, 1.48],
+    loud: 'AAHUYXZXWRJIEAAAAEVVXXXVOBCUSSSRKDLHFNQQPNIQPOHCAFMHGFGLKKHCAAA',
+  },
+  t3: {
+    text: 'Just for this one, or for new things too?',
+    dur: 2.33,
+    at: [0.0, 0.24, 0.38, 0.52, 0.84, 1.16, 1.3, 1.46, 1.68],
+    loud: 'ADKPZWLMHGCRULNTOLLEJMMLKLLFBAAAAHUYSFEITSTVUSJBNPONNJIGIKLPOJHEEEBAAA',
+  },
 } as const satisfies Readonly<Record<string, Line>>
 export type LineId = keyof typeof LINES

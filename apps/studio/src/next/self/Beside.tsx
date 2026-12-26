@@ -6,6 +6,8 @@ import { ago } from './ago.ts'
 import { directorNow } from './director.ts'
 import type { Entry } from './said.ts'
 import { RESTS } from './Paper.tsx'
+import { Looks } from './Taste.tsx'
+import { TASTE, type Taste } from './taste.ts'
 import type { Mode, Self } from './store.ts'
 import type { Thing } from './types.ts'
 
@@ -137,38 +139,44 @@ function Taken({ thing, last }: { thing: Thing; last: boolean }) {
   )
 }
 
-function Takes({ thing, page }: { thing: Thing; page: boolean }) {
-  const last = thing.at === thing.versions.length - 1
-  const faces = hasSides(thing) && thing.faces
-  const compare = () => {
-    thing.compare(!thing.compares)
+/** To the other side of a card. */
+function TurnOver({ thing }: { thing: Thing & Sided }) {
+  const { faces } = thing
+  const turn = () => {
+    thing.turnTo(faces ? 'letter' : 'picture')
     turned()
   }
   return (
+    <button type="button" className="self-main" onClick={turn}>
+      {faces ? 'Turn to the letter' : 'Turn to the picture'}
+    </button>
+  )
+}
+function Takes({ thing, page, taste }: { thing: Thing; page: boolean; taste: Taste | null }) {
+  const last = thing.at === thing.versions.length - 1
+  const faces = hasSides(thing) && thing.faces
+  return (
     <>
-      {hasSides(thing) && (
-        <button
-          type="button"
-          className="self-main"
-          onClick={() => {
-            thing.turnTo(faces ? 'letter' : 'picture')
-            turned()
-          }}
-        >
-          {faces ? 'Turn to the letter' : 'Turn to the picture'}
-        </button>
-      )}
-      {thing.at > 0 && thing.comparable && !faces && (
-        <button type="button" aria-pressed={thing.compares} onClick={compare}>
-          {thing.compares ? 'Hide what changed' : 'See what changed'}
-        </button>
-      )}
+      {hasSides(thing) && <TurnOver thing={thing} />}
+      {thing.at > 0 && thing.comparable && !faces && <Compares thing={thing} />}
       <Taken {...{ thing, last }} />
+      {last && taste && <Looks thing={thing} taste={taste} />}
       <button type="button" onClick={closes}>
         {page ? 'Done' : 'Close'}
       </button>
       {last && !thing.compares && thing.how && <How thing={thing} faces={faces} />}
     </>
+  )
+}
+function Compares({ thing }: { thing: Thing }) {
+  const compare = () => {
+    thing.compare(!thing.compares)
+    turned()
+  }
+  return (
+    <button type="button" aria-pressed={thing.compares} onClick={compare}>
+      {thing.compares ? 'Hide what changed' : 'See what changed'}
+    </button>
   )
 }
 function How({ thing, faces }: { thing: Thing; faces: boolean }) {
@@ -220,17 +228,17 @@ interface Props {
   page: boolean
 }
 /** What can be done with it as it is, or with the part of it one is at. */
-function Whole({
-  thing,
-  part,
-  entries,
-  page,
-}: { thing: Thing; part: string | null } & Pick<Props, 'entries' | 'page'>) {
+interface WholeProps extends Pick<Props, 'entries' | 'page'> {
+  thing: Thing
+  part: string | null
+  taste: Taste | null
+}
+function Whole({ thing, part, entries, page, taste }: WholeProps) {
   if (part !== null) return <Part {...{ part, entries }} />
   return (
     <>
       <Versions thing={thing} />
-      <Takes thing={thing} page={page} />
+      <Takes thing={thing} page={page} taste={taste} />
     </>
   )
 }
@@ -240,8 +248,13 @@ export function Beside({ box, self, entries, page }: Props) {
   const part = thing && thing.at === thing.versions.length - 1 ? self.part : null
   return (
     <aside ref={box} className="self-margin" aria-label="What you can do with it">
-      {whole && <Whole {...{ thing, part, entries, page }} />}
+      {whole && <Whole {...{ thing, part, entries, page }} taste={self.taste} />}
       {thing && !whole && <Left thing={thing} at={self.her?.is ?? 'rest'} />}
+      {thing?.id === TASTE && (
+        <button type="button" onClick={closes}>
+          Close
+        </button>
+      )}
     </aside>
   )
 }

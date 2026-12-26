@@ -414,3 +414,16 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 - **Needed.** Web push for the owner of a space: keep a browser's subscription, by account and device; send once a reply they asked for is answered or fails;
   drop it on sign-out, on erasure and when the browser refuses it. The message carries no words of the talk, only that there is an answer: it is read by whoever is near.
 - **Open for the owner.** Whether it is wanted for the personal space alone, or with what a project needs of someone.
+
+### 20. How a person likes what is made for them
+
+- **What the person gets.** They choose once between two ways to have the same thing, and what Sophia makes after that starts there. They see what is known of it and from where, change it,
+  forget it, and have any one thing another way.
+- **Today.** Nothing of it is kept: the pilot has it for as long as the page is open. The builder's own guides (`sophia-web-finish-v1`, `aesthetic-routing`) already ask for references the person
+  accepted, for a brand, and for what they accepted or refused before; the app has nowhere to give them.
+- **Needed.** Of a person's own space and its epoch, a few plain facts and no free text: each with its value, what it was chosen for, and when. Read with the space; written only by the person's own
+  press, with an `Idempotency-Key`; in their export, and gone with the erasure. What is made says which of them it started from.
+- **Not the same thing.** A brand is a team's: kept with an organisation or a project, by whoever may, and what is made there starts from it. A person's taste never goes to a project, nor a brand to a
+  personal space, unless they carry it.
+- **Open for the owner.** Which facts there are (here, paper and writing); whether a picture, a logo or a page can be given as an example, where it is read and how long it is kept; and what leads where a brand
+  and a person's taste meet.

@@ -1035,6 +1035,103 @@ p:has(> .self-wrong) .self-w:hover {
   line-height: 1.4;
 }
 
+/* One's taste, on a paper made as they like: put away, its name and its colour say it. */
+.self-taste .self-in {
+  display: grid;
+  gap: 8px;
+  padding: 30px 34px 32px;
+}
+.self-taste h2 {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.self-taste h3 {
+  margin: 16px 0 0;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.self-taste p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.self-taste .self-quiet {
+  color: var(--self-soft);
+}
+.self-taste .self-quiet:last-child {
+  margin-top: 18px;
+}
+.self-taste .self-from {
+  display: flex;
+  gap: 12px;
+  color: var(--self-soft);
+}
+.self-taste .self-from button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.self-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 0;
+}
+.self-ways button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--hb-act);
+  color: var(--hb-ink);
+  font-size: 14px;
+}
+.self-ways button[data-letters='book'] {
+  font-family: var(--self-book);
+}
+.self-ways button[aria-pressed='true'] {
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+}
+.self-ways .self-dot {
+  width: 34px;
+  padding: 0;
+  background: var(--of, var(--hb-paper));
+  box-shadow: var(--vn-shadow-self-edge);
+}
+.self-ways .self-dot[aria-pressed='true'] {
+  background: var(--of, var(--hb-paper));
+  box-shadow: var(--vn-shadow-self-chosen);
+}
+.self-look {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-top: 6px;
+}
+.self-margin .self-ways button {
+  padding: 0 14px;
+  text-decoration: none;
+}
+.self-margin .self-ways .self-dot {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+/* She asks over the ways it is shown, in the middle. */
+.self[data-picks] .self-said {
+  text-align: center;
+}
+.self-choices button[data-up] {
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+}
+
 /* What one can do with what is open. */
 .self-margin {
   position: absolute;
@@ -1144,7 +1241,17 @@ p:has(> .self-wrong) .self-w:hover {
   flex: none;
   margin: 0;
 }
-.self-margin[data-row] > button {
+.self-margin[data-row] :is(.self-look, .self-ways) {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 3px;
+}
+.self-margin[data-row] > button,
+.self-margin[data-row] .self-look > button {
   flex: none;
   height: 34px;
   padding: 0 13px;

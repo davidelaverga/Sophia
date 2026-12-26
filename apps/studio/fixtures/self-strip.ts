@@ -57,10 +57,11 @@ function goesToNextDay(server: SelfServer): void {
   window.dispatchEvent(new Event('visibilitychange'))
 }
 
-const groupsOf = (first: boolean, server: SelfServer): readonly (readonly Button[])[] => [
+const groupsOf = (first: boolean, taste: boolean, server: SelfServer): readonly (readonly Button[])[] => [
   [
     { label: () => 'The first time', on: () => first, run: evening('first') },
-    { label: () => 'Tonight', on: () => !first && !another, run: evening('tonight') },
+    { label: () => 'Tonight', on: () => !first && !taste && !another, run: evening('tonight') },
+    { label: () => 'She learns my taste', on: () => taste, run: evening('taste') },
     { label: () => 'The next day', on: () => another, run: () => goesToNextDay(server) },
   ],
   [
@@ -117,10 +118,10 @@ const serverOf = (server: SelfServer): readonly Button[] => [
 const LONG = 20_000
 
 /** The evening is on, and by it, at the foot of the page, what it can be made to do. */
-export function startEvening(first: boolean, server: SelfServer): void {
-  startStory(first)
+export function startEvening(first: boolean, taste: boolean, server: SelfServer): void {
+  startStory(first, taste)
   server.followedBy(takes)
-  draws([...groupsOf(first, server), madeOf(), serverOf(server)])
+  draws([...groupsOf(first, taste, server), madeOf(), serverOf(server)])
 }
 /** The talk as it is served, and by it how its server can be made to fail. */
 export const startServer = (server: SelfServer): void => draws([serverOf(server)])

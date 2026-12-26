@@ -9,6 +9,7 @@ import { LETTER } from './self-content.ts'
 import { LINES, type LineId } from './self-lines.ts'
 import { begins, breaks, breaksOff, keptSafe, slowly, throwsAway, type Making } from './self-fails.ts'
 import { goesOn } from './self-next.ts'
+import { dresses, picks } from './self-taste.ts'
 
 export const letterNow = (): Letter | null => {
   const thing = thingOf('letter')
@@ -101,7 +102,10 @@ export const writeLetter = act(async (a) => {
   const begun = letterNow()
   if (!begun && !(await begins(MAKING, a))) return
   const letter = begun ?? new Letter(space, LETTER)
-  if (!begun) adds(letter)
+  if (!begun) {
+    dresses(letter)
+    adds(letter)
+  }
   letter.stays(null)
   opens('letter')
   if (!begun) await goesOver(letter, a)
@@ -117,6 +121,7 @@ const showsLetter = act(async (a) => {
   if (!letter) return rest()
   opens('letter')
   glad()
+  await picks(letter, 'the letter', a)
   note('Wrote the letter. One part is her own idea: the weekend by the sea')
   await tells('s4', a, {
     marked: () => {

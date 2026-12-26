@@ -51,9 +51,12 @@ const receipt = (operation: PersonalReceipt['operation'], more: Partial<Personal
   ...more,
 })
 
+/** It is an evening they come back to: another, or the one she learns their taste in. */
+const isTonight = (fx: ReadonlySet<string>) => fx.has('self=tonight') || fx.has('self=taste')
+
 function saidBefore(fx: ReadonlySet<string>, base: PersonalSpace): readonly PersonalTurn[] {
   if (fx.has('self=new') || fx.has('self=first')) return []
-  if (!fx.has('self=tonight')) return base.turns
+  if (!isTonight(fx)) return base.turns
   const lines = [...EVENING, { author: 'sophia', text: TONIGHT, createdAt: new Date().toISOString() } as const]
   // What she takes up is from the list: the ways to arrive on a new day (arrive.ts) are no answer to it.
   const from = uuid()
@@ -68,7 +71,7 @@ function saidBefore(fx: ReadonlySet<string>, base: PersonalSpace): readonly Pers
 }
 function keptBefore(fx: ReadonlySet<string>, base: PersonalSpace): readonly PersonalNote[] {
   if (fx.has('self=new') || fx.has('self=first')) return []
-  return fx.has('self=tonight')
+  return isTonight(fx)
     ? base.notes.slice(0, 1).map((note) => ({ ...note, text: 'Moving to the new flat in January' }))
     : base.notes
 }

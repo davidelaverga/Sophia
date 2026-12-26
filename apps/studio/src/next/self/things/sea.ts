@@ -1,6 +1,6 @@
 // A picture of the sea that Sophia paints, and that is used by its sun: taken along the sky it has every hour from dawn to night, and the
 // page it is on takes them from it (tones). It lives: its water, its boat and its lamps move while it is seen.
-import type { Space } from '../types.ts'
+import type { Hour, Space } from '../types.ts'
 import { css, paint, TALL, tonesAt, WIDE } from './sea-paint.ts'
 import { make, saveFile, Sheet, type About } from './thing.ts'
 
@@ -93,7 +93,7 @@ export class Sea extends Sheet<number> {
     return { up: css(sky), low: css(low) }
   }
   /** The same, once there is a whole picture. */
-  tint(): { up: string; low: string } | null {
+  override tint(): Hour | null {
     return this.laid === 1 ? this.tones() : null
   }
   private grab(e: PointerEvent): void {

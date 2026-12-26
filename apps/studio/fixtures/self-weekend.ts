@@ -8,6 +8,7 @@ import { WEEKEND } from './self-content.ts'
 import { offersTrain, saysTrain } from './self-letter.ts'
 import { begins, breaks, breaksOff, keptSafe, slowly, type Making } from './self-fails.ts'
 import { goesOn } from './self-next.ts'
+import { dresses } from './self-taste.ts'
 
 export const weekendNow = (): Weekend | null => {
   const thing = thingOf('weekend')
@@ -61,7 +62,10 @@ export const plansWeekend = act(async (a) => {
   const begun = weekendNow()
   if (!begun && !(await begins(MAKING, a))) return
   const weekend = begun ?? new Weekend(space, WEEKEND)
-  if (!begun) adds(weekend)
+  if (!begun) {
+    dresses(weekend)
+    adds(weekend)
+  }
   weekend.stays(null)
   opens('weekend')
   if (!(await plans(weekend, a))) return breaksOff(MAKING)

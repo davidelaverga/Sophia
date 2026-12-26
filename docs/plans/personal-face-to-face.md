@@ -102,6 +102,20 @@ the only thing that says it.
 **What is by her name turns into what comes next** (`next/self/turns.ts`): a word that is still there goes to its new place, one that isn't goes out where it was, and a new one comes
 once there is room for it. What is pressed as an answer goes from the button to where it is what one said.
 
+## Their taste
+
+How the person likes what is made for them: on what paper, in what writing (`next/self/taste.ts`). Simulated, and kept no longer than the page (`fx=map,self=taste`,
+`fixtures/self-taste.ts`). It is where she starts from, and never a rule.
+
+- **They choose, and don't explain.** The first time she makes something she shows it two ways, with their own words in both, and asks which to use from now on. «Either is fine» is an
+  answer, and keeps nothing.
+- **What comes next is so from its first moment**, and the page takes some of its paper, as it does of a picture's hour.
+- **Any one thing can be another way**, from beside it. Once they are done with it she asks, once, whether it is just for this one or for new things too. What is kept is what is seen as the
+  answer is pressed. What was made already stays as it is.
+- **It is seen.** «Your taste» is a paper among theirs, made as they like: what is known, from where, to change or to forget, and to have back. With nothing known there is no such paper.
+- **She adds nothing by herself**, and says who sees it.
+- **Not here:** a brand, which is a team's and not a person's, and belongs to its projects; a picture, a logo or a page given as an example; and how things are worded.
+
 **Not there when she answers.** Her answer is waited for anywhere in the app (`face/Watch.ts`). Home says she thinks, that she answered, that she couldn't, and what was
 left unsent. The tab's name says it came. A notification, to whoever asked for it on that browser, says only that she did, never what. Back in the space, when
 she answered is by her name. What was seen last is one number, kept on the device by account (`face/answered.ts`).
@@ -122,5 +136,5 @@ she answered is by her name. What was seen last is one number, kept on the devic
 
 ## Checked
 
-`e2e-next/personal-face.spec.ts` (what is served), `e2e-next/personal-known.spec.ts` (each way a message can fail, provoked), `e2e-next/personal-making.spec.ts` (each way what she makes can) and `e2e-next/personal-evening.spec.ts` (the evening), at 1440, 1280, 1024 and 390; unit tests beside each
+`e2e-next/personal-face.spec.ts` (what is served), `e2e-next/personal-known.spec.ts` (each way a message can fail, provoked), `e2e-next/personal-making.spec.ts` (each way what she makes can), `e2e-next/personal-taste.spec.ts` (how they like it) and `e2e-next/personal-evening.spec.ts` (the evening), at 1440, 1280, 1024 and 390; unit tests beside each
 pure file; the four things compared with the prototype's own, picture by picture. Not checked: a real phone, a screen reader, a modest graphics card, a real voice.

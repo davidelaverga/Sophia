@@ -23,6 +23,8 @@ const WIDE = 760
 /** How tall an hour is: by a finger, or by a pointer. */
 const hourTall = () => (window.innerWidth < 720 ? 39 : 30)
 const HEAD = 30
+/** What is said of one besides its name and its hour has room only in one as tall as this. */
+const ROOM = 60
 /** Further than this it is a drag, and not a press. */
 const DRAG = 4
 const ARROWS: ReadonlyMap<string, { day: number; from: number }> = new Map([
@@ -133,6 +135,7 @@ export class Weekend extends Sheet<readonly Spot[]> {
       this.spot(el, b)
       el.toggleAttribute('data-on', this.there.has(b.id))
       el.toggleAttribute('data-unsure', !b.sure)
+      el.toggleAttribute('data-short', b.len * this.tall < ROOM)
       this.says(b.id, b.sure ? `${clock(b.from)} to ${clock(b.from + b.len)}` : `${clock(b.from)}, not checked`)
     }
   }

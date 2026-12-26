@@ -167,7 +167,7 @@ export function mutes(on: boolean): void {
   else if (!on && is === 'rest') hers('listen', 'is listening')
 }
 /** She waits until one of those ways is taken. */
-async function until(a: Going, ways: (go: () => void) => void): Promise<void> {
+export async function until(a: Going, ways: (go: () => void) => void): Promise<void> {
   const way = { taken: false }
   ways(() => {
     way.taken = true

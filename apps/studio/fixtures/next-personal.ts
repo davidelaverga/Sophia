@@ -78,11 +78,12 @@ const NOTHING_ELSE: Readonly<Record<string, () => Promise<Response>>> = {
 export function startPersonal(fx: ReadonlySet<string>) {
   const [on, opened] = [fx.has('map'), Date.now()]
   let epoch = 1
-  const evening = fx.has('self=tonight') || fx.has('self=first')
+  const taste = fx.has('self=taste')
+  const evening = taste || fx.has('self=tonight') || fx.has('self=first')
   const self = evening || fx.has('self') ? new SelfServer(fx, space(opened)) : null
   if (self)
     void import('./self-strip.ts').then((m) =>
-      evening ? m.startEvening(fx.has('self=first'), self) : m.startServer(self),
+      evening ? m.startEvening(fx.has('self=first'), taste, self) : m.startServer(self),
     )
   const now = (): PersonalSpace =>
     epoch === 1

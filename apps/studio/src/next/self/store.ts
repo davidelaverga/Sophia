@@ -2,6 +2,7 @@
 // she made, and what of it is open. One for the page, for what she made stays as one goes Home and back. Outside React.
 import { useSyncExternalStore } from 'react'
 import type { Near } from '../../features/personal/face/told.ts'
+import type { Taste } from './taste.ts'
 import type { Thing, Where, Who } from './types.ts'
 
 export type Mode =
@@ -13,6 +14,8 @@ export interface Act {
   quiet?: boolean
   /** It is on, or off, and pressed again it is the other. */
   on?: boolean
+  /** None of them is the one to press first: they are asked to be told apart. */
+  equal?: boolean
   /** It is an answer about what was said, and no more of the talk. */
   aside?: boolean
   /** Drawn by its name, where a drawing says it sooner. */
@@ -59,6 +62,12 @@ export interface Self {
   her: HerIs | null
   choices: readonly Act[]
   live: readonly Live[]
+  /** How the person likes things; null where that isn't kept. */
+  taste: Taste | null
+  /** The ways something is shown for them to choose, by their keys, in the order they are asked. */
+  picks: readonly string[]
+  /** What comes out of what is seen already, and from where that is: each by its key. */
+  heirs: Readonly<Record<string, string>>
   /** One of them was heard wrong, and is being put right where it is; from that word, where one was pressed. */
   fixing: string | null
   word: number | null
@@ -95,6 +104,9 @@ const NEW: Self = {
   fixing: null,
   word: null,
   things: [],
+  taste: null,
+  picks: [],
+  heirs: {},
   open: null,
   part: null,
   reads: false,

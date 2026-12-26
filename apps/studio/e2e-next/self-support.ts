@@ -11,10 +11,11 @@ export const SIZES = [
 type Size = (typeof SIZES)[number]
 export const FX = '?work=lost&clean=1&scene=1&fx=map,map=many,map=at-11'
 
-export async function open(context: BrowserContext, more: string, size: Size = SIZES[0]): Promise<Page> {
+/** `hour`: that of the page, for the evening is another set of colours. */
+export async function open(context: BrowserContext, more: string, size: Size = SIZES[0], hour = 11): Promise<Page> {
   const page = await signedIn(context, ON)
   await page.setViewportSize(size)
-  await page.goto(`${ON}/personal${FX},${more}`)
+  await page.goto(`${ON}/personal${FX.replace('at-11', `at-${String(hour)}`)},${more}`)
   await expect(page.locator('.self-said[data-now]').first()).toBeVisible({ timeout: 20_000 })
   return page
 }
@@ -93,3 +94,64 @@ export async function still(page: Page): Promise<void> {
   }
   await expect.poll(look, { timeout: 12_000, intervals: [300] }).toEqual([])
 }
+
+export interface Read {
+  /** The least contrast there is between what is written and what it is on, and what that is. */
+  least: number
+  where: string
+  /** The smallest letters, in pixels. */
+  small: number
+}
+/* oxlint-disable unicorn/consistent-function-scoping -- it runs in the page, where there is nothing of here */
+/** How well all that is written on what is open is read, by its own colours and those of what is under each of its words. */
+export const reads = (page: Page): Promise<Read> =>
+  page.evaluate(() => {
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    const thing = document.querySelector<HTMLElement>('.self-thing[data-open]')
+    if (!pen || !thing) throw new Error('Nothing is open')
+    type Rgba = [number, number, number, number]
+    const colorOf = (css: string): Rgba => {
+      pen.clearRect(0, 0, 1, 1)
+      pen.fillStyle = css
+      pen.fillRect(0, 0, 1, 1)
+      const [r = 0, g = 0, b = 0, a = 0] = pen.getImageData(0, 0, 1, 1).data
+      return [r, g, b, a / 255]
+    }
+    const laid = ([r, g, b, a]: Rgba, [x, y, z]: Rgba): Rgba => [
+      r * a + x * (1 - a),
+      g * a + y * (1 - a),
+      b * a + z * (1 - a),
+      1,
+    ]
+    const line = (x: number) => (x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4)
+    const light = ([r, g, b]: Rgba) => 0.2126 * line(r) + 0.7152 * line(g) + 0.0722 * line(b)
+    const ratio = (a: Rgba, b: Rgba) => {
+      const [one = 0, other = 0] = [light(a), light(b)].toSorted((x, y) => y - x)
+      return (one + 0.05) / (other + 0.05)
+    }
+    const has = (name: string) => colorOf(getComputedStyle(thing).getPropertyValue(name).trim() || '#fff')
+    const paper = [has('--self-top'), has('--self-low')]
+    /** All that it may be on: its own ground, or the paper's, at its top and at its foot. */
+    const grounds = (el: Element): Rgba[] => {
+      for (let e: Element | null = el; e && e !== thing; e = e.parentElement) {
+        const ground = colorOf(getComputedStyle(e).backgroundColor)
+        if (ground[3] > 0.01) return paper.map((one) => laid(ground, one))
+        if (e.matches('.self-blocks')) return [has('--self-day')]
+      }
+      return paper
+    }
+    const all = [...thing.querySelectorAll<HTMLElement>('*')]
+      .filter((el) =>
+        [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== ''),
+      )
+      .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .map((el) => {
+        const { color, fontSize } = getComputedStyle(el)
+        const least = Math.min(...grounds(el).map((ground) => ratio(laid(colorOf(color), ground), ground)))
+        return { least, small: parseFloat(fontSize), where: (el.textContent ?? '').trim().slice(0, 30) }
+      })
+    const [worst] = all.toSorted((a, b) => a.least - b.least)
+    if (!worst) throw new Error('Nothing is written on it')
+    return { least: worst.least, where: worst.where, small: Math.min(...all.map(({ small }) => small)) }
+  })
+/* oxlint-enable unicorn/consistent-function-scoping */

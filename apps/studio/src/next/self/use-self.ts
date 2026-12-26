@@ -5,7 +5,9 @@ import { seesMade } from '../../features/personal/face/making.ts'
 import type { SelfSpaceProps } from '../../features/personal/face/self-props.ts'
 import { closes, opens, thingOf } from './acts.ts'
 import { directorNow } from './director.ts'
+import { bare } from './bare.ts'
 import { NOTES, notesPaper } from './notes.ts'
+import { knows, lookOf, TASTE, TONES, type Taste } from './taste.ts'
 import type { Entry } from './said.ts'
 import { soundOf, sounds, type Heard } from './sounds.ts'
 import { empty, now as selfNow, set, type Mode, type Self } from './store.ts'
@@ -42,6 +44,27 @@ export function useNotes({ kept, notes }: SelfSpaceProps, open: string | null): 
     if (!notes.open && open === NOTES) closes()
   }, [notes.open, open])
   return paper.panel
+}
+/** One's taste is a paper too, once there is any of it, or while it is open: made as they like. */
+export function useTaste(taste: Taste | null, open: string | null): HTMLElement {
+  const paper = useMemo(() => {
+    const el = document.createElement('article')
+    el.className = 'self-thing self-taste'
+    el.ariaLabel = 'Your taste'
+    const thing = bare({ id: TASTE, name: 'Your taste', el, wide: 440, made: new Date(0) })
+    // The page takes some of it too, as of anything on that paper.
+    return { ...thing, tint: () => TONES[lookOf(selfNow().taste).paper] }
+  }, [])
+  const there = knows(taste) || open === TASTE
+  useEffect(() => {
+    if (!there) return undefined
+    set({ things: [...thingsBut(TASTE), paper] })
+    return () => set({ things: thingsBut(TASTE) })
+  }, [paper, there])
+  useLayoutEffect(() => {
+    Object.assign(paper.el.dataset, lookOf(taste))
+  }, [paper, taste])
+  return paper.el
 }
 const thingsBut = (id: string) => selfNow().things.filter((one) => one.id !== id)
 const isOpen = (id: string) => selfNow().open === id

@@ -69,6 +69,103 @@
   letter-spacing: -0.02em;
 }
 
+/* The paper the person likes (taste.ts): a wash of it, nearly none at its top and a little at its foot, for what is on it is what is read. */
+.self-thing[data-paper] {
+  --self-top: var(--hb-paper);
+  --self-low: var(--hb-paper);
+  background:
+    radial-gradient(circle 260px at var(--ox, -300px) var(--oy, -300px), var(--self-lit), transparent),
+    linear-gradient(var(--self-top), var(--self-low));
+  transition:
+    --self-top var(--vn-motion-duration-self-dyes) var(--vn-motion-easing-self-breathes),
+    --self-low var(--vn-motion-duration-self-dyes) var(--vn-motion-easing-self-breathes),
+    --self-day var(--vn-motion-duration-self-dyes) var(--vn-motion-easing-self-breathes),
+    box-shadow var(--vn-motion-duration-self-lifts),
+    color var(--vn-motion-duration-self-inks) var(--vn-motion-duration-self-half);
+}
+.self-thing[data-paper='peach'] {
+  --self-top: var(--self-peach-top);
+  --self-low: var(--self-peach-low);
+}
+.self-thing[data-paper='mint'] {
+  --self-top: var(--self-mint-top);
+  --self-low: var(--self-mint-low);
+}
+.self-thing[data-paper='sky'] {
+  --self-top: var(--self-sky-top);
+  --self-low: var(--self-sky-low);
+}
+.self-thing[data-paper='night'] {
+  --self-top: var(--self-night-top);
+  --self-low: var(--self-night);
+}
+:is(.self-tab, .self-thing)[data-paper='night'] {
+  --self-soft: var(--self-night-soft);
+  color: var(--self-night-ink);
+}
+.self-tab[data-paper='peach'] {
+  --of: var(--self-peach-low);
+}
+.self-tab[data-paper='mint'] {
+  --of: var(--self-mint-low);
+}
+.self-tab[data-paper='sky'] {
+  --of: var(--self-sky-low);
+}
+:is(.self-tab, .self-dot)[data-paper='night'] {
+  --of: var(--self-night);
+}
+.self-dot[data-paper='white'] {
+  --of: var(--self-blank);
+}
+.self-dot[data-paper='peach'] {
+  --of: var(--self-peach-dot);
+}
+.self-dot[data-paper='mint'] {
+  --of: var(--self-mint-dot);
+}
+.self-dot[data-paper='sky'] {
+  --of: var(--self-sky-dot);
+}
+/* The letters of a book are for what is read: what is small, or a figure, stays in the plain ones. */
+.self-thing[data-letters='book'] {
+  font-family: var(--self-book);
+}
+.self-thing[data-letters='book'] :is(small, em, h3, button, .self-when, .self-sub, .self-quiet, .self-from) {
+  font-family: var(--sans);
+}
+.self-letter[data-letters='book'] .self-in {
+  font-size: 20px;
+}
+.self-thing[data-paper='night'] {
+  --self-day: color-mix(in srgb, var(--self-night) 88%, var(--self-night-ink));
+  --self-yours: var(--self-night-yours);
+}
+.self-thing[data-paper='night'] {
+  --vn-shadow-self-chosen: var(--vn-shadow-self-chosen-night);
+}
+.self-thing[data-paper='night'] .self-ways button:not(.self-dot) {
+  background: var(--self-day);
+  color: inherit;
+}
+.self-thing[data-paper='night'] .self-ways button[aria-pressed='true']:not(.self-dot) {
+  background: var(--self-night-ink);
+  color: var(--self-night);
+}
+.self-block[data-kind='free'].self-block[data-kind='free'] {
+  transition: color var(--vn-motion-duration-self-inks) var(--vn-motion-duration-self-half);
+}
+.self-weekend[data-letters='book'] .self-block {
+  line-height: 1.22;
+}
+/* One of the ways it is shown, to choose from: it is pressed whole, and what is in it isn't. */
+.self-sample {
+  cursor: pointer;
+}
+.self-sample > * {
+  pointer-events: none;
+}
+
 /* A word is there before it is seen. */
 .self-w {
   display: inline-block;
@@ -243,6 +340,7 @@
   padding: 30px 32px 32px;
 }
 .self-weekend .self-sub {
+  transition: color var(--vn-motion-duration-self-inks) var(--vn-motion-duration-self-half);
   margin: 3px 0 18px;
   color: var(--self-soft);
   font-size: 15px;
@@ -288,6 +386,10 @@
   line-height: 1.28;
   text-align: left;
 }
+.self-blocks .self-block:not([data-kind='free']) {
+  --self-soft: var(--self-block-soft);
+  color: var(--self-block-ink);
+}
 .self-blocks .self-block {
   opacity: 0;
   scale: 0.8;
@@ -307,6 +409,10 @@
 }
 .self-block strong {
   font-weight: 600;
+}
+/* With no room for all of it, what is said besides goes, and not half of it. */
+.self-block[data-short] em {
+  display: none;
 }
 .self-block :is(.self-when, em) {
   font-size: 12.5px;
