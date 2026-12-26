@@ -34,10 +34,10 @@ test('now is what was said last and what it answers, and by her name one reads w
   await expect(her(page)).toHaveText('Sophia is here')
 })
 
-test('a wait is counted, and a failure says so once, with the way on', async ({ context }) => {
+test('a wait is said, and a failure says so once, with the way on', async ({ context }) => {
   const page = await open(context, 'self,self=fails,self=slow')
   await send(page, SAID)
-  await expect(her(page)).toContainText(/is thinking\s*\d+ s/, { timeout: 8_000 })
+  await expect(her(page)).toContainText('is thinking', { timeout: 8_000 })
   await expect(page.locator('.c3-failed')).toContainText('Sophia couldn’t answer this one.', { timeout: 14_000 })
   await expect(her(page)).toBeHidden()
   await still(page)
@@ -49,7 +49,7 @@ test('a wait is counted, and a failure says so once, with the way on', async ({ 
 test('everything that was said is a press or a turn of the wheel away, and so is now', async ({ context }) => {
   const page = await open(context, 'self')
   await press(page, 'Everything we’ve said')
-  const first = page.getByText('This space is just for you')
+  const first = page.getByText('I have ten minutes before the pilot call')
   await expect(first).toBeVisible()
   await expect(her(page)).toBeVisible()
   await still(page)
@@ -67,8 +67,9 @@ test('with no connection it says so by her name, what is written waits, and back
   const page = await open(context, 'self')
   await page.getByRole('textbox', { name: 'Message Sophia' }).fill(SAID)
   await context.setOffline(true)
-  await expect(her(page)).toHaveText('Sophia can’t be reached while you’re offline')
-  await expect(page.locator('.c3-over')).toContainText('Your words wait here')
+  await expect(her(page)).toHaveText('You’re offline Send it when I’m back')
+  // Said once, and not over the field too.
+  await expect(page.locator('.c3-over')).not.toContainText('offline')
   await context.setOffline(false)
   await expect(her(page)).toHaveText('Sophia is here')
   await page.getByRole('button', { name: 'Send' }).click()
@@ -77,7 +78,7 @@ test('with no connection it says so by her name, what is written waits, and back
 
 test('Find looks in all of it, and closed it is now again', async ({ context }) => {
   const page = await open(context, 'self')
-  const first = page.getByText('This space is just for you')
+  const first = page.getByText('I have ten minutes before the pilot call')
   await page.keyboard.press('Control+f')
   await expect(first).toBeVisible()
   // Nothing to press that would do nothing.

@@ -27,7 +27,7 @@ export const plansWeekend = act(async (a) => {
   adds(weekend)
   opens('weekend')
   for (const [nth, day] of ['Friday', 'Saturday', 'Sunday'].entries()) {
-    hers('write', `is planning ${day}`, { timed: true, acts: [stop(weekend)] })
+    hers('write', `is planning ${day}`, { acts: [stop(weekend)] })
     for (const { id } of weekend.blocks.filter((block) => block.day === nth)) {
       hersAt(weekend, id)
       await pause(330, a)
@@ -47,7 +47,7 @@ async function checks(a: Going) {
   if (!weekend) return rest()
   const train = weekend.blockEl('train')
   opens('weekend')
-  hers('check', 'is checking the train', { timed: true, at: by(train, -18) })
+  hers('check', 'is checking the train', { at: by(train, -18) })
   await pause(1500, a)
   if (!tale.trainFails) return found(weekend, a)
   note('Asked the timetable for the train: no answer', 'no')
@@ -71,7 +71,8 @@ function notFound(when: string, train: HTMLElement | null): void {
     goesOn.sea()
   })
   hers('stuck', 'couldn’t check the train', {
-    why: `The timetable didn’t answer, twice, at ${when}. The rest of the weekend is done, and the trains are marked as not checked.`,
+    short: 'All the rest is planned.',
+    why: `The timetable didn’t answer, twice, at ${when}. The trains are marked as not checked, so you don’t rely on them.`,
     acts: [
       { label: 'Ask again', run: checksTrain },
       { label: 'Leave it unchecked', quiet: true, run: leaves },

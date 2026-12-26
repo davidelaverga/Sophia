@@ -14,6 +14,8 @@ export interface Director {
   mutes: (on: boolean) => void
   /** She is speaking, and the person goes in. */
   cutsIn: () => void
+  /** That isn't what was said, from that word or as a whole: it waits while it is put right. */
+  wrong: (key: string, word: number | null) => void
   /** What was heard was put right, or was right after all: it goes on from there. */
   corrected: (key: string) => void
   /** How loud whoever speaks is just now, 0…1. */

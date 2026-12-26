@@ -29,6 +29,8 @@ const aloud = (key: string, who: Live['who'], minute: number): Live => ({
   words: [key],
   shown: 1,
   line: null,
+  doubt: null,
+  put: null,
   at: new Date(at(minute)),
 })
 const seen = (rows: readonly Row[], live: readonly Live[]) =>

@@ -20,6 +20,7 @@ import { copyWords } from './copy.ts'
 import type { SelfSpaceProps } from './face/self-props.ts'
 import { useFace } from './face/use-face.ts'
 import { useAway } from './face/use-looked.ts'
+import { useLater } from './face/use-later.ts'
 import { useSent, whyOf, type Field, type Sent } from './face/use-sent.ts'
 import { WORK_PLACE } from '../../app/place-names.ts'
 import { isEvening } from '../../app/time-words.ts'
@@ -815,6 +816,7 @@ interface SeenProps {
   covered: boolean
   talking: boolean
   unsent: Sent['unsent']
+  written: string
   field: RefObject<Field | null>
   /** Her reply, waiting at the end of what is read. */
   children: React.ReactNode
@@ -828,6 +830,7 @@ function useFaced(seen: SeenProps, shown: boolean): SelfSpaceProps {
   const { more, reading } = readBack
   const hidden = props.hidden || props.locked
   const sending = writes.sending?.at ?? null
+  const later = useLater(field, seen.written)
   const away = useAway({ account, space, here: shown && !hidden, goesOn: sending !== null })
   return {
     rows,
@@ -844,7 +847,10 @@ function useFaced(seen: SeenProps, shown: boolean): SelfSpaceProps {
     whose: epoch === undefined ? null : `${account} ${String(epoch)}`,
     read: props.read,
     waits: props.waits ?? NO_WAITS,
-    onSend: () => field.current?.send(),
+    onSend: () => void field.current?.send(),
+    written: seen.written !== '',
+    later: later.on,
+    onLater: later.set,
     onStop: writes.stop,
     onCopy: () => copied(field),
     lens: find.lens,
@@ -949,6 +955,7 @@ export function PersonalSpace(props: Props) {
           {...{ props, rows, turns, list, actions, composer, listening, find, covered, field }}
           talking={talk.talking}
           unsent={sent.unsent}
+          written={sent.written}
         >
           {latest.behind ? <Answered onPress={latest.toEnd} /> : null}
         </Seen>

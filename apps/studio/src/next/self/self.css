@@ -146,8 +146,87 @@
   }
 }
 
+/* The word she isn't sure of; the one that was put right; and any of them, to be pressed. */
+.self-w[data-doubt] {
+  border-radius: 6px;
+  background: var(--self-mark);
+  box-shadow: var(--vn-shadow-self-word);
+}
+.self-w[data-put] {
+  border-radius: 6px;
+  animation: self-put var(--vn-motion-duration-self-read) var(--vn-motion-easing-self-goes);
+}
+@keyframes self-put {
+  0%,
+  45% {
+    background: var(--self-mark);
+    box-shadow: var(--vn-shadow-self-word);
+  }
+}
+p:has(> .self-wrong) .self-w {
+  border-radius: 6px;
+  cursor: text;
+}
+p:has(> .self-wrong) .self-w:hover {
+  background: var(--self-mark);
+}
+.self-wrong button {
+  width: 30px;
+  height: 30px;
+  margin: -6px -36px -6px 6px;
+  border-radius: 50%;
+  color: var(--self-soft);
+  vertical-align: middle;
+}
+.self-wrong button:hover {
+  background: var(--hb-press);
+  color: var(--hb-ink);
+}
+/* On its way, or with her: after its words, and out of their measure. */
+.self-got {
+  width: 17px;
+  height: 17px;
+  margin: 0 -24px -3px 7px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.self-got[data-is='going'] {
+  animation: self-goes var(--vn-motion-duration-self-waits) var(--vn-motion-easing-self-breathes) infinite;
+}
+.self-got[data-is='there'] path {
+  stroke-dasharray: 22;
+  animation: self-got var(--vn-motion-duration-self-word) var(--vn-motion-easing-self-goes) backwards;
+}
+@keyframes self-goes {
+  50% {
+    translate: 0 -3px;
+  }
+}
+@keyframes self-got {
+  from {
+    stroke-dashoffset: 22;
+  }
+}
+.self-wrong svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* What she heard, while one puts it right. */
 .self .self-said .self-fix {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
   padding: 6px 14px;
   border-radius: 14px;
   background: var(--self-writes);
@@ -339,7 +418,7 @@
   display: none;
 }
 
-/* Sophia, by her name: what she is doing, and if she couldn't, why. */
+/* Sophia, by her name: what goes on in one short sentence, and the rest for whoever asks. */
 .self-her {
   position: absolute;
   top: 0;
@@ -366,6 +445,7 @@
   justify-content: center;
 }
 .self-line button {
+  text-align: inherit;
   border-radius: 6px;
   font-weight: 650;
   text-decoration: underline;
@@ -375,44 +455,126 @@
 .self-line button:hover {
   text-decoration-color: currentcolor;
 }
-.self-secs {
+.self-her:is([data-is='stuck'], [data-is='yours']) .self-line {
+  color: var(--hb-stop);
+}
+.self-her {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 9px;
+}
+.self-her[data-align='center'] {
+  justify-content: center;
+}
+.self-ask {
+  height: 28px;
   color: var(--self-soft);
-  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: var(--self-line);
+  text-underline-offset: 4px;
 }
-.self-why {
-  max-width: 46ch;
-  margin: -4px 0 0;
+.self-ask:is(:hover, [aria-expanded='true']) {
   color: var(--hb-ink);
-  text-wrap: pretty;
 }
-.self-her[data-align='center'] .self-why {
-  margin-inline: auto;
+/* Each of these on a line of its own. */
+.self-her :is(.self-short, .self-why) {
+  flex: 1 0 100%;
+  margin: 0;
   text-wrap: balance;
 }
-.self-her[data-is='stuck'] .self-line {
+.self-her .self-why {
+  max-width: 46ch;
+  margin-block: 4px 0;
+  color: var(--self-soft);
+  font-size: 14px;
+}
+.self-her[data-align='center'] .self-why {
+  flex-basis: 46ch;
+}
+/* The browser's own bar, with where it is allowed. */
+.self-allow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  margin: 10px 100% 0 0;
+  padding: 0 18px 0 5px;
+  border-radius: 19px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-edge);
+  color: var(--self-soft);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.self-her[data-align='center'] .self-allow {
+  margin-inline: calc(50% - 100px);
+}
+.self-allow i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--hb-paper);
   color: var(--hb-stop);
+  animation: self-here var(--vn-motion-duration-self-waits) var(--vn-motion-easing-self-breathes) infinite;
+}
+.self-allow svg {
+  width: 16px;
+  height: 16px;
+}
+@keyframes self-here {
+  50% {
+    scale: 1.14;
+  }
 }
 .self-acts {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 9px;
 }
-.self-her:not(:has(.self-why)) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 14px;
+.self-her:has(:is(.self-short, .self-why, .self-allow, .self-ask)) .self-acts {
+  flex: 1 0 100%;
+  margin-top: 8px;
 }
-.self-her:not(:has(.self-why))[data-align='center'] {
-  justify-content: center;
+.self-acts svg {
+  width: 17px;
+  height: 17px;
+  margin: -3px 7px -3px -3px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-origin: 50% 10%;
 }
-.self-her:not(:has(.self-why)) .self-acts {
-  margin: 0;
+.self-acts svg[data-on] {
+  fill: currentcolor;
+  animation: self-rings var(--vn-motion-duration-self-marks) var(--vn-motion-easing-self-goes);
+}
+.self-acts button[aria-pressed='true'] {
+  background: var(--hb-hers);
+  color: var(--hb-on-ink);
+}
+@keyframes self-rings {
+  20% {
+    rotate: 16deg;
+  }
+  40% {
+    rotate: -13deg;
+  }
+  60% {
+    rotate: 8deg;
+  }
+  80% {
+    rotate: -4deg;
+  }
 }
 .self-acts button {
-  height: 36px;
-  padding: 0 15px;
+  min-height: 36px;
+  padding: 7px 15px;
   border-radius: 18px;
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self);
@@ -529,6 +691,9 @@
 .self[data-unsent] .self-foot .message-bar.message-bar {
   box-shadow: var(--vn-shadow-self-back);
 }
+.self[data-again] .self-foot .message-bar .send.send {
+  visibility: hidden;
+}
 .self .self-foot textarea {
   min-width: 0;
   min-height: 40px;
@@ -598,6 +763,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  z-index: 0;
 }
 .self-foot[data-voice] .message-bar .round {
   display: none;
@@ -623,6 +789,78 @@
 .self-talk [data-muted] {
   background: var(--hb-stop);
   color: var(--hb-on-ink);
+}
+/* One's own microphone: it swells with one's voice, is crossed out by one's own hand, and only its ring is left where it is lost. */
+.self-talk .self-mic {
+  position: relative;
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--hb-ink);
+}
+.self-talk .self-mic:disabled {
+  opacity: 1;
+}
+.self-mic::before,
+.self-mic i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+}
+.self-mic::before {
+  background: var(--hb-act);
+  content: '';
+}
+/* Behind it, and out of it as far as one is loud. */
+.self-mic i {
+  z-index: -2;
+  background: var(--self-heard);
+  scale: calc(1 + var(--loud, 0) * 0.42);
+}
+.self-mic:not([data-is='on']) i {
+  display: none;
+}
+.self-mic svg {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+}
+.self-mic[data-is='on']:hover::before {
+  background: var(--hb-press);
+}
+/* Muted there is nothing to be heard, and in its place what the button does. */
+.self-talk .self-mic[data-is='muted'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  padding: 0 18px 0 14px;
+  border-radius: 22px;
+  color: var(--hb-on-ink);
+}
+.self-mic[data-is='muted'] svg {
+  margin: 0;
+}
+.self-mic[data-is='muted']::before {
+  border-radius: 22px;
+  background: var(--hb-stop);
+}
+.self-talk .self-mic[data-is='gone'] {
+  color: var(--hb-stop);
+}
+.self-mic[data-is='gone']::before {
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-unsure);
+}
+.self-talk .self-mic[data-is='waits'] {
+  color: var(--self-soft);
+}
+.self-talk canvas[data-who='you'] {
+  color: var(--self-voice);
 }
 .self-talk canvas {
   width: 112px;
@@ -981,5 +1219,11 @@
   :is(.self-choices, .self-hints) button,
   .self-did {
     animation-duration: 0s;
+  }
+  .self-got,
+  .self-got path,
+  .self-allow i,
+  .self-acts svg {
+    animation: none;
   }
 }

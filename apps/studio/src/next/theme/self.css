@@ -6,6 +6,9 @@
   --self-soft: var(--hb-soft);
   --self-yours: #8f4714;
   --self-line: rgb(30 28 44 / 0.1);
+  /* The person's own voice, as it is heard. */
+  --self-voice: #d9762c;
+  --self-heard: rgb(217 118 44 / 0.22);
   /* Her light, on what she is by. */
   --self-lit: rgb(125 104 236 / 0.15);
   --self-glow: radial-gradient(closest-side, rgb(125 104 236 / 0.13), rgb(125 104 236 / 0.05) 44%, transparent);
@@ -40,6 +43,8 @@
   --vn-shadow-self-field: 0 0 0 2px var(--hb-hers), var(--vn-shadow-self-up);
   --vn-shadow-self-new: 0 0 0 3px var(--self-new);
   --vn-shadow-self-came: 0 0 0 2px var(--self-came);
+  /* A word that is asked about, or was put right, as marked with a pen. */
+  --vn-shadow-self-word: 0 0 0 4px var(--self-mark);
   --vn-shadow-self-edge: inset 0 0 0 1px var(--self-line);
   --vn-shadow-self-unsure: inset 0 0 0 2px var(--hb-stop);
   --vn-shadow-self-no: inset 0 0 0 2px var(--hb-stop), var(--vn-shadow-self-up);
@@ -55,6 +60,9 @@
   /* What was put in stays lit until it was read, and then it is one more word. */
   --vn-motion-duration-self-settles: 1000ms;
   --vn-motion-duration-self-read: 2400ms;
+  /* What goes on, for as long as it does. */
+  --vn-motion-duration-self-waits: 1500ms;
+  --vn-motion-easing-self-breathes: ease-in-out;
   --vn-motion-easing-self-word: cubic-bezier(0.2, 1.2, 0.4, 1);
   --vn-motion-easing-self-added: cubic-bezier(0.2, 1.3, 0.4, 1);
   --vn-motion-easing-self-arrives: cubic-bezier(0.2, 1.4, 0.4, 1);
@@ -68,6 +76,8 @@
   --self-soft: #b3aeab;
   --self-yours: #f0a468;
   --self-line: rgb(255 255 255 / 0.12);
+  --self-voice: #f0a468;
+  --self-heard: rgb(240 164 104 / 0.26);
   --self-lit: rgb(150 130 255 / 0.26);
   --self-glow: radial-gradient(closest-side, rgb(150 130 255 / 0.13), rgb(150 130 255 / 0.05) 44%, transparent);
   --self-near: rgb(150 130 255 / 0.18);

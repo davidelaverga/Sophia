@@ -49,7 +49,7 @@ async function paints(sea: Sea, a: Going) {
     const part = partAt(sea.laid)
     if (part !== at) {
       at = part
-      hers('write', `is painting ${PARTS[part]?.name ?? ''}`, { timed: true, acts: [stop], at: brush(sea) })
+      hers('write', `is painting ${PARTS[part]?.name ?? ''}`, { acts: [stop], at: brush(sea) })
     }
     await pause(24, a)
   }
@@ -80,7 +80,7 @@ export const joinsCard = act(async (a) => {
   const [letter, sea] = [letterNow(), thingOf('sea')]
   if (!letter || !(sea instanceof Sea)) return rest()
   opens('letter')
-  hers('write', 'is putting the picture on the letter', { timed: true, at: by(sea.picture, -40) })
+  hers('write', 'is putting the picture on the letter', { at: by(sea.picture, -40) })
   set({ lands: 'sea' })
   await pause(760, a).finally(() => set({ lands: null }))
   removes('sea')

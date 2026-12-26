@@ -28,24 +28,25 @@ export function loudness(): number {
 }
 
 /** By its own sound where it is heard, and by the clock where the page may not play any. */
-function clockOf(audio: HTMLAudioElement): () => number {
-  const from = performance.now()
+function clockOf(audio: HTMLAudioElement, starts: number): () => number {
+  const from = performance.now() - starts * 1000
+  audio.currentTime = starts
   let heard = false
   audio.addEventListener('playing', () => (heard = true))
   audio.play().catch(() => (heard = false))
-  return () => (heard && audio.currentTime > 0 ? audio.currentTime : (performance.now() - from) / 1000)
+  return () => (heard && audio.currentTime > starts ? audio.currentTime : (performance.now() - from) / 1000)
 }
 
 export const hush = (): void => playing?.end(false)
-/** Says it, telling each word as it comes; resolves to whether it was said to its end. */
-export function sayLine(id: LineId, onWord: (nth: number) => void): Promise<boolean> {
+/** Says it, or goes on with it from that word, telling each as it comes; resolves to whether it was said to its end. */
+export function sayLine(id: LineId, onWord: (nth: number) => void, first = 0): Promise<boolean> {
   hush()
   const line: Line = LINES[id]
   const audio = new Audio(FILES[`./voices/${id}.mp3`])
   audio.volume = sound ? 1 : 0
-  const now = clockOf(audio)
+  const now = clockOf(audio, line.at[first] ?? 0)
   return new Promise((done) => {
-    let next = 0
+    let next = first
     const words = (until: number) => {
       while (next < line.at.length && (line.at[next] ?? 0) <= until) onWord(next++)
     }

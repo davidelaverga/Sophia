@@ -1,13 +1,16 @@
 // Where one talks and writes: the field is the personal space's own (PersonalComposer.tsx), and beside it, where there is a voice to talk
 // with (director.ts), how to begin, what is heard, and how to end.
-import { useEffect, useRef, type ReactNode, type Ref, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Icon, Tip } from '@sophia/ui'
 import { directorNow } from './director.ts'
-import { now } from './store.ts'
+import { now, type Self } from './store.ts'
+import { wasCopied } from './use-told.ts'
 
 const BARS = 34
 const EVERY = 30
-/** What is heard, as it goes by: one's own voice, and hers. */
-function Heard() {
+const isHers = () => now().her?.is === 'speak'
+/** What is heard, as it goes by: one's own voice in one's own colour, and hers in hers. One's own is seen in the microphone too. */
+function Heard({ mic }: { mic: RefObject<HTMLElement | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const el = canvas.current
@@ -15,9 +18,13 @@ function Heard() {
     if (!el || !pen) return undefined
     const bars = Array.from({ length: BARS }, () => 0)
     const timer = window.setInterval(() => {
-      const { muted, her } = now()
+      const { muted, deaf, her } = now()
+      const hers = isHers()
+      const loud = her && (hers || (!muted && !deaf)) ? (directorNow()?.loud() ?? 0) : 0
+      el.dataset['who'] = hers ? 'sophia' : 'you'
+      mic.current?.style.setProperty('--loud', hers ? '0' : loud.toFixed(2))
       bars.shift()
-      bars.push(muted || !her ? 0 : (directorNow()?.loud() ?? 0))
+      bars.push(loud)
       pen.clearRect(0, 0, el.width, el.height)
       pen.fillStyle = getComputedStyle(el).color
       for (const [i, bar] of bars.entries()) {
@@ -28,7 +35,7 @@ function Heard() {
       }
     }, EVERY)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [mic])
   return <canvas ref={canvas} width={BARS * 7} height={60} aria-hidden />
 }
 
@@ -45,50 +52,81 @@ function useRoom(what: string) {
   return box
 }
 
-/** In a talk one may write as well: the field says so in less, for it has less room. */
-function useOrWrite(box: RefObject<HTMLElement | null>, talks: boolean) {
+/** What the field asks for, where that isn't what it always does; until something is written in it. */
+function useAsks(box: RefObject<HTMLElement | null>, asks: string | null, there: boolean) {
   useEffect(() => {
-    const field = box.current?.parentElement?.querySelector('textarea')
-    if (!talks || !field) return undefined
+    const field = box.current?.querySelector('textarea')
+    if (asks === null || !field) return undefined
     const was = field.placeholder
-    field.placeholder = 'Or write'
+    field.placeholder = asks
     return () => {
       field.placeholder = was
     }
-  }, [box, talks])
+  }, [box, asks, there])
 }
 
-/** One's own voice, as it is heard, and to stop that. */
-const Hearing = ({ muted }: { muted: boolean }) => (
-  <>
-    <button type="button" data-muted={muted || undefined} onClick={() => directorNow()?.mutes(!muted)}>
-      {muted ? 'Unmute me' : 'Mute me'}
-    </button>
-    <Heard />
-  </>
-)
+type Mine = Pick<Self, 'muted' | 'deaf'>
+const MIC = {
+  on: { name: 'Mute me', icon: 'mic' },
+  muted: { name: 'Unmute me', icon: 'micOff' },
+  gone: { name: 'Your microphone is disconnected', icon: 'micOff' },
+  waits: { name: 'Paused', icon: 'mic' },
+} as const
+/** One's own microphone, as it is; and what is heard. */
+function Hearing({ muted, deaf }: Mine) {
+  const mic = useRef<HTMLButtonElement>(null)
+  const is = deaf ?? (muted ? 'muted' : 'on')
+  const { name, icon } = MIC[is]
+  return (
+    <>
+      <button
+        ref={mic}
+        type="button"
+        className="self-mic has-tip"
+        data-is={is}
+        disabled={deaf !== null}
+        aria-label={is === 'muted' ? undefined : name}
+        onClick={() => directorNow()?.mutes(!muted)}
+      >
+        <i aria-hidden />
+        <Icon name={icon} />
+        {is === 'muted' ? name : <Tip label={name} side="top" align="start" />}
+      </button>
+      {(is === 'on' || is === 'waits') && <Heard mic={mic} />}
+    </>
+  )
+}
 
-interface Props {
-  foot: Ref<HTMLDivElement>
+interface Props extends Mine {
+  foot: RefObject<HTMLDivElement | null>
   composer: ReactNode
   talks: boolean
-  muted: boolean
-  deaf: string | null
 }
 export function Foot({ foot, composer, talks, muted, deaf }: Props) {
   const director = directorNow()
   const box = useRoom(`${String(talks)} ${String(muted)} ${deaf ?? ''}`)
-  useOrWrite(box, talks)
+  const all = useRef<HTMLDivElement | null>(null)
+  // One was signed out with something written, and took it along.
+  const [paste] = useState(wasCopied)
+  // In a talk one may write as well: the field says so in less, for it has less room.
+  useAsks(all, talks ? 'Or write' : paste ? 'Paste your words here' : null, composer !== null)
+  const both = useCallback(
+    (el: HTMLDivElement | null) => {
+      all.current = el
+      foot.current = el
+    },
+    [foot],
+  )
   return (
-    <div ref={foot} className="self-foot" data-talks={talks || undefined} data-voice={director !== null || undefined}>
+    <div ref={both} className="self-foot" data-talks={talks || undefined} data-voice={director !== null || undefined}>
       {composer}
       {director && composer && (
         <div ref={box} className="self-talk">
           {talks ? (
             <>
-              {deaf ? <span className="self-deaf">{deaf}</span> : <Hearing muted={muted} />}
+              <Hearing {...{ muted, deaf }} />
               <button type="button" className="self-main" onClick={director.ends}>
-                End talk
+                Hang up
               </button>
             </>
           ) : (

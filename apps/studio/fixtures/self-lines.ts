@@ -153,5 +153,41 @@ export const LINES = {
     loud: 'AKTYZXYSGGFCTVMVGAFPUUTQGJEJPSTTPPPPMKIGECBAA',
   },
   s11: { text: 'Is this closer?', dur: 1.17, at: [0.0, 0.18, 0.3], loud: 'AQZYUOLDSXOLKBGDTTQNKJJMNLIIIDBAAAAA' },
+  q0: {
+    text: 'I can’t hear you yet. Is it the right microphone?',
+    dur: 2.82,
+    at: [0.0, 0.14, 0.46, 0.58, 0.78, 1.12, 1.5, 1.58, 1.66, 1.86],
+    loud: 'AATVUEGIFNURPGEFFPTSSONPMJKNMKIEBMGBAAAAAAABZTXUIEWQKUTUURLCOSRQSSDEESJFEKNJHGGHGCAAA',
+  },
+  q1: {
+    text: 'Give me a moment.',
+    dur: 1.11,
+    at: [0.0, 0.18, 0.32, 0.38],
+    loud: 'AGFLZYKENQRTTTRSSSTOMKIJGDJNHDAAAA',
+  },
+  q2: {
+    text: 'There you are. Go on, I have what you said so far.',
+    dur: 3.01,
+    at: [0.0, 0.14, 0.28, 0.64, 1.0, 1.42, 1.6, 1.76, 1.94, 2.02, 2.24, 2.38],
+    loud: 'ABRXWWTPPUUSOOLLLIHIDAAAAAAAAGUYZXVSVTQQPPQOJBAAQQNJJOVKDNNEKOMPOMQQIDQQNPMFFEIPJHGFFECBAAA',
+  },
+  q3: {
+    text: 'Did you say “write”, or “ride”?',
+    dur: 1.71,
+    at: [0.0, 0.14, 0.22, 0.42, 0.68, 1.02],
+    loud: 'AAHWRJQZVPRNVUVVSJRSPPOMGCCAAFSRPKPUSOOLIFGGDEBAAAAA',
+  },
+  q4: {
+    text: 'Did you say “cancelled”, or “counselled”?',
+    dur: 2.15,
+    at: [0.0, 0.12, 0.18, 0.36, 0.98, 1.26],
+    loud: 'ADSUNUZSOLWXRIHFGVRRPILJOPMMNFDBAAAAAOVOBGLSVVVXWMMKROLIGIEECAAAA',
+  },
+  q5: {
+    text: 'You’re back. I have everything you said.',
+    dur: 2.03,
+    at: [0.0, 0.12, 0.44, 0.72, 0.88, 1.2, 1.46],
+    loud: 'AFMWZRDTUQONMICADBAAANQPLMSPFKBQVQGMSPDCQPPOOMMQOKJHFFFDCBAAA',
+  },
 } as const satisfies Readonly<Record<string, Line>>
 export type LineId = keyof typeof LINES

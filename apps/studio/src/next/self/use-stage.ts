@@ -4,7 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useMedia } from '../../app/useMedia.ts'
 import { thingOf } from './acts.ts'
 import { directorNow } from './director.ts'
-import { Stage, type Parts } from './stage.ts'
+import type { Near } from '../../features/personal/face/told.ts'
+import { SENDING, Stage, type Parts } from './stage.ts'
 import { now, type Mode, type Self } from './store.ts'
 import { NOTES } from './notes.ts'
 import type { Thing } from './types.ts'
@@ -58,7 +59,8 @@ function saidIn(root: HTMLElement): Came[] {
   return [...root.querySelectorAll<HTMLElement>('.self-said[data-key]')].map((el) => {
     const { key = '', kind, who, now: is, long, at } = el.dataset
     const what = { key, el, kind: isKind(kind), who: isWho(who), thing: null } as const
-    return { at: Number(at ?? 0), item: { ...what, now: is !== undefined, long: long !== undefined } }
+    const marks = { now: is !== undefined, long: long !== undefined, way: key === SENDING }
+    return { at: Number(at ?? 0), item: { ...what, ...marks } }
   })
 }
 const madeOf = (thing: Thing): Came => ({
@@ -81,6 +83,7 @@ const itemsOf = (root: HTMLElement, things: readonly Thing[]): readonly Item[] =
 interface Goes {
   self: Self
   mode: Mode
+  near: Near
   evening: boolean
   hidden: boolean
 }
@@ -169,9 +172,10 @@ function laysOut(parts: Parts, seen: Self, items: readonly Item[], phone: boolea
   return laid
 }
 
+const REST = { mode: 'rest', at: () => null, open: null, close: false, near: 'here', tried: 0 } as const
 const loud = () => directorNow()?.loud() ?? 0
 
-export function useStage({ self, mode, evening, hidden }: Goes) {
+export function useStage({ self, mode, near, evening, hidden }: Goes) {
   const refs = useRefs()
   const stage = useRef<Stage | null>(null)
   const first = useRef(true)
@@ -197,7 +201,7 @@ export function useStage({ self, mode, evening, hidden }: Goes) {
   useLayoutEffect(() => {
     const parts = partsOf(refs)
     if (!parts || hidden) return undefined
-    const on = new Stage(parts, { mode: 'rest', loud, at: () => null, open: null, close: false })
+    const on = new Stage(parts, { ...REST, loud })
     stage.current = on
     first.current = true
     const sizes = new ResizeObserver(lays)
@@ -215,7 +219,7 @@ export function useStage({ self, mode, evening, hidden }: Goes) {
   useLayoutEffect(() => {
     const open = thingOf(self.open) ?? null
     const close = self.her?.is === 'write' && self.open === 'letter'
-    stage.current?.tells({ mode, open, loud, at: () => now().her?.at?.() ?? null, close })
+    stage.current?.tells({ mode, open, loud, at: () => now().her?.at?.() ?? null, close, near, tried: self.tried })
     lays()
   })
   return useMemo(() => ({ refs, stage, last, lays }), [refs, lays])

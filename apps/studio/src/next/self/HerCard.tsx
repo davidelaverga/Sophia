@@ -1,8 +1,7 @@
 // By her name, what she is doing, and where it isn't as it was asked, why and what can be done; and, pressed, all that has happened.
 import { useEffect, useState, type Ref } from 'react'
-import { waited } from '../../features/personal/face/now.ts'
-import { useNow } from '../../app/use-now.ts'
-import type { Done, HerIs } from './store.ts'
+import { Icon } from '@sophia/ui'
+import type { Act, Done, HerIs } from './store.ts'
 
 const at = (when: Date) => when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 /** As many as are read at once, the last first. */
@@ -29,12 +28,6 @@ function Did({ did }: { did: readonly Done[] }) {
       )}
     </div>
   )
-}
-
-/** For how long, told as it goes, by the page's clock. */
-function Waited({ since }: { since: number }) {
-  useNow(1000)
-  return <span className="self-secs">{waited((performance.now() - since) / 1000)}</span>
 }
 
 interface Props {
@@ -65,26 +58,54 @@ function useAway(open: boolean, close: () => void) {
   }, [open, close])
 }
 
-/** Where it isn't as it was asked: why, and what can be done. */
-function Why({ why, acts }: Pick<HerIs, 'why' | 'acts'>) {
+const Bell = ({ on }: { on: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden data-on={on || undefined}>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" />
+    <path d="M10 21h4" />
+  </svg>
+)
+const Does = ({ act: { label, run, quiet, on, icon }, first }: { act: Act; first: boolean }) => (
+  <button type="button" data-first={(first && !quiet) || undefined} aria-pressed={on} onClick={run}>
+    {icon && <Bell on={on === true} />}
+    {label}
+  </button>
+)
+/** Where the browser has what it is allowed: drawn, for it is no part of the page. */
+const Allow = () => (
+  <span className="self-allow" aria-hidden>
+    <i>
+      <Icon name="micOff" />
+    </i>
+    {window.location.host}
+  </span>
+)
+
+/** All of it, for whoever hears the page, and for whoever asks why. What she answers is said already. */
+const heardOf = ({ name, says, short, why }: HerIs) =>
+  why || short ? [`${name} ${says}`.trim(), short, why].filter(Boolean).join('. ').replaceAll('..', '.') : ''
+
+function Said({ her }: { her: HerIs }) {
+  const [asked, setAsked] = useState(false)
   return (
     <>
-      {why && <p className="self-why">{why}</p>}
-      {acts.length > 0 && (
+      {her.why && (
+        <button type="button" className="self-ask" aria-expanded={asked} onClick={() => setAsked(!asked)}>
+          Why?
+        </button>
+      )}
+      {her.short && <p className="self-short">{her.short}</p>}
+      {asked && <p className="self-why">{her.why}</p>}
+      {her.allows && <Allow />}
+      {her.acts.length > 0 && (
         <div className="self-acts">
-          {acts.map(({ label, run, quiet }, i) => (
-            <button key={label} type="button" data-first={(i === 0 && !quiet) || undefined} onClick={run}>
-              {label}
-            </button>
+          {her.acts.map((act, i) => (
+            <Does key={act.label} act={act} first={i === 0} />
           ))}
         </div>
       )}
     </>
   )
 }
-
-/** The same, for whoever hears the page: where something isn't as it was asked. What she answers is said already. */
-const heardOf = ({ says, why }: HerIs) => (why ? `Sophia ${says}. ${why}` : '')
 
 export function HerCard({ card, her, did }: Props) {
   const [told, setTold] = useState(false)
@@ -99,14 +120,14 @@ export function HerCard({ card, her, did }: Props) {
           <button
             type="button"
             aria-expanded={told}
-            aria-label="Sophia: what has happened"
+            aria-label={`${her?.name ?? 'Sophia'}: what has happened`}
             onClick={() => setTold(!told)}
           >
             {her?.name}
           </button>{' '}
-          {her?.says && <span>{her.says}</span>} {her && her.since !== null && <Waited since={her.since} />}
+          {her?.says && <span>{her.says}</span>}
         </p>
-        {her && <Why {...her} />}
+        {her && <Said key={`${her.name} ${her.says}`} her={her} />}
         {told && <Did did={did} />}
       </div>
     </>

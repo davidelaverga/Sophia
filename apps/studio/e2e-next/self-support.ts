@@ -38,7 +38,7 @@ interface Seen {
   rolls: boolean
 }
 const PARTS = [
-  '.self-orb, .self-line > *, .self-why, .self-acts, .self-said, .self-choices button, .self-hints button, .self-margin > *',
+  '.self-orb, .self-line > *, .self-ask, .self-short, .self-why, .self-allow, .self-acts, .self-said, .self-choices button, .self-hints button, .self-margin > *',
   '.self-thing[data-open], .self-tab:not([hidden]), .self-turn, .message-bar, .c3-ai-line, .c3-find-toggle',
 ].join()
 const seen = (page: Page): Promise<Seen[]> =>

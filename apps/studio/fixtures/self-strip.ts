@@ -1,8 +1,9 @@
 // By the simulated evening (self-story.ts), what is no part of Sophia: which evening it is, what is made to fail, and the evening played through.
-import { stops, tale } from './self-act.ts'
+import { plugsBack, stops, tale } from './self-act.ts'
 import { goesOffline, nextDay, startStory, takes } from './self-story.ts'
 import { isPlaying, plays, stopsPlaying } from './self-play.ts'
 import { hasSound, setSound } from './self-voice.ts'
+import { heard } from '../src/next/self/sounds.ts'
 import { empty, now, set } from '../src/next/self/store.ts'
 import type { Fault, SelfServer } from './next-self.ts'
 import './self-strip.css'
@@ -24,6 +25,10 @@ function goesTo(change: (fx: readonly string[]) => readonly string[]): void {
 const isEvening = () => location.href.includes('map=at-21')
 const evening = (is: string) => () => goesTo((fx) => [...fx.filter((one) => !/^self(?:=|$)/u.test(one)), `self=${is}`])
 
+function soundOn(): void {
+  setSound(!hasSound())
+  heard(hasSound())
+}
 let another = false
 function goesToNextDay(server: SelfServer): void {
   if (another) return
@@ -47,6 +52,8 @@ const groupsOf = (first: boolean, server: SelfServer): readonly (readonly Button
   [
     { label: () => 'Block the microphone', on: () => tale.deaf, run: () => (tale.deaf = !tale.deaf) },
     { label: () => 'Unplug it as I talk', on: () => tale.unplugged, run: () => (tale.unplugged = !tale.unplugged) },
+    { label: () => 'Plug it back in', run: plugsBack },
+    { label: () => 'Think for long', on: () => tale.slow, run: () => (tale.slow = !tale.slow) },
     { label: () => 'Say nothing', on: () => tale.silent, run: () => (tale.silent = !tale.silent) },
     { label: () => 'Hear me wrong', on: () => tale.mishears, run: () => (tale.mishears = !tale.mishears) },
     { label: () => 'Weaken the connection', on: () => tale.weak, run: () => (tale.weak = !tale.weak) },
@@ -63,7 +70,7 @@ const groupsOf = (first: boolean, server: SelfServer): readonly (readonly Button
       on: isPlaying,
       run: () => (isPlaying() ? stopsPlaying() : void plays()),
     },
-    { label: () => 'Sound', on: hasSound, run: () => setSound(!hasSound()) },
+    { label: () => 'Sound', on: hasSound, run: soundOn },
     {
       label: () => 'Evening',
       on: isEvening,

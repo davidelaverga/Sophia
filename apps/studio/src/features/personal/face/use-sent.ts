@@ -8,8 +8,8 @@ import type { Unsent } from './told.ts'
 
 /** What can be done with the field from beside it (PersonalComposer.tsx). */
 export interface Field {
-  /** As its own Send does. */
-  send: () => void
+  /** As its own Send does; whether it is on its way. */
+  send: () => Promise<boolean>
   /** Those words leave it, if it still has them. */
   drop: (text: string) => void
   /** What is written in it. */
@@ -51,6 +51,7 @@ export function useSent(turns: readonly ShownTurn[], field: RefObject<Field | nu
     setMissed(null)
   }, [turns, missed, field])
   return {
+    written: written.trim(),
     unsent: missed && { why: missed.why, same: written.trim() === missed.text },
     onDraft: setWritten,
     begins: () => {

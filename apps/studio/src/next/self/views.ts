@@ -15,6 +15,8 @@ export interface Item {
   /** Too long to be said large: it is read. */
   long: boolean
   thing: Thing | null
+  /** It is on its way to her, and not with her yet. */
+  way?: boolean
   /** Nothing of the talk: it has no place among what was said. */
   apart?: boolean
 }
@@ -83,6 +85,8 @@ export interface Asked {
 }
 
 const PAPERS = 46
+/** Of the way down to the field, where what is on its way is seen: out of it, and not with her. */
+const WAY_UP = 0.6
 /** The way to everything: how high over the field, and how much of its width it takes. */
 const OVER = 44
 const WAY = 150
@@ -175,6 +179,9 @@ function alone(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid 
   y += card
   for (const [i, item] of now.entries()) {
     at.set(item, { x: (c.w - w) / 2, y, o: 1 })
+    // What isn't with her yet is between the two, half the way up.
+    if (item.way)
+      at.set(item, { x: (c.w - w) / 2, y: Math.max(y, y + (foot.y - y - (heights[i] ?? 0)) * WAY_UP), o: 1 })
     y += (heights[i] ?? 0) + 14
   }
   return {

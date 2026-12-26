@@ -381,6 +381,10 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 - **Needed.** A talk that belongs to a person and to their space's epoch, with nobody else in it: begin, end, and a token for its sound. Each turn of it as the
   written ones are (`author`, `text`, `createdAt`, in one order with those), with when each word was said, so that it can be shown as it is heard; and
   how a turn ended (whole, or cut in on, and at which word). Erasing the space ends the talk and takes its turns.
+- **So that little has to be read.** With each word heard, how sure it is, and what else it may have been, so that she asks for one word and not for all of it;
+  a turn corrected by the person, by word, before she answers it, or in place of the one she answered; what was heard kept when a microphone or the
+  connection goes, and the same turn gone on with; and the two or three things she says of the talk itself («There you are», «I can't hear you yet») in
+  her own voice.
 - **Said on the screen, and to be true.** «No recording was kept.» It is written on the page once a talk ends: the sound must not be stored.
 - **Open for the owner.** Whether a talk is spent from the same allowance as the written turns; how long one may last; and whether a person under a
   hold may begin one.

@@ -24,9 +24,9 @@ one place to another, and nothing is cut.
 
 | | In the app | On the fixture page |
 | --- | --- | --- |
-| The written talk, her replies, failures, Ask again, Find, earlier days, drafts, offline | the API's, as everywhere | simulated answers (`fx=map,self`, with `slow`, `fails`, `long`, `notes`, `new`) |
+| The written talk, her replies, failures, Ask again, what goes by itself once back, Find, earlier days, drafts, offline | the API's, as everywhere | simulated answers (`fx=map,self`, with `slow`, `fails`, `long`, `notes`, `new`) |
 | Notes: keep, forget, carry | the API's | the same writes, kept by the page |
-| Her voice: Talk, Mute me, End talk, Cut in | not there: no button | `fx=map,self=tonight` or `self=first` |
+| Her voice: Talk, Mute me, Hang up, Cut in | not there: no button | `fx=map,self=tonight` or `self=first` |
 | What she makes: the letter, the weekend, the picture, the card, the list | not there: nothing hints at it | the same |
 
 What they need is asked in `BACKEND_REQUESTS.md`, 17 and 18. The app has a place for whoever tells it of them (`next/self/director.ts`), and nobody is
@@ -34,24 +34,48 @@ in it.
 
 ## What can happen
 
-One always knows three things without looking for them: what goes on, whether what was sent is with her, and what can be done. All of it is said in one place, by
-her name, and never that she is here while something isn't as it was asked (`features/personal/face/told.ts`, one rule with its tests).
+One always knows three things without looking for them: whose turn it is, whether what was said got to her, and, where something is wrong, on whose side. It is
+seen first, said in a few words, and heard in a talk aloud. Nothing is put on the page for it: it is told by what is there already, her light, one's own words
+and one's microphone (a line drawn between the two was tried, and took from the page what it is good for).
 
-| What happens | What is said | What is kept | What can be done |
+- **Where it is wrong is where it is seen.** What is the person's (a microphone, a session that ended): she is as well as ever, and it is their end that changes.
+  Between the two: she is far, small and pale, and comes nearer each time the page really tries again. Hers: she is here, and pale.
+- **One's words say whether she has them.** On their way they are half the way up, with the arrow they were sent with; with her they are by her, and it is a tick;
+  not sent, they are back in the box, which is marked.
+- **A sentence of eight words at most**, six more only where without them one would doubt, and one button, where one is needed. Where there is nothing to press, it
+  says what comes next. «Why?» has the rest, for whoever asks, and whoever hears the page has all of it.
+
+`features/personal/face/told.ts` is that one rule. Its tests fail if two moments that ask for different things look the same, if one says too much, or if
+one leaves out why.
+
+| What happens | What is seen | What is said | What can be done |
 | --- | --- | --- | --- |
-| It is on its way | is getting your message, and from 3 s for how long; from 10 s, that she hasn't got it yet | its words, on the device | Stop sending |
-| It was refused | didn't get your message | its words, back in the box | Send it again |
-| The connection broke | may not have got your message | the same, under the same key: she won't get it twice | Send it again |
-| Changed after that | that she may get both, for it is another message | | Send it again |
-| It got there, and its answer was lost | nothing: it is seen to be in the talk, once, and the box is free | | |
-| The session ended | didn't get your message; one was signed out | its words go along, copied | Copy my words and sign in |
-| She takes long (20 s) | is thinking, for how long, and that one needn't wait here | the answer is made all the same | Notify me when she answers |
-| The server goes while she answers | has your message; the connection was lost | it is asked again every 5 s | Check now |
-| No connection | can't be reached, or has your message where she does | what is written waits in the box | |
-| The talk can't be opened | couldn't open your conversation; all of it is safe | it is asked again every 10 s | Try again |
-| She can't answer here | can't answer here right now, and that nothing new would be kept | what was said, and the notes | Check again |
-| She couldn't answer one | said under it, as everywhere | the message | Ask again |
-| Aloud, simulated: no microphone, unplugged, muted, silent, weak connection, heard wrong | each apart; the bar says «Not hearing you» while she doesn't | the last she heard | Keep talking, Write instead, or put right what she heard, where it is |
+| It is on its way | the words half the way up, ↑ | Sending to Sophia; from 10 s, that she hasn't got it yet | Stop sending |
+| She has it | the words by her, ✓ | is thinking; from 20 s, still thinking | Notify me when she answers |
+| It was refused | the words back in the box; she is pale | didn't get your message | Send it again |
+| The connection broke | the same | may not have got it; she'll only get it once | Send it again |
+| Changed after that | the same | that she may get both, for it is another message | the field's own Send |
+| It got there, and its answer was lost | it is in the talk, once, and the box is free | nothing | |
+| The session ended | the words in the box, and she is as ever | Not sent: you've been signed out | Copy my words and sign in; once in, the field asks for them |
+| The server goes while she answers | she is far; the words by her, ✓ | Connection lost, but Sophia has your message | Reconnect now; it is tried every 5 s |
+| No connection | she is far | You're offline, and that she has it where she does | Send it when I'm back: once, by itself, only those very words, while the page is open |
+| The talk can't be opened | she is far | Couldn't open your conversation. Nothing is lost. | Try now; it is tried every 10 s |
+| She can't answer here | she is pale, and the field shut | can't answer right now | Check again |
+| She couldn't answer one | said under it, as everywhere | | Ask again |
+
+A talk aloud, simulated. She says it herself where she can, for one may not be looking; and where she can't, a plucked string does (`next/self/sounds.ts`): joined, gone,
+muted, unplugged, broken off, and that it is one's turn.
+
+| What happens | What is seen | What is heard | What can be done |
+| --- | --- | --- | --- |
+| One speaks; she does | the microphone swells, and the sound goes by in one's colour; in hers | both | Cut in |
+| Muted | the microphone is what unmutes, by its name | it is let go | Unmute me |
+| The microphone is unplugged | its ring is red, and what was heard stays | it falls; back, «There you are. Go on, I have what you said so far.» | nothing, plugged in again; or another microphone, or write |
+| The browser blocks it | where it is allowed, drawn | | Try again, or write |
+| Nothing is heard | she listens | «I can't hear you yet. Is it the right microphone?» | another microphone, or write |
+| The connection is weak; gone | her light comes and goes; she is far | it breaks; back, «You're back. I have everything you said.», and what was cut is said again | nothing |
+| She isn't sure of a word | that word is marked | «Did you say “write”, or “ride”?» | either, by a press |
+| She heard wrong | any word of it can be pressed, and changed there | | Done, Cancel |
 
 **Not there when she answers.** Her answer is waited for anywhere in the app (`face/Watch.ts`). Home says she thinks, that she answered, that she couldn't, and what was
 left unsent. The tab's name says it came. A notification, to whoever asked for it on that browser, says only that she did, never what. Back in the space, when

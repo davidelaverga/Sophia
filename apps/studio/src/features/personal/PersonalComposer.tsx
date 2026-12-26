@@ -400,7 +400,7 @@ interface Props {
 }
 
 /** The field as whoever is beside it has it: what is written there, sent and taken out. */
-function useHeld({ onDraft, hold }: Props, draft: ReturnType<typeof useDraft>, send: () => void) {
+function useHeld({ onDraft, hold }: Props, draft: ReturnType<typeof useDraft>, send: () => Promise<boolean>) {
   const { text } = draft
   useEffect(() => onDraft?.(text), [text, onDraft])
   useEffect(() => {
@@ -652,7 +652,7 @@ export function PersonalComposer(props: Props) {
   useEffect(() => onListening(dictation.listening), [dictation.listening, onListening])
   const { online, ready, waiting: offline } = useWaiting(state, behind || hidden)
   const send = useSend(account, draft, ready, busy, props)
-  useHeld(props, draft, () => void send())
+  useHeld(props, draft, () => send())
   useHanded(props, ready, send, draft)
   // Offline, a way's words wait as a draft: the line says offline while it is, and the draft once back.
   useStarter(starter, ready && !busy, send, offline ? (words) => addWords(draft, words, KEPT) : null)
@@ -670,7 +670,7 @@ export function PersonalComposer(props: Props) {
       {props.destination}
       {/* Why dictation stopped leads until the next attempt or the next word written (dictation-and-notify-said.md). */}
       <Over
-        note={offline && !(quiet && text === '') ? OFFLINE_WAITS : (dictation.said ?? handedWaiting(props) ?? note)}
+        note={offline && !quiet ? OFFLINE_WAITS : (dictation.said ?? handedWaiting(props) ?? note)}
         count={counted ? length : null}
       />
       <Bar

@@ -14,7 +14,7 @@ import { Paper } from './Paper.tsx'
 import { entriesOf } from './said.ts'
 import { useSelf, type Act, type HerIs, type Mode, type Self } from './store.ts'
 import { Talked } from './Talked.tsx'
-import { AT_REST, useAnswered, useBegins, useHints, useNotes, useOwn } from './use-self.ts'
+import { AT_REST, useAnswered, useBegins, useHints, useNotes, useOwn, useSounds } from './use-self.ts'
 import { useKeys } from './use-keys.ts'
 import { useStage } from './use-stage.ts'
 import { useTold } from './use-told.ts'
@@ -65,7 +65,12 @@ function Choices({ box, choices }: { box: RefObject<HTMLDivElement | null>; choi
   return (
     <div ref={box} className="self-choices">
       {choices.map((choice, i) => (
-        <button key={choice.label} type="button" data-first={i === 0 || undefined} onClick={() => answers(choice)}>
+        <button
+          key={choice.label}
+          type="button"
+          data-first={(i === 0 && !choice.aside) || undefined}
+          onClick={() => answers(choice)}
+        >
           {choice.label}
         </button>
       ))}
@@ -122,11 +127,16 @@ const AT_EASE: ReadonlySet<Mode> = new Set<Mode>(['rest', 'wait', 'listen', 'sto
 const saysOf = (here: HerIs | null, told: HerIs | null): HerIs | null =>
   !here || (told && told.is !== 'rest' && AT_EASE.has(here.is)) ? told : here
 
+/** What is said under her name says it. */
+const UNSAID = { is: 'stuck', near: 'here' } as const
 /** How it is seen, for the sheet: all of it, something open, and what was written that isn't with her. */
-const marksOf = ({ reads, open }: Self, { unsent }: SelfSpaceProps) => ({
+const marksOf = ({ reads, open }: Self, { unsent }: SelfSpaceProps, her: HerIs | null) => ({
+  'data-near': her?.near ?? 'here',
   'data-page': reads || undefined,
   'data-open': open !== null || undefined,
   'data-unsent': unsent !== null || undefined,
+  // It is sent again by her name, and there is one button for it.
+  'data-again': unsent?.same || undefined,
 })
 
 /** All that was said, and what is said by her name now. */
@@ -152,8 +162,9 @@ export function SelfSpace(props: SelfSpaceProps) {
   const page = self.reads
   const panel = useNotes(props, is.open)
   const { entries, her, more } = useSaid(props, is, page)
-  const mode = her?.is ?? 'stuck'
-  const { refs, stage, last, lays } = useStage({ self, mode, evening: props.evening, hidden: props.hidden })
+  const { is: mode, near } = her ?? UNSAID
+  useSounds(is, near, mode)
+  const { refs, stage, last, lays } = useStage({ self, mode, near, evening: props.evening, hidden: props.hidden })
   const hints = useHints(refs.foot, !AT_REST.has(mode) || is.choices.length > 0)
   // Find is open: it is all of it, for as long as it is.
   const turns = !needsAll && (page || more)
@@ -162,7 +173,7 @@ export function SelfSpace(props: SelfSpaceProps) {
   useKeys(props.covered || props.hidden || needsAll)
   return (
     <FindLens value={props.lens}>
-      <div ref={refs.root} className="self" {...marksOf(self, props)} data-typing-scope inert={props.covered}>
+      <div ref={refs.root} className="self" {...marksOf(self, props, her)} data-typing-scope inert={props.covered}>
         <div ref={refs.tint} className="self-tint" aria-hidden />
         <div ref={refs.glow} className="self-glow" aria-hidden />
         <Talked {...{ props, entries, page }} />

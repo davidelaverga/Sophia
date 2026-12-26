@@ -2,6 +2,7 @@
 // too, and it is the same piece wherever it goes. React says what there is (SelfSpace.tsx); here is only where it is seen.
 import type { Item, Laid, Place } from './views.ts'
 import { calm } from '../../features/home/moves.ts'
+import type { Near } from '../../features/personal/face/told.ts'
 import { BALL, CANVAS, Orb, type Mood } from './orb.ts'
 import type { Mode } from './store.ts'
 import { Spring, Springs } from './spring.ts'
@@ -28,6 +29,9 @@ export interface Live {
   open: Thing | null
   /** By the letters she is at, or by the piece. */
   close: boolean
+  near: Near
+  /** How many times it was tried to reach her again, by itself or by a press. */
+  tried: number
 }
 type Pos = Springs<'x' | 'y' | 's' | 'o'>
 
@@ -42,9 +46,16 @@ const MOVES: Readonly<Record<Mode, Partial<Mood>>> = {
   stuck: { pale: 0.7 },
   offline: { pale: 1 },
   stopped: { pale: 0.3 },
+  yours: { listen: 0.5 },
 }
+/** As large as she is seen: out of reach she is far, and tried again she comes nearer for a moment. */
+const FAR = 0.56
+const NEARER = 0.7
+const TRIES = 700
+/** Something got to her: her light takes it in. */
+const TAKES = 420
 /** The key of what is on its way (conversation-view.ts), and how long it takes to go back. */
-const SENDING = 'sending'
+export const SENDING = 'sending'
 const BACK = 460
 const px = (n: number) => `${n.toFixed(2)}px`
 const to = (x: number, y: number, s?: number) =>
@@ -75,6 +86,8 @@ export class Stage {
   private where = ''
   private sent: HTMLElement | null = null
   private tall = 0
+  private tried = -Infinity
+  private took = -Infinity
   private readonly pointer = { x: 0, y: 0, on: false }
   private readonly tones = { up: '', low: '' }
   private readonly orb = new Springs({ x: 0, y: 0, r: 20 }, 120, 19)
@@ -104,6 +117,7 @@ export class Stage {
   readonly stop: () => void
 
   tells(live: Live): void {
+    if (live.tried > this.live.tried) this.tried = performance.now()
     this.live = live
     Object.assign(this.light.wants, { listen: 0, think: 0, speak: 0, work: 0, pale: 0 }, MOVES[live.mode])
   }
@@ -160,8 +174,10 @@ export class Stage {
     if (is) this.sent = is.el
     if (is || !pos) return
     const heir = items.find((item) => item.now && item.who === 'you' && !this.pos.has(item.key))
-    if (heir) this.pos.set(heir.key, pos)
-    else if (this.sent && !first) this.goesBack(this.sent, pos)
+    if (heir) {
+      this.pos.set(heir.key, pos)
+      this.took = performance.now()
+    } else if (this.sent && !first) this.goesBack(this.sent, pos)
     this.sent = null
   }
   private goesBack(el: HTMLElement, pos: Pos): void {
@@ -233,8 +249,8 @@ export class Stage {
   }
   private draws(laid: Laid, dt: number, at: number): void {
     const loud = this.live.loud()
-    this.light.wants.amp = loud
-    this.herGoes(laid)
+    this.lights(loud, at)
+    this.herGoes(laid, at)
     for (const one of [this.orb, this.her, this.foot, this.margin, this.choices, this.scroll]) one.step(dt)
     this.looks()
     this.light.draw(dt)
@@ -244,10 +260,31 @@ export class Stage {
     const comes = between((at - this.comes - 300) / 260)
     for (const item of this.items) this.drawsOne(item, laid, dt, item.thing ? 1 : comes)
   }
-  private herGoes({ orb }: Laid): void {
+  /** Her light with whoever speaks, with what gets to her, and with how well she is reached. */
+  private lights(loud: number, now: number): void {
+    const { wants } = this.light
+    const [took, tries] = [(now - this.took) / TAKES, now - this.tried < TRIES]
+    const takes = took < 1 ? Math.sin(took * Math.PI) : 0
+    wants.amp = Math.max(loud, takes)
+    if (takes > 0) wants.listen = 1
+    else if (this.live.mode === 'think') wants.listen = 0
+    if (this.live.near === 'far') wants.pale = tries ? 0.35 : 1
+    // It comes and goes, and never evenly: that is how it is heard too.
+    if (this.live.near === 'weak') wants.pale = calm() || Math.sin(now / 170) + Math.sin(now / 73) > 0.2 ? 0.9 : 0.1
+  }
+  /** How large she is seen, of what there is room for. */
+  private seenAs(now: number): number {
+    const { near } = this.live
+    if (near === 'far') return now - this.tried < TRIES ? NEARER : FAR
+    if (near === 'comes') return calm() ? NEARER : NEARER + 0.06 * Math.sin(now / 420)
+    return 1
+  }
+  private herGoes({ orb }: Laid, now: number): void {
     const at = this.live.at()
     const { left, top } = this.parts.root.getBoundingClientRect()
-    this.orb.to(at ? { x: at.x - left, y: at.y - top, r: this.live.close ? 11 : 15 } : orb)
+    this.orb.to(
+      at ? { x: at.x - left, y: at.y - top, r: this.live.close ? 11 : 15 } : { ...orb, r: orb.r * this.seenAs(now) },
+    )
   }
   private looks(): void {
     const [x, y] = [this.pointer.x - this.orb.get('x'), this.pointer.y - this.orb.get('y')]
@@ -296,7 +333,8 @@ export class Stage {
     const pos = this.pos.get(item.key)
     if (!pos) return
     pos.step(dt)
-    const y = pos.get('y') - (this.rolls.get(item.key) ? this.scroll.x : 0)
+    const floats = item.way && !calm() ? Math.sin(performance.now() / 520) * 4 : 0
+    const y = pos.get('y') + floats - (this.rolls.get(item.key) ? this.scroll.x : 0)
     const [x, s, o] = [pos.get('x'), pos.get('s'), pos.get('o') * comes]
     // As it goes it is gone well before it is out.
     const seen = laid.at.has(item) || this.carried.has(item.key) ? o : Math.max(0, o * 2.2 - 1.2)

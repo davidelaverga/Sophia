@@ -37,7 +37,7 @@ const stop = () =>
 
 const FROM: readonly LineId[] = ['m1', 'm2', 'm3']
 async function goesOver(letter: Letter, a: Going) {
-  hers('write', 'is going over what you told her', { timed: true, acts: [stop()] })
+  hers('write', 'is going over what you told her', { acts: [stop()] })
   const quotes = letter.quotes(FROM.map((id) => ({ id, text: LINES[id].text })))
   await pause(200, a)
   for (const quote of quotes) {
@@ -60,7 +60,8 @@ function breaksOff(): void {
     writeLetter()
   }
   hers('stuck', 'couldn’t finish the letter', {
-    why: 'The service she writes with closed the connection halfway. What’s written is kept, and nothing is lost.',
+    short: 'What’s written is kept.',
+    why: 'The service she writes with closed the connection halfway. Nothing is lost.',
     acts: [
       { label: 'Go on from there', run: writeLetter },
       { label: 'Start again', quiet: true, run: again },
@@ -69,7 +70,7 @@ function breaksOff(): void {
 }
 /** Word by word, each line of hers from where it was said; whether it came to its end. */
 async function writes(letter: Letter, a: Going): Promise<boolean> {
-  hers('write', 'is writing the letter', { timed: true, acts: [stop()], at: by(letter.next()?.word, 14) })
+  hers('write', 'is writing the letter', { acts: [stop()], at: by(letter.next()?.word, 14) })
   let [paragraph, nth] = ['', 0]
   for (let next = letter.next(); next; next = letter.next()) {
     if (next.paragraph !== paragraph) {
@@ -96,7 +97,7 @@ export const writeLetter = act(async (a) => {
   opens('letter')
   if (!begun) await goesOver(letter, a)
   if (!(await writes(letter, a))) return breaksOff()
-  hers('check', 'is checking it against what you said', { timed: true })
+  hers('check', 'is checking it against what you said')
   await pause(1100, a)
   letter.keep('sophia', 'The letter, with your words')
   note('Wrote the letter. One part is her own idea: the weekend by the sea')
@@ -162,7 +163,7 @@ async function changes(how: Way, a: Going) {
   letter.elOf(id)?.blur()
   letter.open(false)
   letter.changing(id, true)
-  hers('write', `is making that part ${how}`, { timed: true, at: by(letter.wordsOf(id)[0], 10) })
+  hers('write', `is making that part ${how}`, { at: by(letter.wordsOf(id)[0], 10) })
   await pause(420, a)
   for (const word of letter.wordsOf(id).toReversed()) {
     word.classList.remove('on')
@@ -235,7 +236,7 @@ const tellsTrain = act(async (a) => {
   if (!letter) return rest()
   opens('letter')
   letter.turnTo('letter')
-  hers('write', 'is telling the letter', { timed: true, at: by(letter.elOf('come'), -60) })
+  hers('write', 'is telling the letter', { at: by(letter.elOf('come'), -60) })
   await pause(700, a)
   letter.open(false)
   const word = letter.tells('come', 'train', '10:30')

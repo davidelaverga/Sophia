@@ -6,7 +6,8 @@ import { closes, opens, thingOf } from './acts.ts'
 import { directorNow } from './director.ts'
 import { NOTES, notesPaper } from './notes.ts'
 import type { Entry } from './said.ts'
-import { empty, now as selfNow, set, type Mode } from './store.ts'
+import { soundOf, sounds, type Heard } from './sounds.ts'
+import { empty, now as selfNow, set, type Mode, type Self } from './store.ts'
 import type { useStage } from './use-stage.ts'
 
 /** All of it is of one person and one space: emptied, or with another here, nothing of it is left. */
@@ -97,4 +98,15 @@ export function useAnswered(entries: readonly Entry[], reads: boolean): boolean 
   const was = useRef(last)
   if (!reads) was.current = last
   return reads && last !== was.current
+}
+
+/** What happens to a talk aloud is heard too: one may not be looking. */
+export function useSounds({ talks, muted, deaf }: Self, near: Heard['near'], mode: Mode): void {
+  const was = useRef<Heard>({ talks: false, muted: false, deaf: null, near: 'here', mode: 'rest' })
+  useEffect(() => {
+    const is = { talks, muted, deaf, near, mode }
+    const sound = soundOf(was.current, is)
+    was.current = is
+    if (sound) sounds(sound)
+  }, [talks, muted, deaf, near, mode])
 }

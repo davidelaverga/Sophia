@@ -2,7 +2,7 @@
 // letter, plans a weekend, paints its sea and makes a card of two of them, saying all along what she is doing and, where she can't, why. It
 // is what would tell the space of it in the app (next/self/director.ts), where nobody does yet. All of it is made up, and nothing leaves
 // the page.
-import { adds, asks, busy, hers, note, opens, rest, thingOf } from '../src/next/self/acts.ts'
+import { adds, asks, busy, hers, note, opens, rest, says, shows, thingOf } from '../src/next/self/acts.ts'
 import { direct, type Can, type Director } from '../src/next/self/director.ts'
 import { space } from '../src/next/self/made.ts'
 import { now, set } from '../src/next/self/store.ts'
@@ -19,6 +19,7 @@ import {
   tells,
   thinks,
   writesInstead,
+  wrong,
   type Going,
 } from './self-act.ts'
 import { FLAT } from './self-content.ts'
@@ -26,7 +27,7 @@ import { changesPart, letterNow, offerLetter, partAloud, takesOut } from './self
 import { LINES, type LineId } from './self-lines.ts'
 import { goesOn } from './self-next.ts'
 import { joinsCard, offersSea } from './self-sea.ts'
-import { hush, loudness } from './self-voice.ts'
+import { hush, loudness, sayLine } from './self-voice.ts'
 import { checksTrain, plansWeekend, weekendNow } from './self-weekend.ts'
 import { nextWords, understands } from './self-words.ts'
 
@@ -47,8 +48,7 @@ const offersKeep = act(async (a) => {
   await tells('s9', a)
   const keeps = act(async (b) => {
     const kept = (await can?.keep(KEEPS)) === true
-    if (!kept)
-      return hers('stuck', 'couldn’t keep it', { why: 'It isn’t in your notes. You can write it there yourself.' })
+    if (!kept) return hers('stuck', 'couldn’t keep it', { short: 'You can write it there yourself.' })
     note('Kept, because you said so: it’s in your notes')
     await tells('s10y', b)
     rest()
@@ -90,11 +90,12 @@ async function goesOnTalking(a: Going): Promise<void> {
     await thinks(a)
     tale.talked += 1
     await tells(hersNext, a)
-    if (nextLine()) hers('listen', 'is listening to you')
+    if (nextLine()) hers('listen', 'is listening')
   }
   if (!tale.offered) return offerLetter()
-  hers('listen', 'is listening to you', {
-    why: 'In this simulation she only hears Mara’s story. Write to her what you’d like: “plan the weekend”, “paint the sea”.',
+  hers('listen', 'is listening', {
+    short:
+      'In this simulation she only hears Mara’s story. Write to her what you’d like: “plan the weekend”, “paint the sea”.',
   })
 }
 function deaf(): void {
@@ -104,8 +105,11 @@ function deaf(): void {
     note('The microphone works again')
     begins()
   }
-  hers('stuck', 'can’t hear you', {
-    why: 'Your browser is blocking the microphone. Allow it from the address bar, and try again. You can write to her meanwhile.',
+  hers('yours', '', {
+    name: 'Your browser is blocking the microphone',
+    short: 'Allow it in the address bar.',
+    why: 'Browsers ask you before a page may listen. Until you allow it Sophia can’t hear you, and you can write to her.',
+    allows: true,
     acts: [
       { label: 'Try again', run: again },
       { label: 'Write instead', quiet: true, run: writesInstead },
@@ -117,7 +121,7 @@ function begins(): void {
   if (tale.deaf) return deaf()
   set({ talks: true, muted: false })
   note('You began to talk')
-  if (now().choices.length > 0) return hers('listen', 'is listening to you', { why: 'Say it, or press an answer.' })
+  if (now().choices.length > 0) return hers('listen', 'is listening for your answer')
   if (!busy()) talks()
 }
 function ends(): void {
@@ -134,24 +138,41 @@ function ends(): void {
 
 /* ── No connection ── */
 const offlineSays = () =>
-  hers('offline', 'can’t be reached', {
-    why: 'You’re offline. All you said and made is kept on this screen, and she goes on by herself when you’re back.',
+  hers('offline', 'Sophia goes on when you’re back', {
+    name: 'You’re offline.',
   })
 let before = now().her
+/** Tried again by itself, and seen to be: the ends of the line look for each other. */
+const TRIES = 3000
+let tries: ReturnType<typeof setInterval> | undefined
 export function goesOffline(on: boolean): void {
   tale.offline = on
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => !on })
   window.dispatchEvent(new Event(on ? 'offline' : 'online'))
+  clearInterval(tries)
   if (on) {
     before = now().her
     hush()
     note('The connection dropped', 'no')
+    tries = setInterval(() => set({ tried: now().tried + 1 }), TRIES)
     return offlineSays()
   }
   note('The connection is back')
   if (now().choices.length > 0) return asks(now().choices)
-  if (isGoing() && before) set({ her: { ...before, since: before.since === null ? null : performance.now() } })
-  else rest()
+  if (!isGoing() || !before) return rest()
+  const was = before
+  if (now().talks) void saysBack().then(() => set({ her: was }))
+  else set({ her: was })
+}
+/** Whoever was talking may not be looking: she says that they are back, and that nothing was lost, and what went on waits for her. */
+async function saysBack(): Promise<void> {
+  tale.offline = true
+  hers('speak', 'is speaking')
+  const { live } = now()
+  const key = says('sophia', LINES.q5.text, 'q5')
+  await sayLine('q5', (nth) => shows(key, nth + 1))
+  set({ live })
+  tale.offline = false
 }
 
 /* ── What one writes ── */
@@ -181,6 +202,7 @@ const story: Director = {
   ends,
   mutes,
   cutsIn,
+  wrong,
   corrected,
   loud: loudness,
   hints: () => {

@@ -51,7 +51,7 @@ const adding: Reads = (words, text) => {
     const what = text.replace(/^add /iu, '').replace(/ (?:to|for) (?:the )?(?:list|flat).*$/iu, '')
     list.add(what, 'sophia')
     note('Added it to the list')
-    hers('rest', 'added it to the list', { why: 'It’s the last line.' })
+    hers('rest', 'added it to the list', { short: 'It’s the last line.' })
   }
 }
 const DAYS = ['friday', 'saturday', 'sunday']
@@ -95,7 +95,7 @@ const ofSea: Reads = (words) => {
       sea.keep('sophia', 'Another hour')
       note('Changed the hour of the picture')
     }, 16)
-    hers('rest', 'moved the sun', { why: 'You can move it too.' })
+    hers('rest', 'moved the sun', { short: 'You can move it too.' })
   }
 }
 /** The picture, wherever it is by now. */
