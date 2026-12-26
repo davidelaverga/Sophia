@@ -71,18 +71,18 @@ function jsonObject(raw: string): Record<string, unknown> {
 
 function checkBody(path: string, body: string | undefined, operation: ReturnType<typeof bindOperation>) {
   if (body === undefined || (!['receipts', 'observations'].includes(path) && !path.startsWith('research/')))
-    return false
+    return undefined
   const posted = jsonObject(body)
   const target = operation()
   if (!target) throw refused()
   if (path.startsWith('research/')) {
     if (posted.attemptId !== target.attemptId) throw refused()
-    return false
+    return posted
   }
   const batch = path === 'receipts' ? posted.receipts : posted.observations
   if (!Array.isArray(batch) || !batch.every((row: unknown) => record(row) && row.attemptId === target.attemptId))
     throw refused()
-  return path === 'observations' && batch.some((row: unknown) => record(row) && row.type === 'turn/end')
+  return posted
 }
 
 function commandMatches(row: unknown, target: PrivateResearchOperation | undefined) {
@@ -97,9 +97,22 @@ function commandMatches(row: unknown, target: PrivateResearchOperation | undefin
   )
 }
 
-function checkCommands(raw: string, target: PrivateResearchOperation | undefined) {
+function checkCommands(raw: string, target: PrivateResearchOperation | undefined, cleanup?: Set<string>) {
   const { commands } = jsonObject(raw)
   if (!Array.isArray(commands) || !commands.every((row: unknown) => commandMatches(row, target))) throw refused()
+  if (!cleanup) return
+  const stops = commands.map((row: unknown) => {
+    if (
+      !record(row) ||
+      !record(row.command) ||
+      row.command.kind !== 'stop' ||
+      typeof row.command.commandId !== 'string' ||
+      !uuid.test(row.command.commandId)
+    )
+      throw refused()
+    return row.command.commandId
+  })
+  for (const id of stops) cleanup.add(id)
 }
 
 function checkHello(raw: string, projectId: string) {
@@ -108,9 +121,29 @@ function checkHello(raw: string, projectId: string) {
   if (hello.projectId !== projectId || !Array.isArray(hello.bindings) || hello.bindings.length !== 0) throw refused()
 }
 
-function published(raw: string, target: PrivateResearchOperation | undefined) {
+function submitted(raw: string, target: PrivateResearchOperation | undefined, posted?: Record<string, unknown>) {
   const result = jsonObject(raw)
-  return !!target && result.taskId === target.taskId && (result.outcome === 'published' || result.outcome === 'blocked')
+  if (
+    !target ||
+    result.taskId !== target.taskId ||
+    typeof posted?.nativeSessionId !== 'string' ||
+    !posted.nativeSessionId ||
+    (result.outcome !== 'published' && result.outcome !== 'blocked')
+  )
+    throw refused()
+  return {
+    outcome: result.outcome,
+    session: posted.nativeSessionId,
+    stops: new Set<string>(),
+    turnEnded: false,
+    stopChecked: false,
+  }
+}
+
+function sameSession(batch: unknown, session: string, match: (row: Record<string, unknown>) => boolean) {
+  return (
+    Array.isArray(batch) && batch.some((row: unknown) => record(row) && row.nativeSessionId === session && match(row))
+  )
 }
 
 async function listen(server: Server): Promise<string> {
@@ -124,9 +157,54 @@ async function listen(server: Server): Promise<string> {
 interface GatewayControl {
   stop: AbortSignal
   finished: () => void
+  fencePaidWork: () => void
   readiness: ReadinessChannel
   order: OrderResearchRequest
   failed: () => void
+}
+
+function completionControl(operation: ReturnType<typeof bindOperation>, control: GatewayControl, projectId: string) {
+  let terminal: ReturnType<typeof submitted> | undefined
+  let finishing = false
+  return {
+    allows(path: string) {
+      return !finishing && (!terminal || !path.startsWith('research/') || path === 'research/settle')
+    },
+    inspect(raw: string, path: string, status: number, reply: ServerResponse, posted?: Record<string, unknown>) {
+      if (path === 'commands')
+        checkCommands(raw, operation(), terminal?.outcome === 'published' ? terminal.stops : undefined)
+      if (path === 'hello') checkHello(raw, projectId)
+      if (path === 'research/submit') {
+        // Fence the direct sender inside the same request order, before releasing the publication response.
+        control.fencePaidWork()
+        terminal = submitted(raw, operation(), posted)
+      }
+      if (!terminal || status !== 204) return
+      if (recordTerminalEvidence(terminal, path, posted)) {
+        finishing = true
+        reply.once('finish', () => setImmediate(control.finished))
+      }
+    },
+  }
+}
+
+function recordTerminalEvidence(
+  terminal: ReturnType<typeof submitted>,
+  path: string,
+  posted: Record<string, unknown> | undefined,
+) {
+  const { session, stops } = terminal
+  if (path === 'observations') {
+    terminal.turnEnded ||= sameSession(posted?.observations, session, (row) => row.type === 'turn/end')
+  }
+  if (path === 'receipts') {
+    terminal.stopChecked ||= sameSession(
+      posted?.receipts,
+      session,
+      (row) => row.stage === 'checked' && typeof row.commandId === 'string' && stops.has(row.commandId),
+    )
+  }
+  return terminal.turnEnded && (terminal.outcome === 'blocked' || terminal.stopChecked)
 }
 
 export async function researchGateway(
@@ -135,26 +213,20 @@ export async function researchGateway(
   select: () => PrivateResearchOperation | undefined,
   control: GatewayControl,
 ) {
-  const { stop, finished, readiness, order, failed } = control
+  const { stop, readiness, order, failed } = control
   const origin = localOrigin(service)
   const operation = bindOperation(select)
-  let submitted = false
-  function inspect(raw: string, path: string, ended: boolean, reply: ServerResponse) {
-    if (path === 'commands') checkCommands(raw, operation())
-    if (path === 'hello') checkHello(raw, projectId)
-    if (path === 'research/submit') submitted ||= published(raw, operation())
-    if (submitted && ended) reply.once('finish', () => setImmediate(finished))
-  }
+  const completion = completionControl(operation, control, projectId)
   async function forward(request: IncomingMessage, reply: ServerResponse) {
     stop.throwIfAborted()
     const { address, commands, path } = destination(request, origin)
     const headers = requestHeaders(request, service.token)
     const body = commands ? undefined : await limited(request)
-    const ended = checkBody(path, body, operation)
-    const { status, raw } = await order(() => {
+    const posted = checkBody(path, body, operation)
+    const { status, raw } = await order(async () => {
       stop.throwIfAborted()
-      if (reply.destroyed) throw refused()
-      return relayRuntimeRequest(
+      if (reply.destroyed || !completion.allows(path)) throw refused()
+      const response = await relayRuntimeRequest(
         readiness,
         { route: path + address.search, service, headers, ...(body !== undefined && { body }) },
         stop,
@@ -163,8 +235,16 @@ export async function researchGateway(
         failed()
         throw error
       })
+      if (response.status >= 200 && response.status < 300) {
+        try {
+          completion.inspect(response.raw, path, response.status, reply, posted)
+        } catch (error) {
+          if (path === 'research/submit') failed()
+          throw error
+        }
+      }
+      return response
     })
-    if (status >= 200 && status < 300) inspect(raw, path, ended, reply)
     reply.writeHead(status, raw ? { 'content-type': 'application/json' } : undefined).end(raw || undefined)
   }
   const server = createServer((request, reply) => {

@@ -385,6 +385,12 @@ test('detail · every text in Personal reads: no contrast under 4.5:1, its times
 }) => {
   await page.goto(`${PAGE}?all=1&notes=open`)
   const mine = page.locator('.msg.me').last()
+  // Let the turn and the notes layout settle before hover can scroll a moving target.
+  await mine.evaluate(async (turn) => {
+    await document.fonts.ready
+    const arriving = [turn, turn.closest('.c3-convo')].flatMap((element) => element?.getAnimations() ?? [])
+    await Promise.all(arriving.map((animation) => animation.finished.catch(() => null)))
+  })
   await mine.hover()
   await expect.poll(() => mine.locator('.at').evaluate((n) => getComputedStyle(n).opacity)).toBe('1')
   expect(await lowContrast(page, '.c3-space', '.c3-edge')).toEqual([])
