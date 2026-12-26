@@ -246,6 +246,8 @@ export function writesLetter(words: string): void {
   contents.set(letter, content)
   letter.emptied = (id) => emptied(letter, id)
   adds(letter)
+  // It is the one they are at from here on, whichever was open.
+  opens(letter.id)
   goesOn()
 }
 export function goesOn(): void {

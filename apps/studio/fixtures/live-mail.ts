@@ -76,6 +76,12 @@ class Finished extends Sheet<null> {
 
   /** The letter it is made of: what is changed there is seen here. */
   of(letter: Letter): void {
+    if (this.letter && this.letter !== letter) {
+      // Another letter goes to somebody else, and is called something else.
+      for (const { input } of [this.to, this.subject]) input.value = ''
+      this.names.replaceChildren()
+      this.mail.hidden = true
+    }
     this.letter = letter
     isMadeOf(this.id, letter)
     this.fills()
