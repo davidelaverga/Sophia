@@ -79,8 +79,11 @@ export function startPersonal(fx: ReadonlySet<string>) {
   const [on, opened] = [fx.has('map'), Date.now()]
   let epoch = 1
   const evening = fx.has('self=tonight') || fx.has('self=first')
-  const self = evening || fx.has('self') ? new SelfServer(fx, space(opened)) : null
-  if (self)
+  // `self=live`: the same place with the real Sophia, asked by a server on this computer (live-self.ts, live/server.mjs).
+  const live = fx.has('self=live')
+  const self = evening || live || fx.has('self') ? new SelfServer(fx, space(opened)) : null
+  if (self && live) void import('./live-self.ts').then((m) => m.startLive(self))
+  else if (self)
     void import('./self-strip.ts').then((m) =>
       evening ? m.startEvening(fx.has('self=first'), self) : m.startServer(self),
     )

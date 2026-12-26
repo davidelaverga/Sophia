@@ -51,8 +51,10 @@ const receipt = (operation: PersonalReceipt['operation'], more: Partial<Personal
   ...more,
 })
 
+/** Where nothing was ever said, and nothing kept. */
+const NOTHING = ['self=new', 'self=first', 'self=live']
 function saidBefore(fx: ReadonlySet<string>, base: PersonalSpace): readonly PersonalTurn[] {
-  if (fx.has('self=new') || fx.has('self=first')) return []
+  if (NOTHING.some((is) => fx.has(is))) return []
   if (!fx.has('self=tonight')) return base.turns
   const lines = [...EVENING, { author: 'sophia', text: TONIGHT, createdAt: new Date().toISOString() } as const]
   // What she takes up is from the list: the ways to arrive on a new day (arrive.ts) are no answer to it.
@@ -67,7 +69,7 @@ function saidBefore(fx: ReadonlySet<string>, base: PersonalSpace): readonly Pers
   }))
 }
 function keptBefore(fx: ReadonlySet<string>, base: PersonalSpace): readonly PersonalNote[] {
-  if (fx.has('self=new') || fx.has('self=first')) return []
+  if (NOTHING.some((is) => fx.has(is))) return []
   return fx.has('self=tonight')
     ? base.notes.slice(0, 1).map((note) => ({ ...note, text: 'Moving to the new flat in January' }))
     : base.notes

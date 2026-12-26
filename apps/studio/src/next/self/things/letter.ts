@@ -72,6 +72,12 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     this.page.append(...this.paras.map((p) => this.paragraph(p, false)))
     this.el.append(this.page, this.loose)
   }
+  /** What it is called, once that is known. */
+  named(name: string): void {
+    this.name = name
+    this.file = `${name}.txt`
+    this.el.setAttribute('aria-label', name)
+  }
   private first(): Paragraph[] {
     return this.content.paragraphs.map(({ id, parts, idea = false }) => ({ id, parts, idea }))
   }
@@ -174,10 +180,11 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     this.elOf(id)?.classList.toggle('self-changing', on)
   }
   /** It says this now, and none of its words is seen yet. Until a version is kept, `show(at)` has it as it was. */
-  replace(id: string, parts: readonly Part[]): readonly HTMLElement[] {
+  replace(id: string, parts: readonly Part[], idea = this.isIdea(id)): readonly HTMLElement[] {
     const el = this.elOf(id)
     if (!el) return []
-    this.paras = this.paras.map((p) => (p.id === id ? { ...p, parts } : p))
+    this.paras = this.paras.map((p) => (p.id === id ? { ...p, parts, idea } : p))
+    el.toggleAttribute('data-idea', idea)
     fill(el, parts, false)
     return wordsIn(el)
   }
@@ -190,6 +197,16 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     const told = (part: Part): Part => ({ ...part, t: part.t.replace(before, () => `${insert} ${before}`) })
     this.paras = this.paras.map((p) => (p.id === id ? { ...p, parts: p.parts.map(told) } : p))
     return word
+  }
+  /** A paragraph more, after another or first of all; none of its words is seen yet. */
+  takesIn(paragraph: Paragraph, after: string | null): readonly HTMLElement[] {
+    const el = this.paragraph(paragraph, false)
+    const before = after === null ? null : this.elOf(after)
+    if (before) before.after(el)
+    else this.page.prepend(el)
+    const at = this.paras.findIndex((p) => p.id === after) + 1
+    this.paras = this.paras.toSpliced(at, 0, paragraph)
+    return wordsIn(el)
   }
   takeOut(id: string): void {
     this.paras = this.paras.filter((p) => p.id !== id)
@@ -242,11 +259,11 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     }
     this.compares = true
     this.open(false)
-    const both = this.content.paragraphs.map((p) => ({
-      id: p.id,
-      was: was.find((q) => q.id === p.id),
-      is: is.find((q) => q.id === p.id),
-    }))
+    // In the order they are in now, and one that went where it was.
+    const ids = is.map((p) => p.id)
+    for (const [at, { id }] of was.entries())
+      if (!ids.includes(id)) ids.splice(ids.indexOf(was[at - 1]?.id ?? '') + 1, 0, id)
+    const both = ids.map((id) => ({ id, was: was.find((q) => q.id === id), is: is.find((q) => q.id === id) }))
     this.page.replaceChildren(
       ...both.flatMap((p) => (p.was || p.is ? [between(p.id, p.was?.parts ?? [], p.is?.parts ?? [])] : [])),
     )
