@@ -4,7 +4,7 @@
 import { asks, hers, note } from '../src/next/self/acts.ts'
 import { called } from '../src/next/self/named.ts'
 import { looksAt } from '../src/next/self/elsewhere.ts'
-import { now } from '../src/next/self/store.ts'
+import { now, set } from '../src/next/self/store.ts'
 import { act, isGoing, nudge, pause, tells, thinks, writes, type Going } from './self-act.ts'
 import { at, goesOn, HOME, stays } from './self-home-at.ts'
 
@@ -55,21 +55,21 @@ export async function opensProject(name: string, a: Going): Promise<void> {
   const row = await comesTo('projects', name, a)
   if (row) await opens(() => rowOf('project', name)?.el, a)
 }
-/** None was named, or more than one: they are there to be pressed, or named. */
+/** None was named, or more than one: they are there to be pressed, or named. It is an answer from when she begins to ask, and not only once she has. */
 const asksWhich = act(async (a) => {
   await thinks(a, 520)
   at('projects')
   await pause(900, a)
+  const each = rowsOf('project').map(({ name }) => ({
+    label: name,
+    run: act((b) => opensProject(name, b)),
+    equal: true,
+    there: true,
+  }))
+  set({ choices: each })
   await tells('k8', a)
   looksAt({ piece: 'projects', item: null, by: false })
-  asks(
-    rowsOf('project').map(({ name }) => ({
-      label: name,
-      run: act((b) => opensProject(name, b)),
-      equal: true,
-      there: true,
-    })),
-  )
+  asks(each)
 })
 
 /* ── Marked ── */
