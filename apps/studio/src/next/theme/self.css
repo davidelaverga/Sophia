@@ -18,7 +18,7 @@
   initial-value: #f5f4f8;
 }
 
-.places[data-face] {
+:is(.places[data-face], .vh-home[data-boards]) {
   --self-scheme: light;
   --self-soft: var(--hb-soft);
   --self-yours: #8f4714;
@@ -127,7 +127,7 @@
   --vn-motion-easing-self-press: cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
-.places[data-face][data-evening] {
+:is(.places[data-face], .vh-home[data-boards])[data-evening] {
   --self-scheme: dark;
   --self-soft: #b3aeab;
   --self-yours: #f0a468;
@@ -166,4 +166,11 @@
   --vn-shadow-self: 0 1px 2px rgb(10 9 14 / 0.3), 0 16px 34px -12px rgb(10 9 14 / 0.5);
   --vn-shadow-self-up: 0 2px 4px rgb(10 9 14 / 0.3), 0 30px 60px -16px rgb(10 9 14 / 0.66);
   --vn-shadow-self-takes: 0 0 0 4px rgb(150 130 255 / 0.5), var(--vn-shadow-self-up);
+}
+
+/* What comes first on Home is on light paper in the evening too (board.css): what is said on it is in the colours of the day. */
+.vh-home[data-boards][data-evening] .hb-lead {
+  --self-soft: var(--hb-soft);
+  --self-yours: #8f4714;
+  --self-line: rgb(30 28 44 / 0.1);
 }

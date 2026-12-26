@@ -59,6 +59,9 @@
   --hb-live-words: #2c6e51;
   --hb-track: #e6e4ec;
   --vn-shadow-board: 0 1px 2px rgb(30 28 44 / 0.05), 0 14px 34px -10px rgb(30 28 44 / 0.16);
+  --vn-shadow-board-made: 0 1px 2px rgb(30 28 44 / 0.08), 0 12px 26px -10px rgb(30 28 44 / 0.3);
+  --vn-shadow-board-glad: 0 0 0 3px rgb(125 104 236 / 0.16), 0 18px 50px -8px rgb(125 104 236 / 0.42);
+  --vn-shadow-board-ring: 0 0 0 1.5px rgb(125 104 236 / 0.5), 0 0 34px 6px rgb(125 104 236 / 0.3);
   --vn-shadow-board-up: 0 2px 4px rgb(30 28 44 / 0.06), 0 26px 50px -14px rgb(30 28 44 / 0.26);
   --vn-shadow-board-lead: var(--vn-shadow-board);
   --vn-shadow-board-face: 0 0 0 3px var(--hb-live);
@@ -68,6 +71,10 @@
   --vn-motion-duration-board-steps: 420ms;
   --vn-motion-duration-board-fills: 1100ms;
   --vn-motion-duration-board-talks: 3400ms;
+  --vn-motion-duration-board-made: 1100ms;
+  --vn-motion-duration-board-invites: 2200ms;
+  --vn-motion-duration-board-invited: 8200ms;
+  --vn-motion-duration-board-ring: 1700ms;
   --vn-motion-duration-board-reads: 1700ms;
   /* A little past where it stops, and back. */
   --vn-motion-easing-board-steps: cubic-bezier(0.3, 1.4, 0.4, 1);

@@ -4,6 +4,7 @@ import { adds, asks, closes, hers, note, opens, removes, rest, thingOf } from '.
 import { now, type Act } from '../src/next/self/store.ts'
 import type { Where } from '../src/next/self/types.ts'
 import { makes } from '../src/features/personal/face/making.ts'
+import { pictureOf } from '../src/next/self/copies.ts'
 import { doing, isGoing, pause, tale, writes, type Going } from './self-act.ts'
 
 /** One of the things she makes, as she speaks of it. */
@@ -83,7 +84,11 @@ function finishesLater({ id, what, finishes }: Making): void {
   closes()
   hers('rest', `will finish ${what} later`, { short: 'She’ll tell you when it’s ready.' })
   const name = thingOf(id)?.name ?? ''
-  makes({ name, is: 'making', says: `Sophia will finish ${what} later` })
+  const picture = () => {
+    const thing = thingOf(id)
+    return thing ? pictureOf(thing) : null
+  }
+  makes({ name, is: 'making', says: `Sophia will finish ${what} later`, picture })
   const mine = now().her
   setTimeout(() => {
     if (now().her === mine) rest()
@@ -96,7 +101,7 @@ function finishesLater({ id, what, finishes }: Making): void {
     thingOf(id)?.stays(null)
     finishes()
     note(`Finished ${what}`)
-    makes({ name, is: 'ready', says: 'It’s ready' })
+    makes({ name, is: 'ready', says: 'It’s ready', picture })
     doing(async (a) => {
       await writes(`I’ve finished ${what}. Do you want to see it?`, a)
       asks([

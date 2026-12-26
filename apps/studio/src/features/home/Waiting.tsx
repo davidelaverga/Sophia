@@ -6,6 +6,8 @@ import { Done } from './Marks.tsx'
 
 interface Props {
   given: Given
+  /** The talk that comes before all of it, while it is on. */
+  talk: ReactNode
   lead: Waits | undefined
   /** The others, in the order of the moment. */
   rest: readonly Waits[]
@@ -64,14 +66,33 @@ const Instead = ({ children, name }: { children: ReactNode; name: string }) => (
   </section>
 )
 
-export function Waiting({ given, lead, rest, most, acts, calm, onChoose }: Props) {
+/** It is the piece of their conversation, come to the front (Space.tsx): by the same name, it goes from the one place to the other. */
+const Talk = ({ children }: { children: ReactNode }) => (
+  <section className="hb-piece hb-lead hb-talk" tabIndex={-1} data-moves="space" aria-label="Talking with Sophia">
+    {children}
+  </section>
+)
+
+export function Waiting({ given, talk, lead, rest, most, acts, calm, onChoose }: Props) {
   const { notice, stale, since, receipts } = given
   const [all, setAll] = useState(false)
   const more = all ? 0 : rest.length - most
-  if (notice) return <Instead name="notice">{notice}</Instead>
+  if (notice)
+    return (
+      <>
+        {talk && <Talk>{talk}</Talk>}
+        <Instead name="notice">{notice}</Instead>
+      </>
+    )
   return (
     <>
-      {lead ? <Lead key={lead.id} is={lead} {...{ acts, since }} /> : <Instead name="clear">{calm}</Instead>}
+      {talk ? (
+        <Talk>{talk}</Talk>
+      ) : lead ? (
+        <Lead key={lead.id} is={lead} {...{ acts, since }} />
+      ) : (
+        <Instead name="clear">{calm}</Instead>
+      )}
       {stale}
       {(rest.length > 0 || receipts.length > 0) && (
         <ul className="hb-lines" aria-label="Also waiting">

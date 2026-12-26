@@ -4,7 +4,7 @@ import { adds, asks, glad, hers, note, opens, removes, rest, thingOf } from '../
 import { space } from '../src/next/self/made.ts'
 import { set } from '../src/next/self/store.ts'
 import { Sea } from '../src/next/self/things/sea.ts'
-import { act, by, pause, stopper, tale, tells, type Going } from './self-act.ts'
+import { act, by, type Going, pause, stopper, tale, tells, withHer } from './self-act.ts'
 import { SEA } from './self-content.ts'
 import { letterNow } from './self-letter.ts'
 import { begins, breaks, breaksOff, keptSafe, slowly, type Making } from './self-fails.ts'
@@ -85,6 +85,7 @@ const showsSea = act(async (a) => {
   note('Painted the bay')
   await tells('s8', a, { sun: () => sea.glints(), hour: () => sea.sways() })
   rest()
+  await withHer(a)
   await pause(letterNow() ? 3600 : 5200, a)
   if (letterNow()) offersCard()
   else goesOn.keep()

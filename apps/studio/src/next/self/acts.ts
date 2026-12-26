@@ -3,6 +3,7 @@
 // written down, with why where it didn't.
 import { newKey, now, set, type Act, type Done, type HerIs, type Mode } from './store.ts'
 import { madeOf, makes, makingNow } from '../../features/personal/face/making.ts'
+import { pictureOf } from './copies.ts'
 import type { Thing, Who } from './types.ts'
 
 export const note = (what: string, how: Done['how'] = 'ok'): void =>
@@ -15,7 +16,10 @@ type More = Partial<Omit<HerIs, 'is' | 'says'>>
 const PLAIN = { name: 'Sophia', short: '', why: '', acts: [], at: null, allows: false } as const
 export function hers(is: Mode, does: string, more: More = {}): void {
   set({ her: { ...PLAIN, near: is === 'offline' ? 'far' : 'here', ...more, is, says: does } })
-  makes(madeOf(makingNow(), { at: thingOf(now().open)?.name ?? null, mode: is, says: does }))
+  const at = thingOf(now().open)
+  makes(
+    madeOf(makingNow(), { at: at?.name ?? null, mode: is, says: does, ...(at && { picture: () => pictureOf(at) }) }),
+  )
 }
 /** She goes to something as she says what of it. */
 export function herTo(at: HerIs['at']): void {

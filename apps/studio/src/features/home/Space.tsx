@@ -1,45 +1,53 @@
 // The person's own space, on their Home: where they left it with Sophia, and what they kept. Only they see it, and it says so.
 // It is their space's own read (useSpaceGlance), so it goes when that does; while it can't be read, the way there is still here.
+import { useLayoutEffect, useRef } from 'react'
 import type { SpaceRead } from '../../api/personal.ts'
 import { Mark } from '../../app/Mark.tsx'
-import { browserStore, seenOf, standsOf } from '../personal/face/answered.ts'
-import { useMaking, type Making } from '../personal/face/making.ts'
-import { readKept } from '../personal/draft.ts'
+import { useMaking, type Picture } from '../personal/face/making.ts'
+import { leftIn } from './left.ts'
 
-interface Left {
-  /** What of it isn't over, or is new; null where it was only left there. */
-  says: string | null
-  words: string
-  is?: 'thinking' | 'answered' | 'failed' | 'unsent'
+/** What she made, as it is, as wide as the piece: it comes up out of it once it is ready. */
+function Made({ picture }: { picture: () => Picture | null }) {
+  const box = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current
+    const made = picture()
+    if (!el || !made) return undefined
+    const sheet = document.createElement('span')
+    sheet.append(made.el)
+    sheet.style.width = `${String(made.wide)}px`
+    el.append(sheet)
+    const piece = el.closest<HTMLElement>('.hb-piece')
+    const [up, low] = made.hue ?? []
+    if (up && low)
+      for (const [name, hue] of [
+        ['--made-up', up],
+        ['--made-low', low],
+      ] as const)
+        piece?.style.setProperty(name, hue)
+    const fits = () => (sheet.style.scale = String(el.clientWidth / made.wide))
+    fits()
+    const sizes = new ResizeObserver(fits)
+    sizes.observe(el)
+    return () => {
+      sizes.disconnect()
+      sheet.remove()
+      for (const name of ['--made-up', '--made-low']) piece?.style.removeProperty(name)
+    }
+  }, [picture])
+  return <span ref={box} className="hb-made" aria-hidden />
 }
-/**
- * Their own words, by which they know it again: what she answered says nothing out of its place, but where it is new. What was written
- * and never sent comes first: nobody else knows of it.
- */
-function leftOf(space: SpaceRead | undefined, account: string): Left | null {
-  const last = space?.turns.findLast((t) => t.author === 'person')
-  if (!space || !last) return null
-  const draft = readKept(account, space.epoch).draft?.text.trim()
-  if (draft) return { is: 'unsent', says: 'You left this unsent', words: draft }
-  const stands = standsOf(space, seenOf(browserStore(), account, space.epoch))
-  if (stands?.is === 'answered') return { is: 'answered', says: 'Sophia answered you', words: stands.text }
-  const words = last.text
-  if (stands?.is === 'thinking') return { is: 'thinking', says: 'Sophia is thinking', words }
-  return stands ? { is: 'failed', says: 'Sophia couldn’t answer this one', words } : { says: null, words }
-}
-
-/** What she is making there, or made while one was here. */
-const MADE = { making: 'thinking', ready: 'answered', stuck: 'failed' } as const
-const madeAs = ({ is, says, name }: Making): Left => ({ is: MADE[is], says, words: name })
 
 interface SpaceProps {
   space: SpaceRead | undefined
   account: string
+  /** Said aloud since, and not written. */
+  said: string | null
   onPersonal: () => void
 }
-export function Space({ space, account, onPersonal }: SpaceProps) {
+export function Space({ space, account, said, onPersonal }: SpaceProps) {
   const making = useMaking()
-  const left = making ? madeAs(making) : leftOf(space, account)
+  const left = leftIn(space, making, account, said)
   if (!left) return null
   return (
     <button
@@ -48,11 +56,13 @@ export function Space({ space, account, onPersonal }: SpaceProps) {
       data-moves="space"
       data-about=""
       data-is={left.is}
+      data-made={making?.is}
       onClick={onPersonal}
     >
       <Mark size={26} />
       <span className="hb-only">{left.says ?? 'Your conversation with Sophia'}</span>
       <span className="hb-said">{making || left.is === 'answered' ? left.words : `“${left.words.trim()}”`}</span>
+      {making?.is === 'ready' && making.picture && <Made picture={making.picture} />}
     </button>
   )
 }

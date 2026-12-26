@@ -427,3 +427,11 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
   personal space, unless they carry it.
 - **Open for the owner.** Which facts there are (here, paper and writing); whether a picture, a logo or a page can be given as an example, where it is read and how long it is kept; and what leads where a brand
   and a person's taste meet.
+
+### 21. Talking with her from Home
+
+- **What the person gets.** They talk with Sophia from their Home, aloud or in writing, without going anywhere: it is the talk of their own space, seen there.
+- **Today.** What is written there is sent and answered as in their own space. The voice is simulated (17), and so is what she makes (18).
+- **Needed, beyond those.** One talk aloud that goes on as the person goes from their Home to their own space and back: the session is the person's, and not the page's; and it ends by itself where no page shows it.
+- **Open for the owner.** Whether she may know what is on that person's Home when she is asked about it («what should I do first?»): what waits on them, their day and their tasks, read as that person, for that talk
+  only. Until that is said she doesn't, and nothing on Home says she does.

@@ -73,7 +73,7 @@ const MIC = {
   waits: { name: 'Paused', icon: 'mic' },
 } as const
 /** One's own microphone, as it is; and what is heard. */
-function Hearing({ muted, deaf }: Mine) {
+export function Hearing({ muted, deaf }: Mine) {
   const mic = useRef<HTMLButtonElement>(null)
   const is = deaf ?? (muted ? 'muted' : 'on')
   const { name, icon } = MIC[is]

@@ -1,0 +1,355 @@
+/* The talk with Sophia on Home (HomeTalk.tsx): the first piece of the board, on its paper and with its light. Colours, shadows and timings
+   are tokens (next/theme/self.css, board.css). */
+.hb-talk {
+  outline: none;
+}
+.ht {
+  position: relative;
+  overflow: hidden;
+  transition: height var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+}
+.ht-in {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 26px 26px 16px;
+  text-align: center;
+}
+/* Her light on the paper she is on, in the colour of what she feels. */
+.ht::before {
+  position: absolute;
+  top: -120px;
+  left: 50%;
+  width: 460px;
+  height: 460px;
+  margin-left: -230px;
+  background: var(--self-glow);
+  content: '';
+  pointer-events: none;
+}
+.ht-in > * {
+  position: relative;
+  max-width: 100%;
+  margin: 0;
+}
+.ht-place {
+  width: 104px;
+  height: 104px;
+}
+/* Over the board, by her middle: the canvas is larger than she is, for what goes out of her. */
+.ht-her {
+  position: absolute;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ht-her canvas {
+  position: absolute;
+  top: -160px;
+  left: -160px;
+  width: 320px;
+  height: 320px;
+}
+.ht-says {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+  animation: ht-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes) backwards;
+}
+.ht :is(.ht-says, .ht-said) p {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.ht-says[data-aside] {
+  grid-auto-flow: column;
+  align-items: center;
+}
+.ht-says[data-aside]:has(.ht-short) {
+  grid-auto-flow: row;
+}
+.ht .ht-says[data-aside] .ht-acts button {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 16px;
+}
+.ht-says strong {
+  color: var(--hb-ink);
+  font-weight: var(--self-strong);
+}
+.ht-says:is([data-is='stuck'], [data-is='yours']) > p:first-child {
+  color: var(--hb-stop);
+}
+.ht-says[data-is='yours'] strong {
+  color: inherit;
+}
+.ht-short {
+  max-width: 34ch;
+  text-wrap: balance;
+}
+.ht button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ht .ht-says .ht-ask {
+  padding: 0;
+  color: var(--self-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--self-line);
+  text-underline-offset: 3px;
+}
+.ht-said {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.ht-said[data-who='you'] {
+  color: var(--self-yours);
+  font-size: var(--self-text-read);
+  line-height: 1.42;
+  animation: ht-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes) backwards;
+}
+.ht-said[data-who='sophia'] {
+  font-size: var(--self-text-title);
+  font-weight: var(--self-strong);
+  letter-spacing: -0.018em;
+  line-height: 1.24;
+}
+.ht-said[data-who='sophia'][data-long] {
+  font-size: var(--self-text-read);
+  font-weight: 500;
+  letter-spacing: -0.006em;
+  line-height: 1.46;
+  text-align: left;
+  text-wrap: pretty;
+}
+.ht-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.ht .ht-acts button {
+  height: 44px;
+  padding: 0 19px;
+  border-radius: 22px;
+  background: var(--hb-act);
+  color: var(--hb-ink);
+  font-size: var(--self-text-label);
+  font-weight: 500;
+  transition: scale var(--vn-motion-duration-self-press) var(--vn-motion-easing-self-press);
+}
+.ht .ht-acts button:active {
+  scale: 0.95;
+}
+.ht .ht-acts button[data-first] {
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+}
+.ht .ht-acts button:not([data-first]):hover {
+  background: var(--hb-act-over);
+}
+.ht-made {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  border-radius: 18px;
+  text-align: left;
+  box-shadow: var(--vn-shadow-board-made);
+  animation: ht-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes) backwards;
+}
+.ht-made .self-thing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-shadow: none;
+  transform-origin: 0 0;
+}
+.ht-ways {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: -6px;
+  color: var(--self-soft);
+  font-size: var(--self-text-note);
+}
+.ht .ht-ways button {
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 16px;
+}
+.ht .ht-ways button:hover {
+  background: var(--hb-act);
+  color: var(--hb-ink);
+}
+.ht button:focus-visible {
+  outline: 2px solid var(--hb-hers);
+  outline-offset: 2px;
+}
+@keyframes ht-comes {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+/* Put away, at its corner. */
+.ht .ht-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--self-soft);
+}
+.ht .ht-close:hover {
+  background: var(--hb-act);
+  color: var(--hb-ink);
+}
+.ht-close svg {
+  width: 18px;
+  height: 18px;
+}
+/* Where one writes to her, or talks: a hollow in her paper, and not another paper over it. */
+.ht-field {
+  width: 100%;
+  margin-top: 6px;
+}
+[data-next] .ht-field .vc {
+  width: 100%;
+  max-width: none;
+}
+[data-next] .ht-field .vc-pill.vc-pill {
+  gap: 6px;
+  min-height: 56px;
+  padding: 6px;
+  border: 0;
+  border-radius: 28px;
+  outline: none;
+  background: var(--hb-act);
+  box-shadow: none;
+}
+[data-next] .ht-field .vc-pill:not(:has(.self-talk)) {
+  padding-left: 20px;
+}
+[data-next] .ht-field .vc-pill.vc-pill:focus-within {
+  box-shadow: var(--vn-shadow-board-field);
+}
+[data-next] .ht-field .vc-pill .vc-field.vc-field {
+  padding-right: 6px;
+  color: var(--hb-ink);
+  text-align: left;
+}
+/* Who sees it is under it, in line with the way to all of it. */
+[data-next] .ht-field .vc {
+  display: flex;
+  flex-direction: column;
+}
+[data-next] .ht-field .vc-head {
+  position: static;
+  order: 2;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  margin: 8px 0 0;
+}
+[data-next] .ht-field .vc-scope {
+  color: var(--self-soft);
+  font-size: var(--self-text-note);
+}
+[data-next] .ht-field .vc-status {
+  margin: 6px 0 0;
+}
+[data-next] .ht-field .vc-status:empty {
+  display: none;
+}
+.ht-field .self-talk {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  flex: none;
+}
+.ht-field .self-talk button {
+  border: 0;
+}
+.ht-field .self-talk canvas {
+  width: 64px;
+}
+@media (max-width: 760px) {
+  .ht-field .self-talk canvas {
+    width: 32px;
+  }
+}
+.ht-field .self-talk .self-mic::before {
+  background: var(--hb-paper);
+}
+/* What she made comes up from behind the foot of the page, and its own foot stays there. */
+.vh-footer .ht-peek {
+  position: absolute;
+  bottom: -12px;
+  left: 50%;
+  display: grid;
+  align-content: start;
+  overflow: hidden;
+  width: 176px;
+  height: 148px;
+  margin-left: -88px;
+  padding: 10px 14px 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-board-up);
+  color: var(--hb-hers);
+  font-family: inherit;
+  font-size: var(--self-text-note);
+  text-align: left;
+  cursor: pointer;
+  animation: ht-peeks var(--vn-motion-duration-board-made) var(--vn-motion-easing-board-comes) backwards;
+}
+.ht-peek strong {
+  display: block;
+  color: var(--hb-ink);
+  font-weight: var(--self-strong);
+}
+.ht-peek > span {
+  position: absolute;
+  top: 54px;
+  left: 0;
+  width: 100%;
+  height: 94px;
+  overflow: hidden;
+}
+.ht-peek .self-thing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-shadow: none;
+  transform-origin: 0 0;
+}
+@keyframes ht-peeks {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ht,
+  .ht .ht-acts button {
+    transition: none;
+  }
+  .ht-says,
+  .ht-said,
+  .ht-made {
+    animation-duration: 0s;
+  }
+}

@@ -20,7 +20,7 @@ const isPlain = (text: string) => !/[*_`#[\]\n|]/u.test(text)
 const RIGHT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/u
 const runs = (text: string) => RIGHT.test(text) || undefined
 
-function Words({ live: { words, shown, doubt, put }, after }: { live: Live; after?: ReactNode }) {
+export function Words({ live: { words, shown, doubt, put }, after }: { live: Live; after?: ReactNode }) {
   return (
     <p dir="auto" data-runs={runs(words.join(' '))}>
       {words.map((word, i) => (
@@ -43,7 +43,7 @@ function Words({ live: { words, shown, doubt, put }, after }: { live: Live; afte
 }
 
 /** What she just answered in writing comes a word after another, by the sheet alone. */
-function Comes({ text }: { text: string }) {
+export function Comes({ text }: { text: string }) {
   return (
     <p className="self-comes" dir="auto" data-runs={runs(text)}>
       {text.split(' ').map((word, i) => (

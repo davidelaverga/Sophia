@@ -1,12 +1,13 @@
 // The Home composer (02 section 5.1): a pill, "Message Sophia", private to the person. It renders; the words are in
 // composer-view.ts, the send in composer-send.ts and the draft in use-composer.ts.
 import { useEffect, useId, useRef } from 'react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { useShortcuts } from '../../app/shortcuts.ts'
 import { Icon } from '@sophia/ui'
 import { Tick } from '../surface/components/Tick.tsx'
 import {
   canSend,
+  IDLE,
   FIELD_NAME,
   keyAction,
   NOT_READY,
@@ -23,6 +24,7 @@ import {
   TRY_AGAIN,
 } from './composer-view.ts'
 import type { Phase } from './composer-view.ts'
+import type { Goes } from './talk/use-home-talk.tsx'
 import { useComposer } from './use-composer.ts'
 
 interface Props {
@@ -33,6 +35,11 @@ interface Props {
   onOpenPersonal: () => void
   /** Told what the field holds, as that changes: the Room entrance says what entering does with it, and Home brings forward what it is about. */
   onWords?: (text: string) => void
+  /** Beside the field: how to talk aloud. */
+  beside?: ReactNode
+  /** Told how what was sent goes, where that is said elsewhere (talk/HomeTalk.tsx); then it isn't said here too. */
+  onGoes?: (goes: Goes) => void
+  talks?: boolean
 }
 
 /** The pill before the space's epoch is known: nothing is typed or sent yet, and it says so. */
@@ -98,14 +105,18 @@ interface PillProps {
   text: string
   phase: Phase
   ready: boolean
+  beside: ReactNode
+  /** One is talking with her. */
+  talks: boolean
   onChange: (text: string) => void
   onSend: () => void
 }
 
 /** The pill itself: the field, named and described, and the send press, which turns while the words go. */
-function Pill({ field, ids, text, phase, ready, onChange, onSend }: PillProps) {
+function Pill({ field, ids, text, phase, ready, beside, talks, onChange, onSend }: PillProps) {
   return (
     <div className="vn-composer vc-pill" data-phase={phase.kind}>
+      {beside}
       <label className="sr-only" htmlFor={`${ids.scope}-field`}>
         {FIELD_NAME}
       </label>
@@ -114,7 +125,7 @@ function Pill({ field, ids, text, phase, ready, onChange, onSend }: PillProps) {
         id={`${ids.scope}-field`}
         className="vc-field"
         rows={1}
-        placeholder={PLACEHOLDER}
+        placeholder={talks ? 'Or write' : PLACEHOLDER}
         value={text}
         aria-describedby={`${ids.scope} ${ids.status}`}
         // A key pressed with the caret nowhere lands here, as in the Studio's own composers (app/shortcuts.ts).
@@ -141,7 +152,44 @@ function Pill({ field, ids, text, phase, ready, onChange, onSend }: PillProps) {
   )
 }
 
-export function Composer({ account, name, token, epoch, onOpenPersonal, onWords }: Props) {
+/** Over the field: who sees what is written; and what went out, while it goes and once it is received. */
+const Head = ({ id, phase, out }: { id: string; phase: Phase; out: string | null }) => (
+  <div className="vc-head">
+    <p id={id} className="vc-scope">
+      {SCOPE_LINE}
+    </p>
+    {out !== null && (
+      <p className="vc-out" data-out={phase.kind}>
+        <span className="vc-out-words">{out}</span>
+        {phase.kind === 'sent' && <Tick />}
+      </p>
+    )}
+  </div>
+)
+
+/** Where how it goes is said elsewhere, that is told as it changes. */
+function useGoes(
+  onGoes: Props['onGoes'],
+  { phase, out, send }: Pick<ReturnType<typeof useComposer>, 'phase' | 'out' | 'send'>,
+) {
+  const latest = useRef(send)
+  latest.current = send
+  const going = phase.kind === 'sending' ? out : null
+  useEffect(() => onGoes?.({ phase, going, send: () => void latest.current() }), [onGoes, phase, going])
+  return onGoes ? { phase: IDLE, out: null } : { phase, out }
+}
+
+export function Composer({
+  account,
+  name,
+  token,
+  epoch,
+  onOpenPersonal,
+  onWords,
+  beside,
+  onGoes,
+  talks = false,
+}: Props) {
   const { text, phase, out, change, send } = useComposer({ account, name, token, epoch })
   useEffect(() => onWords?.(text), [text, onWords])
   const field = useRef<HTMLTextAreaElement>(null)
@@ -149,6 +197,7 @@ export function Composer({ account, name, token, epoch, onOpenPersonal, onWords 
   const status = useId()
   const ready = canSend({ epoch, text, phase })
   const onSend = () => void send()
+  const seen = useGoes(onGoes, { phase, out, send })
   useShortcuts(NO_KEYS)
   return (
     <form
@@ -160,29 +209,21 @@ export function Composer({ account, name, token, epoch, onOpenPersonal, onWords 
         field.current?.focus()
       }}
     >
-      <div className="vc-head">
-        <p id={scope} className="vc-scope">
-          {SCOPE_LINE}
-        </p>
-        {out !== null && (
-          <p className="vc-out" data-out={phase.kind}>
-            <span className="vc-out-words">{out}</span>
-            {phase.kind === 'sent' && <Tick />}
-          </p>
-        )}
-      </div>
+      <Head id={scope} {...seen} />
       <Pill
         field={field}
         ids={{ scope, status }}
         text={text}
         phase={phase}
         ready={ready}
+        beside={beside}
+        talks={talks}
         onChange={change}
         onSend={onSend}
       />
       <Status
         id={status}
-        phase={phase}
+        phase={seen.phase}
         over={overBy(text)}
         ready={ready}
         onSend={onSend}

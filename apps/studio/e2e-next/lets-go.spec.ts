@@ -16,6 +16,8 @@ test.describe('what was deleted is not on Home', () => {
     const page = await signedIn(context, ON)
     await page.goto(HOME)
     await expect(theirs(page)).toHaveCount(2, { timeout: 20_000 })
+    // She comes with where one writes to her.
+    await page.getByRole('button', { name: 'Write to Sophia', exact: true }).click()
     const field = page.getByRole('textbox', { name: 'Message Sophia' })
     await field.fill('Not sent yet')
     await page.getByRole('button', { name: 'Account', exact: true }).click()
@@ -27,6 +29,7 @@ test.describe('what was deleted is not on Home', () => {
     // Home was under the sheet all along; and it says no more of it gone back to from another place.
     await expect(home(page).locator('.hb-piece').first()).toBeVisible()
     await expect(theirs(page)).toHaveCount(0)
+    if (!(await field.isVisible())) await page.getByRole('button', { name: 'Write to Sophia', exact: true }).click()
     await expect(field).toHaveValue('', { timeout: 3000 })
     await page.getByRole('button', { name: 'Personal', exact: true }).click()
     await page.getByRole('button', { name: 'Home', exact: true }).last().click()

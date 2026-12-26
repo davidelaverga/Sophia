@@ -83,6 +83,8 @@ const FEATURES = new Set([
   'features/personal/conversation-view.ts',
   'features/personal/Find.tsx',
   'features/personal/face/making.ts',
+  // What she answered on Home was read there: it isn't told as news from then on.
+  'features/personal/face/answered.ts',
   'features/personal/face/now.ts',
   'features/personal/face/from-home.ts',
   'features/personal/face/self-props.ts',

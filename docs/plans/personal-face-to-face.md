@@ -135,6 +135,8 @@ What is out of the ordinary has the same rules as what isn't: nothing lies on an
   themselves, on this device: nothing is asked of a model for it.
 - **What can be pressed can be said.** «Peach, please» is an answer, as its button is; «yes» isn't one to «which?».
 - **Left in the middle**, by another request, another place or no connection, what she asked is there on coming back or is put away as it was. Nothing is left hanging.
+- **On the way Home she is there all along.** Home takes a moment to have its pieces: until then she stays where she was, on the same ground, and they come out of her light (`features/personal/face/from-home.ts`).
+  Only where Home was asked for: nothing of Personal stays over another place, a closed padlock or a sign-out.
 - **By the keyboard alone**, what she asks is the next key after what she said, what is put away takes no keys behind the field, and the focus isn't lost with a button that goes.
 - **Six sizes and three weights** of letter, and what she says large by the window, in `theme/self.css`.
 

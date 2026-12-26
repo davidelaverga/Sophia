@@ -64,6 +64,8 @@ import { tokenSubject } from '../../app/auth-callback.ts'
 import type { DecisionDeps } from './use-need-board.ts'
 import { dispositionOf } from './decision-view.ts'
 import { projectBoard } from '../../features/work/planning/project-board.ts'
+import { Peek } from './talk/Peek.tsx'
+import { useHomeTalk } from './talk/use-home-talk.tsx'
 import { useBoard } from './use-board.ts'
 import { useNeedsRead } from './use-needs-read.ts'
 import './dock.css'
@@ -421,6 +423,17 @@ function useWays({ openAt, onOpenProject, onGo: goes }: NextHomeMountProps) {
   return { onGo, onPersonal, onNotes, onEnter, onTask }
 }
 
+interface FootProps extends DockProps {
+  board: boolean
+}
+/** What is at the foot of the page: what is being built. On the board nothing waits there to be written in: that comes with her (talk/). */
+const Foot = ({ board, ...dock }: FootProps) => (
+  <>
+    <HomeBuild identity={dock.identity} inCall={dock.inCall} />
+    {board ? <Peek onOpen={dock.onOpenPersonal} /> : <Dock {...dock} />}
+  </>
+)
+
 function Open(props: NextHomeMountProps) {
   const { identity, openAt, onSignIn, call, account, onLock, onGo: goes } = props
   const { onGo, ...ways } = useWays(props)
@@ -433,7 +446,13 @@ function Open(props: NextHomeMountProps) {
   const more = useMore(identity, list, listed === 'here', openAt)
   // That nothing waits is said only once all there may be was asked for.
   const opens = state.kind === 'ready' && state.needs.length === 0 && !more.read ? LOADING : state
-  const board = boardOf(useBoard(), { identity, projects: list, listed, fresh: more.fresh, typed, ...ways })
+  const Board = useBoard()
+  const { onPersonal } = ways
+  const failed = answered === 'failed'
+  const writes = { identity, epoch, failed, again, typed, onWords }
+  const talk = useHomeTalk({ ...writes, onPersonal, on: Board !== null })
+  const board = boardOf(Board, { identity, projects: list, listed, fresh: more.fresh, typed, ...talk, ...ways })
+  const onAsk = Board ? talk.her.press : toComposer
   const inCall = call !== null
   return (
     <NextHome
@@ -446,7 +465,7 @@ function Open(props: NextHomeMountProps) {
       teaches={NEEDS_SHOWN}
       found={found}
       {...more.given}
-      onAsk={toComposer}
+      onAsk={onAsk}
       projects={list}
       source="live"
       onRetry={again}
@@ -460,20 +479,12 @@ function Open(props: NextHomeMountProps) {
         </>
       }
       footer={
-        <>
-          <HomeBuild {...{ identity, inCall }} />
-          {/* What didn't load is said once, on the board, with its one press: there is nothing to write to until then. */}
-          {!(board && listed === 'none') && (
-            <Dock
-              {...{ identity, epoch, again, inCall, typed, onWords }}
-              failed={answered === 'failed'}
-              // On the board a room is gone into by its picture.
-              entrance={board ? null : entrance}
-              onEnter={(id) => leave(() => ways.onEnter(id))}
-              onOpenPersonal={ways.onPersonal}
-            />
-          )}
-        </>
+        <Foot
+          {...{ ...writes, inCall, entrance }}
+          board={board !== null}
+          onEnter={(id) => leave(() => ways.onEnter(id))}
+          onOpenPersonal={onPersonal}
+        />
       }
       {...(board && { board })}
     />

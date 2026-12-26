@@ -65,8 +65,8 @@
 [data-next] .vh-page[data-board] .vc-status:empty {
   margin-top: -6px;
 }
-/* What goes on under where one writes is gone before it gets there. */
-[data-next] .vh-page[data-board] .vh-footer::before {
+/* What goes on under what is there is gone before it gets to it; with nothing there, the page goes on to its end. */
+[data-next] .vh-page[data-board] .vh-footer:has(> :not(.ht-peek))::before {
   content: '';
   position: absolute;
   inset: -26px 0 0;

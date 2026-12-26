@@ -680,6 +680,92 @@ textarea.hb-field {
 .hb-space[data-is='thinking'] .hb-only {
   animation: hb-thinks var(--vn-motion-duration-board-talks) infinite;
 }
+/* What she made comes up out of its piece, which takes its colours; her light is by it as it does (HomeBoard.tsx). */
+.hb-made {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: 116px;
+  margin: 2px -6px -4px;
+  border-radius: 16px;
+  box-shadow: var(--vn-shadow-board-made);
+  animation: hb-made var(--vn-motion-duration-board-made) var(--vn-motion-easing-board-comes) backwards;
+}
+.hb-made > span {
+  display: block;
+  transform-origin: 0 0;
+}
+.hb-made .self-made {
+  position: relative;
+  width: 100%;
+}
+@keyframes hb-made {
+  from {
+    opacity: 0;
+    transform: translateY(46px) scale(0.86);
+  }
+  45% {
+    opacity: 1;
+  }
+}
+.hb-space::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--made-up, transparent), var(--made-low, transparent));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--vn-motion-duration-board-made);
+  content: '';
+}
+.hb-space[data-made='ready']::before {
+  opacity: 0.16;
+}
+.hb-space > * {
+  position: relative;
+}
+/* As it is ready: her light goes out from her twice, in rings, and the piece takes it. */
+.hb-her[data-ready]::before,
+.hb-her[data-ready]::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  box-shadow: var(--vn-shadow-board-ring);
+  animation: hb-ring var(--vn-motion-duration-board-ring) var(--vn-motion-easing-board-steps) backwards;
+  opacity: 0;
+  content: '';
+}
+.hb-her[data-ready]::after {
+  animation-delay: var(--vn-motion-duration-board-made);
+}
+@keyframes hb-ring {
+  from {
+    opacity: 0.85;
+    scale: 0.8;
+  }
+  to {
+    opacity: 0;
+    scale: 3.4;
+  }
+}
+.hb:has(.hb-her[data-ready]) .hb-space[data-made='ready'] {
+  animation: hb-glad var(--vn-motion-duration-board-made) var(--vn-motion-easing-board-steps) 2;
+}
+@keyframes hb-glad {
+  40% {
+    box-shadow: var(--vn-shadow-board-glad);
+  }
+}
+/* While she is at it herself, her mark isn't there too. */
+.hb-space > svg {
+  transition: opacity var(--vn-motion-duration-enter);
+}
+.hb:has(.hb-her[data-works]) .hb-space > svg {
+  opacity: 0;
+}
 @keyframes hb-thinks {
   50% {
     opacity: 0.45;
@@ -1066,6 +1152,67 @@ button.hb-next {
   pointer-events: none;
   transition: translate var(--vn-motion-duration-board-goes) var(--vn-motion-easing-board-steps);
 }
+/* Pressed, one talks with her. */
+.hb-her button {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.hb-her:has(button:hover) .light {
+  scale: 1.12;
+}
+.hb-her .light {
+  transition: scale var(--vn-motion-duration-board-steps) var(--vn-motion-easing-board-steps);
+}
+/* Until it is known, how she is called to is said by her: once the page is there, and once. */
+.hb-invites {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 4px;
+  padding: 7px 13px;
+  border-radius: 15px 15px 15px 4px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-board);
+  color: var(--hb-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transform-origin: 0 100%;
+  animation: hb-invites var(--vn-motion-duration-board-made) var(--vn-motion-easing-board-comes) backwards;
+  animation-delay: var(--vn-motion-duration-board-invites);
+}
+/* On a phone it is over what is above her: it is there for as long as it takes to be read. */
+.hb[data-shape='narrow'] .hb-invites {
+  animation:
+    hb-invites var(--vn-motion-duration-board-made) var(--vn-motion-easing-board-comes)
+      var(--vn-motion-duration-board-invites) backwards,
+    hb-invited var(--vn-motion-duration-enter) var(--vn-motion-duration-board-invited) forwards;
+}
+@keyframes hb-invited {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes hb-invites {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.7);
+  }
+}
+/* She is in the talk, and there is one of her. */
+.hb-her[data-talks] {
+  visibility: hidden;
+}
 .hb-her.hb-her .light {
   overflow: visible;
   --lx: 23px !important;
@@ -1298,7 +1445,12 @@ button.hb-next {
   .hb-faces i,
   .hb-mark circle + circle,
   .hb-opening h2,
-  .hb-her[data-busy] .light {
+  .hb-her[data-busy] .light,
+  .hb-her[data-ready]::before,
+  .hb-her[data-ready]::after,
+  .hb-made,
+  .hb-invites,
+  .hb:has(.hb-her[data-ready]) .hb-space[data-made='ready'] {
     animation: none;
   }
   .hb [data-about],

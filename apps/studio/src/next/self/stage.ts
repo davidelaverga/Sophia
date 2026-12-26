@@ -2,13 +2,12 @@
 // too, and it is the same piece wherever it goes. React says what there is (SelfSpace.tsx); here is only where it is seen.
 import type { Item, Laid, Place } from './views.ts'
 import { calm } from '../../features/home/moves.ts'
-import type { Near } from '../../features/personal/face/told.ts'
-import { FELT, feelingOf, gestureOf, type Feeling, type Gesture } from './feels.ts'
-import { BALL, CANVAS, Orb, type Mood } from './orb.ts'
-import type { Mode } from './store.ts'
+import { BALL, CANVAS } from './orb.ts'
+import { Presence, type Lives, type Stands } from './presence.ts'
 import { Spring, Springs } from './spring.ts'
+import { tonesOf } from './tones.ts'
 import { Turns } from './turns.ts'
-import type { Hour, Point, Thing } from './types.ts'
+import type { Point, Thing } from './types.ts'
 
 export interface Parts {
   root: HTMLDivElement
@@ -23,60 +22,17 @@ export interface Parts {
   back: HTMLButtonElement
 }
 /** What a frame asks of what goes on. */
-export interface Live {
-  mode: Mode
-  loud: () => number
+export interface Live extends Lives {
   /** Where she works, on the page. */
   at: () => Point | null
   open: Thing | null
   /** By the letters she is at, or by the piece. */
   close: boolean
-  near: Near
-  /** How many times it was tried to reach her again, by itself or by a press. */
-  tried: number
-  /** One's microphone is off, by one's own hand. */
-  muted: boolean
-  /** How many things went well that she had a hand in. */
-  glad: number
   /** What comes out of what is seen already, and from where. */
   heirs: Readonly<Record<string, string>>
 }
 type Pos = Springs<'x' | 'y' | 's' | 'o'>
 
-const MOVES: Readonly<Record<Mode, Partial<Mood>>> = {
-  rest: {},
-  listen: { listen: 1 },
-  think: { think: 1 },
-  speak: { speak: 1 },
-  write: { work: 1 },
-  check: { work: 1, think: 0.5 },
-  wait: { listen: 0.5 },
-  stuck: { pale: 0.12 },
-  offline: { pale: 0.6 },
-  stopped: {},
-  yours: { listen: 0.5 },
-}
-/** As large as she is seen: out of reach she is far, and tried again she comes nearer for a moment. */
-const FAR = 0.56
-const NEARER = 0.7
-const TRIES = 700
-/** Something got to her: her light takes it in. */
-const TAKES = 620
-/** For so long what went well is seen in her. */
-const GLAD = 2200
-/** What each does to how she stands, at once: how fast it moves and swells her. */
-const GESTURES: Readonly<Record<Gesture, { y?: number; r?: number; shivers?: boolean }>> = {
-  startles: { r: -0.95, y: -34, shivers: true },
-  sinks: { y: 70, r: -0.3 },
-  lifts: { y: -60, r: 0.35 },
-  leaves: { y: -30, r: -0.25 },
-  returns: { r: 0.8 },
-  takes: { r: 0.42 },
-  blooms: { r: 0.62 },
-}
-const SHIVERS = 620
-const WRONG: ReadonlySet<Feeling> = new Set<Feeling>(['troubled', 'startled', 'faint', 'gone'])
-const SINKS: ReadonlySet<Feeling> = new Set<Feeling>(['troubled', 'gone', 'hushed'])
 /** By her name, what is read or pressed by itself. */
 const SAID = '.self-line > *, .self-short, .self-why, .self-allow, .self-acts > button'
 /** Further than that it isn't seen to go: it is here no more, and there. */
@@ -103,7 +59,7 @@ export class Stage {
   /** What a hand has goes with the hand. */
   readonly carried = new Set<string>()
   private readonly parts: Parts
-  private readonly light: Orb
+  private readonly presence: Presence
   private live: Live
   private laid: Laid | null = null
   private items: readonly Item[] = []
@@ -119,14 +75,6 @@ export class Stage {
   private middle = 0
   /** What was pressed, and when: it is what one said, and goes to where that is. */
   private pressed: { at: DOMRect; label: string; when: number } | null = null
-  private tried = -Infinity
-  private took = -Infinity
-  private well = -Infinity
-  private shook = -Infinity
-  private feeling: Feeling = 'calm'
-  /** How she stands: a little lower, or larger, than where she is; it goes back by itself. */
-  private readonly stands = new Springs({ y: 0, r: 0 }, 62, 9.5)
-  private breath = 0
   private color = ''
   /** What is lit by her: the page of the space, whose values are made of her colour (theme/self.css). */
   private readonly lit: HTMLElement
@@ -144,7 +92,7 @@ export class Stage {
   constructor(parts: Parts, live: Live) {
     this.parts = parts
     this.live = live
-    this.light = new Orb(parts.orb)
+    this.presence = new Presence(parts.orb, live)
     this.lit = parts.root.closest<HTMLElement>('[data-face]') ?? parts.root
     this.says = new Turns(parts.her, SAID)
     this.offers = new Turns(parts.choices, 'button')
@@ -156,7 +104,7 @@ export class Stage {
     this.stop = () => {
       cancelAnimationFrame(this.frame)
       window.removeEventListener('pointermove', follow)
-      this.light.stop()
+      this.presence.light.stop()
       this.lit.style.removeProperty('--feels')
     }
     this.frame = requestAnimationFrame((at) => this.step(at))
@@ -164,17 +112,15 @@ export class Stage {
   readonly stop: () => void
 
   tells(live: Live): void {
-    if (live.tried > this.live.tried) this.tried = performance.now()
-    if (live.glad > this.live.glad) this.well = performance.now()
     this.live = live
-    Object.assign(this.light.wants, { listen: 0, think: 0, speak: 0, work: 0, pale: 0 }, MOVES[live.mode])
+    this.presence.tells(live)
   }
   evening(on: boolean): void {
-    this.light.wants.night = on ? 1 : 0
+    this.presence.light.wants.night = on ? 1 : 0
   }
   /** She is drawn as she is now, for whoever takes her from there. */
   still(): void {
-    this.light.draw(0)
+    this.presence.light.draw(0)
   }
   /** Where her light is seen, for whatever has it next. */
   herAt(): { x: number; y: number; r: number } {
@@ -249,8 +195,7 @@ export class Stage {
     const heir = items.find((item) => item.now && item.who === 'you' && !this.pos.has(item.key))
     if (heir) {
       this.pos.set(heir.key, pos)
-      this.took = performance.now()
-      this.does('takes')
+      this.presence.takes()
     } else if (this.sent && !first) this.goesBack(this.sent, pos)
     this.sent = null
   }
@@ -329,78 +274,27 @@ export class Stage {
     this.frame = requestAnimationFrame((next) => this.step(next))
   }
   private draws(laid: Laid, dt: number, at: number): void {
-    const loud = this.live.loud()
-    this.feels(at)
-    this.lights(loud, at)
+    const loud = this.presence.goes(at)
     this.herGoes(laid, at)
     for (const one of [this.orb, this.her, this.foot, this.margin, this.choices, this.scroll]) one.step(dt)
     this.looks()
-    this.light.draw(dt)
-    this.drawsHer(loud, at, this.standsAt(dt, at))
+    this.presence.light.draw(dt)
+    this.drawsHer(loud, at, this.presence.standsAt(this.where(), dt, at))
     this.drawsRound(laid)
     this.tints(dt)
     const comes = between((at - this.comes - 300) / 260)
     for (const item of this.items) this.drawsOne(item, laid, dt, item.thing ? 1 : comes)
   }
-  /** What she feels now, and what that does to her. */
-  private feels(now: number): void {
-    const { mode, near, muted } = this.live
-    const is = feelingOf(mode, near, muted)
-    // What went well is seen before she goes on, unless something is wrong by then.
-    const feeling = now - this.well < GLAD && !WRONG.has(is) ? 'glad' : is
-    if (feeling === this.feeling) return
-    const gesture = gestureOf(this.feeling, feeling)
-    this.feeling = feeling
-    this.light.feels(feeling, calm())
-    if (gesture) this.does(gesture)
-  }
-  private does(gesture: Gesture): void {
-    if (calm()) return
-    const { y = 0, r = 0, shivers = false } = GESTURES[gesture]
-    this.stands.one('y').v += y
-    this.stands.one('r').v += r
-    if (shivers) this.shook = performance.now()
-  }
-  /** Where she is seen, with how she stands and breathes: a little, always, and never the same as anything about her. */
-  private standsAt(dt: number, now: number): { x: number; y: number; r: number } {
-    const [x, y, r] = [this.orb.get('x'), this.orb.get('y'), this.orb.get('r')]
-    if (calm()) return { x, y, r }
-    const [seconds, deep] = FELT[this.feeling].breath
-    this.breath = (this.breath + dt / seconds) % 1
-    this.stands.one('y').to(SINKS.has(this.feeling) ? 7 : 0)
-    this.stands.step(dt)
-    const shook = now - this.shook
-    const shivers = shook < SHIVERS ? Math.sin(shook / 17) * 3.4 * (1 - shook / SHIVERS) ** 2 : 0
-    // In as one breathes in, sooner than out.
-    const turn = this.breath * 2 * Math.PI
-    const breath = Math.sin(turn + 0.5 * Math.sin(turn)) * deep
-    const of = r / BALL
-    return { x: x + shivers * of, y: y + this.stands.get('y') * of, r: r * (1 + breath + this.stands.get('r')) }
-  }
-  /** Her light with whoever speaks, with what gets to her, and with how well she is reached. */
-  private lights(loud: number, now: number): void {
-    const { wants } = this.light
-    const [took, tries] = [(now - this.took) / TAKES, now - this.tried < TRIES]
-    const takes = took < 1 ? Math.sin(took * Math.PI) : 0
-    wants.amp = Math.max(loud, takes)
-    if (takes > 0) wants.listen = 1
-    else if (this.live.mode === 'think') wants.listen = 0
-    if (this.live.near === 'far') wants.pale = tries ? 0 : 0.6
-    // It comes and goes, slowly and never evenly: that is how it is heard too.
-    if (this.live.near === 'weak') wants.pale = calm() ? 0.5 : 0.45 + 0.4 * Math.sin(now / 310) * Math.sin(now / 137)
-  }
-  /** How large she is seen, of what there is room for. */
-  private seenAs(now: number): number {
-    const { near } = this.live
-    if (near === 'far') return now - this.tried < TRIES ? NEARER : FAR
-    if (near === 'comes') return calm() ? NEARER : NEARER + 0.06 * Math.sin(now / 420)
-    return 1
+  private where(): Stands {
+    return { x: this.orb.get('x'), y: this.orb.get('y'), r: this.orb.get('r') }
   }
   private herGoes({ orb }: Laid, now: number): void {
     const at = this.live.at()
     const { left, top } = this.parts.root.getBoundingClientRect()
     this.orb.to(
-      at ? { x: at.x - left, y: at.y - top, r: this.live.close ? 11 : 15 } : { ...orb, r: orb.r * this.seenAs(now) },
+      at
+        ? { x: at.x - left, y: at.y - top, r: this.live.close ? 11 : 15 }
+        : { ...orb, r: orb.r * this.presence.seenAs(now) },
     )
   }
   private looks(): void {
@@ -408,13 +302,15 @@ export class Stage {
     const far = Math.hypot(x, y) || 1
     const near = this.pointer.on ? Math.min(1, far / 260) : 0
     // One is writing: it is there she looks.
-    this.light.looks = isWriting(this.parts.foot) ? { x: 0, y: 0.9 } : { x: (x / far) * near, y: (y / far) * near }
+    this.presence.light.looks = isWriting(this.parts.foot)
+      ? { x: 0, y: 0.9 }
+      : { x: (x / far) * near, y: (y / far) * near }
   }
   private drawsHer(loud: number, at: number, { x, y, r }: { x: number; y: number; r: number }): void {
     const { orb, glow, her } = this.parts
     orb.style.transform = to(x - CANVAS / 2, y - CANVAS / 2, r / BALL)
     glow.style.transform = to(x - 300, y - 300, 0.16 + r / 118 + loud * 0.16)
-    const color = this.light.color()
+    const color = this.presence.light.color()
     if (color !== this.color) this.lit.style.setProperty('--feels', color)
     this.color = color
     her.style.transform = to(this.her.get('x'), this.her.get('y'))
@@ -496,9 +392,3 @@ const numbersOf = (color: string): number[] =>
   color.startsWith('#')
     ? [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16))
     : (color.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number)
-/** Of what is open, where it has an hour of its own. */
-interface HasHour {
-  tint: () => Hour | null
-}
-const hasHour = (thing: Thing): thing is Thing & HasHour => 'tint' in thing && typeof thing.tint === 'function'
-const tonesOf = (thing: Thing | null) => (thing && hasHour(thing) ? thing.tint() : null)
