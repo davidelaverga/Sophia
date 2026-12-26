@@ -128,6 +128,16 @@ for (const size of [
     // It is said before it happens.
     await expect(talk(page).getByText('I stop listening there', { exact: false })).toBeVisible({ timeout: 25_000 })
     await expect(home(page)).toBeVisible()
+    // And from then on nothing says that she listens, for as long as Home is there.
+    const said = await page.evaluate(async () => {
+      const all = new Set<string>()
+      for (let is = document.querySelector('.ht-says'); is; is = document.querySelector('.ht-says')) {
+        all.add(is.textContent)
+        await new Promise((done) => requestAnimationFrame(done))
+      }
+      return [...all].join(' ')
+    })
+    expect(said).not.toContain('is listening')
     await expect(home(page)).toHaveCount(0, { timeout: 20_000 })
     await expect(page.getByRole('button', { name: 'Hang up' })).toHaveCount(0)
   })

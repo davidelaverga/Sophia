@@ -48,6 +48,8 @@ async function opens(press: () => HTMLElement | null | undefined, a: Going): Pro
   else await writes('Opening it.', a)
   await pause(260, a)
   press()?.click()
+  // On the way there she says nothing else: least of all that she is listening.
+  for (let left = 40; left > 0 && document.querySelector('.ht'); left -= 1) await pause(150, a)
 }
 export async function opensProject(name: string, a: Going): Promise<void> {
   const row = await comesTo('projects', name, a)
