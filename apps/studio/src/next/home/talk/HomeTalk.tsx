@@ -199,9 +199,9 @@ function Choices({ choices }: Pick<Self, 'choices'>) {
   )
 }
 
-/** What is said now. Of what a piece of the board says, only as she says it: it is there. */
-function seenNow({ yours, hers }: ReturnType<typeof useSaid>, looks: Looks | null, mode: string) {
-  if (looks === null || looks.piece === 'waits' || mode === 'speak') return { yours, hers }
+/** What is said now. Of what a piece of the board says, only as she says it: it is there. What she asks is seen until it is answered. */
+function seenNow({ yours, hers }: ReturnType<typeof useSaid>, looks: Looks | null, mode: string, asks: boolean) {
+  if (looks === null || looks.piece === 'waits' || mode === 'speak' || asks) return { yours, hers }
   return { yours: hers ? null : yours, hers: null }
 }
 
@@ -241,7 +241,7 @@ export function HomeTalk(props: HomeTalkProps) {
   useEscape(close)
   useAway(said.yours === null && said.hers === null && !talks && !written && props.phase.kind === 'idle', close)
   const { foot, outer, inner } = useFoot(talks)
-  const { yours, hers } = seenNow(said, looks, mode)
+  const { yours, hers } = seenNow(said, looks, mode, choices.length > 0)
   return (
     <section
       ref={foot}

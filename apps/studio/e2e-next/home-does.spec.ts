@@ -84,6 +84,9 @@ test('one that nobody can mark here isn’t marked: she asks whether to open it 
   const page = await open(context, 'self=tonight')
   await asks(page, 'Mark five customers as done')
   await expect(page.getByText('can’t mark that one from here', { exact: false })).toBeVisible({ timeout: 15_000 })
+  // What she asks is there for as long as she waits for it.
+  await expect(says(page)).toContainText('waits for your answer', { timeout: 15_000 })
+  await expect(page.getByText('Shall I open it where it is?', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Not now' }).click()
   await expect(says(page)).toContainText('is here')
   await expect(home(page)).toBeVisible()
@@ -101,14 +104,26 @@ test('a project is opened by its own line', async ({ context }) => {
   await expect(talk(page)).toHaveCount(0)
 })
 
-test('none was named: she asks which, where they are, and one is pressed there or said', async ({ context }) => {
+test('none was named: she asks which, where they are, and one is said there', async ({ context }) => {
   const page = await open(context, 'self=tonight')
   await asks(page, 'Open a project')
-  await expect(talk(page).getByText('Which one?')).toBeVisible({ timeout: 15_000 })
+  await expect(says(page)).toContainText('waits for your answer', { timeout: 15_000 })
+  await expect(talk(page).getByText('Which one?')).toBeVisible()
   await expect(front(page, 'projects')).toBeVisible()
   // They are there already, and aren't shown twice.
   await expect(talk(page).getByRole('button', { name: 'Spring launch' })).toHaveCount(0)
   await asks(page, 'Spring launch')
+  await expect(front(page, 'projects').locator('[data-spoken]')).toContainText('Spring launch', { timeout: 15_000 })
+  await expect(home(page)).toHaveCount(0, { timeout: 20_000 })
+})
+
+test('answered before she has finished asking which, it is an answer too', async ({ context }) => {
+  const page = await open(context, 'self=tonight')
+  await asks(page, 'Open a project')
+  await expect(front(page, 'projects')).toBeVisible({ timeout: 15_000 })
+  await field(page).fill('Spring launch')
+  await page.waitForFunction(() => document.querySelector('.ht-says')?.textContent.includes('is answering'))
+  await page.keyboard.press('Enter')
   await expect(front(page, 'projects').locator('[data-spoken]')).toContainText('Spring launch', { timeout: 15_000 })
   await expect(home(page)).toHaveCount(0, { timeout: 20_000 })
 })
@@ -128,6 +143,16 @@ for (const size of [
     // It is said before it happens.
     await expect(talk(page).getByText('I stop listening there', { exact: false })).toBeVisible({ timeout: 25_000 })
     await expect(home(page)).toBeVisible()
+    // And from then on nothing says that she listens, for as long as Home is there.
+    const said = await page.evaluate(async () => {
+      const all = new Set<string>()
+      for (let is = document.querySelector('.ht-says'); is; is = document.querySelector('.ht-says')) {
+        all.add(is.textContent)
+        await new Promise((done) => requestAnimationFrame(done))
+      }
+      return [...all].join(' ')
+    })
+    expect(said).not.toContain('is listening')
     await expect(home(page)).toHaveCount(0, { timeout: 20_000 })
     await expect(page.getByRole('button', { name: 'Hang up' })).toHaveCount(0)
   })
