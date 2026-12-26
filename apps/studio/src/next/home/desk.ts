@@ -1,8 +1,10 @@
 // The person's own arrangement of Home's cards (design 02 section 1.4: arranged by someone, not laid out by a grid).
-// Sophia places the cards by what presses most; a person who drags one card onto another swaps the two, and that holds.
-// The cards they arranged keep the order they gave them, in the places those cards hold among the rest; a card that
-// arrives later takes the place its urgency gives it, so a pressing thing is never hidden behind an old arrangement.
-// Pure, with a small store by account: only the cards' ids are kept, never their words.
+// Sophia places the cards by what presses most. A person can move one in that order (by the keyboard), and can leave one
+// anywhere in the air by hand (scatter.ts); both hold. The cards they moved keep the order they gave them, in the places
+// those cards hold among the rest; a card that arrives later takes the place its urgency gives it, so a pressing thing is
+// never hidden behind an old arrangement. Pure, with a small store by account: only the cards' ids and where each was
+// left are kept, never their words.
+import type { Spot } from './scatter.ts'
 
 const DESK_KEY = 'sophia.next.desk.v1.'
 
@@ -63,16 +65,33 @@ export function keepDesk(storage: DeskStorage, account: string, ids: readonly st
 /** How far a pointer travels before a press on a card is a drag and no longer a press. */
 export const DRAG_STARTS_PX = 8
 
-export interface Box {
-  readonly id: string
-  readonly left: number
-  readonly top: number
-  readonly right: number
-  readonly bottom: number
+export type Spots = Readonly<Record<string, Spot>>
+
+const SPOTS_KEY = 'sophia.next.desk.spots.v1.'
+
+const isPart = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1
+const isSpot = (at: unknown): at is Spot =>
+  typeof at === 'object' && at !== null && 'x' in at && 'y' in at && isPart(at.x) && isPart(at.y)
+
+/** Where this account left each card; none when nothing readable is kept. */
+export function readSpots(storage: DeskStorage, account: string): Spots {
+  try {
+    const kept: unknown = JSON.parse(storage.getItem(SPOTS_KEY + account) ?? '{}')
+    if (typeof kept !== 'object' || kept === null) return {}
+    return Object.fromEntries(Object.entries(kept).filter((entry): entry is [string, Spot] => isSpot(entry[1])))
+  } catch {
+    return {}
+  }
 }
 
-/** The card a dragged one is over: the one whose box holds the pointer, never the dragged card itself. */
-export function dropOn(boxes: readonly Box[], dragged: string, x: number, y: number): string | null {
-  const over = boxes.find((b) => b.id !== dragged && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)
-  return over?.id ?? null
+/** Keeps where each card was left, of those that are still in front (`front`): a card that left is forgotten. */
+export function keepSpots(storage: DeskStorage, account: string, spots: Spots, front: readonly string[]): Spots {
+  const held = Object.fromEntries(Object.entries(spots).filter(([id]) => front.includes(id)))
+  try {
+    if (Object.keys(held).length === 0) storage.removeItem(SPOTS_KEY + account)
+    else storage.setItem(SPOTS_KEY + account, JSON.stringify(held))
+  } catch {
+    // Kept in the page's own state by the caller.
+  }
+  return held
 }

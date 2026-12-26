@@ -90,6 +90,8 @@
   --bevel: none;
   --elev-card: var(--vn-shadow-card-far);
   --elev-menu: var(--vn-shadow-card);
+  /* The door's panel floats over a view: it stands off it as a card does. */
+  --elev-lobby: var(--vn-shadow-card);
   /* One pace and one settle for every press and every entrance, the pilot's. */
   --motion-fast: var(--vn-motion-duration-press);
   --motion-base: var(--vn-motion-duration-enter);
@@ -117,7 +119,10 @@
 }
 /* Places stand in the Home's atmosphere. A place is its own opaque layer under the bar, so it paints the same field
    from the window's corner (fixed): the bar and the place meet with no seam. */
-:root[data-next-room][data-theme='light'] :is(.places, .places .c3-space) {
+/* So do the pages before and beside the signed-in app (app/App.tsx wears the look at its root): the sign-in, an
+   invitation's page, a load that failed (.screen) and the terms and the privacy notice (.legal). The way in is the
+   same field the person lands on, not a dark door to a light room. */
+:root[data-next-room][data-theme='light'] :is(.places, .places .c3-space, .screen, .legal) {
   background:
     radial-gradient(60% 45% at 0% 0%, var(--vn-color-atmosphere-bloom-warm), transparent),
     radial-gradient(70% 40% at 40% 100%, var(--vn-color-atmosphere-bloom-violet), transparent),
@@ -235,4 +240,427 @@
   :root[data-next-room][data-theme='light'] :is(.report-card-title, summary):hover {
     color: var(--vn-color-violet-text);
   }
+}
+/* The Brief as whoever comes from their Home finds it (features/mission/brief-words.ts): what is proposed is a sheet of its own, right
+   under what it would take the place of, and what one came to do says when it is done. */
+:root[data-next-room][data-theme='light'] .mission[data-first] {
+  gap: 12px;
+  padding-top: 20px;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] > h3,
+:root[data-next-room][data-theme='light'] .mission[data-first] .brief-sections h3 {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .brief-sections h3 {
+  margin: 10px 0 8px;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .mission-direction {
+  margin: -6px 0 0;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 24px;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .mission-purpose {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+:root[data-next-room][data-theme='light'] :is(.mission[data-first] .mission-pending, .side-panel .done-here) {
+  gap: 8px;
+  margin: 4px 0;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--r-3);
+  background: var(--vn-color-card-lead);
+  box-shadow: var(--vn-shadow-card);
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .mission-pending > p:first-of-type {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 21px;
+}
+.done-here {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.done-here p {
+  margin: 0;
+}
+/* Over a section it stands at the corner, clear of what is on the board. */
+.shell > .done-here {
+  position: fixed;
+  bottom: calc(var(--floor, 20px) + 66px);
+  left: 43px;
+  z-index: 4;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 10px 10px 10px 20px;
+  border-radius: 26px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-card);
+}
+/* The tips have that corner until something was done. */
+
+:root:has(.shell > .done-here) .keys-tip {
+  display: none;
+}
+/* The project's tasks start where the rest of the panel does. */
+:root[data-next-room][data-theme='light'] .side-panel-body > .project-tasks {
+  padding: 0 var(--panel-pad) var(--panel-pad);
+}
+/* With the notes open the words go aside for them; the title stays by her light. */
+:root[data-next-room] .places .c3-space.you .c3-head {
+  transform: none;
+}
+:root[data-next-room] .side-panel .task-owner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+/* ── The room says what it is (docs/plans/room-says.md) ──────────────────────────────────────────────────────────────
+   Her name is under her light, on a card as everyone's at the table, and goes with it wherever the eye goes (map/set/look.ts). */
+.her-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  padding: 1px 9px 2px;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  outline: 1.5px solid transparent;
+  outline-color: transparent;
+  /* Wherever she is, all of it is on the page. */
+  translate: min(calc(50cqw * var(--her-k, 1) + var(--her-x, 0px) - 50%), calc(100cqw - 100% - 16px))
+    calc((var(--ly) + var(--lr) * 0.31) * var(--her-k, 1) + var(--her-y, 0px));
+  transition: outline-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+  pointer-events: none;
+}
+/* On a phone there is room for her over the board: her name is beside her. */
+.room-stage[data-made]:not([data-inked]) > .her-name {
+  translate: calc(50cqw * var(--her-k, 1) + var(--her-x, 0px) - 100% - var(--lr) * 0.32 * var(--her-k, 1))
+    calc(var(--ly) * var(--her-k, 1) + var(--her-y, 0px) - 50%);
+}
+.her-name > p {
+  margin: 0;
+}
+.her-name > p strong {
+  font-weight: 500;
+}
+.her-name > p span {
+  color: var(--text-2);
+}
+.stays-card {
+  box-shadow: var(--vn-shadow-card);
+}
+/* What is opened from it is over whoever is at the table. */
+.her-name:has(> .stays-card, > .stays > [aria-expanded='true']) {
+  z-index: 12;
+}
+/* With video there is no table to be on: it is over everybody, where nobody's name is. */
+.room-stage:not([data-mode='light']) > .her-name {
+  top: 14px;
+  left: 50%;
+  margin: 0;
+  translate: -50% 0;
+}
+.her-name[data-hears] {
+  outline-color: color-mix(in srgb, var(--vn-color-violet-text) 45%, transparent);
+}
+.her-name[data-hears] > p span {
+  color: var(--vn-color-violet-text);
+}
+.room-stage[data-her-away] .her-name {
+  visibility: hidden;
+}
+/* A control's own words, beside its mark. */
+.dock-state {
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.round:has(> .dock-state) {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  width: auto;
+  padding: 0 13px 0 10px;
+}
+.round:has(> .dock-state:first-child) {
+  padding: 0 13px;
+}
+.dock-before {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.dock-lead {
+  padding: 0 6px 0 12px;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+/* It isn't on yet: only in the call has it the colour of what is live. */
+.dock-before .round[aria-pressed='true'] {
+  border-color: var(--line-2);
+  background: var(--vn-color-card-lead);
+  color: var(--text);
+}
+.device-open:has(> .dock-state) {
+  width: auto;
+  padding: 0 13px;
+  border-radius: var(--vn-radius-pill);
+}
+.dock-under {
+  display: none;
+}
+/* Where the dock has only its marks, those that are asked about first keep their words out of sight, as the others do. */
+@media (min-width: 600.02px) {
+  .dock[data-tight] .round:has(> .dock-state) {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .dock[data-tight] .round > .dock-state {
+    display: none;
+  }
+  /* What lets her hear someone is never a mark alone. */
+  .dock[data-tight] .floor .pill:has(.dock-icon) {
+    display: inline-flex;
+    width: auto;
+    padding: 0 13px;
+  }
+  .dock[data-tight] .floor .dock-icon {
+    display: none;
+  }
+  .dock[data-tight] .floor .dock-word {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+}
+/* On a phone there is no pointer to wait for a tip with: each has its name under its mark, and Join a row of its own. */
+@media (max-width: 600px) {
+  .room-stage[data-set='tall'][data-live] > .her-name {
+    margin-top: 24px;
+    font-size: 12px;
+  }
+  :root[data-next-room][data-theme] .dock:has(.dock-state) {
+    gap: 6px 2px;
+    padding: 5px;
+    border-radius: 24px;
+  }
+  :root[data-next-room][data-theme] .dock :is(.round:has(> .dock-state), .round[data-under], .pill:has(.dock-under)) {
+    display: grid;
+    grid-template-rows: 24px 13px;
+    gap: 0;
+    align-content: center;
+    justify-items: center;
+    width: auto;
+    min-width: 48px;
+    height: 48px;
+    padding: 0 2px;
+    border-radius: 18px;
+  }
+  .dock.dock .round > .dock-state,
+  .dock.dock .round[data-under]::after,
+  .dock.dock .dock-under {
+    padding-inline: 1px;
+    display: block;
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 13px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .dock.dock .round[data-under]::after {
+    content: attr(data-under);
+  }
+  .dock.dock .round[data-under] > .dock-state {
+    display: none;
+  }
+  :root[data-next-room][data-theme] .dock:has(> .dock-before) {
+    gap: 6px;
+    max-width: 330px;
+    padding: 9px;
+    border-radius: 27px;
+  }
+  .dock-before {
+    display: contents;
+  }
+  .dock-lead {
+    width: 100%;
+    padding: 1px 0 0;
+    font-size: 12px;
+    line-height: 14px;
+    text-align: center;
+  }
+  .dock.dock:has(> .dock-before) > .pill.primary {
+    order: 2;
+    width: 100%;
+  }
+  .dock.dock .device-open:has(> .dock-state) {
+    width: auto;
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 18px;
+    background: var(--control-quiet);
+    color: var(--text);
+  }
+}
+/* The corner's three have their names: the dock keeps clear of all of it. With less room only what isn't known by its mark. */
+.room-stage:has(> .stage-corner .dock-state) > .dock-wrap {
+  --corner-room: 268px;
+}
+@container (max-width: 1399.98px) {
+  .room-stage:has(> .stage-corner .dock-state) > .dock-wrap {
+    --corner-room: 180px;
+  }
+  .stage-corner .round:not([data-panel='brief']):has(> .dock-state) {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .stage-corner .round:not([data-panel='brief']) > .dock-state {
+    display: none;
+  }
+}
+
+/* ── The foot of the room is one surface (docs/plans/one-place-two-ways.md) ──────────────────────────────────────────
+   What stands on it (voice/Ledge.tsx) has none of its own: a press is told by its words, by what is lit, and by the light that
+   goes with the hand. */
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles),
+:root[data-next-room][data-theme]:has(:is(.room-stage[data-ledge], .map[data-foot]))
+  :is(.toast, .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-tray, .room-tools .furnish, .made-ask) {
+  border-color: transparent;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+:root[data-next-room][data-theme] .room-stage[data-ledge] .dock,
+:root[data-next-room][data-theme] .room-stage[data-ledge] .panel-toggles {
+  padding-inline: 0;
+  border: 0;
+}
+:root[data-next-room][data-theme]
+  .room-stage[data-ledge]
+  :is(
+    .dock .round:not([aria-pressed='true'], .leave),
+    .dock .device-open,
+    .panel-toggles .round:not([aria-pressed='true'], [aria-expanded='true']),
+    .room-furnishes > .pill:not([aria-expanded='true'])
+  ) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+/* A press gives way under the hand, and comes back past its place. */
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles, .room-tools) :is(.pill, .round) {
+  transition:
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-spring),
+    color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    background-color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+:root[data-next-room][data-theme]
+  .room-stage[data-ledge]
+  :is(.dock, .panel-toggles, .room-tools)
+  :is(.pill, .round):active:not(:disabled) {
+  scale: 0.93;
+}
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles) :is(.round, .pill) svg {
+  transition: scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles) :is(.round, .pill):hover svg {
+  scale: 1.14;
+}
+/* It says one thing at a time. */
+:root:has(.toast[data-shown]):has(:is(.room-stage[data-ledge], .map[data-foot])) .keys-tip,
+:root:has(.room-stage[data-ledge][data-live]) .keys-tip {
+  display: none;
+}
+/* Every other section has the same foot (map/ProjectMap.tsx): its tip comes out at the right of it, over the field. */
+:root[data-next-room][data-theme]:has(.map[data-foot]) .keys-tip {
+  right: var(--gutter);
+  left: auto;
+}
+.map[data-foot] :is(.map-as > .pill, .map-room :is(.pill, .round)) {
+  transition:
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-spring),
+    background-color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.map[data-foot] :is(.map-as > .pill, .map-room :is(.pill, .round)):active:not(:disabled) {
+  scale: 0.93;
+}
+/* On a phone the ledge is two rows: what comes out of the dock comes out over both. */
+@media (max-width: 600px) {
+  .ways > button {
+    padding: 0 12px;
+  }
+  .room-furnishes[data-out] > .pill {
+    margin-left: 0;
+    padding-inline: 10px;
+  }
+  .room-stage[data-ledge] :is(.hear-me > .stays-card, .dock .menu, .dock-tray) {
+    bottom: calc(100% + var(--corner-h, 48px) + 22px);
+  }
+}
+/* The microphone swells with the voice that goes through it. */
+.dock .round[data-speaking] {
+  position: relative;
+  isolation: isolate;
+}
+.dock .round[data-speaking]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--vn-color-violet-text) 34%, transparent);
+  scale: calc(1 + var(--level, 0) * 0.16) calc(1 + var(--level, 0) * 0.62);
+}
+/* Whom the hand is on comes up to it a little (map/set/look.ts), and their card with them. */
+.gathered-seat[data-table] .name {
+  transition:
+    outline-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-piece) var(--vn-motion-easing-spring),
+    scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+.gathered-seat[data-near] .name {
+  scale: 1.1;
+  translate: 0 -3px;
+}
+.her-name {
+  transition: scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+/* Nobody is named before they are seen. */
+.gathered-seat[data-table]:not([data-here]) .who {
+  visibility: hidden;
+}
+.gathered-seat[data-table]:not([data-here]) .name {
+  animation: none;
+}
+/* In an office it is a little of its own light. */
+.ledge-goo > div {
+  transition: background-color var(--vn-motion-duration-piece) var(--vn-motion-easing-settle);
+}
+:is(.room-stage[data-set]:not([data-clear]), .map[data-office]) .ledge-goo > div {
+  background: var(--vn-color-ledge-office);
 }

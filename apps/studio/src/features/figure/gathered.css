@@ -1,0 +1,233 @@
+/* The people around Sophia's light, as figures (Gathered.tsx; docs/plans/table-figures.md): where each is comes from
+   gather.ts. Nobody is under a frame: they stand on the room's floor. */
+.gathered {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  isolation: isolate;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.gathered-seat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  transform: translate(var(--x), var(--foot)) translate(-50%, -100%);
+}
+.gathered[data-settled] .gathered-seat {
+  transition: transform var(--motion-slower) var(--ease);
+}
+.gathered-body {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: var(--size);
+  height: var(--size);
+  margin-bottom: calc(var(--size) * -0.05);
+  animation: gathered-in var(--motion-slower) var(--ease) backwards;
+  transition: translate var(--motion-slow) var(--ease);
+}
+@keyframes gathered-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.9);
+  }
+}
+.gathered-behind {
+  display: grid;
+}
+/* At the table of the Studio's room (map/set/) they are in the room: it draws them, behind what is before them, and what is
+   here is only where they are, with their name and what is over them. */
+.gathered-seat[data-table] {
+  translate: var(--go-x, 0) var(--go-y, 0);
+  scale: var(--go-k, 1);
+  transform-origin: 0 0;
+}
+.gathered-seat[data-table] canvas.face {
+  visibility: hidden;
+}
+.gathered-seat[data-away] {
+  visibility: hidden;
+}
+.gathered[data-settled] .gathered-seat[data-table] {
+  transition: none;
+}
+.gathered-seat[data-table] .who {
+  translate: var(--in) calc(6px - var(--hides));
+  /* However near they are, what is written is as large as anywhere. */
+  scale: calc(1 / var(--go-k, 1));
+  transform-origin: 50% 0;
+}
+/* Their name is on a card before them, as at any table where not everyone knows each other: read on wood, cloth or in the
+   evening alike. Who is heard has theirs edged in their own light. */
+.gathered-seat[data-table] .name {
+  max-width: none;
+  padding: 1px 8px 2px;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+  outline: 1.5px solid transparent;
+  transition: outline-color var(--motion-base) var(--ease);
+}
+.gathered-seat[data-table]:is([data-speaking], [data-floor]) .name {
+  outline-color: var(--warm);
+}
+.gathered-seat[data-table][data-speaking] .role {
+  position: absolute;
+  clip-path: inset(50%);
+}
+/* The card is put down once they sit. */
+.gathered-seat[data-table] .name {
+  animation: gathered-card var(--motion-slow) var(--ease) var(--motion-slower) backwards;
+}
+@keyframes gathered-card {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* Who asks for a turn has it on their card too, for who looks from far. */
+.gathered-seat[data-table][data-hand] .name {
+  outline-color: rgb(var(--warm-rgb) / 0.75);
+}
+/* From there one sees over the table: their name is right under them, and not at the edge before them. */
+.gathered-seat[data-table='tall'] .who {
+  translate: var(--in) calc(-17px - var(--hides));
+}
+/* From higher there is no room for more than a name; the table's light, and her line, say who is heard. */
+.gathered-seat[data-table='tall'] .role {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.gathered-seat[data-table='tall'] .who {
+  height: 20px;
+  font-size: 11.5px;
+}
+/* The light on the table says who has the floor: the words there are ink, to be read on wood. */
+.gathered-seat[data-table]:is(*, [data-floor], [data-hand]) .role {
+  color: var(--text-2);
+}
+.gathered-seat[data-table] .gathered-floor {
+  display: none;
+}
+.gathered .face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+/* Who has no figure is their light, among the others. */
+.gathered .orbit {
+  width: calc(var(--size) * 0.3);
+  height: calc(var(--size) * 0.3);
+  min-width: 36px;
+  min-height: 36px;
+  margin-bottom: calc(var(--size) * 0.16);
+}
+/* By the keyboard one goes to someone as by a press on them (map/set/look.ts). */
+.gathered-goes {
+  position: absolute;
+  inset: 0 12% 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-4);
+  background: none;
+  pointer-events: none;
+}
+/* Whoever asks for a turn stands up. */
+.gathered-seat[data-hand] .gathered-body {
+  translate: 0 calc(var(--size) * -0.08);
+}
+/* The floor is under whoever has it. */
+.gathered-floor {
+  position: absolute;
+  bottom: calc(var(--size) * 0.085);
+  left: 15%;
+  width: 70%;
+  height: 14%;
+  border: 1.5px solid rgb(var(--warm-rgb) / 0.62);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--warm-rgb) / 0.26), rgb(var(--warm-rgb) / 0.06));
+  animation: gathered-floor-in var(--motion-slow) var(--ease) backwards;
+}
+@keyframes gathered-floor-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.gathered .who {
+  position: relative;
+  justify-items: center;
+  width: max(72px, calc(var(--size) * 0.8));
+  height: 36px;
+  align-content: start;
+  text-align: center;
+}
+.gathered .name {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.gathered-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gathered .role {
+  line-height: 16px;
+  white-space: nowrap;
+}
+.gathered-seat:is([data-floor], [data-hand]) .role {
+  color: var(--warm);
+}
+/* What is said stays between them, on a stage with two sides. */
+@media (min-width: 960px) {
+  .room-stage:has(> .gathered) > .stage-captions {
+    width: min(27rem, calc(100% - 2 * var(--gutter)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gathered[data-settled] .gathered-seat,
+  .gathered-body,
+  .gathered-floor {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* In a tile without a picture: head and shoulders, as in front of a camera, in the room's own light. */
+.tile > .face,
+.spotlight-main > .face,
+.pip-call > .face {
+  position: absolute;
+  bottom: -19%;
+  left: 50%;
+  height: 134%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+}
+.tile:has(> .face),
+.spotlight-main:has(> .face),
+.pip-call:has(> .face) {
+  background: radial-gradient(circle at 50% 38%, var(--surface-well), var(--control-track) 130%);
+}
+/* On a phone's strip each tile's press is at its corner (theme.css): the face is beside it. */
+@media (max-width: 600px) {
+  .tile-strip .tile > .face {
+    left: 34%;
+  }
+}
+/* Come before the board (map/make/), the table is out of sight and they aren't: their name is on them. */
+.room-stage[data-made] .gathered-seat[data-table='wide'] .who {
+  translate: var(--in) calc(var(--size) * -0.37 - var(--hides));
+}
+.room-stage[data-used] .gathered-seat[data-table] .who,
+.room-stage[data-made] .gathered-seat[data-table='tall'] .who {
+  visibility: hidden;
+}

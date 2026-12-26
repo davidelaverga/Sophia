@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from 'react'
 import type { AuthState } from './auth.ts'
 import { PREPARE_AT_MOST_MS } from './entry-progress.ts'
 import { cover, open, reach } from './entry.ts'
+import { WAY } from './way.ts'
 
 /** The font's own face, or this long at most: the first screen never waits on it longer. */
 const FONT_AT_MOST_MS = 600
@@ -33,7 +34,8 @@ export function useOpening(status: AuthState['status'], preparesStudio: boolean)
     was.current = status
     if (status === 'loading') return undefined
     const fromHere = before !== 'loading' && before !== 'signed_in' && signedInHere()
-    if (status === 'signed_in' && preparesStudio && fromHere) cover()
+    // The pilot's way in is its own opening (next/way-in).
+    if (status === 'signed_in' && preparesStudio && fromHere && !WAY) cover()
     if (status === 'signed_in') reach('session')
     if (preparesStudio) {
       const timer = setTimeout(() => void open(), PREPARE_AT_MOST_MS)

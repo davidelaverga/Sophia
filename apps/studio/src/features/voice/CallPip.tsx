@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { createPortal } from 'react-dom'
 import { Icon, Tip } from '@sophia/ui'
 import type { VideoFeed } from './livekit-room.ts'
+import { InPlace, useFigureParts } from './figures.tsx'
 import { pipShows, pipWay, type PipShown } from './pip-view.ts'
 import type { ProjectRoom } from './useProjectRoom.ts'
 import { VideoView } from './VideoStage.tsx'
@@ -88,14 +89,21 @@ function useStageVideo(shown: PipShown<VideoFeed> | null): boolean {
 }
 
 /** What the small window shows: the view's video, or the person's initial, and its caption. */
-function PipView({ shown }: { shown: PipShown<VideoFeed> | null }) {
+function PipView({ shown, room }: { shown: PipShown<VideoFeed> | null; room: ProjectRoom }) {
+  const parts = useFigureParts()
   if (!shown) return null
   return (
     <figure className="pip-call">
       {shown.feed ? (
         <VideoView feed={shown.feed} fit="contain" />
       ) : (
-        <span className="tile-initial">{shown.caption.charAt(0)}</span>
+        <InPlace person={shown.person} still>
+          <span className="tile-initial">{shown.caption.charAt(0)}</span>
+        </InPlace>
+      )}
+      {/* Whoever shares is looking at another window: here they see who points at what (map/call). */}
+      {parts && shown.feed?.source === 'screen' && (
+        <parts.PointsOver on={shown.person.identity} people={room.participants} points={room.points} />
       )}
       <figcaption>{shown.caption}</figcaption>
     </figure>
@@ -198,7 +206,7 @@ export function CallPip({ room }: { room: ProjectRoom }) {
         <Icon name="pip" />
         <Tip label="Picture in picture" />
       </button>
-      {pip.small && createPortal(<PipView shown={shown} />, pip.small.document.body)}
+      {pip.small && createPortal(<PipView shown={shown} room={room} />, pip.small.document.body)}
     </>
   )
 }

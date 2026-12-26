@@ -4,20 +4,24 @@
 // project for home or the personal space: the shell stays mounted out of sight (`background`), takes no keys,
 // and reports the call upward (`onCall`) so the places' bar shows it with Leave one tap away.
 import { taskPeople } from '../artifacts/task-view.ts'
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import type { Membership, Snapshot } from '@sophia/contracts'
 import { Icon, SwapLabel, Tip } from '@sophia/ui'
+import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { projectTitle, useDocumentTitle } from '../../app/document-title.ts'
 import { exploreResultPath, routePath, type ExploreResultAddress, type View, viewsShown } from '../../app/route.ts'
 import { CommandsHost } from '../../app/CommandsHost.tsx'
 import { NEXT } from '../../app/next.ts'
+import { WORK_PLACE } from '../../app/place-names.ts'
 import { useCommands, useOffered } from '../../app/useCommands.ts'
 import { ATTENTION } from '../../app/attention.ts'
+import { useForYou } from '../../app/for-you.ts'
 import { CONVERSATIONS, KNOWLEDGE_WORK, VISION } from '../../app/vision.ts'
 import { SEARCHABLE } from '../../api/search.ts'
 import { hintBefore } from '../conversation/message-before.ts'
 import { ProjectGoProvider, useArrival } from './project-go.tsx'
+import { TaskDone } from './DoneHere.tsx'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { LobbyPanel } from '../access/LobbyPanel.tsx'
 import { INVITE_TABS } from '../access/access-view.ts'
@@ -26,18 +30,25 @@ import { ArchivedLine } from './Archive.tsx'
 import { canInvite, useProjectMembership, type SheetContext } from '../access/useAccess.ts'
 import { WorkPassageDestination } from '../conversations/WorkPassageDestination.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
+import { isOrder, type Order } from '../../app/map.ts'
+import { useFoot } from '../map/foot.ts'
+import type { SectionStageProps } from '../map/SectionStage.tsx'
 import { DocumentViewerProvider } from '../artifacts/DocumentViewer.tsx'
 import { InPlaceLinks } from './InPlaceLinks.tsx'
 import type { InStudio } from '../../app/in-place.ts'
 import { KnowledgeReports } from '../artifacts/KnowledgeReports.tsx'
 import { CarriedIn } from '../artifacts/CarriedIn.tsx'
 import { sendingOf } from '../voice/CallSwitches.tsx'
+import { useFigureParts } from '../voice/figures.tsx'
 import { MiniDock, RoomSwitches } from '../voice/MiniDock.tsx'
+import { StopLooking } from '../voice/SophiaControls.tsx'
+import { useSlot } from '../voice/pill-slot.ts'
 import { CallPill, CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
 import { CallInReach } from '../../app/call-in-reach.tsx'
 import { askedJoin, shortName } from '../voice/room-view.ts'
 import { withOwnName } from '../voice/own-name.ts'
 import { useOnline } from '../personal/online.ts'
+import { showsOf } from '../voice/dock-words.ts'
 import { lookingText } from '../voice/sophia-view.ts'
 import { useHeldCaptions } from '../voice/StageCaptions.tsx'
 import { useStageMade } from '../voice/StageMade.tsx'
@@ -53,11 +64,12 @@ import { useProjectRoom, type LeaveHow, type ProjectRoom } from '../voice/usePro
 import { CALL_END } from '../voice/call-end.ts'
 import { browserTabs } from '../voice/call-tabs.ts'
 import { useMedia, WIDE } from '../../app/useMedia.ts'
+import { createPortal } from 'react-dom'
 import { GoalList, type GoalPlan } from '../work/GoalList.tsx'
 import { useExploreAuthority } from '../explore/useStudioExplore.tsx'
 import { WorkspaceTasks } from '../work/WorkspaceTasks.tsx'
 import { WorkPulse } from '../work/WorkPulse.tsx'
-import { PendingView } from './PendingView.tsx'
+import { PendingView, type PendingViewName } from './PendingView.tsx'
 import { GOAL, MESSAGE, showInAddress } from '../resources/link.ts'
 import { WelcomeBand } from '../access/WelcomeBand.tsx'
 import { ADDRESS_NAMED } from '../resources/useAddressed.ts'
@@ -83,6 +95,7 @@ import { ViewNav } from './ViewNav.tsx'
 import { useServedWork, type ServedWork } from '../work/planning/ServedWork.tsx'
 import type { Feed } from '../../projectors/projection.ts'
 import { Mark } from '../../app/Mark.tsx'
+import { atOnce } from './at-once.tsx'
 import { ProjectName } from './ProjectName.tsx'
 import { ConnectionPill } from './ConnectionPill.tsx'
 import { HandSaidLine } from '../voice/HandSaidLine.tsx'
@@ -93,6 +106,24 @@ import { ViewFailed } from './ViewFailed.tsx'
 const NextStudio =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() => import('../../next/studio/NextStudioMount.tsx').catch(() => ({ default: () => null })))
+    : null
+
+// The project's map (docs/plans/project-map.md): its own chunk, asked for only where the build turns it on.
+const ProjectMap =
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
+    ? atOnce(async () => (await import('../map/ProjectMap.tsx')).ProjectMap)
+    : null
+
+// The project's one model behind every other view of it (features/map/world): the map's own flag, and its own chunk. One that
+// can't be fetched is none: the view stands on its own ground.
+const SectionStage =
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
+    ? atOnce(() =>
+        import('../map/SectionStage.tsx').then(
+          (m): ComponentType<SectionStageProps> => m.SectionStage,
+          (): ComponentType<SectionStageProps> => () => null,
+        ),
+      )
     : null
 
 // The Invite sheet (and its QR encoder) loads the first time someone opens it.
@@ -379,18 +410,21 @@ function useBeyondTheView(
   const callEnded = useLeaveBehindClosedDoor(blocked, room, props.projectId)
   const shown = props.background ? undefined : snapshot
   const decisions = useDecisionsWaiting(shown, viewer.plans, props.projectId)
+  // As the board of Tasks counts it, where that is what draws the project.
+  const work = useForYou(props.projectId) ?? decisions
   const reads = props.background ? undefined : viewer.reads
   const tools = shown ? (props.resourcesWaiting ?? 0) : 0
-  const whileAway = useTabTitle(shown, viewer.me, tools + decisions, reads, isInCall(room))
-  const looking = lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))
+  const whileAway = useTabTitle(shown, viewer.me, tools + work, reads, isInCall(room))
+  const looking = lookingIn(room, snapshot)
   useReportCall(props.projectId, snapshot?.title, room, looking, props.onCall)
   useJoinOnOpen(room, props.joinOnOpen ?? false, props.onJoinHandled)
-  return { whileAway, callEnded, waiting: { work: decisions, resources: tools } }
+  return { whileAway, callEnded, waiting: { work, resources: tools } }
 }
 
 /** Other words people type for each view (docs/plans/palette-also.md): «what changed» is Updates, «sophia» Conversations. */
 const VIEW_ALSO: Readonly<Record<View, readonly string[]>> = {
   studio: ['room', 'call'],
+  map: ['overview', 'islands'],
   conversations: ['sophia', 'ask', 'chat'],
   goals: ['outcomes'],
   work: ['board', 'plan'],
@@ -541,6 +575,7 @@ function useTasksWork(
   const own = !!props.plans
   return {
     plans: props.plans ?? served.plans,
+    board: own ? undefined : served.board,
     taskBoard: own ? undefined : served.taskBoard,
     entry: served.entry,
     boardReading: !own && served.boardReading,
@@ -558,8 +593,14 @@ function doorOf(snapshot: ReturnType<typeof useProjectFeed>['snapshot']) {
 }
 
 /** The room from this view, for the header's end cluster (docs/plans/dock-header.md): Sophia's «looking» stays visible from every view. */
-function headerDock(room: ProjectRoom, snapshot: Snapshot | undefined, onOpen: () => void) {
-  return <MiniDock room={room} looking={lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))} onOpen={onOpen} />
+function headerDock(
+  room: ProjectRoom,
+  snapshot: Snapshot | undefined,
+  onOpen: () => void,
+  at?: { who: readonly string[] | null; now: React.ReactNode; stop: React.ReactNode },
+) {
+  const looking = lookingIn(room, snapshot)
+  return <MiniDock {...{ room, looking, onOpen, ...at }} />
 }
 
 /** What names a dock control across its move: its key (the words of a pill change with the room's state), else its label. */
@@ -613,22 +654,44 @@ function useDockFocus(wide: boolean) {
  * door replace (Codex P1 on #632).
  */
 function useDockPlace(
+  { projectId, identity, view, onShow, elsewhere }: Props,
   room: ProjectRoom,
   snapshot: Snapshot | undefined,
-  onShow: (view: View) => void,
   shown: boolean,
-  elsewhere: InCall | null | undefined,
 ) {
   const wide = useMedia(WIDE)
-  useDockFocus(wide)
+  const [foot, parts] = [useFoot(), useFigureParts()]
+  useDockFocus(wide && !foot)
   if (elsewhere) {
     const pill = <CallPill call={elsewhere} />
     return wide
       ? { inHeader: pill, floating: null, afloat: null }
       : { inHeader: null, floating: null, afloat: <div className="call-afloat">{pill}</div> }
   }
-  const dock = shown ? headerDock(room, snapshot, () => onShow('studio')) : null
+  const open = () => onShow('studio')
+  // At the section's own foot what goes on in the call is told, as the room's has it.
+  const goes = { room: open, yours: view === 'work' ? null : () => onShow('work') }
+  const now = parts && <parts.CallNow {...{ room, snapshot, projectId, goes }} account={accountOf(identity)} />
+  const stop = snapshot && <StopLooking {...{ snapshot, projectId, identity }} />
+  const dock = shown ? headerDock(room, snapshot, open, foot ? { who: foot.who, now, stop } : undefined) : null
+  // The section has its own place for it, where the Studio has its dock.
+  if (foot && dock) return { inHeader: null, floating: createPortal(dock, foot.el), afloat: null }
   return wide ? { inHeader: dock, floating: null, afloat: null } : { inHeader: null, floating: dock, afloat: null }
+}
+
+/** Kept out of sight for its call, what goes on in it is told where the call shows then: in its pill. */
+function NowInPill({
+  on,
+  ...is
+}: {
+  on: boolean
+  room: ProjectRoom
+  snapshot: Snapshot | undefined
+  projectId: string
+}) {
+  const [slot, parts] = [useSlot(), useFigureParts()]
+  if (!on || !isInCall(is.room)) return null
+  return slot && parts && createPortal(<parts.CallNow {...is} goes={{ room: slot.open, yours: null }} />, slot.el)
 }
 
 /** The header's title: the project's name once read, and for an admin the press that opens its menu. */
@@ -671,7 +734,7 @@ export function ProjectShell(props: Props) {
   const { snapshot, feed, connection, checkedAt, room, membership } = useProject(props)
   const { inviting, setInviting, searching, setSearching, invite, search } = useShellSheets(props)
   const { loaded, blocked, shown } = doorOf(snapshot)
-  const dockAt = useDockPlace(room, snapshot.data, onShow, dockShown(view, blocked), props.elsewhere)
+  const dockAt = useDockPlace(props, room, snapshot.data, dockShown(view, blocked))
   const work = useTasksWork(props, feed, membership, blocked, searching)
   const viewer = { me: membership?.actorId ?? null, plans: work.plans, reads: snapshot }
   const { whileAway, callEnded, waiting } = useBeyondTheView(props, snapshot.data, room, blocked, viewer)
@@ -703,11 +766,10 @@ export function ProjectShell(props: Props) {
         ) : (
           <CameWhileAway.Provider value={whileAway}>
             <ProjectBody
-              {...{ view, projectId, identity, room, membership }}
+              {...{ view, projectId, identity, room, membership, onShow, onWork, onLeave }}
               elsewhere={props.elsewhere ?? null}
               snapshot={snapshot.data}
               pulse={<WorkPulse feed={feed} connection={connection} />}
-              onShow={onShow}
               onOpenProject={props.onOpenProject}
               exploreResult={props.exploreResult}
               onOpenExploreResult={props.onOpenExploreResult}
@@ -722,6 +784,7 @@ export function ProjectShell(props: Props) {
           </CameWhileAway.Provider>
         )}
         {dockAt.afloat}
+        <NowInPill {...{ room, projectId }} on={!!props.background} snapshot={snapshot.data} />
       </div>
     </CallKeptInReach>
   )
@@ -788,8 +851,8 @@ function ProjectHeader({ title, connection: feed, nav, dock, share, account, onL
       <span className="crumb-sep" aria-hidden>
         /
       </span>
-      <button type="button" className="crumb has-tip" onClick={onWork}>
-        Work
+      <button type="button" className="crumb has-tip" data-place="work" onClick={onWork}>
+        {WORK_PLACE}
         <Tip label="Your projects" keys="W" side="bottom" />
       </button>
       <span className="crumb-sep" aria-hidden>
@@ -826,6 +889,9 @@ interface BodyProps {
   snapshot: Snapshot | undefined
   pulse: React.ReactNode
   onShow: (view: View) => void
+  /** Out of the project, to where all of them are; and to the person's Home. */
+  onWork: () => void
+  onLeave: () => void
   onOpenProject?: ((at: InStudio) => void) | undefined
   exploreResult?: ExploreResultAddress | null | undefined
   onOpenExploreResult?: ((address: ExploreResultAddress) => void) | undefined
@@ -839,6 +905,8 @@ interface BodyProps {
   /** The source-review pilot's entry under each goal in Tasks (WBC-02), where Sophia offers it. */
   entry?: ServedWork['entry']
   taskBoard?: ServedWork['taskBoard']
+  /** The board as read, for the Map. */
+  board?: ServedWork['board']
   /** The served board's first read is under way (search-honest.md). */
   boardReading?: boolean
   /** The served board's reads failed with none read, and how to read it again (silent-views.md). */
@@ -869,6 +937,7 @@ function ProjectDoor({
         canDecide={canInvite(membership)}
         projectTitle={snapshot?.title}
       />
+      <TaskDone projectId={projectId} />
     </>
   )
 }
@@ -897,6 +966,43 @@ function PilotLoop({ projectId, identity, membership, background, routed, explor
   )
 }
 
+/** Where a view is drawn: on the project's one canvas, as an order of it, or on its own page. */
+interface Canvas {
+  /** The order of the canvas on screen; null where the view has its page. */
+  order: Order | null
+  /** Turns to its page; Tasks to its own, for a task gone to from anywhere; from its page, back to the canvas. */
+  toPage: () => void
+  tasksAsPage: () => void
+  toCanvas: (() => void) | null
+  onFlat: () => void
+}
+
+const NO_PAGES: ReadonlySet<View> = new Set()
+
+/** The sections of the project's canvas (docs/plans/project-map.md), each as this person last had it: drawn, or as its page. */
+function useCanvas(view: View): Canvas {
+  const [pages, setPages] = useState(NO_PAGES)
+  const [flat, setFlat] = useState(false)
+  const onFlat = useCallback(() => setFlat(true), [])
+  const order = ProjectMap && isOrder(view) ? view : null
+  const paged = order !== null && (pages.has(view) || (flat && order !== 'map'))
+  return {
+    order: paged ? null : order,
+    toPage: () => setPages(new Set([...pages, view])),
+    tasksAsPage: () => setPages(new Set([...pages, 'work'])),
+    toCanvas: paged && !flat ? () => setPages(new Set([...pages].filter((v) => v !== view))) : null,
+    onFlat,
+  }
+}
+
+/** From a section's page back to the canvas, from where the canvas turns to it. */
+const AsMap = ({ turn }: { turn: (() => void) | null }) =>
+  turn && (
+    <button type="button" className="ws-as pill" onClick={turn}>
+      As a map
+    </button>
+  )
+
 /**
  * Studio is the room itself; every other view is a page, with the room one click away in the mini dock.
  * The lobby shows on every view: someone waiting at the door should never depend on which page you read.
@@ -911,19 +1017,21 @@ function ProjectBody(props: BodyProps) {
   const captions = useHeldCaptions(room.captions)
   // And what Sophia made, once put away: it stays away past a visit to another view.
   const made = useStageMade(room.notices)
-  const looking = lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))
+  const looking = lookingIn(room, snapshot)
   // For whoever joined late, the meeting so far (A13): its card goes on the stage, its sheet on the page.
   const catchUp = useCatchUp(room, { projectId, identity, me: membership?.actorId ?? '', names: useKnownNames(room) })
+  const researches = canInvite(membership) ? projectId : undefined
   // Around the viewer too: a report's source goes to the conversation or meeting it came from (project-go.tsx).
   const withViewer = (body: React.ReactNode) => (
-    <ProjectGoProvider onShow={onShow} researchProjectId={canInvite(membership) ? projectId : undefined}>
+    <ProjectGoProvider {...{ onShow }} onHome={props.onLeave} researchProjectId={researches}>
       <WithViewer {...props} panel={panel} looking={looking}>
         {body}
         <ProjectSheets {...props} panel={panel} catchUp={catchUp.sheet} />
       </WithViewer>
     </ProjectGoProvider>
   )
-  const lobby = <ProjectDoor projectId={projectId} identity={identity} membership={membership} snapshot={snapshot} />
+  const canvas = useCanvas(view)
+  const lobby = <Around {...props} drawn={canvas.order !== null} />
   if (view === 'studio') {
     return withViewer(
       <>
@@ -956,11 +1064,11 @@ function ProjectBody(props: BodyProps) {
   return withViewer(
     <>
       {lobby}
-      <main className={pageClass(legacyWork, props.plans, view === 'conversations' && CONVERSATIONS)} data-content>
+      <main className={pageClass(view, legacyWork, props.plans, canvas)} data-content>
         {/* A view that fails to draw says so in its place, its pulse too; the shell and the call stay (view-boundary.md). */}
         <ViewFailed view={view}>
-          {resources ?? <PageBody {...props} />}
-          {legacyWork && pulse}
+          {resources ?? <PageBody {...props} canvas={canvas} />}
+          {legacyWork && !canvas.order && pulse}
         </ViewFailed>
       </main>
       {pageDock(props.floating, resources)}
@@ -1093,9 +1201,11 @@ function useWorkPassageEntry({
 }
 
 /** Tasks beside its pulse; with a plan, Tasks takes the page's width and its pulse goes under. */
-function pageClass(work: boolean, plans: BodyProps['plans'], panes = false): string {
+function pageClass(view: View, work: boolean, plans: BodyProps['plans'], { order }: Canvas): string {
   // Conversations fill the window under the bar, in panes that scroll on their own (docs/plans/conversations-panes.md).
-  if (panes) return 'page panes'
+  if (view === 'conversations' && CONVERSATIONS) return 'page panes'
+  // The canvas fills it whole, the bar over it (docs/plans/project-map.md).
+  if (order) return 'page mapped'
   if (!work) return 'page'
   return Object.keys(plans ?? {}).length > 0 ? 'page planned' : 'page split'
 }
@@ -1104,10 +1214,23 @@ function pageClass(work: boolean, plans: BodyProps['plans'], panes = false): str
  * A page other than the room: Goals and Work list the goals (Tasks with each goal's plan), Knowledge its reports; the
  * views still to come say so.
  */
-function PageBody(props: BodyProps) {
+function PageBody({ canvas, ...props }: BodyProps & { canvas: Canvas }) {
+  // One canvas from section to section: it stays, and its pieces take each one's order.
+  if (canvas.order) return <OnCanvas {...props} {...canvas} order={canvas.order} />
+  return (
+    <>
+      <PageOf {...props} />
+      <AsMap turn={canvas.toCanvas} />
+    </>
+  )
+}
+
+function PageOf(props: BodyProps) {
   const { view, projectId, identity, membership, snapshot, onShow } = props
   if (view === 'knowledge') return <Knowledge {...{ projectId, identity, membership, snapshot }} />
   if (view === 'goals' || view === 'work') return <Goals {...props} />
+  // Its own flag's page, and never without its canvas.
+  if (view === 'map') return null
   if (view === 'conversations' && CONVERSATIONS) {
     return <ConversationsView {...{ projectId, identity, membership }} cursor={snapshot?.cursor} />
   }
@@ -1116,7 +1239,57 @@ function PageBody(props: BodyProps) {
     const inCall = props.room.status === 'live' || props.room.status === 'reconnecting'
     return <UpdatesView {...{ projectId, identity, snapshot, membership, inCall }} meetings={VISION} />
   }
-  return view === 'studio' ? null : <PendingView view={view} onShow={onShow} />
+  return <Pending view={view} onShow={onShow} />
+}
+
+/** The room is drawn elsewhere (StudioShell); any other view says what it will be. */
+const Pending = ({ view, onShow }: { view: PendingViewName | 'studio'; onShow: BodyProps['onShow'] }) =>
+  view === 'studio' ? null : <PendingView view={view} onShow={onShow} />
+
+/** What is there on every view: the door, for whoever waits at it, and the room behind the view while it is in sight. */
+const Around = (props: BodyProps & { drawn: boolean }) => (
+  <>
+    <ProjectDoor {...props} />
+    {!props.background && <Behind {...props} />}
+  </>
+)
+
+/** What stands behind every other view: the same model, from that view's side of it. A press on it opens the map there. */
+function Behind({ drawn, view, projectId, identity, room, snapshot, board, onShow }: BodyProps & { drawn: boolean }) {
+  // Whoever is on one view goes to the others: they are here by then, and nothing of the call's foot waits for them.
+  useEffect(() => ProjectMap?.fetch(), [])
+  if (!SectionStage) return null
+  const onMap = (hash: string) => {
+    onShow('map')
+    // The view is in the address by now; the place on it goes there too, before the map reads it.
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + hash)
+  }
+  return (
+    <SectionStage.Part {...{ drawn, view, projectId, identity, snapshot, board, onMap }} inCall={callOn(room, false)} />
+  )
+}
+
+/** The project's canvas (docs/plans/project-map.md), in this section's order: a prototype behind its flag, and its own chunk. */
+function OnCanvas(props: BodyProps & Canvas & { order: Order }) {
+  if (!ProjectMap) return null
+  const { order, toPage, tasksAsPage, onFlat, projectId, identity, snapshot, membership, board } = props
+  return (
+    <ProjectMap.Part
+      {...{ order, projectId, identity, snapshot, onFlat }}
+      key={projectId}
+      onList={order === 'map' ? undefined : toPage}
+      onTask={tasksAsPage}
+      onProjects={props.onWork}
+      room={props.room}
+      onRoom={() => props.onShow('studio')}
+      board={board}
+      boardReading={props.boardReading === true}
+      boardFailed={props.boardFailed === true}
+      retryBoard={props.retryBoard}
+      canAct={canInvite(membership)}
+      admin={membership?.role === 'admin'}
+    />
+  )
 }
 
 function useTaskResultLinks({ projectId, identity, membership, routed, background, onOpenExploreResult }: BodyProps) {
@@ -1206,6 +1379,10 @@ function Knowledge(props: Pick<BodyProps, 'projectId' | 'identity' | 'membership
     </>
   )
 }
+
+/** What Sophia is looking at in it, in words, or null. */
+const lookingIn = (room: ProjectRoom, snapshot: Snapshot | undefined) =>
+  lookingText(snapshot?.room.sophia, (id) => nameIn(room, id), showsOf(room.participants))
 
 /** A person's short name in the room ('you' for yourself), for the observation indicator. */
 function nameIn(room: ProjectRoom, identity: string): string {

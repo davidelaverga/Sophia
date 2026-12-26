@@ -7,15 +7,16 @@ import { describe, it } from 'node:test'
 
 const STUDIO = new URL('../../', import.meta.url)
 
-/** The Violet pilot's sheets (src/next/) speak their own tokens, held to this same rule by src/next/theme/guards.test.ts. */
-const PILOT = 'src/next/'
+/** The Violet pilot's sheets (src/next/, its map and Home's board) speak their own tokens, held to this same rule by
+    src/next/theme/guards.test.ts. */
+const PILOT = ['src/next/', 'src/features/map/', 'src/features/home/']
 /** Every sheet the Studio paints with: the app's and its features' (src/), and the opening's (public/). */
 function sheets(): { name: string; css: string }[] {
   const under = (dir: string) =>
     readdirSync(new URL(dir, STUDIO), { recursive: true, encoding: 'utf8' })
       .filter((path) => path.endsWith('.css'))
       .map((path) => `${dir}${path.replaceAll('\\', '/')}`)
-  const mine = [...under('src/'), ...under('public/')].filter((name) => !name.startsWith(PILOT))
+  const mine = [...under('src/'), ...under('public/')].filter((name) => !PILOT.some((dir) => name.startsWith(dir)))
   return mine.map((name) => ({
     name,
     css: readFileSync(new URL(name, STUDIO), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''),
@@ -127,6 +128,8 @@ const ROOM: Record<string, string[]> = {
   'src/features/conversations/conversations.css .conv-context': ['-30px 0 80px rgb(0 0 0 / 0.6)'],
   'src/features/personal/personal.css .places .popover': ['0 18px 50px rgb(0 0 0 / 0.55)'],
   'src/features/personal/personal.css .places .c3-daypill': ['0 8px 24px rgb(0 0 0 / 0.4)'],
+  // A note over someone's head in the Studio (docs/plans/studio-room.md): paper that has just come out, as a turn's.
+  'src/features/figure/over-head.css .over-note-is': ['0 6px 18px rgb(0 0 0 / 0.45)'],
   'src/features/personal/personal.css .places .c3-notes': ['-24px 0 60px rgb(0 0 0 / 0.45)'],
   'src/features/resources/resources.css .copy-link-hand': ['0 18px 50px rgb(0 0 0 / 0.55)'],
   'src/features/resources/resources.css .effort-knob': ['0 1px 4px rgb(0 0 0 / 0.45)'],

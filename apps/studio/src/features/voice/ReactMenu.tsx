@@ -1,5 +1,6 @@
 // React, in the dock (docs/plans/call-reactions.md): one round square, a smile, and the kit's menu over it with Meet's
 // six. A reaction chosen goes to everyone in the call and floats up the room; the menu closes and the focus comes back.
+import { DOCK } from './dock-words.ts'
 import { useState } from 'react'
 import { Icon, Menu, MenuItem, Tip, usePopover } from '@sophia/ui'
 import { REACTIONS, type ReactionEmoji } from './reactions.ts'
@@ -30,6 +31,7 @@ export function ReactMenu({ onReact, hand }: { onReact: (emoji: ReactionEmoji) =
         type="button"
         className="round has-tip"
         aria-label="React"
+        data-under={DOCK.said ? 'React' : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}

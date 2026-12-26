@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  isEvening,
   about,
   ago,
   clock,
@@ -170,5 +171,12 @@ describe('dayLabel', () => {
       ),
       ['today', 'yesterday', 'tomorrow', 'Friday'],
     )
+  })
+})
+
+describe('the evening', () => {
+  it('is from seven until six', () => {
+    const evenings = [5, 6, 18, 19].map((hour) => isEvening(new Date(2026, 11, 23, hour)))
+    assert.deepEqual(evenings, [true, false, false, true])
   })
 })

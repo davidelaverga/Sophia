@@ -43,6 +43,12 @@ interface ImportMetaEnv {
   readonly VITE_SOPHIA_MENTIONS?: string
   /** "1" once A38's project search is deployed: the project's head offers it (app/search.ts). */
   readonly VITE_SOPHIA_SEARCH?: string
+  /** "1" where a research task's steps are read (proposed: the pilot's fixture page only): app/live-sources.ts. */
+  readonly VITE_SOPHIA_LIVE_SOURCES?: string
+  /** What Sophia makes is made on the board of its room (app/makings.ts): the pilot's page only. */
+  readonly VITE_SOPHIA_MAKINGS?: string
+  /** "1" where a project has its Map view (a prototype: the pilot's fixture page only): app/map.ts. */
+  readonly VITE_SOPHIA_MAP?: string
   /** "1" once A39's human tasks are deployed: the brief lists them and reports make them (app/tasks.ts). */
   readonly VITE_SOPHIA_TASKS?: string
   /** "1" where A51's native resource catalog is read: the project's Resources view shows it (app/native-resources.ts). */

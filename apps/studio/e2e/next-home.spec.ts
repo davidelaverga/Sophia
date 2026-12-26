@@ -124,37 +124,62 @@ test.describe('next home · the aside and the people', () => {
   })
 })
 
-/** Whether two cards share some of their width: one stands under the other, not beside it. */
-const overlaps = (a: { left: number; right: number }, b: { left: number; right: number }) =>
-  Math.min(a.right, b.right) - Math.max(a.left, b.left) > 100
+interface Box {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+const boxesOf = (found: ReturnType<typeof cards>): Promise<Box[]> =>
+  found.evaluateAll((els) =>
+    els.map((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect()
+      return { left, right, top, bottom }
+    }),
+  )
+/** How many pairs lie over one another, by more than the two pixels a card at rest may still drift. */
+const covered = (boxes: readonly Box[]) =>
+  boxes.flatMap((a, i) =>
+    boxes
+      .slice(i + 1)
+      .filter(
+        (b) =>
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2,
+      ),
+  ).length
 
 test.describe('next home · the arrangement', () => {
-  test('at 1280 px the lower-left card stands directly under the upper-left card', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await open(page)
-    await expect(cards(page)).toHaveCount(5)
-    const stood = () =>
-      cards(page).evaluateAll((els) =>
-        els.map((el) => {
-          const r = el.getBoundingClientRect()
-          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width }
-        }),
-      )
-    // The cards settle in and the layout hook lifts the lower ones: wait for the lower left to stand close under.
-    await expect.poll(async () => ((await stood())[3]?.top ?? 1e9) - ((await stood())[1]?.bottom ?? 0)).toBeLessThan(40)
-    const boxes = await stood()
-    const [, upperLeft, upperRight, lowerLeft, lowerRight] = boxes
-    expect(upperLeft && lowerLeft && upperRight && lowerRight).toBeTruthy()
-    if (!upperLeft || !lowerLeft || !upperRight || !lowerRight) return
-    // Left under left, right under right (the cards are staggered, so their columns overlap rather than match), and
-    // nothing hangs in a hole.
-    expect(overlaps(lowerLeft, upperLeft)).toBe(true)
-    expect(lowerLeft.top - upperLeft.bottom).toBeGreaterThanOrEqual(0)
-    expect(lowerLeft.top - upperLeft.bottom).toBeLessThan(40)
-    expect(overlaps(lowerRight, upperRight)).toBe(true)
-    expect(lowerRight.top - upperRight.bottom).toBeGreaterThanOrEqual(0)
-    expect(lowerRight.top - upperRight.bottom).toBeLessThan(40)
-  })
+  // Since 2026-12-21 the cards have no columns: each finds a place of its own in the air (src/next/home/scatter.ts).
+  for (const [width, height] of [
+    [1280, 900],
+    [1024, 768],
+  ] as const) {
+    test(`at ${String(width)} px every card has a place of its own: none over another, nor over what Sophia says`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await open(page)
+      await expect(cards(page)).toHaveCount(5)
+      const says = page.locator('[data-next] .vh-say-words')
+      await expect(says).toBeVisible()
+      // They come up small, one after another, from the way into the room: look once all five are their own size.
+      const small = () =>
+        cards(page).evaluateAll(
+          (els) =>
+            els.filter((el) => el instanceof HTMLElement && el.getBoundingClientRect().width < el.offsetWidth - 1)
+              .length,
+        )
+      await expect.poll(small).toBe(0)
+      const stood = await boxesOf(cards(page))
+      expect(covered([...stood, ...(await boxesOf(says))])).toBe(0)
+      for (const box of stood) {
+        expect(box.left).toBeGreaterThanOrEqual(0)
+        expect(box.right).toBeLessThanOrEqual(width)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    })
+  }
 })
 
 test.describe('next home · on a phone', () => {

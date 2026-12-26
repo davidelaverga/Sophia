@@ -115,6 +115,13 @@ describe('Sophia in the room', () => {
     assert.equal(mine.looking, 'Sophia sees your camera')
   })
 
+  it('says that leave to look outlives what was shown', () => {
+    const at = (participantIdentity: string, source: 'screen' | 'camera') =>
+      sophiaView(presence({ looking: { participantIdentity, source } }), signal(), ctx({ shows: () => false })).looking
+    assert.equal(at(LUIS, 'screen'), 'Sophia will see what Luis shares next')
+    assert.equal(at(LUIS, 'camera'), 'Sophia will see Luis’s camera when it’s on')
+  })
+
   it('a handoff settles before the new holder is heard', () => {
     assert.deepEqual(
       [

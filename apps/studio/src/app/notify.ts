@@ -4,8 +4,8 @@
 /** Whether this browser can notify, and has been allowed to. */
 export const canNotify = () => typeof Notification !== 'undefined' && Notification.permission === 'granted'
 
-/** Says it beyond the tab, only while the tab is hidden: a tab on screen says it itself. */
-export function notifyHidden(title: string, body: string, tag: string): void {
+/** Says it beyond the tab, only while the tab is hidden: a tab on screen says it itself. `onPress`: where it leads, once back. */
+export function notifyHidden(title: string, body: string, tag: string, onPress?: () => void): void {
   if (!document.hidden || !canNotify()) return
   const shown = new Notification(title, { body, tag })
   shown.addEventListener(
@@ -13,6 +13,7 @@ export function notifyHidden(title: string, body: string, tag: string): void {
     () => {
       window.focus()
       shown.close()
+      onPress?.()
     },
     { once: true },
   )

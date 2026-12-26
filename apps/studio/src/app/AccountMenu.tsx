@@ -3,7 +3,7 @@
 // (profile-editor.md), "Your data" and how privacy works, passkeys, and signing out. From a project the first two open at home, where the
 // personal space's own sheets are. Locally the dev identity is chosen in its head. It is the kit's menu, and closes
 // like any popover (usePopover): Escape returns to the avatar, a press anywhere else closes it.
-import { useState, type RefObject } from 'react'
+import { lazy, Suspense, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Menu, MenuHead, MenuItem, MenuSep, Tip, usePopover } from '@sophia/ui'
 import { authMode, passkeysOffered } from './auth.ts'
@@ -13,6 +13,7 @@ import { devIdentities, type Identity } from './dev-identity.ts'
 import { askCommands } from './CommandsHost.tsx'
 import { PasskeySheet } from './PasskeySheet.tsx'
 import { ProfileSheet } from './ProfileSheet.tsx'
+import { NEXT } from './next.ts'
 import { keyLabel, onMac } from './shortcuts.ts'
 import { signedInWith } from './profile.ts'
 import { type Theme, useTheme } from './theme.ts'
@@ -127,7 +128,13 @@ interface Props {
 }
 
 /** The sheet the menu opened, one at a time: Settings hands over to Passkeys or feedback, your data or privacy, the keys. */
-type SheetName = 'passkeys' | 'feedback' | 'settings' | `name:${string}` | null
+type SheetName = 'passkeys' | 'feedback' | 'settings' | 'figure' | `name:${string}` | null
+
+/** «Your figure» (docs/plans/table-figures.md): part of the map's prototype, behind its flag, and its own chunk. */
+const FigureSheet =
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
+    ? lazy(() => import('../features/figure/FigureSheet.tsx').then((m) => ({ default: m.FigureSheet })))
+    : null
 
 function AccountSheet(props: {
   which: Exclude<SheetName, null>
@@ -153,6 +160,14 @@ function AccountSheet(props: {
   }
   // Put away with every sheet (Open on the recap, for a report), it gives nothing back: Settings would cover the report.
   const closeHanded = handed === which ? () => onSheet(closingEveryDialog() ? null : 'settings') : close
+  if (which === 'figure')
+    return (
+      FigureSheet && (
+        <Suspense fallback={null}>
+          <FigureSheet key={accountOf(props.identity)} person={accountOf(props.identity)} onClose={close} />
+        </Suspense>
+      )
+    )
   if (which === 'passkeys') return <PasskeySheet onClose={closeHanded} />
   if (which === 'feedback') return <FeedbackSheet onClose={closeHanded} />
   const leaveFor = (run: () => void) => () => {
@@ -201,6 +216,7 @@ export function AccountMenu({ identity, where, actions }: Props) {
             onChoose={actions.chooseDev}
           />
           {mine.offered && <MenuItem onClick={pick(() => setSheet(`name:${accountOf(identity)}`))}>Your name</MenuItem>}
+          {FigureSheet && <MenuItem onClick={pick(() => setSheet('figure'))}>Your figure</MenuItem>}
           <MenuItem className="has-tip" onClick={pick(actions.data)}>
             {DATA_LABEL[where]}
             <Tip label={tip.label} {...(tip.keys ? { keys: tip.keys } : {})} side="bottom" align="end" />

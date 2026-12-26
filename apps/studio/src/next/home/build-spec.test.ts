@@ -35,6 +35,12 @@ const types = (spec: SurfaceSpec) =>
     .map((e) => e.type)
     .toSorted()
 
+/** Each pill of a spec: its label and what its press is bound to. */
+const pillsOf = (spec: SurfaceSpec) =>
+  Object.values(spec.elements)
+    .filter((el) => el.type === 'PillButton')
+    .map((el) => [el.props['label'], JSON.stringify(el.on?.['press'])])
+
 describe('specFor', () => {
   it('passes the validator for every kind, the unknown kind and the longest sentence, lead or not', () => {
     const cands = all()
@@ -71,6 +77,19 @@ describe('specFor', () => {
     }
     assert.deepEqual(types(specFor(rich, { lead: false })), ['Card', 'PillButton', 'ScopeLine', 'Sentence'])
     assert.deepEqual(types(focusFor(rich)), ['FocusView', 'PillButton', 'PillButton', 'ScopeLine', 'Tile', 'Tile'])
+  })
+
+  it('shows a card its one primary press whatever its weight, and its focus view every press', () => {
+    const guest = all().find((c) => c.kind === 'guest')
+    assert.ok(guest)
+    assert.deepEqual(pillsOf(specFor(guest, { lead: true })), [['Let in', '{"action":"letIn"}']])
+    assert.deepEqual(pillsOf(focusFor(guest)), [
+      ['Open Finch', '{"action":"openRecord"}'],
+      ['Let in', '{"action":"letIn"}'],
+    ])
+    // With no primary among them, a card keeps what it was given: it never shows no press at all.
+    const plain: Candidate = { ...guest, actions: guest.actions.map((a) => ({ ...a, primary: false })) }
+    assert.equal(pillsOf(specFor(plain, { lead: false })).length, 2)
   })
 
   it('binds open on every card to openFocus, for every kind and weight', () => {

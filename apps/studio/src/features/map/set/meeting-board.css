@@ -1,0 +1,135 @@
+/* How the room is is on its board as ink (MeetingBoard.tsx): the page's own line is there to be heard, and to be seen by
+   whoever comes to its press by the keyboard. */
+.room-stage[data-set='wide'][data-inked] > .sophia-line:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* What is new is on the board: it isn't said over it as well. */
+:root:has(.room-stage[data-inked] > .board-said) .arrival-band {
+  display: none;
+}
+/* What the board says is on the page too: with the board there, only to be heard and for the keyboard. */
+.room-stage[data-inked] .board-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Without a board to be written on, on paper before the table: what matters most of it, and in the call only what is being
+   talked of. */
+.room-stage:not([data-inked]) > .board-said {
+  position: absolute;
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 28px);
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  box-sizing: border-box;
+  width: min(520px, calc(100% - 24px));
+  padding: 12px 8px 8px;
+  border-radius: 20px;
+  background: var(--surface-raised);
+  color: var(--text);
+  translate: -50% 0;
+}
+.room-stage:not([data-inked]):has(> .board-said) > .sophia-line {
+  display: none;
+}
+.room-stage[data-live]:not([data-inked]) > .board-said:not([data-asking], :has([data-about])),
+.room-stage[data-live]:not([data-inked]) > .board-said:not([data-asking]) :is(h2, li:not([data-about])),
+.room-stage:not([data-inked]) > .board-said:not([data-came], .made-said) :is(li:nth-child(n + 3), ul + button),
+.room-stage:not([data-inked]) > .board-said[data-came] li:nth-child(n + 5) {
+  display: none;
+}
+.room-stage[data-live]:not([data-inked]):has(> .board-said:not([data-asking], :has([data-about]))) > .sophia-line {
+  display: grid;
+}
+.room-stage[data-live]:not([data-inked]) > .board-said {
+  padding-top: 8px;
+}
+.board-said h2 {
+  margin: 0;
+  padding: 0 10px 4px;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 21px;
+}
+.board-said ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.board-said button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.board-said li[data-about] button {
+  background: color-mix(in srgb, var(--vn-color-board-hers) 11%, transparent);
+}
+.board-said button span {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.board-said button em {
+  flex: none;
+  color: var(--text-2);
+  font-size: 13px;
+  font-style: normal;
+}
+.board-said li[data-why='yours'] em {
+  color: var(--vn-color-map-word-yours);
+}
+.board-said [role='group'] {
+  display: grid;
+  gap: 6px;
+  padding: 4px;
+}
+.board-said [role='group'] button {
+  justify-content: center;
+  background: var(--vn-color-board-choice);
+}
+.board-said p {
+  margin: 0;
+  padding: 0 10px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.board-said p:empty {
+  display: none;
+}
+/* What was asked, on its way to its line of the board: as it is written there. */
+.board-flying {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: grid;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+  transform-origin: 0 0;
+  pointer-events: none;
+}

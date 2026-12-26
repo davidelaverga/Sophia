@@ -7,6 +7,7 @@ import { Icon, Tip } from '@sophia/ui'
 import { WRITE_TIMEOUT_MS } from '../../api/client.ts'
 import { useMounted } from '../../app/useMounted.ts'
 import { useDictation } from './dictation.ts'
+import type { Field as Held } from './face/use-sent.ts'
 import { focusLater } from './focus.ts'
 import { handing, type Handed } from './handed.ts'
 import { clip, lengthOf } from './characters.ts'
@@ -322,7 +323,7 @@ function Count({ length }: { length: number }) {
 function Over({ note, count }: { note: React.ReactNode; count: number | null }) {
   if (!note && count === null) return null
   return (
-    <div className="c3-over">
+    <div className="c3-over" data-kept={(note === KEPT && count === null) || undefined}>
       {note && (
         <p className="chat-line" role="status">
           {note}
@@ -391,6 +392,27 @@ interface Props {
   onHanded: () => void
   /** Under the field's line: Sophia is an AI, and help (AiDisclosure.tsx). */
   foot?: React.ReactNode
+  /** How a message went, and that there is no connection, is said beside the field (face/told.ts), and not over it too. */
+  quiet?: boolean
+  /** What is written in it now, and what can be done with it from beside it (face/use-sent.ts). */
+  onDraft?: (text: string) => void
+  hold?: RefObject<Held | null>
+}
+
+/** The field as whoever is beside it has it: what is written there, sent and taken out. */
+function useHeld({ onDraft, hold }: Props, draft: ReturnType<typeof useDraft>, send: () => Promise<boolean>) {
+  const { text } = draft
+  useEffect(() => onDraft?.(text), [text, onDraft])
+  useEffect(() => {
+    if (!hold) return undefined
+    const drop = (words: string) => {
+      if (draft.current()?.text.trim() === words) draft.change('')
+    }
+    hold.current = { send, drop, text: () => draft.current()?.text ?? '' }
+    return () => {
+      hold.current = null
+    }
+  })
 }
 
 /**
@@ -467,7 +489,7 @@ function useSend(
   draft: ReturnType<typeof useDraft>,
   ready: boolean,
   busy: boolean,
-  onSend: Props['onSend'],
+  { onSend, quiet = false }: Pick<Props, 'onSend' | 'quiet'>,
 ) {
   const mounted = useMounted()
   /**
@@ -491,7 +513,7 @@ function useSend(
       const outcome = await onSend(text, words.key)
       // Sent (or erased): the device lets them go, also when the field went meanwhile (the padlock shut).
       if (outcome === 'sent' || outcome === 'erased') draft.sent()
-      else if (mounted.current) draft.back(words, BACK[outcome])
+      else if (mounted.current) draft.back(words, quiet ? '' : BACK[outcome])
     }).finally(() => admit(false)) // a send that failed before its admission was decided didn't go
     return admitted
   }
@@ -621,7 +643,7 @@ function Bar({ field, text, over, state, counted, placeholder, ready, busy, dict
 }
 
 export function PersonalComposer(props: Props) {
-  const { account, epoch, hidden, state, busy, onSend, onListening, onBehind, starter } = props
+  const { account, epoch, hidden, state, busy, onListening, onBehind, starter, quiet = false } = props
   const draft = useDraft(account, epoch)
   const behind = useBehind(draft.at, epoch, onBehind)
   const { text, note, change } = draft
@@ -629,7 +651,8 @@ export function PersonalComposer(props: Props) {
   const dictation = useVoice(draft, field, hidden)
   useEffect(() => onListening(dictation.listening), [dictation.listening, onListening])
   const { online, ready, waiting: offline } = useWaiting(state, behind || hidden)
-  const send = useSend(account, draft, ready, busy, onSend)
+  const send = useSend(account, draft, ready, busy, props)
+  useHeld(props, draft, () => send())
   useHanded(props, ready, send, draft)
   // Offline, a way's words wait as a draft: the line says offline while it is, and the draft once back.
   useStarter(starter, ready && !busy, send, offline ? (words) => addWords(draft, words, KEPT) : null)
@@ -647,7 +670,7 @@ export function PersonalComposer(props: Props) {
       {props.destination}
       {/* Why dictation stopped leads until the next attempt or the next word written (dictation-and-notify-said.md). */}
       <Over
-        note={offline ? OFFLINE_WAITS : (dictation.said ?? handedWaiting(props) ?? note)}
+        note={offline && !quiet ? OFFLINE_WAITS : (dictation.said ?? handedWaiting(props) ?? note)}
         count={counted ? length : null}
       />
       <Bar

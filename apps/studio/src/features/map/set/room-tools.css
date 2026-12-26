@@ -1,0 +1,79 @@
+/* What is changed of the room itself (RoomTools.tsx): at the lower corner across from the panels, as every section has its own. */
+.room-tools {
+  position: absolute;
+  bottom: calc(var(--floor, 20px) + 6px);
+  left: var(--gutter, 44px);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+}
+/* What is only an office's comes out from beside the switch. */
+.room-furnishes {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns var(--vn-motion-duration-piece) var(--vn-motion-easing-settle),
+    opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.room-furnishes[data-out] {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+.room-furnishes > .pill {
+  min-width: 0;
+  margin-left: 0;
+  padding-inline: 0;
+  overflow: hidden;
+  transition:
+    margin var(--vn-motion-duration-piece) var(--vn-motion-easing-settle),
+    padding var(--vn-motion-duration-piece) var(--vn-motion-easing-settle);
+}
+.room-furnishes[data-out] > .pill {
+  margin-left: 4px;
+  padding-inline: 13px;
+}
+.room-tools > .pill[aria-expanded='true'] {
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+}
+.room-furnishes > .pill > svg {
+  display: none;
+}
+[data-folds~='decorate'] .room-furnishes[data-out] > .pill {
+  width: 24px;
+  margin-left: 2px;
+  padding-inline: 5px;
+}
+[data-folds~='decorate'] .room-furnishes > .pill > svg {
+  display: block;
+}
+[data-folds~='decorate'] .room-furnishes > .pill > span:not(.tip) {
+  display: none;
+}
+/* What is said of the way that was just chosen: out of the foot, over the switch. */
+.ways-said {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 0;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 44px));
+  margin: 0;
+  padding: 9px 15px;
+  border-radius: 18px;
+  color: var(--text);
+  font-size: 13px;
+}
+/* On a phone, in the call, there are three of them, and the panels beside those. */
+@media (max-width: 600px) {
+  .room-stage[data-live] .room-furnishes[data-out] > .pill {
+    width: 28px;
+    padding-inline: 7px;
+  }
+  .room-stage[data-live] .room-furnishes > .pill > svg {
+    display: block;
+  }
+  .room-stage[data-live] .room-furnishes > .pill > span:not(.tip) {
+    display: none;
+  }
+}

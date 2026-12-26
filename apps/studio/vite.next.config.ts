@@ -2,7 +2,10 @@ import { fileURLToPath } from 'node:url'
 import { mergeConfig, type Plugin } from 'vite'
 import app from './vite.app.config.ts'
 import { studioPageAs } from './vite.fixtures.config.ts'
+import { isMask, pageHtml as madeHtml } from './fixtures/next-make-data.ts'
+import { screenHtml } from './fixtures/next-make-flow.ts'
 import { isPageKey, PAGE_POLICY, pageHtml } from './fixtures/next-studio-data.ts'
+import { wayInPage } from './way-in-page.ts'
 
 // The Violet pilot's Home inside the signed-in Studio (VP-06, e2e-next/): the app's fixture page (fixtures/app.tsx) behind
 // fixtures/next-app.tsx, which answers what the pilot reads and writes (the needs, the seen mark, the private send), built
@@ -15,6 +18,15 @@ process.env.VITE_SUPABASE_URL = `http://127.0.0.1:${String(port)}/synthetic-auth
 process.env.VITE_SOPHIA_VISION = '0'
 process.env.VITE_SOPHIA_ATTENTION = '1'
 process.env.VITE_SOPHIA_NEXT = off ? '0' : '1'
+// The tasks people give each other (A39), as they are served.
+process.env.VITE_SOPHIA_TASKS = '1'
+// A research task's searches and pages as they are opened: proposed, and answered by this page's fixture only.
+process.env.VITE_SOPHIA_LIVE_SOURCES = off ? '0' : '1'
+// What Sophia makes, made on the board of the room (docs/plans/made-on-the-board.md): proposed, and answered by this page's
+// fixture only.
+process.env.VITE_SOPHIA_MAKINGS = off ? '0' : '1'
+// The project's map (docs/plans/project-map.md): a prototype, on this page only.
+process.env.VITE_SOPHIA_MAP = off ? '0' : '1'
 // The Studio loop's versions (VP-08) are framed from another origin than the Studio's, as a deployment's are: the same
 // server under its other loopback name. Simulated pages (fixtures/next-studio-data.ts), served with a policy under
 // which nothing in them runs or loads from elsewhere.
@@ -27,14 +39,22 @@ const previews: Plugin = {
   configureServer: (server) => {
     server.middlewares.use((req, res, next) => {
       const key = PREVIEW.exec(new URL(req.url ?? '/', 'http://fixture').pathname)?.[1] ?? ''
-      if (req.method !== 'GET' || !isPageKey(key)) return next()
+      const made = key.startsWith('make') && isMask(key.slice(4)) ? madeHtml(key.slice(4)) : screenHtml(key)
+      if (req.method !== 'GET' || (made === null && !isPageKey(key))) return next()
       res.setHeader('content-type', 'text/html; charset=utf-8')
       res.setHeader('content-security-policy', PAGE_POLICY)
       res.setHeader('cache-control', 'no-store')
-      res.end(pageHtml(key, studioOrigin))
+      res.end(made ?? pageHtml(isPageKey(key) ? key : 'b1', studioOrigin))
     })
   },
 }
+
+const HOUR = `{
+  const fx = new URLSearchParams(location.search).get('fx') ?? sessionStorage.getItem('fixture.next.fx') ?? ''
+  const at = /map=at-(\\d+)/.exec(fx)?.[1]
+  if (at) Object.defineProperty(Date.prototype, 'getHours', { value: () => Number(at), configurable: true })
+  if (new URLSearchParams(location.search).get('demo') === '1') localStorage.setItem('sophia.next', 'on')
+}`
 
 /** An address of the app's own (no file's), opened or reloaded, is its page, as the deployment's rewrite makes it. */
 const addresses: Plugin = {
@@ -53,9 +73,25 @@ const addresses: Plugin = {
 
 // The app's page, with the pilot's fixture in front of it. It answers before the app's own copy of this page does.
 const page: Plugin = { ...studioPageAs('/app.html', '/next-app.tsx', true), enforce: 'pre' }
+// The hour the page is asked for (`map=at-19`), before the page's own script reads it.
+const hour: Plugin = {
+  name: 'sophia-fixture-next-hour',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) =>
+      html.replace('<script src="/entry.js">', '<script src="/way-hour.js"></script>\n    <script src="/entry.js">'),
+  },
+  configureServer: (server) => {
+    server.middlewares.use((req, res, next) => {
+      if (new URL(req.url ?? '/', 'http://fixture').pathname !== '/way-hour.js') return next()
+      res.setHeader('content-type', 'text/javascript')
+      res.end(HOUR)
+    })
+  },
+}
 
 export default mergeConfig(app, {
-  plugins: [previews, addresses, page],
+  plugins: [previews, addresses, hour, page, wayInPage()],
   server: { port, warmup: { clientFiles: [fileURLToPath(new URL('./src/app/SignedIn.tsx', import.meta.url))] } },
   cacheDir: fileURLToPath(new URL(`./node_modules/.vite-next${off ? '-off' : ''}`, import.meta.url)),
   optimizeDeps: { entries: ['**/*.html', 'next-app.tsx'] },

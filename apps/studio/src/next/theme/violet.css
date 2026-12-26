@@ -44,6 +44,19 @@
   --vn-color-media-ink: #ffffff;
   --vn-color-media-ink-soft: #ffffffe0;
   --vn-color-media-chip: #ffffff33;
+  --vn-color-piece-edge: #cfc7e6;
+  --vn-color-piece-screen: #211e2b;
+  --vn-color-piece-screen-high: #322d42;
+  --vn-color-piece-screen-ink: #fbf8f3;
+  --vn-color-piece-screen-ink-soft: #bdb5d1;
+  --vn-color-piece-screen-wait: #ffc78a;
+  --vn-color-piece-screen-line: #ffffff14;
+  --vn-color-piece-light: #fff1dc;
+  --vn-color-piece-light-deep: #f6b978;
+  --vn-color-piece-leaf: #e8e1f5;
+  --vn-color-piece-leaf-shade: #c9bde6;
+  --vn-color-piece-paper: #fffaf3;
+  --vn-color-piece-guide: #6d5bd05c;
   --vn-radius-card: 24px;
   --vn-radius-tile: 14px;
   --vn-radius-pill: 999px;
@@ -55,6 +68,15 @@
   --vn-shadow-card-far: 0px 8px 22px 0px #3c286e14;
   --vn-shadow-card-lift: 0px 20px 52px 0px #3c286e29, 0px 3px 10px 0px #3c286e12;
   --vn-shadow-media: 0px 18px 44px 0px #5546b84d, 0px 2px 6px 0px #3c286e14;
+  --vn-shadow-piece:
+    0px 2px 0px 0px #cfc7e6, 0px 3px 0px 0px #b7abd9, 0px 18px 34px -10px #3c286e1f, 0px 44px 70px -18px #3c286e14;
+  --vn-shadow-piece-lift:
+    0px 3px 0px 0px #cfc7e6, 0px 5px 0px 0px #b7abd9, 0px 34px 54px -14px #3c286e29, 0px 70px 96px -24px #3c286e1a;
+  --vn-shadow-piece-screen:
+    0px 2px 0px 0px #15121d, 0px 3px 0px 0px #0d0b13, 0px 20px 38px -12px #3c286e33, 0px 46px 72px -18px #3c286e1a;
+  --vn-shadow-piece-violet:
+    0px 2px 0px 0px #4636a3, 0px 3px 0px 0px #372a86, 0px 20px 38px -12px #5546b852, 0px 46px 72px -18px #5546b82e;
+  --vn-shadow-piece-key: 0px 1.5px 0px 0px #cfc7e6, 0px 5px 10px -4px #3c286e1a;
   --vn-blur-card: 20px;
   --vn-blur-behind-focus: 12px;
   --vn-blur-orb: 8px;
@@ -82,6 +104,7 @@
   --vn-motion-duration-press: 160ms;
   --vn-motion-duration-enter: 240ms;
   --vn-motion-duration-focus: 320ms;
+  --vn-motion-duration-piece: 560ms;
   --vn-motion-duration-reduced: 120ms;
   --vn-motion-duration-orb-drift: 48000ms;
   --vn-motion-duration-orb-breathe: 6500ms;
@@ -89,6 +112,7 @@
   --vn-motion-duration-orb-speak: 1300ms;
   --vn-motion-duration-orb-work: 2600ms;
   --vn-motion-easing-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --vn-motion-easing-spring: cubic-bezier(0.3, 1.32, 0.5, 1);
   --vn-motion-easing-orb-breathe: cubic-bezier(0.42, 0, 0.58, 1);
   --vn-size-touch-min: 40px;
   --vn-size-card-min: 240px;

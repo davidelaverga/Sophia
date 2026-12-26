@@ -1,0 +1,252 @@
+/* What Sophia makes, on the board (make/): the thing itself once it is used (Opened.tsx), and what is asked of it. */
+.made-open {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  transform-origin: 0 0;
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.made-open[data-coming] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* It is there once it can be read, and once the board has brought its picture there. */
+.made-live {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.made-live[data-read] {
+  opacity: 1;
+}
+.made-fits > .made-live[data-read],
+.made-open:not([data-own]) > .made-live[data-read] {
+  transition-delay: 380ms;
+}
+.made-live iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 27px;
+  background: var(--surface-raised);
+}
+/* As round as the board has it: the screen of a phone more than a page. */
+.made-open[data-kind='prototype'] iframe {
+  border-radius: 32px;
+}
+.made-open[data-own][data-kind='page'] iframe {
+  border-radius: 0;
+}
+/* What goes on to another screen is the Studio's own press over that place of it. */
+.made-way {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: none;
+  cursor: pointer;
+}
+.made-way:hover {
+  background: var(--vn-color-made-way);
+}
+.made-way:focus-visible {
+  outline: 3px solid var(--vn-color-board-hers);
+  outline-offset: 3px;
+}
+.made-fits {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+/* On its way to Knowledge, which answers as it comes in. */
+.made-goes {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+}
+.made-goes img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  box-shadow: var(--vn-shadow-card);
+}
+.view-nav a[data-lands] {
+  color: var(--vn-color-board-hers);
+  scale: 1.09;
+  transition: scale var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+.made-ask {
+  position: absolute;
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + 12px);
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(620px, calc(100% - 28px));
+  padding: 14px 14px 12px 20px;
+  border-radius: 24px;
+  color: var(--text);
+  translate: -50% 0;
+}
+.made-ask label {
+  flex: 1;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+}
+.made-ask b {
+  font-weight: 600;
+}
+.made-ask input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 19px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+}
+.made-ask input::placeholder {
+  color: var(--text-2);
+}
+.made-ask input:focus-visible {
+  outline: 2px solid var(--vn-color-board-hers);
+  outline-offset: 0;
+  box-shadow: none;
+}
+.made-ask .pill {
+  flex: none;
+  height: 38px;
+}
+@media (max-width: 600px) {
+  /* There the field is over the room's own part of the foot. */
+  .map .made-under {
+    --floor-of: calc(var(--floor) + 118px);
+  }
+  .made-ask {
+    flex-wrap: wrap;
+    bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 18px);
+  }
+  .made-ask label {
+    flex: 1 0 100%;
+  }
+  .made-ask input {
+    font-size: 16px;
+  }
+}
+/* What is said out of the foot is said alone. */
+:root:has(.toast[data-shown]) .made-under {
+  display: none;
+}
+/* In the room only where its board has no line for it, and in the call: before that the list on the page has one. */
+.room-stage[data-inked] > .made-under,
+.room-stage:not([data-live]) > .made-under,
+.room-stage:has(> .made-ask, > .made-said[data-doing='uses']) > .made-under {
+  display: none;
+}
+.room-stage > .made-under {
+  --floor-of: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 24px);
+  --ink: var(--text);
+  --ink-2: var(--text-2);
+  --sophia: var(--vn-color-board-hers);
+}
+/* Elsewhere in the project it comes out of the foot (Under.tsx), over the room's own part of that. */
+.made-under {
+  position: absolute;
+  bottom: var(--floor-of, calc(var(--floor) + 62px));
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 10px 20px 8px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  translate: -50% 0;
+}
+.made-under > span:first-child {
+  display: grid;
+}
+.made-under b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.made-under [role='status'] {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.made-under-steps {
+  display: flex;
+  gap: 4px;
+}
+.made-under-steps i {
+  position: relative;
+  overflow: hidden;
+  width: 26px;
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+.made-under-steps [data-is='done'] {
+  background: var(--sophia);
+}
+.made-under-steps [data-is='broke'] {
+  background: var(--you);
+}
+/* The step it is at has her light going over it, as on the board: it isn't filled. */
+.made-under-steps [data-is='now']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--sophia) 50%, transparent);
+  animation: made-goes var(--vn-motion-duration-made) linear infinite;
+}
+@keyframes made-goes {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+/* On a phone it is off the board, and has the stage: only where in it one is, and the way back, are under it. */
+.made-open[data-own] {
+  top: 8px;
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 88px);
+  left: 8px;
+  z-index: 6;
+  width: calc(100% - 16px);
+  height: calc(100% - var(--floor, 20px) - var(--dock-h, 48px) - var(--corner-h, 48px) - 96px);
+  overflow: hidden;
+  border-radius: 20px;
+}
+/* A screen isn't as wide as that is: it is on paper of its own, and not on the board. */
+.made-open[data-own][data-kind='prototype'] {
+  background: var(--surface-raised);
+}
+/* Between one page of a report and the next there is the table, and not the room. */
+.made-open[data-own][data-kind='report'] {
+  background: color-mix(in srgb, var(--text) 9%, var(--surface-raised));
+}
+@media (prefers-reduced-motion: reduce) {
+  .made-under-steps [data-is='now']::after {
+    animation: none;
+  }
+}

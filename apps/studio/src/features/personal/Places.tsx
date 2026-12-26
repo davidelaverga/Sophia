@@ -4,9 +4,23 @@
 // notes, the sheets, the small menus) and wires the keys; the places render; the words come from the view modules. The
 // toast is the app's (SignedIn), so a result is said the same way in a project and here.
 import { InvitedBand } from '../access/InvitedBand.tsx'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react'
 import type { ProjectRelease, ProjectSummary } from '@sophia/contracts'
 import { isControlled, type SpaceRead as Space } from '../../api/personal.ts'
+import { asksHome } from '../../app/passage.ts'
+import { NEXT } from '../../app/next.ts'
+import { isEvening } from '../../app/time-words.ts'
+import { WORK_PLACE } from '../../app/place-names.ts'
 import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useShownIdentity } from '../../app/useMyProfile.ts'
@@ -30,6 +44,7 @@ import { NOTICE } from './notice-view.ts'
 import { PlaceDialogs } from './PlaceDialogs.tsx'
 import { PlacesBar, type InCall } from './PlacesBar.tsx'
 import { PersonalSpace } from './PersonalSpace.tsx'
+import { useFace } from './face/use-face.ts'
 import { NEEDS_SHOWN, useNeeds } from './useNeeds.ts'
 import { turnShown } from './turn-shown.ts'
 import type { NeedAt } from '../../api/needs.ts'
@@ -62,17 +77,41 @@ import {
 } from './usePersonal.ts'
 import { usePlaceMotion } from './usePlaceMotion.ts'
 import type { Handed } from './handed.ts'
+import type { PlaceStageProps } from '../map/PlaceStage.tsx'
 import { Welcome } from './Welcome.tsx'
 import { useSeenBefore, welcomes } from './home-seen.ts'
 import { FirstRun, FirstRunHeld, useFirstRun } from './FirstRun.tsx'
 import { WorkSpace } from './WorkSpace.tsx'
 import { useArchivedWork } from '../studio/Archive.tsx'
+import { takeNotesAsked } from '../../app/came.ts'
 import { personalFailure } from './write-words.ts'
 import { useNow } from '../../app/use-now.ts'
 import './personal.css'
 
+interface Lazily<P> {
+  default: ComponentType<P>
+}
+
+// The one room behind both spaces (features/map/world): the map's own flag, and its own chunk. One that can't be fetched is
+// none, and the spaces stand on their own ground.
+const PlaceStage =
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
+    ? lazy(() =>
+        import('../map/PlaceStage.tsx').then(
+          (m): Lazily<PlaceStageProps> => ({ default: m.PlaceStage }),
+          (): Lazily<PlaceStageProps> => ({ default: () => null }),
+        ),
+      )
+    : null
+
 /** A sheet asked for from outside the places (a project's account menu): it opens once the person is home. */
 export type Opening = 'data' | 'privacy'
+export interface AskedSheets {
+  opening: Opening | null
+  opened: () => void
+  /** What was opened is closed, with whatever came of it (confirming it's you, for your data). */
+  closed: () => void
+}
 
 export interface PlacesProps {
   place: Place
@@ -84,8 +123,9 @@ export interface PlacesProps {
   /** The room this person is in, if any: the bar shows it, and Personal stays locked while it lasts. */
   call: (InCall & { projectId: string }) | null
   toast: ShowToast
-  opening: Opening | null
-  onOpened: () => void
+  sheets: AskedSheets
+  /** Another Home is on the page (the pilot's): of the places only the sheet that was asked for is drawn, over it. */
+  sheetsOnly: boolean
   /** `replace`: take this history entry's place (a place that can't be shown, which Back must not land on again). */
   onGo: (place: Place, replace?: boolean) => void
   /** `invite`: with its Invite sheet open over it (Home's first run, «With a team»; home-first-run.md). */
@@ -100,7 +140,7 @@ export interface PlacesProps {
 const ANNOUNCE: Record<Place, string> = {
   home: 'Home',
   personal: 'Personal space. Only you can see it.',
-  work: 'Work. Shared with your team.',
+  work: `${WORK_PLACE}. Shared with your team.`,
 }
 
 /** Per-device convenience keyed by account (the token's subject, stable across email changes). */
@@ -135,7 +175,7 @@ interface Unlock {
 function useLayers() {
   const [chip, setChip] = useState(false)
   const [earlier, setEarlier] = useState(false)
-  const [notes, setNotes] = useState(false)
+  const [notes, setNotes] = useState(takeNotesAsked)
   const [data, setData] = useState(false)
   const [privacy, setPrivacy] = useState(false)
   const [unlock, setUnlock] = useState<Unlock | null>(null)
@@ -216,6 +256,7 @@ function usePlaceNavigation(props: PlacesProps, layers: Layers) {
     (target: Place, then?: () => void) => {
       layers.closeMenus()
       if (target !== 'home') writeFlag(account, 'last', target)
+      if (target === 'home') asksHome()
       if (target !== place) onGo(target)
       then?.()
     },
@@ -347,23 +388,27 @@ function usePlaceKeys(props: PlacesProps, layers: Layers, nav: Nav) {
   })
 }
 
-/** A sheet asked for from a project opens here, once. */
+/** A sheet asked for from a project opens here, once; and once none is left open, that is told. */
 function useOpening(props: PlacesProps, layers: Layers) {
-  const { opening, onOpened } = props
+  const { opening, opened, closed } = props.sheets
   const { setData, setPrivacy } = layers
+  const open = layers.data || layers.privacy || layers.unlock !== null
+  useEffect(() => (open ? closed : undefined), [open, closed])
   useEffect(() => {
     if (!opening) return
     if (opening === 'data') setData(true)
     else setPrivacy(true)
-    onOpened()
-  }, [opening, onOpened, setData, setPrivacy])
+    opened()
+  }, [opening, opened, setData, setPrivacy])
 }
 
 interface View {
   props: PlacesProps
   now: Date
   layers: Layers
-  space: ReturnType<typeof usePersonalSpace>
+  space: ReturnType<typeof usePersonalSpace>['space']
+  /** How a reply that is waited for goes. */
+  waits: ReturnType<typeof usePersonalSpace>['waits']
   /** What the places may show of the space: nothing while it is locked, not even what was read before it shut. */
   personal: Space | undefined
   /** A long conversation read back, before what the space lists. */
@@ -379,6 +424,9 @@ interface View {
   handed: Handed | null
   hand: (words: string) => void
   taken: () => void
+  /** The projects Work's list shows, in its order; null until it has said so. */
+  listed: readonly string[] | null
+  list: (projectIds: readonly string[]) => void
 }
 
 /** Words said to Sophia from Home wait here for Personal's composer to take them; each handing is its own. */
@@ -549,6 +597,7 @@ function Personal({ v }: { v: View }) {
       epoch={v.personal?.epoch ?? v.projects.data?.personalEpoch}
       readBack={v.readBack}
       read={personalRead(v)}
+      waits={v.waits}
       spaceCurrent={v.space.isSuccess && !v.space.isFetching}
       spaceChecking={v.space.isFetching}
       stale={staleOf(v)}
@@ -577,6 +626,7 @@ function Work({ v }: { v: View }) {
       projects={v.projects.data?.projects}
       invited={<InvitedBand identity={props.identity} onOpen={(id) => props.onOpenProject(id, false)} />}
       archived={archived}
+      onList={v.list}
       read={projectsRead(v)}
       fresh={v.carried.fresh}
       inCallProject={props.call?.projectId ?? null}
@@ -591,6 +641,34 @@ function Work({ v }: { v: View }) {
         cross: () => nav.enter('personal'),
       }}
     />
+  )
+}
+
+/** What stands behind the two spaces: the room, and on its table the project a person points at in the list. */
+function Behind({ v }: { v: View }) {
+  const { place, identity, onOpenView } = v.props
+  const projects = v.projects.data?.projects
+  const { listed } = v
+  const shown = useMemo(
+    () => (listed ? listed.flatMap((id) => projects?.find((p) => p.projectId === id) ?? []) : (projects ?? [])),
+    [projects, listed],
+  )
+  // A person's own space is a page of its own, as Home is.
+  if (!PlaceStage || place !== 'work') return null
+  const onMap = (projectId: string, hash: string) => {
+    onOpenView(projectId, 'map', {})
+    // The map reads its place from the address as it mounts (use-where.ts): it opens where the press was.
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + hash)
+  }
+  return (
+    <Suspense fallback={null}>
+      <PlaceStage
+        {...{ place, identity, onMap }}
+        onHome={() => v.nav.enter('home')}
+        projects={shown}
+        calls={v.props.call?.projectId ?? null}
+      />
+    </Suspense>
   )
 }
 
@@ -708,20 +786,31 @@ function useProjectCommands(
   )
 }
 
+/** The person's own space is a page of its own there, with its own ground, by day and in the evening. */
+function useFacing(place: Place, now: Date) {
+  const face = useFace(place === 'personal') !== null
+  return {
+    'data-face': (face && place === 'personal') || undefined,
+    'data-evening': (face && isEvening(now)) || undefined,
+  }
+}
+
 export function Places(props: PlacesProps) {
-  const { place, identity, lock } = props
+  const { place, identity, lock, sheetsOnly } = props
   const root = useRef<HTMLDivElement>(null)
   const layers = useLayers()
   const nav = usePlaceNavigation(props, layers)
-  const space = usePersonalSpace(identity, !lock.locked)
+  const { space, waits } = usePersonalSpace(identity, !lock.locked)
   const projects = useProjects(identity)
   useReadAgainOnErasure(identity, lock.locked ? undefined : space.data, projects.data)
   const hand = useHand()
+  const [listed, list] = useState<readonly string[] | null>(null)
   const v: View = {
     props,
     now: useNowDate(),
     layers,
     space,
+    waits,
     personal: lock.locked ? undefined : space.data,
     readBack: useReadBack(identity, lock.locked ? undefined : space.data),
     projects,
@@ -731,17 +820,27 @@ export function Places(props: PlacesProps) {
     nav,
     carried: useCarried(place),
     ...hand,
+    listed,
+    list,
   }
   useArrival(place)
   usePlaceKeys(props, layers, nav)
   useProjectCommands(projects.data?.projects, props.onOpenProject)
   useOpening(props, layers)
-  useDocumentTitle(PLACE_TITLE[place])
+  useDocumentTitle(sheetsOnly ? null : PLACE_TITLE[place])
   useShutSpace(props, layers.setNotes)
   useUnlockedElsewhere(lock.locked, layers)
+  const facing = useFacing(place, v.now)
+  if (sheetsOnly)
+    return (
+      <div className="places" data-only="sheets">
+        <Sheets v={v} />
+      </div>
+    )
   return (
-    <div ref={root} className={`places${props.call ? ' in-room' : ''}`} data-place={place}>
+    <div ref={root} className={`places${props.call ? ' in-room' : ''}`} data-place={place} {...facing}>
       <Bar v={v} />
+      <Behind v={v} />
       <Home v={v} />
       <p className="sr-only" aria-live="polite">
         {ANNOUNCE[place]}

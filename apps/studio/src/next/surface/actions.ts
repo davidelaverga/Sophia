@@ -6,6 +6,7 @@ export const ACTION_NAMES = [
   'closeFocus',
   'openRecord',
   'markSeen',
+  'letIn',
   'joinRoom',
   'openApproval',
   'approveVersion',
@@ -31,6 +32,7 @@ export const ACTIONS: Readonly<Record<ActionName, ActionInfo>> = {
   closeFocus: { words: 'Collapses the card and returns focus to it.', changesRecord: false, served: true },
   openRecord: { words: 'Goes to where the candidate’s record lives.', changesRecord: false, served: true },
   markSeen: { words: 'Tells the service the person has seen a reply.', changesRecord: true, served: true },
+  letIn: { words: 'Lets the guest waiting at the door into the room.', changesRecord: true, served: true },
   joinRoom: {
     words: 'Opens the project and asks to join once; joining is the Room’s own press.',
     changesRecord: false,

@@ -3,6 +3,7 @@
 // microphone both ways, the camera and the screen only off (nothing starts sending out of the room), and Leave.
 import type { Command } from '../../app/commands.ts'
 import type { CallControls, Sending } from './CallSwitches.tsx'
+import { DOCK } from './dock-words.ts'
 import { ROOM_KEYS } from './room-keys.ts'
 
 /** A command's action only while its switch shows there; none otherwise, so it is not offered. */
@@ -34,7 +35,7 @@ export function callCommands(sending: Sending, controls: CallControls): Command[
     },
     {
       id: 'leave',
-      words: 'Leave the room',
+      words: DOCK.leaves,
       group: 'room',
       run: leave,
     },

@@ -1,0 +1,731 @@
+/* Every section of a project in the one room (SectionStage.tsx, world.ts). The head is Home's: her light and the section's
+   name in the same corner, at the same size, and the model beside them, seen from this section's side. What a section holds
+   stands under it in the model's own material: slabs with a front, filled along it by how far they are. All of it answers to
+   the root's mark, so without the room every section is as it was. */
+:root[data-world] :is(.shell, .places) {
+  --ws-h: 252px;
+  /* Her light, and how far from it the name of the section begins (world.css has Home's). */
+  --her: 40px;
+  --ws-name: calc(var(--her) + 14px);
+  /* The page's own edges are Home's, and the bar's are the page's. */
+  --ws-side: max(clamp(24px, 3vw, 44px), (100vw - 1420px) / 2 + 44px);
+}
+:root[data-world] .shell[data-view='updates'] {
+  --ws-h: max(480px, 100dvh - var(--topbar) - 40px);
+}
+
+.ws {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: var(--ws-h);
+  margin-bottom: calc(-1 * var(--ws-h));
+  pointer-events: none;
+}
+/* In the Studio, and in the two places, the whole window is the room. */
+.ws:is([data-section='studio'], [data-section='projects'], [data-section='personal']) {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  height: auto;
+  margin: 0;
+}
+:root:not([data-world]) .ws {
+  display: none;
+}
+.ws-stage {
+  --k: 0.25;
+  position: absolute;
+  inset: 0;
+  color: var(--vn-color-ink-primary);
+}
+.ws:not([data-section='studio'], [data-section='personal']) .ws-stage {
+  pointer-events: auto;
+}
+.ws-stage[data-on] {
+  cursor: pointer;
+}
+/* Where her light stands: beside the section's name, as beside what she says on Home. */
+.ws-lamp {
+  position: absolute;
+  top: 18px;
+  left: var(--ws-side);
+  width: var(--her);
+  height: var(--her);
+}
+
+.places .ws {
+  position: absolute;
+}
+.places .ws-lamp {
+  top: calc(var(--topbar) + 18px);
+}
+
+/* The page under it, and its name in Home's corner. */
+:root[data-world] .shell > main.page:not(.mapped, .panes) {
+  max-width: none;
+  padding: 18px var(--ws-side) 120px;
+}
+:root[data-world] .shell > .topbar,
+:root[data-world] .places .places-bar {
+  padding-inline: var(--ws-side);
+}
+:root[data-world] .shell > .topbar,
+:root[data-world] .places .places-bar {
+  border-bottom-color: transparent;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-world] .shell > main.page .view-head {
+  position: relative;
+  z-index: 2;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(38%, 480px);
+  min-height: calc(var(--ws-h) - 18px);
+  padding: 6px 0 0 var(--ws-name);
+  border-bottom: 0;
+}
+:root[data-world] .shell > main.page :is(.view-head h2, .updates > h2) {
+  font-size: var(--room-title);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.014em;
+}
+
+:root[data-world] .shell:has(.ws-as) {
+  position: relative;
+}
+/* Back to the canvas: at the head of the page, across from its name, where nothing of it goes. */
+.ws-as {
+  position: absolute;
+  z-index: 8;
+  top: calc(var(--topbar) + 24px);
+  right: var(--ws-side, 24px);
+}
+
+/* A section's words come up from the floor while the eye goes round to it. */
+:root[data-world] :is(.shell > main.page:not(.mapped), .places .c3-space) > * {
+  animation: ws-rise var(--vn-motion-duration-piece) var(--vn-motion-easing-settle) var(--vn-motion-duration-press)
+    backwards;
+}
+@keyframes ws-rise {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-world] :is(.shell > main.page:not(.mapped), .places .c3-space) > *,
+  .vt-goal {
+    animation: none;
+  }
+}
+
+/* ── What a section holds, in the model's material ───────────────────────────────────────────────────────────────────
+   Labels are said in the page's own voice: the room has no small capitals. */
+:root[data-world]
+  :is(.shell, .places)
+  :is(.eyebrow, .field-label, .connection, .lane-head h4, .lane-head, .count, .c3-label) {
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* A slab: a lit top and its front in the shade, which steps up under the pointer as a piece of the model does. */
+:root[data-world] .shell > main.page :is(.goal-asks li, .goal-rows > .goal, .goal-chip, .card:not(.report-card)) {
+  --front: var(--vn-color-map-base-side);
+  border-color: transparent;
+  background: var(--vn-color-map-built);
+  box-shadow: var(--vn-shadow-slab);
+  transition:
+    translate var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+@media (hover: hover) {
+  :root[data-world] .shell > main.page :is(.goal-asks li, .goal-rows > .goal, .goal-chip, .card.live):hover {
+    background: var(--vn-color-map-built);
+    box-shadow: var(--vn-shadow-slab-up);
+    translate: 0 -2px;
+  }
+}
+:root[data-world] .shell > main.page :is(.goal-rows > .goal, .goal-chip, .card.live:not(.report-card)):active {
+  box-shadow: var(--vn-shadow-slab-down);
+  translate: 0 3px;
+}
+
+/* Goals keeps its model in the window while the list goes by; her light goes with the name it is beside. */
+@media (min-width: 761px) {
+  :root[data-world] .shell[data-view='goals'] {
+    position: relative;
+  }
+  .ws[data-section='goals'] {
+    position: absolute;
+    z-index: 0;
+    inset: var(--topbar) 0 0;
+    height: auto;
+    margin: 0;
+  }
+  .ws[data-section='goals'] .ws-stage {
+    position: sticky;
+    top: var(--topbar);
+    height: calc(100dvh - var(--topbar));
+  }
+}
+/* Goals. The list stands beside the model, which has the height of the window and stays there as the list goes by: what
+   waits on the person first, warm as its piece is, then the goals, each front filled as far as its goal is. */
+:root[data-world] .shell[data-view='goals'] > main.page:not(.mapped) {
+  pointer-events: none;
+}
+:root[data-world] .shell[data-view='goals'] > main.page .goals {
+  position: relative;
+  z-index: 2;
+  max-width: min(42%, 560px);
+  pointer-events: auto;
+}
+:root[data-world] .shell[data-view='goals'] > main.page .view-head {
+  flex-direction: row;
+  align-items: baseline;
+  width: 100%;
+  min-height: 0;
+}
+:root[data-world] .goals-briefing {
+  gap: 18px;
+  margin-top: 0;
+}
+:root[data-world] .goals-brief {
+  margin-top: 4px;
+  padding-left: var(--ws-name);
+}
+:root[data-world] .goal-asks {
+  display: grid;
+  gap: 16px;
+}
+:root[data-world] .goal-asks li {
+  --front: var(--vn-color-map-yours-side) !important;
+  align-self: start;
+  padding: 14px 14px 14px 16px;
+  border: 0 !important;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-map-yours) !important;
+}
+:root[data-world] .goal-rows {
+  display: grid;
+  gap: 18px;
+  margin-top: 8px;
+}
+:root[data-world] .goal-rows > .goal {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  margin: 0;
+  padding: 18px 20px;
+  border-radius: var(--vn-radius-tile);
+}
+:root[data-world] .goal-rows .goal-title {
+  font-size: var(--type-head);
+}
+:root[data-world] .goal-rows .goal-track {
+  position: absolute;
+  right: 14px;
+  bottom: -4.5px;
+  left: 14px;
+  width: auto;
+  height: 3px;
+  background: none;
+}
+:root[data-world] .goal-rows .goal-track > span {
+  border-radius: 2px;
+  background: var(--vn-color-map-sophia);
+}
+
+/* Tasks. The search under the section's name; the goal one is in stands out of the row by its front, and each task is the
+   piece it is on the model: built once done, violet while someone works on it, warm where it waits, sunk until someone
+   takes it. */
+:root[data-world] .shell > main.page .view-head .task-search {
+  flex: none;
+  width: min(340px, 100%);
+  margin: 0;
+}
+:root[data-world] .shell > main.page .goal-chip {
+  border-radius: var(--vn-radius-tile);
+}
+:root[data-world] .shell > main.page .goal-chip:not([aria-selected='true'], :hover) {
+  background: var(--vn-color-map-base);
+  box-shadow: var(--vn-shadow-slab-down);
+}
+:root[data-world] .shell > main.page .goal-chip[aria-selected='true'] {
+  --front: var(--vn-color-map-sophia);
+}
+:root[data-world] .goal-rail {
+  margin-top: 0;
+  padding: 6px 2px 26px;
+}
+:root[data-world] .goal-rail::after {
+  display: none;
+}
+:root[data-world] .goal-rail-wrap + .goal-elsewhere {
+  margin-top: -8px;
+}
+:root[data-world] .shell > main.page .task-tile {
+  border-radius: 12px;
+}
+:root[data-world] .shell > main.page .task-tile[data-mark='working'] {
+  --front: var(--vn-color-map-under-way-side);
+  background: var(--vn-color-map-under-way);
+}
+:root[data-world] .shell > main.page .task-tile[data-mark='waiting'] {
+  --front: var(--vn-color-map-yours-side);
+  background: var(--vn-color-map-yours);
+}
+:root[data-world] .shell > main.page .task-tile[data-mark='free']:not(:hover) {
+  background: color-mix(in srgb, var(--vn-color-map-day-floor) 34%, transparent);
+  box-shadow: var(--vn-shadow-sunk);
+}
+:root[data-world] .task-grid {
+  gap: 16px;
+}
+
+/* Knowledge. A report is some sheets thick, as on the model. */
+:root[data-world] .shell > main.page .report-card {
+  border-color: transparent;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-map-sheet);
+  box-shadow: var(--vn-shadow-sheets);
+  transition:
+    translate var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+:root[data-world] .report-cards {
+  gap: 28px 20px;
+}
+@media (hover: hover) {
+  :root[data-world] .shell > main.page .report-card:hover {
+    background: var(--vn-color-map-sheet);
+    box-shadow: var(--vn-shadow-sheets-up);
+    translate: 0 -3px;
+  }
+}
+:root[data-world] .shell[data-view='knowledge'] > main.page .view-head {
+  min-height: 62px;
+}
+:root[data-world] .knowledge-filters {
+  position: relative;
+  z-index: 2;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(36%, 420px);
+  min-height: calc(var(--ws-h) - 18px - 62px);
+  margin: 0;
+  padding-left: var(--ws-name);
+}
+:root[data-world] .knowledge-search {
+  flex: none;
+  width: min(340px, 100%);
+}
+
+/* Updates. What changed, beside the model it changed on; with nothing to say, the model has the page. */
+:root[data-world] .updates {
+  position: relative;
+  z-index: 2;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(36%, 480px);
+  padding: 6px 0 0 var(--ws-name);
+}
+:root[data-world] .updates-part > h3 {
+  font-family: inherit;
+  font-size: var(--type-small);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The two places: their name is in Home's corner too, and the bar alone leads from one to the other. */
+:root[data-world] .places .c3-space {
+  padding-inline: var(--ws-side);
+}
+:root[data-world] .places .c3-edge {
+  display: none;
+}
+:root[data-world] .places .c3-space .c3-head {
+  align-items: center;
+  width: 100%;
+  min-height: 66px;
+  padding: 22px 0 4px var(--ws-name);
+  border-bottom: 0;
+}
+:root[data-world] .places .c3-space .c3-head h1 {
+  color: var(--vn-color-ink-primary);
+  font-family: inherit;
+  font-size: var(--room-title);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.014em;
+  text-transform: none;
+}
+/* Your projects: a list beside the model of the one that is pointed at, which is a press too. */
+:root[data-world] .places .c3-space.job {
+  pointer-events: none;
+}
+/* Where its projects are the canvas, a row is the name before its project (shelf.ts): what it is called, who is in it, and
+   what it does once the project is pointed at. What the list says besides stands in the head's corner. */
+:root[data-world] .places .c3-space.job .c3-find {
+  z-index: 2;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job {
+  position: static;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-head {
+  position: absolute;
+  z-index: 5;
+  top: var(--topbar);
+  right: var(--ws-side);
+  left: var(--ws-side);
+  width: auto;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-find {
+  position: absolute;
+  top: calc(var(--topbar) + 20px);
+  right: calc(var(--ws-side) + 120px);
+  width: 380px;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-projects {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  align-content: start;
+  width: auto;
+  margin: 0;
+  padding: calc(var(--topbar) + 84px) var(--ws-side) 0;
+  overflow: visible;
+  pointer-events: none;
+  animation: none;
+}
+.places:has(.ws[data-shelf]) .c3-space.job .c3-projects > :not(.c3-proj) {
+  width: min(440px, 100%);
+  pointer-events: auto;
+}
+.places:has(.ws[data-shelf]) .c3-space.job .c3-newproj {
+  position: absolute;
+  top: calc(var(--topbar) + 16px);
+  left: calc(var(--ws-side) + 352px);
+  padding: 8px 12px;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-map-sheet);
+  box-shadow: var(--vn-shadow-sheets);
+}
+.places:has(.ws[data-shelf]) .c3-space.job .c3-archived {
+  position: absolute;
+  bottom: 26px;
+  left: var(--ws-side);
+}
+:root[data-world][data-next-room][data-theme='light'] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj {
+  position: absolute;
+  top: 0;
+  left: 0;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 1px 14px;
+  width: max-content;
+  max-width: 320px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  transition: none;
+  pointer-events: none;
+}
+/* What is behind a name is a room or the floor: neither is smeared for it. */
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Until its project has its place, it has none to be in. */
+.places:has(.ws[data-shelf]) .c3-space.job .c3-proj:not([data-placed]) {
+  visibility: hidden;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj h3 {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj:is([data-on], :focus-within) h3 {
+  color: var(--vn-color-violet-text);
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj .meta {
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj > .pill {
+  height: 32px;
+  padding-inline: 14px;
+  font-size: var(--vn-type-meta-size);
+  pointer-events: auto;
+}
+/* Before its room (rooms.ts) a name is in the middle of it, and what it does is under that. */
+:root[data-world][data-next-room][data-theme='light'] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  width: var(--room-w, 300px);
+  margin-left: calc(var(--room-w, 300px) / -2);
+  text-align: center;
+}
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj:is([data-on], :focus-within) {
+  z-index: 1;
+}
+@media (hover: hover) {
+  .places:has(.ws[data-rooms])
+    .c3-space.job
+    .c3-projects[data-narrow]
+    .c3-proj:not([data-on], :focus-within)
+    > .pill:not(:hover) {
+    opacity: 0;
+  }
+}
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj h3 {
+  max-width: 100%;
+}
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj > .pill {
+  grid-row: 3;
+  grid-column: 1;
+  margin-top: 6px;
+}
+/* It is said once its room is all but there. */
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj {
+  animation: room-named var(--vn-motion-duration-enter) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-turn) backwards;
+}
+@keyframes room-named {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj {
+    animation: none;
+  }
+}
+/* Who is in it is a light at its table: the words say who, and nothing else does. */
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj .meta {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj .meta > :is(.pdot, .sdot) {
+  display: none;
+}
+@media (hover: hover) {
+  .places:has(.ws[data-shelf]) .c3-space.job .c3-proj > .pill:not(.primary) {
+    opacity: 0;
+    transition: opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+  }
+  .places:has(.ws[data-shelf]) .c3-space.job .c3-proj:is([data-on], :focus-within) > .pill,
+  .places:has(.ws[data-shelf]) .c3-space.job .c3-proj > .pill:hover {
+    opacity: 1;
+  }
+}
+:root[data-world] .places .c3-space.job > * {
+  pointer-events: auto;
+}
+:root[data-world] .places .c3-space.job :is(.c3-head, .c3-find, .c3-projects) {
+  justify-self: start;
+  width: min(37%, 480px);
+}
+:root[data-world] .places .c3-space.job .c3-projects {
+  width: calc(min(37%, 480px) + 32px);
+}
+:root[data-world] .places .c3-projects {
+  gap: 18px;
+  /* It scrolls, and the shade of what is in it is whole. */
+  margin-left: -32px;
+  padding: 10px 6px 40px 32px;
+}
+:root[data-world][data-next-room][data-theme='light'] .places .c3-proj {
+  --front: var(--vn-color-map-base-side);
+  border-color: transparent;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-map-built);
+  box-shadow: var(--vn-shadow-slab);
+}
+@media (hover: hover) {
+  :root[data-world][data-next-room][data-theme='light'] .places .c3-proj:is(:hover, :focus-within) {
+    --front: var(--vn-color-map-sophia);
+    box-shadow: var(--vn-shadow-slab-up);
+    translate: 0 -2px;
+  }
+}
+
+/* The talk of a person's own space, over a floor with the window's light on it: what each says is a slab of its own, hers
+   as what is built is and theirs warm as what is theirs is, all from one edge as a transcript. The room is lit already. */
+:root[data-world] .places .c3-ambient {
+  display: none;
+}
+:root[data-world] .places .msg .body {
+  --front: var(--vn-color-map-under-way-side);
+  padding: 13px 18px;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-map-built);
+  box-shadow: var(--vn-shadow-slab);
+}
+:root[data-world] .places .msg.me .body {
+  --front: var(--vn-color-map-yours-side);
+  background: var(--vn-color-map-yours);
+  color: var(--vn-color-ink-primary);
+}
+:root[data-world] .places .msg .c3-who {
+  translate: 0 13px;
+}
+@media (hover: hover) {
+  :root[data-world] .places .msg :is(.at, .note-this, .c3-copy) {
+    translate: 0 13px;
+  }
+}
+/* What a person writes to Sophia in their own space goes in the field it goes in on Home. */
+:root[data-world] .places .ps-composer .message-bar,
+:root[data-world] .places .ps-composer .message-bar:focus-within {
+  padding: 6px 8px 6px 18px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--vn-color-map-sheet);
+  box-shadow: var(--vn-shadow-map-field);
+}
+:root[data-world] .places .ps-composer .message-bar:focus-within {
+  box-shadow: var(--vn-shadow-map-field-asking);
+}
+
+/* On the way into a project's room (world/world.ts) her light is the room's own, and nothing is written there yet. */
+:root[data-goes-in] .room-stage > :is(.light, .sophia-line, .meeting-board) {
+  opacity: 0 !important;
+}
+/* The Studio. The room's light comes to her place in it, and is hers from there: she listens, thinks and speaks as ever. */
+:root[data-world] .room-stage > .light {
+  animation: ws-her var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-drift) backwards;
+}
+/* What is said there waits for the room, which has a board for it (set/set.css): it is never first said over the table. */
+:root[data-world] .room-stage > .sophia-line {
+  animation: ws-her var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) var(--vn-motion-duration-map-drift)
+    backwards;
+}
+/* Not in the room yet, she is quieter there and still her own colour: it is the light the other sections have. */
+:root[data-world] .room-stage > .light[data-presence='away'] {
+  --gc-sat: 0.9;
+  --gc-lit: 0.74;
+}
+@keyframes ws-her {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-world] .room-stage > :is(.light, .sophia-line) {
+    animation: none;
+  }
+}
+
+/* On a phone there is no beside: the model has a strip of its own under the section's name and what is asked there
+   (`--ws-from`, read by room-stage.tsx too), and what the section holds goes on under it, as wide as the screen. */
+@media (max-width: 760px) {
+  :root[data-world] :is(.shell, .places) {
+    --her: 40px;
+    --ws-from: 66px;
+    --ws-h: calc(var(--ws-from) + 178px);
+  }
+  :root[data-world] .shell[data-view='work'] {
+    --ws-from: 118px;
+  }
+  :root[data-world] .shell[data-view='knowledge'] {
+    --ws-from: 164px;
+  }
+  :root[data-world] .shell:is([data-view='goals'], [data-view='updates']) {
+    --ws-h: calc(var(--ws-from) + 178px);
+  }
+  :root[data-world] .shell > main.page .view-head,
+  :root[data-world] .shell[data-view='goals'] > main.page .view-head {
+    width: 100%;
+    min-height: calc(var(--ws-h) - 18px);
+  }
+  :root[data-world] .shell > main.page .view-head .task-search,
+  :root[data-world] .knowledge-search {
+    width: 100%;
+  }
+  :root[data-world] .shell > main.page .view-head .task-search {
+    margin-left: calc(-1 * var(--ws-name));
+    width: calc(100% + var(--ws-name));
+  }
+  :root[data-world] .shell[data-view='goals'] > main.page .goals {
+    max-width: none;
+  }
+  :root[data-world] .goals-brief {
+    padding-left: 0;
+  }
+  :root[data-world] .shell[data-view='knowledge'] > main.page .view-head {
+    min-height: 54px;
+  }
+  :root[data-world] .knowledge-filters {
+    width: 100%;
+    min-height: calc(var(--ws-h) - 18px - 54px);
+    padding-left: 0;
+  }
+  :root[data-world] .updates {
+    width: 100%;
+    padding-left: 0;
+  }
+  :root[data-world] .shell > main.page .updates > h2 {
+    min-height: calc(var(--ws-h) - 18px);
+    padding-left: var(--ws-name);
+  }
+  /* In a strip a goal's name has no room to be read: the list under it has them all. */
+  .ws:not([data-section='projects'], [data-section='updates']) .vt-goal {
+    display: none;
+  }
+  .ws:not([data-section='projects'], [data-section='updates']) .vt-name[data-goal] {
+    display: flex;
+  }
+  /* A person's projects: the list over the model of the one they point at. */
+  :root[data-world] .places .c3-space.job {
+    padding-bottom: 48dvh;
+  }
+  :root[data-world] .places .c3-space.job :is(.c3-head, .c3-find) {
+    width: 100%;
+  }
+  :root[data-world] .places .c3-space.job .c3-projects {
+    width: calc(100% + 32px);
+  }
+}
+
+/* On a phone the list is the names and their presses, on the room as everything else is. */
+@media (max-width: 760px) {
+  :root[data-world][data-next-room][data-theme='light'] .places .c3-space.job .c3-proj {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 16px;
+    padding: 10px 4px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :root[data-world] .places .c3-space.job .c3-proj h3 {
+    font-weight: 500;
+  }
+  :root[data-world] .places .c3-space.job .c3-proj > .pill {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+
+/* The way a hand is going (cross.ts): the place it leads to fills in the bar as it is pulled, and is there once it is full. */
+button[data-pulled] {
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--vn-color-map-sophia) 24%, transparent) calc(var(--pulled) * 100%),
+    transparent 0
+  );
+}

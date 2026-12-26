@@ -3,6 +3,8 @@ import { useLayoutEffect } from 'react'
 import { wearRoomLook } from './wear.ts'
 import '../theme/violet.css'
 import './room-look.css'
+import '../theme/board.css'
+import './face.css'
 
 export default function RoomLook(): null {
   useLayoutEffect(() => wearRoomLook(), [])

@@ -33,6 +33,7 @@ import { MentionPicker, useMentions } from './MentionPicker.tsx'
 import { ReplyingTo, useReplyBar, type Replying } from './ReplyingTo.tsx'
 import { useRoomMessage } from './useRoomMessage.ts'
 import { useRoomChatSend } from './useRoomChatSend.ts'
+import { useWordsOffered } from './words-offered.ts'
 import { getSnapshot } from '../../api/client.ts'
 import { startExchange } from '../../api/exchange.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -623,6 +624,7 @@ function useRoomDiscussion(
 
 function useRoomComposer(props: Props, field: RefObject<HTMLTextAreaElement | null>) {
   const { projectId, identity, snapshot, room, draft, onDraft } = props
+  useWordsOffered(draft, onDraft)
   const { starting, start, error: startError } = useChatStart({ projectId, identity, room })
   const chat = useRoomChatSend(props, Boolean(props.replying))
   const inRoom = room.status === 'live' || room.status === 'reconnecting'

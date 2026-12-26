@@ -3,6 +3,8 @@
 export const PLACES_NAME = 'Places'
 export const PROJECTS_LABEL = 'Projects'
 export const PERSONAL_LABEL = 'Personal'
+/** Home by its name in the bar, said as where one is (with the map on, where every bar is the same one). */
+export const HOME_LABEL = 'Home'
 export const TODAYS_HOME = 'Back to today’s Home'
 export const LOCKED_TITLE = 'Personal is locked'
 export const LOCKED_BODY = 'What needs you includes Sophia’s replies, so it is not read while Personal is locked.'
@@ -13,7 +15,7 @@ export const inCallWords = (title: string): string => `In a call · ${title}`
 export const BACK_TO_ROOM = 'Back to the room'
 
 /** The padlock, shut from the pilot's top row (the same words the places' chip uses). */
-export const LOCK_NOW = 'Lock now'
+export const LOCK_NOW = 'Lock Personal'
 export const ACCOUNT_NAME = 'Account'
 
 /** While a call is live, going back to today's Home would end it (the page reloads): so it is not offered, and says why. */

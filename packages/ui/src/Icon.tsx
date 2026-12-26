@@ -38,6 +38,8 @@ export type IconName =
   | 'floor'
   | 'sophia'
   | 'sophiaOff'
+  | 'ear'
+  | 'earOff'
   | 'eye'
   | 'eyeOff'
   | 'speaker'
@@ -54,6 +56,12 @@ export type IconName =
   | 'panel'
 
 const slash = <path d="M4 4l16 16" />
+const ear = (
+  <>
+    <path d="M7 9.2a5.6 5.6 0 0 1 11.2 0c0 4.7-4.7 5.1-4.7 9.1a2.9 2.9 0 0 1-5.6.9" />
+    <path d="M10.1 9.6a2.5 2.5 0 0 1 5 0c0 1.9-2.3 2-2.3 3.9" />
+  </>
+)
 const mic = (
   <>
     <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -206,6 +214,13 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   // Sophia's light: a point that shines.
+  ear,
+  earOff: (
+    <>
+      {ear}
+      {slash}
+    </>
+  ),
   sophia: (
     <>
       <circle cx="12" cy="12" r="3.5" fill="currentColor" />

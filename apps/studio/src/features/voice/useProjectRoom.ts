@@ -21,12 +21,22 @@ import { switchCamera } from './camera-flip.ts'
 import type { RoomCallbacks, RoomConnection, VideoFeed } from './livekit-room.ts'
 import { rememberBackground, type BackgroundId } from './background-preference.ts'
 import { rememberDevice, type DeviceKind, type MediaDevice } from './device-preference.ts'
+import { cameraNext, setCameraNext } from './camera-next.ts'
 import { micOnJoin, rememberMic } from './mic-preference.ts'
 import type { Heard } from './reaction-channel.ts'
 import { paced, shownAfter, SHOWN_FOR_MS, type Reaction, type ReactionEmoji } from './reactions.ts'
 import type { Level } from './people-volume.ts'
 import { gatherRaises } from './hand-said.ts'
-import { HOST_STOPPED_SCREEN, mediaMessage, type Device, type DockStatus, type RoomParticipant } from './room-view.ts'
+import { WAY } from '../../app/way.ts'
+import {
+  HOST_STOPPED_CAMERA,
+  HOST_STOPPED_SCREEN,
+  mediaMessage,
+  type Device,
+  type DockStatus,
+  type RoomParticipant,
+} from './room-view.ts'
+import type { Point } from './point-signal.ts'
 import type { SophiaSignal } from './sophia-view.ts'
 
 export type { VideoFeed } from './livekit-room.ts'
@@ -68,6 +78,8 @@ export interface ProjectRoom {
   call: number
   /** Why a microphone, camera or screen did not start, in words a person can act on. */
   mediaError: string | null
+  /** The browser is asking this person for it now: which window to share, or whether the camera may be on. */
+  asking: Device | null
   participants: RoomParticipant[]
   feeds: VideoFeed[]
   /** Sophia's participant as this browser observes it; null when she is not in the room. */
@@ -127,6 +139,9 @@ export interface ProjectRoom {
    * it back there; out of a call there is no hand.
    */
   setHand: (raised: boolean) => void
+  /** Where each person points on a shared screen, by identity (point-signal.ts); and this person, there or no more. */
+  points: ReadonlyMap<string, Point>
+  point: (at: Point | null) => void
   /** How loud each other person is here alone, by identity, full when not listed (people-volume.md). */
   volumes: ReadonlyMap<string, Level>
   setVolume: (identity: string, level: Level) => void
@@ -143,11 +158,12 @@ export interface ProjectRoom {
 
 interface People {
   participants: RoomParticipant[]
+  points: ReadonlyMap<string, Point>
   feeds: VideoFeed[]
   sophia: SophiaSignal | null
   audioBlocked: boolean
 }
-const NOBODY: People = { participants: [], feeds: [], sophia: null, audioBlocked: false }
+const NOBODY: People = { participants: [], feeds: [], points: new Map(), sophia: null, audioBlocked: false }
 
 /** How this person gets a room token: as a member of the project, or as a guest the lobby admitted. */
 export type IssueToken = () => Promise<RoomToken>
@@ -274,15 +290,16 @@ function tellingCamera(
 function useHostStoppedNote(setNote: Dispatch<SetStateAction<string | null>>) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
-  return () => {
+  return (says: string) => {
     clearTimeout(timer.current)
-    setNote(HOST_STOPPED_SCREEN)
-    timer.current = setTimeout(() => setNote((note) => (note === HOST_STOPPED_SCREEN ? null : note)), REJOINED_FOR_MS)
+    setNote(says)
+    timer.current = setTimeout(() => setNote((note) => (note === says ? null : note)), REJOINED_FOR_MS)
   }
 }
 
 function useDevices(connection: { current: RoomConnection | null }, refresh: () => void) {
   const [mediaError, setMediaError] = useState<string | null>(null)
+  const [asking, setAsking] = useState<Device | null>(null)
   /** The microphone choices made, counted as each is asked (before its first wait). */
   const choices = useRef(0)
   /** One device in call `c` turned on or off; the note says why it failed, for the way it was going. */
@@ -290,7 +307,8 @@ function useDevices(connection: { current: RoomConnection | null }, refresh: () 
     if (!c) return 'took'
     if (connection.current !== c) return 'gone'
     try {
-      await SWITCH[device](c, on)
+      if (on) setAsking(device)
+      await SWITCH[device](c, on).finally(() => setAsking(null))
     } catch (err: unknown) {
       if (connection.current !== c) return 'gone'
       setMediaError(mediaMessage(err, device, on))
@@ -304,8 +322,9 @@ function useDevices(connection: { current: RoomConnection | null }, refresh: () 
   const media = (device: Device, on: boolean) => change(connection.current, device, on)
   return {
     mediaError,
+    asking,
     clearNote: () => setMediaError(null),
-    hostStoppedScreen: useHostStoppedNote(setMediaError),
+    hostStopped: useHostStoppedNote(setMediaError),
     /** The microphone a join turns on, in that join's call: false when text mode began meanwhile and it stayed on. */
     arrive: () => {
       const c = connection.current
@@ -366,7 +385,7 @@ interface JoinPorts {
   /** A new call began. */
   onLive: () => void
   /** An admin stopped this person's screen share: the dock says so (removed-and-stopped-said.md). */
-  hostStoppedScreen: () => void
+  hostStopped: (says: string) => void
 }
 
 /**
@@ -374,7 +393,7 @@ interface JoinPorts {
  * this person's call.
  */
 function heardWhile(current: () => boolean, ports: JoinPorts): RoomCallbacks {
-  const { typedChat, setStatus, refresh, outOfCall, hostStoppedScreen } = ports
+  const { typedChat, setStatus, refresh, outOfCall, hostStopped } = ports
   return {
     onChange: refresh,
     onChat: (packet) => {
@@ -399,7 +418,10 @@ function heardWhile(current: () => boolean, ports: JoinPorts): RoomCallbacks {
       if (current()) typedChat.onSpeakingMuted()
     },
     onHostStoppedScreen: () => {
-      if (current()) hostStoppedScreen()
+      if (current()) hostStopped(HOST_STOPPED_SCREEN)
+    },
+    onHostStoppedCamera: () => {
+      if (WAY && current()) hostStopped(HOST_STOPPED_CAMERA)
     },
     onStatus: (s) => {
       if (current()) setStatus(s)
@@ -480,12 +502,13 @@ function useJoin(
       setCall(newCall())
       setLiveSince(Date.now())
     }
-    const used = options ?? failedWith.current
+    const used = options ?? failedWith.current ?? (cameraNext() ? { camera: true } : undefined)
     const attempt: Promise<boolean> = joinConnection({ ...ports, onLive }, used, still)
       .then(async (inCall) => {
         // Only the join still current writes the next one's choices: one overtaken (a Leave, another project opened)
         // has had its end clear them (`stand`), and its late answer must not write them back.
         if (joining.current === attempt) failedWith.current = inCall ? undefined : used
+        if (inCall) setCameraNext(false)
         if (inCall && used?.camera) await startCamera()
         return inCall
       })
@@ -620,13 +643,13 @@ function useReactions(connection: { current: RoomConnection | null }) {
   }
   return {
     reactions,
-    onReaction: (heard: Heard) => show({ name: heard.name, emoji: heard.emoji, local: false }),
+    onReaction: (heard: Heard) => show({ by: heard.identity, name: heard.name, emoji: heard.emoji, local: false }),
     react: (emoji: ReactionEmoji) => {
       const c = connection.current
       const now = Date.now()
       if (!c || !paced(now, last.current)) return
       last.current = now
-      show({ name: 'You', emoji, local: true })
+      show({ by: null, name: 'You', emoji, local: true })
       // Best effort, as a typing signal: a reaction lost on the way is gone with its few seconds.
       c.sendReaction(emoji).catch(() => undefined)
     },
@@ -702,6 +725,7 @@ function useLeave(
 const relaysOf = (calls: CallFence<RoomConnection>) => ({
   setFollowing: (versionId: string | null) => calls.current?.setFollowing(versionId) ?? Promise.resolve(),
   setHand: (raised: boolean) => void calls.current?.setHand(raised).catch(() => undefined),
+  point: (at: Point | null) => calls.current?.setPoint(at),
   voiceLevel: (identity: string) => calls.current?.voiceLevel(identity) ?? 0,
   sophiaLevel: () => calls.current?.sophiaLevel() ?? 0,
 })
@@ -841,7 +865,15 @@ function outOfCallFor(room: {
 
 /** Who the call shows now: its people, feeds, Sophia and whether audio waits for a press; nobody out of a call. */
 const peopleOf = (c: RoomConnection | null): People =>
-  c ? { participants: c.participants(), feeds: c.feeds(), sophia: c.sophia(), audioBlocked: c.audioBlocked() } : NOBODY
+  c
+    ? {
+        participants: c.participants(),
+        feeds: c.feeds(),
+        points: c.points(),
+        sophia: c.sophia(),
+        audioBlocked: c.audioBlocked(),
+      }
+    : NOBODY
 
 /**
  * Null `issue` while nobody may join yet (the project has not loaded): Join waits. `calls` is the call, and which join
@@ -866,7 +898,7 @@ export function useRoomConnection(issue: IssueToken | null): ProjectRoom {
   useEffect(() => () => void calls.end(), [calls])
 
   const refresh = () => setPeople(peopleOf(calls.current))
-  const { clearNote, arrive, silence, hostStoppedScreen, ...devices } = useDevices(calls, refresh)
+  const { clearNote, arrive, silence, hostStopped, ...devices } = useDevices(calls, refresh)
   const { choices, resetChoices } = useCallChoices(calls)
   const typedChat = useConversation(calls, silence)
 
@@ -882,7 +914,7 @@ export function useRoomConnection(issue: IssueToken | null): ProjectRoom {
   const say = (note: string | null) => (note === null ? rest() : setError(note))
   const outOfCall = outOfCallFor({ calls, joining, typedChat, stand, reset, setStatus, setError: say, ended })
 
-  const ports = { calls, issue, typedChat, setStatus, setError, refresh, arrive, outOfCall, scoped, hostStoppedScreen }
+  const ports = { calls, issue, typedChat, setStatus, setError, refresh, arrive, outOfCall, scoped, hostStopped }
   const joined = useJoin(ports, joining, () => devices.setCamera(true))
   const join = joinOnline(joined.join)
   const { line, rejoining, rejoin } = useRejoin(status, calls, join, setError)

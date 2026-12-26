@@ -5,6 +5,9 @@
 import { readBoardView } from './board-view.ts'
 import type { BoardView } from './board-view.ts'
 
+/** The board in the cache, by project and by whose it is: the Work view, Home and the map read the same one. */
+export const boardKey = (projectId: string, viewer: string) => ['work-board', projectId, viewer] as const
+
 export const projectBoard =
   (projectId: string) =>
   (value: unknown): BoardView => {

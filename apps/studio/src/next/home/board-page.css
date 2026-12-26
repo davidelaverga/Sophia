@@ -1,0 +1,136 @@
+/* The page Home's board stands on (features/home/HomeBoard.tsx): its ground, its bar and where one writes. It is here before
+   the board is, so the page doesn't change its ground as the board comes. */
+/* Over the ground the world takes from every page (features/map/world/world.css), whichever sheet comes last. */
+:root [data-next].vh-home[data-boards] {
+  position: relative;
+  z-index: 1;
+  color: var(--vn-color-ink-primary);
+  /* As far down as the window is, and from there on as it ends: the way in stands on the same (next/way-in). */
+  background: var(--hb-sky) top / 100% 100vh no-repeat var(--hb-ground);
+}
+[data-next] .vh-page[data-board] {
+  max-width: 1360px;
+  min-height: inherit;
+  padding-bottom: 104px;
+}
+/* In the middle as a board of the usual height is, whatever is on it so far: nothing that comes moves what is there. */
+[data-next] .vh-page[data-board] > .hb {
+  --hb-larger: 1;
+  margin-block: calc(max(0px, (100svh - 170px) / 2 / var(--hb-larger) - 288px)) auto;
+  padding-block: 16px 20px;
+}
+[data-next] .vh-page[data-board] > .hb[data-shape='half'] {
+  margin-top: calc(max(0px, (100svh - 170px) / 2 - 400px));
+}
+/* From the way in the bar and where one writes come once Home has it. */
+[data-arrives] :is(.vp-places, .vp-account) {
+  animation: vh-bar var(--vn-motion-duration-board-goes) var(--vn-motion-easing-settle) backwards;
+  animation-delay: 240ms;
+}
+[data-arrives] .vh-page[data-board] .vh-footer > * {
+  animation: vh-foot var(--vn-motion-duration-board-goes) var(--vn-motion-easing-settle) backwards;
+  animation-delay: 320ms;
+}
+@keyframes vh-bar {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes vh-foot {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-arrives] :is(.vp-places, .vp-account),
+  [data-arrives] .vh-page[data-board] .vh-footer > * {
+    animation: none;
+  }
+}
+[data-next] .vh-page[data-board] .vh-footer {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+[data-next] .vh-page[data-board] .vh-footer > * {
+  pointer-events: auto;
+}
+
+/* Whose ears it has is in line with what is written: an empty line under it takes no room. */
+[data-next] .vh-page[data-board] .vc-status:empty {
+  margin-top: -6px;
+}
+/* What goes on under what is there is gone before it gets to it; with nothing there, the page goes on to its end. */
+[data-next] .vh-page[data-board] .vh-footer:has(> :not(.ht-peek))::before {
+  content: '';
+  position: absolute;
+  inset: -26px 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, var(--hb-ground) 34px);
+}
+/* With what is said there, it is higher, and what goes on under it goes little by little. */
+[data-next] .vh-page[data-board]:has(.ht) {
+  padding-bottom: calc(var(--ht-foot, 0px) + 40px);
+}
+[data-next] .vh-page[data-board] .vh-footer:has(> .ht)::before {
+  inset: -40px 0 0;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--hb-ground) 74%, transparent) 26px,
+    var(--hb-ground) 48px
+  );
+}
+@media (max-width: 760px) {
+  /* The bar in one row: her mark, where one can go, and the account. */
+  [data-next] .vh-page[data-board] {
+    --vh-head: 60px;
+    --vh-side: 14px;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  [data-next] .vh-page[data-board] .vp-top {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  [data-next] .vh-page[data-board] .vp-brand-word {
+    display: none;
+  }
+  [data-next] .vh-page[data-board] .vp-places {
+    order: 0;
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 0;
+  }
+  [data-next] .vh-page[data-board] .vp-link {
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+  [data-next] .vh-page[data-board] > .hb {
+    margin-block: 0 auto;
+    padding-block: 4px 0;
+  }
+  [data-next] .vh-page[data-board] .vh-footer {
+    padding-inline: 14px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* A wide screen shows the board larger. */
+@media (min-width: 1700px) and (min-height: 860px) {
+  [data-next] .vh-page[data-board] {
+    max-width: 1640px;
+  }
+  [data-next] .vh-page[data-board] > .hb {
+    --hb-larger: 1.25;
+  }
+}
+@media (min-width: 1100px) and (max-height: 740px) {
+  [data-next] .vh-page[data-board] > .hb {
+    --hb-larger: 0.88;
+  }
+}

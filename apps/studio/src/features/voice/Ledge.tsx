@@ -1,0 +1,292 @@
+// The foot of the room as one surface (docs/plans/one-place-two-ways.md): the switch, the dock and the panels are on it; what is said
+// and what is asked comes out of it and goes back in; and it swells a little under the hand. It is drawn under them, by where
+// they are: nothing on it knows of it.
+import { useId, useLayoutEffect, useRef } from 'react'
+import { DOCK } from './dock-words.ts'
+import { firstThatFits, type Wide } from './foot-fit.ts'
+import { inLedge, rooted, round, rowOf, type Part } from './ledge.ts'
+import { partOf, partsIn } from './ledge-parts.ts'
+import { goesOn, leave, take } from './ledge-stays.ts'
+import { fitDock } from './useDockFit.ts'
+import './ledge.css'
+
+/** Where it is the foot of something: that, what is in the middle of it and what else is on it, what comes out of it, what of it is
+ * pressed, and by what the page's sheets know that it is there. */
+interface Foot {
+  stage: string
+  main: string
+  on: readonly string[]
+  out: string
+  pressed: string
+  mark: string
+  /** On one line: what is at its left, in its middle and at its right, and what gives way where they don't fit, first to last. */
+  line: { left: string; middle: string; right: string; folds: readonly string[] }
+}
+const ROOM: Foot = {
+  stage: '.room-stage',
+  main: '.dock',
+  on: ['.room-tools', '.panel-toggles'],
+  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools :is(.furnish, .ways-said), .now-news, .now-out, .dock-wrap > :is(.dock-note, .sophia-looking), .made-ask, .made-under, .made-said[data-doing="uses"]',
+  pressed: '.dock :is(button, a), .panel-toggles button, .room-furnishes button',
+  mark: 'data-ledge',
+  line: {
+    left: '.room-tools',
+    middle: '.dock',
+    right: '.panel-toggles',
+    folds: ['panels', 'decorate', 'hers', 'shown', 'line', 'camera', 'clock', 'yours', 'whom', 'tight', 'more'],
+  },
+}
+/** Every other section of the project has the same: how it looks, the room, and the field. */
+const SECTION: Foot = {
+  stage: '.map',
+  main: '.map-as',
+  on: ['.map-room', '.map-room .now', '.map-field-box'],
+  out: '.toast[data-shown], .keys-tip, .now-news, .map-offers, .made-under, .map-room .dock-notes > *',
+  pressed: '.map-as > button, .map-room button',
+  mark: 'data-foot',
+  line: {
+    left: '.map-as',
+    middle: '.map-room',
+    right: '.map-field-box',
+    folds: ['field', 'shown', 'mic', 'line', 'whom'],
+  },
+}
+const PHONE = 600
+const SIZES = { around: 6, round: 32, phone: 30, apart: 28 }
+
+/** As wide as it is once what grows in it has grown. */
+function wideOf(stage: HTMLElement, name: string): number {
+  const el = stage.querySelector<HTMLElement>(name)
+  if (!el) return 0
+  const grows = [...el.querySelectorAll<HTMLElement>('[data-grows]')]
+  return grows.reduce(
+    (w, one) => w - one.offsetWidth + (one.dataset.grows === '' ? one.scrollWidth : 0),
+    el.offsetWidth,
+  )
+}
+const GAP = 18
+/** So laid, how wide each part is. `up`: what is at its left is over the line, and no part of it. */
+function readAs({ stage, of: { line } }: Under, main: HTMLElement, step: number, up: boolean): Wide {
+  const folds = line.folds.slice(0, step)
+  stage.dataset.folds = folds.join(' ')
+  stage.toggleAttribute('data-up', up)
+  main.toggleAttribute('data-tight', folds.includes('tight'))
+  main.toggleAttribute('data-fold', folds.includes('more'))
+  const side = stage.querySelector<HTMLElement>(line.left)?.offsetLeft ?? 24
+  const [middle, right] = [wideOf(stage, line.middle), wideOf(stage, line.right)]
+  return { stage: stage.clientWidth, side, gap: GAP, left: up ? 0 : wideOf(stage, line.left), middle, right }
+}
+/** All of it on one line (foot-fit.ts), told to the page's sheets by what has given way and how far its middle goes. On a phone it is
+ * more than one, and the dock has its own (useDockFit.ts). */
+function fitted(under: Under): void {
+  const { stage, of } = under
+  const main = stage.querySelector<HTMLElement>(of.line.middle)
+  if (!main) return
+  if (stage.clientWidth <= PHONE) {
+    delete stage.dataset.folds
+    stage.removeAttribute('data-up')
+    stage.style.removeProperty('--foot-shift')
+    if (of === ROOM) fitDock(main, stage)
+    return
+  }
+  const steps = of.line.folds.length
+  const low = firstThatFits(steps, (step) => readAs(under, main, step, false))
+  const is = low ?? firstThatFits(steps, (step) => readAs(under, main, step, true))
+  stage.style.setProperty('--foot-shift', `${(is?.shift ?? 0).toFixed(1)}px`)
+}
+
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Where the hand is on it, in its own pixels, and what it is over. */
+interface Hand {
+  x: number
+  over: Element | null
+  down: boolean
+}
+/** It swells so much under it, and less while that presses. */
+const SWELLS = { rests: { r: 21, up: 5 }, down: { r: 17, up: -3 } }
+function swellOf({ x, down }: Hand, { y }: Part): Part {
+  const { r, up } = down ? SWELLS.down : SWELLS.rests
+  return { x: x - r * 1.5, y: y - up, w: r * 3, h: r * 2, r }
+}
+
+type Parts = ReturnType<typeof partsIn>
+
+interface Under {
+  stage: HTMLElement
+  of: Foot
+}
+
+/** The ledge itself, and what isn't in its row; null without a dock. */
+function lay({ stage, of }: Under, parts: Parts, from: DOMRect, here: Set<unknown>): Part | null {
+  const dock = stage.querySelector(of.main)
+  const at = dock && partOf(dock, from)
+  if (!at) return null
+  const phone = from.width <= PHONE
+  const groups = of.on.flatMap((on) => [...stage.querySelectorAll(on)]).flatMap((el) => partOf(el, from) ?? [])
+  const { on, off } = rowOf(at, groups, phone)
+  const is = round(on, SIZES.around, phone ? SIZES.phone : SIZES.round) ?? at
+  here.add('ledge')
+  const was = take()
+  parts.be('ledge', is, was ? { ...was, x: was.x - from.left, y: was.y - from.top } : { ...at, r: at.h / 2 })
+  off.forEach((p, i) => {
+    const id = `off ${String(i)}`
+    here.add(id)
+    parts.be(id, round([p], SIZES.around, SIZES.apart) ?? p, inLedge(p, is))
+  })
+  return is
+}
+
+/** Everything as it is on the page now: `goo` is what melts into one, `light` what lies on that. */
+function measure(under: Under, goo: HTMLElement, parts: Parts, glide: Parts, hand: Hand | null): Part | null {
+  const from = goo.getBoundingClientRect()
+  const here = new Set<unknown>()
+  const is = lay(under, parts, from, here)
+  if (!is) {
+    parts.keep(here, (p) => p)
+    glide.keep(here, (p) => p)
+    return null
+  }
+  for (const el of document.querySelectorAll(under.of.out)) {
+    const out = partOf(el, from)
+    if (!out) continue
+    here.add(el)
+    parts.be(el, rooted(out, is), inLedge(out, is))
+  }
+  if (hand) {
+    here.add('hand')
+    const swell = swellOf(hand, is)
+    parts.be('hand', swell, { ...swell, y: is.y + is.h / 4 })
+  }
+  parts.keep(here, (p) => inLedge(p, is))
+  const over = hand?.over ? partOf(hand.over, from) : null
+  if (over) glide.be('over', over, over, 'ledge-over')
+  glide.keep(new Set(over ? ['over'] : []), (p) => p)
+  return is
+}
+
+const onIt = ({ x, y, w, h }: Part, at: { x: number; y: number }) =>
+  at.y > y - 2 && at.y < y + h && at.x > x + 18 && at.x < x + w - 18
+
+/** Told whenever anything of it may be elsewhere. */
+function watch(under: Under, goo: HTMLElement, again: () => void, atOnce: () => void): () => void {
+  const { stage, of } = under
+  // Before anything of it is drawn: it is never seen on two lines, nor over what is beside it.
+  const sizes = new ResizeObserver(() => {
+    fitted(under)
+    again()
+  })
+  // Whatever comes to be on it later is a part of it from then on: it is fitted again as that comes.
+  const parts = new WeakSet()
+  const find = () => {
+    for (const el of stage.querySelectorAll([of.main, ...of.on].join())) {
+      if (parts.has(el)) continue
+      parts.add(el)
+      sizes.observe(el)
+    }
+  }
+  find()
+  sizes.observe(stage)
+  const changes = new MutationObserver((all) => {
+    if (all.some((one) => one.addedNodes.length > 0)) find()
+    // Before it is seen: what comes out isn't there for a moment without what it is written on.
+    if (all.some(({ target }) => !goo.parentElement?.contains(target))) atOnce()
+  })
+  const attributeFilter = ['data-shown', 'data-tight', 'data-fold', 'data-corner-up', 'data-open', 'hidden']
+  changes.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter })
+  const ends = ['animationend', 'transitionend'] as const
+  for (const end of ends) document.addEventListener(end, again)
+  return () => {
+    sizes.disconnect()
+    changes.disconnect()
+    for (const end of ends) document.removeEventListener(end, again)
+  }
+}
+
+function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void {
+  const { stage, of } = under
+  const [parts, glide] = [partsIn(goo), partsIn(light)]
+  const now = { frame: 0, last: 0, dirty: true, hand: null as Hand | null, ledge: null as Part | null }
+  const step = (at: number) => {
+    now.frame = 0
+    if (now.dirty) now.ledge = measure(under, goo, parts, glide, now.hand)
+    now.dirty = false
+    const seconds = now.last === 0 ? 1 / 60 : (at - now.last) / 1000
+    const moves = [parts, glide].map((all) => all.step(seconds, calm())).some(Boolean)
+    now.last = moves ? at : 0
+    if (moves) now.frame = requestAnimationFrame(step)
+  }
+  const again = () => {
+    now.dirty = true
+    if (now.frame === 0) now.frame = requestAnimationFrame(step)
+  }
+  const atOnce = () => {
+    now.ledge = measure(under, goo, parts, glide, now.hand)
+    again()
+  }
+  /** What was pressed is done with: its tip isn't there again until the hand goes on. */
+  let pressed: { x: number; y: number } | null = null
+  const still = (e: PointerEvent) => {
+    if (e.type === 'pointerdown') pressed = { x: e.clientX, y: e.clientY }
+    else if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 14) pressed = null
+    stage.toggleAttribute('data-pressed', pressed !== null)
+  }
+  const move = (e: PointerEvent) => {
+    still(e)
+    const { left, top } = goo.getBoundingClientRect()
+    const at = { x: e.clientX - left, y: e.clientY - top }
+    const on = now.ledge !== null && e.pointerType === 'mouse' && onIt(now.ledge, at)
+    if (!on && !now.hand) return
+    const over = e.target instanceof Element ? e.target.closest(of.pressed) : null
+    now.hand = on ? { x: at.x, over, down: e.buttons > 0 } : null
+    again()
+  }
+  const quiet = watch(under, goo, again, atOnce)
+  const ways = ['pointermove', 'pointerdown', 'pointerup'] as const
+  for (const way of ways) window.addEventListener(way, move, { passive: true })
+  stage.setAttribute(of.mark, '')
+  stage.toggleAttribute('data-goes-on', goesOn())
+  fitted(under)
+  void document.fonts.ready.then(() => fitted(under))
+  // Before it is seen: what the last one left is over it until then.
+  atOnce()
+  return () => {
+    const from = goo.getBoundingClientRect()
+    if (now.ledge && goo.parentElement)
+      leave(goo.parentElement, { ...now.ledge, x: now.ledge.x + from.left, y: now.ledge.y + from.top })
+    cancelAnimationFrame(now.frame)
+    quiet()
+    stage.removeAttribute('data-pressed')
+    for (const way of ways) window.removeEventListener(way, move)
+    stage.removeAttribute(of.mark)
+    goo.replaceChildren()
+    light.replaceChildren()
+  }
+}
+
+/** Only on the pilot: today's room has its pieces apart. */
+export const Ledge = () => (DOCK.said ? <TheLedge of={ROOM} /> : null)
+export const SectionLedge = () => <TheLedge of={SECTION} />
+
+function TheLedge({ of }: { of: Foot }) {
+  const goo = useRef<HTMLDivElement>(null)
+  const light = useRef<HTMLDivElement>(null)
+  const melts = useId()
+  // Before the page has taken it away: what it leaves is a copy of it, where it was.
+  useLayoutEffect(() => {
+    const stage = goo.current?.closest<HTMLElement>(of.stage)
+    return stage && goo.current && light.current ? ledgeOn({ stage, of }, goo.current, light.current) : undefined
+  }, [of])
+  return (
+    <div className="ledge" aria-hidden>
+      <svg width="0" height="0">
+        <filter id={melts} x="-2%" y="-10%" width="104%" height="120%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="7" />
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11" />
+        </filter>
+      </svg>
+      <div ref={goo} className="ledge-goo" style={{ filter: `url(#${melts})` }} />
+      <div ref={light} className="ledge-light" />
+    </div>
+  )
+}

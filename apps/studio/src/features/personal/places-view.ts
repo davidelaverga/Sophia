@@ -3,6 +3,7 @@
 // tested and components only render it.
 import type { ProjectSummary } from '@sophia/contracts'
 import type { ShownTurn } from '../../api/personal.ts'
+import { WORK_PLACE } from '../../app/place-names.ts'
 import type { Place } from '../../app/route.ts'
 import { shortName } from '../voice/room-view.ts'
 import type { Way } from './arrive.ts'
@@ -21,7 +22,7 @@ export const SOON_MIN = 10
 export const PLACE_TITLE: Record<Place, string> = {
   home: 'Sophia',
   personal: 'Personal · Sophia',
-  work: 'Work · Sophia',
+  work: `${WORK_PLACE} · Sophia`,
 }
 
 /**
@@ -59,7 +60,7 @@ export const WHO_SEES = {
   },
   work: {
     chip: 'Your team',
-    name: 'Who can see Work',
+    name: `Who can see ${WORK_PLACE}`,
     says: 'Everyone in these projects sees what’s here, including what you carried over.',
   },
 } as const

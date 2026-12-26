@@ -18,17 +18,17 @@ const Button = ({ words, onClick }: { words: string; onClick: () => void }) => (
 )
 
 /**
- * While the needs are read: the line under her light, and the shapes of the cards where the cards will stand, so what
+ * While the needs are read (her light says so beside it): the shapes of the cards where the cards will stand, so what
  * arrives takes a place already drawn rather than replacing a notice. Still: the field does not move to look busy.
  * Past six seconds the notice below takes over, with its way out (I-9).
  */
 function Ghosts() {
   return (
     <section className="vh-ghosts" data-notice="loading" role="status" aria-busy="true">
-      <p className="vh-quiet">{LOADING}</p>
+      <p className="vh-live">{LOADING}</p>
       <div className="vh-ghost-row" aria-hidden>
-        {['side', 'lead', 'side'].map((place, at) => (
-          <span key={at} className="vh-ghost" data-ghost={place}>
+        {[1, 2, 3, 4, 5].map((at) => (
+          <span key={at} className="vh-ghost">
             <i />
             <i />
             <i />

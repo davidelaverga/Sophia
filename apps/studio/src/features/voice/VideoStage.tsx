@@ -2,9 +2,20 @@
 // keeps a tile of her own: it is transparent, and her light shines in it from behind. A report shown to everyone takes
 // the shared screen's place (PresentedReport, docs/plans/room-present.md). Past a few people the tiles stop, and «+N»
 // opens everyone in the call (tile-view.ts, docs/plans/room-tiles-overflow.md).
-import { useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import {
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Icon, Tip } from '@sophia/ui'
+import { FLOOR } from './floor-words.ts'
 import type { VideoFeed } from './livekit-room.ts'
 import { Sheet } from '../../app/Sheet.tsx'
 import { ShortcutScope } from '../../app/shortcuts.ts'
@@ -18,8 +29,11 @@ import {
   type RoomParticipant,
   type StageMode,
 } from './room-view.ts'
-import { arrivalOrder, peopleTiles, tilesFor } from './tile-view.ts'
+import { choose, useScreens } from './screens.ts'
+import { arrivalOrder, facesIn, gridFor, peopleTiles, tilesFor } from './tile-view.ts'
+import { DOCK } from './dock-words.ts'
 import { hasTopLayer } from './camera-flip.ts'
+import { InPlace } from './figures.tsx'
 import { TileMenu } from './TileMenu.tsx'
 import { useMirror } from './mirror-preference.ts'
 
@@ -138,11 +152,19 @@ function Spotlight(props: { person: RoomParticipant; camera: VideoFeed | undefin
   const figure = useRef<HTMLElement>(null)
   const name = shortName(person.name)
   return (
-    <figure ref={figure} className="screen-main spotlight-main">
+    <figure
+      ref={figure}
+      className="screen-main spotlight-main"
+      data-actor={person.identity}
+      data-speaking={person.speaking || undefined}
+      data-hand={person.handRaised || undefined}
+    >
       {camera ? (
         <VideoView feed={camera} fit="contain" />
       ) : (
-        <span className="tile-initial spotlight-initial">{name.charAt(0)}</span>
+        <InPlace person={person}>
+          <span className="tile-initial spotlight-initial">{name.charAt(0)}</span>
+        </InPlace>
       )}
       <figcaption>{person.local ? `${name} · you` : name}</figcaption>
       <span className="stage-acts">
@@ -185,11 +207,22 @@ function AlsoSharing(props: {
 }
 
 /** A shared screen, on the stage, with full screen; and the others shared, a press away. */
-function SharedScreen({ feed, caption, also }: { feed: VideoFeed; caption: string; also: React.ReactNode }) {
+function SharedScreen({
+  feed,
+  caption,
+  also,
+  over,
+}: {
+  feed: VideoFeed
+  caption: ReactNode
+  also: ReactNode
+  over: ReactNode
+}) {
   const figure = useRef<HTMLElement>(null)
   return (
     <figure ref={figure} className="screen-main">
       <VideoView feed={feed} fit="contain" />
+      {over}
       <figcaption>
         {caption}
         {also}
@@ -223,14 +256,16 @@ function PersonTile({ person, camera, holds, onPin, onHide, onFlip }: TileProps)
       {camera ? (
         <VideoView feed={camera} fit="cover" />
       ) : (
-        <span className="tile-initial">{shortName(person.name).charAt(0)}</span>
+        <InPlace person={person}>
+          <span className="tile-initial">{shortName(person.name).charAt(0)}</span>
+        </InPlace>
       )}
       {/* The name, then what sets them apart: on a short tile the name is cut, never what follows it. */}
       <span className="tile-name" data-anchor>
         <span className="tile-who">{shortName(person.name)}</span>
         {person.local && <TileMark mark="you" />}
         {person.standing === 'guest' && <TileMark mark="guest" />}
-        {holds && <TileMark mark="floor" />}
+        {holds && FLOOR.tile && <TileMark mark={FLOOR.tile} />}
         {/* A raised hand (raise-hand.md): on a phone's strip its hand alone, the words for a screen reader. */}
         {person.handRaised && (
           <span className="tile-hand">
@@ -266,23 +301,8 @@ interface Props {
   shown?: ReactNode
   /** Your camera's switch, on a phone with two (camera-flip.md): on your own tile. */
   flip?: (() => void) | null
-}
-
-/**
- * The screens shared and the one on the stage (two-screens.md): the newest, as this browser saw them begin, unless this
- * viewer chose another that still shares.
- */
-function useScreenChoice(feeds: readonly VideoFeed[]) {
-  const screens = feeds.filter((f) => f.source === 'screen')
-  const ids = screens.map((s) => s.identity)
-  const [seen, setSeen] = useState<readonly string[]>([])
-  const order = [...seen.filter((id) => ids.includes(id)), ...ids.filter((id) => !seen.includes(id))]
-  // Stamped in the render that sees the change, as the tiles' order is (useSpokeAt).
-  if (order.join(' ') !== seen.join(' ')) setSeen(order)
-  const [chosen, choose] = useState<string | null>(null)
-  const shownId = chosen !== null && ids.includes(chosen) ? chosen : order.at(-1)
-  const screen = screens.find((s) => s.identity === shownId)
-  return { screen, others: screens.filter((s) => s !== screen), choose }
+  /** On the pilot, what is said of a shared screen, and what is over it: who points at what (map/call). */
+  ofScreen?: ((feed: VideoFeed) => { caption: ReactNode; over: ReactNode }) | undefined
 }
 
 /**
@@ -333,24 +353,48 @@ function Tiles(props: {
   )
 }
 
-export function VideoStage({ mode, people: everyoneHere, feeds, floor, shown, flip }: Props) {
+/** On the pilot there are as many as the stage has room for, laid as large as they can be; else as today (theme.css). */
+function useRoomFor(on: boolean) {
+  const list = useRef<HTMLUListElement>(null)
+  const [room, setRoom] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const el = list.current
+    if (!on || !el) return undefined
+    const read = () => setRoom({ w: el.clientWidth, h: el.clientHeight })
+    read()
+    const sizes = new ResizeObserver(read)
+    sizes.observe(el)
+    return () => sizes.disconnect()
+  }, [on])
+  const known = on && room.w > 0
+  return {
+    list,
+    most: known ? facesIn(room) : undefined,
+    lay: (count: number): CSSProperties | undefined => {
+      if (!known) return undefined
+      const { cols, rows } = gridFor(count, room)
+      return { ['--cols' as string]: cols, ['--rows' as string]: rows }
+    },
+  }
+}
+
+export function VideoStage(props: Props) {
+  const { mode, people: everyoneHere, feeds, floor, shown, flip } = props
   const { tiled: people, ...self } = useSelfHidden(everyoneHere)
-  const { screen, others, choose } = useScreenChoice(feeds)
+  const { screen, others } = useScreens(feeds)
   const cameraOf = (identity: string) => feeds.find((f) => f.identity === identity && f.source === 'camera')
   const present = mode === 'present' && (screen !== undefined || shown !== undefined)
   const [pinned, setPinned] = usePin(people, present)
-  const stage = {
-    floor,
-    showing: screen?.identity ?? null,
-    arrived: arrivalOrder(everyoneHere),
-    pinned: pinned?.identity,
-  }
+  const showing = screen?.identity ?? null
+  const stage = { floor, showing, arrived: arrivalOrder(everyoneHere), pinned: pinned?.identity }
   const strip = present || pinned !== undefined
+  const { list, most, lay } = useRoomFor(DOCK.said && !strip)
   const { kept, more, count } = useKeptTiles(
     people.filter((p) => p !== pinned),
     stage,
     strip,
     self.hidden,
+    most,
   )
   const everyone = useEveryone(everyoneHere, floor, { kept, flip })
   const tiles = (
@@ -367,7 +411,7 @@ export function VideoStage({ mode, people: everyoneHere, feeds, floor, shown, fl
   )
   if (!strip) {
     return (
-      <ul className="gallery" data-count={count} aria-label="In the room">
+      <ul ref={list} className="gallery" data-count={count} style={lay(count)} aria-label="In the room">
         {tiles}
         {everyone.sheet}
       </ul>
@@ -381,6 +425,7 @@ export function VideoStage({ mode, people: everyoneHere, feeds, floor, shown, fl
         onUnpin={() => setPinned(null)}
         screen={screen}
         people={everyoneHere}
+        ofScreen={props.ofScreen}
         shown={shown}
         also={<AlsoSharing others={others} people={everyoneHere} onShow={choose} />}
       />
@@ -422,12 +467,14 @@ function StageMain(props: {
   people: readonly RoomParticipant[]
   shown: ReactNode
   also: ReactNode
+  ofScreen: Props['ofScreen']
 }) {
   const { pinned, screen } = props
   if (pinned) return <Spotlight person={pinned} camera={props.cameraOf(pinned.identity)} onUnpin={props.onUnpin} />
   if (!screen) return props.shown
   const presenter = props.people.find((p) => p.identity === screen.identity)
-  return <SharedScreen feed={screen} caption={screenCaption(presenter)} also={props.also} />
+  const { caption, over } = props.ofScreen?.(screen) ?? { caption: screenCaption(presenter), over: null }
+  return <SharedScreen feed={screen} {...{ caption, over }} also={props.also} />
 }
 
 /** Whom this viewer pinned, while they are here and no screen or report takes the stage; this viewer's alone. */
@@ -446,6 +493,7 @@ function useKeptTiles(
   stage: { floor: FloorView; showing: string | null; arrived: readonly string[]; pinned: string | undefined },
   present: boolean,
   selfHidden: boolean,
+  most?: number,
 ) {
   const spokeAt = useSpokeAt(people)
   const order = {
@@ -455,7 +503,7 @@ function useKeptTiles(
     arrived: stage.arrived,
     pinned: stage.pinned ?? null,
   }
-  const { shown: kept, more } = tilesFor(people, order, peopleTiles(present, selfHidden))
+  const { shown: kept, more } = tilesFor(people, order, peopleTiles(present, selfHidden, most))
   return { kept, more, count: kept.length + 1 + (selfHidden ? 1 : 0) + (more.length > 0 ? 1 : 0) }
 }
 

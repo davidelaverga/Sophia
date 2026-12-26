@@ -9,6 +9,7 @@
 // Under a voice qualification grant, which the room token names to its principal alone (A45), the page also tells
 // itself its own microphone and Sophia's playback (voice-qualification.ts); without one, nothing of it is attached.
 import {
+  ConnectionQuality,
   ConnectionState,
   DefaultReconnectPolicy,
   DisconnectReason,
@@ -46,6 +47,7 @@ import { micWhileConnected } from './mic-while-connected.ts'
 import { hearsMuted, hearWhileMuted, mutedWatch } from './muted-speech.ts'
 import { chosenDevices, deviceName, type DeviceKind, type MediaDevice } from './device-preference.ts'
 import { followingSignal } from './following-signal.ts'
+import { POINT_TOPIC, pointSignal, type Point } from './point-signal.ts'
 import { HAND_TOPIC, handSignal, type Publish } from './hand-signal.ts'
 import { VISION } from '../../app/vision.ts'
 import { standingOf, type RoomParticipant } from './room-view.ts'
@@ -113,6 +115,9 @@ export interface RoomConnection {
   sendReaction: (emoji: ReactionEmoji) => Promise<void>
   /** Raise or lower this person's hand, said to everyone in the call (raise-hand.md). */
   setHand: (raised: boolean) => Promise<void>
+  /** Where each person points on a shared screen, by identity (point-signal.ts); and this person, there or no more. */
+  points: () => ReadonlyMap<string, Point>
+  setPoint: (point: Point | null) => void
   /** How loud a person is in this browser alone, their voice and their screen's sound (people-volume.md). */
   setVolume: (identity: string, level: Level) => void
   /** Others' cameras come to this browser, or not (incoming-video.md); a screen shared always comes. */
@@ -146,6 +151,8 @@ export interface RoomCallbacks {
   onSpeakingMuted?: () => void
   /** An admin stopped this person's screen share, and it stopped here (A31): never their own stop or the browser's. */
   onHostStoppedScreen?: () => void
+  /** An admin turned this person's camera off: never their own press. */
+  onHostStoppedCamera?: () => void
   /** Someone joined, left, spoke, muted or shared video: re-read `participants()` and `feeds()`. */
   onChange: () => void
   onStatus: (status: RoomStatus) => void
@@ -153,6 +160,10 @@ export interface RoomCallbacks {
   /** `selfLeft`: LiveKit left the room itself (CLIENT_INITIATED), as on `pagehide` or `freeze`, not a lost link. */
   onEnded: (why: CallEnd, selfLeft?: boolean) => void
 }
+
+/** Their connection carries little, or nothing for a moment, as the server measures it. */
+const isWeak = ({ connectionQuality: is }: Participant) =>
+  is === ConnectionQuality.Poor || is === ConnectionQuality.Lost
 
 const toView = (p: Participant, local: boolean): RoomParticipant => ({
   identity: p.identity,
@@ -164,6 +175,7 @@ const toView = (p: Participant, local: boolean): RoomParticipant => ({
   screenOn: p.isScreenShareEnabled,
   local,
   standing: standingOf(p.metadata),
+  ...(isWeak(p) ? { weak: true } : {}),
   ...(p.joinedAt ? { joinedAt: p.joinedAt.getTime() } : {}),
 })
 
@@ -252,17 +264,30 @@ function remoteAudio(room: Room) {
   return { clear: elements.clear, setRead: sophia.setRead, volume }
 }
 
+/** Whether this person asked for it to be on, and hasn't asked for it to be off since. */
+interface Wanted {
+  on: boolean
+}
+
 /**
  * A screen share the host stopped (A31, host-more.md) stops here too: the server can only mute it, so this person's
  * share ends, and the browser's capture with it, rather than sending a black screen. The room is told, to say so: only
  * the server mutes a share, as this person's own stop and the browser's «Stop sharing» bar unpublish it.
  */
-function stopsWhenHostStops(room: Room, cb: RoomCallbacks): void {
+function stopsWhenHostStops(room: Room, cb: RoomCallbacks): Wanted {
+  const camera: Wanted = { on: false }
   room.on(RoomEvent.TrackMuted, (publication, participant) => {
-    if (participant !== room.localParticipant || publication.source !== Track.Source.ScreenShare) return
+    if (participant !== room.localParticipant) return
+    // Their own press mutes it as well: then they no longer want it on.
+    if (publication.source === Track.Source.Camera && camera.on) {
+      camera.on = false
+      cb.onHostStoppedCamera?.()
+    }
+    if (publication.source !== Track.Source.ScreenShare) return
     void room.localParticipant.setScreenShareEnabled(false).catch(() => undefined)
     cb.onHostStoppedScreen?.()
   })
+  return camera
 }
 
 const CHANGES = [
@@ -279,6 +304,7 @@ const CHANGES = [
   RoomEvent.TrackUnsubscribed,
   RoomEvent.ParticipantAttributesChanged,
   RoomEvent.AudioPlaybackStatusChanged,
+  RoomEvent.ConnectionQualityChanged,
 ] as const
 
 /**
@@ -329,6 +355,13 @@ function peopleSignals(room: Room, cb: Pick<RoomCallbacks, 'onChange' | 'onHandR
     if (p) cb.onHandRaised?.(toView(p, false).name)
   }
   const hands = handSignal(room, handPublish(room), onChange, { onRaised })
+  const { localParticipant: me } = room
+  const pointing = pointSignal(
+    room,
+    () => me.identity,
+    (data) => me.publishData(data, { reliable: true, topic: POINT_TOPIC }),
+    onChange,
+  )
   const other = (p: Participant) => ({
     ...toView(p, false),
     following: following.of(p.identity),
@@ -341,6 +374,8 @@ function peopleSignals(room: Room, cb: Pick<RoomCallbacks, 'onChange' | 'onHandR
     ],
     setFollowing: (versionId: string | null) => Promise.resolve(following.set(versionId)),
     setHand: hands.set,
+    points: pointing.all,
+    setPoint: pointing.set,
   }
 }
 
@@ -493,6 +528,7 @@ function deviceControls(
   room: Room,
   after: (change: Promise<unknown>) => Promise<void>,
   micChanged: () => void,
+  camera: Wanted,
 ): DeviceControls {
   const me = room.localParticipant
   const drawn = background(room)
@@ -503,6 +539,7 @@ function deviceControls(
     // With a background, the camera is made, drawn and only then published (camera-background.ts).
     // The camera's own on and off take their turns with background choices, so neither races the other (Codex on #342).
     setCamera: (on) => {
+      camera.on = on
       const plain = () => deviceChange(me.setCameraEnabled(on), () => me.isCameraEnabled === on)
       return after(on ? drawn.turnOn(plain) : drawn.turnOff(plain))
     },
@@ -557,7 +594,7 @@ export async function connectRoom(
   let textMode: boolean | null = null
   const audio = remoteAudio(room)
   watchQualification(room, qualification)
-  stopsWhenHostStops(room, cb)
+  const camera = stopsWhenHostStops(room, cb)
   endsWith(room, audio, cb)
   listenToSophia(room, cb)
   listenToReactions(room, (heard) => cb.onReaction?.(heard))
@@ -592,7 +629,7 @@ export async function connectRoom(
     ...sound.levels,
     startAudio: () => after(sound.startAudio()),
     feeds: () => [...feedsOf(room.localParticipant, true), ...people().flatMap((p) => feedsOf(p, false))],
-    ...deviceControls(room, after, hearMuted),
+    ...deviceControls(room, after, hearMuted, camera),
     sendReaction: (emoji) =>
       room.localParticipant.publishData(encodeReaction(emoji), { reliable: true, topic: REACTION_TOPIC }),
     setVolume: (identity, level) =>

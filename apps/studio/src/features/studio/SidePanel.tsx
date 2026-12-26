@@ -6,6 +6,7 @@ import { Icon, Tabs, Tip, type IconName } from '@sophia/ui'
 import { ShortcutScope } from '../../app/shortcuts.ts'
 import type { Snapshot } from '@sophia/contracts'
 import { authorLabel } from '../conversation/conversation-view.ts'
+import { DOCK } from '../voice/dock-words.ts'
 import type { ProjectRoom } from '../voice/useProjectRoom.ts'
 import {
   changedUnseen,
@@ -274,6 +275,7 @@ function TogglesRow({
             onClick={() => onToggle(p)}
           >
             <Icon name={ICON[p]} />
+            {DOCK.said && !back && <span className="dock-state">{PANEL_TITLE[p]}</span>}
             {back && <span>{back}</span>}
             {dot[p] && <span className="toggle-dot" aria-hidden />}
             {!back && <Tip label={PANEL_TITLE[p]} keys={KEY[p]} side="top" align="end" />}

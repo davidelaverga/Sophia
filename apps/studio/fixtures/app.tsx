@@ -27,6 +27,9 @@ import { begin } from '../src/app/entry.ts'
 import '../src/app/theme.css'
 import { conversations, conversationMission, messagesOf } from './conversation-data.ts'
 import { attentionAnswer } from './attention-data.ts'
+import { membership, type RoomAsked } from './data.ts'
+import { personId, setSophia, sophiaAsked } from './fake-people.ts'
+import type { Written } from './next-lively.ts'
 import { dropStream, installFixtureApi, MENTIONED_IN, publish, unexpected } from './fixture-api.ts'
 import { SOPHIAS_DESCRIPTION, TITLE } from './report-data.ts'
 import { SOURCE_REVIEW } from './source-review-data.ts'
@@ -167,6 +170,29 @@ async function listedWithSecond(answer: Response): Promise<Response> {
   })
 }
 
+/** In the guided demo the floor passes on, and `fx=floor` has the first of the others hold it as the page opens. */
+function demoFloor() {
+  const held = (sessionStorage.getItem('fixture.next.fx') ?? '').split(',').includes('floor')
+  const room: RoomAsked = { holder: held ? personId(1) : null }
+  return { room, onFloor: (to: string) => void (room.holder = to) }
+}
+
+/** `fx=stays`: she is asked in and ended from the page, as her bridge answers it (next-stays.ts has the notes). */
+function demoStays(project: Parameters<typeof installFixtureApi>[0]): void {
+  if (!(sessionStorage.getItem('fixture.next.fx') ?? '').split(',').includes('stays')) return
+  project.onExchange = (action) => {
+    project.exchange = action !== 'end'
+    setSophia(project.exchange ? 'listening' : null)
+    if (action === 'start' && project.room) project.room.holder ??= membership.actorId
+    dispatchEvent(new CustomEvent('fixture.exchange', { detail: action }))
+  }
+  // Whoever has her passes her to the viewer, who pressed nothing.
+  addEventListener('fixture.passes', () => {
+    if (project.room) project.room.holder = membership.actorId
+    publish(project)
+  })
+}
+
 /**
  * `projects=two`: the fixture serves one project, so the second's reads are answered as the first's, its snapshot under
  * its own id and title. Under the page's own fetch, so what the page asked names the second project.
@@ -235,17 +261,30 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
   const project: Parameters<typeof installFixtureApi>[0] = {
     revision: published,
     ...(pilot && { role: PILOT_MEMBER.role }),
-    exchange: false,
+    // `sophia=speaking` and the others: she is in the conversation from the start, as in room.tsx.
+    exchange: sophiaAsked,
     // The pilot's guided demo (next-tour.ts): the room's chat holds the message Home's mention names, so its «Read»
     // lands on that message. Every other page keeps the empty discussion its checks expect.
     messages:
       sessionStorage.getItem('fixture.next.demo') === '1'
-        ? [{ id: MENTIONED_IN, text: 'Can you check the door plan before Friday?', revision: 2 }]
+        ? [
+            {
+              id: MENTIONED_IN,
+              text: 'Can you check the door plan before Friday?',
+              revision: 2,
+              // The member Home's card names, five minutes back as the card says.
+              by: personId(1),
+              at: new Date(Date.now() - 5 * 60_000).toISOString(),
+            },
+          ]
         : [],
     goals: [goal],
     reportVersions: 1,
     reportTitle: TITLE,
-    waiting: false,
+    // The pilot's guided demo: the guest Home's card names still waits at the room's door, until let in there or here.
+    waiting:
+      sessionStorage.getItem('fixture.next.demo') === '1' &&
+      !(sessionStorage.getItem('fixture.next.seen') ?? '').includes('guest:g1'),
     description: SOPHIAS_DESCRIPTION,
     versionsFail: false,
     sourcesHeld: false,
@@ -268,8 +307,18 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
       receipts: new Map(),
     },
     missionPlus: conversationMission(),
+    ...(sessionStorage.getItem('fixture.next.demo') === '1' && demoFloor()),
   }
+  demoStays(project)
   installFixtureApi(project)
+  // A page in front of this one says its part of the project moved (next-research.ts): the open streams hear of it.
+  addEventListener('fixture.publish', () => publish(project))
+  // Someone writes in the room (next-lively.ts).
+  addEventListener('fixture.says', ({ detail }: CustomEventInit<Written>) => {
+    if (!detail) return
+    project.messages.push({ ...detail, id: crypto.randomUUID(), at: new Date().toISOString() })
+    publish(project)
+  })
   if (sessionStorage.getItem(PROJECTS_KEY) === 'two') withSecondProject()
   if (sessionStorage.getItem(FIRST_KEY) === '1') withFirstRun()
   const fixture = window.fetch
@@ -362,7 +411,7 @@ if (!root) throw new Error('index.html must contain #root')
 createRoot(root).render(
   <StrictMode>
     <SkipLink />
-    <p className="fixture-label" role="note">
+    <p className="fixture-label" role="note" data-simulated>
       Simulated — the Studio app, signed in by a synthetic Auth service, no account
     </p>
     <App />

@@ -1,0 +1,106 @@
+// Where Sophia's light is on the page (docs/plans/project-map.md): each section keeps a place for it, and there is one light,
+// so when a person goes from one to the next it is seen to go there too. The page having scrolled or been given another
+// size, it is simply where its place is now. The room draws it (scene/); the place itself is empty.
+import { useEffect } from 'react'
+import { goesIn, onLanded } from './goes-in.ts'
+import { roomNow, useWorld } from './world.ts'
+import type { Lamp } from '../scene/scene.ts'
+
+let place: HTMLElement | null = null
+/** How long the light waits for the next section's place before it goes out, in ms. */
+const WAITS = 900
+let out: ReturnType<typeof setTimeout> | undefined
+
+/** The Studio's own light is as wide as its stage, and says where on it she is and how far she reaches (light/shape.ts): her
+ * orb there is 0.6 of that across (app/theme.css), and the room's stands just inside it. */
+const OF_STAGE = 0.29
+
+/** Her orb swells by this much at her loudest (light/shape.ts): so much of it is so loud. */
+const SWELLS = 0.24
+const loudOf = (by: number) => Math.min(1, Math.max(0, (by - 1) / SWELLS))
+
+/** The Studio's light on its way in (../section-stage.css). */
+const comes = (a: Animation) => a instanceof CSSAnimation && a.animationName === 'ws-her' && a.playState !== 'finished'
+
+/** Null where it isn't; undefined while the page doesn't say yet, and it stays where it was. */
+function lampAt(el: HTMLElement): Lamp | null | undefined {
+  const { left, top, width, height } = el.getBoundingClientRect()
+  // Come nearer to in the Studio, its box is larger than it says (set/look.ts).
+  const grown = width / (el.offsetWidth || width)
+  // Stood back for something else on its stage, it isn't there (next/studio/studio-room.css).
+  if (width === 0 || getComputedStyle(el).visibility === 'hidden') return null
+  const [x, y, r, by] = ['--lx', '--ly', '--lr', '--ls'].map((name) => parseFloat(el.style.getPropertyValue(name)))
+  if (x && y && r)
+    return {
+      x: left + x * grown,
+      y: top + y * grown,
+      r: r * grown * OF_STAGE * Math.min(1.2, by || 1),
+      loud: loudOf(by || 1),
+      // Its own fades in over the room's, which goes only then.
+      whole: !goesIn() && !el.getAnimations().some(comes),
+    }
+  // The Studio's says so a moment after it is there: until then it is only its stage, and she is nowhere on it yet.
+  if (el.matches('.light')) return undefined
+  return { x: left + width / 2, y: top + height / 2, r: Math.min(width, height) / 2 }
+}
+
+/** Its place moved without a word of it: it is there. */
+export function lampAgain(): void {
+  if (place) puts(place)
+}
+
+/** The first that the page says of it is somewhere to go; after that it is simply there. */
+let met = false
+let last: Lamp | null = null
+function puts(el: HTMLElement) {
+  const lamp = lampAt(el)
+  if (lamp === undefined) return
+  roomNow()?.scene.lamp(lamp, met ? 'is' : 'goes')
+  met = true
+  last = lamp
+}
+
+function hold(el: HTMLElement): () => void {
+  clearTimeout(out)
+  place = el
+  met = false
+  puts(el)
+  const again = () => {
+    if (place === el) puts(el)
+  }
+  const says = new MutationObserver(again)
+  says.observe(el, { attributes: true, attributeFilter: ['style'] })
+  if (el.parentElement) says.observe(el.parentElement, { childList: true })
+  const sizes = new ResizeObserver(again)
+  sizes.observe(el)
+  sizes.observe(document.body)
+  window.addEventListener('scroll', again, { passive: true })
+  window.addEventListener('resize', again)
+  el.addEventListener('animationend', again)
+  const left = onLanded(again)
+  return () => {
+    says.disconnect()
+    sizes.disconnect()
+    window.removeEventListener('scroll', again)
+    window.removeEventListener('resize', again)
+    el.removeEventListener('animationend', again)
+    left()
+    if (place !== el) return
+    place = null
+    // The page's own orb went with its section: the room's is seen again, from there.
+    if (last?.whole) roomNow()?.scene.lamp({ ...last, whole: false }, 'is')
+    out = setTimeout(() => {
+      if (place === null) roomNow()?.scene.lamp(null, 'goes')
+    }, WAITS)
+  }
+}
+
+/** Her light is where this is on the page, while the section that has it is. `on` is false while it is out of sight. */
+export function useLampOf(selector: string, on = true): void {
+  const world = useWorld()
+  useEffect(() => {
+    if (!on || !world || world === 'none') return undefined
+    const el = document.querySelector<HTMLElement>(selector)
+    return el ? hold(el) : undefined
+  }, [world, selector, on])
+}

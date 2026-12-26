@@ -57,6 +57,8 @@ export interface NeedAt {
   /** A message in the room's chat (a mention, A37): the chat opens on it. */
   messageId?: string
   taskId?: string
+  /** One that people gave each other (A39); its address is its own. */
+  todoId?: string
   decisionId?: string
   requestId?: string
   resourceId?: string

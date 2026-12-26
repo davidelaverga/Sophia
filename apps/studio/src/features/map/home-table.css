@@ -1,0 +1,259 @@
+/* The project's model on Home, under the cards (HomeTable.tsx). It is drawn on the whole window, so it stands on the
+   page's own ground and has no edge; its room is the space the page leaves it (.vh-under, next/home/home.css). */
+.vt {
+  --k: 0.25;
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  color: var(--vn-color-ink-primary);
+  pointer-events: none;
+}
+.vt .map-model {
+  position: absolute;
+  inset: 0;
+}
+.vt .map-model canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* What is written on a piece is never seen before the piece. */
+:is(.vt, .ws-stage) > .map-model[data-coming] ~ * {
+  opacity: 0;
+}
+.vh-under[data-on] {
+  cursor: pointer;
+}
+
+/* The thread from a card to its piece: Sophia's violet, or the warm tone when the piece waits on this person, as it is
+   lit on the model. A pale one under it keeps it clear of what it passes over. */
+.vt-wire {
+  --wire: var(--vn-color-map-sophia);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+}
+.vt-wire[data-yours] {
+  --wire: var(--vn-color-map-you);
+}
+.vt-wire path {
+  stroke-linecap: round;
+}
+.vt-wire-under {
+  stroke: var(--vn-color-atmosphere-mist);
+  stroke-width: 6;
+}
+.vt-wire-over {
+  stroke: var(--wire);
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  animation: vt-draw var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
+}
+.vt-wire-from {
+  fill: var(--vn-color-map-sheet);
+  stroke: var(--wire);
+  stroke-width: 2;
+}
+.vt-wire-to {
+  fill: var(--wire);
+  stroke: var(--vn-color-map-sheet);
+  stroke-width: 1.5;
+  animation: vt-there var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) var(--vn-motion-duration-focus)
+    backwards;
+}
+@keyframes vt-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes vt-there {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Words in the air between the cards and the table, on one line beside the thread they belong to: where a card's goes,
+   as it comes out under the cards, or what is under the pointer, over it. One of the two at a time. */
+.vt-says,
+.vt-name {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  max-width: min(520px, 100vw - 32px);
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  white-space: nowrap;
+  animation: vt-there var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.vt-says {
+  top: 10px;
+  left: 0;
+  animation-delay: var(--vn-motion-duration-press);
+  animation-fill-mode: backwards;
+  transition: opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+.vt-says[data-tag] {
+  padding: 7px 14px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-map-sheet);
+  box-shadow: var(--vn-shadow-piece-key);
+}
+.vt-says[data-hushed] {
+  opacity: 0;
+}
+.vt-name {
+  max-width: min(520px, 50vw - 8px);
+  padding-inline: 14px;
+  animation-duration: var(--vn-motion-duration-press);
+}
+.vt-name[data-side='left'] {
+  translate: -100% 0;
+}
+/* Its line, down to it. */
+.vt-name::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  border-left: 2px solid var(--vn-color-map-sophia);
+}
+.vt-name[data-side='left']::before {
+  inset: 0 -1px 0 auto;
+}
+:is(.vt-name, .vt-says) > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.vt-name, .vt-says) strong {
+  font-weight: var(--vn-font-weight-emphasis);
+}
+:is(.vt-name, .vt-says) span {
+  color: var(--vn-color-ink-secondary);
+}
+.vt-name span:empty,
+.vt-name[data-goal] {
+  display: none;
+}
+
+/* The names on the floor before each goal, and what is under the pointer over it (table-name.tsx). */
+.vt-goal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 6px;
+  max-width: calc(var(--wide) * var(--k) * 1.12px);
+  margin: 0;
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  white-space: nowrap;
+  transition: color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+  /* The model comes to its place first; then it says what each is. */
+  animation: vt-named var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) var(--vn-motion-duration-piece)
+    backwards;
+}
+@keyframes vt-named {
+  from {
+    opacity: 0;
+  }
+}
+.vt-goal[data-right] {
+  transform: translateX(-100%);
+}
+.vt-goal strong {
+  overflow: hidden;
+  font-weight: var(--vn-font-weight-emphasis);
+  text-overflow: ellipsis;
+}
+.vt-goal span {
+  flex: none;
+}
+.vt-goal[data-lit] {
+  color: var(--vn-color-violet-text);
+}
+.vt-goal[data-yours] span {
+  color: var(--vn-color-map-word-yours, var(--vn-color-warm-you));
+}
+
+/* The way to the map, in the dock's corner: words, and what is new there over them. */
+.vt-door {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.vt-door:focus-visible {
+  outline: none;
+}
+[data-next] .vt-see {
+  gap: 6px;
+}
+.vt-see svg {
+  transition: translate var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+[data-next] .vt-door:hover .vt-see {
+  background: var(--vn-color-card-wash);
+}
+.vt-door:is(:hover, :focus-visible) .vt-see svg {
+  translate: 3px 0;
+}
+.vt-door:active .vt-see {
+  scale: 0.98;
+}
+.vt-door:focus-visible .vt-see {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+.vt-changed {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 16px;
+  margin: 0 0 -6px 14px;
+  color: var(--vn-color-violet-text);
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+}
+.vt-changed::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* On a phone it says the task and no more: the goal under it is the only one in view. */
+@media (max-width: 760px) {
+  .vt-says {
+    white-space: normal;
+  }
+  .vt-says strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .vt-says span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-wire-over,
+  .vt-wire-to,
+  .vt-name,
+  .vt-says {
+    animation: none;
+    transition: none;
+  }
+  .vt-door:is(:hover, :focus-visible) .vt-see svg {
+    translate: none;
+  }
+}

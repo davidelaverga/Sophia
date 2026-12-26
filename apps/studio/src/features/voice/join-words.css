@@ -1,0 +1,21 @@
+/* With whom one would be in the call: by name, and by how many where the foot has no room for that (Ledge.tsx, `whom`). Here and not
+   in the room's own sheets, which come later: both would be read at once until then. */
+.join-many,
+[data-folds~='whom'] :is(.join-whom, .dock-tells) {
+  display: none;
+}
+[data-folds~='whom'] .join-many {
+  display: inline;
+}
+[data-folds~='whom'] .dock-before > .dock-lead {
+  padding-inline: 4px;
+}
+/* In a section of a phone it stands beside the switch. */
+@media (max-width: 600px) {
+  .map-room .join-whom {
+    display: none;
+  }
+  .map-room .join-many {
+    display: inline;
+  }
+}

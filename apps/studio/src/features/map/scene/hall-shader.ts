@@ -1,0 +1,424 @@
+// How the room is drawn (docs/plans/studio-room.md): what each thing in it is made of, under its lights added up, at this
+// hour and as far as Sophia is awake; on the table her light is given back, and there is the light of whoever is heard. It is
+// placed by the map's own camera (shaders.ts), so what lies on its table or hangs on its board is on it. And whoever sits
+// there: a picture of them, standing on their seat.
+import { BOARD } from '../set/place.ts'
+import { REACH } from '../set/shape.ts'
+import { VOICES } from './hall.ts'
+import { HEAD, SEEN } from './shaders.ts'
+
+/** As many chairs as the table has (tools/room-set/meeting.py), and how far one that nobody sits on is put in to it. */
+export const CHAIRS_AT = 10
+const TUCKED = 0.26
+/** How far from the middle of the table they stand, in metres. */
+const CHAIR_AT = 2.18
+
+/** How large her orb is, in metres (tools/room-set/room.py). */
+const ORB = 0.215
+
+/** From the room's metres to the map's units: how it lies about the map (set/lie.ts). */
+export const LAY = `
+uniform mat4 u_lay;
+vec3 laid(vec3 p) { return (u_lay * vec4(p, 1.0)).xyz; }
+// As place() has it, but for what is behind the eye: the room is all round it, and the card leaves that out.
+vec4 spot(vec3 p) {
+  float w = 1.0 - u_lens * dot(u_eye, vec3(p.xy - u_look, p.z));
+  vec2 s = u_mid * w + flat2(p);
+  return vec4(s.x / u_size.x * 2.0 - w, w - s.y / u_size.y * 2.0, ((FAR + NEAR) * w - 2.0 * FAR * NEAR) / (FAR - NEAR), w);
+}
+`
+
+/** Seen from outside, how high the wall is at each part of the way round: whole behind, a kerb before. */
+const CUT = `
+float topAt(float y, float cut) { return mix(4.6, mix(0.34, 3.6, smoothstep(-0.7, 0.46, y / 5.7)), cut); }
+`
+
+/** The wall's thickness, its face and its shade (shell.ts). */
+export const SHELL_VERTEX = `${HEAD}${SEEN}${LAY}${CUT}
+layout(location = 0) in vec2 a_ring;
+uniform float u_cut;
+out float v_edge;
+out vec3 v_out;
+out float v_high;
+const float OUT[6] = float[](5.67, 6.0, 6.0, 6.0, 5.96, 7.3);
+void main() {
+  int edge = int(a_ring.y + 0.5);
+  float round = a_ring.x * 6.2831853;
+  v_out = vec3(cos(round), sin(round), 0.0);
+  float top = topAt(v_out.y * 5.7, u_cut);
+  v_high = edge < 3 ? top : 0.0;
+  v_edge = a_ring.y;
+  gl_Position = spot(laid(vec3(v_out.xy * OUT[edge], v_high)));
+}`
+
+export const SHELL_FRAGMENT = `${HEAD}
+in float v_edge;
+in vec3 v_out;
+in float v_high;
+uniform vec3 u_wall;
+/** How much of it is there, and how much of the evening. */
+uniform vec2 u_is;
+out vec4 colour;
+void main() {
+  if (v_edge > 3.5) {
+    float off = clamp(v_edge - 4.0, 0.0, 1.0);
+    colour = vec4(vec3(0.16, 0.15, 0.22), 1.0) * pow(1.0 - off, 2.2) * mix(0.26, 0.4, u_is.y) * u_is.x;
+    return;
+  }
+  // The cut is what the light falls on; the face is turned from it.
+  float lit = v_edge < 1.5 ? 1.0 : 0.79 + 0.09 * dot(v_out.xy, vec2(0.5, -0.86)) - 0.05 * exp(-v_high * 3.0);
+  colour = vec4(u_wall * lit, 1.0) * u_is.x;
+}`
+
+export const HALL_VERTEX = `${HEAD}${SEEN}${LAY}
+layout(location = 0) in vec3 a_at;
+layout(location = 1) in vec2 a_in;
+uniform float u_open;
+// Of each chair: where round the table it is, as a way; how far in to it, and how far it is away from here.
+uniform vec4 u_chairs[${String(CHAIRS_AT)}];
+uniform float u_seats;
+out vec3 v_at;
+out vec2 v_in;
+out float v_wall;
+/** What hangs over the table is cut by the page's own edge: it is over the bar there, and isn't drawn. */
+out float v_cut;
+// The wall is in seven parts, with the board, the shelves and the windows each whole on one: from where round to where.
+const float ENDS[8] = float[](63.0, 117.0, 150.0, 207.0, 258.0, 313.0, 368.0, 423.0);
+const float ROUND = 5.02, FOOT = 5.7;
+vec3 opened(vec3 p) {
+  float r = length(p.xy);
+  v_wall = 0.0;
+  if (r < ROUND - 0.4 || p.z < 0.012) {
+    // What stands in it goes down into its floor.
+    float down = smoothstep(0.42, 0.95, u_open) * 1.15;
+    return p.z < 0.012 ? p : vec3(p.xy, p.z - down);
+  }
+  float round = degrees(atan(p.y, p.x));
+  if (round < ENDS[0]) round += 360.0;
+  for (int i = 0; i < 7; i++) if (round >= ENDS[i]) v_wall = float(i + 1);
+  int part = int(v_wall);
+  float middle = radians((ENDS[part - 1] + ENDS[part]) / 2.0);
+  vec2 out2 = vec2(cos(middle), sin(middle));
+  // Each lies down outwards from its foot, one a little after another.
+  float t = clamp(u_open * 1.35 - 0.05 * mod(v_wall * 3.0, 7.0), 0.0, 1.0);
+  float by = 1.5708 * t * t * (3.0 - 2.0 * t);
+  float off = dot(p.xy, out2) - FOOT * cos(radians((ENDS[part] - ENDS[part - 1]) / 2.0));
+  float along = off * cos(by) + p.z * sin(by), up = p.z * cos(by) - off * sin(by);
+  return vec3(p.xy + out2 * (along - off), max(up, 0.02));
+}
+// A chair nobody sits on is in to the table, and comes out from it for whoever comes.
+vec3 tucked(vec3 p) {
+  if (u_seats < 0.5) return p;
+  vec4 its = vec4(0.0);
+  float near = -1.0;
+  for (int i = 0; i < ${String(CHAIRS_AT)}; i++) {
+    float is = dot(normalize(p.xy), u_chairs[i].xy);
+    if (is > near) { near = is; its = u_chairs[i]; }
+  }
+  return vec3(p.xy - its.xy * its.z * ${String(TUCKED)}, p.z - its.w * 1.2);
+}
+void main() {
+  v_at = tucked((a_at * 2.0 - 1.0) * float(${String(REACH)}));
+  v_in = a_in;
+  v_wall = 0.0;
+  vec4 hangs = spot(laid(vec3(0.0, 0.0, 3.0)));
+  v_cut = step(0.86, hangs.y / hangs.w);
+  gl_Position = spot(laid(u_open > 0.0 ? opened(v_at) : v_at));
+}`
+
+export const HALL_FRAGMENT = `${HEAD}${CUT}
+in vec3 v_at;
+in vec2 v_in;
+in float v_wall;
+in float v_cut;
+uniform sampler2D u_made;
+uniform sampler2D u_day;
+uniform sampler2D u_night;
+uniform sampler2D u_hers;
+/** The wall has pictures of its own, finer than the rest; and whether they are here for what is drawn. */
+uniform sampler2D u_wall_made;
+uniform sampler2D u_wall_day;
+uniform float u_fine;
+/** In what colour a person has it (set/office.ts), and what of it that is of: 0 all, 1 the walls of a room. */
+uniform vec4 u_tint;
+/** The day, the lamps, hers, and how much of all of it is there. */
+uniform vec4 u_gives;
+/** How far out of focus it is: what stands before it is what is looked at. */
+uniform float u_soft;
+uniform float u_open;
+/** How far it is where one reads what lies on it, and not where one talks. */
+uniform float u_reads;
+/** Seen from outside, how far its front wall is down. */
+uniform float u_cut;
+/** How much of it is lost in the light one goes through, from one room into another. */
+uniform float u_mist;
+/** From where in the room what her light sends out sets out: over the table, or where a section has her. */
+uniform vec3 u_from;
+/** How far from her light what furnishes it is paper, in metres; and how much light is on the edge of that. */
+uniform vec2 u_bare;
+/** A ring of her light on its way out over it: how far it is, and how much of it is left. */
+uniform vec2 u_ring;
+/** What of it is pointed at (set/places-in.ts), and how much. */
+uniform vec2 u_points;
+/** What is written on the board, and how much of it is there. */
+uniform sampler2D u_page;
+uniform float u_ink;
+/** How far down the window the app's own bar goes: the board is behind it too, and two texts would be one over the other. */
+uniform float u_bar;
+uniform vec2 u_size;
+uniform float u_px;
+uniform vec3 u_sophia;
+uniform vec3 u_you;
+/** The eye, and her light, in the room's own metres. */
+uniform vec3 u_eye3;
+uniform vec3 u_her3;
+uniform float u_table;
+/** How far she is from over the table; and at work at the board, how much, where her light is on it, and seconds for it to go. */
+uniform float u_away;
+uniform float u_makes;
+uniform vec4 u_step;
+uniform vec4 u_sheet;
+uniform float u_time3;
+uniform vec4 u_voices[${String(VOICES)}];
+uniform vec4 u_chairs[${String(CHAIRS_AT)}];
+out vec4 colour;
+
+/** Whether this is of the place that is pointed at: the board, the table, the shelves or the windows. */
+float pointed() {
+  int at = int(u_points.x + 0.5);
+  float r = length(v_at.xy);
+  if (at == 1) return step(5.0, v_at.y) * step(abs(v_at.x), 2.42) * step(abs(v_at.z - 2.03), 1.04);
+  if (at == 2) return step(r, 1.86) * step(0.6, v_at.z) * step(v_at.z, 0.76);
+  if (at == 3) return step(v_at.x, -4.6) * step(abs(v_at.y - 0.2), 2.24) * step(0.5, v_at.z) * step(v_at.z, 3.42);
+  float off = abs(atan(sin(atan(v_at.y, v_at.x) - 4.0579), cos(atan(v_at.y, v_at.x) - 4.0579)));
+  return at == 4 ? step(4.9, r) * step(off, 0.32) * step(0.6, v_at.z) * step(v_at.z, 4.3) : 0.0;
+}
+/** The walls are painted up to a rail, and are light over it: the app's own bar is read against that. */
+float tinted() {
+  if (u_tint.a < 0.5) return 1.0;
+  return step(v_in.y, 0.1225) * step(v_at.z, 2.6);
+}
+/** Where in the pictures a place of the floor is (tools/room-set/meeting.py). */
+vec2 onFloor(vec2 p) { return vec2(1027.0 + (p.x / 11.6 + 0.5) * 762.0, 259.0 + (0.5 - p.y / 11.6) * 762.0) / 2048.0; }
+float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5; }
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 shown(vec3 c) {
+  vec3 over = 0.7 + 0.3 * (1.0 - exp(-(c - 0.7) / 0.3));
+  return pow(max(mix(c, over, step(0.7, c)), 0.0), vec3(1.0 / 2.2));
+}
+/** The board's face: how far off it is, its middle's height, and how wide and tall it is. */
+const vec4 BOARD = vec4(${[BOARD.y, BOARD.z, BOARD.w, BOARD.h].map((n) => n.toFixed(3)).join(', ')});
+const vec3 LAMPS = vec3(1.0, 0.86, 0.71);
+/** From this far on all of it is (hall-painter.ts). */
+const float ALL_PAPER = 8.19;
+/** What it is made of once it is paper, and how light that is by day and in the evening. */
+const vec3 PAPER = vec3(0.90, 0.895, 0.915);
+vec3 sheet() { return mix(vec3(0.905, 0.89, 0.88), vec3(0.966, 0.964, 0.974), clamp(u_gives.x * 1.15, 0.0, 1.0)); }
+/** So much of the pictures of a room is its wall (tools/room-set/solid.py). */
+const float STRIP = 250.0 / 2048.0;
+/** The board gives as much light as paper does: by day, and in the evening. */
+float paper() { return 0.8 + 0.2 * clamp(u_gives.x * 1.2, 0.0, 1.0); }
+void main() {
+  // Between one part of the wall and the next there is nothing.
+  if (abs(v_wall - round(v_wall)) > 0.004) discard;
+  // An eye that has gone back beyond the wall sees what is in the room: the wall on its side is not before it.
+  if (dot(u_eye3.xy, u_eye3.xy) > 28.0 && dot(v_at.xy, v_at.xy) > 24.0 && dot(v_at.xy, u_eye3.xy) > 0.0 && u_cut == 0.0) discard;
+  // From outside one looks in over its front: the wall is whole behind, and goes down on both sides to a kerb.
+  if (u_cut > 0.0 && dot(v_at.xy, v_at.xy) > 21.0) {
+    // The cut goes over the wall's own end, a little in from its face: the two are never at one height.
+    if (v_at.z > topAt(v_at.y, u_cut) - 0.02 || dot(v_at.xy, v_at.xy) > 36.0) discard;
+  }
+  // Nor is what hangs over the table before what lies on it.
+  if ((u_eye3.z > 2.3 || v_cut > 0.5) && v_at.z > 2.35 && dot(v_at.xy, v_at.xy) < 9.0 && v_at.z < u_eye3.z + 1.6) discard;
+  float away = u_soft * 2.6;
+  vec3 hue = lin(u_sophia) / max(max(lin(u_sophia).r, lin(u_sophia).g), lin(u_sophia).b);
+  vec3 her = mix(vec3(1.0), hue, 0.3 + 0.35 * u_gives.z) * u_gives.z;
+  // Where a chair isn't, its shadow isn't either: the light there is that of the floor behind it; and it has one where it is.
+  float gone = 0.0, under = 0.0;
+  vec2 behind = vec2(0.0);
+  if (v_at.z < 0.012 && u_open == 0.0 && u_bare.x < ALL_PAPER)
+    for (int i = 0; i < ${String(CHAIRS_AT)}; i++) {
+      vec2 its = u_chairs[i].xy * ${String(CHAIR_AT)}, by = v_at.xy - its;
+      float is = max(smoothstep(0.0, 0.5, u_chairs[i].z), u_chairs[i].w) * smoothstep(0.7, 0.42, length(by));
+      if (is > gone) { gone = is; behind = u_chairs[i].xy; }
+      by += u_chairs[i].xy * u_chairs[i].z * ${String(TUCKED)};
+      under = max(under, u_chairs[i].z * (1.0 - u_chairs[i].w) * exp(-dot(by, by) * 9.0));
+    }
+  vec2 on_wall = vec2(v_in.x, v_in.y / STRIP);
+  float fine = u_fine * step(v_in.y, STRIP);
+  vec3 day = texture(u_day, v_in, away).rgb, is_of = vec3(0.0);
+  // Of paper it doesn't matter what it was made of: that isn't read, nor is the wall as fine.
+  if (u_bare.x < ALL_PAPER) {
+    day = mix(day, texture(u_wall_day, on_wall, away).rgb, fine);
+    is_of = mix(texture(u_made, v_in, away).rgb, texture(u_wall_made, on_wall, away).rgb, fine);
+  }
+  float night = texture(u_night, v_in, away).g, hers = texture(u_hers, v_in, away).g;
+  if (gone > 0.0) {
+    vec3 near = vec3(0.0);
+    vec2 lamp = vec2(0.0);
+    for (int i = -1; i < 2; i++) {
+      vec2 on = behind * (${String(CHAIR_AT)} + 0.62 - 0.12 * abs(float(i))) + vec2(-behind.y, behind.x) * float(i) * 0.36;
+      vec2 at = onFloor(on);
+      near += textureLod(u_day, at, 3.0).rgb / 3.0;
+      lamp += vec2(textureLod(u_night, at, 2.0).g, textureLod(u_hers, at, 2.0).g) / 3.0;
+    }
+    day = mix(day, near, gone);
+    night = mix(night, lamp.x, gone);
+    hers = mix(hers, lamp.y, gone);
+  }
+  vec3 light = lin(day) * 3.2 * u_gives.x;
+  // Turned up, the lamps light what was dark more than the wall they are at.
+  float lamps = pow(night, 2.2) * 1.4 * u_gives.y;
+  light += lamps / (1.0 + lamps * 0.62) * 1.12 * LAMPS;
+  light += pow(hers, 2.2) * 1.4 * her * (1.0 - 0.72 * u_away);
+  // Beside the board she lights what is by her.
+  if (u_away > 0.0) {
+    vec3 by = v_at - u_her3;
+    light += her * hue * u_away * 0.55 / (0.32 + dot(by, by) * 1.5);
+  }
+  light *= 1.0 - 0.62 * under;
+  // Under the ceiling there is always some more of it: the page's own bar is read against that wall.
+  light *= 1.0 + 0.5 * smoothstep(2.7, 3.5, v_at.z);
+  // From her light outwards what furnishes it turns to paper: it isn't a ring, as nothing that spreads is.
+  float off = length(v_at - u_from) + 0.2 * sin(v_at.x * 2.3 + v_at.z * 2.9) * sin(v_at.y * 1.9 - v_at.z * 1.3);
+  // Once all of it is, that is so however far off her light is: on the way from one place to another it can be behind the eye.
+  float papered = u_bare.x >= ALL_PAPER ? 1.0 : u_bare.x > 0.0 ? smoothstep(0.0, 0.62, u_bare.x - off) : 0.0;
+  float front = u_bare.y * exp(-pow((u_bare.x - off - 0.12) / 0.2, 2.0));
+  vec3 c = mix(lin(is_of) * mix(vec3(1.0), u_tint.rgb, tinted()), PAPER, papered) * light;
+  // What stood on the floor leaves no shadow there as it goes down.
+  if (v_at.z < 0.012 && u_open > 0.0) c = mix(c, vec3(0.80, 0.79, 0.85) * (0.72 + 0.28 * u_gives.x), smoothstep(0.3, 0.75, u_open));
+  if (abs(v_at.z - u_table) < 0.004 && dot(v_at.xy, v_at.xy) < 3.3) {
+    // The wood gives her light back, softly, along the way to the eye.
+    vec3 to = normalize(v_at - u_eye3), back = vec3(to.xy, -to.z), way = u_her3 - v_at;
+    float along = max(dot(way, back), 0.0), off = length(way - back * along) / (0.2 + 0.09 * along);
+    float grazes = 0.10 + 0.9 * pow(1.0 - abs(to.z), 4.0);
+    // And the board before it, softly: the farther off it is, the less sharp.
+    if (back.y > 0.0) {
+      vec3 there = v_at + back * ((BOARD.x - v_at.y) / back.y);
+      vec2 in2 = vec2(BOARD.z, BOARD.w) * 0.5 - abs(vec2(there.x, there.z - BOARD.y));
+      vec2 soft = smoothstep(vec2(-0.2), vec2(0.24), in2);
+      c += vec3(1.0, 0.985, 0.96) * soft.x * soft.y * grazes * paper() * 0.42;
+    }
+    c += her * grazes * exp(-off * off * 1.4) * 0.95;
+    // And her orb itself is in it, as in waxed wood: as wide as she is, and drawn out toward the one who looks.
+    vec3 from = way - back * along;
+    float side = dot(from, normalize(vec3(-to.y, to.x, 0.0)));
+    float drawn = (side * side + max(0.0, dot(from, from) - side * side) * 0.12) / ${String(ORB * ORB)};
+    c += mix(vec3(1.0), hue, 0.62) * u_gives.z * (0.12 + grazes) * exp(-drawn * 0.85) * 0.5;
+    // A pool of it lies on the wood about her.
+    c += her * hue * 0.22 / (0.5 + dot(v_at.xy, v_at.xy) * 2.6) * (0.35 + c);
+    float lit = 0.0;
+    for (int i = 0; i < ${String(VOICES)}; i++) {
+      vec2 by = v_at.xy - u_voices[i].xy;
+      lit += u_voices[i].z / (1.0 + dot(by, by) / 0.13);
+      // Their voice goes out over the table, and is gone before it gets across.
+      float gone = u_voices[i].w, ring = (length(by) - 0.16 - gone * 1.15) / 0.075;
+      lit += step(0.001, gone) * u_voices[i].z * exp(-ring * ring) * (1.0 - gone) * smoothstep(0.0, 0.18, gone) * 0.8;
+    }
+    c += (1.0 - u_soft) * lit * (0.25 + c) * mix(vec3(1.0), lin(u_you) / lin(u_you).r, 0.8) * 1.9;
+  }
+  c += u_ring.y * exp(-pow((u_ring.x - off) / 0.24, 2.0)) * mix(vec3(1.0), hue, 0.55) * (0.1 + 0.7 * c);
+  // The light of it is a day's, with a little of hers.
+  c += front * mix(vec3(1.0, 0.97, 0.92), hue, 0.3) * (0.34 + 1.1 * c);
+  // The light goes to it: it is a little brighter, and all else a little less.
+  c *= 1.0 + u_points.y * mix(-0.2, 0.2, pointed());
+  vec3 seen = shown(c);
+  // A little more between what is lit and what isn't, and the corners a little less: one looks at the middle.
+  seen = mix(seen, seen * seen * (3.0 - 2.0 * seen), 0.24 * (1.0 - u_reads) * (1.0 - papered));
+  vec2 corner = (gl_FragCoord.xy / u_px / u_size - vec2(0.5, 0.54)) * vec2(1.0, 0.92);
+  seen *= 1.0 - 0.2 * (1.0 - papered) * (1.0 - u_cut) * (1.0 - u_reads) * smoothstep(0.3, 0.78, length(corner));
+  // Of paper there is less to see the farther off it is: the walls are only light, and the table is what one is at.
+  float table = step(0.5, v_at.z) * step(v_at.z, u_table + 0.01) * step(length(v_at.xy), 1.86);
+  // A chair is told from whoever sits on it, whatever they wear.
+  float chair = step(0.1, v_at.z) * step(v_at.z, 1.25) * step(1.9, length(v_at.xy)) * step(length(v_at.xy), 3.1);
+  seen = mix(seen, sheet(), papered * mix(mix(0.84, 0.3, table), 0.5, chair) * (1.0 - front));
+  seen *= 1.0 - 0.05 * papered * chair;
+  // Where one reads, the table and the floor are as light as what is written on them needs, whatever they are made of.
+  float low = 1.0 - smoothstep(0.9, 1.3, v_at.z);
+  seen = mix(seen, vec3(0.945, 0.925, 0.9) * (0.86 + 0.14 * clamp(u_gives.x * 1.2, 0.0, 1.0)), u_reads * (0.12 + 0.31 * low));
+  if (abs(v_at.y - BOARD.x) < 0.004 && abs(v_at.x) < BOARD.z * 0.5 && abs(v_at.z - BOARD.y) < BOARD.w * 0.5)
+    seen = mix(seen, mix(vec3(0.985, 0.978, 0.968) * paper(), min(sheet() + 0.035, 1.0), papered), mix(0.72, 0.86, papered));
+  if (u_ink > 0.0 && abs(v_at.y - BOARD.x) < 0.004) {
+    // Ink on the board's face: it is where the board is, and behind whatever is before that.
+    vec2 on = vec2(v_at.x / BOARD.z + 0.5, 0.5 - (v_at.z - BOARD.y) / BOARD.w);
+    if (min(on.x, on.y) > 0.0 && max(on.x, on.y) < 1.0) {
+      float down = u_size.y - gl_FragCoord.y / u_px - u_bar;
+      vec4 ink = texture(u_page, on, -0.7) * u_ink * smoothstep(-4.0, 14.0, down);
+      seen = seen * (1.0 - ink.a) + ink.rgb;
+    }
+  }
+  if (u_makes > 0.0 && abs(v_at.y - BOARD.x) < 0.004) {
+    // Her light goes over what she works on, again and again: along the step it is at, and across the sheet. It says that it goes
+    // on, and never how far it is.
+    vec2 on = vec2(v_at.x / BOARD.z + 0.5, 0.5 - (v_at.z - BOARD.y) / BOARD.w);
+    vec2 s = (on - u_step.xy) / u_step.zw, p = (on - u_sheet.xy) / u_sheet.zw;
+    float in_step = step(0.0, min(s.x, s.y)) * step(max(s.x, s.y), 1.0);
+    float along = fract(u_time3 * 0.62) * 1.7 - 0.35;
+    seen = mix(seen, u_sophia, u_makes * in_step * exp(-pow((s.x - along) / 0.26, 2.0)));
+    vec2 edge = smoothstep(vec2(-0.012), vec2(0.012), p) * smoothstep(vec2(1.012), vec2(0.988), p);
+    float over = fract(u_time3 * 0.23) * 1.9 - 0.45, far = p.x + (p.y - 0.5) * 0.3 - over;
+    float beam = exp(-pow(far / 0.13, 2.0)) + 0.35 * exp(-pow((far + 0.16) / 0.3, 2.0));
+    seen *= mix(vec3(1.0), mix(vec3(0.80, 0.77, 1.0), u_sophia + 0.35, 0.25), u_makes * edge.x * edge.y * min(1.0, beam) * 0.62);
+  }
+  // Between one room and another there is only the light of the door.
+  seen = mix(seen, mix(vec3(0.42, 0.37, 0.35), vec3(0.985, 0.975, 0.96), clamp(u_gives.x * 1.1, 0.0, 1.0)), u_mist);
+  colour = vec4(clamp(seen + grain(gl_FragCoord.xy) / 160.0, 0.0, 1.0), 1.0) * u_gives.w;
+}`
+
+/** Someone on their seat: turned to the eye, and a little up to it. `u_who`: how wide, how tall, and how far off it they are. */
+export const SEAT_VERTEX = `${HEAD}${SEEN}${LAY}
+layout(location = 0) in vec2 a_unit;
+uniform vec3 u_foot;
+uniform vec3 u_who;
+uniform vec3 u_eye3;
+// The table's height where they are drawn as it gives them back; under 0 where they are drawn themselves.
+uniform float u_back;
+out vec3 v_in;
+out vec3 v_on;
+void main() {
+  vec3 to = normalize(u_eye3 - u_foot);
+  vec3 right = normalize(vec3(-to.y, to.x, 0.0));
+  vec3 up = normalize(mix(vec3(0.0, 0.0, 1.0), cross(to, right), 0.7));
+  float high = (a_unit.y * 0.5 + 0.45) * u_who.y + u_who.z;
+  // What of them is under the table isn't given back by it.
+  if (u_back > 0.0) high = max(high, (u_back + 0.012 - u_foot.z) / up.z);
+  float down = 0.95 - (high - u_who.z) / u_who.y;
+  vec3 p = u_foot + right * a_unit.x * 0.5 * u_who.x + up * high;
+  v_in = vec3(a_unit.x * 0.5 + 0.5, down, 1.0);
+  v_on = p;
+  gl_Position = spot(laid(p));
+  if (u_back <= 0.0) {
+    // They are flat to the eye, and their chair is round them: of the two they are the nearer, as someone is who sits in it.
+    vec4 nearer = spot(laid(p + to * 0.2));
+    gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+  }
+  if (u_back > 0.0) {
+    // They are as far under it as they are over it, and are seen where the way to them goes through it.
+    vec3 under = vec3(p.xy, 2.0 * u_back - p.z);
+    float w = spot(laid(under)).w;
+    v_on = mix(u_eye3, under, (u_eye3.z - u_back) / (u_eye3.z - under.z));
+    gl_Position = spot(laid(vec3(v_on.xy, u_back + 0.003)));
+    v_in *= gl_Position.w / w;
+    v_on = vec3(v_on.xy, p.z - u_back) * gl_Position.w / w;
+  }
+}`
+
+export const SEAT_FRAGMENT = `${HEAD}
+in vec3 v_in;
+in vec3 v_on;
+uniform float u_back;
+uniform sampler2D u_face;
+uniform float u_there;
+out vec4 colour;
+void main() {
+  vec2 at = v_in.xy / v_in.z;
+  if (u_back > 0.0) {
+    // Softer and less, the farther over the table that of them is; and only on the table.
+    vec3 on = v_on / v_in.z;
+    float edge = smoothstep(1.76, 1.6, length(on.xy));
+    colour = texture(u_face, at, 1.2 + on.z * 3.4) * u_there * edge * 0.38 * exp(-on.z * 1.7);
+    return;
+  }
+  colour = texture(u_face, at) * u_there;
+  if (colour.a < 0.01) discard;
+}`

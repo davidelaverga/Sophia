@@ -2,12 +2,11 @@
 // and the project's meetings, each opening its recap in the same sheet as on leaving. Shown under the vision flag, where
 // the fixture pages answer, or the attention flag, where A34 serves the digest: the meetings only under the vision flag
 // (ProjectShell decides); elsewhere Updates is still «Coming» (PendingView).
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react'
 import type { Membership, Snapshot } from '@sophia/contracts'
 import { Button, Icon, Menu, MenuItem, Segmented, Tip, usePopover, type SegmentedItem } from '@sophia/ui'
-import { ApiError } from '../../api/client.ts'
-import { getSince, listMeetings, markSeen, type MeetingSummary, type Since } from '../../api/vision.ts'
+import { getSince, listMeetings, type MeetingSummary, type Since } from '../../api/vision.ts'
 import { retryRead } from '../../app/account-cache.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -32,6 +31,7 @@ import {
   type Narrowing,
 } from './updates-view.ts'
 import { ago, clock, dayOf, sameDay } from '../../app/time-words.ts'
+import { SEEN_HELP, seenWords, useMarkSeen } from './mark-seen.ts'
 import { linesOf, rememberSaid } from './since-said.ts'
 import { useArrival, useProjectGo } from '../studio/project-go.tsx'
 
@@ -174,12 +174,6 @@ function useLineGo(): LineGo | undefined {
     : undefined
 }
 
-/**
- * What Mark as seen clears: Updates' window, and Home's «since you last looked», which reads the same window
- * (useSinceNews). No tab counts updates, so none is named.
- */
-const SEEN_HELP = 'Clears these from Updates and from Home’s news.'
-
 function DigestBody({ digest, projectId, identity, me }: Omit<SinceProps, 'cursor'> & { digest: Since }) {
   const nameOf = namers(me, NO_NAMES, digest.names).shown
   const [by, setBy] = useState<Narrowing>({ kind: 'all', person: null })
@@ -316,20 +310,6 @@ function PersonMenu({ people, value, onChange }: PersonProps) {
       )}
     </div>
   )
-}
-
-/** What a Mark as seen that didn't go through says: the API's own words, else (no reply, or none it wrote) ours. */
-const seenWords = (error: Error) =>
-  (error instanceof ApiError && error.status > 0 && !error.code.startsWith('http_') && error.message) ||
-  'Not marked. Try again.'
-
-/** Writes what was seen (never lowered, so a second press is harmless), then reads the digest again. */
-function useMarkSeen(projectId: string, identity: Identity) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (sequence: string) => markSeen(identity.token, projectId, sequence),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vision', 'since', projectId] }),
-  })
 }
 
 /** How the Studio says a date (app/time-words.ts): «Oct 4», «15:00», the year only when it isn't this one. */

@@ -16,6 +16,14 @@ import {
 import type { PersonalNote, PersonalSuggestion, ProjectSummary } from '@sophia/contracts'
 import { isControlled, type ShownTurn, type SpaceRead as Space } from '../../api/personal.ts'
 import { Icon, Tip } from '@sophia/ui'
+import { copyWords } from './copy.ts'
+import type { SelfSpaceProps } from './face/self-props.ts'
+import { useFace } from './face/use-face.ts'
+import { useAway } from './face/use-looked.ts'
+import { useLater } from './face/use-later.ts'
+import { useSent, whyOf, type Field, type Sent } from './face/use-sent.ts'
+import { WORK_PLACE } from '../../app/place-names.ts'
+import { isEvening } from '../../app/time-words.ts'
 import type { ShowToast } from '../../app/Toast.tsx'
 import { Conversation, Who, type ConversationActions } from './Conversation.tsx'
 import { conversationRows, heard, opensWithIntro, welcomeDue, withReadBack, type Row } from './conversation-view.ts'
@@ -58,6 +66,8 @@ interface Props {
   /** A long conversation read back, before what the space lists. */
   readBack: ReadBack
   read: Read
+  /** How a reply that is waited for goes: whether the server says nothing of it, and to ask it again now. */
+  waits?: { unreached: boolean; ask: () => void }
   spaceCurrent?: boolean
   spaceChecking?: boolean
   /**
@@ -275,7 +285,7 @@ function Edge({ edge, onCross }: { edge: Props['edge']; onCross: () => void }) {
       key={edge.pulse}
       className={`c3-edge right has-tip${edge.pulse ? ' pulse' : ''}`}
       type="button"
-      aria-label="Cross to Work"
+      aria-label={`Cross to ${WORK_PLACE}`}
       onClick={onCross}
     >
       <span className="c2-lock" aria-hidden>
@@ -286,9 +296,9 @@ function Edge({ edge, onCross }: { edge: Props['edge']; onCross: () => void }) {
           <Icon name="lock" />
         </span>
       </span>
-      <span className="c3-edge-label">Work</span>
+      <span className="c3-edge-label">{WORK_PLACE}</span>
       {edge.badge > 0 && <span className="c3-badge">{edge.badge} new</span>}
-      <Tip label="Cross to Work. Nothing from here goes with you." keys="W" side="top" align="end" />
+      <Tip label={`Cross to ${WORK_PLACE}. Nothing from here goes with you.`} keys="W" side="top" align="end" />
     </button>
   )
 }
@@ -400,6 +410,8 @@ function Head({
   under: boolean
 }) {
   const ticked = useTicked(count)
+  // Face to face they are a paper of their own, behind the field.
+  const face = useFace(false) !== null
   return (
     <header className="c3-head" inert={under}>
       <h1 id="c-p-h" tabIndex={-1}>
@@ -413,7 +425,7 @@ function Head({
             Talk with her
           </button>
         )}
-        {(count !== undefined || notes.open) && (
+        {(count !== undefined || notes.open) && !face && (
           <button
             className={`c3-notes-toggle has-tip${ticked ? ' ticked' : ''}`}
             type="button"
@@ -601,13 +613,17 @@ interface Grows {
 
 /** Sending from the composer: how it went (SendOutcome); a failure is said, and the composer decides about the words. */
 const sender =
-  (writes: PersonalWrites, epoch: number | undefined, onFailed: (err: unknown) => void) =>
+  (writes: PersonalWrites, epoch: number | undefined, onFailed: (err: unknown) => void, sent: Sent) =>
   async (text: string, key: string): Promise<SendOutcome> => {
+    sent.begins()
     try {
       await writes.send(text, key)
       return 'sent'
     } catch (err: unknown) {
-      if (writes.here(epoch)) onFailed(err)
+      if (writes.here(epoch)) {
+        sent.fails(text, err)
+        onFailed(err)
+      }
       return unsent(err)
     }
   }
@@ -679,6 +695,10 @@ function Composer(p: {
   onListening: (listening: boolean) => void
   /** A talk runs over the field: like a space out of sight, its dictation stops first (one microphone at a time). */
   talking: boolean
+  /** How the last message went, and the field as whoever is beside it has it (face/use-sent.ts). */
+  sent: Sent
+  field: RefObject<Field | null>
+  face: boolean
 }) {
   const { account, epoch, read, writes, space, spaceChecking } = p.props
   const readiness = personalReadiness(p.props)
@@ -701,8 +721,11 @@ function Composer(p: {
       }
       destination={<PersonalRecipient readiness={readiness} read={read} checking={spaceChecking ?? false} />}
       onListening={p.onListening}
-      onSend={sender(writes, epoch, p.onFailed)}
+      onSend={sender(writes, epoch, p.onFailed, p.sent)}
       foot={<AiLine />}
+      quiet={p.face}
+      onDraft={p.sent.onDraft}
+      hold={p.field}
     />
   )
 }
@@ -781,8 +804,112 @@ function useConversationFind(
   return useFind(rows, !!props.space && !props.hidden && !over, back, uncover, ask)
 }
 
+interface SeenProps {
+  props: Props
+  rows: readonly Row[]
+  turns: readonly ShownTurn[]
+  list: RefObject<HTMLDivElement | null>
+  actions: ReturnType<typeof useActions>
+  composer: React.ReactNode
+  listening: boolean
+  find: ReturnType<typeof useFind>
+  covered: boolean
+  talking: boolean
+  unsent: Sent['unsent']
+  written: string
+  field: RefObject<Field | null>
+  /** Her reply, waiting at the end of what is read. */
+  children: React.ReactNode
+}
+const NO_WAITS = { unreached: false, ask: () => undefined }
+
+/** The talk as it is seen face to face (face/self-props.ts): what there is, how the last message went, and what can be done with it. */
+function useFaced(seen: SeenProps, shown: boolean): SelfSpaceProps {
+  const { props, rows, turns, list, actions, composer, listening, find, talking, field } = seen
+  const { account, epoch, space, notes, readBack, writes } = props
+  const { more, reading } = readBack
+  const hidden = props.hidden || props.locked
+  const sending = writes.sending?.at ?? null
+  const later = useLater(field, seen.written)
+  const away = useAway({ account, space, here: shown && !hidden, goesOn: sending !== null })
+  return {
+    rows,
+    turns,
+    list,
+    actions,
+    composer,
+    listening,
+    notes,
+    away,
+    hidden,
+    sending,
+    unsent: seen.unsent,
+    whose: epoch === undefined ? null : `${account} ${String(epoch)}`,
+    read: props.read,
+    waits: props.waits ?? NO_WAITS,
+    onSend: () => void field.current?.send(),
+    written: seen.written !== '',
+    later: later.on,
+    onLater: later.set,
+    onStop: writes.stop,
+    onCopy: () => copied(field),
+    lens: find.lens,
+    needsAll: find.open,
+    covered: talking,
+    evening: isEvening(props.now),
+    kept: space?.notes,
+    notesPanel: <Notes props={props} actions={actions} under={talking} />,
+    write: actions.write,
+    earlier: { more, reading, read: () => void actions.readEarlier() },
+    can: personalReadiness(props).state !== 'unavailable',
+  }
+}
+
+/** The talk and the notes: face to face on the pilot, and as they are everywhere else. */
+function Seen(seen: SeenProps) {
+  const { props, rows, turns, list, actions, composer, find, covered, talking, children } = seen
+  const { more, reading } = props.readBack
+  const notice = <ReadNotes reads={[props.read]} />
+  const Face = useFace(!props.hidden)
+  const faced = useFaced(seen, Face !== null)
+  if (Face === 'reading') return null
+  if (Face) return <Face {...faced} />
+  return (
+    <>
+      <Conversation
+        {...{ rows, turns, list, actions, composer, more, reading, notice }}
+        covered={covered || talking}
+        hidden={props.hidden}
+        earlier={props.earlier.open}
+        setEarlier={props.earlier.set}
+        week={props.extras?.week}
+        answered={children}
+        lens={find.lens}
+      />
+      {faced.notesPanel}
+    </>
+  )
+}
+
+/** The person's own words, from the field: they asked for them, wherever the page is by then. */
+const copied = (field: RefObject<Field | null>) =>
+  copyWords(
+    field.current?.text() ?? '',
+    () => true,
+    () => undefined,
+  )
+
+/** How the last message went. Face to face it is said by her name, with what can be done (face/told.ts); elsewhere in a toast. */
+function useHow(turns: readonly ShownTurn[], onFailed: (err: unknown) => void) {
+  const face = useFace(false) !== null
+  const field = useRef<Field | null>(null)
+  const sent = useSent(turns, field)
+  const onUnsent = useCallback((err: unknown) => (face && whyOf(err) ? undefined : onFailed(err)), [face, onFailed])
+  return { face, field, sent, onUnsent }
+}
+
 export function PersonalSpace(props: Props) {
-  const { space, writes, notes, earlier, toast } = props
+  const { space, writes, notes, toast } = props
   const body = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [listening, setListening] = useState(false)
@@ -792,6 +919,7 @@ export function PersonalSpace(props: Props) {
   const onFailed = useCallback((err: unknown) => toast(personalFailure(err)), [toast])
   const actions = useActions(props, onFailed)
   const { turns, rows } = useRows(props)
+  const { face, field, sent, onUnsent } = useHow(turns, onFailed)
   useWelcomeBack(props, turns)
   const waiting = rows.some((r) => r.kind === 'typing')
   const said = useHeard(space, turns, waiting)
@@ -801,7 +929,8 @@ export function PersonalSpace(props: Props) {
     <Composer
       props={props}
       starter={actions.starter}
-      onFailed={onFailed}
+      onFailed={onUnsent}
+      {...{ sent, field, face }}
       onListening={setListening}
       talking={talk.talking}
     />
@@ -822,19 +951,15 @@ export function PersonalSpace(props: Props) {
       </p>
       <Head count={space?.notes.length} {...{ notes, find }} onTalk={talk.start} under={talk.talking} />
       <div className="c3-body" ref={body} data-beside={beside || undefined}>
-        <Conversation
-          {...{ rows, turns, list, actions, composer, more: props.readBack.more, reading: props.readBack.reading }}
-          covered={covered || talk.talking}
-          hidden={props.hidden}
-          notice={<ReadNotes reads={[props.read]} />}
-          earlier={earlier.open}
-          setEarlier={earlier.set}
-          week={props.extras?.week}
-          answered={latest.behind ? <Answered onPress={latest.toEnd} /> : null}
-          lens={find.lens}
-        />
+        <Seen
+          {...{ props, rows, turns, list, actions, composer, listening, find, covered, field }}
+          talking={talk.talking}
+          unsent={sent.unsent}
+          written={sent.written}
+        >
+          {latest.behind ? <Answered onPress={latest.toEnd} /> : null}
+        </Seen>
         {talk.view}
-        <Notes props={props} actions={actions} under={talk.talking} />
       </div>
       <Edge edge={props.edge} onCross={props.onCross} />
     </main>

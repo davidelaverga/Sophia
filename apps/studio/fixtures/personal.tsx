@@ -535,11 +535,11 @@ function onItsWay(): Promise<void> {
   return new Promise((r) => setTimeout(r, query.has('slow') ? 1500 : 300))
 }
 
+const nothing = () => undefined
 function useSimulated() {
   const [space, setSpace] = useState<Space>(firstSpace)
   const [sending, setSending] = useState<Sending | null>(null)
-  const [busy, setBusy] = useState(false)
-  const answer = useRef(0)
+  const [[busy, setBusy], answer] = [useState(false), useRef(0)]
   const add = (t: PersonalTurn) => setSpace((s) => ({ ...s, revision: s.revision + 1, turns: [...s.turns, t] }))
   const writes: PersonalWrites = {
     here: () => account.present,
@@ -596,6 +596,7 @@ function useSimulated() {
     },
     ...carryWritesFor(setSpace),
     erase: () => Promise.resolve(receipt('erase')),
+    stop: nothing,
   }
   return { space, writes, wrote: writtenBy(setSpace) }
 }

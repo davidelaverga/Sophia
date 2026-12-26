@@ -1,0 +1,566 @@
+/* The room from over it, and one pile of its table from near (AboveView.tsx). The room is drawn; here are the few words on it. */
+.above,
+.above-near > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.above-goal,
+.above-behind,
+.above-beside {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+/* It is as large as its pile, whose near edge it stands on: all of that is pressed, and its name with it. */
+.above-goal {
+  --wide: calc(192px * var(--size) * var(--k));
+  --high: calc((112px * var(--size) + 1px * var(--tall)) * var(--k));
+  width: var(--wide);
+  height: var(--high);
+  margin: calc(-1 * var(--high)) 0 0 calc(var(--wide) / -2);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.above-name {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 50%;
+  display: block;
+  width: max-content;
+  max-width: max(calc(1px * var(--least)), calc(1px * var(--room) * var(--k)));
+  padding: 6px 12px 7px;
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-bar);
+  font-size: 15px;
+  line-height: 19px;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-wrap: balance;
+  translate: calc(-50% + 20% * var(--side)) 0;
+  transition:
+    opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+  animation: above-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-lands) backwards;
+}
+/* Two lines at the most, so that it is over no other; all of it once it is pointed at. */
+.above-name > b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 600;
+}
+.above-goal:is(:hover, :focus-visible) .above-name > b {
+  display: block;
+}
+.above-says {
+  display: none;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 18px;
+}
+.above-goal[data-pace='yours'] .above-says {
+  color: var(--vn-color-board-yours);
+  font-weight: 500;
+}
+/* What is behind says its name when it is pointed at, and how it stands: over it, where nothing else is. */
+.above-goal:not([data-named]) .above-name {
+  top: auto;
+  bottom: calc(100% - 4px);
+  max-width: 220px;
+  opacity: 0;
+  scale: 0.96;
+  pointer-events: none;
+}
+.above-goal:is(:hover, :focus-visible) {
+  z-index: 3;
+  outline: none;
+}
+.above-goal:is(:hover, :focus-visible) .above-name {
+  opacity: 1;
+  scale: 1;
+}
+.above-goal:is(:hover, :focus-visible) .above-says {
+  display: block;
+}
+.above-goal:focus-visible .above-name {
+  outline: 2.5px solid var(--sophia);
+  outline-offset: 2px;
+}
+/* How many lie behind, in a quieter voice than a name; it is out of the way of the name of one that is pointed at. */
+.above-behind > span {
+  position: absolute;
+  left: 0;
+  width: max-content;
+  padding: 2px 10px 3px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 18px;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: above-now var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-arrive) backwards;
+}
+@keyframes above-in {
+  from {
+    opacity: 0;
+    translate: calc(-50% + 20% * var(--side)) 8px;
+  }
+}
+
+/* From near: beside each slab its words, and beside the one that matters all there is to do about it. */
+.above-over,
+.above-more {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: max-content;
+  max-width: 340px;
+  padding: 7px 14px 8px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-bar);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 19px;
+  text-align: left;
+  translate: 0 -50%;
+  animation: above-beside var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-arrive) backwards;
+}
+.above-over {
+  cursor: pointer;
+  transition: box-shadow var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+.above-over:hover {
+  box-shadow: var(--vn-shadow-map-bar-lift);
+}
+.above-over > :is(b, span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.above-over > b {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.above-over > span,
+.above-more {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 18px;
+}
+@keyframes above-beside {
+  from {
+    opacity: 0;
+    translate: -14px -50%;
+  }
+}
+.above-card {
+  position: absolute;
+  top: -40px;
+  left: 0;
+  /* However long what it asks is, it ends over the foot of the window. */
+  translate: 0 min(0px, calc(48vh - 53px - 100%));
+  box-sizing: border-box;
+  width: min(520px, 42vw);
+  padding: 26px 30px 24px;
+  overflow: clip;
+  overflow-clip-margin: 6px;
+  border-radius: 24px;
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-panel);
+  animation: above-card var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-lands) backwards;
+}
+@keyframes above-card {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+/* What it says now comes up in its place: from what it asked to who has it. */
+.above-now {
+  animation: above-now var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
+}
+@keyframes above-now {
+  from {
+    opacity: 0;
+  }
+}
+.above-card h3 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  text-wrap: pretty;
+}
+.above-card p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 22px;
+}
+.above-card .above-for {
+  margin-bottom: 8px;
+}
+.above-card .above-waiting {
+  display: none;
+}
+.above-card .above-under {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.above-face {
+  --size: 30px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--vn-color-board-about);
+  font-size: 14px;
+  font-weight: 600;
+}
+.above-card code {
+  display: block;
+  margin: 16px 0;
+  padding: 11px 15px;
+  border-radius: 12px;
+  background: var(--vn-color-board-wash);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.above-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 20px;
+}
+.above-card .pill {
+  height: 46px;
+  padding: 0 22px;
+  border-color: transparent;
+  border-radius: 23px;
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 600;
+}
+.above-choices .pill {
+  background: var(--vn-color-board-choice);
+  color: var(--ink);
+}
+.above-choices .pill:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.above-choices .pill[aria-pressed='true'],
+.above-choices .pill[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--vn-color-board-on);
+}
+.above-became {
+  display: block;
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 20px;
+}
+.above-became:empty {
+  display: none;
+}
+/* Where one goes on to: quiet while this is to be answered, and first once it is. */
+.above-on {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+  margin-top: 24px;
+}
+.above-next,
+.above-whole {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 34px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 17px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+.above-whole {
+  flex: none;
+  margin-left: auto;
+}
+.above-next > b {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.above-next > span {
+  flex: none;
+}
+.above-next .icon {
+  flex: none;
+  rotate: -90deg;
+}
+:is(.above-next, .above-whole):hover {
+  background: var(--vn-color-board-wash);
+}
+.above-next[data-first],
+.above-next[data-first]:hover {
+  min-height: 46px;
+  margin: 0;
+  padding: 0 20px;
+  border-radius: 23px;
+  background: var(--ink);
+  color: var(--vn-color-board-on);
+}
+.above-next[data-first] > b {
+  color: inherit;
+}
+.above-card :is(button):focus-visible,
+.above-over:focus-visible,
+.above-head button:focus-visible {
+  outline: 2.5px solid var(--sophia);
+  outline-offset: 2px;
+}
+
+/* The name of the goal one has gone down to is where the section has its own, and under it the way up. */
+.above-head {
+  margin: 0 6px 0 4px;
+  animation: title-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
+}
+.above-head:focus {
+  outline: none;
+}
+/* From near it is on paper, as every name in the room is: what is behind it there is the table and its chairs. */
+.above-head:not([data-says]) {
+  padding: 9px 18px 10px 16px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-bar);
+}
+.above-head:not([data-says]) button {
+  background: var(--vn-color-board-wash);
+}
+.above-head > h2 {
+  margin: 0;
+  font-size: var(--room-title);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.014em;
+}
+.above-head > p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 3px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+.above-head > p:empty {
+  display: none;
+}
+/* What is new and what the table has no room for are beside each other, up to the board. */
+.above-head[data-says] > p {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+@media (max-width: 1199px) {
+  .above-head[data-says] > p {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+/* What is new is said here: the notice that says it as one arrives would be a second one. */
+:root:has(.map[data-above]) .arrival-band {
+  display: none;
+}
+.above-head button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  margin-left: -8px;
+  padding: 0 10px 0 7px;
+  border: 0;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--paper) 74%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.above-head button:hover {
+  background: var(--paper);
+}
+.above-head .icon {
+  rotate: 90deg;
+}
+.above-head button[data-on] {
+  padding: 0 7px 0 10px;
+}
+.above-head button[data-on] .icon {
+  rotate: -90deg;
+}
+
+/* One is on the way into it from among the others: what is said of its table waits until one is over that. */
+:root[data-goes-in] :is(.above-name, .above-behind) {
+  opacity: 0;
+}
+/* From over it who is there is told by how they look, and named while they are heard. */
+.map[data-above] .map-people[data-round='table'] li[data-side]:not([data-speaking]) > .seat-name {
+  position: absolute;
+  clip-path: inset(50%);
+}
+/* What she hears is said under what she says: over it is the board. */
+.map[data-above='all'] .map-her {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: calc(var(--her) + 16px);
+}
+.map[data-above='all'] .map-top:has(.above-head > p) .map-her {
+  top: calc(100% + 16px);
+}
+/* With a piece open beside it, that says what the card would. */
+.map[data-at='piece'] .above-near {
+  display: none;
+}
+
+/* A window that is wide and low: the same, closer together. */
+@media (min-width: 720px) and (max-height: 800px) {
+  .above-card {
+    padding: 20px 24px 16px;
+  }
+  .above-card h3 {
+    font-size: 23px;
+    line-height: 28px;
+  }
+  .above-card code {
+    margin: 10px 0;
+  }
+  .above-choices {
+    margin-top: 14px;
+  }
+  .above-on {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 719px) {
+  .above-name {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .above-beside[data-now] {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    bottom: 122px;
+    left: 12px;
+    z-index: 4;
+    width: auto;
+    height: auto;
+    translate: none !important;
+  }
+  .above-card {
+    position: static;
+    width: 100%;
+    translate: none;
+    padding: 20px 20px 16px;
+  }
+  .above-card h3 {
+    font-size: 21px;
+    line-height: 26px;
+  }
+  .above-card .pill {
+    padding: 0 12px;
+    font-size: 15px;
+  }
+  .above-choices {
+    margin-top: 16px;
+  }
+  .above-choices > .pill {
+    flex: 1 1 auto;
+  }
+  .above-on {
+    margin-top: 14px;
+  }
+  /* Nor are the shelves in sight. */
+  .above-beside[data-over],
+  .above-behind[data-new],
+  .above-whole {
+    display: none;
+  }
+  .above-card .above-waiting {
+    display: block;
+    margin-top: 14px;
+    font-size: 15px;
+    line-height: 20px;
+  }
+  /* What it says takes two lines beside what is at the corner. */
+  .above-head {
+    max-width: calc(100vw - 96px);
+  }
+  .above-head[data-says] {
+    max-width: calc(100vw - 188px);
+  }
+  .above-head:not([data-says]) {
+    margin-top: 16px;
+  }
+  .above-head > h2 {
+    text-wrap: balance;
+  }
+  .map[data-above='near'] .map-as > .pill {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .above-name,
+  .above-behind > span,
+  .above-over,
+  .above-more,
+  .above-card,
+  .above-now,
+  .above-head {
+    transition: none;
+    animation: none;
+  }
+}

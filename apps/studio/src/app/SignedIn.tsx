@@ -2,10 +2,23 @@
 // them together. Its own chunk: a sign-in page never downloads it; App loads it once a session is there.
 import { withoutResources } from '../api/needs.ts'
 import { useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { callEnded, NOTICE } from '../features/personal/notice-view.ts'
-import { Places, type Opening } from '../features/personal/Places.tsx'
+import { Places, type AskedSheets, type Opening } from '../features/personal/Places.tsx'
+import { WAY } from './way.ts'
 import type { InCall } from '../features/personal/PlacesBar.tsx'
+import { CallFoot } from '../features/voice/CallPill.tsx'
 import { OPEN } from '../features/personal/lock.ts'
 import { useLock, useUnlockOnReturn } from '../features/personal/useLock.ts'
 import { useCallSeen } from '../features/personal/useSinceNews.ts'
@@ -14,6 +27,7 @@ import { AccountMenu } from './AccountMenu.tsx'
 import { PersonalLocked, forgetPersonalReads } from './account-cache.ts'
 import { accountOf } from './auth-callback.ts'
 import { oneCall } from './one-call.ts'
+import { Lands } from './passage.ts'
 import { OpeningPrepares } from './opening-prepares.ts'
 import type { Identity } from './dev-identity.ts'
 import { joinStands, shownView, type Place } from './route.ts'
@@ -42,12 +56,56 @@ const RoomLook =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
     : null
+// The room behind every section (docs/plans/project-map.md, features/map/world): one drawing for the whole signed-in app,
+// only where the build turns the map on. One that can't be fetched is no room: that is said, and each section keeps its
+// own ground.
+const fetchWorld =
+  import.meta.env.VITE_SOPHIA_NEXT === '1' && import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
+    ? async (): Promise<ComponentType | null> => {
+        try {
+          return (await import('../features/map/world/World.tsx')).default
+        } catch {
+          const world = await import('../features/map/world/world.ts').catch(() => null)
+          world?.setWorld('none')
+          return null
+        }
+      }
+    : null
+
+// Her answer in the person's own space is waited for wherever one is, and said to whoever isn't there: only with the space face to face.
+const Watch = fetchWorld
+  ? lazy(() => import('../features/personal/face/Watch.ts').catch(() => ({ default: () => null })))
+  : null
+
+// Home while Personal is locked says only that: nothing of the project one comes from stays on the model behind it.
+const Cleared = fetchWorld
+  ? lazy(() => import('../features/map/world/Cleared.tsx').catch(() => ({ default: () => null })))
+  : null
+
+/** Drawn as soon as it is here. Not a Suspense: React holds what one reveals for 300 ms, and the words wait for this. */
+function Room() {
+  const [World, setWorld] = useState<ComponentType | null>(null)
+  useEffect(() => {
+    let on = true
+    void fetchWorld?.().then((found) => {
+      if (on && found) setWorld(() => found)
+    })
+    return () => {
+      on = false
+    }
+  }, [])
+  return World && <World />
+}
+
 // Its own key: without one this boundary would take the place of the pilot Home's, and while the look's chunk loads
 // React would keep that Home hidden, alive, and show it again on Back with the words it held before they were carried.
 const roomLook = RoomLook && NEXT && (
-  <Suspense key="room-look" fallback={null}>
-    <RoomLook />
-  </Suspense>
+  <Fragment key="room-look">
+    <Suspense fallback={null}>
+      <RoomLook />
+    </Suspense>
+    {fetchWorld && <Room />}
+  </Fragment>
 )
 
 /** Whether the pilot's Home is the home on screen: built in, chosen by this person (app/next.ts), and the place is home. */
@@ -56,8 +114,8 @@ const onPilot = (place: Place) => NextHomeMount !== null && NEXT && place === 'h
 /**
  * What shows when no project is open: Places (the children), or the pilot's Home in its place where `onPilot`. Nothing
  * while a project is open, as before, but the pilot's look for the room where the pilot is on (it draws nothing itself).
- * The pilot's top row carries today's account menu, as it is over a project (a sheet it asks for opens at home), and
- * Places stays up while a sheet asked for from here may still be open: it is Places' own.
+ * The pilot's top row carries today's account menu, as it is over a project (a sheet it asks for opens at home). The sheet is
+ * Places' own: over the pilot's Home it is all that is drawn of them, for as long as it is up.
  */
 function HomeOrPilot(props: {
   children: ReactNode
@@ -70,28 +128,29 @@ function HomeOrPilot(props: {
   setLock: ReturnType<typeof useLock>[1]
   out: { signOut: () => void }
   actions: Parameters<typeof AccountMenu>[0]['actions']
-  sheets: { opening: Opening | null }
+  sheets: { up: boolean }
 }) {
   const { project, routing, sheets } = props
-  const [held, setHeld] = useState(false)
-  const keep = project === null && routing.route.place === 'home' && (sheets.opening !== null || held)
-  if (keep !== held) setHeld(keep)
   // The look is worn at every place while the pilot is on, not only over a project: Places, Personal and every sheet
   // stand on the same ground as the pilot's Home. One fragment in every branch, so the look is never taken off and put
   // on again between two places (that would show the Studio's own appearance for a frame).
-  if (project) return <>{roomLook}</>
-  if (!NextHomeMount || !onPilot(routing.route.place) || keep) {
+  // The way in ends at any of them but the pilot's Home, which takes it from where it stands (passage.ts).
+  if (project)
     return (
       <>
         {roomLook}
-        {props.children}
+        <Lands />
       </>
     )
-  }
+  const { call } = props
+  const foot = call && WAY && <CallFoot call={inCall(call, () => routing.open(call.projectId))} />
+  const pilot = onPilot(routing.route.place)
   return (
     <>
       {roomLook}
-      <PilotHome {...props} />
+      {pilot ? <PilotHome {...props} /> : <Lands />}
+      {(!pilot || sheets.up) && props.children}
+      {foot}
     </>
   )
 }
@@ -102,6 +161,7 @@ function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
   if (!NextHomeMount) return null
   return (
     <Suspense key="pilot-home" fallback={null}>
+      {lock.locked && Cleared && <Cleared />}
       <NextHomeMount
         identity={identity}
         openAt={routing.openAt}
@@ -262,14 +322,20 @@ function useProviderReturn(input: {
 }
 
 /** From a project, your data and how privacy works open at home, where the personal space's sheets are. */
-function useSheetsAtHome(leave: () => void) {
+function useSheetsAtHome(leave: () => void): AskedSheets & { up: boolean; data: () => void; privacy: () => void } {
   const [opening, setOpening] = useState<Opening | null>(null)
+  /** What was asked for has opened, and nothing that came of it is closed yet. */
+  const [open, setOpen] = useState(false)
   const atHome = (sheet: Opening) => () => {
     setOpening(sheet)
     leave()
   }
-  const opened = useCallback(() => setOpening(null), [])
-  return { opening, opened, data: atHome('data'), privacy: atHome('privacy') }
+  const opened = useCallback(() => {
+    setOpening(null)
+    setOpen(true)
+  }, [])
+  const closed = useCallback(() => setOpen(false), [])
+  return { opening, opened, closed, up: opening !== null || open, data: atHome('data'), privacy: atHome('privacy') }
 }
 
 interface ShellsProps {
@@ -399,6 +465,25 @@ function ShellsUnderLock({ locked, ...props }: ShellsProps & { locked: boolean }
   )
 }
 
+interface BeyondProps {
+  identity: Identity
+  locked: boolean
+  here: boolean
+  goTo: (place: Place) => void
+  toast: ReturnType<typeof useToast>
+}
+/** What is said of anywhere, wherever one is. */
+const Beyond = ({ goTo, toast, ...rest }: BeyondProps) => (
+  <>
+    {Watch && (
+      <Suspense fallback={null}>
+        <Watch {...rest} onGo={() => goTo('personal')} />
+      </Suspense>
+    )}
+    <Toast notice={toast.notice} onHide={toast.hide} />
+  </>
+)
+
 function SignedIn(props: SignedInProps) {
   const { identity, notice, routing, onChooseDev } = props
   const { route, open, openAt, leave, goTo } = routing
@@ -435,6 +520,7 @@ function SignedIn(props: SignedInProps) {
       />
       <HomeOrPilot {...{ project, identity, routing, openProject, call, lock, setLock, out, actions, sheets }}>
         <Places
+          sheetsOnly={onPilot(route.place)}
           place={route.place}
           identity={identity}
           lock={lock}
@@ -442,8 +528,7 @@ function SignedIn(props: SignedInProps) {
           lockedNow={lockedNow}
           call={call ? inCall(call, () => open(call.projectId)) : null}
           toast={toast.show}
-          opening={sheets.opening}
-          onOpened={sheets.opened}
+          sheets={sheets}
           onGo={goTo}
           onOpenProject={openProject}
           onOpenView={(projectId, view, at) => {
@@ -456,7 +541,7 @@ function SignedIn(props: SignedInProps) {
           onSignOutEverywhere={out.signOutEverywhere}
         />
       </HomeOrPilot>
-      <Toast notice={toast.notice} onHide={toast.hide} />
+      <Beyond {...{ identity, goTo, toast }} locked={lock.locked} here={!project && route.place === 'personal'} />
     </>
   )
 }

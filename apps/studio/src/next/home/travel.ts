@@ -72,8 +72,38 @@ export const found = <T>(
     look()
   })
 
+/** On Home while it is being left in the one room: its things lie down on their pieces (use-float.ts). */
+export const LEAVING = 'data-leaving'
+
+/** How long they have for it before the room turns to the next section. */
+export const LIES_MS = 260
+
+/**
+ * Leaves Home for another section of the one room (features/map/world): what was held up goes back to its piece, and the
+ * room turns from there. Nothing is replaced on the screen, so no picture of it is taken. Elsewhere, and for someone who
+ * asked for less motion, the move is simply made.
+ */
+export function leave(go: () => void): void {
+  const home = document.querySelector<HTMLElement>('main[data-next]')
+  if (!home || !document.documentElement.hasAttribute('data-world') || still()) {
+    go()
+    return
+  }
+  // The first press is the one that is on its way.
+  if (home.hasAttribute(LEAVING)) return
+  home.setAttribute(LEAVING, '')
+  setTimeout(() => {
+    flushSync(go)
+    home.removeAttribute(LEAVING)
+  }, LIES_MS)
+}
+
 /** Makes the move `go`, with `from` growing into the page it opens where that can be drawn. */
 export function travel(from: HTMLElement | null, go: () => void): void {
+  if (document.documentElement.hasAttribute('data-world')) {
+    leave(go)
+    return
+  }
   if (!from || typeof document.startViewTransition !== 'function' || still()) {
     go()
     return

@@ -58,12 +58,51 @@ const FEATURES = new Set([
   'features/work/planning/plan.ts',
   'features/work/planning/board-view.ts',
   'features/work/planning/project-board.ts',
+  // The project's model under Home's cards (docs/plans/project-map.md): its own chunk, and only with VITE_SOPHIA_MAP.
+  'features/home/HomeBoard.tsx',
+  // The way in ends on that board, so it stands with its own pieces and moves as they do (docs/plans/one-moment.md).
+  'features/home/Person.tsx',
+  'features/home/Marks.tsx',
+  'features/home/moves.ts',
+  // What Home says that the records already had (docs/plans/what-sophia-knows.md): read and worded as today's Studio does.
+  'features/home/briefs.ts',
+  'features/home/given.ts',
+  'features/access/pending-invitations.ts',
+  'features/access/pending-read.ts',
+  'features/access/welcome.ts',
+  'features/mission/mission-view.ts',
+  'features/map/day.ts',
+  'features/figure/studio.ts',
+  'features/voice/room-view.ts',
+  'features/personal/online.ts',
+  // What is written on Home goes with the space it was written in: an erasure is heard of where the space is read.
+  'features/personal/usePersonal.ts',
+  // The person's own space face to face (docs/plans/personal-face-to-face.md): the rows are the conversation's own, with all they
+  // say and offer, and what it finds; the pilot only has them somewhere else on the page.
+  'features/personal/Conversation.tsx',
+  'features/personal/conversation-view.ts',
+  'features/personal/Find.tsx',
+  'features/personal/face/making.ts',
+  // What she answered on Home was read there: it isn't told as news from then on.
+  'features/personal/face/answered.ts',
+  'features/personal/face/now.ts',
+  'features/personal/face/from-home.ts',
+  'features/personal/face/self-props.ts',
+  'features/personal/face/tells.ts',
+  'features/personal/face/told.ts',
 ])
 
 /** Section 4: the Studio's own layers the pilot may read, besides features (above) and its own folder. */
 const OTHER_LAYERS = ['api/', 'projectors/', 'app/']
 /** The app files that may be embedded whole. */
-const EMBED = new Set(['app/Mark.tsx', 'app/Toast.tsx', 'app/Sheet.tsx'])
+const EMBED = new Set([
+  'app/Mark.tsx',
+  'app/Toast.tsx',
+  'app/Sheet.tsx',
+  // The way in asks of Auth what the Studio's own sign-in does, by the same presses.
+  'app/ProviderButtons.tsx',
+  'app/PasskeySignIn.tsx',
+])
 
 /** Where a relative import from `from` lands, as a path under src without its leading dots. */
 const resolved = (from: string, spec: string) => under(normalize(join(from, '..', spec)))
@@ -123,7 +162,13 @@ describe('what the pilot imports (03 section 4)', () => {
 })
 
 describe('what reaches the pilot', () => {
-  const MOUNT_POINTS = new Set(['app/SignedIn.tsx', 'features/studio/ProjectShell.tsx'])
+  const MOUNT_POINTS = new Set([
+    'app/App.tsx',
+    'app/SignedIn.tsx',
+    'features/studio/ProjectShell.tsx',
+    // The person's own space, face to face: read by itself, and only where the pilot is on.
+    'features/personal/face/use-face.ts',
+  ])
 
   it('is nothing outside src/next but the mount points’ own lazy imports', () => {
     const reaching: string[] = []
@@ -136,6 +181,12 @@ describe('what reaches the pilot', () => {
       }
     }
     assert.deepEqual(reaching, [])
+  })
+
+  it('is reached from the person’s own space only by a dynamic import, in a build that has the pilot', () => {
+    const text = readFileSync(join(SRC, 'features/personal/face/use-face.ts'), 'utf8')
+    assert.doesNotMatch(text, /^import[^;]*?from\s*['"][^'"]*\/next\//m)
+    assert.match(text, /import\.meta\.env\.VITE_SOPHIA_MAP === '1' && NEXT\s*\? \(\) => import\(/)
   })
 
   it('is reached from SignedIn only by a dynamic import, never a static one', () => {
@@ -158,6 +209,25 @@ describe('what reaches the pilot', () => {
       text.match(/import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy\(\(\) => import\('\.\.\/next\//g) ?? []
     const asked = text.match(/import\('\.\.\/next\//g) ?? []
     assert.ok(asked.length >= 2)
+    assert.equal(guarded.length, asked.length)
+  })
+
+  it('is reached from the app’s root for its look and its way in: no static import, a chunk each, behind the build’s constant', () => {
+    const text = readFileSync(join(SRC, 'app/App.tsx'), 'utf8')
+    const staticOnes = [...text.matchAll(/^\s*(?:import|export)\b[^;]*?\bfrom\s*['"]([^'"]+)['"]/gm)].map(
+      (m) => m[1] ?? '',
+    )
+    assert.deepEqual(
+      staticOnes.filter((spec) => spec.includes('/next/')),
+      [],
+    )
+    const guarded =
+      text.match(
+        /import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy(?:<[^(]+>)?\(\(\) =>\s*import\('\.\.\/next\//g,
+      ) ?? []
+    const asked = text.match(/import\('\.\.\/next\/[^']+'\)/g) ?? []
+    // The sign-in page downloads the look and the way in, and nothing else of the pilot.
+    assert.deepEqual(asked, ["import('../next/room-look/RoomLook.tsx')", "import('../next/way-in/WayIn.tsx')"])
     assert.equal(guarded.length, asked.length)
   })
 

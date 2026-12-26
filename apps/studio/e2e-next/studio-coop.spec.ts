@@ -380,8 +380,8 @@ test('a session says it is simulated, shows what she says and the time, and no p
   expect(await studioLog(page)).toEqual({ asked: 0, edits: 0 })
   expect(await micAsked(page)).toBe('[]')
   // The room's dock still offers its own call: none was joined.
-  await expect(page.getByRole('button', { name: 'Join the room' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Microphone' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Join the call' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Microphone', exact: true })).toHaveCount(0)
 })
 
 test('a pin she proposes is drawn dashed where it would go and is not a pin until confirmed; a dismissal leaves none', async ({
@@ -875,7 +875,7 @@ test('in the room’s call, the card says so and gives the way back to its peopl
 }) => {
   const page = await signedIn(context, ON)
   await page.goto(`${ON}/p/${PROJECT}/studio?loop=${SESSION}&work=lost&fx=`)
-  await page.getByRole('button', { name: 'Join the room' }).first().click()
+  await page.getByRole('button', { name: 'Join the call' }).first().click()
   await expect(page.getByRole('button', { name: 'Microphone' })).toBeVisible({ timeout: 10_000 })
   await page.getByRole('tab', { name: 'Build' }).click()
   await expect(sophia(page).locator('[data-in-call]')).toContainText('You are in a call')
@@ -1335,7 +1335,7 @@ test('a typed message is the person’s turn on this page and the recording answ
   expect(await micAsked(page)).toBe('[]')
   await expect(pins(page)).toHaveCount(0)
   await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
-  await expect(page.getByRole('button', { name: 'Join the room' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Join the call' }).first()).toBeVisible()
   await expect(loop(page)).not.toContainText(PRICE)
 })
 
@@ -1406,7 +1406,7 @@ test('changing mode changes nothing of the session: the version on screen, her p
   await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
   await expect(pins(page)).toHaveCount(1)
   expect(await micAsked(page)).toBe('[]')
-  await expect(page.getByRole('button', { name: 'Join the room' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Join the call' }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Microphone' })).toHaveCount(0)
 })
 

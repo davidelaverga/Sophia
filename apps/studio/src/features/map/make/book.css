@@ -1,0 +1,92 @@
+/* A report on the board, open (Book.tsx). */
+.made-book {
+  position: absolute;
+  inset: 0;
+  perspective: 3400px;
+  animation: made-there var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
+}
+.made-book > :is(img, button),
+.made-turns-over img {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+}
+.made-book > [data-side='left'],
+.made-turns-over [data-side='left'] {
+  left: 0;
+}
+.made-book > [data-side='right'],
+.made-turns-over [data-side='right'] {
+  left: 50%;
+}
+.made-book > img {
+  box-shadow: var(--vn-shadow-made-leaf);
+}
+.made-book > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* Beside the spine a page goes down into it. */
+.made-book::after {
+  content: '';
+  position: absolute;
+  inset: 0 46%;
+  background: linear-gradient(90deg, transparent, var(--vn-color-made-spine) 50%, transparent);
+  pointer-events: none;
+}
+.made-turns-over {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transform-style: preserve-3d;
+  transform-origin: 50% 50%;
+  animation: made-turns-back var(--vn-motion-duration-turns) var(--vn-motion-easing-turns) forwards;
+}
+.made-turns-over[data-on] {
+  animation-name: made-turns-on;
+}
+.made-turns-over img {
+  backface-visibility: hidden;
+  animation: made-dims var(--vn-motion-duration-turns) linear;
+}
+.made-turns-over img:last-child {
+  transform: rotateY(180deg);
+  transform-origin: 0 50%;
+}
+.made-turns-over img:last-child[data-side='left'] {
+  transform-origin: 100% 50%;
+}
+@keyframes made-turns-on {
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+@keyframes made-dims {
+  50% {
+    filter: var(--vn-shadow-made-turned);
+  }
+}
+@keyframes made-turns-back {
+  to {
+    transform: rotateY(180deg);
+  }
+}
+@keyframes made-there {
+  from {
+    opacity: 0;
+  }
+}
+.made-pages {
+  display: grid;
+  gap: 10px;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.made-pages img {
+  width: 100%;
+  height: auto;
+}

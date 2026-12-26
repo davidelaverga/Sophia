@@ -3,5 +3,5 @@
 // (surface.css, `data-going`), and the host takes it from its list at GONE_MS, once the going has played.
 /** How long a settled card stands with its result before it starts to go. Long enough to read four words. */
 export const SAID_MS = 1400
-/** When the host may take the card away: the result, then the going (the enter duration, 240 ms) with a little room. */
-export const GONE_MS = SAID_MS + 320
+/** When the host may take the card away: the result, then the going, back to where it came from. */
+export const GONE_MS = SAID_MS + 520

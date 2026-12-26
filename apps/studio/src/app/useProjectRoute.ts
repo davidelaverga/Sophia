@@ -2,7 +2,7 @@
 // Back and Forward.
 import { useEffect, useState } from 'react'
 import { reportSearch, withReportLink, type ReportLink } from '../features/artifacts/report-link.ts'
-import { DECISION, MESSAGE, REQUEST, requestAddress, TASK, showInAddress } from '../features/resources/link.ts'
+import { DECISION, MESSAGE, REQUEST, requestAddress, TASK, TODO, showInAddress } from '../features/resources/link.ts'
 import { lensKept } from '../features/studio/viewer-state.ts'
 import { ADDRESS_NAMED } from '../features/resources/useAddressed.ts'
 import {
@@ -17,9 +17,20 @@ import {
   type View,
 } from './route.ts'
 import { legalDoc } from './legal.ts'
+import type { NeedAt } from '../api/needs.ts'
 import type { InStudio } from './in-place.ts'
 
 const current = (): Route => parseRoute(window.location.pathname)
+
+/** The record an address names in a view, and how it is named there. */
+function namedIn(at: NeedAt): [id: string, prefix: string] | null {
+  // The request with its resource: two resources may hold one request id (Codex on #245).
+  if (at.requestId) return [requestAddress(at.resourceId ?? null, at.requestId), REQUEST]
+  if (at.decisionId) return [at.decisionId, DECISION]
+  if (at.taskId) return [at.taskId, TASK]
+  if (at.todoId) return [at.todoId, TODO]
+  return at.messageId ? [at.messageId, MESSAGE] : null
+}
 
 export function useProjectRoute() {
   const [route, setRoute] = useState<Route>(current)
@@ -59,27 +70,14 @@ export function useProjectRoute() {
      * A project at one of its views, at the record a need names when the Studio has an address for it: a task in Tasks'
      * fragment, a report's version in the viewer (api/needs.ts, `atOf`).
      */
-    openAt: (
-      projectId: string,
-      view: View,
-      at: {
-        taskId?: string
-        decisionId?: string
-        requestId?: string
-        resourceId?: string
-        messageId?: string
-        report?: ReportLink
-      } = {},
-    ) => {
+    openAt: (projectId: string, view: View, at: NeedAt & { report?: ReportLink } = {}) => {
       go({ projectId, view, place: 'work' }, false, at.report ? withReportLink('', at.report) : undefined)
-      // The request with its resource: two resources may hold one request id (Codex on #245).
-      if (at.requestId) showInAddress(requestAddress(at.resourceId ?? null, at.requestId), REQUEST)
-      else if (at.decisionId) showInAddress(at.decisionId, DECISION)
-      else if (at.taskId) showInAddress(at.taskId, TASK)
-      else if (at.messageId) showInAddress(at.messageId, MESSAGE)
+      const named = namedIn(at)
+      if (!named) return
+      showInAddress(...named)
       // A shell kept mounted (Home shown during a call) heard the route move before the record was named: it is told
       // again once the fragment is in (useAddressed; Codex on #245).
-      if (at.requestId || at.decisionId || at.taskId || at.messageId) window.dispatchEvent(new Event(ADDRESS_NAMED))
+      window.dispatchEvent(new Event(ADDRESS_NAMED))
     },
     /**
      * Where a link of the Studio's own names, in another project: its view, its report and its fragment, in one entry

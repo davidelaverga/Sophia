@@ -10,6 +10,8 @@
 // the holder's audio is admitted, and speaks only when her sound is reaching this person.
 import type { SophiaPresence } from '@sophia/contracts'
 import type { LightMode } from '../light/engine.ts'
+import { DOCK } from './dock-words.ts'
+import { FLOOR } from './floor-words.ts'
 import type { SophiaLineView } from './room-view.ts'
 
 /** What this browser reads from the `sophia` participant in the room; null when she is not in it. */
@@ -35,6 +37,8 @@ export interface SophiaContext {
   working: boolean
   /** Short names by identity ('you' for this person), for "Sophia sees Luis's screen". */
   nameOf: (identity: string) => string
+  /** Whether what she may look at is there to be seen; where nobody says, it is. */
+  shows?: Shows | undefined
 }
 
 /**
@@ -61,11 +65,27 @@ export interface SophiaView extends SophiaLineView {
 
 const idle = (working: boolean): LightMode => (working ? 'work' : 'rest')
 
+type Look = NonNullable<SophiaPresence['looking']>
+export type Shows = (look: Look) => boolean
+
+/** Leave to look is for the source, and it stays when that is turned off: whatever is shown there next she sees, and it says so. */
+const nextText = (who: string, source: Look['source']): string => {
+  if (source === 'camera') return `Sophia will see ${who === 'you' ? 'your' : `${who}’s`} camera when it’s on`
+  return `Sophia will see what ${who === 'you' ? 'you share' : `${who} shares`} next`
+}
+
 /** The observation indicator's words, from any view: what Sophia is looking at, or null. */
-export function lookingText(presence: SophiaPresence | undefined, nameOf: (identity: string) => string): string | null {
+export function lookingText(
+  presence: SophiaPresence | undefined,
+  nameOf: (identity: string) => string,
+  shows?: Shows,
+): string | null {
   const look = presence?.looking
   if (!presence || !look || presence.exchange === 'none') return null
   const who = nameOf(look.participantIdentity)
+  if (shows && !shows(look)) return nextText(who, look.source)
+  // It may be a window, a tab or all of the screen: it is said as whoever shares it is told of it.
+  if (shows && look.source === 'screen') return `Sophia sees what ${who === 'you' ? 'you share' : `${who} shares`}`
   return `Sophia sees ${who === 'you' ? 'your' : `${who}’s`} ${look.source === 'screen' ? 'screen' : 'camera'}`
 }
 
@@ -128,7 +148,7 @@ function inputView(signal: SophiaSignal, ctx: SophiaContext): Base {
   }
   if (signal.input === 'settling') return view('think', `Handing over to ${holder}…`)
   if (signal.input === 'paused') return view(idle(ctx.working), 'Sophia is paused', null, 'paused')
-  if (!ctx.holderName) return view(idle(ctx.working), 'Sophia is here', 'Take the floor to talk with her')
+  if (!ctx.holderName) return view(idle(ctx.working), 'Sophia is here', FLOOR.toTalk)
   return view(idle(ctx.working), 'Sophia is here, not listening yet')
 }
 
@@ -139,14 +159,14 @@ export function sophiaView(
   ctx: SophiaContext,
 ): SophiaView {
   const exchange = presence?.exchange ?? 'none'
-  const looking = lookingText(presence, ctx.nameOf)
+  const looking = lookingText(presence, ctx.nameOf, ctx.shows)
   if (!presence || exchange === 'none') {
     return { ...view(idle(ctx.working), '', null, away(ctx.working)), inConversation: false, exchange, looking }
   }
   const base =
     notHearing(presence, ctx) ??
     (!ctx.inCall
-      ? view(idle(ctx.working), 'Sophia is in the conversation', 'Join the room to hear her')
+      ? view(idle(ctx.working), 'Sophia is in the conversation', `${DOCK.join(null)} to hear her`)
       : !signal
         ? view(idle(ctx.working), 'Sophia is joining…', null, 'joining')
         : (speakingView(signal, ctx) ?? inputView(signal, ctx)))

@@ -6,7 +6,7 @@ import type { Unsent } from '../../features/personal/write-words.ts'
 /** The accessible name of the field. */
 export const FIELD_NAME = 'Message Sophia'
 /** Who sees what is written here, said beside the field and named by it (I-2). */
-export const SCOPE_LINE = 'private to you'
+export const SCOPE_LINE = 'Only you and Sophia see this'
 export const PLACEHOLDER = 'Ask Sophia'
 export const SEND_LABEL = 'Send'
 export const SENDING = 'Sending…'

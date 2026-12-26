@@ -193,3 +193,249 @@ The report's «What B2 changes» is drawn from the version's own summary and, wh
 which elements are new, moved, resized or gone between a version and its parent. What the *Build* changed in the
 repository, said from component up to page instead of as commits, has no record: it would need the return to carry a
 short structured list (level, name, changes) written by the builder and kept with the return.
+
+## Research as it happens (21 December 2026)
+
+The Studio's research card can list each search and each page as Sophia opens it. The pilot's fixture page answers the
+read below; no API serves it, and the card shows it only where the build sets `VITE_SOPHIA_LIVE_SOURCES=1`.
+
+### 12. A research task's steps
+
+- **What the person gets.** While she researches, a row for each search and each page: under way, then its title and how
+  much of it was read, or why it brought nothing. When the report is out, which of them it cites.
+- **Today.** The card says «3 of 8 reads · 2 of 5 searches», read every 15 seconds. The sources are listed only once the
+  report is published (`GET /api/v1/artifacts/{id}/versions/{id}/sources`).
+- **For a report**, what she reads as she reads it (`{ id, name, leaf }`; `leaf` once a page cites it). That is request 12, with
+  the page added. Its pages can come from the PDF there already is of it.
+- **For a prototype**, what leads from one screen to another (`{ id, from, to, label, x, y, w, h }`): its links, with where
+  each is on the screen. Each screen has its own address on the content origin.
+- **What the records already hold**, read in the migrations and not run: `research_reservations` keeps every search and
+  read with its state, its `query` or `target_url` and when it began (0024, 0025), and members may read it;
+  `source_provenance` keeps what each brought, by its reservation, with title, address and coverage (0024, 0027); the
+  source is written for the whole project and eligible from the start (`put_text_source`, 0012). No migration seems
+  needed.
+- **Needed.** `GET /api/v1/projects/{id}/native-tasks/{id}/steps`, members only, in the order they began:
+  `{ steps: [{ id, kind: 'search' | 'read', state: 'under_way' | 'done' | 'failed', query, url, sourceId, title,
+  coverage, results, originHttpStatus, startedAt }], thinking }`. `thinking` is true while a model call is reserved and
+  no search or read is. Any shape with these facts will do.
+- **How often it is read.** Every 2 seconds while the task runs and the tab is in sight, every 8 after a failure, and
+  once more when it ends; for a task that ended before, only when the person asks. An event in the project's stream when
+  a step begins or ends would take the place of the polling.
+- **Open for the owner.** Whether a search's own words are shown to every member (they are the agent's, drawn from the
+  question every member can already read). A withdrawn source must leave this list as it leaves the report's.
+
+## Asking from the project's map (21 December 2026)
+
+The Studio can draw a project as a map (`docs/plans/project-map.md`). Everything on it is read from what the API serves
+today, except the question asked there and her reading of the project's own records. The pilot's fixture page answers
+both; the ordinary build has no map (`VITE_SOPHIA_MAP`).
+
+### 13. A question that begins a research
+
+- **What the person gets.** They write a question over the map and press Enter. Her research appears where its report
+  will stand, reads the project's own reports in their places, then pages around it, and turns into the report.
+- **Today.** A person's question reaches Sophia in a conversation or in the room, and she decides whether to research.
+  No route begins one from a question alone.
+- **Needed.** `POST /api/v1/projects/{id}/research`, editors and admins, with an `Idempotency-Key`:
+  `{ question, goalId: string | null }` → `{ taskId }`. The task then arrives in the snapshot as any other research, with
+  its `goalId` when it was asked inside a goal. The same key again answers with the same task: the map sends it again
+  after no reply, and says in words why when it is refused.
+- **And in request 12's steps.** When what she reads is a record of the project, `sourceId` and `title` from the moment
+  the read begins, and `sourceId` the same one the report's version carries. That is what tells the map which piece she
+  is on; without it the read is a row in the list and nothing moves on the map.
+- **Open for the owner.** Whether a question typed here spends from the same allowance as one asked in the room, and how
+  many may run at once in a project.
+
+## Made on the board of the room (24 December 2026)
+
+What Sophia makes for a project is made on the board of its room (`docs/plans/made-on-the-board.md`): what was asked is there, and becomes the
+page, the report or the prototype before whoever is in the room. The pilot's fixture page answers it, and the board says
+«Simulated»; the ordinary build has none of it (`VITE_SOPHIA_MAKINGS`).
+
+### 14. What she makes, step by step
+
+- **What the person gets.** Which step it is at, for how long, what it looks like so far, and in the end the thing itself,
+  or where it stopped, why, and what trying again takes. They ask for a change at one part of it, and see who else is
+  looking at which part.
+- **Today.** `NativeTaskDetail.design` has the state, the reason and whether the owner's approval allows another try, and
+  the Studio maps all of that already (`map/make/making.ts`, `fromDesign`). What is missing is below.
+- **Needed.** `GET /api/v1/projects/{id}/makings`, members only: per thing, what was asked as separate lines, its
+  standing and step, `beganAt`, `endedAt` and `heardAt`, its leaves (`{ id, label, picture, text, opens }`: a page has one, a
+  report its pages, a prototype its screens) and how large one is, its parts (`{ id, leaf, label, x, y, w, h, line }`, as
+  fractions of the leaf), and the leaves of every version before. Then `POST …/makings/{id}/start`, `/stop` and
+  `/notes` (`{ place, text }`), editors and admins, with an `Idempotency-Key`. Two more, the same way: `/lines`
+  (`{ line, text }`; `line` null adds one, `text` null takes one out), only while it isn't being made, and `/approve`
+  (`{ version, criteria }`), refused with `version_conflict` when another version is there by then; after it the version is one of
+  the project's reports, `approved` says which and by whom, and `kept` names the report. `may` says whether this person can
+  approve, or who does. `/notes` takes a `kind`: a `change` makes a version, a `comment` only stays.
+- **For a report**, what she reads as she reads it (`{ id, name, leaf }`; `leaf` once a page cites it). That is request 12, with
+  the page added. Its pages can come from the PDF there already is of it.
+- **For a prototype**, what leads from one screen to another (`{ id, from, to, label, x, y, w, h }`): its links, with where
+  each is on the screen. Each screen has its own address on the content origin.
+- **What the records already hold**, read in the migrations and not run: `research_reservations` keeps every search and
+  read with its state, its `query` or `target_url` and when it began (0024, 0025), and members may read it;
+  `source_provenance` keeps what each brought, by its reservation, with title, address and coverage (0024, 0027); the
+  source is written for the whole project and eligible from the start (`put_text_source`, 0012). No migration seems
+  needed.
+- **Needed.** `GET /api/v1/projects/{id}/native-tasks/{id}/steps`, members only, in the order they began:
+  `{ steps: [{ id, kind: 'search' | 'read', state: 'under_way' | 'done' | 'failed', query, url, sourceId, title,
+  coverage, results, originHttpStatus, startedAt }], thinking }`. `thinking` is true while a model call is reserved and
+  no search or read is. Any shape with these facts will do.
+- **How often it is read.** Every 2 seconds while the task runs and the tab is in sight, every 8 after a failure, and
+  once more when it ends; for a task that ended before, only when the person asks. An event in the project's stream when
+  a step begins or ends would take the place of the polling.
+- **Open for the owner.** Whether a search's own words are shown to every member (they are the agent's, drawn from the
+  question every member can already read). A withdrawn source must leave this list as it leaves the report's.
+
+## Asking from the project's map (21 December 2026)
+
+The Studio can draw a project as a map (`docs/plans/project-map.md`). Everything on it is read from what the API serves
+today, except the question asked there and her reading of the project's own records. The pilot's fixture page answers
+both; the ordinary build has no map (`VITE_SOPHIA_MAP`).
+
+### 13. A question that begins a research
+
+- **What the person gets.** They write a question over the map and press Enter. Her research appears where its report
+  will stand, reads the project's own reports in their places, then pages around it, and turns into the report.
+- **Today.** A person's question reaches Sophia in a conversation or in the room, and she decides whether to research.
+  No route begins one from a question alone.
+- **Needed.** `POST /api/v1/projects/{id}/research`, editors and admins, with an `Idempotency-Key`:
+  `{ question, goalId: string | null }` → `{ taskId }`. The task then arrives in the snapshot as any other research, with
+  its `goalId` when it was asked inside a goal. The same key again answers with the same task: the map sends it again
+  after no reply, and says in words why when it is refused.
+- **And in request 12's steps.** When what she reads is a record of the project, `sourceId` and `title` from the moment
+  the read begins, and `sourceId` the same one the report's version carries. That is what tells the map which piece she
+  is on; without it the read is a row in the list and nothing moves on the map.
+- **Open for the owner.** Whether a question typed here spends from the same allowance as one asked in the room, and how
+  many may run at once in a project.
+
+## Made on the board of the room (24 December 2026)
+
+What Sophia makes for a project is made on the board of its room (`docs/plans/made-on-the-board.md`): what was asked is there, and becomes the
+page, the report or the prototype before whoever is in the room. The pilot's fixture page answers it, and the board says
+«Simulated»; the ordinary build has none of it (`VITE_SOPHIA_MAKINGS`).
+
+### 14. What she makes, step by step
+
+- **What the person gets.** Which step it is at, for how long, what it looks like so far, and in the end the thing itself,
+  or where it stopped, why, and what trying again takes. They ask for a change at one part of it, and see who else is
+  looking at which part.
+- **Today.** `NativeTaskDetail.design` has the state, the reason and whether the owner's approval allows another try, and
+  the Studio maps all of that already (`map/make/making.ts`, `fromDesign`). What is missing is below.
+- **Needed.** `GET /api/v1/projects/{id}/makings`, members only: per thing, what was asked as separate lines, its
+  standing and step, `beganAt`, `endedAt` and `heardAt`, its leaves (`{ id, label, picture, text, opens }`: a page has one, a
+  report its pages, a prototype its screens) and how large one is, its parts (`{ id, leaf, label, x, y, w, h, line }`, as
+  fractions of the leaf), and the leaves of every version before. Then `POST …/makings/{id}/start`, `/stop` and
+  `/notes` (`{ place, text }`), editors and admins, with an `Idempotency-Key`. Two more, the same way: `/lines`
+  (`{ line, text }`; `line` null adds one, `text` null takes one out), only while it isn't being made, and `/keep`, after which
+  the version is one of the project's reports and `kept` names it.
+- **For a report**, what she reads as she reads it (`{ id, name, leaf }`; `leaf` once a page cites it). That is request 12, with
+  the page added. Its pages can come from the PDF there already is of it.
+- **For a prototype**, what leads from one screen to another (`{ id, from, to, label, x, y, w, h }`): its links, with where
+  each is on the screen. Each screen has its own address on the content origin.
+- **What the records already hold**, read in the code and not run: the renders of a design in the making are kept with
+  their hashes, and are read only by the runtime (`/v1/runtime/design/capture`). Showing one to the project's members is
+  what lets them see it take shape. The parts come with request 1 (a stable id on every element).
+- **Not asked for.** A part of the way, or an estimate. No record has one, and the board never draws one.
+- **Who points at what** is the room's own to carry, as reactions and hands are: a message on the call's data channel from
+  the person's own page. Nothing is stored.
+- **Open for the owner.** Whether half-made renders may be seen by every member; whether a change asked here spends from
+  the same allowance as the first; and who may stop what somebody else began.
+
+## The call, wherever one goes (24 December 2026)
+
+What goes on in the call is said at the foot of every place, and what is shared goes to the board of the room (`docs/plans/call-thread.md`). It
+runs over what the room has today, but for one new packet between the people in the call.
+
+### 15. Pointing at a shared screen
+
+- **What the person gets.** They press a place of a screen someone shares, and everyone sees their name there for nine seconds. Whoever shares sees it
+  in the small window over their own.
+- **Today.** Reactions (`sophia.reaction.v1`) and hands (`sophia.hand.v1`) go the same way, from one page to the rest.
+- **Needed.** Nothing from the API. A third topic, `sophia.point.v1`, reliable, from a member's page to everyone in the call: `{ on, x, y }`, where `on` is the
+  identity of whoever shares and `x`, `y` are parts of the picture from 0 to 1; or `null` for no more. It is said at most every 120 ms, kept by the sender the
+  SFU authenticated, and heard only from a member. The code of it is `apps/studio/src/features/voice/point-signal.ts`, with its tests. Nothing is stored.
+- **Open for the owner.** Whether a third topic is wanted, or one for all that is said between the pages; and whether a guest, whose token has no data
+  grant, should be able to point.
+- **Not asked for.** What is on the screen. The packet says where, never what.
+
+### 16. Whether her leave to look ends with the screen
+
+- **What the person gets.** They stop sharing and know that Sophia sees nothing more of theirs until they say so again.
+- **Today.** `look` keeps an identity and a source (0013), and only `stop_looking`, or the end of the exchange, takes them away. The bridge subscribes to whatever
+  that person publishes next from that source (`rtc.ts`, `watch`). So another window shared later is seen without another press. On the pilot the foot says
+  so: «Sophia will see what you share next», with Stop looking beside it. Today's app goes on saying «Sophia sees your screen».
+- **Open for the owner.** Whether it should end when the source is unpublished. Nothing of it was changed here.
+
+## A person and Sophia, one to one (25 December 2026)
+
+A person's own space is face to face with her (`docs/plans/personal-face-to-face.md`). What is written there, what she answers and the notes are the
+API's of today. Two more things are drawn and work on the fixture page only (`fx=map,self=tonight`), simulated: in the app there is no Talk and nothing
+she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
+
+### 17. Talking with her in one's own space
+
+- **What the person gets.** They press Talk and speak; what each of them says is seen as it is said; they can mute themselves, cut in on her, and end it.
+  Leaving the place ends it. If the microphone can't be heard, it says why and what to do.
+- **Today.** Her voice is the room's: a session of a project, with people in it. The personal space takes words only (`POST /api/v1/personal/turns`).
+- **Needed.** A talk that belongs to a person and to their space's epoch, with nobody else in it: begin, end, and a token for its sound. Each turn of it as the
+  written ones are (`author`, `text`, `createdAt`, in one order with those), with when each word was said, so that it can be shown as it is heard; and
+  how a turn ended (whole, or cut in on, and at which word). Erasing the space ends the talk and takes its turns.
+- **So that little has to be read.** With each word heard, how sure it is, and what else it may have been, so that she asks for one word and not for all of it;
+  a turn corrected by the person, by word, before she answers it, or in place of the one she answered; what was heard kept when a microphone or the
+  connection goes, and the same turn gone on with; and the two or three things she says of the talk itself («There you are», «I can't hear you yet») in
+  her own voice.
+- **Said on the screen, and to be true.** «No recording was kept.» It is written on the page once a talk ends: the sound must not be stored.
+- **Open for the owner.** Whether a talk is spent from the same allowance as the written turns; how long one may last; and whether a person under a
+  hold may begin one.
+
+### 18. What she makes for one person
+
+- **What the person gets.** A letter, a plan, a list or a picture that is theirs: they see it made, and what she is at in it; they stop it, and go on from there;
+  they change a part, by asking or by hand; every version is kept, with who left it, and any can be gone back to; and where something couldn't be done, it says
+  what, why, and what can be done now.
+- **Today.** Builds and reports belong to a project and its members. Nothing made belongs to a person.
+- **Needed.** `GET /api/v1/personal/things`, and what changes in them after a revision, as the turns have: per thing its kind, name, versions
+  (`{ by, what, when }` and what it says), and what goes on in it now: a step in plain words, since when, and, where it stopped, why and whether it can go on.
+  Then, with an `Idempotency-Key`: ask for one, stop, go on, change a part (`{ part, how }` or the words themselves), keep a version the person made, and forget it.
+- **How it ends, when it doesn't end well.** Told apart, for each is another thing to do: it couldn't begin, it broke off (and what there is of it is kept), it broke off again, it was
+  stopped, it is made and not saved, a change wasn't made (and it is as it was), there is no more today. One that broke off twice can be left to be
+  finished by itself: tried again on the server, and told once it is there. One thrown away can be had back for a while.
+- **Whose words are whose.** Each part of a text says which of the person's turns it comes from, or that it is her own idea. The page marks both, so it can't be
+  guessed.
+- **What was looked up says so.** A fact of it that comes from outside (a train's hour) has whether it was checked and when. Unchecked, it is drawn as unchecked.
+- **Erasure** takes the things with the space, and their versions and files.
+- **Open for the owner.** Which kinds there are first; whether a thing can be carried to a project as a note can; and what it spends.
+
+### 19. Told that she answered, with the page closed
+
+- **What the person gets.** They asked to be notified; they close the tab, and the notification still comes. Pressed, it opens their space at the answer.
+- **Today.** The page itself waits for the answer (`GET /api/v1/personal/turns`), in the background too once they asked. Closed, nobody waits.
+- **Needed.** Web push for the owner of a space: keep a browser's subscription, by account and device; send once a reply they asked for is answered or fails;
+  drop it on sign-out, on erasure and when the browser refuses it. The message carries no words of the talk, only that there is an answer: it is read by whoever is near.
+- **Open for the owner.** Whether it is wanted for the personal space alone, or with what a project needs of someone.
+
+### 20. How a person likes what is made for them
+
+- **What the person gets.** They choose once between two ways to have the same thing, and what Sophia makes after that starts there. They see what is known of it and from where, change it,
+  forget it, and have any one thing another way.
+- **Today.** Nothing of it is kept: the pilot has it for as long as the page is open. The builder's own guides (`sophia-web-finish-v1`, `aesthetic-routing`) already ask for references the person
+  accepted, for a brand, and for what they accepted or refused before; the app has nowhere to give them.
+- **Needed.** Of a person's own space and its epoch, a few plain facts and no free text: each with its value, what it was chosen for, and when. Read with the space; written only by the person's own
+  press, with an `Idempotency-Key`; in their export, and gone with the erasure. What is made says which of them it started from.
+- **Not the same thing.** A brand is a team's: kept with an organisation or a project, by whoever may, and what is made there starts from it. A person's taste never goes to a project, nor a brand to a
+  personal space, unless they carry it.
+- **Open for the owner.** Which facts there are (here, paper and writing); whether a picture, a logo or a page can be given as an example, where it is read and how long it is kept; and what leads where a brand
+  and a person's taste meet.
+
+### 21. Talking with her from Home
+
+- **What the person gets.** They talk with Sophia from their Home, aloud or in writing, without going anywhere: it is the talk of their own space, seen there.
+- **Today.** What is written there is sent and answered as in their own space. The voice is simulated (17), and so is what she makes (18).
+- **Needed, beyond those.** One talk aloud that goes on as the person goes from their Home to their own space and back: the session is the person's, and not the page's; and it ends by itself where no page shows it.
+- **What Home has, asked of her** («what's my schedule today?», «read me my notes», «about the checklist: send it by itself»). Simulated. With what she says would come which piece of Home it is of and, as she names
+  it, which line: the piece by its kind, the line by the record it shows. Nothing of how it is drawn, and nothing the person's own page doesn't have already.
+- **What she is asked to do** goes by the same operations the person's page has, as that person, one at a time. What can't be taken back, or others see, waits for a yes to that very thing; and she says it is done once
+  the service has said so.
+- **Open for the owner.** Whether she may know what is on that person's Home as she is asked about it: what waits on them, their day and their tasks, read as that person, for that talk only. Until that is said she
+  doesn't, and nothing on Home says she does. And whether a yes said aloud is enough for what can't be taken back, or it has to be pressed: whoever is in the room can say it.

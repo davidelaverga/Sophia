@@ -187,6 +187,7 @@ export const catalog = defineCatalog(schema, {
     closeFocus: act('closeFocus'),
     openRecord: act('openRecord'),
     markSeen: act('markSeen'),
+    letIn: act('letIn'),
     joinRoom: act('joinRoom'),
     openApproval: act('openApproval'),
     approveVersion: act('approveVersion'),

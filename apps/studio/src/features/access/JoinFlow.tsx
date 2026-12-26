@@ -12,7 +12,8 @@ import { EMAIL_NOT_CONFIRMED, FIRST_EMAIL_NOT_CONFIRMED } from '../../app/auth-w
 import { SIGN_OUT_FAILED } from '../../app/sign-out.ts'
 import { useDocumentTitle } from '../../app/document-title.ts'
 import { devIdentities, type Identity } from '../../app/dev-identity.ts'
-import { Centered, CodeForm, HomeLink, LegalLine, sendInTime, SlowNote, type ScreenLight } from '../../app/SignIn.tsx'
+import { sendInTime } from '../../app/send-again.ts'
+import { Centered, CodeForm, HomeLink, LegalLine, SlowNote, type ScreenLight } from '../../app/SignIn.tsx'
 import {
   acceptFailure,
   askAgainIn,

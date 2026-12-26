@@ -1,7 +1,8 @@
 // First: the ear for a new version, before the eager imports below can ask for a part that is gone (new-version.md).
 import { newVersion } from './new-version-early.ts'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import type { ComponentProps, ComponentType, ReactNode } from 'react'
 import { draftsOnlyOf, forgetDrafts } from '../features/personal/draft.ts'
 import { cacheFor, cacheOf } from './account-cache.ts'
 import { accountOf } from './auth-callback.ts'
@@ -10,7 +11,7 @@ import { forgetKept } from '../features/conversations/talk-store.ts'
 import { forgetHeld, heldOnlyOf, putTabDraftsBack, tabDraftsOnlyOf, takeTabDrafts } from './held-in-tab.ts'
 import { forgetProposals, proposalsKeptFor, proposalsOnlyOf } from '../features/work/planning/review-proposal.ts'
 import { setSignedIn } from './signed-in.ts'
-import { useAuth, type AuthState } from './auth.ts'
+import { authMode, useAuth, type AuthState } from './auth.ts'
 import type { Identity } from './dev-identity.ts'
 import { endedNotice } from './ended-notice.ts'
 import { forgetRecent, recentFor } from './palette-recent.ts'
@@ -25,13 +26,33 @@ import { useOpening } from './useOpening.ts'
 import { useProjectRoute } from './useProjectRoute.ts'
 import { LoadFailed } from './LoadFailed.tsx'
 import { NewVersion } from './NewVersion.tsx'
+import { NEXT } from './next.ts'
 import { loadSignedIn, warmSignedIn } from './signed-in-load.ts'
+import { WAY, type WayInProps } from './way.ts'
 
 // Invitation links are a separate door: their page loads only when someone opens one.
 const JoinFlow = lazy(() => import('../features/access/JoinFlow.tsx').then((m) => ({ default: m.JoinFlow })))
 const BuildReview =
   import.meta.env.VITE_SOPHIA_MANAGED_EXPLORE === '1'
     ? lazy(() => import('../features/explore/BuildReview.tsx').then((m) => ({ default: m.BuildReview })))
+    : null
+// The Violet pilot's look for the pages before and beside the signed-in app (sign-in, an invitation, the terms, a load
+// that failed): with the pilot on, a person came in through a dark door to a light Home. Its own small chunk, asked for
+// only where the build makes the pilot available and this browser keeps it on (app/next.ts); it draws nothing. A look
+// that cannot be fetched is no look.
+const PilotLook =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
+    : null
+// The pilot's way in (docs/plans/one-moment.md): the sign-in, what loads and Home as one moment, over whatever opens under it.
+// One that can't be fetched is none: today's own screens are here for that.
+const NoWay = ({ onNone }: WayInProps) => {
+  useEffect(onNone, [onNone])
+  return null
+}
+const WayIn =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy<ComponentType<WayInProps>>(() => import('../next/way-in/WayIn.tsx').catch(() => ({ default: NoWay })))
     : null
 // The signed-in Studio is its own chunk (docs/plans/signed-in-later.md): a sign-in page never downloads it.
 const Studio = lazy(() => loadSignedIn().then((m) => ({ default: m.Studio })))
@@ -262,17 +283,84 @@ function BuildReviewPage({
 
 function StudioPage({
   queryClient,
+  wayIn,
   ...studio
-}: ComponentProps<typeof Studio> & { queryClient: ReturnType<typeof useAccountCache> }) {
+}: ComponentProps<typeof Studio> & { queryClient: ReturnType<typeof useAccountCache>; wayIn: boolean }) {
   return (
     <QueryClientProvider client={queryClient}>
       {/* The opening hands off once Studio mounts Home. */}
       <LoadFailed>
-        <Suspense fallback={<Centered title="Sophia" busy />}>
+        <Suspense fallback={wayIn ? null : <Centered title="Sophia" busy />}>
           <Studio {...studio} />
         </Suspense>
       </LoadFailed>
     </QueryClientProvider>
+  )
+}
+
+/** Who is in with an account: a guest's session left over from a room's door is none, and the Studio asks them to sign in. */
+const accountIn = (state: AuthState): Identity | null =>
+  state.status === 'signed_in' && state.identity.role !== 'guest' ? state.identity : null
+
+/** Signed out by a cause this tab did not start: said once, with the unsent words that went (ended-notice.ts). */
+const endedOf = (state: AuthState, wordsWent: boolean | undefined) =>
+  state.status === 'signed_out' ? state.ended && endedNotice(state.ended, wordsWent) : undefined
+const noticeOf = (state: AuthState) =>
+  state.status === 'signed_in' || state.status === 'signed_out' ? state.notice : undefined
+
+/** The pages that are their own, and a build with no Auth to ask, keep their own doors. */
+function useWay(ownPage: boolean) {
+  const [stands, setStands] = useState<'coming' | 'here' | 'none'>('coming')
+  const onHere = useCallback(() => setStands('here'), [])
+  const onNone = useCallback(() => setStands('none'), [])
+  const on = WAY && WayIn !== null && stands !== 'none' && !ownPage && authMode === 'supabase'
+  return { on, here: stands === 'here', onHere, onNone }
+}
+
+interface DoorProps {
+  state: AuthState
+  ended: string | null | undefined
+  onChooseDev: (identity: Identity) => void
+  onAccept: () => Promise<void>
+  onDecline: () => void
+}
+
+/** Before anyone is in: finding out who is, a link's question, or the sign-in. */
+function Door({ state, ended, onChooseDev, onAccept, onDecline }: DoorProps) {
+  if (state.status === 'loading') return <Centered title="Sophia" busy />
+  if (state.status === 'link_offer')
+    return <LinkOffer account={state.account} slow={state.slow} {...{ onAccept, onDecline }} />
+  return <SignIn onChooseDev={onChooseDev} notice={noticeOf(state)} ended={ended} />
+}
+
+/**
+ * The pilot's way in, over what it leads to: the same one from before anyone is in until they are there. That opens once this
+ * is up, so it is taken from here and never comes before it.
+ */
+function WayInto(
+  props: Omit<DoorProps, 'onChooseDev'> & {
+    routing: ReturnType<typeof useProjectRoute>
+    way: ReturnType<typeof useWay>
+    children?: ReactNode
+  },
+) {
+  const { state, ended, onAccept, onDecline, routing, way, children } = props
+  const { projectId, place } = routing.route
+  return (
+    <>
+      {WayIn && (
+        <Suspense fallback={null}>
+          <WayIn
+            {...{ ended, onAccept, onDecline }}
+            auth={state}
+            home={projectId === null && place === 'home'}
+            onHere={way.onHere}
+            onNone={way.onNone}
+          />
+        </Suspense>
+      )}
+      {way.here && children}
+    </>
   )
 }
 
@@ -289,6 +377,7 @@ function AppBody() {
   const wordsWent = useDraftsOnlyOfWhoIsIn(state)
   const { buildReview } = routing.route
   const { joinPage, legal } = useOwnPage(state, buildReview !== undefined)
+  const way = useWay(legal !== null || joinPage || buildReview !== undefined)
 
   // Cached server state belongs to one identity; drop it whenever the identity changes.
   const switchIdentity = (identity: Identity | null) => {
@@ -310,37 +399,33 @@ function AppBody() {
     const join = { auth: state, onChooseDev: switchIdentity, onOpenProject: routing.open }
     return <JoinPage queryClient={queryClient} join={join} onSignOut={leaveSession} />
   }
-  if (state.status === 'loading') return <Centered title="Sophia" busy />
-  if (state.status === 'link_offer') {
-    return <LinkOffer account={state.account} slow={state.slow} onAccept={acceptLink} onDecline={declineLink} />
+  const door = {
+    state,
+    ended: endedOf(state, wordsWent),
+    onChooseDev: switchIdentity,
+    onAccept: acceptLink,
+    onDecline: declineLink,
   }
-  if (state.status === 'signed_out') {
-    // Signed out by a cause this tab did not start: said once, with the unsent words that went (ended-notice.ts).
-    const ended = state.ended && endedNotice(state.ended, wordsWent)
-    return <SignIn onChooseDev={switchIdentity} notice={state.notice} ended={ended} />
-  }
-  // A guest's session left over from a room's door is no account: the Studio asks them to sign in.
-  if (state.identity.role === 'guest') return <SignIn onChooseDev={switchIdentity} />
+  const identity = accountIn(state)
+  if (!identity) return way.on ? <WayInto {...door} {...{ routing, way }} /> : <Door {...door} />
   if (buildReview !== undefined)
-    return (
-      <BuildReviewPage
-        queryClient={queryClient}
-        address={buildReview}
-        identity={state.identity}
-        onSignOut={leaveSession}
-      />
-    )
-
-  return (
+    return <BuildReviewPage {...{ queryClient, identity }} address={buildReview} onSignOut={leaveSession} />
+  const studio = (
     <StudioPage
-      queryClient={queryClient}
-      identity={state.identity}
-      notice={state.notice}
-      routing={routing}
+      {...{ queryClient, routing, identity }}
+      wayIn={way.on}
+      notice={noticeOf(state)}
       onChooseDev={switchIdentity}
       onSignOut={leaveSession}
       onSignOutEverywhere={leaveEverywhere}
     />
+  )
+  return way.on ? (
+    <WayInto {...door} {...{ routing, way }}>
+      {studio}
+    </WayInto>
+  ) : (
+    studio
   )
 }
 
@@ -348,6 +433,11 @@ function AppBody() {
 export function App() {
   return (
     <>
+      {PilotLook && NEXT && (
+        <Suspense fallback={null}>
+          <PilotLook />
+        </Suspense>
+      )}
       <AppBody />
       <NewVersion signal={newVersion} />
     </>

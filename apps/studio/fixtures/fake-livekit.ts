@@ -14,13 +14,21 @@ import type { RoomCallbacks, RoomConnection } from '../src/features/voice/liveki
 import type { RoomParticipant } from '../src/features/voice/room-view.ts'
 import { hearsMuted } from '../src/features/voice/muted-speech.ts'
 import { listenToReactions } from '../src/features/voice/reaction-channel.ts'
-import { HAND_TOPIC, decodeHand, handSignal, type HandSignal } from '../src/features/voice/hand-signal.ts'
+import { HAND_TOPIC, decodeHand, encodeHand, handSignal, type HandSignal } from '../src/features/voice/hand-signal.ts'
+import {
+  encodePoint,
+  POINT_TOPIC,
+  pointSignal,
+  type Point,
+  type PointSignal,
+} from '../src/features/voice/point-signal.ts'
 import { REACTION_TOPIC } from '../src/features/voice/reactions.ts'
 import { listenToSophia } from '../src/features/voice/sophia-channel.ts'
 import { watchQualification } from '../src/features/voice/voice-qualification.ts'
 import {
   allowSound,
   feeds,
+  nameOf,
   ownFeed,
   onPeopleChange,
   others,
@@ -245,6 +253,30 @@ export function reactFrom(name: string, emoji: string): void {
   emit(RoomEvent.DataReceived, bytes, { identity: `person-${name}`, name, metadata: '{}' }, undefined, REACTION_TOPIC)
 }
 
+/** The `n`th other person in the room reacts, as themselves (next-lively.ts). */
+export function reactBy(n: number, emoji: string): void {
+  const bytes = new TextEncoder().encode(JSON.stringify({ kind: 'reaction', emoji }))
+  emit(
+    RoomEvent.DataReceived,
+    bytes,
+    { identity: personId(n), name: nameOf(personId(n)), metadata: '{}' },
+    undefined,
+    REACTION_TOPIC,
+  )
+}
+
+/** The `n`th other person raises their hand, or lowers it, as their own page would say it (next-lively.ts). */
+export function handBy(n: number, hand: boolean): void {
+  const member = { identity: personId(n), metadata: JSON.stringify({ role: 'editor' }) }
+  emit(RoomEvent.DataReceived, encodeHand(hand), member, undefined, HAND_TOPIC)
+}
+
+/** The `n`th other person points at a place of a shared screen, or no more, as their own page would say it (next-call.ts). */
+export function pointBy(n: number, at: Point | null): void {
+  const member = { identity: personId(n), metadata: JSON.stringify({ role: 'editor' }) }
+  emit(RoomEvent.DataReceived, encodePoint(at), member, undefined, POINT_TOPIC)
+}
+
 /** The last hand this page sent, as its bytes (raise-hand.md). */
 let handSent: Uint8Array | null = null
 
@@ -311,6 +343,12 @@ export function stopScreenByHost(): void {
   hostScreenStop()
 }
 
+let hostCameraStop: () => void = () => undefined
+/** An admin turns this viewer's camera off from the room's server: it is muted there, and no press of theirs did it. */
+export function stopCameraByHost(): void {
+  hostCameraStop()
+}
+
 let browserScreenEnd: () => void = () => undefined
 /** The browser's own «Stop sharing» bar ends this viewer's share: LiveKit unpublishes it; no mute, nobody else acted. */
 export function endScreenInBrowser(): void {
@@ -333,7 +371,7 @@ export function signViewerAs(standing: RoomParticipant['standing']): void {
 }
 
 /** The viewer's identity in the call. */
-const VIEWER_ID = '00000000-0000-4000-8000-0000000000a1'
+export const VIEWER_ID = '00000000-0000-4000-8000-0000000000a1'
 
 /** How loud each voice is now, by identity (`window.fixture.voiceLevel`): 0 until a check says otherwise. */
 const levels = new Map<string, number>()
@@ -365,6 +403,10 @@ const viewer = (): RoomParticipant => ({
 let said: string | null = null
 /** Others' cameras come to this page, or not (incoming-video.md): as the connection records it. */
 let incoming = true
+const mine = (me: RoomParticipant) => [
+  ...(me.cameraOn ? [ownFeed(me.identity)] : []),
+  ...(me.screenOn ? [ownFeed(me.identity, 'screen')] : []),
+]
 const theirs = () => feeds().filter((f) => incoming || f.source !== 'camera')
 
 /** What the page says it follows, as the room's connection records it: only a change is sent. */
@@ -474,6 +516,9 @@ function fakeRoom(): Pick<Room, 'on'> {
   return room as unknown as Pick<Room, 'on'>
 }
 
+/** How long the browser asks for the camera, or for which window to share, before it is given (`window.call`, next-call.ts). */
+export const browserAsks = { ms: 0 }
+
 /**
  * The viewer's devices, switched as LiveKit does: what is asked is recorded, a refused one rejects, and a microphone
  * held on its way (`window.fixture.holdMicrophone`) arrives when released.
@@ -487,12 +532,22 @@ function deviceSwitch(me: RoomParticipant, changed: () => void, micPublished: ()
       if (name === 'microphone' && on) micPublished()
       changed()
     }
-    if (on && name === 'microphone' && enabling.held) return arrival(apply)
-    if (name === 'microphone' && (micTurn !== null || (!on && disabling.held)))
-      return inTurn(apply, !on && disabling.held)
-    apply()
-    return Promise.resolve()
+    return name === 'microphone' ? spoken(on, apply) : given(on, apply)
   }
+}
+
+/** The microphone, held on its way or in its turn (`enabling`, `disabling`). */
+function spoken(on: boolean, apply: () => void): Promise<void> {
+  if (on && enabling.held) return arrival(apply)
+  if (micTurn !== null || (!on && disabling.held)) return inTurn(apply, !on && disabling.held)
+  apply()
+  return Promise.resolve()
+}
+
+/** Once the browser has asked, where it does. */
+async function given(asks: boolean, apply: () => void): Promise<void> {
+  if (asks && browserAsks.ms > 0) await new Promise((resolve) => setTimeout(resolve, browserAsks.ms))
+  apply()
 }
 
 /** Text mode, null until the call is told its mode just after it connects (enterCall), as the room is. */
@@ -524,6 +579,12 @@ function fromTheServer(
     changed()
     cb.onHostStoppedScreen?.()
   }
+  hostCameraStop = () => {
+    if (!open() || !me.cameraOn) return
+    me.cameraOn = false
+    changed()
+    cb.onHostStoppedCamera?.()
+  }
   browserScreenEnd = () => {
     if (!open() || !me.screenOn) return
     me.screenOn = false
@@ -543,11 +604,16 @@ function keptMic(me: RoomParticipant, cb: RoomCallbacks) {
   }
 }
 
+interface Signals {
+  hands: HandSignal
+  pointing: PointSignal
+}
+
 /**
  * A new connection's room, as the Studio's own listeners hear it: Sophia's packets (sophia-channel.ts), reactions and,
  * under a grant, the voice receipts (voice-qualification.ts). Its listeners replace the last connection's.
  */
-function listenAnew(cb: RoomCallbacks, qualification: RoomQualification | undefined): HandSignal {
+function listenAnew(cb: RoomCallbacks, qualification: RoomQualification | undefined): Signals {
   const room = fakeRoom()
   listenToSophia(room, cb)
   listenToReactions(room, (heard) => cb.onReaction?.(heard))
@@ -558,7 +624,16 @@ function listenAnew(cb: RoomCallbacks, qualification: RoomQualification | undefi
     const p = others().find((o) => o.identity === identity)
     if (p) cb.onHandRaised?.(p.name)
   }
-  return handSignal(room, sendHand, () => cb.onChange(), { onRaised })
+  const changed = () => cb.onChange()
+  return {
+    hands: handSignal(room, sendHand, changed, { onRaised }),
+    pointing: pointSignal(
+      room,
+      () => VIEWER_ID,
+      () => Promise.resolve(),
+      changed,
+    ),
+  }
 }
 
 /** Leaving, as LiveKit leaves: this page's end told first, then the call's tracks go; a slow or failed disconnect too. */
@@ -587,7 +662,7 @@ export function connectRoom(_url: string, _token: string, cb: RoomCallbacks, gra
   const me = viewer()
   const mode: CallMode = { text: null }
   let open = true
-  const hands = listenAnew(cb, grant)
+  const { hands, pointing } = listenAnew(cb, grant)
   const tracks = callTracks()
   // Nothing more is heard from a room this connection left or lost, as LiveKit emits nothing after a disconnect.
   onPeopleChange(() => {
@@ -619,7 +694,7 @@ export function connectRoom(_url: string, _token: string, cb: RoomCallbacks, gra
     audioBlocked: soundBlocked,
     ...voices,
     startAudio,
-    feeds: () => (me.cameraOn ? [ownFeed(me.identity), ...theirs()] : theirs()),
+    feeds: () => [...mine(me), ...theirs()],
     setMicrophone: device('microphone', 'micOn'),
     setCamera: device('camera', 'cameraOn'),
     setScreenShare: device('screen', 'screenOn'),
@@ -627,6 +702,8 @@ export function connectRoom(_url: string, _token: string, cb: RoomCallbacks, gra
     setBackground,
     sendReaction,
     setHand: hands.set,
+    points: pointing.all,
+    setPoint: pointing.set,
     setIncomingVideo: (on) => {
       asked.push(`incoming:${on ? 'on' : 'off'}`)
       incoming = on

@@ -45,9 +45,9 @@ export function wordsOf(kept: unknown): string {
  * The address with the room's chat open in it (`?panel=chat`, which the Studio reads as it opens): the carried words are
  * in the chat's composer, so the person arrives looking at them. Pure.
  */
-export function chatOpenIn(path: string, search: string, hash: string): string {
+export function chatOpenIn(path: string, search: string, hash: string, panel: 'chat' | 'brief' = 'chat'): string {
   const params = new URLSearchParams(search)
-  params.set('panel', 'chat')
+  params.set('panel', panel)
   return `${path}?${params.toString()}${hash}`
 }
 
@@ -55,6 +55,12 @@ export function chatOpenIn(path: string, search: string, hash: string): string {
 export function showChat(): void {
   const { pathname, search, hash } = window.location
   window.history.replaceState(window.history.state, '', chatOpenIn(pathname, search, hash))
+}
+
+/** And its brief, in the same way: for what is read there before it is decided (home/Asked.tsx). */
+export function showBrief(): void {
+  const { pathname, search, hash } = window.location
+  window.history.replaceState(window.history.state, '', chatOpenIn(pathname, search, hash, 'brief'))
 }
 
 /** Shown under the entrance while Home's composer holds words. */

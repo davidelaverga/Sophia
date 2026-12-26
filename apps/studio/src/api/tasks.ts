@@ -26,6 +26,7 @@ export const shownTask = (t: ServedTask): ProjectTask => ({
   ownerName: t.ownerName,
   from: fromOf(t.origin),
   by: t.createdBy,
+  byName: t.createdByName,
   at: t.createdAt,
   doneBy: t.doneBy,
   doneAt: t.doneAt,

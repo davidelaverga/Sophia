@@ -98,6 +98,10 @@ export function stable(kind: CandidateKind, id: string): string {
   return `${kind}:${id.replace(/[^\w.-]+/g, '_').slice(0, room)}~${hashOf(id)}`
 }
 
+/** What a need goes by, once it is a candidate. */
+export const idOf = ({ kind, id }: Pick<NeedFacts, 'kind' | 'id'>): string =>
+  stable(isKnownKind(kind) ? kind : 'other', id)
+
 /** One need as a candidate; null when its scope cannot be read from the record. */
 function fromNeed(need: NeedFacts, projects: readonly ProjectSummary[], now: number, source: Source): Candidate | null {
   const scope = scopeOf(need, projects)
@@ -106,7 +110,7 @@ function fromNeed(need: NeedFacts, projects: readonly ProjectSummary[], now: num
   const kind: CandidateKind = known ?? 'other'
   const waits = need.kind === 'guest' || need.kind === 'permission'
   return {
-    id: stable(kind, need.id),
+    id: idOf(need),
     kind,
     ref: refOf(need),
     scope,

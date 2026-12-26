@@ -1,0 +1,60 @@
+/* Office, Plain and, in the call, Faces (ModeSwitch.tsx): the mark goes from the one to the next, and while a hand has it, with the hand. */
+.ways {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--stops), 1fr);
+  height: 36px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.ways[data-held] {
+  cursor: grabbing;
+}
+.ways-mark {
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / var(--stops));
+  border-radius: 999px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-card-far);
+  translate: calc(var(--to) * 100%) 0;
+  transition:
+    translate var(--vn-motion-duration-piece) var(--vn-motion-easing-spring),
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-spring);
+}
+.ways:active > .ways-mark {
+  scale: 1.04 0.92;
+}
+.ways[data-held] > .ways-mark {
+  scale: 1.07 0.94;
+  transition: scale var(--vn-motion-duration-focus) var(--vn-motion-easing-spring);
+}
+.ways > button {
+  position: relative;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: inherit;
+  transition: color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.ways > button:hover,
+.ways > [aria-checked='true'] {
+  color: var(--text);
+}
+.ways[data-held] .tip {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ways-mark,
+  .ways > button {
+    transition: none;
+  }
+}
