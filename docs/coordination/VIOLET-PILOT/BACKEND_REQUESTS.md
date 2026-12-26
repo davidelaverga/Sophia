@@ -377,7 +377,7 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 - **Open for the owner.** Whether she may know what is on that person's Home as she is asked about it: what waits on them, their day and their tasks, read as that person, for that talk only. Until that is said she
   doesn't, and nothing on Home says she does. And whether a yes said aloud is enough for what can't be taken back, or it has to be pressed: whoever is in the room can say it.
 
-## Seen by the others, and on every device (27 December 2026)
+## Seen by the others, and on every device (26 December 2026)
 
 ### 22. A person's figure, and how a room looks to them
 
@@ -390,7 +390,7 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 - **Not asked for.** A picture, or anything measured from a face. A figure is chosen from what there is.
 - **Open for the owner.** Whether a guest has one; whether a room looks the same to everyone, and then who may change it; and that the erasure of an account takes both.
 
-## The day on Home (27 December 2026)
+## The day on Home (26 December 2026)
 
 ### 23. All of a person's meetings today
 
