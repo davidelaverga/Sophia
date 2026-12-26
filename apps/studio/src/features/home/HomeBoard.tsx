@@ -337,7 +337,7 @@ export function HomeBoard(props: HomeBoardProps) {
   const calm = <AtRest {...{ given, day, projects, ...meets }} empty={emptyOf(projects, shelved, briefs)} />
   const pieces: Readonly<Record<Piece, ReactNode>> = {
     you: <You {...{ identity, now }} />,
-    space: <Space space={space.is} onPersonal={onPersonal} />,
+    space: <Space space={space.is} account={accountOf(identity)} onPersonal={onPersonal} />,
     waits: <First {...{ given, projects, moment, onAct, calm }} most={LINES[shape]} onEnter={into('joins')} />,
     today: <Today {...{ identity, now, known, ...meets }} begun={given.begun} day={restOf(day, lead)} />,
     notes: <Notes space={space.is} onNotes={onNotes} />,

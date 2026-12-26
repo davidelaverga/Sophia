@@ -666,6 +666,25 @@ textarea.hb-field {
   color: var(--hb-soft);
   font-size: 13px;
 }
+/* What of it isn't over, or is new, is told apart from what was only left there. */
+.hb-space[data-is] .hb-only {
+  color: var(--hb-ink);
+  font-weight: 560;
+}
+.hb-space[data-is='answered'] .hb-only {
+  color: var(--hb-hers);
+}
+.hb-space:is([data-is='failed'], [data-is='unsent']) .hb-only {
+  color: var(--hb-stop);
+}
+.hb-space[data-is='thinking'] .hb-only {
+  animation: hb-thinks var(--vn-motion-duration-board-talks) infinite;
+}
+@keyframes hb-thinks {
+  50% {
+    opacity: 0.45;
+  }
+}
 
 /* ── Their day ───────────────────────────────────────────────────────────────────────────────────────────────────── */
 .hb-today {

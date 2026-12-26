@@ -1,5 +1,5 @@
 // A talk with Sophia in one's own space that goes on (`fx=map,self`, next-personal.ts): what is written is taken, and she answers it a
-// moment after, with what the demo's Sophia says (personal-replies.ts). `self=slow` has her take a while; `self=fails`, the first of them
+// moment after, with what the demo's Sophia says (personal-replies.ts). `self=slow` has her take a while, and `self=late` a long one; `self=fails`, the first of them
 // gets no answer, and asked again it does; `self=long`, a long answer; `self=notes`, she suggests a note with it; `self=new`, nothing
 // was ever said. `self=tonight` and `self=first` are an evening of Mara's with a voice and things made (self-story.ts), and what is written
 // is followed there where it can be. Nothing leaves the page. Simulated.
@@ -73,14 +73,41 @@ function keptBefore(fx: ReadonlySet<string>, base: PersonalSpace): readonly Pers
     : base.notes
 }
 
+/**
+ * How the server is made to fail (`self=…`, or by the Simulation's buttons): it refuses what is sent; takes it, and its answer is lost on the way
+ * back; loses it on the way there; never answers; says the session is over; or isn't there at all, for reads too.
+ */
+export const FAULTS = ['refuses', 'breaks', 'loses', 'hangs', 'ends', 'down'] as const
+export type Fault = (typeof FAULTS)[number]
+const REFUSED = { code: 'internal', message: 'It couldn’t be kept', retry: 'never' }
+/** Until whoever asked no longer waits. */
+const never = (signal: AbortSignal | null) =>
+  new Promise<Response>((_, fails) => signal?.addEventListener('abort', () => fails(new TypeError('Aborted'))))
+const lost = () => Promise.reject(new TypeError('Failed to fetch'))
+
+interface Words {
+  text?: string
+  decision?: string
+}
+/** Under which key a write comes, and until when it is waited for. */
+interface How {
+  key: string
+  signal: AbortSignal | null
+}
+
 /** What there is, as it is served, and what is done with it. */
 export class SelfServer {
+  /** What goes wrong now; null while all is well. */
+  fault: Fault | null
+  /** How long she takes to answer. */
+  takes: number
   private readonly base: PersonalSpace
   private readonly fx: ReadonlySet<string>
   private readonly said: Said[]
   private notes: readonly PersonalNote[]
   private revision = 1
-  private fails: boolean
+  /** The next of her answers can't be given. */
+  fails: boolean
   /** Whether what is written is followed in the evening there is. */
   private follows: Takes = nobody
 
@@ -90,6 +117,8 @@ export class SelfServer {
     this.said = saidBefore(fx, base).map((turn) => ({ turn, due: null }))
     this.notes = keptBefore(fx, base)
     this.fails = fx.has('self=fails')
+    this.takes = fx.has('self=late') ? 30_000 : fx.has('self=slow') ? 9000 : 2600
+    this.fault = FAULTS.find((is) => fx.has(`self=${is}`)) ?? null
   }
   followedBy(is: Takes): void {
     this.follows = is
@@ -99,14 +128,18 @@ export class SelfServer {
     const turns = this.said.map(({ turn }) => turn)
     return { ...this.base, revision: this.revision, turns, notes: [...this.notes] }
   }
+  /** The answer to any read, where the server isn't there; null while it is. */
+  isDown(): Promise<Response> | null {
+    return this.fault === 'down' ? json({ ...REFUSED, code: 'unavailable' }, 503) : null
+  }
   /** What came after the last one that was read, while an answer is waited for. */
   page(after: number): Promise<Response> {
     const turns = this.space().turns.filter((t) => t.seq > after)
     return json({ revision: this.revision, turns, pending: this.said.some(({ due }) => due !== null) })
   }
   /** What is written to it, by its address; null for what it doesn't take. */
-  wrote(path: string, { text = '', decision }: { text?: string; decision?: string }): Promise<Response> | null {
-    if (path === 'turns') return this.sends(text)
+  wrote(path: string, { text = '', decision }: Words, how: How): Promise<Response> | null {
+    if (path === 'turns') return this.sends(text, how)
     if (path === 'notes') return json(receipt('keep_note', { noteId: this.keeps(text, null).id }))
     const [, what, id = '', done] = /^(turns|notes|suggestions)\/([^/]+)\/(retry|forget|decision)$/u.exec(path) ?? []
     if (what === 'notes' && done === 'forget') return this.forgets(id)
@@ -154,16 +187,29 @@ export class SelfServer {
     return this.fx.has('self=notes') ? { id: uuid(), text: 'Say it to them before Friday', state: 'open' } : null
   }
   private get answersAt(): number {
-    return Date.now() + (this.fx.has('self=slow') ? 9000 : 2600)
+    return Date.now() + this.takes
   }
   /** Followed in the evening there is, she says and does it there; if not, she answers it from here. */
-  private sends(text: string): Promise<Response> {
+  private sends(text: string, { key, signal }: How): Promise<Response> {
+    const { fault } = this
+    if (fault === 'hangs') return never(signal)
+    if (fault === 'loses') return lost()
+    if (fault === 'ends') return json({ ...REFUSED, code: 'unauthenticated', retry: 'reauthorize' }, 401)
+    if (fault === 'refuses' || fault === 'down') return json(REFUSED, 500)
+    // Sent again under its key, it is the same one: it is in the talk already.
+    const had = this.keys.get(key)
+    const took = had ?? this.keeping(text)
+    this.keys.set(key, took)
+    return fault === 'breaks' ? lost() : json(took)
+  }
+  private readonly keys = new Map<string, PersonalReceipt>()
+  private keeping(text: string): PersonalReceipt {
     const does = this.follows(text)
     if (does) setTimeout(does, 350)
     const turn = does
       ? this.add('person', text, { reply: 'answered' })
       : this.add('person', text, { reply: 'pending' }, this.answersAt)
-    return json(receipt('send_turn', { turnId: turn.id, seq: turn.seq }))
+    return receipt('send_turn', { turnId: turn.id, seq: turn.seq })
   }
   private asksAgain(id: string): Promise<Response> | null {
     const one = this.said.find(({ turn }) => turn.id === id)

@@ -43,9 +43,17 @@ const MOVES: Readonly<Record<Mode, Partial<Mood>>> = {
   offline: { pale: 1 },
   stopped: { pale: 0.3 },
 }
+/** The key of what is on its way (conversation-view.ts), and how long it takes to go back. */
+const SENDING = 'sending'
+const BACK = 460
 const px = (n: number) => `${n.toFixed(2)}px`
 const to = (x: number, y: number, s?: number) =>
   `translate(${px(x)},${px(y)})${s === undefined ? '' : ` scale(${s.toFixed(4)})`}`
+/** One is in the field, and something is written in it. */
+const isWriting = (foot: HTMLElement) => {
+  const at = document.activeElement
+  return at instanceof HTMLTextAreaElement && at.value !== '' && foot.contains(at)
+}
 const between = (x: number) => Math.max(0, Math.min(1, x))
 
 export class Stage {
@@ -65,6 +73,8 @@ export class Stage {
   private leaves = -Infinity
   private comes = -Infinity
   private where = ''
+  private sent: HTMLElement | null = null
+  private tall = 0
   private readonly pointer = { x: 0, y: 0, on: false }
   private readonly tones = { up: '', low: '' }
   private readonly orb = new Springs({ x: 0, y: 0, r: 20 }, 120, 19)
@@ -121,17 +131,53 @@ export class Stage {
     this.laid = laid
     if (!first && where !== this.where) this.leaves = performance.now()
     this.where = where
+    this.makesRoom()
     this.turnsTo(laid)
     const goes = first ? 'at' : 'to'
     this.orb[goes](laid.orb)
     this.her[goes](laid.her)
     this.foot[goes](laid.foot)
     this.margin[goes](laid.margin ? { x: laid.margin.x, y: laid.margin.y, o: 1 } : { o: 0 })
+    this.sentOn(items, first)
     this.choices[goes]({ x: laid.choices.x, y: laid.choices.y, o: Number(this.parts.choices.childElementCount > 0) })
     for (const item of items) this.puts(item, laid.at.get(item), first)
     const gone = new Set(items.map((item) => item.key))
     for (const key of this.pos.keys()) if (!gone.has(key)) this.pos.delete(key)
     if (first) this.scroll.at(laid.roll?.to ?? 0)
+  }
+  /** There is more to be said by her name, or less: it is read once what is under it has made room. */
+  private makesRoom(): void {
+    const tall = this.parts.her.offsetHeight
+    if (Math.abs(tall - this.tall) > 20) this.leaves = Math.max(this.leaves, performance.now() - 200)
+    this.tall = tall
+  }
+  /**
+   * What is on its way is the one that got there, under another name: it stays where it is. One that didn't get there goes back to
+   * the field, where its words are.
+   */
+  private sentOn(items: readonly Item[], first: boolean): void {
+    const [pos, is] = [this.pos.get(SENDING), items.find((item) => item.key === SENDING)]
+    if (is) this.sent = is.el
+    if (is || !pos) return
+    const heir = items.find((item) => item.now && item.who === 'you' && !this.pos.has(item.key))
+    if (heir) this.pos.set(heir.key, pos)
+    else if (this.sent && !first) this.goesBack(this.sent, pos)
+    this.sent = null
+  }
+  private goesBack(el: HTMLElement, pos: Pos): void {
+    const copy = el.cloneNode(true)
+    if (!(copy instanceof HTMLElement)) return
+    copy.ariaHidden = 'true'
+    copy.removeAttribute('data-key')
+    this.parts.root.append(copy)
+    const [x, y] = [pos.get('x'), pos.get('y')]
+    const steps = [
+      { transform: to(x, y), opacity: 1 },
+      { opacity: 0.9, offset: 0.7 },
+      { transform: to(x, this.foot.one('y').t), opacity: 0 },
+    ]
+    copy.animate(steps, { duration: BACK, easing: 'cubic-bezier(0.5, 0, 0.75, 0.4)', fill: 'both' }).onfinish = () =>
+      copy.remove()
   }
   /** To a page that rolls, and from one, each goes on from where it is seen, and not from where it is on the page. */
   private turnsTo({ roll, choices, margin }: Laid): void {
@@ -166,6 +212,8 @@ export class Stage {
   private bornAt(item: Item, at: { x: number; y: number; o: number; s: number }, first: boolean) {
     if (first) return at
     if (item.thing && !item.apart) return { x: this.orb.get('x'), y: this.orb.get('y'), s: 0.03, o: 0.4 }
+    // What one writes leaves the field it was written in.
+    if (item.key === SENDING) return { ...at, y: this.foot.get('y') - 8, o: 0.3 }
     return { ...at, y: at.y + 30, o: 0 }
   }
   /** Its letters are of another size: it goes there from the size it was. */
@@ -205,7 +253,8 @@ export class Stage {
     const [x, y] = [this.pointer.x - this.orb.get('x'), this.pointer.y - this.orb.get('y')]
     const far = Math.hypot(x, y) || 1
     const near = this.pointer.on ? Math.min(1, far / 260) : 0
-    this.light.looks = { x: (x / far) * near, y: (y / far) * near }
+    // One is writing: it is there she looks.
+    this.light.looks = isWriting(this.parts.foot) ? { x: 0, y: 0.9 } : { x: (x / far) * near, y: (y / far) * near }
   }
   private drawsHer(laid: Laid, loud: number, at: number): void {
     const { orb, glow, her } = this.parts

@@ -72,6 +72,11 @@ const fetchWorld =
       }
     : null
 
+// Her answer in the person's own space is waited for wherever one is, and said to whoever isn't there: only with the space face to face.
+const Watch = fetchWorld
+  ? lazy(() => import('../features/personal/face/Watch.ts').catch(() => ({ default: () => null })))
+  : null
+
 // Home while Personal is locked says only that: nothing of the project one comes from stays on the model behind it.
 const Cleared = fetchWorld
   ? lazy(() => import('../features/map/world/Cleared.tsx').catch(() => ({ default: () => null })))
@@ -460,6 +465,25 @@ function ShellsUnderLock({ locked, ...props }: ShellsProps & { locked: boolean }
   )
 }
 
+interface BeyondProps {
+  identity: Identity
+  locked: boolean
+  here: boolean
+  goTo: (place: Place) => void
+  toast: ReturnType<typeof useToast>
+}
+/** What is said of anywhere, wherever one is. */
+const Beyond = ({ goTo, toast, ...rest }: BeyondProps) => (
+  <>
+    {Watch && (
+      <Suspense fallback={null}>
+        <Watch {...rest} onGo={() => goTo('personal')} />
+      </Suspense>
+    )}
+    <Toast notice={toast.notice} onHide={toast.hide} />
+  </>
+)
+
 function SignedIn(props: SignedInProps) {
   const { identity, notice, routing, onChooseDev } = props
   const { route, open, openAt, leave, goTo } = routing
@@ -517,7 +541,7 @@ function SignedIn(props: SignedInProps) {
           onSignOutEverywhere={out.signOutEverywhere}
         />
       </HomeOrPilot>
-      <Toast notice={toast.notice} onHide={toast.hide} />
+      <Beyond {...{ identity, goTo, toast }} locked={lock.locked} here={!project && route.place === 'personal'} />
     </>
   )
 }

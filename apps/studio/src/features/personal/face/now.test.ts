@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Row } from '../conversation-view.ts'
-import { hasMore, herLine, nowOf, waited } from './now.ts'
+import { hasMore, nowOf, waited } from './now.ts'
 
 const turn = (key: string, author: 'person' | 'sophia', text = key, createdAt = '2026-12-25T20:00:00.000Z'): Row => ({
   kind: 'turn',
@@ -17,7 +17,6 @@ const day: Row = { kind: 'day', key: 'day', label: 'Today', note: null }
 const failed: Row = { kind: 'failed', key: 'failed', turnId: 'b' }
 const typing: Row = { kind: 'typing', key: 'typing', first: true }
 const keys = (rows: readonly Row[]) => rows.map((r) => r.key)
-const asked = { sending: false, listening: false, can: true }
 
 describe('what is now', () => {
   it('is what was said last and what it answers, with what goes with it', () => {
@@ -45,22 +44,7 @@ describe('what is now', () => {
   })
 })
 
-describe('what is said beside her name', () => {
-  it('is what is going on, and since when once she is at it', () => {
-    assert.equal(herLine({ ...asked, now: [turn('b', 'person'), turn('B', 'sophia')] })?.words, 'is here')
-    assert.equal(
-      herLine({ ...asked, now: [turn('b', 'person'), typing], sending: true })?.words,
-      'is getting your message',
-    )
-    const writes = herLine({ ...asked, now: [turn('b', 'person'), typing] })
-    assert.deepEqual(writes, { words: 'is thinking', since: '2026-12-25T20:00:00.000Z' })
-  })
-
-  it('is left to the row that says it with what can be done, and to the field where she can’t answer', () => {
-    assert.equal(herLine({ ...asked, now: [turn('b', 'person'), failed] }), null)
-    assert.equal(herLine({ ...asked, now: [turn('b', 'person')], can: false }), null)
-  })
-
+describe('how long it has been', () => {
   it('counts a wait only once it is one, and only while something true is known of it', () => {
     assert.deepEqual([1, 12.7, 130, 4000, -5].map(waited), ['', '12 s', '2 min', '', ''])
   })

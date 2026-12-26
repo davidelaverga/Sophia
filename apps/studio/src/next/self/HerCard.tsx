@@ -1,6 +1,6 @@
 // By her name, what she is doing, and where it isn't as it was asked, why and what can be done; and, pressed, all that has happened.
 import { useEffect, useState, type Ref } from 'react'
-import { waited, type HerLine } from '../../features/personal/face/now.ts'
+import { waited } from '../../features/personal/face/now.ts'
 import { useNow } from '../../app/use-now.ts'
 import type { Done, HerIs } from './store.ts'
 
@@ -31,20 +31,16 @@ function Did({ did }: { did: readonly Done[] }) {
   )
 }
 
-/** For how long, told as it goes: by the page's clock what she does here, and by the day's what is served. */
-function Waited({ her, line }: { her: HerIs | null; line: HerLine | null }) {
-  const now = useNow(1000)
-  const since = her?.since ?? null
-  const seconds =
-    since !== null ? (performance.now() - since) / 1000 : line?.since ? (now - Date.parse(line.since)) / 1000 : null
-  return seconds === null ? null : <span className="self-secs">{waited(seconds)}</span>
+/** For how long, told as it goes, by the page's clock. */
+function Waited({ since }: { since: number }) {
+  useNow(1000)
+  return <span className="self-secs">{waited((performance.now() - since) / 1000)}</span>
 }
 
 interface Props {
   card: Ref<HTMLDivElement>
-  /** What she does here; null while the talk says it. */
+  /** What goes on; null where what is said right under her says it. */
   her: HerIs | null
-  line: HerLine | null
   did: readonly Done[]
 }
 
@@ -87,29 +83,32 @@ function Why({ why, acts }: Pick<HerIs, 'why' | 'acts'>) {
   )
 }
 
-/** Hers, and what she does, or what the talk says of her. */
-const saysOf = (her: HerIs | null, line: HerLine | null) =>
-  her ?? { name: 'Sophia', is: 'rest', says: line?.words ?? '' }
+/** The same, for whoever hears the page: where something isn't as it was asked. What she answers is said already. */
+const heardOf = ({ says, why }: HerIs) => (why ? `Sophia ${says}. ${why}` : '')
 
-export function HerCard({ card, her, line, did }: Props) {
+export function HerCard({ card, her, did }: Props) {
   const [told, setTold] = useState(false)
   useAway(told, () => setTold(false))
-  const { name, is, says } = saysOf(her, line)
   return (
-    <div ref={card} className="self-her" data-is={is} hidden={!her && !line}>
-      <p className="self-line">
-        <button
-          type="button"
-          aria-expanded={told}
-          aria-label="Sophia: what has happened"
-          onClick={() => setTold(!told)}
-        >
-          {name}
-        </button>{' '}
-        {says && <span>{says}</span>} <Waited her={her} line={line} />
+    <>
+      <p className="sr-only" role="status">
+        {her && heardOf(her)}
       </p>
-      {her && <Why {...her} />}
-      {told && <Did did={did} />}
-    </div>
+      <div ref={card} className="self-her" data-is={her?.is ?? 'rest'} hidden={!her}>
+        <p className="self-line">
+          <button
+            type="button"
+            aria-expanded={told}
+            aria-label="Sophia: what has happened"
+            onClick={() => setTold(!told)}
+          >
+            {her?.name}
+          </button>{' '}
+          {her?.says && <span>{her.says}</span>} {her && her.since !== null && <Waited since={her.since} />}
+        </p>
+        {her && <Why {...her} />}
+        {told && <Did did={did} />}
+      </div>
+    </>
   )
 }

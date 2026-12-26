@@ -497,7 +497,7 @@ const servePilot = (
   serveKnows(pathname, search, method, init) ??
   serveNew(pathname, method, init) ??
   serveMap(pathname, method, init, passOn) ??
-  personal.serve(pathname, method, search, init?.body) ??
+  personal.serve(pathname, method, search, init) ??
   serveResearch(pathname, method, passOn) ??
   serveBuild(pathname + search, method, init, fx) ??
   serveStudio(pathname, method, init, fx)

@@ -378,6 +378,7 @@
 }
 .self-her[data-align='center'] .self-why {
   margin-inline: auto;
+  text-wrap: balance;
 }
 .self-her:is([data-is='stuck'], [data-is='offline']) .self-line {
   color: var(--hb-stop);
@@ -514,6 +515,10 @@
 }
 .self .self-foot .message-bar.message-bar:focus-within {
   box-shadow: var(--vn-shadow-self-field);
+}
+/* Its words came back to it: it is there one looks for them. */
+.self[data-unsent] .self-foot .message-bar.message-bar {
+  box-shadow: var(--vn-shadow-self-back);
 }
 .self .self-foot textarea {
   min-width: 0;

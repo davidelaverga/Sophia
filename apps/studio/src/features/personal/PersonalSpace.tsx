@@ -16,7 +16,11 @@ import {
 import type { PersonalNote, PersonalSuggestion, ProjectSummary } from '@sophia/contracts'
 import { isControlled, type ShownTurn, type SpaceRead as Space } from '../../api/personal.ts'
 import { Icon, Tip } from '@sophia/ui'
+import { copyWords } from './copy.ts'
+import type { SelfSpaceProps } from './face/self-props.ts'
 import { useFace } from './face/use-face.ts'
+import { useAway } from './face/use-looked.ts'
+import { useSent, whyOf, type Field, type Sent } from './face/use-sent.ts'
 import { WORK_PLACE } from '../../app/place-names.ts'
 import { isEvening } from '../../app/time-words.ts'
 import type { ShowToast } from '../../app/Toast.tsx'
@@ -61,6 +65,8 @@ interface Props {
   /** A long conversation read back, before what the space lists. */
   readBack: ReadBack
   read: Read
+  /** How a reply that is waited for goes: whether the server says nothing of it, and to ask it again now. */
+  waits?: { unreached: boolean; ask: () => void }
   spaceCurrent?: boolean
   spaceChecking?: boolean
   /**
@@ -606,13 +612,17 @@ interface Grows {
 
 /** Sending from the composer: how it went (SendOutcome); a failure is said, and the composer decides about the words. */
 const sender =
-  (writes: PersonalWrites, epoch: number | undefined, onFailed: (err: unknown) => void) =>
+  (writes: PersonalWrites, epoch: number | undefined, onFailed: (err: unknown) => void, sent: Sent) =>
   async (text: string, key: string): Promise<SendOutcome> => {
+    sent.begins()
     try {
       await writes.send(text, key)
       return 'sent'
     } catch (err: unknown) {
-      if (writes.here(epoch)) onFailed(err)
+      if (writes.here(epoch)) {
+        sent.fails(text, err)
+        onFailed(err)
+      }
       return unsent(err)
     }
   }
@@ -684,6 +694,10 @@ function Composer(p: {
   onListening: (listening: boolean) => void
   /** A talk runs over the field: like a space out of sight, its dictation stops first (one microphone at a time). */
   talking: boolean
+  /** How the last message went, and the field as whoever is beside it has it (face/use-sent.ts). */
+  sent: Sent
+  field: RefObject<Field | null>
+  face: boolean
 }) {
   const { account, epoch, read, writes, space, spaceChecking } = p.props
   const readiness = personalReadiness(p.props)
@@ -706,8 +720,11 @@ function Composer(p: {
       }
       destination={<PersonalRecipient readiness={readiness} read={read} checking={spaceChecking ?? false} />}
       onListening={p.onListening}
-      onSend={sender(writes, epoch, p.onFailed)}
+      onSend={sender(writes, epoch, p.onFailed, p.sent)}
       foot={<AiLine />}
+      quiet={p.face}
+      onDraft={p.sent.onDraft}
+      hold={p.field}
     />
   )
 }
@@ -797,36 +814,60 @@ interface SeenProps {
   find: ReturnType<typeof useFind>
   covered: boolean
   talking: boolean
+  unsent: Sent['unsent']
+  field: RefObject<Field | null>
   /** Her reply, waiting at the end of what is read. */
   children: React.ReactNode
 }
+const NO_WAITS = { unreached: false, ask: () => undefined }
+
+/** The talk as it is seen face to face (face/self-props.ts): what there is, how the last message went, and what can be done with it. */
+function useFaced(seen: SeenProps, shown: boolean): SelfSpaceProps {
+  const { props, rows, turns, list, actions, composer, listening, find, talking, field } = seen
+  const { account, epoch, space, notes, readBack, writes } = props
+  const { more, reading } = readBack
+  const hidden = props.hidden || props.locked
+  const sending = writes.sending?.at ?? null
+  const away = useAway({ account, space, here: shown && !hidden, goesOn: sending !== null })
+  return {
+    rows,
+    turns,
+    list,
+    actions,
+    composer,
+    listening,
+    notes,
+    away,
+    hidden,
+    sending,
+    unsent: seen.unsent,
+    whose: epoch === undefined ? null : `${account} ${String(epoch)}`,
+    read: props.read,
+    waits: props.waits ?? NO_WAITS,
+    onSend: () => field.current?.send(),
+    onStop: writes.stop,
+    onCopy: () => copied(field),
+    lens: find.lens,
+    needsAll: find.open,
+    covered: talking,
+    evening: isEvening(props.now),
+    kept: space?.notes,
+    notesPanel: <Notes props={props} actions={actions} under={talking} />,
+    write: actions.write,
+    earlier: { more, reading, read: () => void actions.readEarlier() },
+    can: personalReadiness(props).state !== 'unavailable',
+  }
+}
 
 /** The talk and the notes: face to face on the pilot, and as they are everywhere else. */
-function Seen({ props, rows, turns, list, actions, composer, listening, find, covered, talking, children }: SeenProps) {
-  const { space, notes, readBack, writes } = props
-  const { more, reading } = readBack
+function Seen(seen: SeenProps) {
+  const { props, rows, turns, list, actions, composer, find, covered, talking, children } = seen
+  const { more, reading } = props.readBack
   const notice = <ReadNotes reads={[props.read]} />
-  const panel = <Notes props={props} actions={actions} under={talking} />
   const Face = useFace(!props.hidden)
+  const faced = useFaced(seen, Face !== null)
   if (Face === 'reading') return null
-  if (Face)
-    return (
-      <Face
-        whose={props.epoch === undefined ? null : `${props.account} ${String(props.epoch)}`}
-        {...{ rows, turns, list, actions, composer, notice, listening, notes }}
-        lens={find.lens}
-        needsAll={find.open}
-        covered={talking}
-        hidden={props.hidden || props.locked}
-        evening={isEvening(props.now)}
-        kept={space?.notes}
-        notesPanel={panel}
-        write={actions.write}
-        earlier={{ more, reading, read: () => void actions.readEarlier() }}
-        sending={writes.sending !== null}
-        can={personalReadiness(props).state !== 'unavailable'}
-      />
-    )
+  if (Face) return <Face {...faced} />
   return (
     <>
       <Conversation
@@ -839,9 +880,26 @@ function Seen({ props, rows, turns, list, actions, composer, listening, find, co
         answered={children}
         lens={find.lens}
       />
-      {panel}
+      {faced.notesPanel}
     </>
   )
+}
+
+/** The person's own words, from the field: they asked for them, wherever the page is by then. */
+const copied = (field: RefObject<Field | null>) =>
+  copyWords(
+    field.current?.text() ?? '',
+    () => true,
+    () => undefined,
+  )
+
+/** How the last message went. Face to face it is said by her name, with what can be done (face/told.ts); elsewhere in a toast. */
+function useHow(turns: readonly ShownTurn[], onFailed: (err: unknown) => void) {
+  const face = useFace(false) !== null
+  const field = useRef<Field | null>(null)
+  const sent = useSent(turns, field)
+  const onUnsent = useCallback((err: unknown) => (face && whyOf(err) ? undefined : onFailed(err)), [face, onFailed])
+  return { face, field, sent, onUnsent }
 }
 
 export function PersonalSpace(props: Props) {
@@ -855,6 +913,7 @@ export function PersonalSpace(props: Props) {
   const onFailed = useCallback((err: unknown) => toast(personalFailure(err)), [toast])
   const actions = useActions(props, onFailed)
   const { turns, rows } = useRows(props)
+  const { face, field, sent, onUnsent } = useHow(turns, onFailed)
   useWelcomeBack(props, turns)
   const waiting = rows.some((r) => r.kind === 'typing')
   const said = useHeard(space, turns, waiting)
@@ -864,7 +923,8 @@ export function PersonalSpace(props: Props) {
     <Composer
       props={props}
       starter={actions.starter}
-      onFailed={onFailed}
+      onFailed={onUnsent}
+      {...{ sent, field, face }}
       onListening={setListening}
       talking={talk.talking}
     />
@@ -885,7 +945,11 @@ export function PersonalSpace(props: Props) {
       </p>
       <Head count={space?.notes.length} {...{ notes, find }} onTalk={talk.start} under={talk.talking} />
       <div className="c3-body" ref={body} data-beside={beside || undefined}>
-        <Seen {...{ props, rows, turns, list, actions, composer, listening, find, covered }} talking={talk.talking}>
+        <Seen
+          {...{ props, rows, turns, list, actions, composer, listening, find, covered, field }}
+          talking={talk.talking}
+          unsent={sent.unsent}
+        >
           {latest.behind ? <Answered onPress={latest.toEnd} /> : null}
         </Seen>
         {talk.view}

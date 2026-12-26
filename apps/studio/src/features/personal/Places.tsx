@@ -404,7 +404,9 @@ interface View {
   props: PlacesProps
   now: Date
   layers: Layers
-  space: ReturnType<typeof usePersonalSpace>
+  space: ReturnType<typeof usePersonalSpace>['space']
+  /** How a reply that is waited for goes. */
+  waits: ReturnType<typeof usePersonalSpace>['waits']
   /** What the places may show of the space: nothing while it is locked, not even what was read before it shut. */
   personal: Space | undefined
   /** A long conversation read back, before what the space lists. */
@@ -593,6 +595,7 @@ function Personal({ v }: { v: View }) {
       epoch={v.personal?.epoch ?? v.projects.data?.personalEpoch}
       readBack={v.readBack}
       read={personalRead(v)}
+      waits={v.waits}
       spaceCurrent={v.space.isSuccess && !v.space.isFetching}
       spaceChecking={v.space.isFetching}
       stale={staleOf(v)}
@@ -795,7 +798,7 @@ export function Places(props: PlacesProps) {
   const root = useRef<HTMLDivElement>(null)
   const layers = useLayers()
   const nav = usePlaceNavigation(props, layers)
-  const space = usePersonalSpace(identity, !lock.locked)
+  const { space, waits } = usePersonalSpace(identity, !lock.locked)
   const projects = useProjects(identity)
   useReadAgainOnErasure(identity, lock.locked ? undefined : space.data, projects.data)
   const hand = useHand()
@@ -805,6 +808,7 @@ export function Places(props: PlacesProps) {
     now: useNowDate(),
     layers,
     space,
+    waits,
     personal: lock.locked ? undefined : space.data,
     readBack: useReadBack(identity, lock.locked ? undefined : space.data),
     projects,

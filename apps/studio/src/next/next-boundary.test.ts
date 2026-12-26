@@ -85,6 +85,8 @@ const FEATURES = new Set([
   'features/personal/face/now.ts',
   'features/personal/face/from-home.ts',
   'features/personal/face/self-props.ts',
+  'features/personal/face/tells.ts',
+  'features/personal/face/told.ts',
 ])
 
 /** Section 4: the Studio's own layers the pilot may read, besides features (above) and its own folder. */

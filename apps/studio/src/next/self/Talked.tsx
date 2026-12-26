@@ -16,7 +16,7 @@ interface Props {
   page: boolean
 }
 export function Talked({ props, entries, page }: Props) {
-  const { turns, actions, notice, list, earlier } = props
+  const { turns, actions, list, earlier } = props
   const [noteAt, setNoteAt] = useState<string | null>(null)
   const fresh = useFresh(entries)
   const box = useCallback(
@@ -27,7 +27,6 @@ export function Talked({ props, entries, page }: Props) {
   )
   return (
     <div ref={box} id="c-log" className="self-talked" aria-label="Conversation with Sophia" tabIndex={-1}>
-      {notice}
       {page && earlier.more && (
         <button type="button" className="self-earlier" disabled={earlier.reading} onClick={earlier.read}>
           {earlier.reading ? 'Reading…' : 'Show earlier days'}

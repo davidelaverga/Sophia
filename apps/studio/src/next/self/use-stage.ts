@@ -184,7 +184,6 @@ export function useStage({ self, mode, evening, hidden }: Goes) {
     const [parts, on, seen] = [partsOf(refs), stage.current, is.current]
     if (!parts || !on || parts.root.clientWidth === 0) return
     const items = itemsOf(parts.root, seen.things)
-    if (!items.some((item) => !item.thing)) return
     const laid = laysOut(parts, seen, items, phone)
     dresses(parts.root, laid, items, seen.open, on.tabs)
     on.lays(laid, items, `${String(seen.reads)} ${String(seen.open !== null)}`, first.current)

@@ -4,7 +4,6 @@ import { useMemo, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { daysOf, type Row } from '../../features/personal/conversation-view.ts'
 import { FindLens } from '../../features/personal/Find.tsx'
-import { useOnline } from '../../features/personal/online.ts'
 import type { SelfSpaceProps } from '../../features/personal/face/self-props.ts'
 import { answers, goesTo, opens, readsBack, toNow } from './acts.ts'
 import { Beside } from './Beside.tsx'
@@ -12,12 +11,13 @@ import { Foot } from './Foot.tsx'
 import { HerCard } from './HerCard.tsx'
 import { NOTES } from './notes.ts'
 import { Paper } from './Paper.tsx'
-import { entriesOf, type Entry } from './said.ts'
-import { useSelf, type Act, type Self } from './store.ts'
+import { entriesOf } from './said.ts'
+import { useSelf, type Act, type HerIs, type Mode, type Self } from './store.ts'
 import { Talked } from './Talked.tsx'
-import { AT_REST, lineOf, modeOf, useAnswered, useBegins, useHints, useNotes, useOwn } from './use-self.ts'
+import { AT_REST, useAnswered, useBegins, useHints, useNotes, useOwn } from './use-self.ts'
 import { useKeys } from './use-keys.ts'
 import { useStage } from './use-stage.ts'
+import { useTold } from './use-told.ts'
 import { useWheel } from './use-wheel.ts'
 import '../theme/self.css'
 import './things/things.css'
@@ -116,7 +116,28 @@ function Turn({ button, page, open, hidden }: TurnProps) {
 /** Find is of everything, and goes to what it has found. */
 const seenIn = (self: Self, { needsAll, lens }: SelfSpaceProps): Self =>
   needsAll ? { ...self, reads: true, open: null, back: lens?.current?.key ?? self.back } : self
-const hasMore = (entries: readonly Entry[]) => entries.some((one) => !one.now && one.kind !== 'day')
+
+const AT_EASE: ReadonlySet<Mode> = new Set<Mode>(['rest', 'wait', 'listen', 'stopped'])
+/** What goes on here, or what the talk says of itself where that isn't as it was asked. Without a word from either, it is said under her. */
+const saysOf = (here: HerIs | null, told: HerIs | null): HerIs | null =>
+  !here || (told && told.is !== 'rest' && AT_EASE.has(here.is)) ? told : here
+
+/** How it is seen, for the sheet: all of it, something open, and what was written that isn't with her. */
+const marksOf = ({ reads, open }: Self, { unsent }: SelfSpaceProps) => ({
+  'data-page': reads || undefined,
+  'data-open': open !== null || undefined,
+  'data-unsent': unsent !== null || undefined,
+})
+
+/** All that was said, and what is said by her name now. */
+function useSaid(props: SelfSpaceProps, is: Self, page: boolean) {
+  const { rows } = props
+  const entries = useMemo(() => entriesOf(rows, is.live), [rows, is.live])
+  const begun = is.did.length > 0 || entries.some((one) => one.now && one.who === 'you')
+  const told = useTold(props, { begun, answered: useAnswered(entries, page) })
+  const more = entries.some((one) => !one.now && one.kind !== 'day')
+  return { entries, her: saysOf(is.her, told), more }
+}
 
 export function SelfSpace(props: SelfSpaceProps) {
   const { needsAll, notes, rows } = props
@@ -125,26 +146,18 @@ export function SelfSpace(props: SelfSpaceProps) {
   const self = seenIn(is, props)
   const page = self.reads
   const panel = useNotes(props, is.open)
-  const entries = useMemo(() => entriesOf(rows, is.live), [rows, is.live])
-  const begun = is.did.length > 0 || entries.some((one) => one.now && one.who === 'you')
-  const online = useOnline()
-  const line = lineOf(props, { online, begun, answered: useAnswered(entries, page) })
-  const mode = modeOf(is, props, { line, online })
+  const { entries, her, more } = useSaid(props, is, page)
+  const mode = her?.is ?? 'stuck'
   const { refs, stage, last, lays } = useStage({ self, mode, evening: props.evening, hidden: props.hidden })
   const hints = useHints(refs.foot, !AT_REST.has(mode) || is.choices.length > 0)
-  useWheel(refs.root, last, needsAll || !hasMore(entries))
+  // Find is open: it is all of it, for as long as it is.
+  const turns = !needsAll && (page || more)
+  useWheel(refs.root, last, needsAll || !more)
   useBegins(props, stage)
   useKeys(props.covered || props.hidden || needsAll)
   return (
     <FindLens value={props.lens}>
-      <div
-        ref={refs.root}
-        className="self"
-        data-page={page || undefined}
-        data-open={self.open !== null || undefined}
-        data-typing-scope
-        inert={props.covered}
-      >
+      <div ref={refs.root} className="self" {...marksOf(self, props)} data-typing-scope inert={props.covered}>
         <div ref={refs.tint} className="self-tint" aria-hidden />
         <div ref={refs.glow} className="self-glow" aria-hidden />
         <Talked {...{ props, entries, page }} />
@@ -158,15 +171,10 @@ export function SelfSpace(props: SelfSpaceProps) {
         {page && <Rail {...{ self, rows }} />}
         <Beside box={refs.margin} {...{ self, entries, page }} />
         <canvas ref={refs.orb} className="self-orb" aria-hidden />
-        <HerCard card={refs.her} her={is.her} line={line} did={is.did} />
+        <HerCard card={refs.her} her={her} did={is.did} />
         <Choices box={refs.choices} choices={is.choices} />
         <Hints box={refs.hints} hints={hints} onSay={(words) => void props.actions.start(words)} />
-        <Turn
-          button={refs.back}
-          page={page}
-          hidden={needsAll || (!page && !hasMore(entries))}
-          open={self.open !== null}
-        />
+        <Turn button={refs.back} page={page} hidden={!turns} open={self.open !== null} />
         <Foot foot={refs.foot} composer={props.composer} talks={is.talks} muted={is.muted} />
       </div>
     </FindLens>

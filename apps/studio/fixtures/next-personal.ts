@@ -69,35 +69,44 @@ function wordsOf(body: unknown): { text?: string; decision?: string } {
   return 'decision' in is && typeof is.decision === 'string' ? { ...text, decision: is.decision } : text
 }
 
+const NOTHING_ELSE: Readonly<Record<string, () => Promise<Response>>> = {
+  '/api/v1/personal/turns': () => json({ revision: 1, turns: [], pending: false }),
+  '/api/v1/me/invitations': () => json({ invitations: [] }),
+}
+
 /** The answer of the person's own reads and of the erasure, or null for any other request; and the space's epoch now. */
 export function startPersonal(fx: ReadonlySet<string>) {
   const [on, opened] = [fx.has('map'), Date.now()]
   let epoch = 1
   const evening = fx.has('self=tonight') || fx.has('self=first')
   const self = evening || fx.has('self') ? new SelfServer(fx, space(opened)) : null
-  if (self && evening) void import('./self-strip.ts').then((m) => m.startEvening(fx.has('self=first'), self))
+  if (self)
+    void import('./self-strip.ts').then((m) =>
+      evening ? m.startEvening(fx.has('self=first'), self) : m.startServer(self),
+    )
   const now = (): PersonalSpace =>
     epoch === 1
       ? (self?.space() ?? space(opened))
       : { ...space(opened), revision: 2, turns: [], notes: [], epoch, days: 0 }
-  const goesOn = (pathname: string, method: string, search: string, body: unknown): Promise<Response> | null => {
+  const goesOn = (pathname: string, method: string, search: string, init?: RequestInit): Promise<Response> | null => {
     const [, path] = /^\/api\/v1\/personal\/(.+)$/u.exec(pathname) ?? []
     if (!self || !path || epoch > 1) return null
     if (method === 'GET') return path === 'turns' ? self.page(Number(new URLSearchParams(search).get('after'))) : null
-    return self.wrote(path, wordsOf(body))
+    const key = new Headers(init?.headers).get('idempotency-key') ?? ''
+    return self.wrote(path, wordsOf(init?.body), { key, signal: init?.signal ?? null })
   }
-  const serve = (pathname: string, method: string, search = '', body: unknown = null): Promise<Response> | null => {
+  const isDown = (pathname: string, method: string) =>
+    method === 'GET' && pathname.startsWith('/api/v1/personal') ? self?.isDown() : null
+  const serve = (pathname: string, method: string, search = '', init?: RequestInit): Promise<Response> | null => {
     if (!on) return null
-    const answer = goesOn(pathname, method, search, body)
+    const answer = isDown(pathname, method) ?? goesOn(pathname, method, search, init)
     if (answer) return answer
     if (method === 'POST' && pathname === '/api/v1/personal/erasure') {
       epoch = 2
       return json(ERASED)
     }
     if (method !== 'GET') return null
-    if (pathname === '/api/v1/personal') return json(now())
-    if (pathname === '/api/v1/personal/turns') return json({ revision: 1, turns: [], pending: false })
-    return pathname === '/api/v1/me/invitations' ? json({ invitations: [] }) : null
+    return pathname === '/api/v1/personal' ? json(now()) : (NOTHING_ELSE[pathname]?.() ?? null)
   }
   return { serve, epoch: () => epoch }
 }

@@ -134,6 +134,9 @@ function usePinned(client: QueryClient, identity: Identity): boolean {
   )
 }
 
+/** So many reads of a reply in a row that failed, and it is the server that isn't reached, not her who is slow. */
+const UNREACHED = 2
+
 /** How long what was read of the space is good for where only a line of it is shown. */
 const GLANCE_FRESH_MS = 30_000
 
@@ -163,27 +166,24 @@ export function useLatestEpoch(identity: Identity, work: Pick<ProjectList, 'pers
   return work && Math.max(work.personalEpoch, data?.epoch ?? 0)
 }
 
+/** Whether the old way's space waits for a reply, and the last turn there is of it; a controlled one waits for none this way. */
+function waitedIn(read: SpaceRead | undefined): { waiting: boolean; last: number } {
+  const turns = read !== undefined && !isControlled(read) ? read.turns : NO_TURNS
+  return { waiting: turns.some((t) => t.reply === 'pending'), last: turns.at(-1)?.seq ?? 0 }
+}
+
 /**
- * The space, and while a reply is pending, what came after the last turn until nothing is. The server says how each
- * reply stands, a lost wait included (it reads as failed in time), so this side keeps no clock of its own. A poll that
- * fails is retried less often (pollEvery); only C5's refusal switches it to the controlled read and stops old polls.
- * A controlled space is read whole again instead (controlledEvery); once C5 pinned it, nothing read the old way
- * shows, not even what was read before.
+ * While a reply is pending, what came after the last turn until nothing is. The server says how each reply stands, a lost
+ * wait included (it reads as failed in time), so this side keeps no clock of its own. A poll that fails is retried less
+ * often (pollEvery); only C5's refusal switches it to the controlled read and stops old polls. `behind`: with the page out of
+ * sight too. It says whether the server says nothing of it, and how to ask it again now.
  */
-export function usePersonalSpace(identity: Identity, open: boolean) {
+function useReplyWaited(identity: Identity, read: SpaceRead | undefined, open: boolean, behind = false) {
   const client = useQueryClient()
-  const { queryKey, queryFn } = spaceQuery(client, identity)
-  const space = useQuery({
-    queryKey,
-    queryFn,
-    enabled: open,
-    refetchInterval: (query) => controlledEvery(query.state.data, query.state.fetchFailureCount),
-  })
+  const queryKey = ['personal', identity.name]
   const pinned = usePinned(client, identity)
-  const legacy = space.data !== undefined && !isControlled(space.data) ? space.data : undefined
-  const waiting = legacy?.turns.some((t) => t.reply === 'pending') ?? false
-  const last = legacy?.turns.at(-1)?.seq ?? 0
-  useQuery({
+  const { waiting, last } = waitedIn(read)
+  const asks = useQuery({
     queryKey: [...queryKey, 'waiting', last],
     queryFn: async ({ signal }) => {
       if (controlledPinned(client, identity.name)) return null
@@ -199,8 +199,46 @@ export function usePersonalSpace(identity: Identity, open: boolean) {
     },
     enabled: open && waiting && !pinned,
     refetchInterval: (query) => pollEvery(query.state.fetchFailureCount),
+    refetchIntervalInBackground: behind,
   })
-  return pinned && legacy ? { ...space, data: undefined } : space
+  return {
+    unreached: waiting && (asks.isError || asks.failureCount >= UNREACHED),
+    ask: () => void asks.refetch(),
+  }
+}
+
+/**
+ * The space, and while a reply is pending, what comes of it (useReplyWaited). A controlled space is read whole again
+ * instead (controlledEvery); once C5 pinned it, nothing read the old way shows, not even what was read before.
+ */
+export function usePersonalSpace(identity: Identity, open: boolean) {
+  const client = useQueryClient()
+  const { queryKey, queryFn } = spaceQuery(client, identity)
+  const space = useQuery({
+    queryKey,
+    queryFn,
+    enabled: open,
+    refetchInterval: (query) => controlledEvery(query.state.data, query.state.fetchFailureCount),
+  })
+  const waits = useReplyWaited(identity, space.data, open)
+  const pinned = usePinned(client, identity)
+  const legacy = space.data !== undefined && !isControlled(space.data)
+  return { space: pinned && legacy ? { ...space, data: undefined } : space, waits }
+}
+
+/**
+ * The space as it was read last, with a reply that is waited for still waited for, where the space itself isn't on the page
+ * (Home, a project): it is never read for that alone. `behind`: with the page out of sight too, for whoever asked to be told.
+ */
+export function useSpaceBehind(identity: Identity, open: boolean, behind: boolean): SpaceRead | undefined {
+  const client = useQueryClient()
+  const { data } = useQuery({ ...spaceQuery(client, identity), enabled: false })
+  const read = open ? data : undefined
+  // Only what comes of the wait has it read again: until then it is as good as it was.
+  const waits = read?.turns.some((t) => t.reply === 'pending') ?? false
+  useQuery({ ...spaceQuery(client, identity), enabled: waits, staleTime: Number.POSITIVE_INFINITY })
+  useReplyWaited(identity, read, open, behind)
+  return read
 }
 
 /** The read-back of a controlled space: its earlier windows' turns, oldest first, and whether more exist. */
@@ -439,6 +477,43 @@ function samePersonalSpace(client: QueryClient, identity: Identity) {
   }
 }
 
+/** The one message on its way, from the field or a way to start; and how to go on without waiting for it. */
+function useOnItsWay(client: QueryClient, identity: Identity, run: ReturnType<typeof useRun>, locked: boolean) {
+  const [sending, setSending] = useState<Sending | null>(null)
+  const [busy, setBusy] = useState(false)
+  const onItsWay = useRef(false)
+  const stopping = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (locked) setSending(null)
+  }, [locked])
+  return {
+    sending,
+    /** A message is on its way (its words may be let go: a lock). */
+    busy,
+    /** `key`: the draft's (every tab sends the same draft under it), or none for a way to start. */
+    send: async (text: string, key?: string) => {
+      if (onItsWay.current) throw new OnItsWay('Another message is on its way')
+      onItsWay.current = true
+      setBusy(true)
+      setSending({ text, at: new Date(), epoch: epochRead(client, identity.name) })
+      try {
+        // Not waited for any longer, it ends as one with no answer: it may still get there, and its key says it is the same.
+        const given = new Promise<never>((_, fails) => {
+          stopping.current = () => fails(new ApiError(0, 'outcome_unknown', 'Not waited for', 'same_admission_key'))
+        })
+        return await Promise.race([run((k, at) => sendPersonalTurn(identity.token, k, at, text), false, key), given])
+      } finally {
+        stopping.current = null
+        onItsWay.current = false
+        setBusy(false)
+        setSending(null)
+      }
+    },
+    /** The message on its way isn't waited for any longer: its words come back to whoever wrote them. */
+    stop: () => stopping.current?.(),
+  }
+}
+
 /**
  * The personal writes, each refreshing what it changed. `sending` shows a message at once, before its receipt; one is
  * on its way at a time, from the field or a way to start (OnItsWay, `busy`), so the conversation shows them in order.
@@ -447,19 +522,12 @@ function samePersonalSpace(client: QueryClient, identity: Identity) {
 export function usePersonalWrites(identity: Identity, locked: boolean) {
   const client = useQueryClient()
   const run = useRun(identity)
-  const [sending, setSending] = useState<Sending | null>(null)
-  const [busy, setBusy] = useState(false)
-  const onItsWay = useRef(false)
-  useEffect(() => {
-    if (locked) setSending(null)
-  }, [locked])
+  const way = useOnItsWay(client, identity, run, locked)
   const [welcoming, setWelcoming] = useState(false)
   const [erasures, setErasures] = useState(0)
   const { token } = identity
   return {
-    sending,
-    /** A message is on its way (its words may be let go: a lock). */
-    busy,
+    ...way,
     /** Sophia is writing her welcome back. */
     welcoming,
     /** Moves with each erasure: the composer starts afresh, its draft forgotten with everything else. */
@@ -475,20 +543,6 @@ export function usePersonalWrites(identity: Identity, locked: boolean) {
         return await run((k, at) => resumePersonalSpace(token, k, at, name))
       } finally {
         setWelcoming(false)
-      }
-    },
-    /** `key`: the draft's (every tab sends the same draft under it), or none for a way to start. */
-    send: async (text: string, key?: string) => {
-      if (onItsWay.current) throw new OnItsWay('Another message is on its way')
-      onItsWay.current = true
-      setBusy(true)
-      setSending({ text, at: new Date(), epoch: epochRead(client, identity.name) })
-      try {
-        return await run((k, at) => sendPersonalTurn(token, k, at, text), false, key)
-      } finally {
-        onItsWay.current = false
-        setBusy(false)
-        setSending(null)
       }
     },
     retry: (turnId: string, recover = false, onUnavailable?: () => void) =>

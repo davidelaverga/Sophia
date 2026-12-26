@@ -4,12 +4,9 @@ import { goesOffline, nextDay, startStory, takes } from './self-story.ts'
 import { isPlaying, plays, stopsPlaying } from './self-play.ts'
 import { hasSound, setSound } from './self-voice.ts'
 import { empty, now, set } from '../src/next/self/store.ts'
+import type { Fault, SelfServer } from './next-self.ts'
 import './self-strip.css'
 
-interface Serves {
-  followedBy: (takes: (text: string) => (() => void) | null) => void
-  nextDay: (text: string) => void
-}
 interface Button {
   label: () => string
   on?: () => boolean
@@ -28,7 +25,7 @@ const isEvening = () => location.href.includes('map=at-21')
 const evening = (is: string) => () => goesTo((fx) => [...fx.filter((one) => !/^self(?:=|$)/u.test(one)), `self=${is}`])
 
 let another = false
-function goesToNextDay(serves: Serves): void {
+function goesToNextDay(server: SelfServer): void {
   if (another) return
   another = true
   for (const { made, versions, id } of now().things) {
@@ -36,16 +33,16 @@ function goesToNextDay(serves: Serves): void {
     for (const at of [made, ...versions.map(({ when }) => when)]) at.setTime(at.getTime() - DAY)
   }
   set({ live: now().live.map((one) => ({ ...one, at: new Date(one.at.getTime() - DAY) })) })
-  serves.nextDay(nextDay())
+  server.nextDay(nextDay())
   // It is read again, as when one comes back to the page.
   window.dispatchEvent(new Event('visibilitychange'))
 }
 
-const groupsOf = (first: boolean, serves: Serves): readonly (readonly Button[])[] => [
+const groupsOf = (first: boolean, server: SelfServer): readonly (readonly Button[])[] => [
   [
     { label: () => 'The first time', on: () => first, run: evening('first') },
     { label: () => 'Tonight', on: () => !first && !another, run: evening('tonight') },
-    { label: () => 'The next day', on: () => another, run: () => goesToNextDay(serves) },
+    { label: () => 'The next day', on: () => another, run: () => goesToNextDay(server) },
   ],
   [
     { label: () => 'Block the microphone', on: () => tale.deaf, run: () => (tale.deaf = !tale.deaf) },
@@ -72,10 +69,40 @@ const groupsOf = (first: boolean, serves: Serves): readonly (readonly Button[])[
   ],
 ]
 
+/** The server, as it is made to fail: each until all is well again. */
+const NAMES: readonly (readonly [Fault, string])[] = [
+  ['refuses', 'Refuse what I send'],
+  ['breaks', 'Lose its answer on the way back'],
+  ['loses', 'Lose it on the way there'],
+  ['hangs', 'Never answer what I send'],
+  ['down', 'Server down'],
+  ['ends', 'End my session'],
+]
+const serverOf = (server: SelfServer): readonly Button[] => [
+  ...NAMES.map(([is, name]) => ({
+    label: () => name,
+    on: () => server.fault === is,
+    run: () => (server.fault = server.fault === is ? null : is),
+  })),
+  {
+    label: () => 'She takes long',
+    on: () => server.takes > LONG,
+    run: () => (server.takes = server.takes > LONG ? 2600 : 30_000),
+  },
+  { label: () => 'She can’t answer the next', on: () => server.fails, run: () => (server.fails = !server.fails) },
+]
+const LONG = 20_000
+
 /** The evening is on, and by it, at the foot of the page, what it can be made to do. */
-export function startEvening(first: boolean, serves: Serves): void {
+export function startEvening(first: boolean, server: SelfServer): void {
   startStory(first)
-  serves.followedBy(takes)
+  server.followedBy(takes)
+  draws([...groupsOf(first, server), serverOf(server)])
+}
+/** The talk as it is served, and by it how its server can be made to fail. */
+export const startServer = (server: SelfServer): void => draws([serverOf(server)])
+
+function draws(groups: readonly (readonly Button[])[]): void {
   const box = document.createElement('details')
   box.className = 'tale'
   const name = document.createElement('summary')
@@ -85,7 +112,7 @@ export function startEvening(first: boolean, serves: Serves): void {
   const draw = () => {
     for (const one of buttons) one()
   }
-  for (const group of groupsOf(first, serves)) {
+  for (const group of groups) {
     const row = document.createElement('div')
     for (const { label, on, run } of group) {
       const button = document.createElement('button')
