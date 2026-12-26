@@ -259,6 +259,27 @@ function under(c: Asked, { at, foot, over, floor, now }: Standing): Laid {
   }
 }
 
+/** No further than this is anything kept from where it would be. */
+const KEPT = 110
+/**
+ * One is about to press something by her name: it stays under the hand, and what goes with it stays by it, until the hand has gone. In
+ * a talk aloud she stays where she is all along, for as long as there is room for what is said under her.
+ */
+export function keeps(laid: Laid, was: Laid | null, held: boolean): Laid {
+  const by = was ? was.her.y - laid.her.y : 0
+  if (laid.align !== 'center' || was?.align !== 'center' || by === 0 || Math.abs(by) > KEPT) return laid
+  const room = laid.foot.y - laid.papers - 30
+  if (!held && laid.choices.y + by > room) return laid
+  const at = new Map([...laid.at].map(([item, place]) => [item, item.thing ? place : { ...place, y: place.y + by }]))
+  return {
+    ...laid,
+    at,
+    orb: { ...laid.orb, y: laid.orb.y + by },
+    her: { ...laid.her, y: laid.her.y + by },
+    choices: { ...laid.choices, y: laid.choices.y + by },
+  }
+}
+
 /** Everything, one after another as it came; she stands over the field, whatever part of it one is at. */
 export function page(c: Asked): Laid {
   const [at, foot] = [new Map<Item, Place>(), footOf(c)]

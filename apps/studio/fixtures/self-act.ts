@@ -112,7 +112,7 @@ export async function tells(id: LineId, a: Going, cues: Cues = {}): Promise<void
     }
     return check(a)
   }
-  hers('speak', 'is speaking', { acts: [{ label: 'Cut in', quiet: true, run: cutsIn }, notThat] })
+  hers('speak', 'is speaking', { acts: [notThat, { label: 'Cut in', quiet: true, run: cutsIn }] })
   let heard = 0
   const whole = await sayLine(id, (nth) => {
     heard = nth + 1

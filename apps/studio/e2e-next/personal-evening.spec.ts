@@ -211,6 +211,22 @@ test('talked aloud, each thing that goes wrong is told apart, with the way on', 
   await expect(now(page).last()).toContainText('What happened, if you want to tell me?', { timeout: 15_000 })
 })
 
+test('what one is about to press by her name doesn’t move from under the hand', async ({ context }) => {
+  const page = await open(context, 'self=tonight')
+  await press(page, 'Talk')
+  const not = page.getByRole('button', { name: 'That’s not what I said' })
+  await expect(her(page)).toContainText('is thinking', { timeout: 12_000 })
+  const was = await not.boundingBox()
+  if (!was) throw new Error('Nothing to press')
+  await page.mouse.move(was.x + was.width / 2, was.y + was.height / 2)
+  // She begins to speak, and all of it makes room for what she says.
+  await expect(her(page)).toContainText('is speaking', { timeout: 12_000 })
+  await page.waitForTimeout(700)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.getByRole('textbox', { name: 'What you said, to put right' })).toBeVisible()
+})
+
 test('when nobody speaks she waits, and then says it may be the microphone', async ({ context }) => {
   const page = await open(context, 'self=tonight')
   await page.getByText('Simulation').click()

@@ -8,7 +8,7 @@ import { Stage, type Parts } from './stage.ts'
 import { now, type Mode, type Self } from './store.ts'
 import { NOTES } from './notes.ts'
 import type { Thing } from './types.ts'
-import { face, page, type Asked, type Item, type Laid } from './views.ts'
+import { face, keeps, page, type Asked, type Item, type Laid } from './views.ts'
 
 const PHONE = '(max-width: 719px)'
 type Refs = { readonly [name in keyof Parts]: React.RefObject<Parts[name] | null> }
@@ -184,7 +184,9 @@ export function useStage({ self, mode, evening, hidden }: Goes) {
     const [parts, on, seen] = [partsOf(refs), stage.current, is.current]
     if (!parts || !on || parts.root.clientWidth === 0) return
     const items = itemsOf(parts.root, seen.things)
-    const laid = laysOut(parts, seen, items, phone)
+    const held = parts.her.querySelector('.self-acts:hover') !== null
+    const goes = laysOut(parts, seen, items, phone)
+    const laid = held || seen.talks ? keeps(goes, last.current, held) : goes
     dresses(parts.root, laid, items, seen.open, on.tabs)
     on.lays(laid, items, `${String(seen.reads)} ${String(seen.open !== null)}`, first.current)
     follows.current([...items.map(({ el }) => el), parts.her, parts.margin])
@@ -200,9 +202,11 @@ export function useStage({ self, mode, evening, hidden }: Goes) {
     first.current = true
     const sizes = new ResizeObserver(lays)
     sizes.observe(parts.root)
+    parts.her.addEventListener('pointerleave', lays)
     void document.fonts.ready.then(lays)
     return () => {
       sizes.disconnect()
+      parts.her.removeEventListener('pointerleave', lays)
       on.stop()
       stage.current = null
     }
