@@ -368,7 +368,7 @@ function saysEmpty(plan: LiveWeek): void {
 /** Only what is so: what is new in it, or that it was only noted, or that nothing is different. */
 function newsOf({ isNew, isHeard, what, noted }: Tells): string {
   if (isNew)
-    return `This is new in their week, and they see it: ${what} Say in one or two short sentences what is different, and nothing that is not there. Never say that the week is complete.`
+    return `This is new in their week, and they see it: ${what} Say in a few words what is different, without its days and hours, for they are looking at them, and nothing that is not there. Never say that the week is complete.`
   if (noted.length > 0)
     return 'You have noted it, and it is not in the week yet. Say that you have noted it, in a few words.'
   if (isHeard)
@@ -392,7 +392,7 @@ async function says(plan: LiveWeek, is: Tells): Promise<void> {
   if (plan.state.entries.length === 0) return saysEmpty(plan)
   if (next?.acts) asks(next.acts)
   const then = next ? `Then ask only this: “${next.asks}”` : 'Ask nothing more.'
-  const written = [is.isNew ? is.what : 'Alright.', next?.asks].filter(Boolean).join(' ')
+  const written = [is.isNew ? 'It’s in your week.' : 'Alright.', next?.asks].filter(Boolean).join(' ')
   await tellsOf(plan, is.what, [newsOf(is), besides(is), then].filter(Boolean).join(' '), written)
 }
 

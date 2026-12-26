@@ -67,6 +67,8 @@ export class Letter extends Sheet<readonly Paragraph[]> {
   private card: Card | null = null
   /** Told that a paragraph was emptied by hand; without it, that is refused. */
   emptied: ((id: string) => void) | null = null
+  /** It can go out from here, by the person's own press. */
+  sends = false
   /** What the paragraph one is in said before. */
   private was = ''
 
@@ -304,7 +306,7 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     if (!this.isLast || this.compares) return null
     return this.faces
       ? 'Drag it to turn it, too.'
-      : 'Press a line to change it. The letter is only here: Sophia never sends it by herself.'
+      : `Press a line to change it. The letter is only here: Sophia ${this.sends ? 'never sends it by herself' : 'doesn’t send it'}.`
   }
 
   /* ── A card, with the picture on its other side ── */

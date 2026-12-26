@@ -40,7 +40,7 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 - "Move the dinner to Saturday", "the train is at ten thirty", "no museum", "somewhere quieter for lunch", "could we stay until Monday?". Or drag a part,
   or pull its lower edge. The rest makes room; where it can't, she says why. Nothing goes where a place is known to be closed.
 - "Help me organize my week. I work Monday to Friday from nine to six." A calendar from Monday to Sunday, which fills while you talk.
-  What has its time is where you said. "I want four workouts, only between six and eight": she finds room, outlined, and says what has none.
+  What has its time is where you said. "I want four workouts, only between six and eight": she finds room, in violet, and says what has none.
 - "Plan a day in Turin on Saturday, by train from Genoa, and be back by eight." The trains Google knows, one under another, the sky by the hour, and the day step
   by step (about half a minute). "One train later in the morning." Or press one of the other trains.
 - "A trip in the snow on Sunday, by car from Genoa." Places are compared by how far they are and how much snow there is, and one is chosen by rule.

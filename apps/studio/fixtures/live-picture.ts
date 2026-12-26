@@ -145,7 +145,8 @@ export function wantsWords(wish: string): void {
       still.leaves()
       note(`Couldn’t write on the picture: ${why}`, 'no')
       hers('stuck', 'couldn’t write on it', {
-        why: `${why} The picture is as it was.`,
+        short: 'The picture is as it was.',
+        why,
         acts: [
           { label: 'Try again', run: () => wantsWords(wish) },
           { label: 'Leave it', quiet: true, run: rest },
@@ -288,7 +289,8 @@ export function goesOnPainting(): void {
       still.leaves()
       note(`Couldn’t paint it: ${why}`, 'no')
       hers('stuck', 'couldn’t paint it', {
-        why: `${why} The letter is as it was.`,
+        short: 'The letter is as it was.',
+        why,
         acts: [
           { label: 'Try again', run: goesOnPainting },
           { label: 'Leave it', quiet: true, run: () => leaves(still) },

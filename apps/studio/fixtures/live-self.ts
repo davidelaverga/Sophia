@@ -116,10 +116,12 @@ function besides(): void {
   set({ her: { ...her, acts: speaking ? [...acts, cutIn] : acts } })
 }
 const isTalked = (): boolean => voice.isTalking() && joined
+/** The way back is the microphone itself. */
+const MUTED = 'You’re muted.'
 /** What a hand has just done, or could not do, is said until it was read. */
 function isOfHand(): boolean {
   const { her } = now()
-  return her !== null && !isGoing() && (her.name !== 'Sophia' || her.says === 'saw your change')
+  return her !== null && !isGoing() && ((her.name !== 'Sophia' && her.name !== MUTED) || her.says === 'saw your change')
 }
 function seems(): void {
   if (!isTalked() || now().fixing !== null || isOfHand()) return
@@ -127,15 +129,11 @@ function seems(): void {
 }
 function isNow(): void {
   const { her, choices, muted } = now()
-  if (isGoing() || her?.is === 'stuck' || her?.is === 'offline') return besides()
+  if (isGoing() || her?.is === 'stuck' || her?.is === 'offline' || her?.is === 'yours') return besides()
   if (speaking) return hers('speak', 'is speaking', { acts: [cutIn] })
-  if (muted)
-    return hers('rest', 'can’t hear you', {
-      why: 'Your microphone is muted.',
-      acts: [{ label: 'Unmute', run: () => mutes(false) }],
-    })
+  if (muted) return hers('rest', 'Sophia can’t hear you', { name: MUTED })
   if (choices.length > 0) return hers('wait', 'is listening for your answer')
-  hers('listen', 'is listening to you')
+  hers('listen', 'is listening')
 }
 
 /* ── What was meant ── */
@@ -214,7 +212,7 @@ function stopsWork(): void {
   stops()
   note('You stopped her', 'stop')
   hers('stopped', 'stopped: you asked her to', {
-    why: 'What there is of it is kept.',
+    short: 'What there is of it is kept.',
     acts: isPlanning()
       ? [
           { label: 'Go on', run: goesOnPlanning },
@@ -611,7 +609,8 @@ const hearing: voice.Hears = {
     silence = window.setTimeout(() => {
       if (!voice.isTalking() || speaking || isGoing() || said.lastHeard()) return
       hers('listen', 'hasn’t heard anything yet', {
-        why: 'Take your time. If you did speak, it may be another microphone, or this one may be too low.',
+        short: 'Take your time.',
+        why: 'If you did speak, it may be another microphone, or this one may be too low.',
         acts: [{ label: 'Write instead', quiet: true, run: writesInstead }],
       })
     }, SILENT)
@@ -638,9 +637,7 @@ const hearing: voice.Hears = {
   weak: (on) => {
     if (on) {
       note('The connection was weak for a moment', 'no')
-      hers('offline', 'may not hear you just now', {
-        why: 'The connection is weak. It is being tried again.',
-      })
+      hers('offline', 'Sophia may not hear you just now', { name: 'The connection is weak.', near: 'weak' })
     } else if (now().her?.is === 'offline') {
       rest()
       seems()
@@ -649,17 +646,17 @@ const hearing: voice.Hears = {
   unplugged: () => {
     note('Your microphone was disconnected', 'no')
     set({ deaf: 'gone' })
-    const last = said.lastOf('you').split(' ').slice(-4).join(' ')
-    hers('stuck', 'stopped hearing you', {
-      why: `Your microphone was disconnected.${last ? ` The last words she heard are “${last}”.` : ''}`,
-      acts: [{ label: 'It’s back: keep talking', run: () => void hearsAgain() }, writeInstead],
+    hers('yours', '', {
+      name: 'Your microphone is disconnected',
+      short: 'She has what you said so far.',
+      acts: [{ label: 'Try again', run: () => void hearsAgain() }, writeInstead],
     })
   },
   over: (why) => isOver(why),
 }
 const writesInstead = (): void => {
   ends()
-  document.querySelector<HTMLElement>('#c-input')?.focus()
+  document.querySelector<HTMLElement>('#c-input, .ht [data-typing-sink]')?.focus()
 }
 const writeInstead: Act = { label: 'Write instead', quiet: true, run: writesInstead }
 async function hearsAgain(): Promise<void> {
@@ -670,14 +667,39 @@ async function hearsAgain(): Promise<void> {
     rest()
     seems()
   } catch (e) {
-    cantHear(e instanceof Error ? e.message : '')
+    cantHear(e)
   }
 }
-const cantHear = (why: string): void =>
+/** The person's own to allow: it is said as theirs, and she waits. */
+function cantHear(e: unknown): void {
+  const again: Act = { label: 'Try again', run: () => void (voice.isTalking() ? hearsAgain() : begins()) }
+  if (e instanceof voice.NoTalk && e.mic === 'blocked')
+    return hers('yours', '', {
+      name: 'Your browser is blocking the microphone',
+      short: 'Allow it in the address bar.',
+      why: 'Browsers ask you before a page may listen. Until you allow it Sophia can’t hear you, and you can write to her.',
+      allows: true,
+      acts: [again, writeInstead],
+    })
   hers('stuck', 'can’t hear you', {
-    why: `${why} You can write to her meanwhile.`,
-    acts: [{ label: 'Try again', run: () => void (voice.isTalking() ? hearsAgain() : begins()) }, writeInstead],
+    short: 'You can write to her meanwhile.',
+    why: e instanceof Error ? e.message : '',
+    acts: [again, writeInstead],
   })
+}
+/** It is plugged in again: nothing has to be pressed. */
+function plugsBack(): void {
+  if (now().deaf !== 'gone' || !voice.isTalking()) return
+  void voice.micAgain().then(
+    () => {
+      set({ deaf: null })
+      note('The microphone works again')
+      rest()
+      seems()
+    },
+    () => undefined,
+  )
+}
 
 async function begins(): Promise<void> {
   if (voice.isTalking()) return
@@ -687,9 +709,9 @@ async function begins(): Promise<void> {
     await voice.begins(hearing)
   } catch (e) {
     set({ talks: false })
-    const [why, mic] = e instanceof voice.NoTalk ? [e.message, e.mic] : [whyOf(e), false]
+    const [why, mic] = e instanceof voice.NoTalk ? [e.message, e.mic !== null] : [whyOf(e), false]
     note(`The talk did not begin: ${why}`, 'no')
-    if (mic) cantHear(why)
+    if (mic) cantHear(e)
     else
       hers('stuck', 'can’t talk just now', {
         why,
@@ -707,7 +729,8 @@ function isOver(why: string | null): void {
   keeps()
   if (why)
     return hers('stuck', 'was cut off', {
-      why: `${why} All that was said is here.`,
+      short: 'All that was said is here.',
+      why,
       acts: [{ label: 'Talk again', run: () => void begins() }, writeInstead],
     })
   if (isGoing()) return
@@ -747,16 +770,19 @@ function cutsIn(): void {
   seems()
 }
 const box = () => document.querySelector<HTMLElement>('.self-fix')
+const wordsOf = (key: string): string =>
+  now()
+    .live.find((one) => one.key === key)
+    ?.words.join(' ') ?? ''
 /** It isn't what one said: it is put right where it is, and what she made of it is let go. */
 function putsRight(key: string, word: number | null): void {
-  if (now().fixing !== null || key !== said.lastHeard()) return
+  if (now().fixing !== null || wordsOf(key) === '') return
   if (speaking) cutsIn()
   said.closes(key)
   set({ deaf: 'waits' })
   voice.mutes(true)
-  const was = said.lastOf('you')
-  hers('wait', 'is waiting for you to correct your words', {
-    why: 'Click the sentence and change what’s wrong. Then press Done.',
+  const was = wordsOf(key)
+  hers('wait', 'is waiting', {
     acts: [
       { label: 'Done', run: () => box()?.blur() },
       {
@@ -772,10 +798,16 @@ function putsRight(key: string, word: number | null): void {
   })
   fixes(key, word)
 }
-function corrected(): void {
+function corrected(key: string): void {
   set({ deaf: null })
   voice.mutes(now().muted)
-  const is = said.lastOf('you')
+  const is = wordsOf(key)
+  // Of one from before nothing is asked again: she only knows what it was.
+  if (key !== said.lastHeard()) {
+    if (voice.isTalking()) voice.tells('knows', `Of something they said before you misheard them. It was: “${is}”`)
+    rest()
+    return seems()
+  }
   isUnderstood()
   hers('think', 'is thinking')
   if (!voice.isTalking()) return rest()
@@ -816,7 +848,8 @@ async function answersIn(text: string, a: Going): Promise<void> {
     const why = whyOf(e)
     note(`Couldn’t answer: ${why}`, 'no')
     hers('stuck', 'couldn’t answer', {
-      why: `${why} Your words are kept.`,
+      short: 'Your words are kept.',
+      why,
       acts: [
         { label: 'Try again', run: () => doing((b) => answersIn(text, b)) },
         { label: 'Leave it', quiet: true, run: rest },
@@ -884,7 +917,8 @@ function hearsPresses(): void {
   document.addEventListener(
     'click',
     (e) => {
-      const button = e.target instanceof Element ? e.target.closest('.self-choices button') : null
+      const button =
+        e.target instanceof Element ? e.target.closest('.self-choices button, .ht-in .ht-acts button') : null
       if (!button) return
       const label = button.textContent
       said.wasSaid('you', label)
@@ -911,8 +945,18 @@ export function startLive(server: SelfServer): void {
     if (thing instanceof LiveWeek) goesLooking(thing)
   })
   window.addEventListener('pagehide', () => voice.ends())
-  window.addEventListener('offline', () => note('The connection dropped', 'no'))
-  window.addEventListener('online', () => note('The connection is back'))
+  // Without a talk the page itself says that one is offline.
+  window.addEventListener('offline', () => {
+    note('The connection dropped', 'no')
+    if (voice.isTalking()) hers('offline', 'Sophia goes on when you’re back', { name: 'You’re offline.' })
+  })
+  window.addEventListener('online', () => {
+    note('The connection is back')
+    if (now().her?.is !== 'offline') return
+    rest()
+    seems()
+  })
+  navigator.mediaDevices.addEventListener('devicechange', plugsBack)
   // The page asks by itself who is there; told anew, it has Talk.
   set({})
 }

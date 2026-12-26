@@ -6,8 +6,8 @@
 .self-letter [data-p] {
   border-radius: 8px;
   transition:
-    background-color 260ms ease,
-    box-shadow 260ms ease;
+    background-color var(--vn-motion-duration-self-lifts) var(--vn-motion-easing-self-goes),
+    box-shadow var(--vn-motion-duration-self-lifts) var(--vn-motion-easing-self-goes);
 }
 .self-letter [data-p][data-meant] {
   background-color: color-mix(in srgb, var(--of, #8b7bd8) 14%, transparent);
@@ -37,7 +37,7 @@
 }
 .live-words {
   padding: 6px 10px;
-  font-size: 16px;
+  font-size: var(--self-text-read);
   line-height: 1.55;
 }
 .live-words p + p {
@@ -48,7 +48,7 @@
   gap: 2px;
   padding: 14px 36px 24px;
   border-top: 1px solid var(--self-line);
-  font-size: 15px;
+  font-size: var(--self-text-label);
 }
 .live-field {
   display: grid;
@@ -78,7 +78,7 @@
 .live-name input {
   flex: 1 1 140px;
   min-height: 36px;
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 .live-finished .live-name button {
   min-height: 34px;
@@ -86,7 +86,7 @@
   border-radius: 17px;
   background: var(--hb-paper);
   color: var(--hb-hers);
-  font-weight: 560;
+  font-weight: var(--self-strong);
   cursor: pointer;
 }
 .live-goes {
@@ -103,7 +103,7 @@
 .live-said {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: var(--self-text-note);
 }
 .live-said[data-how='no'] {
   color: var(--hb-stop);
@@ -116,7 +116,7 @@
   border-radius: 22px;
   background: var(--hb-ink);
   color: var(--hb-paper);
-  font-weight: 560;
+  font-weight: var(--self-strong);
   cursor: pointer;
 }
 .live-finished .live-send:disabled {
@@ -147,11 +147,11 @@
 .live-plan-notes {
   margin-bottom: 14px;
   color: var(--self-soft);
-  font-size: 13.5px;
+  font-size: var(--self-text-note);
   line-height: 1.45;
 }
 .live-plan-notes b {
-  font-weight: 560;
+  font-weight: var(--self-strong);
   color: var(--hb-ink);
 }
 .live-plan :is(.live-plan-notes, .live-plan-about) a {
@@ -173,7 +173,7 @@
   padding: 4px 12px;
   border-radius: 14px;
   background: var(--self-day);
-  font-size: 13px;
+  font-size: var(--self-text-note);
   animation: self-comes var(--vn-motion-duration-self-added) var(--vn-motion-easing-self-added);
 }
 .live-plan-foot {
@@ -188,12 +188,12 @@
   min-width: 0;
   min-height: 40px;
   color: var(--self-soft);
-  font-size: 13.5px;
+  font-size: var(--self-text-note);
   line-height: 1.45;
 }
 .live-plan-about b {
   color: var(--hb-ink);
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 .live-plan .live-plan-calendar,
 .live-finished .live-along button {
@@ -202,8 +202,8 @@
   padding: 0 16px;
   border-radius: 18px;
   background: var(--self-day);
-  font-size: 14px;
-  font-weight: 560;
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
   cursor: pointer;
 }
 .live-plan .self-block:not([data-kind='free']) em {
@@ -243,7 +243,7 @@
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 6px 20px;
   margin-top: 18px;
-  font-size: 14px;
+  font-size: var(--self-text-note);
   line-height: 1.45;
 }
 .live-days[hidden],
@@ -253,12 +253,12 @@
 }
 .live-days h3 {
   grid-column: 1 / -1;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--self-text-letter);
+  font-weight: var(--self-strong);
 }
 .live-days h4 {
   margin: 4px 0;
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 .live-days p + p {
   margin-top: 7px;
@@ -266,7 +266,7 @@
 .live-days p span {
   display: block;
   color: var(--self-soft);
-  font-size: 12.5px;
+  font-size: var(--self-text-tiny);
 }
 .live-along {
   display: flex;
@@ -338,8 +338,8 @@
   padding: 0 10px;
   border-radius: 17px;
   background: var(--self-day);
-  font-size: 13.5px;
-  font-weight: 560;
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
   cursor: pointer;
 }
 .live-cal {
@@ -371,8 +371,8 @@
   border-radius: 8px;
   background: var(--hb-ink);
   color: var(--hb-paper);
-  font-size: 10.5px;
-  font-weight: 560;
+  font-size: var(--self-text-tiny);
+  font-weight: var(--self-strong);
   line-height: 1.4;
   text-align: left;
   text-overflow: ellipsis;
@@ -411,7 +411,7 @@
   padding: 5px 6px 0 0;
   background: var(--paper);
   color: var(--self-soft);
-  font-size: 10.5px;
+  font-size: var(--self-text-tiny);
   text-align: right;
 }
 .live-cal :is(.live-cal-heads, .live-cal-all) {
@@ -423,7 +423,7 @@
   flex-direction: column;
   align-items: center;
   padding: 7px 0 6px;
-  font-size: 11.5px;
+  font-size: var(--self-text-tiny);
   line-height: 1.25;
 }
 .live-cal-day span {
@@ -436,12 +436,12 @@
   min-width: 28px;
   height: 28px;
   border-radius: 14px;
-  font-size: 17px;
-  font-weight: 560;
+  font-size: var(--self-text-read);
+  font-weight: var(--self-strong);
 }
 .live-cal-day[data-today] span {
   color: var(--hb-ink);
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 .live-cal-day[data-today] b {
   background: var(--hb-ink);
@@ -462,8 +462,8 @@
   padding: 2px 7px;
   border-radius: 7px;
   background: color-mix(in srgb, var(--hb-ink) 9%, transparent);
-  font-size: 11.5px;
-  font-weight: 560;
+  font-size: var(--self-text-tiny);
+  font-weight: var(--self-strong);
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -479,7 +479,7 @@
   height: var(--tall);
   padding-right: 6px;
   color: var(--self-soft);
-  font-size: 11px;
+  font-size: var(--self-text-tiny);
   font-variant-numeric: tabular-nums;
   line-height: 12px;
   text-align: right;
@@ -542,11 +542,10 @@
   min-height: 0;
 }
 .live-week .self-block[data-mine]:not([data-kind='free'], [data-kind='train']) {
-  background: color-mix(in srgb, var(--hb-paper) 82%, var(--hb-ink) 3%);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hb-ink) 28%, transparent);
+  background: color-mix(in srgb, var(--hb-hers) 14%, var(--hb-paper));
 }
 .live-week .self-block[data-long]:not([data-kind='free'], [data-mine]) {
-  background: color-mix(in srgb, var(--hb-ink) 9%, transparent);
+  background: color-mix(in srgb, var(--hb-ink) 9%, var(--hb-paper));
 }
 .live-week .self-blocks .self-block:not([data-kind='free']) {
   padding: 3px 3px 0 6px;
@@ -556,13 +555,13 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: 12px;
+  font-size: var(--self-text-tiny);
   line-height: 1.15;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .live-week .self-block .self-when {
-  font-size: 10.5px;
+  font-size: var(--self-text-tiny);
   letter-spacing: -0.01em;
   line-height: 1.2;
   white-space: nowrap;
@@ -595,7 +594,7 @@
   padding-block: 0;
 }
 .live-week .self-block[data-low] strong {
-  font-size: 11px;
+  font-size: var(--self-text-tiny);
 }
 
 /* A day away (live-trip-card.ts): where it is, how one gets there and what the sky does at its left, and the day step by step at its right. */
@@ -613,7 +612,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
   gap: 28px;
   margin-top: 12px;
-  font-size: 14px;
+  font-size: var(--self-text-note);
   line-height: 1.45;
 }
 .live-trip-where {
@@ -624,7 +623,7 @@
 }
 .live-trip :is(p, small) {
   color: var(--self-soft);
-  font-size: 13px;
+  font-size: var(--self-text-note);
 }
 .live-trip-both a {
   color: inherit;
@@ -651,18 +650,17 @@
   height: auto;
 }
 .live-trip-map > p {
-  position: absolute;
-  right: 12px;
-  bottom: 6px;
-  font-size: 12px;
+  padding: 0 14px 9px;
+  color: var(--self-soft);
+  font-size: var(--self-text-tiny);
 }
 .live-trip-map text {
   fill: var(--hb-ink);
-  font-size: 13px;
-  font-weight: 560;
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
 }
 .live-trip-map .live-trip-sign {
-  font-size: 11.5px;
+  font-size: var(--self-text-tiny);
 }
 .live-trip-line {
   fill: none;
@@ -686,8 +684,8 @@
   background: #fff;
   box-shadow: 0 1px 5px rgb(0 0 0 / 30%);
   color: #2a2438;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--self-text-tiny);
+  font-weight: var(--self-strong);
 }
 .live-trip-pin[data-chosen] {
   background: #7a63d8;
@@ -707,19 +705,19 @@
 .live-trip-hours li {
   display: grid;
   justify-items: center;
-  font-size: 13px;
+  font-size: var(--self-text-note);
   font-variant-numeric: tabular-nums;
 }
 .live-trip-hours span {
   color: var(--self-soft);
 }
 .live-trip-hours b {
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 .live-trip-hours small {
   min-height: 18px;
   color: var(--live-wet, #3d74b8);
-  font-size: 12px;
+  font-size: var(--self-text-tiny);
 }
 [data-evening] .live-trip-hours small {
   --live-wet: #9cc4f2;
@@ -754,8 +752,8 @@
   display: flex;
   gap: 10px;
   align-items: baseline;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
 }
 .live-trip-train + .live-trip-train {
   margin-top: 12px;
@@ -823,7 +821,7 @@
   font-variant-numeric: tabular-nums;
 }
 .live-trip-spots b {
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 .live-trip-spots small {
   overflow: hidden;
@@ -831,7 +829,7 @@
   text-overflow: ellipsis;
 }
 .live-trip .live-trip-spots :is(p, small, a) {
-  font-size: 12.5px;
+  font-size: var(--self-text-tiny);
   text-wrap: nowrap;
   white-space: nowrap;
 }
@@ -895,15 +893,15 @@
   align-content: start;
   justify-items: end;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 .live-trip-when small {
-  font-size: 12px;
+  font-size: var(--self-text-tiny);
   font-weight: 400;
 }
 .live-trip-steps b {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--self-text-label);
+  font-weight: var(--self-strong);
 }
 .live-trip-steps p {
   display: -webkit-box;
@@ -915,13 +913,17 @@
 .live-trip-steps p:empty {
   display: none;
 }
+/* How sure it is has a line of its own, whatever else is said of it. */
+.live-trip-steps li > :last-child > :is(small, em, span):last-child {
+  display: block;
+}
 .live-plan .live-week-trip {
   min-height: 28px;
   padding: 0 12px;
   border-radius: 14px;
   background: var(--self-day);
   color: var(--hb-ink);
-  font-weight: 560;
+  font-weight: var(--self-strong);
   cursor: pointer;
 }
 @media (width < 720px) {

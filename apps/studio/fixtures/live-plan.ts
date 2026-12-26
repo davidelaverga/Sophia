@@ -416,7 +416,7 @@ function stopsChange(plan: LivePlan): void {
     plan.show(plan.versions.length - 1)
     note('You stopped the change', 'stop')
     hers('stopped', 'stopped: you asked her to', {
-      why: 'The plan is as it was.',
+      short: 'The plan is as it was.',
       acts: [{ label: 'OK', quiet: true, run: rest }],
     })
   })

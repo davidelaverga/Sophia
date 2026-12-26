@@ -35,6 +35,9 @@ function stateOf(e: Entry, { id, is }: Part, { put }: WeekState): PlanBlock['sta
   return is === 'set' || id in put || (is === 'outing' && (e.from !== null || `${e.id}-main` in put)) ? 'said' : 'own'
 }
 
+/** Seven days are beside each other: only what is needed of an hour. */
+const brief = (hour: number): string => clock(hour).replace(/:00$/u, '')
+
 export class LiveWeek extends LivePlan {
   private readonly frame: Frame
   /** Each day away in it, as it was planned by itself (live-trip.ts). */
@@ -305,10 +308,10 @@ export class LiveWeek extends LivePlan {
   }
   protected override get hint(): string {
     const mine = this.is.blocks.some(({ state, kind }) => state === 'own' && kind === 'thing')
-    return `${mine ? 'Outlined is where I found room. ' : ''}${super.hint}`
+    return `${mine ? 'In violet is where I found room. ' : ''}${super.hint}`
   }
   protected override whenOf({ from, len, kind, sure }: Readonly<Block>): string {
-    const time = `${clock(from)}–${clock(from + len)}`
+    const time = `${brief(from)}–${brief(from + len)}`
     return kind === 'train' && !sure ? `${time}, simulated` : time
   }
   protected override saysOf(b: PlanBlock): string {

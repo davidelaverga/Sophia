@@ -152,7 +152,8 @@ function breaksOff(what: string, e: unknown, again: () => void, leaves: () => vo
   const why = whyOf(e)
   note(`Couldn’t ${what}: ${why}`, 'no')
   hers('stuck', `couldn’t ${what}`, {
-    why: `${why} Nothing you said is lost.`,
+    short: 'Nothing you said is lost.',
+    why,
     acts: [
       { label: 'Try again', run: again },
       { label: 'Leave it', quiet: true, run: leaves },
@@ -252,6 +253,7 @@ export function writesLetter(words: string): void {
   const letter = new Letter(space, content)
   contents.set(letter, content)
   letter.emptied = (id) => emptied(letter, id)
+  letter.sends = true
   adds(letter)
   // It is the one they are at from here on, whichever was open.
   opens(letter.id)
@@ -408,7 +410,7 @@ function stopsChange(letter: Letter): void {
     letter.open(true)
     note('You stopped the change', 'stop')
     hers('stopped', 'stopped: you asked her to', {
-      why: 'The letter is as it was.',
+      short: 'The letter is as it was.',
       acts: [{ label: 'OK', quiet: true, run: rest }],
     })
   })

@@ -210,8 +210,9 @@ const micOf = () => navigator.mediaDevices.getUserMedia({ audio: SOUND })
 
 /** Why there is no talk, and whether it is the microphone. */
 export class NoTalk extends Error {
-  readonly mic: boolean
-  constructor(why: string, mic = false) {
+  /** The microphone is not allowed, or there is none that can be used. */
+  readonly mic: 'blocked' | 'none' | null
+  constructor(why: string, mic: NoTalk['mic'] = null) {
     super(why)
     this.mic = mic
   }
@@ -219,9 +220,12 @@ export class NoTalk extends Error {
 function noMic(e: unknown): NoTalk {
   const name = e instanceof DOMException ? e.name : ''
   if (name === 'NotAllowedError')
-    return new NoTalk('Your browser is blocking the microphone. Allow it from the address bar, and try again.', true)
-  if (name === 'NotFoundError') return new NoTalk('No microphone was found. Connect one, and try again.', true)
-  return new NoTalk('The microphone can’t be used. Another program may have it.', true)
+    return new NoTalk(
+      'Your browser is blocking the microphone. Allow it from the address bar, and try again.',
+      'blocked',
+    )
+  if (name === 'NotFoundError') return new NoTalk('No microphone was found. Connect one, and try again.', 'none')
+  return new NoTalk('The microphone can’t be used. Another program may have it.', 'none')
 }
 
 export async function begins(hears: Hears): Promise<void> {
@@ -286,7 +290,7 @@ export async function micAgain(): Promise<void> {
   })
   const [track] = mic.getAudioTracks()
   const sender = is.peer.getSenders().find((one) => one.track?.kind === 'audio')
-  if (!track || !sender) throw new NoTalk('The microphone can’t be used.', true)
+  if (!track || !sender) throw new NoTalk('The microphone can’t be used.', 'none')
   await sender.replaceTrack(track)
   for (const old of is.mic.getTracks()) old.stop()
   is.mic = mic
