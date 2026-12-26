@@ -236,7 +236,7 @@ function Unconfirmed({ busy, refresh }: { busy: boolean; refresh: () => void }) 
   return (
     <div role="status">
       <p>
-        {busy ? 'Checking the seal…' : 'The seal is unconfirmed. Check the original transfer without submitting again.'}
+        {busy ? 'Checking the seal…' : 'Not confirmed. Check the original transfer without submitting the seal again.'}
       </p>
       <button className="pill" type="button" disabled={busy} onClick={refresh}>
         Check transfer
