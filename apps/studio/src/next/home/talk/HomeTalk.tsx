@@ -1,7 +1,6 @@
-// Talking with Sophia from Home (docs/plans/talk-on-home.md): what comes first there is what matters now, and while one talks with her that
-// is the talk. It is the piece of their conversation that comes to the front, and goes back to its place once it is over; the rest of the
-// day stays as it was, a press away. She is the same as in the person's own space, and so is what is said.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+// Talking with Sophia from Home (docs/plans/talk-on-home.md). It has no window: Home is what one talks of, and what she shows it with. What is said is at the
+// foot of the page, on nothing; she is by it, or at the piece she speaks of, which comes first; and where one writes, or talks, comes and goes with her.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon, Tip } from '@sophia/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { keepPersonalNote } from '../../../api/personal.ts'
@@ -12,16 +11,18 @@ import { MINUTE, useNow } from '../../../app/use-now.ts'
 import { browserStore, sees } from '../../../features/personal/face/answered.ts'
 import { useOnline } from '../../../features/personal/online.ts'
 import { useSpaceGlance } from '../../../features/personal/usePersonal.ts'
-import { answers, thingOf } from '../../self/acts.ts'
+import { answers } from '../../self/acts.ts'
 import { directorNow } from '../../self/director.ts'
-import { isShown, leavesHome, type Since } from '../../self/elsewhere.ts'
+import { isAt, isShown, leavesHome, useLooks, type Looks, type Since } from '../../self/elsewhere.ts'
 import { Comes, Words } from '../../self/Said.tsx'
 import { now as selfNow, useSelf, type Act, type HerIs, type Self } from '../../self/store.ts'
 import { useSounds } from '../../self/use-self.ts'
 import type { Phase } from '../composer-view.ts'
-import { linesOf, type Line } from './lines.ts'
+import { isLong, linesOf, sentenceOf, type Line } from './lines.ts'
 import { saysOf } from './says.ts'
 import { useHer } from './use-her.ts'
+import { useFoot } from './use-foot.ts'
+import { Call } from './Voice.tsx'
 import '../../self/self.css'
 import './talk.css'
 
@@ -60,66 +61,19 @@ function Says({ her }: { her: HerIs }) {
 }
 
 /** Written, what she says comes word by word too; what one said is there at once. */
-const Said = ({ line: { who, text, live } }: { line: Line }) => (
-  <div className="ht-said" data-who={who} data-long={text.length > 120 || undefined}>
-    <span className="sr-only">{who === 'you' ? 'You: ' : 'Sophia: '}</span>
-    {live ? <Words live={live} /> : who === 'sophia' ? <Comes text={text} /> : <p dir="auto">{text}</p>}
-  </div>
-)
-
-/** What she makes as one talks, being made: the thing itself, as wide as there is room for. */
-function Made({ id }: { id: string }) {
-  const box = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const [el, thing] = [box.current, thingOf(id)]
-    if (!el || !thing) return undefined
-    for (const name of ['data-mini', 'style']) thing.el.removeAttribute(name)
-    thing.el.toggleAttribute('data-open', true)
-    thing.el.style.width = `${String(thing.wide)}px`
-    el.append(thing.el)
-    const fits = () => {
-      const s = el.clientWidth / thing.wide
-      thing.el.style.scale = String(s)
-      el.style.height = `${String(thing.el.offsetHeight * s)}px`
-    }
-    const sizes = new ResizeObserver(fits)
-    sizes.observe(el)
-    sizes.observe(thing.el)
-    let [frame, last] = [0, performance.now()]
-    const step = (at: number) => {
-      thing.draw?.(Math.min(0.05, (at - last) / 1000))
-      last = at
-      frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
-    return () => {
-      cancelAnimationFrame(frame)
-      sizes.disconnect()
-      if (thing.el.parentElement === el) thing.el.remove()
-      thing.el.removeAttribute('style')
-    }
-  }, [id])
-  return <div ref={box} className="ht-made" inert />
-}
-/** The one she is at, from when she began it here. */
-function useMade({ her, open }: Self): string | null {
-  const [made, setMade] = useState<string | null>(null)
-  if (her?.is === 'write' && open !== null && open !== made) setMade(open)
-  return made
-}
-
-/** It grows and shrinks as what is in it does, and what is under it goes with it. */
-function useGrows() {
-  const outer = useRef<HTMLDivElement>(null)
-  const inner = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const [box, is] = [outer.current, inner.current]
-    if (!box || !is) return undefined
-    const sizes = new ResizeObserver(() => (box.style.height = `${String(is.offsetHeight)}px`))
-    sizes.observe(is)
-    return () => sizes.disconnect()
-  }, [])
-  return { outer, inner }
+function Said({ line: { who, text, live } }: { line: Line }) {
+  const at = live && (who === 'sophia' ? sentenceOf(live) : { ...live, from: 0 })
+  return (
+    <div
+      key={at?.from}
+      className="ht-said"
+      data-who={who}
+      data-long={isLong(at ? at.words.join(' ') : text) || undefined}
+    >
+      <span className="sr-only">{who === 'you' ? 'You: ' : 'Sophia: '}</span>
+      {at ? <Words live={at} /> : who === 'sophia' ? <Comes text={text} /> : <p dir="auto">{text}</p>}
+    </div>
+  )
 }
 
 /** As one leaves Home by any other way than to their own space, she hears no more. */
@@ -153,7 +107,7 @@ function useGoesOn(identity: Identity, epoch: number | undefined) {
 
 /** Hung up, with nothing asked and nothing under way, it goes back to its place once what was said last was read. */
 const READS = 1900
-function useEnds({ talks, choices, her }: Self, close: () => void) {
+function useEnds({ talks, choices, her }: Self, close: () => void): boolean {
   const talked = useRef(talks)
   if (talks) talked.current = true
   const over = talked.current && !talks && choices.length === 0 && her === null
@@ -162,6 +116,7 @@ function useEnds({ talks, choices, her }: Self, close: () => void) {
     const done = setTimeout(close, READS)
     return () => clearTimeout(done)
   }, [over, close])
+  return over
 }
 /** Esc goes in on her while she speaks, and else puts the talk away; what is written in the field has its own. */
 function useEscape(close: () => void) {
@@ -187,7 +142,7 @@ function useAway(on: boolean, close: () => void) {
   useEffect(() => {
     if (!on) return undefined
     const press = (e: PointerEvent) => {
-      if (e.target instanceof Element && !e.target.closest('.hb-talk')) close()
+      if (e.target instanceof Element && !e.target.closest('.ht')) close()
     }
     window.addEventListener('pointerdown', press)
     return () => window.removeEventListener('pointerdown', press)
@@ -241,44 +196,73 @@ const Choices = ({ choices }: Pick<Self, 'choices'>) =>
     </div>
   )
 
+/** What is said now. Of what a piece of the board says, only as she says it: it is there. */
+function seenNow({ yours, hers }: ReturnType<typeof useSaid>, looks: Looks | null, mode: string) {
+  if (looks === null || looks.piece === 'waits' || mode === 'speak') return { yours, hers }
+  return { yours: hers ? null : yours, hers: null }
+}
+
+/** Where one writes; and the way out, which in a talk is to hang up. */
+const Field = ({ field, talks, onClose }: { field: ReactNode; talks: boolean; onClose: () => void }) => (
+  <div className="ht-field">
+    <div>
+      {field}
+      {!talks && (
+        <button type="button" className="ht-close has-tip" aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+          <Tip label="Close" side="top" align="end" />
+        </button>
+      )}
+    </div>
+  </div>
+)
+const given = (is: boolean) => is || undefined
+
 export function HomeTalk(props: HomeTalkProps) {
-  const { identity, epoch, evening, written, field, onPersonal } = props
+  const { identity, epoch, evening, written, field } = props
   const self = useSelf()
-  const { her, yours, hers } = useSaid(props, self)
+  const looks = useLooks()
+  const said = useSaid(props, self)
+  const { her } = said
   const { is: mode, near } = her
+  const { talks, muted, tried, glad, choices } = self
   // What happens to a talk aloud is heard here too.
   useSounds(self, near, mode)
-  const place = useHer({ mode, near, tried: self.tried, muted: self.talks && self.muted, glad: self.glad }, evening)
-  const made = useMade(self)
+  const place = useHer({ mode, near, at: her.at, tried, muted: talks && muted, glad }, evening)
   const close = useCallback(() => {
     if (selfNow().talks) directorNow()?.ends()
     leavesHome()
   }, [])
   useGoesOn(identity, epoch)
-  useEnds(self, close)
+  const ends = useEnds(self, close)
   useEscape(close)
-  useAway(yours === null && hers === null && !self.talks && !written && props.phase.kind === 'idle', close)
-  const { outer, inner } = useGrows()
+  useAway(said.yours === null && said.hers === null && !talks && !written && props.phase.kind === 'idle', close)
+  const { foot, outer, inner } = useFoot(talks)
+  const { yours, hers } = seenNow(said, looks, mode)
   return (
-    <div ref={outer} className="ht">
-      <div ref={inner} className="ht-in">
-        <button type="button" className="ht-close has-tip" aria-label="Close" onClick={close}>
-          <Icon name="close" />
-          <Tip label="Close" side="bottom" align="end" />
-        </button>
-        <div ref={place} className="ht-place" />
-        <Says key={`${her.name} ${her.says}`} her={her} />
-        {yours && <Said key={yours.key} line={yours} />}
-        {hers && <Said key={hers.key} line={hers} />}
-        {made && <Made key={made} id={made} />}
-        <Choices choices={self.choices} />
-        <div className="ht-field">{field}</div>
-        <p className="ht-ways">
-          <button type="button" onClick={onPersonal}>
-            Everything we’ve said
-          </button>
-        </p>
+    <section
+      ref={foot}
+      className="ht"
+      tabIndex={-1}
+      aria-label="Talking with Sophia"
+      data-talks={given(talks)}
+      data-ends={given(ends)}
+      data-written={given(written)}
+      // She is at a piece of the board, or at her work: what is by her place here closes up.
+      data-away={given(isAt(looks, mode) || her.at !== null)}
+    >
+      <div ref={outer} className="ht-out">
+        <div ref={inner} className="ht-in">
+          {[yours, hers].map((line) => line && <Said key={line.key} line={line} />)}
+          <Choices choices={choices} />
+        </div>
       </div>
-    </div>
+      <div className="ht-row">
+        <div ref={place} className="ht-place" />
+        {talks && <Call />}
+      </div>
+      <Says key={`${her.name} ${her.says}`} her={her} />
+      <Field {...{ field, talks }} onClose={close} />
+    </section>
   )
 }

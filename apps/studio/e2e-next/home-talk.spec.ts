@@ -1,5 +1,5 @@
-// Talking with Sophia from Home (docs/plans/talk-on-home.md): the talk comes first there, the rest of the day stays where it can be pressed, and it goes on
-// from one place to the other. And what she makes while one is on Home is seen to be ready. Simulated.
+// Talking with Sophia from Home (docs/plans/talk-on-home.md): it is at the foot of the page, the day stays where it can be pressed, and it goes on from one
+// place to the other. What she speaks of is in home-asked.spec.ts. And what she makes while one is on Home is seen to be ready. Simulated.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { home, ON, signedIn } from './support.ts'
 import { SIZES } from './self-support.ts'
@@ -41,28 +41,27 @@ const hers = (page: Page) =>
         el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
       ).length,
   )
-/** Nothing of the talk is under the field, nor out of its piece. */
+/** Nothing of the talk is out of the window. */
 const amiss = (page: Page) =>
-  page.evaluate(() => {
-    const piece = document.querySelector('.hb-talk')?.getBoundingClientRect()
-    if (!piece) return ['no talk']
-    return [...document.querySelectorAll('.ht-says, .ht-said, .ht-acts button, .ht-ways button')]
+  page.evaluate(() =>
+    [...document.querySelectorAll('.ht-says, .ht-said, .ht-acts button, .ht-row button')]
       .filter((el) => {
-        const { left, right } = el.getBoundingClientRect()
-        return left < piece.left - 1 || right > piece.right + 1
+        const { left, right, bottom } = el.getBoundingClientRect()
+        return left < 0 || right > innerWidth || bottom > innerHeight
       })
-      .map((el) => el.className || el.textContent)
-  })
+      .map((el) => el.className || el.textContent),
+  )
 
 for (const size of SIZES)
-  test(`she is talked with from Home, and it goes back to its place, at ${String(size.width)}`, async ({ context }) => {
+  test(`she is talked with from Home, over none of it, at ${String(size.width)}`, async ({ context }) => {
     const page = await open(context, 'self=tonight', size)
     const first = await home(page).locator('.hb-lead h2').textContent()
     await talks(page)
     await expect(says(page)).toContainText('is listening')
     expect(await hers(page)).toBe(1)
-    // What came first is the first of the rest, and can be pressed.
-    await expect(home(page).locator('.hb-line').first()).toContainText(first ?? '')
+    // What came first does still, and with it less that waits.
+    await expect(home(page).locator('.hb-lead h2')).toHaveText(first ?? '')
+    await expect(home(page).locator('.hb-line')).toHaveCount(2)
     await expect(says(page)).toContainText('is speaking', { timeout: 20_000 })
     await expect(talk(page).getByText('I want to write to my sister', { exact: false })).toBeVisible()
     expect(await amiss(page)).toEqual([])
@@ -111,7 +110,7 @@ test('Esc goes in on her as she speaks, and else puts the talk away; and she hea
   const page = await open(context)
   await talks(page)
   await expect(says(page)).toContainText('is listening')
-  await page.locator('.hb-talk').focus()
+  await page.locator('.ht').focus()
   await page.keyboard.press('Escape')
   await expect(talk(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Hang up' })).toHaveCount(0)
@@ -121,7 +120,7 @@ test('the talk goes on where one goes: to one’s own space, and back Home', asy
   const page = await open(context)
   await talks(page)
   await expect(says(page)).toContainText('is speaking', { timeout: 20_000 })
-  await press(page, 'Everything we’ve said')
+  await home(page).locator('.hb-space').click()
   await expect(page.locator('.self-foot')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Hang up' })).toBeVisible()
   await expect(page.locator('.self-said[data-now]').getByText('Nothing big', { exact: false })).toBeVisible({
@@ -174,7 +173,9 @@ test('asked from Home for a picture, she paints it there, and it is in its place
   const page = await open(context)
   await send(page, 'Paint the sea')
   await expect(says(page)).toContainText('is painting', { timeout: 15_000 })
-  await expect(talk(page).locator('.ht-made canvas')).toBeVisible()
+  // It is made as the first piece of the board, and what waits is under it.
+  await expect(home(page).locator('[data-front="space"] .ht-made canvas')).toBeVisible()
+  await expect(home(page).locator('.hb-lead')).toHaveCount(0)
   await expect(talk(page).getByText('You can move the sun', { exact: false })).toBeVisible({ timeout: 40_000 })
   await press(page, 'Close')
   await expect(home(page).locator('.hb-space .hb-made canvas')).toBeVisible()

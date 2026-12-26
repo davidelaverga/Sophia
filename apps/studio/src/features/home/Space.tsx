@@ -73,8 +73,8 @@ export function Notes({ space, onNotes }: { space: SpaceRead | undefined; onNote
   return (
     <button type="button" className="hb-piece hb-notes" data-moves="notes" onClick={onNotes}>
       <strong>Your notes</strong>
-      {notes.slice(0, 3).map(({ id, text }) => (
-        <span key={id} data-about="">
+      {notes.slice(0, 3).map(({ id, text }, i) => (
+        <span key={id} data-about="" data-item={`note:${String(i)}`}>
           {text}
         </span>
       ))}

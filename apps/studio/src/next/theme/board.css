@@ -46,6 +46,7 @@
   --hb-day-soon: #ffc48f;
   --hb-day-wash: rgb(255 255 255 / 0.1);
   --hb-day-lit: rgb(255 255 255 / 0.18);
+  --hb-day-said: rgb(150 128 255 / 0.32);
   --hb-day-ring: #6c6878;
   --hb-day-moves: #a994ff;
   --hb-day-done: #76cfa5;
@@ -53,12 +54,15 @@
   --hb-note: #fff6dc;
   --hb-note-ink: #17161c;
   --hb-note-line: rgb(120 90 20 / 0.14);
+  --hb-note-said: rgb(255 214 110 / 0.42);
+  --vn-shadow-board-said: 0 0 0 6px rgb(255 214 110 / 0.42);
   --hb-live: #dcebe2;
   --hb-live-soft: #4b6257;
   --hb-live-ring: #3f8a68;
   --hb-live-words: #2c6e51;
   --hb-track: #e6e4ec;
   --vn-shadow-board: 0 1px 2px rgb(30 28 44 / 0.05), 0 14px 34px -10px rgb(30 28 44 / 0.16);
+  --vn-shadow-board-writes: var(--vn-shadow-board), var(--vn-shadow-board-field);
   --vn-shadow-board-made: 0 1px 2px rgb(30 28 44 / 0.08), 0 12px 26px -10px rgb(30 28 44 / 0.3);
   --vn-shadow-board-glad: 0 0 0 3px rgb(125 104 236 / 0.16), 0 18px 50px -8px rgb(125 104 236 / 0.42);
   --vn-shadow-board-ring: 0 0 0 1.5px rgb(125 104 236 / 0.5), 0 0 34px 6px rgb(125 104 236 / 0.3);
@@ -131,6 +135,8 @@
   --hb-note: #3b3527;
   --hb-note-ink: #f3e8cd;
   --hb-note-line: rgb(255 236 190 / 0.13);
+  --hb-note-said: rgb(255 226 150 / 0.16);
+  --vn-shadow-board-said: 0 0 0 6px rgb(255 226 150 / 0.16);
   --hb-live: #22372e;
   --hb-live-soft: #a5c4b5;
   --hb-live-ring: #76cfa5;
@@ -139,6 +145,7 @@
   --hb-knob: #f4f1ec;
   --vn-shadow-board-field: inset 0 0 0 1.5px rgb(255 255 255 / 0.2);
   --vn-shadow-board: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 16px 36px -14px rgb(10 9 14 / 0.5);
+  --vn-shadow-board-writes: var(--vn-shadow-board), var(--vn-shadow-board-field);
   --vn-shadow-board-up: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 26px 50px -14px rgb(10 9 14 / 0.62);
   /* The page's own bar, and where one writes. */
   --vn-color-ink-primary: #f4f1ec;

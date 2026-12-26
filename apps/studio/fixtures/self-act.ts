@@ -79,7 +79,7 @@ export function pause(ms: number, a: Going): Promise<void> {
 }
 
 /** Whether one is with her: in their own space, or in the talk on Home. What she would ask waits for that. */
-const isWithHer = () => document.querySelector('.self:not([inert]), .hb-talk') !== null
+const isWithHer = () => document.querySelector('.self:not([inert]), .ht') !== null
 export async function withHer(a: Going): Promise<void> {
   while (!isWithHer()) await pause(300, a)
 }

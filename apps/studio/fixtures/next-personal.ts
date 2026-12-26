@@ -78,7 +78,7 @@ const NOTHING_ELSE: Readonly<Record<string, () => Promise<Response>>> = {
 export function startPersonal(fx: ReadonlySet<string>) {
   const [on, opened] = [fx.has('map'), Date.now()]
   let epoch = 1
-  const which = ['tonight', 'first', 'taste', 'many'].find((one) => fx.has(`self=${one}`))
+  const which = ['tonight', 'first', 'taste', 'many', 'day'].find((one) => fx.has(`self=${one}`))
   const self = which || fx.has('self') ? new SelfServer(fx, space(opened)) : null
   if (self) void import('./self-strip.ts').then((m) => (which ? m.startEvening(which, self) : m.startServer(self)))
   const now = (): PersonalSpace =>

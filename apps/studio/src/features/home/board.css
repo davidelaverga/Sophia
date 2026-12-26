@@ -1471,3 +1471,87 @@ button.hb-next {
     zoom: 0.88;
   }
 }
+
+/* ── What Sophia speaks of ─────────────────────────────────────────────────────────────────────────────────────────── */
+/* It comes first, and larger: it is read from there, and the line she is at is lit. */
+/* On its way it is over whatever makes room for it. */
+.hb-col[data-front],
+.hb-col[data-front] > [data-moves] {
+  z-index: 2;
+}
+.hb [data-item],
+.hb-lead button {
+  transition:
+    background var(--vn-motion-duration-enter),
+    box-shadow var(--vn-motion-duration-enter);
+}
+.hb-today [data-spoken],
+.hb-today .hb-next[data-spoken] {
+  border-radius: 14px;
+  background: var(--hb-day-said);
+}
+.hb-notes [data-spoken] {
+  border-radius: 6px;
+  background: var(--hb-note-said);
+  box-shadow: var(--vn-shadow-board-said);
+}
+.hb-lead button[data-spoken] {
+  background: var(--hb-press);
+  box-shadow: var(--vn-shadow-board-ring);
+}
+.hb-col[data-front='today'] .hb-today,
+.hb-col[data-front='notes'] .hb-notes {
+  box-shadow: var(--vn-shadow-board-lead);
+}
+.hb-col[data-front='today'] .hb-today {
+  padding: 26px 28px 26px;
+  border-radius: 34px;
+}
+.hb-col[data-front='today'] .hb-date {
+  gap: 16px;
+  font-size: 15px;
+  line-height: 21px;
+}
+.hb-col[data-front='today'] .hb-date b {
+  font-size: 72px;
+  line-height: 64px;
+}
+.hb-col[data-front='today'] .hb-next {
+  align-items: baseline;
+  margin-top: 20px;
+  padding: 15px 18px;
+  border-radius: 20px;
+}
+.hb-col[data-front='today'] .hb-next strong {
+  font-size: 20px;
+  letter-spacing: -0.015em;
+}
+.hb-col[data-front='today'] .hb-next span {
+  font-size: 16px;
+}
+.hb-col[data-front='today'] :is(.hb-task, .hb-later button) {
+  padding-block: 8px;
+  font-size: 17px;
+}
+.hb-col[data-front='today'] .hb-mark {
+  margin-top: 5px;
+}
+.hb-col[data-front='notes'] .hb-notes {
+  gap: 16px;
+  padding: 18px 28px 30px;
+  border-radius: 8px 8px 34px 8px;
+}
+.hb-col[data-front='notes'] .hb-notes span {
+  padding: 0;
+  border: 0;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb [data-item],
+  .hb-lead button {
+    transition: none;
+  }
+}

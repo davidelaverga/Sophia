@@ -315,6 +315,8 @@ async function answerDecision(body: string, fx: ReadonlySet<string>): Promise<Re
   const sent: unknown = JSON.parse(body)
   const field = (name: string) => (typeof sent === 'object' && sent !== null ? String(Reflect.get(sent, name)) : '')
   await after(fx.has('decide=slow') ? 1600 : 900)
+  // It may have got there: its answer is lost on the way back.
+  if (fx.has('decide=lost')) throw new TypeError('Failed to fetch')
   const rejection = refusalOf(field('revision'), fx)
   if (!rejection) {
     decided = field('choice')

@@ -2,20 +2,23 @@
 // or comes with a talk that was going on.
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import type { SpaceRead } from '../../../api/personal.ts'
 import { accountOf } from '../../../app/auth-callback.ts'
 import type { Identity } from '../../../app/dev-identity.ts'
 import { isEvening } from '../../../app/time-words.ts'
 import { MINUTE, useNow } from '../../../app/use-now.ts'
+import type { HomeBoardProps } from '../../../features/home/HomeBoard.tsx'
 import { useSpaceGlance } from '../../../features/personal/usePersonal.ts'
 import { directorNow } from '../../self/director.ts'
-import { comesHome, useElsewhere } from '../../self/elsewhere.ts'
-import { useSelf } from '../../self/store.ts'
+import { comesHome, isAt, useElsewhere, useLooks } from '../../self/elsewhere.ts'
+import { useSelf, type Self } from '../../self/store.ts'
 import { Composer, ComposerHeld } from '../Composer.tsx'
 import { IDLE, type Phase } from '../composer-view.ts'
 import { HomeTalk } from './HomeTalk.tsx'
 import { lastTurn } from './lines.ts'
+import { Made, useMade } from './Makes.tsx'
 import { toField, useInvites, useWritesToHer } from './use-calls.ts'
-import { Voice } from './Voice.tsx'
+import { Talk } from './Voice.tsx'
 
 /** How what is written on Home goes, and the way to send it again. */
 export interface Goes {
@@ -41,12 +44,9 @@ interface Args {
   on: boolean
 }
 export interface HomeTalks {
-  /** The talk, for the board to have first; null with none. */
-  talk: ReactNode
-  /** What the person said last aloud, where that is after all that is served. */
-  said: string | null
-  /** Her light, pressed; and what she says of that until one knows. */
-  her: { label: string; hint: string | null; press: () => void }
+  /** What is said, and where one writes or talks: at the foot of the page; null with no talk. */
+  foot: ReactNode
+  onBoard: Pick<HomeBoardProps, 'talks' | 'looks' | 'makes' | 'said' | 'her'>
 }
 
 /** Where one writes to her, or talks: it is with her, and only while she is there. */
@@ -61,15 +61,33 @@ function useField({ identity, epoch, failed, again, onWords, onPersonal }: Args,
       name={identity.name}
       token={identity.token}
       onOpenPersonal={onPersonal}
-      beside={<Voice />}
+      beside={!talks && <Talk />}
     />
   )
+}
+
+/** The last they said aloud, if nothing served is later: for the piece of their conversation, once it isn't at the foot of the page. */
+function saidLast(live: Self['live'], turns: SpaceRead['turns']): string | null {
+  const last = live.findLast(({ who }) => who === 'you')
+  const later = last !== undefined && last.at.getTime() > Date.parse(turns.at(-1)?.createdAt ?? '1970')
+  return later ? last.words.join(' ') : null
+}
+/** What the board has of it: what she speaks of, and where; what she makes; and what was said last. */
+function useOnBoard(on: boolean, turns: SpaceRead['turns']) {
+  const self = useSelf()
+  const looks = useLooks()
+  const made = useMade(self, on)
+  return {
+    talks: on,
+    looks: looks && { ...looks, item: isAt(looks, self.her?.is ?? 'rest') ? looks.item : null },
+    makes: made && <Made key={made} id={made} />,
+    said: on ? null : saidLast(self.live, turns),
+  }
 }
 
 export function useHomeTalk(args: Args): HomeTalks {
   const { identity, epoch, typed, onPersonal, onWords, on } = args
   const since = useElsewhere()
-  const { live } = useSelf()
   const [goes, onGoes] = useState(AT_REST)
   const evening = isEvening(new Date(useNow(MINUTE)))
   const turns = useSpaceGlance(identity).is?.turns ?? NONE
@@ -88,18 +106,13 @@ export function useHomeTalk(args: Args): HomeTalks {
     onGoes(AT_REST)
     onWords('')
   }, [since, onWords])
-  const last = live.findLast(({ who }) => who === 'you')
-  const later = last !== undefined && last.at.getTime() > Date.parse(turns.at(-1)?.createdAt ?? '1970')
   const { phase, going, send } = goes
-  const written = typed !== ''
-  const given = { identity, epoch, phase, going, evening, written, field, onSend: send, onPersonal }
+  const given = { identity, epoch, phase, going, evening, written: typed !== '', field, onSend: send, onPersonal }
+  const onBoard = useOnBoard(since !== null, turns)
+  const hint = useInvites(since !== null)
+  const label = directorNow() ? 'Talk or write to Sophia' : 'Write to Sophia'
   return {
-    talk: since && <HomeTalk since={since} {...given} />,
-    said: later ? last.words.join(' ') : null,
-    her: {
-      label: directorNow() ? 'Talk or write to Sophia' : 'Write to Sophia',
-      hint: useInvites(since !== null),
-      press,
-    },
+    foot: since && <HomeTalk since={since} {...given} />,
+    onBoard: { ...onBoard, her: { label, hint, press } },
   }
 }

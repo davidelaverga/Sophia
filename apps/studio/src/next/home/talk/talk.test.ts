@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { PersonalTurn } from '@sophia/contracts'
+import { isAt } from '../../self/elsewhere.ts'
 import type { Live } from '../../self/store.ts'
 import { IDLE } from '../composer-view.ts'
-import { lastTurn, linesOf } from './lines.ts'
+import { lastTurn, linesOf, sentenceOf } from './lines.ts'
 import { saysOf, type Goes } from './says.ts'
 
 const turn = (
@@ -94,5 +95,36 @@ describe('what is said by her name of it', () => {
     } = says({ online: false, turns: [turn(1, 'person', 'Hello', { reply: 'pending' })] })
     assert.equal(near, 'far')
     assert.equal(`${name} ${words}`, 'You’re offline, but Sophia has your message')
+  })
+})
+
+describe('what she says aloud, as it is said', () => {
+  const text =
+    'Two meetings. The weekly sync is next, and then the rollout review. And three tasks are yours: five customers, the invoices, and writing to each.'
+  const at = (shown: number) => {
+    const { words, from, ...one } = sentenceOf({ ...said('d', 'sophia', text, 1), shown })
+    return [words.join(' '), one.shown, from]
+  }
+  it('is the sentence she is at, from its first word to its last', () => {
+    assert.deepEqual(at(0), ['Two meetings.', 0, 0])
+    assert.deepEqual(at(2), ['Two meetings.', 2, 0])
+    assert.deepEqual(at(3), ['The weekly sync is next, and then the rollout review.', 1, 2])
+    assert.deepEqual(at(18), ['five customers, the invoices, and writing to each.', 1, 17])
+  })
+  it('is all of it once it was said, and where it is short', () => {
+    assert.deepEqual(at(25), [text, 25, 0])
+    const short = { ...said('e', 'sophia', 'Everyone will see it. Shall I send it?', 1), shown: 2 }
+    assert.equal(sentenceOf(short).words.length, 8)
+  })
+})
+
+describe('where she is as she speaks of a piece', () => {
+  const looks = { piece: 'today', item: 'meets:0', by: true } as const
+  it('is by it, but where nothing goes on or something is wrong', () => {
+    assert.equal(isAt(looks, 'speak'), true)
+    assert.equal(isAt(looks, 'listen'), true)
+    for (const mode of ['rest', 'stuck', 'offline', 'stopped', 'yours'] as const) assert.equal(isAt(looks, mode), false)
+    assert.equal(isAt({ ...looks, by: false }, 'speak'), false)
+    assert.equal(isAt(null, 'speak'), false)
   })
 })

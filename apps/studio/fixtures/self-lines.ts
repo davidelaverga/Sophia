@@ -207,5 +207,56 @@ export const LINES = {
     at: [0.0, 0.24, 0.38, 0.52, 0.84, 1.16, 1.3, 1.46, 1.68],
     loud: 'ADKPZWLMHGCRULNTOLLEJMMLKLLFBAAAAHUYSFEITSTVUSJBNPONNJIGIKLPOJHEEEBAAA',
   },
+  d1: {
+    text: 'Sophia, what’s my schedule today?',
+    dur: 2.18,
+    at: [0.0, 0.56, 0.96, 1.08, 1.42],
+    loud: 'ADJNSYZPGFDLVWVSURPMJGKSVJBKLERRSRPLLRRLURGILNNIBIKLGSTROMKJIFBAAA',
+  },
+  d2: {
+    text: 'Two meetings. The weekly sync is next, and then the rollout review. And three tasks are yours: five customers, the invoices, and writing to each.',
+    dur: 9.15,
+    at: [
+      0.0, 0.22, 0.9, 1.12, 1.5, 1.77, 1.95, 2.42, 2.65, 2.92, 3.15, 3.57, 4.15, 4.37, 4.7, 5.02, 5.25, 5.62, 5.9, 6.62,
+      6.85, 7.52, 7.75, 8.17, 8.35,
+    ],
+    loud: 'GMHVXVYXUSSMROJGFHJGFIHCAAAAAAAAAAAACTRNWUKBDMRRLKKLRQQJBILLIIPQQPLIGBAFGHEFDAHSTTTSTTUQKQTSSRQSTSPHEJNLFCIIIGFFHFAAAAAAAAAAAAAACTWTDDIIQPQNBJGJLRSSOJKJFEIJOONLIOQPNNJHFFFJJHBAAAAAAAABCXXTTVUNDBGGNRIKJCNOMMLKMONJIHEAADQKGPYZXSKTSNLIJHLMNLIIIFHPQOMMQQQRQJONNLIGLEIJGFDAFJJHCAA',
+  },
+  d3: {
+    text: 'Read me my notes.',
+    dur: 1.41,
+    at: [0.0, 0.26, 0.4, 0.58],
+    loud: 'AGKOZWUTNLGSQQQPSTRPPOPRTSQNMGADILLIFECBAAA',
+  },
+  d4: {
+    text: 'There’s one. Moving to the new flat, in January.',
+    dur: 2.94,
+    at: [0.0, 0.3, 0.8, 1.14, 1.32, 1.4, 1.56, 2.0, 2.16],
+    loud: 'AAMTSRQNSIFPROMKKKHBAAAAAAAABUYZVLHVTSLOIIJRQRRQOFGFFJQSQONNGABDOPMILNONQQQPJIJHHFGEDBAAA',
+  },
+  d5: {
+    text: 'About the checklist: send it by itself.',
+    dur: 2.28,
+    at: [0.0, 0.22, 0.3, 0.88, 1.12, 1.26, 1.42],
+    loud: 'AQQJZVTKENNEQJQRGBFJOPKFHHAHFBFKJTRSQNPDCHQPPOPRQIBIKINPPNMJEDDDDBAAA',
+  },
+  d6: {
+    text: 'Everyone in the project will see it, and it can’t be changed after. Shall I send it?',
+    dur: 4.86,
+    at: [0.0, 0.32, 0.52, 0.58, 0.96, 1.24, 1.46, 1.72, 2.02, 2.12, 2.44, 2.48, 2.78, 3.56, 4.0, 4.16, 4.42],
+    loud: 'AWZVKOWVUTYXVXVWWURDDEJSQPRMFJPRNEBECNOJNOPKPOQPNLGBAABAAAABRXWPDBHFEVTPKDDQODMLGSQQQROKHGTROMICDFJIHGHFBAAAAAAAAAAAAAGLQXSWVTQLPONTTWXNNLGDAHDAAA',
+  },
+  d7: {
+    text: 'Yes, send it.',
+    dur: 1.15,
+    at: [0.0, 0.26, 0.5],
+    loud: 'AJMTYZTMGLJILIVSRRPKSTPLCHIEGFCBAAA',
+  },
+  d8: {
+    text: 'Done. It’s sent.',
+    dur: 1.19,
+    at: [0.0, 0.34, 0.7],
+    loud: 'BMIWZVUVTTROIBAPOBLNKJQNMKHFCKEBAAAA',
+  },
 } as const satisfies Readonly<Record<string, Line>>
 export type LineId = keyof typeof LINES

@@ -1,5 +1,6 @@
 // A talk with Sophia that goes on where the person goes: it is seen on Home as it is in their own space (home/talk/HomeTalk.tsx). She hears
 // nobody who can't see that she does: where the talk isn't shown soon after it was carried there, it ends.
+import type { Mode } from './store.ts'
 import { useSyncExternalStore } from 'react'
 import { directorNow } from './director.ts'
 import { now } from './store.ts'
@@ -48,4 +49,35 @@ export function comesHome(turn: number): void {
 export const isShown = (): void => {
   seen = true
 }
-export const leavesHome = (): void => tells(null)
+export function leavesHome(): void {
+  looksAt(null)
+  tells(null)
+}
+
+/** What of Home she speaks of now: one of its pieces, and of that the line she is at. She goes there, and it comes first (features/home). */
+export interface Looks {
+  piece: 'today' | 'notes' | 'projects' | 'waits'
+  /** By what it is called there: «meets:0», «task:2», «note:0»; or a button by its words, «act:Send it by itself». */
+  item: string | null
+  /** She is by it now; else she is by what is said, and it only stays first. */
+  by: boolean
+  /** With what waits, which of it: by words of its own. */
+  about?: string
+}
+let looks: Looks | null = null
+const saw = new Set<() => void>()
+export function looksAt(is: Looks | null): void {
+  looks = is
+  for (const see of saw) see()
+}
+const watch = (see: () => void) => {
+  saw.add(see)
+  return () => {
+    saw.delete(see)
+  }
+}
+/** With nothing under way, or where something is wrong, she is by what is said of that, and not at the piece. */
+const BY_WORDS: ReadonlySet<Mode> = new Set(['rest', 'stuck', 'offline', 'stopped', 'yours'])
+export const isAt = (is: Looks | null, mode: Mode): boolean => is?.by === true && !BY_WORDS.has(mode)
+export const useLooks = (): Looks | null => useSyncExternalStore(watch, () => looks)
+export const looksNow = (): Looks | null => looks

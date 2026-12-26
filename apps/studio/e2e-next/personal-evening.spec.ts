@@ -173,15 +173,16 @@ test('with no connection she says so and goes on by herself; and what is made is
   await expect(page.locator('.hb-her')).toBeVisible()
   await expect(page.locator('.hb-notes')).toContainText('Asking Inés to the sea in January')
   await page.locator('.hb-space').click()
-  await expect(page.locator('.self-sea')).toBeVisible()
+  await expect(page.locator('.self-sea[data-id="sea"]')).toBeVisible()
 })
 
-test('leaving ends the talk, and the next day she takes up what was left', async ({ context }) => {
+test('the talk goes on Home until it is hung up, and the next day she takes up what was left', async ({ context }) => {
   const page = await open(context, 'self=tonight')
   await press(page, 'Talk')
   await expect(her(page)).toContainText('is listening')
   await toHome(page)
-  await expect(page.locator('.hb-her')).toBeVisible()
+  await press(page, 'Hang up')
+  await expect(page.locator('.hb-her')).toBeVisible({ timeout: 9000 })
   await page.locator('.hb-space').click()
   await expect(page.getByRole('button', { name: 'Talk', exact: true })).toBeVisible()
   await page.getByText('Simulation').click()

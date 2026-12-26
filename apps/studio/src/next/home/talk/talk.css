@@ -1,45 +1,86 @@
-/* The talk with Sophia on Home (HomeTalk.tsx): the first piece of the board, on its paper and with its light. Colours, shadows and timings
-   are tokens (next/theme/self.css, board.css). */
-.hb-talk {
+/* The talk with Sophia on Home (HomeTalk.tsx): it has no paper of its own. What is said is at the foot of the page, on its ground, and she is under it
+   or at the piece she speaks of. Colours, shadows and timings are tokens (next/theme/self.css, board.css). */
+.ht {
+  display: grid;
+  justify-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
   outline: none;
 }
-.ht {
-  position: relative;
-  overflow: hidden;
+.ht > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.ht-out {
+  width: 100%;
   transition: height var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
 }
 .ht-in {
   display: grid;
   justify-items: center;
-  gap: 12px;
-  padding: 26px 26px 16px;
+  gap: 8px;
+  max-height: 38svh;
+  overflow: hidden auto;
   text-align: center;
 }
-/* Her light on the paper she is on, in the colour of what she feels. */
-.ht::before {
-  position: absolute;
-  top: -120px;
-  left: 50%;
-  width: 460px;
-  height: 460px;
-  margin-left: -230px;
-  background: var(--self-glow);
-  content: '';
-  pointer-events: none;
+.ht-in:not(:empty) {
+  padding: 0 8px 12px;
 }
 .ht-in > * {
-  position: relative;
   max-width: 100%;
   margin: 0;
 }
-.ht-place {
-  width: 104px;
-  height: 104px;
+/* Where she stands; at a piece of the board it closes up behind her. */
+.ht-row {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
 }
-/* Over the board, by her middle: the canvas is larger than she is, for what goes out of her. */
+.ht-place {
+  width: 84px;
+  height: 84px;
+  transition:
+    width var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes),
+    height var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+}
+.ht[data-away] .ht-place {
+  width: 0;
+  height: 0;
+}
+.ht[data-talks] .ht-row {
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  min-height: 48px;
+}
+.ht[data-talks] .ht-place {
+  grid-area: 1 / 2;
+}
+.ht .self-talk {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  flex: none;
+}
+.ht-row .self-talk:first-of-type,
+.ht-place + .self-talk {
+  justify-self: end;
+}
+.ht .self-talk canvas {
+  width: 40px;
+}
+.ht .self-talk button {
+  border: 0;
+}
+/* Over the page, by her middle: the canvas is larger than she is, for what goes out of her. */
 .ht-her {
-  position: absolute;
-  z-index: 4;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 6;
   width: 0;
   height: 0;
   pointer-events: none;
@@ -54,7 +95,10 @@
 .ht-says {
   display: grid;
   justify-items: center;
+  margin-top: 6px;
   gap: 8px;
+  min-height: 24px;
+  align-content: center;
   color: var(--self-soft);
   font-size: var(--self-text-label);
   animation: ht-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes) backwards;
@@ -171,23 +215,6 @@
   box-shadow: none;
   transform-origin: 0 0;
 }
-.ht-ways {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  margin-top: -6px;
-  color: var(--self-soft);
-  font-size: var(--self-text-note);
-}
-.ht .ht-ways button {
-  min-height: 32px;
-  padding: 0 8px;
-  border-radius: 16px;
-}
-.ht .ht-ways button:hover {
-  background: var(--hb-act);
-  color: var(--hb-ink);
-}
 .ht button:focus-visible {
   outline: 2px solid var(--hb-hers);
   outline-offset: 2px;
@@ -199,16 +226,37 @@
   }
 }
 
-/* Put away, at its corner. */
+/* Where one writes to her: it comes with her; while one talks, or as that ends, only as one writes. */
+.ht-field {
+  display: grid;
+  grid-template-rows: 1fr;
+  width: 100%;
+  transition:
+    grid-template-rows var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes),
+    opacity var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+}
+.ht-field > div {
+  position: relative;
+  min-height: 0;
+  padding: 10px 52px 0;
+}
+.ht:is([data-talks], [data-ends]):not([data-written]) .ht-field:not(:focus-within) {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+.ht:is([data-talks], [data-ends]) .ht-field > div {
+  overflow: hidden;
+  padding-inline: 24px;
+}
 .ht .ht-close {
   position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 2;
+  top: 16px;
+  right: 4px;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border-radius: 50%;
   color: var(--self-soft);
@@ -221,12 +269,9 @@
   width: 18px;
   height: 18px;
 }
-/* Where one writes to her, or talks: a hollow in her paper, and not another paper over it. */
-.ht-field {
-  width: 100%;
-  margin-top: 6px;
-}
 [data-next] .ht-field .vc {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: none;
 }
@@ -237,25 +282,21 @@
   border: 0;
   border-radius: 28px;
   outline: none;
-  background: var(--hb-act);
-  box-shadow: none;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-board);
 }
 [data-next] .ht-field .vc-pill:not(:has(.self-talk)) {
   padding-left: 20px;
 }
 [data-next] .ht-field .vc-pill.vc-pill:focus-within {
-  box-shadow: var(--vn-shadow-board-field);
+  box-shadow: var(--vn-shadow-board-writes);
 }
 [data-next] .ht-field .vc-pill .vc-field.vc-field {
   padding-right: 6px;
   color: var(--hb-ink);
   text-align: left;
 }
-/* Who sees it is under it, in line with the way to all of it. */
-[data-next] .ht-field .vc {
-  display: flex;
-  flex-direction: column;
-}
+/* Who sees it is under it. */
 [data-next] .ht-field .vc-head {
   position: static;
   order: 2;
@@ -274,26 +315,22 @@
 [data-next] .ht-field .vc-status:empty {
   display: none;
 }
-.ht-field .self-talk {
-  position: relative;
-  bottom: auto;
-  left: auto;
-  flex: none;
-}
-.ht-field .self-talk button {
-  border: 0;
-}
-.ht-field .self-talk canvas {
-  width: 64px;
-}
 @media (max-width: 760px) {
-  .ht-field .self-talk canvas {
-    width: 32px;
+  .ht-place {
+    width: 72px;
+    height: 72px;
+  }
+  .ht-field > div {
+    padding-inline: 0 44px;
+  }
+  .ht .ht-close {
+    right: -6px;
+  }
+  .ht[data-talks] .ht-field > div {
+    padding-inline: 0;
   }
 }
-.ht-field .self-talk .self-mic::before {
-  background: var(--hb-paper);
-}
+
 /* What she made comes up from behind the foot of the page, and its own foot stays there. */
 .vh-footer .ht-peek {
   position: absolute;
@@ -343,7 +380,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ht,
+  .ht-out,
+  .ht-place,
+  .ht-field,
   .ht .ht-acts button {
     transition: none;
   }

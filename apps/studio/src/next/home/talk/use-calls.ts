@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { modalOnScreen, typesText } from '../../../app/shortcuts.ts'
 
-const FIELD = '.hb-talk [data-typing-sink]'
+const FIELD = '.ht [data-typing-sink]'
 export const toField = (): void => document.querySelector<HTMLElement>(FIELD)?.focus({ preventScroll: true })
 
 /** These are the page's own, or roll it. */

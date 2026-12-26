@@ -73,6 +73,18 @@
   z-index: -1;
   background: linear-gradient(transparent, var(--hb-ground) 34px);
 }
+/* With what is said there, it is higher, and what goes on under it goes little by little. */
+[data-next] .vh-page[data-board]:has(.ht) {
+  padding-bottom: calc(var(--ht-foot, 0px) + 40px);
+}
+[data-next] .vh-page[data-board] .vh-footer:has(> .ht)::before {
+  inset: -40px 0 0;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--hb-ground) 74%, transparent) 26px,
+    var(--hb-ground) 48px
+  );
+}
 @media (max-width: 760px) {
   /* The bar in one row: her mark, where one can go, and the account. */
   [data-next] .vh-page[data-board] {

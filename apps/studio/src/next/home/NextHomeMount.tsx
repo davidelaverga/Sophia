@@ -425,12 +425,21 @@ function useWays({ openAt, onOpenProject, onGo: goes }: NextHomeMountProps) {
 
 interface FootProps extends DockProps {
   board: boolean
+  /** The talk with Sophia that is on. */
+  talk: ReactNode
 }
 /** What is at the foot of the page: what is being built. On the board nothing waits there to be written in: that comes with her (talk/). */
-const Foot = ({ board, ...dock }: FootProps) => (
+const Foot = ({ board, talk, ...dock }: FootProps) => (
   <>
     <HomeBuild identity={dock.identity} inCall={dock.inCall} />
-    {board ? <Peek onOpen={dock.onOpenPersonal} /> : <Dock {...dock} />}
+    {board ? (
+      <>
+        {talk}
+        <Peek onOpen={dock.onOpenPersonal} />
+      </>
+    ) : (
+      <Dock {...dock} />
+    )}
   </>
 )
 
@@ -451,8 +460,8 @@ function Open(props: NextHomeMountProps) {
   const failed = answered === 'failed'
   const writes = { identity, epoch, failed, again, typed, onWords }
   const talk = useHomeTalk({ ...writes, onPersonal, on: Board !== null })
-  const board = boardOf(Board, { identity, projects: list, listed, fresh: more.fresh, typed, ...talk, ...ways })
-  const onAsk = Board ? talk.her.press : toComposer
+  const board = boardOf(Board, { identity, projects: list, listed, fresh: more.fresh, typed, ...talk.onBoard, ...ways })
+  const onAsk = Board ? talk.onBoard.her.press : toComposer
   const inCall = call !== null
   return (
     <NextHome
@@ -482,6 +491,7 @@ function Open(props: NextHomeMountProps) {
         <Foot
           {...{ ...writes, inCall, entrance }}
           board={board !== null}
+          talk={talk.foot}
           onEnter={(id) => leave(() => ways.onEnter(id))}
           onOpenPersonal={onPersonal}
         />

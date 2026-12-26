@@ -1,7 +1,7 @@
 // From Home to the person's own space without a cut (docs/plans/personal-face-to-face.md): what the two have in common is told by the one
 // to the other, so that it goes on from where it is seen; and the rest of Home makes way for it. It is of this page and this moment.
 import { isAskedHome, whereLeft } from '../../../app/passage.ts'
-import { calm, SPRING } from '../../home/moves.ts'
+import { calm, GLIDE } from '../../home/moves.ts'
 
 /** Longer than that, it wasn't from there that one came. */
 const FRESH = 1500
@@ -117,5 +117,5 @@ export function herFromFace(light: HTMLElement): void {
   const to = light.getBoundingClientRect()
   const by = `translate(${px(was.rect.x - to.x)}, ${px(was.rect.y - to.y)}) scale(${String(was.rect.width / to.width)})`
   light.style.transformOrigin = '0 0'
-  light.animate([{ transform: by }, { transform: 'none' }], { duration: 760, easing: SPRING })
+  light.animate([{ transform: by }, { transform: 'none' }], { duration: 820, easing: GLIDE })
 }

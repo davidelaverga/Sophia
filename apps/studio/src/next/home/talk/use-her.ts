@@ -1,75 +1,85 @@
-// Her light in a talk on Home: the one she has in the person's own space (self/presence.ts), in the piece the talk is in. She comes there from
-// where she was on the board, and goes back from there.
+// Her light in a talk on Home: the one she has in the person's own space (self/presence.ts), over the page. She has no place of her own there: she is by
+// what is said, at the foot of it; at what she speaks of, and of that at the very line; and at what she makes, where she is at it. She goes from one to the
+// other as she does there, on springs; and comes from where she was on the board, and goes back.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { leftAt } from '../../../app/passage.ts'
-import { calm, SPRING } from '../../../features/home/moves.ts'
 import { leavesFace } from '../../../features/personal/face/from-home.ts'
 import { directorNow } from '../../self/director.ts'
+import { isAt, looksNow } from '../../self/elsewhere.ts'
 import { BALL } from '../../self/orb.ts'
-import { Presence, type Lives } from '../../self/presence.ts'
+import { Presence, type Lives, type Stands } from '../../self/presence.ts'
+import { Springs } from '../../self/spring.ts'
+import type { Point } from '../../self/types.ts'
 
-/** As large as she is there; and how far she is let be seen, for what of her goes out of her. */
-const ROUND = 46
+/** How large she is by what is said; at a piece of the board; and at her work. */
+const ROUND = { here: 38, piece: 21, work: 13 }
 export const loud = (): number => directorNow()?.loud() ?? 0
 
-const BOARD = '.hb'
-/** Where it stands on the board, and not where it is on its way there. */
-function standsAt(one: HTMLElement, board: HTMLElement): { x: number; y: number } {
-  let [x, y] = [one.offsetWidth / 2, one.offsetHeight / 2]
-  for (let up: Element | null = one; up instanceof HTMLElement && up !== board; up = up.offsetParent)
-    [x, y] = [x + up.offsetLeft, y + up.offsetTop]
-  return { x, y }
-}
-/** From where her light was, to here. */
-function comesFrom(her: HTMLElement, zoom: number): void {
-  const was = document.querySelector('.hb-her')?.getBoundingClientRect()
-  if (!was || was.width === 0 || calm()) return
-  const is = her.getBoundingClientRect()
-  // Her light there is as wide as it is high; its box is longer.
-  const half = was.width / 2
-  const [x, y] = [(was.x + half - is.x) / zoom, (was.y + half - is.y) / zoom]
-  const by = `translate(${String(x)}px, ${String(y)}px) scale(${String(half / (ROUND * zoom))})`
-  her.animate([{ transform: by }, { transform: 'none' }], { duration: 760, easing: SPRING })
+const PAGE = '.vh-home'
+const PIECES = { today: '.hb-today', notes: '.hb-notes', projects: '.hb-projects', waits: '.hb-lead' }
+/** By the edge of the window there is room for her too. */
+const inside = (x: number) => Math.max(ROUND.piece + 5, x)
+const middle = ({ x, y, width, height }: DOMRect) => ({ x: x + width / 2, y: y + height / 2 })
+
+interface Now extends Omit<Lives, 'loud'> {
+  /** Where she works, on the page. */
+  at: (() => Point | null) | null
 }
 
-/**
- * She is drawn over the board, and not in the piece: as that comes to the front, and grows, she only goes to her place in it. `place`: where
- * that is in the piece.
- */
-export function useHer(live: Omit<Lives, 'loud'>, evening: boolean): RefObject<HTMLDivElement | null> {
+/** At the edge of the piece, by the line she is at; or at its corner, before she is at any. */
+function atPiece(mode: Now['mode']): Stands | null {
+  const looks = looksNow()
+  const piece =
+    looks && isAt(looks, mode) && document.querySelector(`.hb ${PIECES[looks.piece]}`)?.getBoundingClientRect()
+  if (!piece || piece.width === 0) return null
+  const line = document.querySelector('.hb [data-spoken]')?.getBoundingClientRect()
+  // A button is stood by, and not on.
+  if (line && looks.piece === 'waits') return { x: inside(line.x - 4), y: line.y + 4, r: ROUND.piece }
+  return { x: inside(piece.x), y: line ? middle(line).y : piece.y + 6, r: ROUND.piece }
+}
+function goesTo({ at, mode }: Now, place: HTMLElement): Stands {
+  const works = at?.()
+  if (works) return { ...works, r: ROUND.work }
+  return atPiece(mode) ?? { ...middle(place.getBoundingClientRect()), r: ROUND.here }
+}
+/** Where her light was on the board. */
+function comesFrom(place: HTMLElement): Stands {
+  const was = document.querySelector('.hb-her')?.getBoundingClientRect()
+  const r = (was?.width ?? 0) / 2
+  return was && r > 0 ? { x: was.x + r, y: was.y + r, r } : { ...middle(place.getBoundingClientRect()), r: ROUND.here }
+}
+const px = (n: number) => `${n.toFixed(2)}px`
+
+/** `place`: where she is by what is said. */
+export function useHer(live: Now, evening: boolean): RefObject<HTMLDivElement | null> {
   const place = useRef<HTMLDivElement>(null)
   const her = useRef<Presence | null>(null)
   const now = useRef(live)
   now.current = live
   useLayoutEffect(() => {
     const el = place.current
-    const board = el?.closest<HTMLElement>(BOARD)
-    if (!el || !board) return undefined
+    const page = el?.closest<HTMLElement>(PAGE)
+    if (!el || !page) return undefined
     const [box, canvas] = [document.createElement('div'), document.createElement('canvas')]
     box.className = 'ht-her'
     box.ariaHidden = 'true'
     box.append(canvas)
-    board.append(box)
+    page.append(box)
     const is = new Presence(canvas, { ...now.current, loud })
     her.current = is
-    const lit = el.closest<HTMLElement>('.ht')
-    const puts = () => {
-      const { x, y } = standsAt(el, board)
-      box.style.left = `${String(x)}px`
-      box.style.top = `${String(y)}px`
-    }
-    puts()
-    comesFrom(box, board.currentCSSZoom)
+    const stands = new Springs({ ...comesFrom(el) }, 54, 13.8)
     let [frame, last] = [0, performance.now()]
     const step = (at: number) => {
       const dt = Math.min(0.05, (at - last) / 1000)
       last = at
-      puts()
+      stands.to({ ...goesTo(now.current, el) })
+      stands.step(dt)
       is.goes(at)
       is.light.draw(dt)
-      const { x, y, r } = is.standsAt({ x: 0, y: 0, r: ROUND * is.seenAs(at) }, dt, at)
-      canvas.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${(r / BALL).toFixed(4)})`
-      lit?.style.setProperty('--feels', is.light.color())
+      const { x, y, r } = is.standsAt({ x: 0, y: 0, r: stands.get('r') * is.seenAs(at) }, dt, at)
+      box.style.transform = `translate(${px(stands.get('x'))}, ${px(stands.get('y'))})`
+      canvas.style.transform = `translate(${px(x)}, ${px(y)}) scale(${(r / BALL).toFixed(4)})`
+      page.style.setProperty('--feels', is.light.color())
       frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
@@ -77,11 +87,12 @@ export function useHer(live: Omit<Lives, 'loud'>, evening: boolean): RefObject<H
       cancelAnimationFrame(frame)
       is.light.stop()
       her.current = null
-      // Whatever comes next has her from here: the board, or their own space.
-      const { x, y } = box.getBoundingClientRect()
       box.remove()
-      leavesFace(new DOMRect(x - ROUND, y - ROUND, ROUND * 2, ROUND * 2), () => undefined)
-      leftAt({ x, y, size: ROUND * 2 })
+      page.style.removeProperty('--feels')
+      // Whatever comes next has her from here: the board, or their own space.
+      const [x, y, r] = [stands.get('x'), stands.get('y'), stands.get('r')]
+      leavesFace(new DOMRect(x - r, y - r, r * 2, r * 2), () => undefined)
+      leftAt({ x, y, size: r * 2 })
     }
   }, [])
   useLayoutEffect(() => her.current?.tells({ ...now.current, loud }))

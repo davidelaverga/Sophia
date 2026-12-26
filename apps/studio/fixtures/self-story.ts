@@ -23,6 +23,7 @@ import {
   type Going,
 } from './self-act.ts'
 import { FLAT } from './self-content.ts'
+import { ofHome, talksOfHome } from './self-home.ts'
 import { startMany } from './self-many.ts'
 import { changesPart, letterNow, offerLetter, partAloud, takesOut, writeLetter } from './self-letter.ts'
 import { LINES, type LineId } from './self-lines.ts'
@@ -41,6 +42,8 @@ const TALK: readonly (readonly [LineId, LineId])[] = [
 ]
 const nextLine = () => TALK[tale.talked]
 let can: Can | null = null
+/** The talk is of what Home has, and not of her sister. */
+let ofDay = false
 
 /* ── What she asks to keep, for another day ── */
 const KEEPS = 'Asking Inés to the sea in January'
@@ -126,7 +129,7 @@ function begins(): void {
   set({ talks: true, muted: false })
   note('You began to talk')
   if (now().choices.length > 0) return hers('listen', 'is listening for your answer')
-  if (!busy()) talks()
+  if (!busy()) (ofDay ? talksOfHome : talks)()
 }
 function ends(): void {
   const { choices, her } = now()
@@ -182,7 +185,7 @@ async function saysBack(): Promise<void> {
 /* ── What one writes ── */
 /** Followed, or null: then she answers it as she answers any words. */
 export function takes(text: string): (() => void) | null {
-  const answers = answered(text)
+  const answers = answered(text) ?? ofHome(text)
   if (answers) return answers
   const next = nextLine()
   const isNext = next !== undefined && LINES[next[0]].text === text
@@ -242,6 +245,7 @@ const story: Director = {
 
 export function startStory(which: string): void {
   if (which === 'taste') startTaste()
+  ofDay = which === 'day'
   Object.assign(goesOn, { weekend: plansWeekend, sea: offersSea, keep: offersKeep, train: checksTrain })
   if (which === 'many') startMany(space)
   if (which !== 'first') adds(new Checklist(space, FLAT))

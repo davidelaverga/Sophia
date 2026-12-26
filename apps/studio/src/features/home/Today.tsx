@@ -32,6 +32,7 @@ const Next = ({ meets: { title, project, projectId, at, on }, now, today, onEnte
     type="button"
     className="hb-next"
     data-far={!today || undefined}
+    data-item="meets:0"
     data-about={projectId}
     onClick={(e) => onEnter(projectId, e.currentTarget)}
   >
@@ -103,7 +104,7 @@ function Row({ onTask, ...row }: RowProps) {
   const { task, is, at, finishes } = row
   const by = is ? null : task.given?.by
   return (
-    <li data-done={(is && isMarked(is)) || undefined}>
+    <li data-done={(is && isMarked(is)) || undefined} data-item={`task:${String(at)}`}>
       {task.given && <Tick {...row} />}
       <button type="button" className="hb-task" data-about={task.of} onClick={() => onTask(task)}>
         {!task.given && <TaskMark moving={task.moving} />}
@@ -162,8 +163,8 @@ export function Today({ day: { meets, today, mine }, identity, known, begun, now
       )}
       {later.length > 0 && (
         <ul className="hb-later">
-          {later.slice(0, MOST.meets).map(({ id, at, title, projectId }) => (
-            <li key={id}>
+          {later.slice(0, MOST.meets).map(({ id, at, title, projectId }, i) => (
+            <li key={id} data-item={`meets:${String(i + 1)}`}>
               <button type="button" data-about={projectId} onClick={(e) => onEnter(projectId, e.currentTarget)}>
                 <time>{at.clock}</time>
                 <span>{title}</span>

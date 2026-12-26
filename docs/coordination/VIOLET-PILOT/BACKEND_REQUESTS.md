@@ -433,5 +433,9 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 - **What the person gets.** They talk with Sophia from their Home, aloud or in writing, without going anywhere: it is the talk of their own space, seen there.
 - **Today.** What is written there is sent and answered as in their own space. The voice is simulated (17), and so is what she makes (18).
 - **Needed, beyond those.** One talk aloud that goes on as the person goes from their Home to their own space and back: the session is the person's, and not the page's; and it ends by itself where no page shows it.
-- **Open for the owner.** Whether she may know what is on that person's Home when she is asked about it («what should I do first?»): what waits on them, their day and their tasks, read as that person, for that talk
-  only. Until that is said she doesn't, and nothing on Home says she does.
+- **What Home has, asked of her** («what's my schedule today?», «read me my notes», «about the checklist: send it by itself»). Simulated. With what she says would come which piece of Home it is of and, as she names
+  it, which line: the piece by its kind, the line by the record it shows. Nothing of how it is drawn, and nothing the person's own page doesn't have already.
+- **What she is asked to do** goes by the same operations the person's page has, as that person, one at a time. What can't be taken back, or others see, waits for a yes to that very thing; and she says it is done once
+  the service has said so.
+- **Open for the owner.** Whether she may know what is on that person's Home as she is asked about it: what waits on them, their day and their tasks, read as that person, for that talk only. Until that is said she
+  doesn't, and nothing on Home says she does. And whether a yes said aloud is enough for what can't be taken back, or it has to be pressed: whoever is in the room can say it.
