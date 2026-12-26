@@ -49,7 +49,8 @@ export interface Refused {
 
 export const clock = (hour: number): string => {
   const all = Math.round(hour * 60)
-  return `${String(Math.floor(all / 60))}:${String(all % 60).padStart(2, '0')}`
+  // An evening that goes on after midnight still belongs to its day: 25 is one o'clock.
+  return `${String(Math.floor(all / 60) - (all > 1440 ? 24 : 0))}:${String(all % 60).padStart(2, '0')}`
 }
 export const dayName = (days: readonly string[], day: number): string => days[day]?.split(' ')[0] ?? ''
 

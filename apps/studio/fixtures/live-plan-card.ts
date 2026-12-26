@@ -10,6 +10,8 @@ import { ask, whyOf, type PlanBlock, type Planned, type Trip } from './live-ask.
 
 const TINT: Partial<Record<PlanBlock['look'], 'mint' | 'cream'>> = { out: 'mint', see: 'cream' }
 const TOLD = 'Tell me when it really goes, and I’ll plan around it.'
+/** What begins after midnight is of the evening before, and that is said. */
+export const after = ({ from }: Pick<Block, 'from'>): string => (from >= 24 ? ' after midnight' : '')
 /** How each way is said. */
 const GOES = {
   none: { leaves: 'You leave', arrives: 'You get there', why: TOLD },
@@ -50,6 +52,7 @@ function contentOf(b: PlanBlock): BlockContent {
 interface Kept extends Spot {
   plan: Planned
 }
+const NOTHING: Spot = { id: '', day: 0, from: 0, sure: true }
 const isKept = (spot: Spot): spot is Kept => 'plan' in spot
 
 const link = (url: string): HTMLElement =>
@@ -59,10 +62,15 @@ const month = (date: string) =>
 const daysAre = (days: Planned['days']): string => {
   const [first, last] = [days[0], days.at(-1)]
   if (!first || !last) return ''
-  return first === last ? `${first.name} ${month(first.date)}` : `${first.name} to ${last.name} ${month(last.date)}`
+  if (first === last) return `${first.name} ${month(first.date)}`
+  const from =
+    month(first.date) === month(last.date) ? first.name : `${first.name} ${month(first.date).split(' ')[0] ?? ''}`
+  return `${from} to ${last.name} ${month(last.date)}`
 }
 const EMPTY = { weather: { says: '', isForecast: false, source: '' }, places: [], why: '' }
 
+/** How a week of one's own is laid out: every hour has to be seen, and nobody has to look for the evening. */
+const WEEK = { wide: 1000, tall: () => Math.round(Math.max(28, Math.min(44, (window.innerHeight - 415) / 16.5))) }
 export class LivePlan extends Weekend {
   /** Everything known of it, as it was last given; where each part stands now is on the card. */
   protected is: Planned
@@ -90,7 +98,7 @@ export class LivePlan extends Weekend {
       days: days.map(({ name }) => name),
       hours: plan.hours,
       blocks: [],
-      ...(trip.kind === 'week' && { tall: 34 }),
+      ...(trip.kind === 'week' && { tall: WEEK.tall(), wide: WEEK.wide }),
     }
     super(space, content)
     this.is = plan
@@ -140,7 +148,7 @@ export class LivePlan extends Weekend {
   protected tellsOf(): void {
     const { found, blocks, days } = this.is
     const sub = this.el.querySelector('.self-sub')
-    if (sub) sub.textContent = [found.place, this.trip.party, daysAre(days)].filter(Boolean).join(', ')
+    if (sub) sub.textContent = [found.place, this.trip.party, daysAre(this.daysSeen(days))].filter(Boolean).join(', ')
     const { weather } = found
     const some: (Node | string)[] = []
     if (weather.says !== '') some.push(`${weather.isForecast ? 'Forecast' : 'Weather'}: ${weather.says} `)
@@ -150,14 +158,24 @@ export class LivePlan extends Weekend {
     this.notes.replaceChildren(...some, ...this.besides())
     this.about()
   }
+  protected daysSeen(days: Planned['days']): Planned['days'] {
+    return days
+  }
+  /** As it goes out of here: in a mail, a letter or a file. */
+  get given(): Planned {
+    return this.whole
+  }
   /** What else there is to say of it. */
   protected besides(): readonly (Node | string)[] {
     return []
   }
+  protected get hint(): string {
+    return 'Press anything to see where it’s from.'
+  }
   private about(): void {
     const b = this.whole.blocks.find(({ id }) => id === this.picked)
     if (!b) {
-      this.foot.textContent = this.is.blocks.length > 0 ? 'Press anything to see where it’s from.' : ''
+      this.foot.textContent = this.is.blocks.length > 0 ? this.hint : ''
       return
     }
     const place = this.is.found.places.find(({ id }) => id === b.place)
@@ -295,7 +313,8 @@ export class LivePlan extends Weekend {
   /* ── Its versions: each has all of it ── */
   protected override snapshot(): readonly Kept[] {
     const plan = this.whole
-    return this.blocks.map(({ id, day, from, sure }) => ({ id, day, from, sure, plan }))
+    // One without a name, for where there is nothing in it yet.
+    return [NOTHING, ...this.blocks].map(({ id, day, from, sure }) => ({ id, day, from, sure, plan }))
   }
   protected override puts(is: readonly Spot[]): void {
     const [first] = is
@@ -318,18 +337,26 @@ export class LivePlan extends Weekend {
       checked: '',
     }
     return days
-      .map(({ name }, i) => {
+      .flatMap((_, i) => {
         const its = blocks.filter((b) => b.day === i)
-        return `${name}: ${its.map((b) => `${clock(b.from)} to ${clock(b.from + b.len)} ${b.name}${how[b.state]}`).join(', ') || 'nothing'}`
+        const name = this.dayInWords(i, its.length > 0)
+        const when = (b: PlanBlock) =>
+          b.allDay ? 'all day' : `${clock(b.from)} to ${clock(b.from + b.len)}${after(b)}`
+        const says = its.map((b) => `${when(b)} ${b.name}${how[b.state]}`).join(', ')
+        return name === null ? [] : [`${name}: ${says || 'nothing'}`]
       })
       .join('\n')
+  }
+  /** What a day is called there, or nothing where it isn't told of. */
+  protected dayInWords(day: number, _hasAny: boolean): string | null {
+    return this.is.days[day]?.name ?? null
   }
   protected override text(): string {
     return `${this.name}\n\n${super.text()}`
   }
   get calendar(): Planned & { id: string; made: string } {
     const when = this.versions[this.at]?.when ?? this.made
-    return { ...this.whole, id: `${this.id}-${String(this.made.getTime())}`, made: when.toISOString() }
+    return { ...this.given, id: `${this.id}-${String(this.made.getTime())}`, made: when.toISOString() }
   }
   /** A file that any calendar opens. */
   override save(): void {

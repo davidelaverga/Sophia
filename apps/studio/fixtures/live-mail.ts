@@ -11,7 +11,7 @@ import { ask, whyOf, type Decided, type Mail, type Sent } from './live-ask.ts'
 import { isMadeOf, letterNow, paragraphsOf, saysIt, waits } from './live-letter.ts'
 import { besideNow, joinsBoth, keepsApart } from './live-picture.ts'
 import { lines } from './live-lines.ts'
-import { LivePlan } from './live-plan-card.ts'
+import { after, LivePlan } from './live-plan-card.ts'
 import { planNow } from './live-plan.ts'
 import { doing } from './self-act.ts'
 
@@ -134,7 +134,7 @@ class Finished extends Sheet<null> {
     const { plan } = this
     this.days.hidden = !plan || !this.chosen.plan
     if (!plan) return
-    const { days, blocks } = plan.whole
+    const { days, blocks } = plan.given
     this.days.replaceChildren(
       make('h3', {}, plan.name),
       ...days.map(({ name }, i) =>
@@ -148,7 +148,11 @@ class Finished extends Sheet<null> {
               make(
                 'p',
                 {},
-                make('span', {}, `${clock(b.from)}${b.state === 'simulated' ? ', simulated' : ''}`),
+                make(
+                  'span',
+                  {},
+                  b.allDay ? 'all day' : `${clock(b.from)}${b.state === 'simulated' ? ', simulated' : ''}${after(b)}`,
+                ),
                 b.name,
               ),
             ),

@@ -30,6 +30,8 @@ const factsOf = (): string => {
   return plan ? `${plan.whole.found.place}, ${plan.trip.party}\n${plan.inWords}` : ''
 }
 const LAST = 5
+/** «Saturday, 26 December 2026 at 22:12». */
+const clockNow = (): string => new Date().toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })
 /** All of it, and what happened to it last. */
 export function memory(): string {
   const [plan, picture, list] = [planNow(), pictureNow(), listNow()]
@@ -38,6 +40,7 @@ export function memory(): string {
     .slice(-LAST)
     .map(({ what }) => what)
   return [
+    `It is ${clockNow()}.`,
     letterWords(),
     picture && picture.versions.length > 0 && `The picture: ${picture.painted}`,
     plan && planWords(plan),

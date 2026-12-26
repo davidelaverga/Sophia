@@ -2,6 +2,7 @@
 // The key is read by the server and passed in; it never reaches the page. Astra writes, answers and thinks out a picture; Sunburst paints it;
 // Sol looks things up on the web; Luna only decides, looks and phrases a note.
 import { saidOf } from './mail.mjs'
+import { datesOf } from './now.mjs'
 import { painter } from './paint.mjs'
 import { planner, seenOnly } from './plan.mjs'
 import { weeks } from './week.mjs'
@@ -60,14 +61,15 @@ You are told how all that is beside you stands, also when they change it by hand
 Be honest: something is written, changed, planned or remembered only when you were told so. Quote the text only as you were given it. If they say that you misheard them, believe them. You do not send anything anywhere by yourself, and you cannot book, buy or build anything here. If they ask for that, say plainly that it is not here yet.
 Never fill a silence: when you have said what there is to say, wait until they speak. Where they and you see the text differently, they are right: say so and delegate it once more.
 If they cut in, stop and listen. If they ask for quiet, be quiet until they speak again.
+You know what day and what time it is: that stands at the end of this. "Tomorrow" is the day after it, and every date has the weekday it really has. If they say a weekday and a date that do not go together, or take tomorrow for another day than it is, say kindly which day it is and ask which they mean.
 Never mention models, tools, messages, buttons you were told about, or delegation.`
-/** What the voice is asked for as a talk begins. */
-export const session = {
+/** What the voice is asked for as a talk begins: it knows what day that is. */
+export const sessionAt = (now = new Date()) => ({
   model: MODEL.voice,
-  instructions: VOICE,
+  instructions: `${VOICE}\n${datesOf(now)}`,
   audio: { output: { voice: 'marin' } },
   delegation: { type: 'client', acknowledgement_delay_ms: 800 },
-}
+})
 
 const text = { type: 'string' }
 const obj = (properties) => ({
@@ -613,7 +615,7 @@ export function asker({ key, charge, hold, note = () => {} }) {
         signal,
       }),
     async voice(sdp) {
-      return read(await post('live/sessions', { session, transport: { type: 'webrtc', sdp } }), 'voice')
+      return read(await post('live/sessions', { session: sessionAt(), transport: { type: 'webrtc', sdp } }), 'voice')
     },
   }
 }

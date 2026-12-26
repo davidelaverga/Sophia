@@ -25,8 +25,9 @@ export type BlockContent = Omit<Block, 'sure'> & {
 export interface WeekendContent extends About {
   /** Where, with whom and when. */
   of: string
-  /** How tall an hour is, where many days are beside each other. */
+  /** How tall an hour is, where many days are beside each other, and how wide all of it. */
   tall?: number
+  wide?: number
   days: readonly string[]
   hours: Hours
   blocks: readonly BlockContent[]
@@ -55,14 +56,14 @@ export class Weekend extends Sheet<readonly Spot[]> {
   private days: readonly string[] = []
   private hours: Hours = { from: 0, to: 24 }
   private all: Block[] = []
-  private readonly tall: number
+  protected readonly tall: number
   private readonly els = new Map<string, HTMLElement>()
   private readonly there = new Set<string>()
-  private readonly grid = make('div', { class: 'self-days' })
+  protected readonly grid = make('div', { class: 'self-days' })
   private readonly lay = make('div', { class: 'self-blocks' })
 
   constructor(space: Space, content: WeekendContent) {
-    super(space, content, 'self-weekend', WIDE)
+    super(space, content, 'self-weekend', content.wide ?? WIDE)
     this.tall = content.tall ?? hourTall()
     const words = [make('h2', {}, content.name), make('p', { class: 'self-sub' }, content.of)]
     this.el.append(make('div', { class: 'self-in' }, ...words, this.grid))
@@ -149,11 +150,16 @@ export class Weekend extends Sheet<readonly Spot[]> {
 
   /* ── Where each stands ── */
   private spot(el: HTMLElement, { day, from, len }: Pick<Block, 'day' | 'from' | 'len'>): void {
-    el.style.left = `calc(${String(day)} * (100% + 12px) / ${String(this.days.length)})`
+    const { gap } = this
+    el.style.left = `calc(${String(day)} * (100% + ${String(gap)}px) / ${String(this.days.length)})`
     const many = this.days.length
-    el.style.width = `calc((100% - ${String((many - 1) * 12)}px) / ${String(many)} - 8px)`
+    el.style.width = `calc((100% - ${String((many - 1) * gap)}px) / ${String(many)} - 8px)`
     el.style.top = this.topOf(from)
     el.style.height = `${String(len * this.tall - 3)}px`
+  }
+  /** Between two days. */
+  protected get gap(): number {
+    return 12
   }
   private topOf(from: number): string {
     return `${String((from - this.hours.from) * this.tall)}px`

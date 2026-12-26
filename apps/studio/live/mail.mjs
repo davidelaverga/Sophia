@@ -29,9 +29,9 @@ function planOf(plan, font) {
     parts: plan.blocks
       .filter((b) => b.day === i && b.kind !== 'free')
       .map((b) => ({
-        when: clock(b.from),
+        when: b.allDay ? 'all day' : clock(b.from),
         name: oneLine(b.name, 80),
-        note: [HOW[b.state], oneLine(b.note, 80)].filter(Boolean).join(' · '),
+        note: [HOW[b.state], b.from >= 24 && 'after midnight', oneLine(b.note, 80)].filter(Boolean).join(' · '),
       })),
   }))
   const row = (part) =>

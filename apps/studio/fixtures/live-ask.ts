@@ -95,6 +95,8 @@ export interface PlanBlock {
   state: 'said' | 'simulated' | 'own' | 'checked' | 'unsure'
   open: readonly { day: number; from: number; until: number }[] | null
   source: string
+  /** It is on that day, and has no hour. */
+  allDay?: boolean
 }
 export interface Planned {
   title: string
@@ -104,7 +106,7 @@ export interface Planned {
   blocks: readonly PlanBlock[]
   found: Found
   /** For a week of one's own: what it is made of. */
-  own?: { state: WeekState; is: WeekIs }
+  own?: { state: WeekState; is: WeekIs; week: { from: number; to: number } }
 }
 export interface Move {
   does: 'move' | 'time' | 'length' | 'remove' | 'days' | 'new' | 'unclear' | 'nothing'
@@ -122,7 +124,8 @@ export interface Move {
 export interface Entry {
   id: string
   name: string
-  kind: 'set' | 'flexible' | 'outing'
+  /** With its hour, or only once somewhere, or away with a way there and back, or on that day without an hour, such as a holiday. */
+  kind: 'set' | 'flexible' | 'outing' | 'day'
   look: PlanBlock['look']
   /** The days it is on, or may be on; none is any. */
   days: readonly number[]
@@ -174,8 +177,15 @@ export interface Room {
   offer: (Put & { isTight: boolean }) | null
   day?: number | undefined
 }
+/** On that day, at no hour. */
+export interface AllDay {
+  id: string
+  entry: string
+  day: number
+}
 export interface WeekIs {
   parts: readonly Part[]
+  allDay: readonly AllDay[]
   open: readonly Room[]
 }
 export interface WeekTold {

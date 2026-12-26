@@ -467,7 +467,8 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
   const [pad, col, mar] = [Math.max(24, c.w * 0.035), clamp(c.w * 0.22, 230, 310), 168]
   const sheet = Math.min(open?.thing?.wide ?? 600, c.w - 2 * pad - col - 40 - mar - 26)
   const x0 = (c.w - (col + 40 + sheet + 26 + mar)) / 2
-  const room = floor - 16
+  // The way to everything stands over the field: where nothing is put away, it would be on the sheet.
+  const room = floor - 16 - (c.more && shelf === 0 ? OVER - 18 : 0)
   let y = 14
   if (open) {
     open.el.style.width = `${String(sheet)}px`

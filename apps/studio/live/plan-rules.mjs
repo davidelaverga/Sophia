@@ -4,7 +4,8 @@
 const quarter = (hour) => Math.round(hour * 4) / 4
 export const clock = (hour) => {
   const all = Math.round(hour * 60)
-  return `${String(Math.floor(all / 60))}:${String(all % 60).padStart(2, '0')}`
+  // An evening that goes on after midnight still belongs to its day: 25 is one o'clock.
+  return `${String(Math.floor(all / 60) - (all > 1440 ? 24 : 0))}:${String(all % 60).padStart(2, '0')}`
 }
 const NUMBERS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ')
 /** Whether that hour was named: as a number or in words, by twelve or by twenty-four, or as a part of the next one ("quarter to nine"). */
@@ -197,8 +198,9 @@ export function calendarFile({ id, title, days, blocks, made: since }, when = ne
         'BEGIN:VEVENT',
         `UID:${id}-${b.id}@sophia.local`,
         `DTSTAMP:${made}`,
-        `DTSTART:${stamp(date, b.from)}`,
-        `DTEND:${stamp(date, b.from + b.len)}`,
+        ...(b.allDay
+          ? [`DTSTART;VALUE=DATE:${stamp(date, 0).slice(0, 8)}`, `DTEND;VALUE=DATE:${stamp(date, 24).slice(0, 8)}`]
+          : [`DTSTART:${stamp(date, b.from)}`, `DTEND:${stamp(date, b.from + b.len)}`]),
         `SUMMARY:${escaped(`${b.name}${b.state === 'simulated' ? ' (simulated time)' : ''}`)}`,
         ...(more.length > 0 ? [`DESCRIPTION:${escaped(more.join('\n'))}`] : []),
         'END:VEVENT',

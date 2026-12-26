@@ -12,13 +12,13 @@ process.env.VITE_SOPHIA_PREVIEW_ORIGIN = `http://localhost:${port}`
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 const PAGE = at('./fixtures/live.html')
-/** It is light at every hour (`map=at-11`): the evening ground is for who uses it, and a test is looked at. Signed in as the fixture's person, with the pilot on, straight into the personal space. */
+/** Signed in as the fixture's person, with the pilot on, straight into the personal space. */
 const START = `{
   // The fixture answers what the app asks, in the page; what the live space asks goes to its server, by the browser's own.
   window.sophiaLiveFetch = window.fetch.bind(window)
   localStorage.setItem('sophia.next', 'on')
   const at = new URL(location.href)
-  if (at.pathname === '/' && !at.search) history.replaceState(null, '', '/personal?work=lost&demo=1&clean=1&scene=1&fx=map,map=many,map=at-11,self=live')
+  if (at.pathname === '/' && !at.search) history.replaceState(null, '', '/personal?work=lost&demo=1&clean=1&scene=1&fx=map,map=many,self=live')
 }`
 const page: Plugin = {
   name: 'sophia-live-page',

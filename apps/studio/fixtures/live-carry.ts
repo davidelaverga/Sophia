@@ -21,7 +21,7 @@ async function carries(plan: LivePlan, what: string): Promise<{ how: string; ask
   const words = paragraphsOf(letter)
     .map(({ parts }) => parts.map(({ t }) => t).join(' '))
     .join('\n')
-  const is = await ask('carry', { letter: words, plan: plan.whole, what }).catch(() => null)
+  const is = await ask('carry', { letter: words, plan: plan.given, what }).catch(() => null)
   return is?.needs ? is : null
 }
 function offers(how: string): void {

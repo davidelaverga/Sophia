@@ -1,11 +1,12 @@
 // Where everything in a week goes, without a model: what has its time stands there, a way out and back stays with what it is for, and what
 // only has to happen finds room round it, well spread. What finds none is not put anywhere: it is said, with why, and with the nearest place
 // it could have. Pure.
-import type { Entry, Part, Put, Room, WeekIs, WeekState } from './live-ask.ts'
+import type { AllDay, Entry, Part, Put, Room, WeekIs, WeekState } from './live-ask.ts'
 
 export const clock = (hour: number): string => {
   const all = Math.round(hour * 60)
-  return `${String(Math.floor(all / 60))}:${String(all % 60).padStart(2, '0')}`
+  // What goes on after midnight still belongs to the evening before: 25 is one o'clock.
+  return `${String(Math.floor(all / 60) % 24)}:${String(all % 60).padStart(2, '0')}`
 }
 export const EMPTY: WeekState = { entries: [], put: {}, out: [] }
 
@@ -15,13 +16,20 @@ const bare = (id: string): string => id.split('~')[0] ?? id
 /** What takes that long has room for something shorter in it, as a working day has for a meeting. */
 const LONG = 4
 const DAY = { from: 7, to: 24 }
+/** So late an evening may go on. */
+export const NIGHT = 30
 /** Between two things that have nothing to do with each other. */
 const BREATH = 0.5
 const STEP = 0.25
 
 const end = ({ from, len }: Pick<Part, 'from' | 'len'>) => from + len
-const over = (a: Part, b: Part): boolean => a.day === b.day && a.from < end(b) && b.from < end(a)
-const within = (a: Part, b: Part): boolean => b.len >= LONG && a.from >= b.from && end(a) <= end(b) && a.len < b.len
+/** Counted through from the first day, for an evening may go on into the next. */
+const begins = ({ day, from }: Pick<Part, 'day' | 'from'>) => day * 24 + from
+const ends = ({ len, ...p }: Pick<Part, 'day' | 'from' | 'len'>) => begins(p) + len
+type Time = Pick<Part, 'day' | 'from' | 'len'>
+const over = (a: Time, b: Time): boolean => begins(a) < ends(b) && begins(b) < ends(a)
+const within = (a: Part, b: Part): boolean =>
+  b.len >= LONG && begins(a) >= begins(b) && ends(a) <= ends(b) && a.len < b.len
 /** The same time, and neither has room for the other. */
 const clash = (a: Part, b: Part): boolean => over(a, b) && !within(a, b) && !within(b, a)
 const part = (e: Entry, id: string, at: Put, is: Part['is']): Part => ({ id, entry: e.id, ...at, is })
@@ -48,7 +56,8 @@ export function group(e: Entry, main: Put): Part[] {
     part(e, `${e.id}-back`, { ...main, from: end(main), len: drive }, 'back'),
   ]
 }
-const inDay = (parts: readonly Part[]): boolean => parts.every((p) => p.from >= 5 && end(p) <= DAY.to)
+const inDay = (parts: readonly Part[]): boolean =>
+  parts.every((p) => (p.is === 'set' ? p.from >= 0 && end(p) <= NIGHT : p.from >= 5 && end(p) <= DAY.to))
 const isFree = (its: readonly Part[], taken: readonly Part[]): boolean =>
   !its.some((p) => taken.some((t) => over(p, t)))
 
@@ -72,9 +81,11 @@ function outing(e: Entry, { put }: WeekState, taken: readonly Part[], days: Days
 
 /* ── What has to find room ── */
 interface Days {
+  /** Those of the week they mean: what may be on any day finds room there. */
   all: readonly number[]
-  /** Nothing new goes on a day that is over. */
+  /** Nothing new goes on a day that is over, nor before that hour today. */
   first: number
+  hour: number
 }
 const hoursOf = (e: Entry) => ({ from: e.earliest ?? DAY.from, to: e.latest ?? 22.5 })
 const liked = (e: Entry): number => e.from ?? e.earliest ?? (e.latest === null ? 10 : e.latest - e.len)
@@ -82,16 +93,22 @@ const liked = (e: Entry): number => e.from ?? e.earliest ?? (e.latest === null ?
 function hasRoom(e: Entry, at: Put, taken: readonly Part[], breath = BREATH): boolean {
   const before = at.from === e.earliest ? 0 : breath
   const after = end(at) === e.latest ? 0 : breath
-  return !taken.some((t) => t.day === at.day && t.from < end(at) + after && end(t) + before > at.from)
+  return !taken.some((t) => begins(t) < ends(at) + after && ends(t) + before > begins(at))
 }
-function bestOn(e: Entry, day: number, taken: readonly Part[], hours = hoursOf(e), breath = BREATH): Put | null {
+function bestOn(
+  e: Entry,
+  day: number,
+  taken: readonly Part[],
+  { first: today, hour }: Days,
+  { hours = hoursOf(e), breath = BREATH } = {},
+): Put | null {
   const steps = Math.floor((hours.to - e.len - hours.from) / STEP) + 1
   const [first] = Array.from({ length: Math.max(0, steps) }, (_, i) => ({
     day,
     from: hours.from + i * STEP,
     len: e.len,
   }))
-    .filter((at) => hasRoom(e, at, taken, breath))
+    .filter((at) => (day > today || at.from >= hour) && hasRoom(e, at, taken, breath))
     .toSorted((a, b) => Math.abs(a.from - liked(e)) - Math.abs(b.from - liked(e)))
   return first ?? null
 }
@@ -133,7 +150,7 @@ function finds(e: Entry, week: WeekState, taken: readonly Part[], was: readonly 
   )
   // Where one stood that was put elsewhere, or taken out, nothing has to be again.
   const stood = was.filter(({ id }) => !(id in week.put) && !week.out.includes(id))
-  const places = mayBe.flatMap((day) => bestOn(e, day, taken) ?? [])
+  const places = mayBe.flatMap((day) => bestOn(e, day, taken, days) ?? [])
   const chosen =
     some(places, Math.min(many, places.length))
       .map((is) => ({ is, worth: worth(e, is, taken, stood) }))
@@ -162,25 +179,26 @@ function finds(e: Entry, week: WeekState, taken: readonly Part[], was: readonly 
 function offerFor(e: Entry, taken: readonly Part[], mine: readonly Part[], days: Days): Room['offer'] {
   const others = days.all.filter((day) => day >= days.first && !mine.some((p) => p.day === day))
   const may = others.filter((day) => e.days.length === 0 || e.days.includes(day))
-  const tight = may.flatMap((day) => bestOn(e, day, taken, hoursOf(e), 0) ?? [])[0]
+  const tight = may.flatMap((day) => bestOn(e, day, taken, days, { breath: 0 }) ?? [])[0]
   if (tight) return { ...tight, isTight: true }
   const [near] = others
-    .flatMap((day) => bestOn(e, day, taken, { from: DAY.from, to: 22.5 }) ?? [])
+    .flatMap((day) => bestOn(e, day, taken, days, { hours: { from: DAY.from, to: 22.5 } }) ?? [])
     .toSorted((a, b) => Math.abs(a.from - liked(e)) - Math.abs(b.from - liked(e)))
   return near ? { ...near, isTight: false } : null
 }
 
 /* ── All of it ── */
-/** What is longer makes room for what is in it, and goes on after. */
+/** What is long makes room for what is in it, and goes on after: a meeting within a working day. What is short stands beside the other. */
 function cut(all: readonly Part[]): Part[] {
   return all.flatMap((p) => {
-    const its = all.filter((o) => o !== p && over(o, p) && (o.len < p.len || (o.len === p.len && o.id > p.id)))
+    const its = all.filter((o) => p.len >= LONG && o.len < LONG && over(o, p))
     if (its.length === 0) return [p]
     let from = p.from
     const pieces: Part[] = []
-    for (const o of its.toSorted((a, b) => a.from - b.from)) {
-      if (o.from - from >= STEP) pieces.push({ ...p, from, len: o.from - from })
-      from = Math.max(from, end(o))
+    for (const o of its.toSorted((a, b) => begins(a) - begins(b))) {
+      const at = begins(o) - p.day * 24
+      if (at - from >= STEP) pieces.push({ ...p, from, len: at - from })
+      from = Math.max(from, at + o.len)
     }
     if (end(p) - from >= STEP) pieces.push({ ...p, from, len: end(p) - from })
     return pieces.map((piece, i) => (i === 0 ? piece : { ...piece, id: `${p.id}~${String(i + 1)}` }))
@@ -195,7 +213,7 @@ const room = (e: Entry, is: Partial<Room> & Pick<Room, 'why'>): Room => ({
   ...is,
 })
 /** What was put somewhere by itself comes first, and then the longest: the shorter one is what has to be asked about. */
-function setsIn(week: WeekState): WeekIs {
+function setsIn(week: WeekState): Omit<WeekIs, 'allDay'> {
   const set = week.entries.filter(({ kind }) => kind === 'set')
   const parts: Part[] = []
   const open: Room[] = []
@@ -214,9 +232,31 @@ function setsIn(week: WeekState): WeekIs {
   }
   return { parts, open }
 }
+/** What is on a day and has no hour: a holiday, a birthday, something that is closed. */
+const allDays = ({ entries, out }: WeekState): AllDay[] =>
+  entries
+    .filter(({ kind }) => kind === 'day')
+    .flatMap((e) => e.days.map((day) => ({ id: `${e.id}-${String(day)}`, entry: e.id, day })))
+    .filter(({ id }) => !out.includes(id))
+export interface When {
+  /** The week they mean, among all the days there are. */
+  week: Span
+  /** Which of them is today, and how late it is. */
+  today?: number
+  hour?: number
+}
+export interface Span {
+  from: number
+  to: number
+}
 /** Everything where it belongs, and what is not in the week yet. */
-export function laid(week: WeekState, many: number, before = 0, was: readonly Part[] = []): WeekIs {
-  const days: Days = { all: Array.from({ length: many }, (_, i) => i), first: before }
+export function laid(week: WeekState, when: When, was: readonly Part[] = []): WeekIs {
+  const { from, to } = when.week
+  const days: Days = {
+    all: Array.from({ length: to - from + 1 }, (_, i) => from + i),
+    first: when.today ?? 0,
+    hour: when.hour ?? 0,
+  }
   const sets = setsIn(week)
   let taken: readonly Part[] = sets.parts
   const open: Room[] = [...sets.open]
@@ -236,16 +276,49 @@ export function laid(week: WeekState, many: number, before = 0, was: readonly Pa
     return e && !week.out.includes(id) ? [part(e, id, at, 'room')] : []
   })
   taken = [...taken, ...put]
-  const choices = (e: Entry) => days.all.filter((day) => bestOn(e, day, taken)).length - e.times
+  const choices = (e: Entry) => days.all.filter((day) => bestOn(e, day, taken, days)).length - e.times
   for (const e of loose.toSorted((a, b) => choices(a) - choices(b))) {
     const others = taken.filter((t) => t.entry !== e.id)
     const { parts, left } = finds(e, week, others, was, days)
     taken = [...others, ...parts]
     if (left > 0) open.push(room(e, { why: 'room', many: left, offer: offerFor(e, taken, parts, days) }))
   }
-  return { parts: cut(taken).toSorted((a, b) => a.day - b.day || a.from - b.from), open }
+  return { parts: cut(taken).toSorted((a, b) => a.day - b.day || a.from - b.from), open, allDay: allDays(week) }
+}
+/** What is at the same time stands beside each other, and not on one another: which place each has, and of how many. */
+export function beside(all: readonly (Time & { id: string })[]): Map<string, { at: number; of: number }> {
+  const places = new Map<string, { at: number; of: number }>()
+  let its: string[] = []
+  let until: number[] = []
+  const closes = () => {
+    for (const id of its) places.set(id, { at: places.get(id)?.at ?? 0, of: until.length })
+    its = []
+    until = []
+  }
+  for (const p of all.toSorted((a, b) => begins(a) - begins(b) || b.len - a.len)) {
+    if (until.every((one) => one <= begins(p))) closes()
+    const free = until.findIndex((one) => one <= begins(p))
+    const at = free === -1 ? until.length : free
+    until[at] = ends(p)
+    places.set(p.id, { at, of: 1 })
+    its.push(p.id)
+  }
+  closes()
+  return places
 }
 
+/** What has no hour is only on another day. */
+const onDay = (e: Entry, id: string, day: number): Entry => ({
+  ...e,
+  days: [...new Set(e.days.map((one) => (`${e.id}-${String(one)}` === id ? day : one)))].toSorted((a, b) => a - b),
+})
+/** Its way goes along: whichever of the three is moved, all of it is. */
+function outingAt(e: Entry, { parts }: WeekIs, id: string, to: Put): { key: string; main: Put } {
+  const key = `${e.id}-main`
+  const [whole, at] = [key, id].map((one) => parts.find((p) => p.id === one))
+  const isWay = whole !== undefined && at !== undefined && id !== key
+  return { key, main: isWay ? { day: to.day, from: whole.from + (to.from - at.from), len: whole.len } : to }
+}
 /** One part elsewhere, by hand or by voice: the week as it is then, or what is there already. */
 export function moved(
   week: WeekState,
@@ -256,16 +329,11 @@ export function moved(
 ): { week: WeekState } | { with: Part | null } {
   const e = week.entries.find((one) => one.id === entryOf(id))
   const own = bare(id)
-  const at = is.parts.find((p) => p.id === own)
+  if (e?.kind === 'day')
+    return { week: { ...week, entries: week.entries.map((one) => (one === e ? onDay(e, id, to.day) : one)) } }
   if (!e) return { with: null }
-  let main = { day: to.day, from: Math.round(to.from * 4) / 4, len: Math.max(STEP, to.len) }
-  let key = own
-  if (e.kind === 'outing') {
-    // Its way goes along: whichever of the three is moved, all of it is.
-    const whole = is.parts.find((p) => p.id === `${e.id}-main`)
-    key = `${e.id}-main`
-    if (whole && at && own !== key) main = { day: to.day, from: whole.from + (main.from - at.from), len: whole.len }
-  }
+  const there = { day: to.day, from: Math.round(to.from * 4) / 4, len: Math.max(STEP, to.len) }
+  const { key, main } = e.kind === 'outing' ? outingAt(e, is, own, there) : { key: own, main: there }
   const parts = e.kind === 'outing' ? group(e, main) : [part(e, key, main, 'set')]
   if (!inDay(parts)) return { with: null }
   const firm = is.parts.filter((p) => p.entry !== e.id && (p.is !== 'room' || p.id in week.put))

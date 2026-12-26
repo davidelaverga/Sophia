@@ -1,28 +1,26 @@
-// A week of one's own (live-week-rules.ts) on the plan's card (live-plan-card.ts): what has its time, and what found room, which looks
-// lighter. By hand and by voice it is moved by the same rules, and what is not in it yet stands above it.
+// A week of one's own (live-week-rules.ts) on the plan's card (live-plan-card.ts), as a calendar is read (live-week-frame.ts): what has its
+// time, and what found room, which looks lighter. By hand and by voice it is moved by the same rules, and what is not in it yet stands above it.
 import { make } from '../src/next/self/things/thing.ts'
 import type { Block, Fits, Move, Refused } from '../src/next/self/things/weekend-plan.ts'
 import type { WeekendContent } from '../src/next/self/things/weekend.ts'
 import type { Space } from '../src/next/self/types.ts'
-import type { Entry, Part, PlanBlock, Planned, Put, Room, WeekIs, WeekState } from './live-ask.ts'
-import { LivePlan } from './live-plan-card.ts'
-import { clock, EMPTY, entryOf, laid, moved } from './live-week-rules.ts'
+import type { AllDay, Entry, Part, PlanBlock, Planned, Put, Room, Trip, WeekIs, WeekState } from './live-ask.ts'
+import { after, LivePlan } from './live-plan-card.ts'
+import { dateOf, firstSeen, hourOf, type Around } from './live-week-days.ts'
+import { Frame } from './live-week-frame.ts'
+import { beside, clock, EMPTY, entryOf, laid, moved, type Span } from './live-week-rules.ts'
 
-const NONE: WeekIs = { parts: [], open: [] }
+const NONE: WeekIs = { parts: [], open: [], allDay: [] }
 const NO_WEATHER = { says: '', isForecast: false, source: '' }
 const WAY = { train: 'Train', car: 'Drive', plane: 'Flight', ferry: 'Ferry', bus: 'Bus', none: 'Way', unknown: 'Way' }
 const first = (name: string): string => name.split(' ')[0] ?? name
-const short = (day: string): string => day.replace(/^(\p{L}{3})\p{L}*/u, '$1')
 /** «Monday, Wednesday and Friday». */
 export const and = (some: readonly string[]): string =>
   some.length < 2 ? (some[0] ?? '') : `${some.slice(0, -1).join(', ')} and ${some.at(-1) ?? ''}`
-/** Days that follow each other are said as from the first to the last. */
-function daysSaid(on: readonly number[], names: readonly string[]): string {
-  const is = [...new Set(on)].toSorted((a, b) => a - b)
-  const isRow = is.length > 2 && is.every((day, i) => i === 0 || day === (is[i - 1] ?? 0) + 1)
-  const name = (day: number | undefined) => first(names[day ?? 0] ?? '')
-  return isRow ? `${name(is[0])} to ${name(is.at(-1))}` : and(is.map(name))
-}
+/** What has no hour is of its day all the same, and stands there as every other part does. */
+const partOf = ({ id, entry, day }: AllDay): Part => ({ id, entry, day, from: 0, len: 24, is: 'set' })
+/** As low as half an hour, so that its name can be read. */
+const LOWEST = 0.5
 const nameOf = (e: Entry, { is }: Part): string => {
   if (is === 'there') return `${WAY[e.by]} there`
   return is === 'back' ? `${WAY[e.by]} back` : e.name
@@ -33,6 +31,23 @@ function stateOf(e: Entry, { id, is }: Part, { put }: WeekState): PlanBlock['sta
 }
 
 export class LiveWeek extends LivePlan {
+  private readonly frame: Frame
+  constructor(space: Space, id: string, trip: Trip, { days, week }: Around) {
+    super(space, id, trip, days)
+    this.frame = new Frame(this.grid, this.tall, () => this.tellsDays())
+    this.el.classList.add('live-week')
+    this.el.querySelector('h2')?.after(this.frame.turns)
+    this.fills(EMPTY, { days, week })
+    this.sees()
+  }
+  /** The week they mean, among all the days there are. */
+  get week(): Span {
+    return this.is.own?.week ?? { from: 0, to: this.is.days.length - 1 }
+  }
+  get today(): number {
+    const is = dateOf()
+    return this.is.days.findIndex(({ date }) => date === is)
+  }
   get state(): WeekState {
     return this.is.own?.state ?? EMPTY
   }
@@ -45,17 +60,96 @@ export class LiveWeek extends LivePlan {
   entry(id: string): Entry | undefined {
     return this.state.entries.find((e) => e.id === entryOf(id))
   }
-  /** Seven of them are narrow: «Mon 28». */
+  /** A day as it is said: in their week by its name, and any other by its date as well. */
+  dayOf(i: number | undefined): string {
+    const is = this.is.days[i ?? -1]
+    if (i === undefined || !is) return ''
+    const isTheirs = i >= this.week.from && i <= this.week.to
+    if (i === this.today) return `today, ${is.name}`
+    if (i === this.today + 1 && !isTheirs) return `tomorrow, ${is.name}`
+    return isTheirs ? first(is.name) : is.name
+  }
+  /** Days that follow each other are said as from the first to the last. */
+  private daysSaid(on: readonly number[]): string {
+    const is = [...new Set(on)].toSorted((a, b) => a - b)
+    const isRow = is.length > 2 && is.every((day, i) => i === 0 || day === (is[i - 1] ?? 0) + 1)
+    return isRow ? `${this.dayOf(is[0])} to ${this.dayOf(is.at(-1))}` : and(is.map((day) => this.dayOf(day)))
+  }
+  protected override get gap(): number {
+    return 0
+  }
+  /** What has no hour stands in a row of its own. */
   protected override lays(is: Pick<WeekendContent, 'days' | 'hours' | 'blocks'>): void {
-    super.lays({ ...is, days: is.days.length > 4 ? is.days.map(short) : is.days })
+    // The first time, there is only the plain sheet of it (thing.ts).
+    const all = (this.is as Planned | undefined)?.blocks ?? []
+    const allDay = all.filter((b) => b.allDay)
+    super.lays({ ...is, blocks: is.blocks.filter(({ id }) => !allDay.some((b) => b.id === id)) })
+    const timed = all.filter((b) => !b.allDay)
+    ;(this.frame as Frame | undefined)?.fills({
+      days: this.is.days,
+      to: is.hours.to,
+      today: this.today,
+      allDay,
+      timed,
+    })
+  }
+  override get whole(): Planned {
+    const is = super.whole
+    const allDay = this.is.blocks.filter((b) => b.allDay)
+    return { ...is, blocks: [...allDay, ...is.blocks].toSorted((a, b) => a.day - b.day || a.from - b.from) }
+  }
+  /** Only their week, and any other day there is something on. */
+  override get given(): Planned {
+    const { days, blocks, ...is } = this.whole
+    const its = days.flatMap((_, i) =>
+      (i >= this.week.from && i <= this.week.to) || blocks.some(({ day }) => day === i) ? [i] : [],
+    )
+    return {
+      ...is,
+      days: its.flatMap((i) => days[i] ?? []),
+      blocks: blocks.map((b) => ({ ...b, day: its.indexOf(b.day) })),
+    }
+  }
+  protected override dayInWords(i: number, hasAny: boolean): string | null {
+    const isTheirs = i >= this.week.from && i <= this.week.to
+    const isNear = i === this.today || i === this.today + 1
+    if (!hasAny && !isTheirs && !isNear) return null
+    const name = this.is.days[i]?.name ?? ''
+    return i === this.today ? `${name} (today)` : i === this.today + 1 ? `${name} (tomorrow)` : name
+  }
+  protected override daysSeen(days: Planned['days']): Planned['days'] {
+    const frame = this.frame as Frame | undefined
+    return frame ? days.slice(frame.first, frame.last + 1) : days
+  }
+  private tellsDays(): void {
+    this.tellsOf()
+  }
+  /** Their week is what is seen of it, from the morning on. */
+  sees(): void {
+    const span = firstSeen(this.week, this.today)
+    const its = this.is.blocks.filter(({ day, allDay }) => !allDay && day >= span.from && day <= span.to)
+    this.frame.opens(span, Math.min(24, ...its.map(({ from }) => from)))
+  }
+  /** What is new in it is where they look. */
+  reveals(ids: readonly string[]): void {
+    this.frame.reveals(this.blocks.filter(({ id }) => ids.includes(id)))
+  }
+  isInSight(id: string): boolean {
+    const b = this.one(id)
+    return b !== undefined && this.frame.has(b)
+  }
+  /** It is another week they mean. */
+  turnsTo(is: Around): void {
+    this.fills(this.state, is)
+    this.sees()
   }
   /** Everything where it belongs now; what found room before stays there, as far as it can. */
-  fills(state: WeekState, days: Planned['days'] = this.is.days): void {
-    const today = new Date().toLocaleDateString('en-CA')
-    const over = days.filter(({ date }) => date < today).length
-    const was = days[0]?.date === this.is.days[0]?.date ? this.laidOut.parts : []
-    const is = laid(state, days.length, Math.min(over, days.length - 1), was)
-    const blocks = is.parts.flatMap((p): PlanBlock[] => {
+  fills(state: WeekState, { days, week }: Around = { days: this.is.days, week: this.week }): void {
+    const now = new Date()
+    const today = days.findIndex(({ date }) => date === dateOf(now))
+    const is = laid(state, { week, today, hour: hourOf(now) + 0.5 }, this.laidOut.parts)
+    const none = new Set(is.allDay.map(({ id }) => id))
+    const blocks = [...is.allDay.map(partOf), ...is.parts].flatMap((p): PlanBlock[] => {
       const e = state.entries.find(({ id }) => id === p.entry)
       if (!e) return []
       return [
@@ -73,25 +167,24 @@ export class LiveWeek extends LivePlan {
           state: stateOf(e, p, state),
           open: null,
           source: p.is === 'outing' ? (e.source ?? '') : '',
+          ...(none.has(p.id) && { allDay: true }),
         },
       ]
     })
     const out = state.entries.find(({ weather }) => weather !== undefined && weather.says !== '')
     const on = is.parts.find((p) => p.entry === out?.id)?.day
     const weather = out?.weather
-      ? { ...out.weather, says: `${on === undefined ? '' : `${first(days[on]?.name ?? '')}: `}${out.weather.says}` }
+      ? { ...out.weather, says: `${on === undefined ? '' : `${this.dayOf(on)}: `}${out.weather.says}` }
       : NO_WEATHER
     this.becomes({
-      title: days.length > 1 ? 'Your week' : 'Your day',
+      title: week.to > week.from ? 'Your week' : 'Your day',
       why: '',
       days,
-      hours: {
-        from: Math.max(0, Math.floor(Math.min(8, ...blocks.map(({ from }) => from)))),
-        to: Math.min(24, Math.ceil(Math.max(21, ...blocks.map(({ from, len }) => from + len)))),
-      },
+      // The whole day, and as far into the night as something goes on.
+      hours: { from: 0, to: Math.ceil(Math.max(24, ...blocks.map(({ from, len }) => from + len))) },
       blocks,
       found: { place: '', why: '', weather, places: [], days },
-      own: { state, is },
+      own: { state, is, week },
     })
   }
   override place(): void {
@@ -101,7 +194,18 @@ export class LiveWeek extends LivePlan {
     const own = new Set(
       (this.is as Planned | undefined)?.blocks.filter(({ state }) => state === 'own').map(({ id }) => id),
     )
-    for (const { id } of this.blocks) this.blockEl(id)?.toggleAttribute('data-mine', own.has(id))
+    const places = beside(this.blocks)
+    for (const { id, day, len } of this.blocks) {
+      const el = this.blockEl(id)
+      const { at, of } = places.get(id) ?? { at: 0, of: 1 }
+      if (!el) continue
+      el.toggleAttribute('data-mine', own.has(id))
+      el.toggleAttribute('data-low', len < 1)
+      el.style.height = `${String(Math.max(LOWEST, len) * this.tall - 2)}px`
+      const many = String(this.is.days.length * of)
+      el.style.left = `calc(${String(day * of + at)} * 100% / ${many} + 1px)`
+      el.style.width = `calc(100% / ${many} - 3px)`
+    }
   }
 
   private isAway(id: string): boolean {
@@ -141,32 +245,28 @@ export class LiveWeek extends LivePlan {
     this.allArrive()
     this.keep('you', `You moved ${name.charAt(0).toLowerCase()}${name.slice(1)}`)
     const others = this.since(before, entryOf(id))
-    this.space.changed(this, `${name}: ${first(this.names[to.day] ?? '')}, ${clock(to.from)}`, others.join(' '))
+    this.space.changed(this, `${name}: ${this.dayOf(to.day)}, ${clock(to.from)}`, others.join(' '))
   }
 
   /* ── In words ── */
   /** Each thing once, with all its times: «Work: Monday to Friday, 9:00 to 18:00». */
   get said(): ReadonlyMap<string, string> {
     const { entries } = this.state
-    const { parts } = this.laidOut
+    const { parts, allDay } = this.laidOut
     return new Map(
       entries.flatMap((e): [string, string][] => {
+        const whole = allDay.filter(({ entry }) => entry === e.id).map(({ day }) => day)
+        if (whole.length > 0) return [[e.id, `${e.name}: ${this.daysSaid(whole)}, all day.`]]
         const its = parts.filter((p) => p.entry === e.id && !p.id.includes('~') && (p.is === 'set' || p.is === 'room'))
         const main = parts.filter((p) => p.entry === e.id && p.is === 'outing')
         const times = Map.groupBy([...its, ...main], ({ id, from, len }) => {
           const isCut = parts.some((p) => p.id.startsWith(`${id}~`))
           return isCut && e.from !== null
             ? `${clock(e.from)} to ${clock(e.from + e.len)}`
-            : `${clock(from)} to ${clock(from + len)}`
+            : `${clock(from)} to ${clock(from + len)}${after({ from })}`
         })
         if (times.size === 0) return []
-        const on = [...times].map(
-          ([time, some]) =>
-            `${daysSaid(
-              some.map(({ day }) => day),
-              this.names,
-            )}, ${time}`,
-        )
+        const on = [...times].map(([time, some]) => `${this.daysSaid(some.map(({ day }) => day))}, ${time}`)
         const ways = parts.filter((p) => p.entry === e.id && (p.is === 'there' || p.is === 'back'))
         const [there, back] = [ways.find((p) => p.is === 'there'), ways.find((p) => p.is === 'back')]
         const leave =
@@ -182,24 +282,23 @@ export class LiveWeek extends LivePlan {
   /** Why one is not in it. */
   whyNot(is: Room): string {
     const e = this.entry(is.entry)
-    const day = (i: number | undefined) => first(this.names[i ?? -1] ?? '')
     if (!e) return ''
     if (is.why === 'named') return `${e.name}: no day yet.`
-    if (is.why === 'hour') return `${[e.name, day(is.day)].filter(Boolean).join(' on ')}: no time yet.`
+    if (is.why === 'hour') return `${[e.name, this.dayOf(is.day)].filter(Boolean).join(' on ')}: no time yet.`
     const { at, with: other } = is
     if (at && other)
-      return `${e.name} on ${day(at.day)} at ${clock(at.from)}: ${this.nameOf(other.id)} is there from ${clock(other.from)} to ${clock(other.from + other.len)}.`
+      return `${e.name} on ${this.dayOf(at.day)} at ${clock(at.from)}: ${this.nameOf(other.id)} is there from ${clock(other.from)} to ${clock(other.from + other.len)}.`
     const some = e.times > 1 ? `${String(is.many)} of ${String(e.times)} times ${e.name.toLowerCase()}` : e.name
     const hours = [e.earliest, e.latest].flatMap((hour) => (hour === null ? [] : [clock(hour)]))
     return `${some}: no room${hours.length === 2 ? ` between ${hours.join(' and ')}` : ''}.`
   }
   protected override besides(): readonly (Node | string)[] {
     const { open } = this.laidOut
+    return open.length > 0 ? [make('b', {}, 'Not in it yet: '), open.map((is) => this.whyNot(is)).join(' ')] : []
+  }
+  protected override get hint(): string {
     const mine = this.is.blocks.some(({ state, kind }) => state === 'own' && kind === 'thing')
-    return [
-      ...(open.length > 0 ? [make('b', {}, 'Not in it yet: '), open.map((is) => this.whyNot(is)).join(' '), ' '] : []),
-      ...(mine ? ['Outlined is where I found room.'] : []),
-    ]
+    return `${mine ? 'Outlined is where I found room. ' : ''}${super.hint}`
   }
   protected override whenOf({ from, len, kind, sure }: Readonly<Block>): string {
     const time = `${clock(from)}–${clock(from + len)}`
@@ -219,19 +318,8 @@ export class LiveWeek extends LivePlan {
     return this.is.blocks.length === 0 && not === '' ? 'Nothing is in it yet.' : `${super.inWords}${not}`
   }
 }
-export const opensWeek = (space: Space, id: string, days: Planned['days']): LiveWeek => {
-  const trip = {
-    kind: 'week' as const,
-    where: '',
-    isPlace: false,
-    start: '',
-    days: days.length,
-    from: '',
-    party: '',
-    wishes: [],
-  }
-  const week = new LiveWeek(space, id, trip, days)
-  week.el.classList.add('live-week')
-  week.fills(EMPTY)
-  return week
+export const opensWeek = (space: Space, id: string, is: Around): LiveWeek => {
+  const { from, to } = is.week
+  const none = { where: '', isPlace: false, start: '', from: '', party: '', wishes: [] }
+  return new LiveWeek(space, id, { kind: 'week', days: to - from + 1, ...none }, is)
 }

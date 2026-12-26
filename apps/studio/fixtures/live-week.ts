@@ -18,7 +18,9 @@ import { tellsOf } from './live-carry.ts'
 import { later } from './live-later.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
+import { after } from './live-plan-card.ts'
 import { opensWeek, type LiveWeek } from './live-week-card.ts'
+import { dateOf, daysAround, weekAt } from './live-week-days.ts'
 import { clock, entryOf, moved } from './live-week-rules.ts'
 import { by, doing, pause, type Going } from './self-act.ts'
 
@@ -42,17 +44,10 @@ const asked = new WeakMap<LiveWeek, Set<string>>()
 /** What is being looked up, for which day and from where. */
 const lookups = new Map<string, { key: string; stop: AbortController }>()
 
-const dayOf = (start: string, i: number) => {
-  const day = new Date(Date.parse(`${start}T12:00:00Z`) + i * 86_400_000)
-  const name = day.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
-  return { date: day.toISOString().slice(0, 10), name: `${name} ${String(day.getUTCDate())}` }
-}
-const daysFrom = (start: string, days: number) => Array.from({ length: days }, (_, i) => dayOf(start, i))
-
 /** Its days are seen at once, and what was already told goes in. */
 export function beginsWeek(trip: Trip): void {
   many += 1
-  const plan = opensWeek(space, `week-${String(many)}`, daysFrom(trip.start, trip.days))
+  const plan = opensWeek(space, `week-${String(many)}`, daysAround(dateOf(), trip.start, trip.days))
   adds(plan)
   opens(plan.id)
   plan.keep('sophia', 'The empty week')
@@ -100,9 +95,13 @@ async function takesIn(plan: LiveWeek, a: Going): Promise<void> {
         'week',
         {
           days: plan.whole.days,
+          week: plan.week,
           entries: plan.state.entries,
           parts: stands
-            .map((b) => `${b.id}: day ${String(b.day)}, ${clock(b.from)} to ${clock(b.from + b.len)} ${b.name}`)
+            .map(
+              (b) =>
+                `${b.id}: day ${String(b.day)}, ${b.allDay ? 'all day' : `${clock(b.from)} to ${clock(b.from + b.len)}${after(b)}`} ${b.name}`,
+            )
             .join('\n'),
           open: plan.laidOut.open.map((one) => `${one.entry}: ${plan.whyNot(one)}${offered(one)}`).join('\n'),
           lines: lines(),
@@ -177,7 +176,9 @@ function takes(plan: LiveWeek, is: WeekTold, refused: Refusal[]): void {
     out: state.out.filter((id) => !isOver(id)),
   }
   state = takesOut(state, is.outs)
-  plan.fills(state, is.start === '' ? undefined : daysFrom(is.start, plan.whole.days.length))
+  plan.fills(state)
+  const other = is.start === '' ? null : weekAt(plan.whole.days, is.start, 7)
+  if (other) plan.turnsTo(other)
   for (const { id, ...to } of is.puts) {
     const e = plan.entry(id)
     if (!e) continue
@@ -190,7 +191,7 @@ function takes(plan: LiveWeek, is: WeekTold, refused: Refusal[]): void {
     if ('week' in put) plan.fills(put.week)
     else
       refused.push({
-        why: `${plan.nameOf(id)} can’t go to ${(plan.names[to.day] ?? '').split(' ')[0] ?? ''} at ${clock(to.from)}: ${put.with ? `${plan.nameOf(put.with.id)} is there from ${clock(put.with.from)} to ${clock(put.with.from + put.with.len)}` : 'the day isn’t long enough'}.`,
+        why: `${plan.nameOf(id)} can’t go to ${plan.dayOf(to.day)} at ${clock(to.from)}: ${put.with ? `${plan.nameOf(put.with.id)} is there from ${clock(put.with.from)} to ${clock(put.with.from + put.with.len)}` : 'the day isn’t long enough'}.`,
         run: () => {
           const anyway = moved(plan.state, plan.laidOut, id, to, true)
           if ('week' in anyway) changesTo(plan, anyway.week)
@@ -214,8 +215,9 @@ function takesOut(state: WeekState, ids: readonly string[]): WeekState {
 /** What is new in it comes, one after another. */
 async function arrives(plan: LiveWeek, a: Going): Promise<void> {
   const its = plan.blocks.filter(({ id }) => !(plan.blockEl(id)?.hasAttribute('data-on') ?? true))
+  plan.reveals(its.map(({ id }) => id))
   for (const { id } of its.toSorted((x, y) => x.day - y.day || x.from - y.from)) {
-    herTo(by(plan.blockEl(id), -16))
+    if (plan.isInSight(id)) herTo(by(plan.blockEl(id), -16))
     plan.arrives(id)
     await pause(90, a)
   }
@@ -258,13 +260,12 @@ function openQuestion(plan: LiveWeek, is: Room): Question | null {
   const e = plan.entry(is.entry)
   if (!e) return null
   const key = `${is.entry} ${is.why}`
-  const day = (i: number | undefined) => (plan.names[i ?? -1] ?? '').split(' ')[0] ?? ''
   const leave: Act = { label: 'Leave it open', quiet: true, run: rest }
   if (is.why === 'hour')
     return {
       key,
       about: `when ${e.name} is`,
-      asks: `What time is ${e.name}${is.day === undefined ? '' : ` on ${day(is.day)}`}?`,
+      asks: `What time is ${e.name}${is.day === undefined ? '' : ` on ${plan.dayOf(is.day)}`}?`,
     }
   if (is.why === 'clash' && is.with && is.at) {
     const anyway = {
@@ -294,7 +295,7 @@ function openQuestion(plan: LiveWeek, is: Room): Question | null {
   if (!offer) return { key, about: `when ${e.name} could be`, asks: `${plan.whyNot(is)} When could it be instead?` }
   const free = `${e.id}-n${String(Object.keys(plan.state.put).length)}`
   const { isTight, ...to } = offer
-  const next = `${day(offer.day)} at ${clock(offer.from)}`
+  const next = `${plan.dayOf(offer.day)} at ${clock(offer.from)}`
   return {
     key: `${key} ${next}`,
     about: `whether ${e.name} may be on ${next}`,
@@ -344,7 +345,8 @@ function nextQuestion(plan: LiveWeek, { question, refused }: Tells): Question | 
 /** There is nothing of it yet: which week it is, and what is fixed in it. */
 function saysEmpty(plan: LiveWeek): void {
   asking = 'what is already fixed in their week, and what should find room in it'
-  const [from, to, was] = [plan.names[0] ?? '', plan.names.at(-1) ?? '', asked.get(plan)]
+  const { week } = plan
+  const [from, to, was] = [plan.names[week.from] ?? '', plan.names[week.to] ?? '', asked.get(plan)]
   if (was?.has('empty'))
     return saysIt(
       'Their week is still empty, and they see it. Ask in one short question what is already fixed in it, such as work or appointments.',
