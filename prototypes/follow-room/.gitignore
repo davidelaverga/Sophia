@@ -1,0 +1,8 @@
+# Built from src/ and a clone of Open Intelligent UI (see README.md).
+/page.js
+/page.css
+/repo-prompt.txt
+# What a run leaves behind: recorded words, pictures and costs.
+/sessions/
+/pictures/
+*.log
