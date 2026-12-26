@@ -29,6 +29,10 @@ export type Does =
   | 'words'
   | 'both'
   | 'mail'
+  | 'plan'
+  | 'replan'
+  | 'list'
+  | 'look_up'
   | 'no'
   | 'elsewhere'
 export interface Decided {
@@ -44,6 +48,76 @@ export interface Decided {
   place: number | null
   /** The picture they want is for the text that is there. */
   on: boolean
+  /** Which of the things beside them they speak of. */
+  about: 'letter' | 'picture' | 'plan' | 'list' | 'all' | 'none' | null
+}
+/* ── A plan (live/plan.mjs) ── */
+export interface Trip {
+  where: string
+  isPlace: boolean
+  start: string
+  days: number
+  from: string
+  party: string
+  wishes: readonly string[]
+}
+export type Missing = 'where' | 'when' | 'from'
+export interface PlaceFound {
+  id: string
+  name: string
+  what: string
+  known: boolean
+  hours: readonly { date: string; from: number; until: number }[]
+  note: string
+  source: string
+}
+export interface Found {
+  place: string
+  why: string
+  weather: { says: string; isForecast: boolean; source: string }
+  places: readonly PlaceFound[]
+  days: readonly { date: string; name: string }[]
+}
+export interface PlanBlock {
+  id: string
+  name: string
+  note: string
+  kind: 'thing' | 'free' | 'there' | 'back'
+  by: 'none' | 'train' | 'car' | 'plane' | 'ferry' | 'bus'
+  look: 'out' | 'eat' | 'see' | 'own'
+  day: number
+  from: number
+  len: number
+  place: string | null
+  /** What is certain of it: a way's time may be made up, a place's hours may not have been found. */
+  state: 'said' | 'simulated' | 'own' | 'checked' | 'unsure'
+  open: readonly { day: number; from: number; until: number }[] | null
+  source: string
+}
+export interface Planned {
+  title: string
+  why: string
+  days: Found['days']
+  hours: { from: number; to: number }
+  blocks: readonly PlanBlock[]
+  found: Found
+}
+export interface Move {
+  does: 'move' | 'time' | 'length' | 'remove' | 'days' | 'new' | 'unclear' | 'nothing'
+  id: string | null
+  day: number | null
+  from: number | null
+  len: number | null
+  /** They named the hour themselves. */
+  exact: boolean
+  search: string
+  ask: string
+}
+/** What it is at on the web, on the way. */
+export interface Tell {
+  search?: string
+  page?: string
+  found?: string
 }
 export interface Scene {
   name: string
@@ -102,6 +176,15 @@ interface Answers {
   lettering: Lettering
   mail: Mail
   send: Sent
+  trip: { trip: Trip; missing: Missing | null }
+  found: Found
+  plan: Planned
+  moves: Move
+  replan: Planned
+  list: { name: string; items: readonly { t: string; done: boolean }[]; said: string }
+  carry: { needs: boolean; how: string; ask: string }
+  look: { says: string; source: string; found: boolean }
+  calendar: { file: string }
   voice: { sdp: string; call: string }
   goes: { ok: boolean; known: boolean }
   ended: object
@@ -133,6 +216,14 @@ const PATIENCE = {
   lettering: 15_000,
   mail: 15_000,
   send: 40_000,
+  trip: 12_000,
+  found: 90_000,
+  plan: 75_000,
+  moves: 12_000,
+  replan: 120_000,
+  list: 45_000,
+  carry: 8000,
+  look: 45_000,
   goes: 8000,
 }
 const isTimed = (what: string): what is keyof typeof PATIENCE => what in PATIENCE
@@ -160,31 +251,49 @@ export async function ask<What extends keyof Answers>(
   return answer
 }
 
+/** Answered in lines: what comes on the way is given to `came`, and the last one is the answer. */
+async function inLines<Is>(r: Response, came: (line: object) => void): Promise<Is> {
+  if (!r.body) throw new Refused('It didn’t say why')
+  const takes = (line: string): object => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test tool with one server, next to it
+    const is = JSON.parse(line) as { error?: string }
+    if (is.error !== undefined) throw new Refused(is.error)
+    return is
+  }
+  let left = ''
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
+  for (let some = await reader.read(); !some.done; some = await reader.read()) {
+    left += some.value
+    const lines = left.split('\n')
+    left = lines.pop() ?? ''
+    for (const line of lines) if (line !== '') came(takes(line))
+  }
+  if (left === '') throw new Refused('The answer broke off')
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same
+  return takes(left) as Is
+}
+/** As `ask`, where it takes a while and tells what it is at. */
+export async function asksLong<What extends 'found' | 'replan' | 'look'>(
+  what: What,
+  body: object,
+  came: (tell: Tell) => void,
+  signal?: AbortSignal,
+): Promise<Answers[What]> {
+  return inLines<Answers[What]>(await posts(what, body, signal), (line) => {
+    const { tell } = line as { tell?: Tell }
+    if (tell) came(tell)
+  })
+}
 /** A picture, as base64; what there is of it on the way is given to `came`. */
 export async function paints(
   body: { paint: string; was: string | null },
   came: (picture: string) => void,
   signal: AbortSignal,
 ): Promise<string> {
-  const r = await posts('paint', body, signal)
-  if (!r.body) throw new Refused('It didn’t say why')
-  let left = ''
-  const takes = (line: string): string | null => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test tool with one server, next to it
-    const is = JSON.parse(line) as { comes?: string; picture?: string; error?: string }
-    if (is.error !== undefined) throw new Refused(is.error)
-    if (is.comes !== undefined) came(is.comes)
-    return is.picture ?? null
-  }
-  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
-  for (let some = await reader.read(); !some.done; some = await reader.read()) {
-    left += some.value
-    const lines = left.split('\n')
-    left = lines.pop() ?? ''
-    for (const line of lines) if (line !== '') takes(line)
-  }
-  const picture = left === '' ? null : takes(left)
-  if (picture === null) throw new Refused('The picture broke off')
+  const { picture } = await inLines<{ picture?: string }>(await posts('paint', body, signal), (line) => {
+    if ('comes' in line && typeof line.comes === 'string') came(line.comes)
+  })
+  if (picture === undefined) throw new Refused('The picture broke off')
   return picture
 }
 

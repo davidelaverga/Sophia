@@ -1,11 +1,11 @@
 // The person's own space with the real Sophia (`fx=map,self=live`, next-personal.ts): she is talked with (live-voice.ts) or written to, and
 // writes a letter with the person's own words (live-letter.ts). What was meant is decided for each thing that is said, and nothing here is a
 // script. It asks a server on this computer (live/server.mjs), needs a key and costs money: it is no part of the Studio, nor of any check.
-import { asks, closes, fixes, hers, note, rest } from '../src/next/self/acts.ts'
+import { asks, closes, fixes, hers, note, nowSays, opens, rest } from '../src/next/self/acts.ts'
 import { direct, type Can, type Director } from '../src/next/self/director.ts'
 import { now, set, type Act } from '../src/next/self/store.ts'
 import { doing, isGoing, pause, stops, type Going } from './self-act.ts'
-import { ask, whyOf, type Decided } from './live-ask.ts'
+import { ask, asksLong, whyOf, type Decided } from './live-ask.ts'
 import './live.css'
 import { forgets, freeBy, later } from './live-later.ts'
 import * as said from './live-lines.ts'
@@ -25,6 +25,7 @@ import {
   takesOut,
   undoes,
   moves,
+  waits,
   writesLetter,
 } from './live-letter.ts'
 import {
@@ -41,8 +42,27 @@ import {
   wantsPicture,
   wantsWords,
 } from './live-picture.ts'
+import { listNow, undoesList, wantsList } from './live-list.ts'
 import { isMailOpen, readiesMail, showsBoth } from './live-mail.ts'
+import { listWords, memory, watches } from './live-memory.ts'
+import { LivePlan } from './live-plan-card.ts'
+import {
+  changesPlan,
+  goesOnPlanning,
+  hearsMore,
+  isPlanning,
+  leaves,
+  movedByHand,
+  planAsks,
+  planNow,
+  remembersBy,
+  toCalendar,
+  undoesPlan,
+  wantsPlan,
+} from './live-plan.ts'
+import { Checklist } from '../src/next/self/things/list.ts'
 import * as voice from './live-voice.ts'
+import type { Thing } from '../src/next/self/types.ts'
 import type { SelfServer } from './next-self.ts'
 
 let can: Can | null = null
@@ -94,8 +114,16 @@ function besides(): void {
   set({ her: { ...her, acts: speaking ? [...acts, cutIn] : acts } })
 }
 const isTalked = (): boolean => voice.isTalking() && joined
+/** What a hand has just done, or could not do, is said until it was read. */
+function isOfHand(): boolean {
+  const { her } = now()
+  return her !== null && !isGoing() && (her.name !== 'Sophia' || her.says === 'saw your change')
+}
 function seems(): void {
-  if (!isTalked() || now().fixing !== null) return
+  if (!isTalked() || now().fixing !== null || isOfHand()) return
+  isNow()
+}
+function isNow(): void {
   const { her, choices, muted } = now()
   if (isGoing() || her?.is === 'stuck' || her?.is === 'offline') return besides()
   if (speaking) return hers('speak', 'is speaking', { acts: said.lastHeard() ? [notThat, cutIn] : [cutIn] })
@@ -109,10 +137,17 @@ function seems(): void {
 }
 
 /* ── What was meant ── */
+const PLANS = /\b(?:shall i|should i|want me to|like me to|can i|let me)\b[^.?!]*\bplan/iu
 const OFFERS = /\b(?:shall i|should i|want me to|like me to|can i|let me)\b[^.?!]*\b(?:writ|draft|put)/iu
 /** She offers to write it: it can be answered with a press as well. */
 function offered(): void {
   const last = said.lastOf('sophia')
+  if (isGoing() || now().choices.length > 0 || !last.trim().endsWith('?')) return
+  if (PLANS.test(last.slice(-160)) && !planNow())
+    return asks([
+      { label: 'Yes, plan it', run: wantsPlan },
+      { label: 'Not yet', run: notNow },
+    ])
   if (
     letterNow() ||
     isGoing() ||
@@ -154,7 +189,7 @@ const sayNow = (aloud: string, written: string): void => (voice.isTalking() ? te
 /** What of a card is not the text. */
 const PICTURE = 'picture'
 const NOT_HERE =
-  'I can’t do that here yet. Here we can talk, I can write with your words, paint a picture for it, and get it ready to send.'
+  'I can’t do that here yet. Here we can talk, I can write with your words, paint a picture, plan a weekend, keep a list, look things up, and get it all ready to send.'
 /** A few words that ask for it to go: what is pressed goes, and nothing has to be worked out. */
 const isPlain = (words: string): boolean => words.split(/\s+/u).length < 7
 function out(part: string | null, latest: string): void {
@@ -178,10 +213,15 @@ function stopsWork(): void {
   note('You stopped her', 'stop')
   hers('stopped', 'stopped: you asked her to', {
     why: 'What there is of it is kept.',
-    acts: [
-      { label: 'Go on', run: goesOn },
-      { label: 'Leave it', quiet: true, run: rest },
-    ],
+    acts: isPlanning()
+      ? [
+          { label: 'Go on', run: goesOnPlanning },
+          { label: 'Leave it', quiet: true, run: leaves },
+        ]
+      : [
+          { label: 'Go on', run: goesOn },
+          { label: 'Leave it', quiet: true, run: rest },
+        ],
   })
   sayNow('The work is stopped, and what there is of it is kept. Say so in a few words.', 'Stopped.')
 }
@@ -191,6 +231,49 @@ const isPostcard = (): boolean =>
     .turns()
     .slice(-3)
     .some(({ text }) => /\bpost ?card|\bcartolin/iu.test(text))
+/** One thing they want to know, looked up; where it is from is written down, and nothing is made of it. */
+function looksUp(latest: string): void {
+  doing(async (a) => {
+    hers('check', 'is looking it up', { timed: true })
+    try {
+      const asked = { lines: said.lines(), latest, memory: memory() }
+      const is = await waits(a, (signal) =>
+        asksLong('look', asked, ({ page }) => page && nowSays(`is reading ${page}`), signal),
+      )
+      const from = is.source === '' ? '' : new URL(is.source).hostname.replace(/^www\./u, '')
+      note(
+        is.found ? `Looked it up${from === '' ? '' : ` at ${from}`}` : 'Looked it up, and didn’t find it',
+        is.found ? 'ok' : 'no',
+      )
+      rest()
+      sayNow(
+        `You looked it up. ${is.found ? 'This is what a page says' : 'You did not find it'}: ${is.says} Say that in your own words, briefly${from === '' ? '' : `, and that it is from ${from}`}.`,
+        `${is.says}${from === '' ? '' : ` (From ${from})`}`,
+      )
+    } catch (e) {
+      if (a.over) throw e
+      const why = whyOf(e)
+      note(`Couldn’t look it up: ${why}`, 'no')
+      rest()
+      sayNow(`You could not look it up. ${why} Say so in one sentence.`, `I couldn’t look that up. ${why}`)
+    }
+  })
+}
+/** Which of the things they mean: the one they name, or the one that is open. */
+function meant(about: Decided['about']): 'letter' | 'plan' | 'list' {
+  const open = now().things.find(({ id }) => id === now().open)
+  if (about === 'plan' && planNow()) return 'plan'
+  if (about === 'list' && listNow()) return 'list'
+  if (about === 'letter' || about === 'picture') return 'letter'
+  if (open instanceof LivePlan) return 'plan'
+  if (open instanceof Checklist) return 'list'
+  return letterNow() || !planNow() ? 'letter' : 'plan'
+}
+const showsIt = (id: string): void => {
+  rest()
+  opens(id)
+}
+const CALENDAR = /\bcalend[ae]r/iu
 /** What is done for each thing that can be meant, with the part it is about and the words themselves. */
 type Doing = (part: string | null, latest: string, is: Decided) => void
 const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
@@ -199,7 +282,11 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
   turn: turnsOver,
   words: (_part, latest) => wantsWords(latest),
   both: showsBoth,
-  mail: readiesMail,
+  mail: (_part, latest, { about }) => (CALENDAR.test(latest) && planNow() ? toCalendar() : readiesMail(about)),
+  plan: (_part, latest) => (isPlanning() ? hearsMore(latest) : wantsPlan()),
+  replan: (_part, latest) => (isPlanning() ? hearsMore(latest) : changesPlan(latest)),
+  list: (_part, latest) => wantsList(latest, memory),
+  look_up: (_part, latest) => looksUp(latest),
   write: (_part, latest) => (isUnfinished() ? changes(latest, null) : writesLetter(latest)),
   // Only what they have pressed is the one part that may change; the one they name is told by their words.
   change: (part, latest, { place }) => {
@@ -209,11 +296,17 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
   },
   take_out: out,
   keep_idea: () => keepsIdea(),
-  undo: () => {
-    if (!undoesPicture()) undoes()
+  undo: (_part, _latest, { about }) => {
+    const what = meant(about)
+    if (what === 'plan') undoesPlan()
+    else if (what === 'list') undoesList()
+    else if (!undoesPicture()) undoes()
   },
-  show: () => {
-    shows()
+  show: (_part, _latest, { about }) => {
+    const what = meant(about)
+    const thing = what === 'plan' ? planNow() : what === 'list' ? listNow() : null
+    if (thing) showsIt(thing.id)
+    else shows()
     sayNow('It is open in front of them now. Say so in a few words.', 'There it is.')
   },
   close: () => {
@@ -221,7 +314,7 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
     sayNow('It is put away, and they can open it again below. Say so in a few words.', 'Put away. You find it below.')
   },
   stop: stopsWork,
-  go_on: () => (isStopped() ? goesOnPainting() : goesOn()),
+  go_on: () => (isStopped() ? goesOnPainting() : isPlanning() ? goesOnPlanning() : goesOn()),
   remember: () => void remembers(),
   no: notNow,
   elsewhere: (_part, latest) => {
@@ -264,10 +357,13 @@ function waitsToHear(): boolean {
   )
   return true
 }
-/** As she has it before her when she is asked what was meant. */
+/** As she has it before her when she is asked what was meant: the last of all that was changed. */
 function lastDone(): string | null {
-  const last = letterNow()?.versions
-  const is = last && last.length > 1 ? last.at(-1) : null
+  const things: (Thing | null)[] = [letterNow(), planNow(), listNow()]
+  const is = things
+    .flatMap((one) => (one && one.versions.length > 1 ? one.versions.slice(-1) : []))
+    .toSorted((a, b) => a.when.getTime() - b.when.getTime())
+    .at(-1)
   return is ? `${is.by === 'you' ? 'by the person' : 'by Sophia'}: ${is.what}` : null
 }
 function picture(): { says: string; words: string | null; on: boolean; seen: boolean } | null {
@@ -278,7 +374,12 @@ function picture(): { says: string; words: string | null; on: boolean; seen: boo
 function decides(latest: string): Promise<Decided> {
   const { choices, part } = now()
   const working = workNow()
+  const [plan, list] = [planNow(), listNow()]
   const asked = {
+    plan: plan && { title: plan.name, text: plan.inWords },
+    list: list && { name: list.name, text: listWords(list) },
+    open: now().open === null ? null : meant(null),
+    planning: planAsks(),
     lines: said.lines(),
     letter: paragraphsOf(letterNow()),
     part,
@@ -286,7 +387,7 @@ function decides(latest: string): Promise<Decided> {
     last: lastDone(),
     choices: choices.map(({ label }) => label),
     working,
-    stopped: (isUnfinished() || isStopped()) && !working,
+    stopped: (isUnfinished() || isStopped() || isPlanning()) && !working,
     latest,
   }
   return ask('decide', asked)
@@ -302,6 +403,10 @@ const WAITS: ReadonlySet<Decided['action']> = new Set([
   'words',
   'both',
   'mail',
+  'plan',
+  'replan',
+  'list',
+  'look_up',
 ])
 /** What would call her away from the letter; what it should say as well is taken in where it is. */
 const AWAITS: ReadonlySet<Decided['action']> = new Set([
@@ -314,13 +419,22 @@ const AWAITS: ReadonlySet<Decided['action']> = new Set([
   'turn',
   'both',
   'mail',
+  'write',
+  'plan',
+  'replan',
+  'list',
+  'look_up',
 ])
+/** More of what she is at just now, told while there is nothing of it yet: it counts there. */
+function isTakenIn(action: Decided['action'], part: string | null): boolean {
+  if (isPlanning()) return action === 'plan' || action === 'replan'
+  if (action === 'write') return isUnfinished()
+  return part !== PICTURE && (isUnfinished() || isAsking()) && (action === 'change' || action === 'take_out')
+}
 /** What she has to finish before she does it. */
 function comesAfter({ action, part }: Decided): string | null {
   if (isPainting()) return WAITS.has(action) && part !== PICTURE ? 'the picture is there' : null
-  if (workNow() === null || !AWAITS.has(action)) return null
-  const isTakenIn = part !== PICTURE && (isUnfinished() || isAsking()) && (action === 'change' || action === 'take_out')
-  return isTakenIn ? null : 'this is done'
+  return workNow() === null || !AWAITS.has(action) || isTakenIn(action, part) ? null : 'this is done'
 }
 /** Understood, and done where there is something to do; whether there was. */
 const understands = async (latest: string): Promise<boolean> => does(await decides(latest), latest)
@@ -420,12 +534,26 @@ let shown = { asked: false, words: 0 }
 function means(part: string | null): void {
   if (part === null) shown = { ...shown, words: 0 }
   const letter = letterNow()
-  for (const el of letter?.el.querySelectorAll('[data-meant]') ?? []) el.removeAttribute('data-meant')
+  for (const one of [letter, planNow()])
+    for (const el of one?.el.querySelectorAll('[data-meant]') ?? []) el.removeAttribute('data-meant')
   if (part !== null) letter?.elOf(part)?.setAttribute('data-meant', '')
+}
+const LIGHT = new Set(['with', 'from', 'along', 'time', 'your', 'home', 'free'])
+/** A part of the plan is known by its name: nobody has to be asked which it is. */
+function pointsAt(plan: LivePlan, latest: string): void {
+  const heard = new Set(latest.toLowerCase().split(/[^\p{L}\p{N}]+/u))
+  const its = plan.blocks.map(({ id, name }) => {
+    const words = name.toLowerCase().split(/[^\p{L}\p{N}]+/u)
+    return { id, many: words.filter((one) => one.length > 3 && !LIGHT.has(one) && heard.has(one)).length }
+  })
+  const most = Math.max(0, ...its.map(({ many }) => many))
+  for (const { id, many } of its) plan.blockEl(id)?.toggleAttribute('data-meant', many > 0 && many === most)
 }
 function prepares(): void {
   const letter = letterNow()
   const latest = latestOf()
+  const plan = planNow()
+  if (plan && now().open === plan.id && !isGoing()) return pointsAt(plan, latest)
   const many = latest.split(/\s+/u).length
   if (!letter || letter.versions.length === 0 || now().open !== letter.id || letter.faces) return
   if (shown.asked || isGoing() || many < FEW || many - shown.words < 3) return
@@ -573,9 +701,13 @@ const ends = (): void => voice.ends()
 /** The words and what was made, in this test's own folder, to be looked at afterwards. */
 function keeps(): void {
   const { live, did, things } = now()
-  const made = things.flatMap((one) =>
-    one.id.startsWith('letter-') ? [{ name: one.name, versions: one.versions }] : [],
-  )
+  const made = things.flatMap((one): object[] => {
+    if (one instanceof LivePlan)
+      return [
+        { name: one.name, plan: one.whole, versions: one.versions.map(({ by, what, when }) => ({ by, what, when })) },
+      ]
+    return /^(?:letter|list)-/u.test(one.id) ? [{ name: one.name, versions: one.versions }] : []
+  })
   ask('keep', { lines: said.lines(), live, did, made }).catch(() => undefined)
 }
 
@@ -655,7 +787,11 @@ async function answersIn(text: string, a: Going): Promise<void> {
       if (!a.over && now().her?.is === 'think') rest()
       return
     }
-    const { text: is } = await ask('answer', { lines: said.lines(), letter: paragraphsOf(letterNow()) })
+    const { text: is } = await ask('answer', {
+      lines: said.lines(),
+      letter: paragraphsOf(letterNow()),
+      memory: memory(),
+    })
     writes(is)
     rest()
     offered()
@@ -707,8 +843,10 @@ const live: Director = {
       return part
         ? ['Make it shorter', 'Make it warmer', 'Take it out']
         : ['Make it shorter', pictureNow() ? 'Another picture for it' : 'Make it a postcard', 'Undo that']
+    if (open !== null && open === planNow()?.id)
+      return ['Make Sunday calmer', 'Something for the rain', 'A list of what to pack']
     return said.lines().length === 0
-      ? ['I want to write to someone, and I don’t know how to begin']
+      ? ['I want to write to someone, and I don’t know how to begin', 'Plan a weekend by the sea for two']
       : ['Write it, with my words']
   },
   changes: (part, how) => {
@@ -743,6 +881,12 @@ export function startLive(server: SelfServer): void {
   quietBy(isStill)
   freeBy(() => workNow() === null && !isUnfinished())
   hearsPresses()
+  remembersBy(memory)
+  watches((thing, what, all) => {
+    if (voice.isTalking())
+      voice.tells('knows', `They changed something by hand: ${what}. This is how it stands now.\n${all}`)
+    if (thing instanceof LivePlan) movedByHand(thing, what)
+  })
   window.addEventListener('pagehide', () => voice.ends())
   window.addEventListener('offline', () => note('The connection dropped', 'no'))
   window.addEventListener('online', () => note('The connection is back'))

@@ -23,10 +23,15 @@ export const quietBy = (is: () => boolean): void => {
   isQuiet = is
 }
 const LONGEST = 20_000
-async function untilQuiet(a: Going): Promise<void> {
+export async function untilQuiet(a: Going): Promise<void> {
   for (const since = performance.now(); !isQuiet() && performance.now() - since < LONGEST;) await pause(80, a)
 }
 
+/** What was settled beside it, such as a plan: its days and places may be told in the letter (live-memory.ts). */
+let facts: () => string = () => ''
+export const factsBy = (is: () => string): void => {
+  facts = is
+}
 type Content = Omit<LetterContent, 'paragraphs'> & { paragraphs: readonly Paragraph[] }
 const contents = new WeakMap<Letter, Content>()
 /** What is made of a letter, by its id: with that open, it is that letter they are at. */
@@ -108,7 +113,9 @@ async function thinksOut(letter: Letter, a: Going): Promise<void> {
   if (!content || content.paragraphs.length > 0) return
   hers('write', 'is going over what you told her', { timed: true, acts: [stop(letter)] })
   const done = { is: false }
-  const asked = waits(a, (signal) => ask('write', { turns: turns(), lines: lines(), wish }, signal)).finally(() => {
+  const asked = waits(a, (signal) =>
+    ask('write', { turns: turns(), lines: lines(), wish, facts: facts() }, signal),
+  ).finally(() => {
     done.is = true
   })
   const [is] = await Promise.all([asked, goesOver(letter, a, done)])
@@ -158,7 +165,7 @@ function breaksOff(what: string, e: unknown, again: () => void, leaves: () => vo
   )
 }
 /** Only what stops it by hand goes on up: anything else is said where it is. */
-const orSays = (what: string, again: () => void, run: (a: Going) => Promise<void>, leaves?: () => void): void =>
+export const orSays = (what: string, again: () => void, run: (a: Going) => Promise<void>, leaves?: () => void): void =>
   doing(async (a) => {
     try {
       await run(a)
@@ -375,7 +382,7 @@ export function changes(words: string, only: string | null): void {
         at: part ? by(letter.wordsOf(part)[0], 10) : null,
         acts: [{ label: 'Stop', quiet: true, run: () => stopsChange(letter) }],
       })
-      const asked = { turns: turns(), lines: lines(), letter: paragraphsOf(letter), part, how }
+      const asked = { turns: turns(), lines: lines(), letter: paragraphsOf(letter), part, how, facts: facts() }
       try {
         const { paragraphs, done, said: what } = await waits(a, (signal) => ask('change', asked, signal))
         await untilQuiet(a)

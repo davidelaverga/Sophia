@@ -5,6 +5,8 @@ import { make, Sheet, type About } from './thing.ts'
 import { clock, dayName, fits, within, type Block, type Hours, type Move, type Plan } from './weekend-plan.ts'
 
 export type BlockContent = Omit<Block, 'sure'> & {
+  /** Whether its hour was looked up; a train's isn't, where nothing is said. */
+  sure?: boolean
   note?: string
   /** What it is on: a day out, or one there is little of. */
   tint?: 'mint' | 'cream'
@@ -35,34 +37,51 @@ const ARROWS: ReadonlyMap<string, { day: number; from: number }> = new Map([
 const inSentence = (name: string) => name.charAt(0).toLowerCase() + name.slice(1)
 
 export class Weekend extends Sheet<readonly Spot[]> {
-  private readonly days: readonly string[]
-  private readonly hours: Hours
-  private readonly all: Block[]
+  private days: readonly string[] = []
+  private hours: Hours = { from: 0, to: 24 }
+  private all: Block[] = []
   private readonly tall = hourTall()
   private readonly els = new Map<string, HTMLElement>()
   private readonly there = new Set<string>()
+  private readonly grid = make('div', { class: 'self-days' })
   private readonly lay = make('div', { class: 'self-blocks' })
 
   constructor(space: Space, content: WeekendContent) {
     super(space, content, 'self-weekend', WIDE)
-    this.days = content.days
-    this.hours = content.hours
-    this.all = content.blocks.map(({ note: _note, tint: _tint, ...b }) => ({ ...b, sure: b.kind !== 'train' }))
-    const days = content.days.map((day) => make('div', { class: 'self-day' }, make('h3', {}, day)))
-    const grid = make('div', { class: 'self-days' }, ...days, this.lay)
-    grid.style.height = `${String((this.hours.to - this.hours.from) * this.tall + HEAD)}px`
-    for (const b of content.blocks) this.els.set(b.id, this.block(b))
-    this.lay.append(...this.els.values())
     const words = [make('h2', {}, content.name), make('p', { class: 'self-sub' }, content.of)]
-    this.el.append(make('div', { class: 'self-in' }, ...words, grid))
+    this.el.append(make('div', { class: 'self-in' }, ...words, this.grid))
+    this.lays(content)
+  }
+  /** The days and what is in them; a part that was there before is the same one, and goes to where it stands now. */
+  protected lays({ days, hours, blocks }: Pick<WeekendContent, 'days' | 'hours' | 'blocks'>): void {
+    this.days = days
+    this.hours = hours
+    this.all = blocks.map(({ note: _note, tint: _tint, sure, ...b }) => ({ ...b, sure: sure ?? b.kind !== 'train' }))
+    this.grid.replaceChildren(...days.map((day) => make('div', { class: 'self-day' }, make('h3', {}, day))), this.lay)
+    this.grid.style.gridTemplateColumns = `repeat(${String(days.length)}, 1fr)`
+    this.grid.style.height = `${String((hours.to - hours.from) * this.tall + HEAD)}px`
+    for (const [id, el] of this.els) {
+      if (blocks.some((b) => b.id === id)) continue
+      el.remove()
+      this.els.delete(id)
+      this.there.delete(id)
+    }
+    for (const b of blocks) {
+      const el = this.els.get(b.id) ?? this.block(b)
+      this.els.set(b.id, el)
+      el.toggleAttribute('data-tint', b.tint !== undefined)
+      if (b.tint) el.dataset['tint'] = b.tint
+      const words = [make('strong', {}, b.name), make('span', { class: 'self-when' })]
+      el.replaceChildren(...words, ...(b.note ? [make('em', {}, b.note)] : []))
+      if (el.parentElement !== this.lay) this.lay.append(el)
+    }
     this.place()
   }
-  private block({ id, name, kind, note, tint }: BlockContent): HTMLElement {
-    const words = [make('strong', {}, name), make('span', { class: 'self-when' }), note ? make('em', {}, note) : null]
-    const is = { class: 'self-block', 'data-b': id, 'data-kind': kind, 'data-tint': tint }
+  private block({ id, kind }: BlockContent): HTMLElement {
+    const is = { class: 'self-block', 'data-b': id, 'data-kind': kind }
     // What is free is nobody's to move: it is the room that is left.
-    if (kind === 'free') return make('div', is, ...words)
-    const el = make('button', { type: 'button', ...is }, ...words)
+    if (kind === 'free') return make('div', is)
+    const el = make('button', { type: 'button', ...is })
     el.addEventListener('pointerdown', (e) => this.grab(e, id, el))
     el.addEventListener('keydown', (e) => {
       const by = ARROWS.get(e.key)
@@ -78,13 +97,13 @@ export class Weekend extends Sheet<readonly Spot[]> {
   get blocks(): readonly Readonly<Block>[] {
     return this.all
   }
-  private one(id: string): Block | undefined {
+  protected one(id: string): Block | undefined {
     return this.all.find((b) => b.id === id)
   }
-  private get plan(): Plan {
+  protected get plan(): Plan {
     return { days: this.days, hours: this.hours, blocks: this.all }
   }
-  private get mayMove(): boolean {
+  protected get mayMove(): boolean {
     return !this.space.busy() && (this.isLast || this.versions.length === 0)
   }
   blockEl(id: string): HTMLElement | null {
@@ -112,14 +131,15 @@ export class Weekend extends Sheet<readonly Spot[]> {
   /* ── Where each stands ── */
   private spot(el: HTMLElement, { day, from, len }: Pick<Block, 'day' | 'from' | 'len'>): void {
     el.style.left = `calc(${String(day)} * (100% + 12px) / ${String(this.days.length)})`
-    el.style.width = `calc((100% - 24px) / ${String(this.days.length)} - 8px)`
+    const many = this.days.length
+    el.style.width = `calc((100% - ${String((many - 1) * 12)}px) / ${String(many)} - 8px)`
     el.style.top = this.topOf(from)
     el.style.height = `${String(len * this.tall - 3)}px`
   }
   private topOf(from: number): string {
     return `${String((from - this.hours.from) * this.tall)}px`
   }
-  private says(id: string, when: string): void {
+  protected says(id: string, when: string): void {
     const el = this.els.get(id)?.querySelector('.self-when')
     if (el) el.textContent = when
   }
@@ -130,8 +150,12 @@ export class Weekend extends Sheet<readonly Spot[]> {
       this.spot(el, b)
       el.toggleAttribute('data-on', this.there.has(b.id))
       el.toggleAttribute('data-unsure', !b.sure)
-      this.says(b.id, b.sure ? `${clock(b.from)} to ${clock(b.from + b.len)}` : `${clock(b.from)}, not checked`)
+      this.says(b.id, this.whenOf(b))
     }
+  }
+  /** When it is, and how sure that is. */
+  protected whenOf(b: Readonly<Block>): string {
+    return b.sure ? `${clock(b.from)} to ${clock(b.from + b.len)}` : `${clock(b.from)}, not checked`
   }
 
   /* ── Moved by hand ── */

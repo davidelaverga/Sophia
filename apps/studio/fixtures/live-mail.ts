@@ -3,13 +3,16 @@
 import { adds, asks, cant, hers, note, opens, rest } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now } from '../src/next/self/store.ts'
+import { clock } from '../src/next/self/things/weekend-plan.ts'
 import { textOf, type Letter } from '../src/next/self/things/letter.ts'
 import { make, Sheet } from '../src/next/self/things/thing.ts'
 import type { Space } from '../src/next/self/types.ts'
-import { ask, whyOf, type Mail, type Sent } from './live-ask.ts'
+import { ask, whyOf, type Decided, type Mail, type Sent } from './live-ask.ts'
 import { isMadeOf, letterNow, paragraphsOf, saysIt, waits } from './live-letter.ts'
 import { besideNow, joinsBoth, keepsApart } from './live-picture.ts'
 import { lines } from './live-lines.ts'
+import { LivePlan } from './live-plan-card.ts'
+import { planNow } from './live-plan.ts'
 import { doing } from './self-act.ts'
 
 const WIDTH = 860
@@ -39,6 +42,17 @@ class Finished extends Sheet<null> {
   /** Names the person has looked at: they aren't asked for again. */
   private readonly known = new Set<string>()
   private readonly without = make('div', { class: 'live-name', hidden: true })
+  /** Where there are both, either can stay here. */
+  private readonly along = make('div', {
+    class: 'live-along',
+    role: 'group',
+    'aria-label': 'What goes along',
+    hidden: true,
+  })
+  private readonly days = make('div', { class: 'live-days', hidden: true })
+  private plan: LivePlan | null = null
+  private planSeen: unknown = null
+  private chosen = { letter: true, plan: false }
   private letter: Letter | null = null
   private beside: object | null = null
   private seen: object | null = null
@@ -59,6 +73,7 @@ class Finished extends Sheet<null> {
     })
     this.without.append(make('span', {}, 'Your picture is not on the card.'), puts ?? '', leaves ?? '')
     this.mail.append(
+      this.along,
       this.without,
       this.names,
       ...[to, subject, name, replies].filter((row) => row !== undefined),
@@ -68,23 +83,78 @@ class Finished extends Sheet<null> {
     this.mail.addEventListener('submit', (e) => e.preventDefault())
     this.mail.addEventListener('input', () => this.looks())
     this.el.append(
-      make('div', { class: 'self-in live-both' }, make('div', { class: 'live-sides' }, this.picture, this.words)),
+      make(
+        'div',
+        { class: 'self-in live-both' },
+        make('div', { class: 'live-sides' }, this.picture, this.words),
+        this.days,
+      ),
       this.mail,
     )
-    this.keep('sophia', 'The card, as it is finished')
+    this.keep('sophia', 'As it is finished')
   }
 
-  /** The letter it is made of: what is changed there is seen here. */
-  of(letter: Letter): void {
-    if (this.letter && this.letter !== letter) {
+  /** What it is made of: what is changed there is seen here. */
+  of(letter: Letter | null, plan: LivePlan | null, goes: { letter: boolean; plan: boolean }): void {
+    const isOther = letter && this.letter ? letter !== this.letter : !letter && plan !== this.plan
+    if ((this.letter || this.plan) && isOther) {
       // Another letter goes to somebody else, and is called something else.
       for (const { input } of [this.to, this.subject]) input.value = ''
       this.names.replaceChildren()
       this.mail.hidden = true
     }
     this.letter = letter
-    isMadeOf(this.id, letter)
+    this.plan = plan
+    this.chosen = goes
+    if (letter) isMadeOf(this.id, letter)
     this.fills()
+  }
+  get going(): { letter: boolean; plan: boolean } {
+    return this.chosen
+  }
+  private toggles(): void {
+    this.along.hidden = !this.letter || !this.plan
+    const one = (label: string, what: 'letter' | 'plan') => {
+      const button = make('button', { type: 'button', 'aria-pressed': String(this.chosen[what]) }, label)
+      button.addEventListener('click', () => {
+        this.chosen = { ...this.chosen, [what]: !this.chosen[what] }
+        note(`${label} ${this.chosen[what] ? 'goes along' : 'stays here'}`)
+        this.fills()
+      })
+      return button
+    }
+    this.along.replaceChildren(
+      make('span', {}, 'What goes along:'),
+      one(this.letter?.picture ? 'The card' : 'The letter', 'letter'),
+      one(this.plan?.name ?? 'The plan', 'plan'),
+    )
+  }
+  /** The days as the mail has them. */
+  private fillsDays(): void {
+    const { plan } = this
+    this.days.hidden = !plan || !this.chosen.plan
+    if (!plan) return
+    const { days, blocks } = plan.whole
+    this.days.replaceChildren(
+      make('h3', {}, plan.name),
+      ...days.map(({ name }, i) =>
+        make(
+          'div',
+          {},
+          make('h4', {}, name),
+          ...blocks
+            .filter((b) => b.day === i && b.kind !== 'free')
+            .map((b) =>
+              make(
+                'p',
+                {},
+                make('span', {}, `${clock(b.from)}${b.state === 'simulated' ? ', simulated' : ''}`),
+                b.name,
+              ),
+            ),
+        ),
+      ),
+    )
   }
   get hasPicture(): boolean {
     return !this.picture.hidden
@@ -95,12 +165,17 @@ class Finished extends Sheet<null> {
   }
   draw(): void {
     const version = this.letter?.versions[this.letter.at]
-    if ((version && version !== this.seen) || besideNow(this.letter) !== this.beside) this.fills()
+    if (this.plan?.versions[this.plan.at] !== this.planSeen) this.fills()
+    if ((version && version !== this.seen) || besideNow(this.chosen.letter ? this.letter : null) !== this.beside)
+      this.fills()
   }
   private fills(): void {
-    const { letter } = this
+    const letter = this.chosen.letter ? this.letter : null
     const picture = letter?.picture?.picture ?? null
-    this.seen = letter?.versions[letter.at] ?? null
+    this.seen = this.letter?.versions[this.letter.at] ?? null
+    this.planSeen = this.plan?.versions[this.plan.at]
+    this.toggles()
+    this.fillsDays()
     this.picture.hidden = picture === null
     this.beside = besideNow(letter)
     this.without.hidden = this.beside === null
@@ -115,7 +190,19 @@ class Finished extends Sheet<null> {
     this.space.sized()
   }
   private paragraphs(): string[] {
-    return paragraphsOf(this.letter).map(({ parts }) => textOf(parts))
+    return this.chosen.letter ? paragraphsOf(this.letter).map(({ parts }) => textOf(parts)) : []
+  }
+  private get goingPlan(): LivePlan | null {
+    return this.chosen.plan ? this.plan : null
+  }
+  /** What goes, in the person's words. */
+  get what(): string {
+    const all = [
+      this.hasPicture && 'the picture',
+      this.paragraphs().length > 0 && 'the letter',
+      this.goingPlan && 'the plan with a calendar file',
+    ]
+    return all.filter(Boolean).join(' and ')
   }
 
   /* ── What the mail needs ── */
@@ -153,6 +240,7 @@ class Finished extends Sheet<null> {
   }
   /** What is still missing before it can go, in the person's words; null where nothing is. */
   get missing(): string | null {
+    if (this.what === '') return 'Choose what goes along.'
     const all = addressesIn(this.to.input.value)
     if (all.length === 0) return 'Who does it go to?'
     const wrong = all.find((one) => !ADDRESS.test(one))
@@ -217,13 +305,18 @@ class Finished extends Sheet<null> {
     this.says(
       missing ??
         (this.sends
-          ? `${this.hasPicture ? 'The picture and the letter go' : 'Only the letter goes, without a picture'}. Nobody sees who else gets it.`
+          ? `What goes: ${this.what}. Nobody sees who else gets it.`
           : 'No mail service is connected: the mail is only made as a file, and nothing is sent.'),
     )
   }
   private whole(): string {
     const fields = [this.to, this.subject, this.sender, this.replies].map(({ input }) => input.value.trim())
-    return JSON.stringify([fields, this.paragraphs(), this.picture.getAttribute('aria-label')])
+    return JSON.stringify([
+      fields,
+      this.paragraphs(),
+      this.hasPicture && this.picture.getAttribute('aria-label'),
+      this.goingPlan?.inWords,
+    ])
   }
   private isOut(said: string): void {
     this.gone = { mail: this.whole(), said }
@@ -247,6 +340,7 @@ class Finished extends Sheet<null> {
         name: this.sender.input.value.trim(),
         replyTo: this.replies.input.value.trim(),
         paragraphs: this.paragraphs(),
+        plan: this.goingPlan?.calendar ?? null,
         picture: this.picture.hidden ? null : await jpeg(this.picture),
         says: this.picture.getAttribute('aria-label') ?? '',
       })
@@ -297,10 +391,10 @@ class Finished extends Sheet<null> {
     this.fills()
   }
   protected override text(): string {
-    return this.paragraphs().join('\n\n')
+    return [...this.paragraphs(), this.goingPlan?.inWords].filter(Boolean).join('\n\n')
   }
   override get how(): string | null {
-    return this.mail.hidden ? 'What you change on the card is changed here too.' : 'It goes only when you press Send.'
+    return this.mail.hidden ? 'What you change is changed here too.' : 'It goes only when you press Send.'
   }
   /** As one sheet, where it has two sides. */
   override save(): void {
@@ -326,13 +420,25 @@ function jpeg(canvas: HTMLCanvasElement): Promise<string> {
 }
 
 /** The one there is, or a new one; open before them. */
-function finished(letter: Letter): Finished {
+function finished(goes: { letter: boolean; plan: boolean }): Finished {
   const there = now().things.find((one) => one instanceof Finished)
   const is = there ?? new Finished(space)
-  is.of(letter)
+  const letter = letterNow()
+  is.of(letter && letter.versions.length > 0 ? letter : null, planNow(), goes)
   if (!there) adds(is)
   opens(is.id)
   return is
+}
+/** Which of it they mean to send: what they named, or else what they have been at. */
+function goingBy(about: Decided['about']): { letter: boolean; plan: boolean } {
+  const [hasLetter, hasPlan] = [(letterNow()?.versions.length ?? 0) > 0, planNow() !== null]
+  const open = now().things.find((one) => one.id === now().open)
+  if (!hasLetter || !hasPlan) return { letter: hasLetter, plan: hasPlan }
+  if (about === 'all') return { letter: true, plan: true }
+  if (about === 'letter' || about === 'picture') return { letter: true, plan: false }
+  if (about === 'plan') return { letter: false, plan: true }
+  if (open instanceof Finished) return open.going
+  return open instanceof LivePlan ? { letter: false, plan: true } : { letter: true, plan: false }
 }
 /** They look at the mail just now. */
 export function isMailOpen(): boolean {
@@ -342,7 +448,7 @@ export function isMailOpen(): boolean {
 export function showsBoth(): void {
   const letter = letterNow()
   if (!letter || letter.versions.length === 0) return cant('There’s nothing to show yet', 'It takes a letter first.')
-  const is = finished(letter)
+  const is = finished({ letter: true, plan: false })
   const { two } = letter
   if (is.leavesOut) {
     asks([
@@ -367,15 +473,20 @@ function leavesApart(): void {
   rest()
 }
 /** All the mail needs is put before them; whether it goes is for their hand alone. */
-export function readiesMail(): void {
-  const letter = letterNow()
-  if (!letter || letter.versions.length === 0) return cant('There’s nothing to send yet', 'It takes a letter first.')
-  const is = finished(letter)
+export function readiesMail(about: Decided['about'] = null): void {
+  const goes = goingBy(about)
+  if (!goes.letter && !goes.plan) return cant('There’s nothing to send yet', 'It takes a letter or a plan first.')
+  const is = finished(goes)
   is.opensMail()
   doing(async (a) => {
     hers('think', 'is getting it ready to send', { timed: true })
     try {
-      const asked = { lines: lines(), letter: paragraphsOf(letter), now: is.asked }
+      const asked = {
+        lines: lines(),
+        letter: goes.letter ? paragraphsOf(letterNow()) : [],
+        plan: goes.plan ? (planNow()?.inWords ?? '') : '',
+        now: is.asked,
+      }
       const mail = await waits(a, (signal) => ask('mail', asked, signal))
       is.takes(mail)
       note('Got the mail ready. It goes only when you press Send')
@@ -406,9 +517,7 @@ function asksFor(is: Finished, { sends }: Mail): void {
         'No mail service is connected here: it can only be made as a file, and nothing is sent.',
         'No mail service is connected here, so I can only make it as a file.',
       ]
-  const what = is.hasPicture
-    ? 'What goes is the picture and the letter.'
-    : 'What goes is ONLY the letter: there is NO picture in it. Never say that there is one.'
+  const what = `What goes is ${is.what}, and nothing else.${is.hasPicture ? '' : ' There is NO picture in it: never say that there is one.'}`
   const still = open.map(([aloud]) => aloud).join(', and ')
   saysIt(
     `The mail is before them to look over, with the subject and who it goes to. ${what} ${goes[0] ?? ''} ${still === '' ? 'Nothing is missing.' : `Still open: ${still}.`} Say this in at most two short sentences. Read out no address.`,

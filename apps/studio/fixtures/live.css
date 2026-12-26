@@ -139,3 +139,157 @@
     grid-template-columns: 112px 1fr;
   }
 }
+
+/* A plan (live-plan-card.ts): what is said of all of it, what is found on the way, and where each part is from. */
+.live-plan .self-sub {
+  margin-bottom: 4px;
+}
+.live-plan-notes {
+  margin-bottom: 14px;
+  color: var(--self-soft);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.live-plan-notes b {
+  font-weight: 560;
+  color: var(--hb-ink);
+}
+.live-plan :is(.live-plan-notes, .live-plan-about) a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.live-plan-finds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.live-plan-finds:empty {
+  display: none;
+}
+.live-plan-finds li {
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: var(--self-day);
+  font-size: 13px;
+  animation: self-comes var(--vn-motion-duration-self-added) var(--vn-motion-easing-self-added);
+}
+.live-plan-foot {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.live-plan-about {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  color: var(--self-soft);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.live-plan-about b {
+  color: var(--hb-ink);
+  font-weight: 600;
+}
+.live-plan .live-plan-calendar,
+.live-finished .live-along button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: var(--self-day);
+  font-size: 14px;
+  font-weight: 560;
+  cursor: pointer;
+}
+.live-plan .self-block:not([data-kind='free']) em {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-plan .self-block strong {
+  flex: none;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-plan .self-block:not([data-kind='free']) {
+  padding-block: 5px;
+}
+.live-plan .self-block[data-short]:not([data-kind='free']) {
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0;
+}
+.live-plan .self-block[data-short] strong {
+  flex: 0 1 auto;
+}
+.live-plan .self-block[data-short] .self-when {
+  flex: none;
+}
+.live-plan .self-block[data-meant] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--of, #8b7bd8) 55%, transparent);
+}
+.live-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 6px 20px;
+  margin-top: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.live-days[hidden],
+.live-along[hidden],
+.live-sides[hidden] {
+  display: none;
+}
+.live-days h3 {
+  grid-column: 1 / -1;
+  font-size: 18px;
+  font-weight: 600;
+}
+.live-days h4 {
+  margin: 4px 0;
+  font-weight: 600;
+}
+.live-days p + p {
+  margin-top: 7px;
+}
+.live-days p span {
+  display: block;
+  color: var(--self-soft);
+  font-size: 12.5px;
+}
+.live-along {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.live-along span {
+  margin-right: 6px;
+  color: var(--self-soft);
+}
+.live-along button::before {
+  content: '+ ';
+}
+.live-finished .live-along button[aria-pressed='true'] {
+  background: var(--hb-ink);
+  color: var(--hb-paper);
+}
+.live-along button[aria-pressed='true']::before {
+  content: '✓ ';
+}
+/* Nothing of a letter goes along. */
+.live-sides:not(:has(canvas:not([hidden]))):not(:has(p)) {
+  display: none;
+}
