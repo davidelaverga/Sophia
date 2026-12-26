@@ -22,6 +22,8 @@ export interface Director {
   hints: () => readonly string[]
   /** A part of something, changed as it was asked. */
   changes: (part: string, how: 'shorter' | 'warmer' | 'out') => void
+  /** One place up or down, where the order can be changed by hand. */
+  moves?: (part: string, by: -1 | 1) => void
   /** The picture was let go on the letter. */
   joins: () => void
   /** What the person said that a part of something comes from, in their words. */

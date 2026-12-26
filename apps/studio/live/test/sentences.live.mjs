@@ -14,7 +14,8 @@ async function works() {
   if (!one) return
   const [where, latest, meant, part] = one
   const is = await ask.decide({ ...where, lines: [...where.lines, { who: 'you', text: latest }], latest })
-  const got = is.answer === null ? is.action : where.choices[is.answer]
+  const does = is.action === 'write' && !is.enough ? 'wait' : is.action
+  const got = is.answer === null ? does : where.choices[is.answer]
   const isPart = part === undefined || is.answer !== null || is.part === part
   if (!meant.includes(got) || !isPart) missed.push(`"${latest}" meant ${meant.join(' or ')}, got ${JSON.stringify(is)}`)
   await works()

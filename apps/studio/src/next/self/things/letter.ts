@@ -38,6 +38,8 @@ export interface Next {
 }
 
 const WIDE = 600
+/** So long a paragraph is on its way to another place. */
+export const GOES = 520
 /** The class of a word that is seen: the others are there, and have their place. */
 const SEEN = 'on'
 export const textOf = (parts: readonly Part[]): string => parts.map((part) => part.t).join(' ')
@@ -62,6 +64,8 @@ export class Letter extends Sheet<readonly Paragraph[]> {
   private readonly loose = make('div', { class: 'self-quotes', 'aria-hidden': 'true' })
   private paras: readonly Paragraph[]
   private card: Card | null = null
+  /** Told that a paragraph was emptied by hand; without it, that is refused. */
+  emptied: ((id: string) => void) | null = null
   /** What the paragraph one is in said before. */
   private was = ''
 
@@ -208,6 +212,23 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     this.paras = this.paras.toSpliced(at, 0, paragraph)
     return wordsIn(el)
   }
+  /** They stand in this order now, and each goes there from where it was. */
+  arrange(ids: readonly string[]): void {
+    const place = (id: string) => ids.indexOf(id)
+    const from = new Map(this.paras.map((p) => [p.id, this.elOf(p.id)?.getBoundingClientRect().top ?? 0]))
+    this.paras = this.paras.toSorted((a, b) => place(a.id) - place(b.id))
+    const all = this.paras.flatMap((p) => this.elOf(p.id) ?? [])
+    this.page.append(...all)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    for (const el of all) {
+      const by = (from.get(el.dataset['p'] ?? '') ?? 0) - el.getBoundingClientRect().top
+      if (by !== 0)
+        el.animate([{ transform: `translateY(${String(by)}px)` }, { transform: 'none' }], {
+          duration: GOES,
+          easing: 'cubic-bezier(0.3, 0, 0.1, 1)',
+        })
+    }
+  }
   takeOut(id: string): void {
     this.paras = this.paras.filter((p) => p.id !== id)
     this.elOf(id)?.remove()
@@ -230,6 +251,7 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     if (this.compares || !el.isContentEditable || text === this.was) return
     if (text === '') {
       fill(el, this.has(id)?.parts ?? [], true)
+      if (this.emptied) return this.emptied(id)
       this.space.cant('That part would be empty', 'To take it out, press Take it out beside it.')
       return
     }

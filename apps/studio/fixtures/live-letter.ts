@@ -3,9 +3,9 @@
 import { adds, asks, cant, hers, herTo, note, opens, removes, rest } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now, set } from '../src/next/self/store.ts'
-import { Letter, type LetterContent, type Paragraph } from '../src/next/self/things/letter.ts'
+import { GOES, Letter, type LetterContent, type Paragraph } from '../src/next/self/things/letter.ts'
 import { act, by, check, doing, pause, points, stopper, type Going } from './self-act.ts'
-import { ask, whyOf, type Changed } from './live-ask.ts'
+import { ask, whyOf } from './live-ask.ts'
 import { lines, turns } from './live-lines.ts'
 
 /** How she says it, aloud or in writing (live-self.ts): what there is to say, and the sentence itself for whoever reads. */
@@ -24,9 +24,12 @@ export const letterNow = (): Letter | null => {
 }
 /** What it says now, as it is told to whoever changes it. */
 export const paragraphsOf = (letter: Letter | null): readonly Paragraph[] => letter?.versions.at(-1)?.is ?? []
+/** From the top to the bottom, as it stands on the page: what she says of it is read from here. */
 const textOf = (letter: Letter) =>
   paragraphsOf(letter)
-    .map(({ parts, idea }) => `${idea ? '(your own idea) ' : ''}${parts.map(({ t }) => t).join(' ')}`)
+    .map(
+      ({ parts, idea }, i) => `${String(i + 1)}. ${idea ? '(your own idea) ' : ''}${parts.map(({ t }) => t).join(' ')}`,
+    )
     .join('\n')
 export const isUnfinished = (): boolean => {
   const letter = letterNow()
@@ -175,6 +178,39 @@ function finished(letter: Letter): void {
   )
 }
 
+/** She is at it still, or was stopped, and hears more of what it should say: from its first word again, with all of it. */
+function writesAnew(letter: Letter, words: string): void {
+  const content = contents.get(letter)
+  if (!content) return rest()
+  wish = `${wish}\n${words}`
+  content.paragraphs = []
+  letter.restart()
+  goesOn()
+}
+/** Emptied by hand: it goes, as they left it. */
+function emptied(letter: Letter, id: string): void {
+  if (paragraphsOf(letter).length < 2)
+    return cant('That is all there is of it', 'Without it the letter would be empty.')
+  letter.takeOut(id)
+  byYou(letter, 'You took a line out')
+}
+function byYou(letter: Letter, what: string): void {
+  letter.keep('you', what)
+  set({ part: null })
+  letter.open(true)
+  space.changed(letter, what, 'It’s your version now. The one before is kept.')
+}
+/** One place up or down, by hand. */
+export function moves(id: string, step: -1 | 1): void {
+  const letter = letterNow()
+  const ids = paragraphsOf(letter).map((one) => one.id)
+  const at = ids.indexOf(id)
+  if (!letter || at < 0 || at + step < 0 || at + step >= ids.length) return
+  letter.arrange(ids.toSpliced(at, 1).toSpliced(at + step, 0, id))
+  byYou(letter, step < 0 ? 'You moved a line up' : 'You moved a line down')
+  set({ part: id })
+}
+
 /** Written from what was said until now; stopped on the way, it goes on from there. */
 export function writesLetter(words: string): void {
   wish = words
@@ -188,6 +224,7 @@ export function writesLetter(words: string): void {
   }
   const letter = new Letter(space, content)
   contents.set(letter, content)
+  letter.emptied = (id) => emptied(letter, id)
   adds(letter)
   goesOn()
 }
@@ -257,15 +294,38 @@ async function comes(words: readonly HTMLElement[], a: Going): Promise<void> {
     await pause(44, a)
   }
 }
-async function puts(letter: Letter, { after, ...one }: Changed, a: Going): Promise<void> {
-  if (after !== undefined) return comes(letter.takesIn(one, after), a)
-  await goes(letter, one.id, a)
-  await comes(letter.replace(one.id, one.parts, one.idea), a)
+const said = ({ parts }: Paragraph) => parts.map(({ t }) => t).join(' ')
+/** It becomes what it has to be: what goes, goes; what stays goes to its place; and what is new or different is written there. */
+async function becomes(letter: Letter, is: readonly Paragraph[], a: Going): Promise<void> {
+  const was = new Map(paragraphsOf(letter).map((one) => [one.id, one]))
+  const ids = is.map(({ id }) => id)
+  for (const id of was.keys()) {
+    if (ids.includes(id)) continue
+    await goes(letter, id, a)
+    letter.takeOut(id)
+  }
+  const [before, after] = [[...was.keys()], ids].map((all) => all.filter((id) => was.has(id) && ids.includes(id)))
+  if (before?.join() !== after?.join()) {
+    letter.arrange(ids)
+    await pause(GOES, a)
+  }
+  for (const [at, one] of is.entries()) {
+    const old = was.get(one.id)
+    if (!old) await comes(letter.takesIn(one, ids[at - 1] ?? null), a)
+    else if (said(old) !== said(one)) {
+      await goes(letter, one.id, a)
+      await comes(letter.replace(one.id, one.parts, one.idea), a)
+    }
+  }
 }
+const isSame = (one: readonly Paragraph[], other: readonly Paragraph[]) =>
+  one.map((p) => `${p.id} ${said(p)}`).join('\n') === other.map((p) => `${p.id} ${said(p)}`).join('\n')
 /** Changed as it was asked, in one part or wherever it takes it; the rest is as it was. */
 export function changes(how: string, part: string | null): void {
   const letter = letterNow()
-  if (!letter || letter.versions.length === 0) return rest()
+  if (!letter) return rest()
+  // Told while it is still being written: it is written anew, with that in it.
+  if (letter.versions.length === 0) return writesAnew(letter, how)
   opens(letter.id)
   letter.turnTo('letter')
   letter.show(letter.versions.length - 1)
@@ -284,16 +344,12 @@ export function changes(how: string, part: string | null): void {
       })
       const asked = { turns: turns(), lines: lines(), letter: paragraphsOf(letter), part, how }
       try {
-        const { changes: all, out, said } = await waits(a, (signal) => ask('change', asked, signal))
-        if (all.length + out.length === 0) return nothing(letter, said)
-        for (const id of out) {
-          await goes(letter, id, a)
-          letter.takeOut(id)
-        }
-        for (const one of all) await puts(letter, one, a)
-        letter.keep('sophia', said)
-        note(`${said} The rest is as it was`)
-        changed(letter, said)
+        const { paragraphs, done, said: what } = await waits(a, (signal) => ask('change', asked, signal))
+        if (isSame(paragraphsOf(letter), paragraphs)) return nothing(letter, done)
+        await becomes(letter, paragraphs, a)
+        letter.keep('sophia', what)
+        note(done ? `${what} The rest is as it was` : `${what} It may not be all you asked for`, done ? 'ok' : 'no')
+        changed(letter, what, done)
       } finally {
         if (part) letter.changing(part, false)
         // Broken off on the way: it is as it was.
@@ -313,13 +369,24 @@ function stopsChange(letter: Letter): void {
     })
   })
 }
-function nothing(letter: Letter, said: string): void {
+/** Nothing is different: because it was so already, or because she did not get it done. Either is said as it is. */
+function nothing(letter: Letter, isSo: boolean): void {
   letter.open(true)
-  note(`Changed nothing. ${said}`, 'no')
+  note(isSo ? 'Changed nothing: it was like that already' : 'Couldn’t make that change: the letter is as it was', 'no')
   rest()
-  says(`Nothing was changed, because: ${said} Say so in one sentence.`, said)
+  const stands = `This is how it really stands, from the top:\n${textOf(letter)}`
+  if (isSo)
+    says(
+      `Nothing was changed, for it seems to be like that already. ${stands}\n\nSay in one sentence which line stands where they wanted it, and ask what they see differently.`,
+      'It looks to me as if it is like that already. What do you see differently?',
+    )
+  else
+    says(
+      `You did not get that change done: the text is as it was. ${stands}\n\nSay so honestly in one sentence, and ask which line should go where. Do not claim that it is done.`,
+      'I didn’t get that done: the letter is as it was. Which line should go where?',
+    )
 }
-function changed(letter: Letter, said: string): void {
+function changed(letter: Letter, what: string, done: boolean): void {
   letter.marksYours(true)
   letter.marksIdea(true)
   letter.open(true)
@@ -328,10 +395,17 @@ function changed(letter: Letter, said: string): void {
     { label: 'Yes', run: rest },
     { label: 'Put it back', run: undoes },
   ])
-  says(
-    `It is changed: ${said} The text now:\n${textOf(letter)}\n\nSay in one short sentence what is different, and ask whether this is closer.`,
-    `${said} Is this closer?`,
-  )
+  const stands = `This is how it really stands now, from the top:\n${textOf(letter)}`
+  if (done)
+    says(
+      `It is changed: ${what} ${stands}\n\nSay in one short sentence what is different, and ask whether this is closer. Say nothing of it that is not so.`,
+      `${what} Is this closer?`,
+    )
+  else
+    says(
+      `Something is changed, but it is not all they asked for: ${what} ${stands}\n\nSay honestly in one or two short sentences what is different and that it is not all of it yet, and ask what is still missing.`,
+      `${what} I’m not sure that is all you asked for. What is still missing?`,
+    )
 }
 /** The last version goes, whoever made it. */
 export function undoes(): void {

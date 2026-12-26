@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chosen, kept } from '../ask.mjs'
+import { chosen, fact, kept, told } from '../ask.mjs'
 import { isSaid, settled, unsaid } from '../words.mjs'
 
 const turns = [
@@ -19,8 +19,11 @@ const letter = [
   },
   { id: 'p3', idea: false, parts: [{ t: 'Come to the sea with me in January.' }] },
 ]
-const change = (is, more = {}) =>
-  kept({ changes: [], out: [], said: 'Done.', ...is }, { letter, part: null, turns, how: 'shorter', ...more })
+const stays = (id) => ({ id, same: true, idea: false, parts: [] })
+const says = (id, t, from = null, idea = false) => ({ id, same: false, idea, parts: [{ t, from }] })
+const change = (text, more = {}) =>
+  kept({ text, said: 'Done.' }, { letter, part: null, turns, how: 'shorter', ...more })
+const ids = (is) => is.paragraphs.map(({ id }) => id)
 
 test('what was said is known again when it is turned to the other person', () => {
   assert.ok(isSaid('I miss the way you laugh at your own jokes before you finish them.', turns[1].text))
@@ -60,45 +63,75 @@ test('a place, a day or a number nobody gave makes it her own idea', () => {
       .idea,
   )
 })
-test('an idea that was kept does not become an idea again by being changed', () => {
-  const [is] = change({
-    changes: [{ id: 'p3', after: null, idea: true, parts: [{ t: 'Come to the sea in January.', from: null }] }],
-  }).changes
-  assert.equal(is.idea, false)
-  const [other] = change({
-    changes: [{ id: 'p3', after: null, idea: false, parts: [{ t: 'Come to Lisbon in January.', from: null }] }],
-  }).changes
-  assert.equal(other.idea, true)
+test('a paragraph goes where it is put, and its words are as they were', () => {
+  const is = change([stays('p1'), stays('p3'), stays('p2')])
+  assert.deepEqual(ids(is), ['p1', 'p3', 'p2'])
+  assert.deepEqual(is.paragraphs[1], letter[2])
+  assert.ok(is.differs)
+  assert.equal(fact(letter, is.paragraphs), '“Come to the sea with me…” comes after “Dear Inés,” now.')
 })
-test('only the part they mean is changed, and what is as it was is no change', () => {
-  const changes = [
-    { id: 'p1', after: null, idea: false, parts: [{ t: 'Hi Inés,', from: null }] },
-    { id: 'p2', after: null, idea: false, parts: [{ t: 'I miss how you laugh at your own jokes.', from: 'm2' }] },
-    { id: 'p9', after: null, idea: false, parts: [{ t: 'There is no such part.', from: null }] },
-  ]
-  assert.deepEqual(
-    change({ changes }, { part: 'p2' }).changes.map(({ id }) => id),
-    ['p2'],
+test('several new ones stand in the order they were given', () => {
+  const is = change([
+    stays('p1'),
+    says('new', 'First.'),
+    says('new', 'Then.'),
+    says('new', 'Last.'),
+    stays('p2'),
+    stays('p3'),
+  ])
+  assert.deepEqual(ids(is), ['p1', 'p4', 'p5', 'p6', 'p2', 'p3'])
+})
+test('what is as it was is no change, whatever is said of it', () => {
+  const is = change([stays('p1'), says('p2', letter[1].parts[0].t, 'm2'), stays('p3')])
+  assert.equal(is.differs, false)
+  assert.equal(
+    told({ ...is, said: 'The sea comes first now.', done: true, isTrue: true }, letter).said,
+    'Nothing is different.',
   )
-  assert.equal(change({ changes: [{ ...changes[0], parts: [{ t: 'Dear Inés,', from: null }] }] }).changes.length, 0)
 })
-test('a new part gets a name of its own and a place, and what they just asked for is no idea of hers', () => {
-  const [is] = change(
-    { changes: [{ id: 'new', after: 'p2', idea: false, parts: [{ t: 'I found your blue scarf.', from: null }] }] },
-    { how: 'Add that I found her blue scarf' },
-  ).changes
-  assert.deepEqual([is.id, is.after, is.idea], ['p4', 'p2', false])
+test('she says of a change only what is so', () => {
+  const is = change([stays('p1'), stays('p3'), stays('p2')])
+  assert.equal(
+    told({ ...is, said: 'The sea comes second now.', done: true, isTrue: true }, letter).said,
+    'The sea comes second now.',
+  )
+  assert.match(
+    told({ ...is, said: 'The apology is gone.', done: true, isTrue: false }, letter).said,
+    /comes after “Dear Inés,” now/u,
+  )
+  assert.equal(told({ ...is, done: false, isTrue: true }, letter).done, false)
 })
-test('a text is never left empty', () => {
-  assert.deepEqual(change({ out: ['p1', 'p2', 'p3'] }).out, [])
-  assert.deepEqual(change({ out: ['p3', 'p7'] }).out, ['p3'])
+test('an idea that was kept does not become an idea again by being changed', () => {
+  const one = (t, idea) => change([stays('p1'), stays('p2'), says('p3', t, null, idea)]).paragraphs[2]
+  assert.equal(one('Come to the sea in January.', true).idea, false)
+  assert.equal(one('Come to Lisbon in January.', false).idea, true)
+})
+test('only the part they have pressed is changed or goes', () => {
+  const all = [says('p1', 'Hi Inés,'), says('p2', 'I miss how you laugh at your own jokes.', 'm2'), stays('p3')]
+  const is = change(all, { part: 'p2' }).paragraphs
+  assert.deepEqual(
+    is.map((p) => p.parts[0].t),
+    ['Dear Inés,', 'I miss how you laugh at your own jokes.', letter[2].parts[0].t],
+  )
+  assert.deepEqual(ids(change([stays('p1'), stays('p3')], { part: 'p2' })), ['p1', 'p3'])
+  assert.deepEqual(ids(change([stays('p1')], { part: 'p2' })), ['p1', 'p2', 'p3'])
+})
+test('what they just asked for is no idea of hers', () => {
+  const is = change([stays('p1'), stays('p2'), says('new', 'I found your blue scarf.'), stays('p3')], {
+    how: 'Add that I found her blue scarf',
+  })
+  assert.deepEqual([is.paragraphs[2].id, is.paragraphs[2].idea], ['p4', false])
+})
+test('a text is never left empty, and nothing stands twice', () => {
+  assert.deepEqual(ids(change([])), ['p1', 'p2', 'p3'])
+  assert.deepEqual(ids(change([stays('p1'), stays('p2'), stays('p2'), stays('p3')])), ['p1', 'p2', 'p3'])
 })
 const said = (name, value, probability) => ({ name, value, probabilities: [{ value, probability }] })
 test('unsure what is meant, she talks and does nothing', () => {
   assert.equal(chosen([said('action', 'write', 0.4)], []).action, 'talk')
   assert.deepEqual(
     chosen([said('action', 'change', 0.9), said('where', 'p2', 0.8), said('answer', 'none', 0.9)], ['Yes']),
-    { action: 'change', sure: 0.9, part: 'p2', answer: null },
+    { action: 'change', sure: 0.9, enough: true, part: 'p2', answer: null },
   )
   assert.equal(chosen([said('action', 'talk', 0.9), said('answer', 'answer 2', 0.8)], ['Yes', 'Put it back']).answer, 1)
   assert.equal(

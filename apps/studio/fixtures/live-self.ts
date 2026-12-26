@@ -18,6 +18,7 @@ import {
   shows,
   takesOut,
   undoes,
+  moves,
   writesLetter,
 } from './live-letter.ts'
 import * as voice from './live-voice.ts'
@@ -124,8 +125,6 @@ async function remembers(): Promise<void> {
 const sayNow = (aloud: string, written: string): void => (voice.isTalking() ? tells('says', aloud) : writes(written))
 
 const NOT_HERE = 'I can’t do that here yet. In this first part we can talk, and I can write with your words.'
-/** The part they mean: the one they name, the one they have pressed, or her own idea where they speak of it. */
-const partOf = (part: string | null) => part ?? now().part
 /** A few words that ask for it to go: what is pressed goes, and nothing has to be worked out. */
 const isPlain = (words: string): boolean => words.split(/\s+/u).length < 7
 function out(part: string | null, latest: string): void {
@@ -151,8 +150,9 @@ function stopsWork(): void {
 }
 /** What is done for each thing that can be meant, with the part it is about and the words themselves. */
 const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, (part: string | null, latest: string) => void>> = {
-  write: (_part, latest) => (isUnfinished() ? goesOn() : writesLetter(latest)),
-  change: (part, latest) => changes(latest, partOf(part)),
+  write: (_part, latest) => (isUnfinished() ? changes(latest, null) : writesLetter(latest)),
+  // Only what they have pressed is the one part that may change; the one they name is told by their words.
+  change: (_part, latest) => changes(latest, now().part),
   take_out: out,
   keep_idea: () => keepsIdea(),
   undo: undoes,
@@ -193,11 +193,26 @@ const isUnderstood = (): void => {
     .map(({ text }) => text)
     .join('\n')
 }
+/** What she is at. That she thinks about what was just written to her is no work of hers. */
+function workNow(): string | null {
+  const { her } = now()
+  return isGoing() && her?.is !== 'think' ? (her?.says ?? 'at work') : null
+}
+/** They want something written, and have not said yet what it should say: whether she was told to ask. */
+function waitsToHear(): boolean {
+  note('Waits to hear what it should say')
+  if (owed === null) return voice.isTalking()
+  tells(
+    'says',
+    'It is not known yet what the text should say, and nothing is written. Ask for that in one short question, and let them tell.',
+  )
+  return true
+}
 /** Understood, and done where there is something to do; whether there was. */
 async function understands(latest: string): Promise<boolean> {
   const { choices, part } = now()
   const letter = letterNow()
-  const working = isGoing() ? (now().her?.says ?? 'at work') : null
+  const working = workNow()
   const asked = {
     lines: said.lines(),
     letter: paragraphsOf(letter),
@@ -219,6 +234,7 @@ async function understands(latest: string): Promise<boolean> {
     return true
   }
   if (is.action === 'talk') return false
+  if (is.action === 'write' && !is.enough) return waitsToHear()
   // Work that goes on isn't left for a second wish without a word: the new one takes its place, and the old is kept as it is.
   set({ choices: [] })
   DOES[is.action](is.part, latest)
@@ -538,6 +554,7 @@ const live: Director = {
     if (how === 'out') takesOut(part)
     else changes(HOW[how], part)
   },
+  moves,
   joins: () => cant('That isn’t here yet', 'Pictures come in the next part.'),
   from: (part) => said.lineOf(letterNow()?.from(part) ?? null),
 }

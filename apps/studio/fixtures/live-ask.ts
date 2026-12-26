@@ -27,17 +27,23 @@ export type Does =
 export interface Decided {
   action: Does
   sure: number
+  /** There is something to write from: they said what it should say. */
+  enough: boolean
   part: string | null
   answer: number | null
 }
-export interface Changed extends Paragraph {
-  /** One that is new: after which it comes, or null for the first. */
-  after?: string | null
+export interface Changed {
+  /** All of it as it has to stand, from the top. */
+  paragraphs: readonly Paragraph[]
+  /** It is what they asked for; looked at by another than who wrote it. */
+  done: boolean
+  /** What is different, and never more than is so. */
+  said: string
 }
 interface Answers {
   decide: Decided
   write: { name: string; paragraphs: readonly Paragraph[] }
-  change: { changes: readonly Changed[]; out: readonly string[]; said: string }
+  change: Changed
   answer: { text: string }
   note: { text: string }
   voice: { sdp: string; call: string }
@@ -59,7 +65,7 @@ export class Refused extends Error {}
 const PATIENCE = {
   decide: 9000,
   write: 60_000,
-  change: 45_000,
+  change: 60_000,
   answer: 45_000,
   note: 12_000,
   voice: 20_000,
