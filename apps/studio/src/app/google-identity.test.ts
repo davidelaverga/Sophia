@@ -151,7 +151,9 @@ describe('google identity', () => {
     )
     assert.match(reauth, /google: googleAccountOf\(data\.user\.identities\)/)
     const sheet = read('../features/personal/PlaceDialogs.tsx')
-    assert.match(sheet, /<GoogleButton key=\{p\} place="sheet" hint=\{ways\.email\} fallback=\{pill\(p\)\}/)
+    assert.match(sheet, /<GoogleButton key=\{p\} place="sheet" hint=\{ways\.email\} fallback=\{fallback\(p\)\}/)
+    // In a call its fallback, which leaves the page, is the note instead (google-in-call.md).
+    assert.match(sheet, /inCall \? <p className="muted">\{UNLOCK\.inCall\(PROVIDER_NAME\[p\]\)\}<\/p> : pill\(p\)/)
     assert.match(sheet, /unlockWithGoogle\(me, ways\.google, token, nonce\)/)
   })
 
