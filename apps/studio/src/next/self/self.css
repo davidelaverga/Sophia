@@ -1,0 +1,965 @@
+/* The person's own space, face to face (docs/plans/personal-face-to-face.md). Where each piece stands is the stage's (stage.ts): here is
+   how it looks. Its paper, its ink and its evening are Home's (theme/board.css), and her light theme/self.css's. */
+.self {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  color: var(--hb-ink);
+  font: 400 16px/1.5 var(--sans);
+}
+.self :is(p, span) {
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+.self p {
+  text-wrap: inherit;
+}
+.self [hidden] {
+  display: none !important;
+}
+.self :is(button, input, textarea) {
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.self button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.self :focus-visible {
+  outline: 2px solid var(--hb-hers);
+  outline-offset: 2px;
+}
+.self-tint {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+:is(.self-glow, .self-orb) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.self-glow {
+  width: 600px;
+  height: 600px;
+  background: var(--self-glow);
+}
+.self-orb {
+  z-index: 9;
+  width: 320px;
+  height: 320px;
+}
+.self-orb[data-flat] {
+  background: var(--self-ball);
+  clip-path: circle(96px);
+}
+
+/* What is said. */
+:is(.self-talked, .self-things, .self-tabs) {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.self-talked {
+  outline: none;
+}
+.self[data-page] :is(.self-talked, .self-things) {
+  mask-image: linear-gradient(
+    transparent 2px,
+    currentcolor 26px,
+    currentcolor calc(100% - var(--low) - 16px),
+    transparent calc(100% - var(--low))
+  );
+}
+.self-said {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: auto;
+  text-wrap: pretty;
+  will-change: transform;
+}
+.self-said p {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.self-said[data-who='you'] {
+  color: var(--self-yours);
+}
+.self-said[data-size='big'] {
+  font-size: clamp(26px, 2.7vw, 40px);
+  font-weight: 560;
+  line-height: 1.2;
+  letter-spacing: -0.024em;
+  text-align: center;
+  text-wrap: balance;
+}
+.self-said[data-size='said'] {
+  font-size: clamp(17px, 1.35vw, 20px);
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+.self-said[data-size='middle'] {
+  font-size: 23px;
+  font-weight: 540;
+  line-height: 1.32;
+  letter-spacing: -0.014em;
+}
+.self-said[data-size='small'] {
+  font-size: 16px;
+  line-height: 1.45;
+}
+.self-said[data-size='read'] {
+  font-size: clamp(18px, 1.5vw, 22px);
+  line-height: 1.46;
+  letter-spacing: -0.008em;
+}
+.self-said[data-size='read'][data-who='sophia'] {
+  font-weight: 500;
+}
+.self-said[data-kind='day'] h3 {
+  margin: 0;
+  color: var(--self-soft);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.self-comes .self-w {
+  animation: self-word var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-word) forwards;
+  animation-delay: calc(var(--nth) * 45ms);
+}
+@keyframes self-word {
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+
+/* What is served has rows that say and offer more: here they are words, and what they offer comes with the hand. */
+.self .self-said .msg {
+  display: block;
+  position: relative;
+  max-width: none;
+  margin: 0;
+  animation: none;
+}
+.self .self-said .msg .body {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.self .self-said .msg > .c3-who {
+  display: none;
+}
+.self .self-said .msg > :is(.at, .note-this, .c3-copy) {
+  position: absolute;
+  top: 0;
+  translate: none;
+  margin: 0;
+  font-size: 14px;
+  opacity: 0;
+}
+/* Its hour is at one side of it, and what can be done with it at the other: neither is on what comes next. */
+.self .self-said .msg > .at {
+  right: calc(100% + 14px);
+  left: auto;
+  padding: 0;
+  background: none;
+  color: var(--self-soft);
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+  line-height: 32px;
+}
+.self .self-said .msg > :is(.note-this, .c3-copy) {
+  right: auto;
+  left: calc(100% + 14px);
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 16px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self);
+  color: var(--hb-ink);
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* What it says goes on to what is at its side: the hand doesn't lose it on the way. */
+.self[data-page] .self-said .msg::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 14px;
+  height: 32px;
+}
+.self[data-page] .self-said .msg:is(:hover, :focus-within, .show-at) > :is(.at, .note-this, .c3-copy) {
+  opacity: 1;
+}
+.self:not([data-page]) .self-said .msg > :is(.at, .note-this, .c3-copy) {
+  display: none;
+}
+
+/* A line of it is kept in one's own words, there. */
+.self .self-said .c3-noteform {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  max-width: 560px;
+  margin: 10px 0 6px;
+  padding: 0;
+  color: var(--hb-ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+.self .self-said .c3-noteform .field {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: center;
+  height: 46px;
+  padding: 0 5px 0 16px;
+  border: 0;
+  border-radius: 23px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self);
+}
+.self .self-said .c3-noteform .field:focus-within {
+  box-shadow: var(--vn-shadow-self-field);
+}
+.self .self-said .c3-noteform input {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 16px;
+  outline: none;
+}
+.self .self-said .c3-noteform .pill {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.self .self-said .c3-noteform .ghost {
+  height: 36px;
+  color: var(--hb-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* What goes with what is said, and can be answered. */
+.self .self-said[data-kind='more'] {
+  font-size: 16px;
+  line-height: 1.45;
+}
+.self:not([data-page], [data-open]) .self-said[data-kind='more'] {
+  text-align: center;
+}
+.self .self-said :is(.c3-suggest, .c3-starters, .c3-failed, .c3-kept) {
+  margin: 0;
+  padding: 4px 0 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: inherit;
+}
+.self .self-said .c3-suggest {
+  display: grid;
+  gap: 8px;
+}
+.self .self-said .c3-suggest .field-label {
+  color: var(--self-soft);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.self .self-said :is(.acts, .c3-starters) {
+  display: flex;
+  flex-wrap: wrap;
+  width: auto;
+  max-width: none;
+  gap: 10px;
+}
+.self:not([data-page], [data-open]) .self-said :is(.acts, .c3-starters) {
+  justify-content: center;
+}
+.self-choices button,
+.self .self-said :is(.acts button, .c3-starters button, .c3-failed .text-button) {
+  width: auto;
+  height: 46px;
+  padding: 0 21px;
+  border: 0;
+  border-radius: 23px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self);
+  color: var(--hb-ink);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: scale var(--vn-motion-duration-self-press) var(--vn-motion-easing-self-press);
+}
+.self-choices button[data-first],
+.self .self-said :is(.acts .pill, .c3-failed .text-button) {
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+}
+:is(.self-choices, .self-acts, .self-talk) button:active {
+  scale: 0.95;
+}
+.self .c3-starters .c3-go {
+  display: none;
+}
+
+/* Sophia, by her name: what she is doing, and if she couldn't, why. */
+.self-her {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  font-size: 15px;
+  line-height: 1.45;
+}
+.self-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 5px;
+  min-height: 36px;
+  margin: 0;
+  color: inherit;
+}
+.self-her[data-align='center'] {
+  text-align: center;
+}
+.self-her[data-align='center'] :is(.self-line, .self-acts) {
+  justify-content: center;
+}
+.self-line button {
+  border-radius: 6px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+}
+.self-line button:hover {
+  text-decoration-color: currentcolor;
+}
+.self-secs {
+  color: var(--self-soft);
+  font-variant-numeric: tabular-nums;
+}
+.self-why {
+  max-width: 46ch;
+  margin: -4px 0 0;
+  color: var(--hb-ink);
+  text-wrap: pretty;
+}
+.self-her[data-align='center'] .self-why {
+  margin-inline: auto;
+}
+.self-her:is([data-is='stuck'], [data-is='offline']) .self-line {
+  color: var(--hb-stop);
+}
+.self-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+.self-her:not(:has(.self-why)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+}
+.self-her:not(:has(.self-why))[data-align='center'] {
+  justify-content: center;
+}
+.self-her:not(:has(.self-why)) .self-acts {
+  margin: 0;
+}
+.self-acts button {
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 18px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self);
+  font-size: 14px;
+  font-weight: 500;
+}
+.self-acts button[data-first] {
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+}
+:is(.self-acts, .self-choices) button:not([data-first]):hover,
+.self .c3-starters button:hover {
+  background: var(--hb-press);
+}
+.self-choices {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.self:not([data-page], [data-open]) .self-choices {
+  justify-content: center;
+}
+.self-choices button {
+  animation: self-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-word) backwards;
+}
+.self-choices button + button {
+  animation-delay: 70ms;
+}
+.self-did {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 25;
+  width: min(360px, calc(100vw - 24px));
+  margin-left: calc(min(360px, 100vw - 24px) / -2);
+  padding: 22px 24px;
+  border-radius: 24px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-up);
+  font-size: 14.5px;
+  text-align: start;
+  animation: self-comes var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-word);
+}
+.self-her[data-align='left'] .self-did {
+  left: 0;
+  margin-left: 0;
+}
+.self[data-page] .self-did {
+  top: auto;
+  bottom: 100%;
+}
+.self-did h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.self-did p {
+  margin: 0;
+  color: inherit;
+}
+.self-did ol {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.self-did li {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+}
+.self-did time {
+  color: var(--self-soft);
+  font-variant-numeric: tabular-nums;
+}
+.self-did li[data-how='no'] {
+  color: var(--hb-stop);
+}
+
+/* Where one talks and writes: the field is the space's own, and who hears it and that she is an AI are under it. */
+.self-foot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 12;
+  container-type: inline-size;
+}
+.self .self-foot .ps-composer {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.self .self-foot .message-bar.message-bar {
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 8px 8px 8px calc(var(--talk, 2px) + 16px);
+  border: 0;
+  border-radius: 30px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-up);
+}
+.self .self-foot .message-bar.message-bar:focus-within {
+  box-shadow: var(--vn-shadow-self-field);
+}
+.self .self-foot textarea {
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 16px;
+  line-height: 24px;
+  outline: none;
+}
+.self .self-foot textarea::placeholder {
+  overflow: hidden;
+  color: var(--self-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.places .self .self-foot .message-bar .send.send {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+  transition: scale var(--vn-motion-duration-self-word) var(--vn-motion-easing-self-press);
+}
+.places .self .self-foot .message-bar .send.send:disabled {
+  scale: 0.7;
+  opacity: 0;
+  pointer-events: none;
+}
+.self .self-foot :is(.c3-private, .ps-destination) {
+  display: none;
+}
+/* What it says of what is being written is over what is put away, on paper: one is writing. */
+.self .self-foot .c3-over {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  max-width: 100%;
+  padding: 7px 15px;
+  border-radius: 18px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self);
+}
+.self .self-foot .c3-over:not(:has(:not(:empty))) {
+  display: none;
+}
+.self .self-foot .c3-over .chat-line {
+  margin: 0;
+  color: var(--hb-ink);
+  font-size: 13.5px;
+}
+.self .self-foot .c3-ai-line {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  margin: 0;
+  padding: 5px 0 0;
+  color: var(--self-soft);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-align: center;
+}
+.self-talk {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.self-foot[data-voice] .message-bar .round {
+  display: none;
+}
+.self-talk button {
+  flex: none;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  background: var(--hb-act);
+  font-weight: 560;
+}
+.self-talk .self-main {
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+}
+.self-talk [data-muted] {
+  background: var(--hb-stop);
+  color: var(--hb-on-ink);
+}
+.self-talk canvas {
+  width: 112px;
+  height: 28px;
+  color: var(--hb-hers);
+}
+.self-hints {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 13;
+  display: flex;
+  gap: 8px;
+  height: 40px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.self-hints:empty {
+  display: none;
+}
+.self-hints button {
+  flex: none;
+  overflow: hidden;
+  max-width: min(560px, 90vw);
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 18px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: self-comes var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-word) backwards;
+}
+.self-hints button:hover {
+  background: var(--hb-press);
+}
+.self-turn.self-turn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 13;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.self-turn.self-turn:hover {
+  background: var(--hb-act-over);
+}
+.self-turn.self-turn[data-back] {
+  padding: 0 16px;
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+}
+
+/* What she makes draws itself (things/things.css); put away it has its name over it. */
+.self-thing {
+  z-index: 2;
+}
+.self-thing[data-mini] {
+  z-index: 1;
+}
+.self-thing[data-open] {
+  z-index: 5;
+}
+.self-thing:is([data-carried], [data-lands]) {
+  z-index: 8;
+}
+.self-tab.self-tab[data-carried] {
+  z-index: 9;
+}
+.self-tab.self-tab {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  overflow: hidden;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 14px 14px 0 0;
+  background: var(--of, var(--hb-paper));
+  font-size: 12.5px;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  transition: width var(--vn-motion-duration-self-press) linear;
+}
+.self-notes,
+.self-tab[data-of='notes'] {
+  --of: var(--hb-note);
+}
+.self-notes {
+  color: var(--hb-note-ink);
+}
+.self-notes > ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 118px 30px 30px;
+  list-style: none;
+  font-size: 32px;
+  line-height: 1.3;
+}
+.self-notes[data-open] > ul,
+.self-notes:not([data-open]) > div {
+  display: none;
+}
+
+/* Open, it is the notes themselves (features/personal/NotesPanel.tsx), written on it. */
+.places .self .self-notes .c3-notes {
+  position: static;
+  width: auto;
+  max-height: none;
+  padding: 26px 30px 28px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+.places .self .self-notes #c-notes-h {
+  color: inherit;
+  font: 600 24px/1.2 var(--sans);
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+.places .self .self-notes .c2-t {
+  padding: 12px 0;
+  border-bottom-color: var(--hb-note-line);
+}
+.places .self .self-notes .c2-t p {
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+/* What one can do with what is open. */
+.self-margin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 168px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.self-margin p {
+  margin: 0;
+  color: inherit;
+}
+.self-margin button {
+  padding: 5px 0;
+  font-weight: 500;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+}
+.self-margin button:is(:hover, [aria-pressed='true']) {
+  text-decoration-color: currentcolor;
+}
+.self-margin .self-main {
+  margin: 4px 0;
+  padding: 8px 15px;
+  border-radius: 18px;
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+  text-decoration: none;
+}
+.self-vers {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -9px;
+  font-weight: 600;
+}
+.self-margin .self-vers button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 19px;
+  line-height: 1;
+  text-align: center;
+  text-decoration: none;
+}
+.self-vers button:hover {
+  background: var(--hb-act-over);
+}
+.self-vers button:disabled {
+  background: none;
+  opacity: 0.28;
+  cursor: default;
+}
+.self-of {
+  font-weight: 600;
+}
+.self-margin .self-quiet {
+  color: var(--self-soft);
+  font-size: 14px;
+}
+.self-margin .self-what {
+  margin-bottom: 8px;
+}
+.self-margin .self-how {
+  margin-top: 12px;
+}
+.self-key {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--hb-ink);
+}
+.self-key mark {
+  background: linear-gradient(transparent 52%, var(--self-mark) 52%, var(--self-mark) 94%, transparent 94%);
+  color: inherit;
+}
+.self-margin .self-from {
+  margin: 10px 0 2px;
+  color: var(--self-yours);
+}
+.self-from small {
+  display: block;
+  color: var(--self-soft);
+  font-size: 13px;
+}
+.self-margin[data-row] {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.self-margin[data-row] :is(.self-quiet, .self-what, .self-of, .self-from) {
+  display: none;
+}
+.self-margin[data-row] .self-vers {
+  flex: none;
+  margin: 0;
+}
+.self-margin[data-row] > button {
+  flex: none;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 17px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self);
+  font-size: 14px;
+}
+.self-rail {
+  position: absolute;
+  top: 26px;
+  left: max(24px, 3vw);
+  z-index: 7;
+  display: grid;
+  gap: 22px;
+  font-size: 14px;
+}
+.self-rail nav {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+.self-rail strong {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.self-rail button {
+  padding: 5px 0;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+}
+.self-rail button:is(:hover, [aria-current='true']) {
+  text-decoration-color: currentcolor;
+}
+.self-rail small {
+  display: block;
+  color: var(--self-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+.self-earlier.self-earlier {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  z-index: 3;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 18px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self);
+  font-size: 14px;
+  font-weight: 500;
+  translate: -50% 0;
+  pointer-events: auto;
+}
+
+@container (max-width: 450px) {
+  .self-talk canvas {
+    width: 36px;
+  }
+  .self-talk {
+    gap: 6px;
+  }
+  .self-talk button {
+    padding: 0 13px;
+    font-size: 14.5px;
+  }
+}
+@media (max-width: 1079px) {
+  .self-rail {
+    display: none;
+  }
+}
+@media (max-width: 719px) {
+  .self-said:is([data-size='middle'], [data-size='small']) {
+    font-size: 17px;
+    font-weight: 520;
+    line-height: 1.38;
+  }
+  .self-her {
+    font-size: 14.5px;
+  }
+  .self-turn[data-over] {
+    display: none;
+  }
+  /* There is no side to be at: pressed, they are under it, and the rest makes way. */
+  .self .self-said .msg > :is(.at, .note-this, .c3-copy) {
+    display: none;
+    position: static;
+    margin: 6px 12px 0 0;
+  }
+  .self[data-page] .self-said .msg.show-at > :is(.at, .note-this, .c3-copy) {
+    display: inline-block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .self-w,
+  .self :is(button, .self-tab) {
+    transition: none;
+  }
+  .self-comes .self-w,
+  :is(.self-choices, .self-hints) button,
+  .self-did {
+    animation-duration: 0s;
+  }
+}

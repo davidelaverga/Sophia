@@ -1,0 +1,196 @@
+// What can be done with what is open (docs/plans/personal-face-to-face.md), at its side: its versions, who left each and what changed, what
+// to take away with one, and, with a part of it looked at, how to change that and where it came from.
+import { useState, type Ref } from 'react'
+import { closes, goesTo, note, turned } from './acts.ts'
+import { ago } from './ago.ts'
+import { directorNow } from './director.ts'
+import type { Entry } from './said.ts'
+import type { Self } from './store.ts'
+import type { Thing } from './types.ts'
+
+/** A press here isn't one outside what is looked at: it keeps its place. */
+const keeps = (e: React.PointerEvent) => e.preventDefault()
+
+/** Where the person said that, whether they wrote it or said it aloud. */
+const saidAs = (entries: readonly Entry[], text: string | null) =>
+  text === null ? undefined : entries.findLast((one) => one.who === 'you' && one.text === text)
+
+function Part({ part, entries }: { part: string; entries: readonly Entry[] }) {
+  const director = directorNow()
+  const from = saidAs(entries, director?.from(part) ?? null)
+  const change = (how: 'shorter' | 'warmer' | 'out') => () => director?.changes(part, how)
+  return (
+    <>
+      <p className="self-of">This part</p>
+      <button type="button" onPointerDown={keeps} onClick={change('shorter')}>
+        Make it shorter
+      </button>
+      <button type="button" onPointerDown={keeps} onClick={change('warmer')}>
+        Make it warmer
+      </button>
+      <button type="button" onPointerDown={keeps} onClick={change('out')}>
+        Take it out
+      </button>
+      <p className="self-quiet">Or write in it yourself</p>
+      {from && (
+        <>
+          <p className="self-from">
+            “{from.text}”<small>You said it {ago(new Date(from.at))}</small>
+          </p>
+          <button type="button" onClick={() => goesTo(from.key)}>
+            Go to that moment
+          </button>
+        </>
+      )}
+    </>
+  )
+}
+
+/** Copied, or not and why: it says so for a moment, and is itself again. */
+function Copy({ thing }: { thing: Thing }) {
+  const [said, setSaid] = useState<string | null>(null)
+  const copy = async () => {
+    try {
+      await thing.copy()
+      setSaid('Copied')
+    } catch {
+      setSaid('Couldn’t copy: the browser didn’t allow it')
+    }
+    setTimeout(() => setSaid(null), 2600)
+  }
+  return (
+    <button type="button" onClick={() => void copy()}>
+      {said ?? 'Copy'}
+    </button>
+  )
+}
+
+interface Sided {
+  faces: boolean
+  two: boolean
+  turnTo: (side: 'letter' | 'picture') => void
+}
+const hasSides = (thing: Thing): thing is Thing & Sided => 'two' in thing && thing.two === true
+
+function Versions({ thing }: { thing: Thing }) {
+  const { versions, at } = thing
+  const [is, last] = [versions[at], at === versions.length - 1]
+  const step = (by: number) => () => {
+    thing.show(at + by)
+    turned()
+  }
+  if (!is) return null
+  return (
+    <>
+      <div className="self-vers">
+        <button type="button" aria-label="The version before" disabled={at === 0} onClick={step(-1)}>
+          ‹
+        </button>
+        <span>
+          Version {at + 1} of {versions.length}
+        </span>
+        <button type="button" aria-label="The version after" disabled={last} onClick={step(1)}>
+          ›
+        </button>
+      </div>
+      <p className="self-quiet">
+        {is.by === 'you' ? 'By you' : 'By Sophia'}, {ago(is.when)}
+      </p>
+      <p className="self-what">{is.what}</p>
+    </>
+  )
+}
+
+/** The last of its versions is taken away with one; an earlier one is gone back to. */
+function Taken({ thing, last }: { thing: Thing; last: boolean }) {
+  const name = thing.name.toLowerCase()
+  const save = () => {
+    thing.save()
+    note(`You saved ${name} as a file`)
+  }
+  const back = () => {
+    thing.goBack()
+    note(`You went back to an earlier version of ${name}`)
+    turned()
+  }
+  if (!last)
+    return (
+      <button type="button" className="self-main" onClick={back}>
+        Go back to this one
+      </button>
+    )
+  return (
+    <>
+      <Copy thing={thing} />
+      <button type="button" onClick={save}>
+        Save as a file
+      </button>
+    </>
+  )
+}
+
+function Takes({ thing, page }: { thing: Thing; page: boolean }) {
+  const last = thing.at === thing.versions.length - 1
+  const faces = hasSides(thing) && thing.faces
+  const compare = () => {
+    thing.compare(!thing.compares)
+    turned()
+  }
+  return (
+    <>
+      {hasSides(thing) && (
+        <button
+          type="button"
+          className="self-main"
+          onClick={() => {
+            thing.turnTo(faces ? 'letter' : 'picture')
+            turned()
+          }}
+        >
+          {faces ? 'Turn to the letter' : 'Turn to the picture'}
+        </button>
+      )}
+      {thing.at > 0 && thing.comparable && !faces && (
+        <button type="button" aria-pressed={thing.compares} onClick={compare}>
+          {thing.compares ? 'Hide what changed' : 'See what changed'}
+        </button>
+      )}
+      <Taken {...{ thing, last }} />
+      <button type="button" onClick={closes}>
+        {page ? 'Done' : 'Close'}
+      </button>
+      {last && !thing.compares && thing.how && <How thing={thing} faces={faces} />}
+    </>
+  )
+}
+function How({ thing, faces }: { thing: Thing; faces: boolean }) {
+  const marked = !faces && thing.el.querySelector('.self-yours') !== null
+  return (
+    <p className="self-quiet self-how">
+      {marked && (
+        <span className="self-key">
+          <mark>Marked</mark> is what you said yourself.
+        </span>
+      )}
+      {thing.how}
+    </p>
+  )
+}
+
+interface Props {
+  box: Ref<HTMLElement>
+  self: Self
+  entries: readonly Entry[]
+  page: boolean
+}
+export function Beside({ box, self, entries, page }: Props) {
+  const thing = self.things.find((one) => one.id === self.open)
+  const there = thing && thing.versions.length > 0
+  const part = there && thing.at === thing.versions.length - 1 ? self.part : null
+  return (
+    <aside ref={box} className="self-margin" aria-label="What you can do with it">
+      {there && (part !== null ? <Part {...{ part, entries }} /> : <Versions thing={thing} />)}
+      {there && part === null && <Takes thing={thing} page={page} />}
+    </aside>
+  )
+}

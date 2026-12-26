@@ -1,0 +1,112 @@
+/* The frame round the person's own space, face to face (next/self/self.css): the ground is Home's, by day and in the evening, and what
+   the place has of its own that is said there already isn't said twice. */
+/* Over the ground the world takes from every page (features/map/world/world.css). */
+:root[data-next-room][data-theme] .places.places.places[data-face] {
+  --text: var(--hb-ink);
+  --text-2: var(--hb-soft);
+  --text-3: var(--hb-soft);
+  --text-sec: var(--hb-soft);
+  background: var(--hb-sky) top / 100% 100vh no-repeat var(--hb-ground);
+  color: var(--hb-ink);
+}
+.places[data-face] :is(.c3-ambient, .c3-edge) {
+  display: none;
+}
+:root[data-next-room] .places[data-face] .c3-space.you {
+  grid-template-rows: 1fr;
+  padding: 0;
+  background: none;
+}
+:root[data-next-room] .places[data-face] .c3-space.you .c3-body {
+  position: relative;
+  display: block;
+  padding: 0;
+}
+/* Its name is hers, by her light: here it is for whoever goes by headings. Find is at the side of what was said. */
+:root[data-next-room] .places[data-face] .c3-space.you .c3-head {
+  position: absolute;
+  top: 0;
+  right: var(--ws-side, 24px);
+  left: auto;
+  z-index: 14;
+  width: auto;
+  min-height: 0;
+  padding: 14px 0;
+  border: 0;
+}
+:root[data-next-room] .places[data-face] .c3-head h1 {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.places[data-face] .c3-head:has(.c3-find) {
+  left: var(--ws-side, 24px);
+  justify-content: flex-end;
+}
+
+/* The bar is on the same ground, by day and in the evening: where one is has her light, and that it is only one's own is on paper. */
+:root[data-next-room] .places[data-face] .places-bar {
+  position: relative;
+  z-index: 20;
+  background: none;
+}
+:root[data-next-room][data-theme] .places.places[data-face] .places-switch button {
+  color: var(--hb-soft);
+}
+:root[data-next-room][data-theme] .places.places[data-face] .places-switch button:is(:hover, [aria-pressed='true']) {
+  color: var(--hb-ink);
+}
+:root[data-next-room][data-theme] .places.places[data-face] .places-switch::before {
+  border-radius: 16px;
+  background: var(--self-near);
+}
+:root[data-next-room][data-theme] .places.places[data-face] .places-bar .chip-private {
+  border: 0;
+  border-radius: 20px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-board);
+  color: var(--hb-ink);
+}
+:root[data-next-room][data-theme] .places.places[data-face] .account-btn .avatar {
+  border: 0;
+  background: var(--hb-face);
+  color: var(--hb-face-ink);
+}
+.places[data-face][data-evening] .places-bar .mark {
+  color: var(--hb-ink);
+}
+.places[data-face][data-evening] .places-bar .umbral-you {
+  fill: var(--hb-ink);
+}
+
+/* Home makes way, in a copy nobody reads (features/personal/face/from-home.ts): only its pieces, for its bar and its field are here. */
+:root [data-next].vh-home[data-boards].self-leaves {
+  position: fixed;
+  z-index: 4;
+  overflow: visible;
+  min-height: 0;
+  margin: 0;
+  background: none;
+  visibility: hidden;
+  pointer-events: none;
+}
+.self-leaves [data-moves]:not(.hb-notes) {
+  visibility: visible;
+}
+
+/* What is looked for was said: Find is with everything that was, on paper over it. */
+.places[data-face]:has(.self:not([data-page])) .c3-find-toggle {
+  display: none;
+}
+:root[data-next-room] .places[data-face] .c3-find-toggle {
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 18px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-board);
+  color: var(--hb-ink);
+  font-size: 14px;
+  font-weight: 500;
+}

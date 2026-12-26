@@ -77,6 +77,14 @@ const FEATURES = new Set([
   'features/personal/online.ts',
   // What is written on Home goes with the space it was written in: an erasure is heard of where the space is read.
   'features/personal/usePersonal.ts',
+  // The person's own space face to face (docs/plans/personal-face-to-face.md): the rows are the conversation's own, with all they
+  // say and offer, and what it finds; the pilot only has them somewhere else on the page.
+  'features/personal/Conversation.tsx',
+  'features/personal/conversation-view.ts',
+  'features/personal/Find.tsx',
+  'features/personal/face/now.ts',
+  'features/personal/face/from-home.ts',
+  'features/personal/face/self-props.ts',
 ])
 
 /** Section 4: the Studio's own layers the pilot may read, besides features (above) and its own folder. */
@@ -149,7 +157,13 @@ describe('what the pilot imports (03 section 4)', () => {
 })
 
 describe('what reaches the pilot', () => {
-  const MOUNT_POINTS = new Set(['app/App.tsx', 'app/SignedIn.tsx', 'features/studio/ProjectShell.tsx'])
+  const MOUNT_POINTS = new Set([
+    'app/App.tsx',
+    'app/SignedIn.tsx',
+    'features/studio/ProjectShell.tsx',
+    // The person's own space, face to face: read by itself, and only where the pilot is on.
+    'features/personal/face/use-face.ts',
+  ])
 
   it('is nothing outside src/next but the mount points’ own lazy imports', () => {
     const reaching: string[] = []
@@ -162,6 +176,12 @@ describe('what reaches the pilot', () => {
       }
     }
     assert.deepEqual(reaching, [])
+  })
+
+  it('is reached from the person’s own space only by a dynamic import, in a build that has the pilot', () => {
+    const text = readFileSync(join(SRC, 'features/personal/face/use-face.ts'), 'utf8')
+    assert.doesNotMatch(text, /^import[^;]*?from\s*['"][^'"]*\/next\//m)
+    assert.match(text, /import\.meta\.env\.VITE_SOPHIA_MAP === '1' && NEXT\s*\? \(\) => import\(/)
   })
 
   it('is reached from SignedIn only by a dynamic import, never a static one', () => {

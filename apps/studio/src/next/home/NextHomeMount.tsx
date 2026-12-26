@@ -58,6 +58,7 @@ import type { Entrance } from './room-entrance-view.ts'
 import { asksForNotes, comesFor } from '../../app/came.ts'
 import { CARRY_NOTE, carryDraft, showBrief, showChat, wouldCarry } from '../room-entry/carry-draft.ts'
 import { cardOf, leave, travel } from './travel.ts'
+import { leavesHome } from '../../features/personal/face/from-home.ts'
 import { answerDecision, readBoard } from '../../api/work.ts'
 import { tokenSubject } from '../../app/auth-callback.ts'
 import type { DecisionDeps } from './use-need-board.ts'
@@ -400,7 +401,15 @@ const addressOf = ({ id, given }: Mine): NeedAt => (given ? { todoId: id } : { t
 
 /** The ways out of Home: each piece goes with what was pressed (moves.ts), and says what for (app/came.ts). */
 function useWays({ openAt, onOpenProject, onGo: goes }: NextHomeMountProps) {
-  const onGo = useCallback((place: Place) => leave(() => goes(place)), [goes])
+  const onGo = useCallback(
+    (place: Place) => {
+      // To their own space it is one take: what the two have in common goes on, and the rest makes way.
+      if (place !== 'personal') return leave(() => goes(place))
+      leavesHome()
+      goes(place)
+    },
+    [goes],
+  )
   const onPersonal = useCallback(() => onGo('personal'), [onGo])
   const onNotes = useCallback(() => {
     asksForNotes()

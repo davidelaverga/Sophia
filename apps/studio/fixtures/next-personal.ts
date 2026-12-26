@@ -1,7 +1,9 @@
 // The person's own space on the pilot's fixture page with the map (`fx=map`, next-app.tsx), as it is read: a morning's
 // words with Sophia and two notes kept from them, and no invitation waiting. What is said here is taken by the page's own
-// composer route; the one write it answers is «Delete everything», after which nothing of it is read again. Simulated.
+// composer route; the one write it answers is «Delete everything», after which nothing of it is read again. With `fx=self` she
+// answers what is said (next-self.ts). Simulated.
 import type { PersonalNote, PersonalReceipt, PersonalSpace, PersonalTurn } from '@sophia/contracts'
+import { SelfServer } from './next-self.ts'
 
 const MINUTE = 60_000
 const id = (n: number) => `40000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -59,14 +61,35 @@ const ERASED: PersonalReceipt = {
 const json = (value: unknown) =>
   Promise.resolve(new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } }))
 
+/** What a write says, of what this page takes. */
+function wordsOf(body: unknown): { text?: string; decision?: string } {
+  const is: unknown = typeof body === 'string' && body !== '' ? JSON.parse(body) : {}
+  if (typeof is !== 'object' || is === null) return {}
+  const text = 'text' in is && typeof is.text === 'string' ? { text: is.text } : {}
+  return 'decision' in is && typeof is.decision === 'string' ? { ...text, decision: is.decision } : text
+}
+
 /** The answer of the person's own reads and of the erasure, or null for any other request; and the space's epoch now. */
 export function startPersonal(fx: ReadonlySet<string>) {
   const [on, opened] = [fx.has('map'), Date.now()]
   let epoch = 1
+  const evening = fx.has('self=tonight') || fx.has('self=first')
+  const self = evening || fx.has('self') ? new SelfServer(fx, space(opened)) : null
+  if (self && evening) void import('./self-strip.ts').then((m) => m.startEvening(fx.has('self=first'), self))
   const now = (): PersonalSpace =>
-    epoch === 1 ? space(opened) : { ...space(opened), revision: 2, turns: [], notes: [], epoch, days: 0 }
-  const serve = (pathname: string, method: string): Promise<Response> | null => {
+    epoch === 1
+      ? (self?.space() ?? space(opened))
+      : { ...space(opened), revision: 2, turns: [], notes: [], epoch, days: 0 }
+  const goesOn = (pathname: string, method: string, search: string, body: unknown): Promise<Response> | null => {
+    const [, path] = /^\/api\/v1\/personal\/(.+)$/u.exec(pathname) ?? []
+    if (!self || !path || epoch > 1) return null
+    if (method === 'GET') return path === 'turns' ? self.page(Number(new URLSearchParams(search).get('after'))) : null
+    return self.wrote(path, wordsOf(body))
+  }
+  const serve = (pathname: string, method: string, search = '', body: unknown = null): Promise<Response> | null => {
     if (!on) return null
+    const answer = goesOn(pathname, method, search, body)
+    if (answer) return answer
     if (method === 'POST' && pathname === '/api/v1/personal/erasure') {
       epoch = 2
       return json(ERASED)

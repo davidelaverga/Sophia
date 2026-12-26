@@ -366,3 +366,36 @@ runs over what the room has today, but for one new packet between the people in 
   that person publishes next from that source (`rtc.ts`, `watch`). So another window shared later is seen without another press. On the pilot the foot says
   so: «Sophia will see what you share next», with Stop looking beside it. Today's app goes on saying «Sophia sees your screen».
 - **Open for the owner.** Whether it should end when the source is unpublished. Nothing of it was changed here.
+
+## A person and Sophia, one to one (25 December 2026)
+
+A person's own space is face to face with her (`docs/plans/personal-face-to-face.md`). What is written there, what she answers and the notes are the
+API's of today. Two more things are drawn and work on the fixture page only (`fx=map,self=tonight`), simulated: in the app there is no Talk and nothing
+she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
+
+### 17. Talking with her in one's own space
+
+- **What the person gets.** They press Talk and speak; what each of them says is seen as it is said; they can mute themselves, cut in on her, and end it.
+  Leaving the place ends it. If the microphone can't be heard, it says why and what to do.
+- **Today.** Her voice is the room's: a session of a project, with people in it. The personal space takes words only (`POST /api/v1/personal/turns`).
+- **Needed.** A talk that belongs to a person and to their space's epoch, with nobody else in it: begin, end, and a token for its sound. Each turn of it as the
+  written ones are (`author`, `text`, `createdAt`, in one order with those), with when each word was said, so that it can be shown as it is heard; and
+  how a turn ended (whole, or cut in on, and at which word). Erasing the space ends the talk and takes its turns.
+- **Said on the screen, and to be true.** «No recording was kept.» It is written on the page once a talk ends: the sound must not be stored.
+- **Open for the owner.** Whether a talk is spent from the same allowance as the written turns; how long one may last; and whether a person under a
+  hold may begin one.
+
+### 18. What she makes for one person
+
+- **What the person gets.** A letter, a plan, a list or a picture that is theirs: they see it made, and what she is at in it; they stop it, and go on from there;
+  they change a part, by asking or by hand; every version is kept, with who left it, and any can be gone back to; and where something couldn't be done, it says
+  what, why, and what can be done now.
+- **Today.** Builds and reports belong to a project and its members. Nothing made belongs to a person.
+- **Needed.** `GET /api/v1/personal/things`, and what changes in them after a revision, as the turns have: per thing its kind, name, versions
+  (`{ by, what, when }` and what it says), and what goes on in it now: a step in plain words, since when, and, where it stopped, why and whether it can go on.
+  Then, with an `Idempotency-Key`: ask for one, stop, go on, change a part (`{ part, how }` or the words themselves), keep a version the person made, and forget it.
+- **Whose words are whose.** Each part of a text says which of the person's turns it comes from, or that it is her own idea. The page marks both, so it can't be
+  guessed.
+- **What was looked up says so.** A fact of it that comes from outside (a train's hour) has whether it was checked and when. Unchecked, it is drawn as unchecked.
+- **Erasure** takes the things with the space, and their versions and files.
+- **Open for the owner.** Which kinds there are first; whether a thing can be carried to a project as a note can; and what it spends.

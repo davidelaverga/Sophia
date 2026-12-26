@@ -1,0 +1,132 @@
+// What the things Sophia makes have in common (docs/plans/personal-face-to-face.md): how one is built on the page, the versions it keeps
+// with who left each like that, and how it is taken out of here. What one is used as is its own: a letter, a weekend, a picture, a list.
+import type { Space, Thing, Version, Who } from '../types.ts'
+import '../../theme/self.css'
+import './things.css'
+
+type Attribute = string | number | boolean | null | undefined
+/** An element with what it has: an attribute that is `true` is only there, and one that is `false` or nothing isn't. */
+export function make<Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag,
+  attributes: Readonly<Record<string, Attribute>> = {},
+  ...within: readonly (Node | string | null)[]
+): HTMLElementTagNameMap[Tag] {
+  const el = document.createElement(tag)
+  for (const [name, is] of Object.entries(attributes)) {
+    if (is === true) el.setAttribute(name, '')
+    else if (is !== false && is !== null && is !== undefined) el.setAttribute(name, String(is))
+  }
+  el.append(...within.filter((one) => one !== null))
+  return el
+}
+
+/** Long enough for the browser to have taken it. */
+const TAKEN = 4000
+export function saveFile(name: string, blob: Blob): void {
+  const href = URL.createObjectURL(blob)
+  make('a', { href, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(href), TAKEN)
+}
+
+/** What is said of any of them where it is made. */
+export interface About {
+  id: string
+  name: string
+  /** What it is called as a file. */
+  file: string
+  made?: Date | undefined
+}
+
+export abstract class Sheet<Is> implements Thing {
+  readonly id: string
+  readonly name: string
+  readonly el: HTMLElement
+  readonly wide: number
+  readonly made: Date
+  readonly versions: Version<Is>[] = []
+  at = -1
+  compares = false
+  protected readonly space: Space
+  protected readonly file: string
+
+  constructor(space: Space, { id, name, file, made }: About, look: string, wide: number) {
+    this.space = space
+    this.id = id
+    this.name = name
+    this.file = file
+    this.wide = wide
+    this.made = made ?? new Date()
+    this.el = make('article', { class: `self-thing self-made ${look}`, 'data-id': id, 'aria-label': name })
+  }
+
+  /** How it is now, to be kept. */
+  protected abstract snapshot(): Is
+  /** It is seen as it was then. */
+  protected abstract puts(is: Is): void
+  /** What it says, in plain words. */
+  protected text(): string {
+    return this.name
+  }
+
+  protected get now(): Is | undefined {
+    return this.versions[this.at]?.is
+  }
+  protected get isLast(): boolean {
+    return this.versions.length > 0 && this.at === this.versions.length - 1
+  }
+  get comparable(): boolean {
+    return false
+  }
+  get how(): string | null {
+    return null
+  }
+
+  keep(by: Who, what: string): void {
+    this.adds({ by, what, is: this.snapshot(), when: new Date() })
+  }
+  /** The last one there is, and the one that is seen. */
+  protected adds(version: Version<Is>): void {
+    this.versions.push(version)
+    this.at = this.versions.length - 1
+    this.el.removeAttribute('data-old')
+    this.told()
+  }
+  protected told(): void {
+    this.space.kept(this)
+  }
+
+  show(at: number): void {
+    const version = this.versions[at]
+    if (!version) return
+    this.at = at
+    this.compares = false
+    this.el.toggleAttribute('data-old', !this.isLast)
+    this.puts(version.is)
+  }
+  goBack(): void {
+    const version = this.versions[this.at]
+    if (!version || this.isLast) return
+    const what = `You went back to version ${String(this.at + 1)}`
+    this.adds({ by: 'you', what, is: structuredClone(version.is), when: new Date() })
+    this.show(this.versions.length - 1)
+  }
+  undo(): void {
+    // The first is what there is of it: without that there would be nothing to see.
+    if (this.versions.length < 2) return
+    this.versions.pop()
+    this.show(this.versions.length - 1)
+  }
+
+  compare(_on: boolean): void {
+    this.compares = false
+  }
+  open(_on: boolean): void {
+    // Only what is written in has to be opened for it: what is moved or pressed asks the space as it is taken.
+  }
+  async copy(): Promise<void> {
+    await navigator.clipboard.writeText(this.text())
+  }
+  save(): void {
+    saveFile(this.file, new Blob([this.text()], { type: 'text/plain' }))
+  }
+}

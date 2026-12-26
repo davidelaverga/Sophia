@@ -12,6 +12,7 @@ import { does, leftAt } from '../../app/passage.ts'
 import { comesFor, type Came } from '../../app/came.ts'
 import { useNow } from '../../app/use-now.ts'
 import { SophiaLight } from '../light/SophiaLight.tsx'
+import { herFromFace } from '../personal/face/from-home.ts'
 import { dayOf, type Day, type Mine } from '../map/day.ts'
 import { seatOf } from '../map/set/seat.ts'
 import type { Shelved } from '../map/shelf.ts'
@@ -124,6 +125,10 @@ function useHer(board: RefObject<HTMLElement | null>, shape: Shape, when: unknow
     sizes.observe(el)
     return () => sizes.disconnect()
   }, [board, shape, when])
+  // Come back to from the person's own space, she comes from where she was there.
+  useEffect(() => {
+    if (her.current) herFromFace(her.current)
+  }, [])
   // As Home goes she is where she was: whatever comes next has her from there.
   useLayoutEffect(() => {
     const light = her.current

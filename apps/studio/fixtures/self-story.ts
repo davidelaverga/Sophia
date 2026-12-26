@@ -1,0 +1,229 @@
+// A simulated evening of Mara's with Sophia, one to one (`fx=map,self=tonight` or `self=first`, next-personal.ts): they talk, and she writes a
+// letter, plans a weekend, paints its sea and makes a card of two of them, saying all along what she is doing and, where she can't, why. It
+// is what would tell the space of it in the app (next/self/director.ts), where nobody does yet. All of it is made up, and nothing leaves
+// the page.
+import { adds, asks, busy, hers, note, opens, rest, thingOf } from '../src/next/self/acts.ts'
+import { direct, type Can, type Director } from '../src/next/self/director.ts'
+import { space } from '../src/next/self/made.ts'
+import { now, set } from '../src/next/self/store.ts'
+import { Checklist } from '../src/next/self/things/list.ts'
+import { act, cutsIn, doing, hears, isGoing, mutes, stops, tale, tells, thinks } from './self-act.ts'
+import { FLAT } from './self-content.ts'
+import { changesPart, letterNow, offerLetter, partAloud, takesOut } from './self-letter.ts'
+import { LINES, type LineId } from './self-lines.ts'
+import { goesOn } from './self-next.ts'
+import { joinsCard, offersSea } from './self-sea.ts'
+import { hush, loudness } from './self-voice.ts'
+import { checksTrain, plansWeekend, weekendNow } from './self-weekend.ts'
+import { nextWords, understands } from './self-words.ts'
+
+const TALK: readonly (readonly [LineId, LineId])[] = [
+  ['m1', 's1'],
+  ['m2', 's2'],
+  ['m3', 's3'],
+]
+const nextLine = () => TALK[tale.talked]
+let can: Can | null = null
+
+/* ── What she asks to keep, for another day ── */
+const KEEPS = 'Asking Inés to the sea in January'
+let asked = false
+const offersKeep = act(async (a) => {
+  if (asked) return rest()
+  asked = true
+  await tells('s9', a)
+  const keeps = act(async (b) => {
+    const kept = (await can?.keep(KEEPS)) === true
+    if (!kept)
+      return hers('stuck', 'couldn’t keep it', { why: 'It isn’t in your notes. You can write it there yourself.' })
+    note('Kept, because you said so: it’s in your notes')
+    await tells('s10y', b)
+    rest()
+  })
+  const not = act(async (b) => {
+    note('Not kept: you said no')
+    await tells('s10n', b)
+    rest()
+  })
+  asks([
+    { label: 'Remember it', run: keeps },
+    { label: 'Don’t remember it', run: not },
+  ])
+})
+
+/* ── The talk ── */
+const talks = act(async (a) => {
+  if (now().part !== null && now().open === 'letter') return partAloud(a)
+  for (let next = nextLine(); next; next = nextLine()) {
+    const [mine, hersNext] = next
+    await hears(mine, a)
+    await thinks(a)
+    tale.talked += 1
+    await tells(hersNext, a)
+    if (nextLine()) hers('listen', 'is listening to you')
+  }
+  if (!tale.offered) return offerLetter()
+  hers('listen', 'is listening to you', {
+    why: 'In this simulation she only hears Mara’s story. Write to her what you’d like: “plan the weekend”, “paint the sea”.',
+  })
+})
+const writesInstead = () => {
+  rest()
+  document.querySelector<HTMLElement>('#c-input')?.focus()
+}
+function deaf(): void {
+  note('Your browser is blocking the microphone', 'no')
+  const again = () => {
+    tale.deaf = false
+    note('The microphone works again')
+    begins()
+  }
+  hers('stuck', 'can’t hear you', {
+    why: 'Your browser is blocking the microphone. Allow it from the address bar, and try again. You can write to her meanwhile.',
+    acts: [
+      { label: 'Try again', run: again },
+      { label: 'Write instead', quiet: true, run: writesInstead },
+    ],
+  })
+}
+function begins(): void {
+  if (tale.offline) return offlineSays()
+  if (tale.deaf) return deaf()
+  set({ talks: true, muted: false })
+  note('You began to talk')
+  if (now().choices.length > 0) return hers('listen', 'is listening to you', { why: 'Say it, or press an answer.' })
+  if (!busy()) talks()
+}
+function ends(): void {
+  const { choices, her } = now()
+  set({ talks: false, muted: false })
+  note('You ended the talk. No recording was kept')
+  if (choices.length > 0) return asks(choices)
+  if (her?.is === 'listen' || her?.is === 'speak' || her?.is === 'think') {
+    stops()
+    if (!nextLine() && !letterNow()) return offerLetter()
+  }
+  if (!busy() || !isGoing()) rest()
+}
+
+/* ── No connection ── */
+const offlineSays = () =>
+  hers('offline', 'can’t be reached', {
+    why: 'You’re offline. All you said and made is kept on this screen, and she goes on by herself when you’re back.',
+  })
+let before = now().her
+export function goesOffline(on: boolean): void {
+  tale.offline = on
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => !on })
+  window.dispatchEvent(new Event(on ? 'offline' : 'online'))
+  if (on) {
+    before = now().her
+    hush()
+    note('The connection dropped', 'no')
+    return offlineSays()
+  }
+  note('The connection is back')
+  if (now().choices.length > 0) return asks(now().choices)
+  if (isGoing() && before) set({ her: { ...before, since: before.since === null ? null : performance.now() } })
+  else rest()
+}
+
+/* ── What one writes ── */
+/** Followed, or null: then she answers it as she answers any words. */
+export function takes(text: string): (() => void) | null {
+  const next = nextLine()
+  const isNext = next !== undefined && LINES[next[0]].text === text
+  const does = isNext ? null : understands(text)
+  if (does)
+    return act(async (a) => {
+      await thinks(a, 420)
+      does()
+    })
+  if (!next || !(isNext || /write|sister|letter/iu.test(text))) return null
+  return act(async (a) => {
+    await thinks(a, 700)
+    tale.talked += 1
+    await tells(next[1], a)
+    if (nextLine()) rest()
+    else offerLetter()
+  })
+}
+
+const story: Director = {
+  begins: (is) => (can = is),
+  talks: begins,
+  ends,
+  mutes,
+  cutsIn,
+  loud: loudness,
+  hints: () => {
+    const next = nextLine()
+    return next && now().open === null ? [LINES[next[0]].text] : nextWords()
+  },
+  changes: (part, how) => {
+    const letter = letterNow()
+    if (how !== 'out') return changesPart(how)
+    if (letter)
+      doing(async (a) => {
+        await takesOut(letter, part, a)
+        rest()
+      })
+  },
+  joins: () => joinsCard(),
+  from: (part) => {
+    const line = TALK.find(([mine]) => mine === letterNow()?.from(part))
+    return line ? LINES[line[0]].text : null
+  },
+}
+
+export function startStory(first: boolean): void {
+  Object.assign(goesOn, { weekend: plansWeekend, sea: offersSea, keep: offersKeep, train: checksTrain })
+  if (!first) adds(new Checklist(space, FLAT))
+  direct(story)
+}
+
+/* ── The day after ── */
+const LEFT = ['No', 'One', 'Two', 'Three', 'Four', 'Five']
+const notToday = () => {
+  note('Not today: she won’t bring it up again until you do')
+  rest()
+}
+const opensList = () => {
+  opens('flat', true)
+  rest()
+}
+/** She takes up what was left, by what there is of it: she brings nothing up that isn't on her side of the page. */
+export function nextDay(): string {
+  stops()
+  set({ choices: [], talks: false, muted: false, open: null, part: null, reads: false, held: null })
+  rest()
+  const [letter, weekend, list] = [letterNow(), weekendNow(), thingOf('flat')]
+  const left = list instanceof Checklist ? list.items.filter(({ done }) => !done).length : 0
+  if (!letter?.written) return leavesList(left)
+  const checked = weekend?.blocks.find(({ id }) => id === 'train')?.sure === true
+  const train = weekend
+    ? checked
+      ? ', and you haven’t booked the 10:30 yet'
+      : ', and the train still isn’t checked'
+    : ''
+  const open = () => {
+    opens('letter', true)
+    letter.turnTo('letter')
+    rest()
+  }
+  asks([
+    { label: letter.two ? 'Open the card' : 'Open the letter', run: open },
+    ...(weekend && !checked ? [{ label: 'Check the train', run: checksTrain }] : []),
+    { label: 'Not today', run: notToday },
+  ])
+  return `${letter.two ? 'The card for Inés' : 'The letter to Inés'} is finished, and only you have it${train}. Is today a good day for it?`
+}
+function leavesList(left: number): string {
+  if (left === 0) return 'Nothing is left from last night. What is it today?'
+  asks([
+    { label: 'Open the list', run: opensList },
+    { label: 'Not today', run: rest },
+  ])
+  const many = left === 1 ? 'thing is' : 'things are'
+  return `${LEFT[left] ?? String(left)} ${many} left for the flat. Shall we take one of them today?`
+}

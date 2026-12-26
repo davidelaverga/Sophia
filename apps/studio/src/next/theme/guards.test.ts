@@ -2,14 +2,14 @@
 // sheets out, because the pilot speaks its own tokens. This holds those sheets to the same rule in the pilot's words:
 // a hand-written sheet under src/next/, of the project's map or of Home's board, takes every shadow, every glow, every duration and
 // every easing from a --vn- token, and writes no colour of its own. Only the generated violet.css holds values, and
-// map-tokens.css and board.css those the map and Home's board add.
+// map-tokens.css, board.css and self.css those the map, Home's board and the things Sophia makes with one person add.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 const SRC = new URL('../../', import.meta.url)
 const PILOT = ['next/', 'features/map/', 'features/home/']
-const VALUES = ['next/theme/violet.css', 'next/theme/board.css', 'features/map/map-tokens.css']
+const VALUES = ['next/theme/violet.css', 'next/theme/board.css', 'next/theme/self.css', 'features/map/map-tokens.css']
 
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 const sheets = () =>

@@ -420,6 +420,8 @@ if ((await import('../src/app/next.ts')).NEXT) {
     import('../src/next/room-look/wear.ts'),
     import('../src/next/theme/violet.css'),
     import('../src/next/room-look/room-look.css'),
+    import('../src/next/theme/board.css'),
+    import('../src/next/room-look/face.css'),
   ])
   wearRoomLook()
 }
@@ -495,7 +497,7 @@ const servePilot = (
   serveKnows(pathname, search, method, init) ??
   serveNew(pathname, method, init) ??
   serveMap(pathname, method, init, passOn) ??
-  personal.serve(pathname, method) ??
+  personal.serve(pathname, method, search, init?.body) ??
   serveResearch(pathname, method, passOn) ??
   serveBuild(pathname + search, method, init, fx) ??
   serveStudio(pathname, method, init, fx)

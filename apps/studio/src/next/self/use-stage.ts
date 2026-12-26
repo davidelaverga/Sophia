@@ -1,0 +1,219 @@
+// The stage and what React draws, together (stage.ts, SelfSpace.tsx): after each change of what there is, where all of it stands is worked
+// out again, and it goes there.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useMedia } from '../../app/useMedia.ts'
+import { thingOf } from './acts.ts'
+import { directorNow } from './director.ts'
+import { Stage, type Parts } from './stage.ts'
+import { now, type Mode, type Self } from './store.ts'
+import { NOTES } from './notes.ts'
+import type { Thing } from './types.ts'
+import { face, page, type Asked, type Item, type Laid } from './views.ts'
+
+const PHONE = '(max-width: 719px)'
+type Refs = { readonly [name in keyof Parts]: React.RefObject<Parts[name] | null> }
+
+function useRefs(): Refs {
+  const refs: Refs = {
+    root: useRef<HTMLDivElement>(null),
+    orb: useRef<HTMLCanvasElement>(null),
+    glow: useRef<HTMLDivElement>(null),
+    tint: useRef<HTMLDivElement>(null),
+    her: useRef<HTMLDivElement>(null),
+    choices: useRef<HTMLDivElement>(null),
+    margin: useRef<HTMLElement>(null),
+    foot: useRef<HTMLDivElement>(null),
+    hints: useRef<HTMLDivElement>(null),
+    back: useRef<HTMLButtonElement>(null),
+  }
+  const kept = useRef(refs)
+  return kept.current
+}
+function partsOf(refs: Refs): Parts | null {
+  const { root, orb, glow, tint, her, choices, margin, foot, hints, back } = refs
+  if (!root.current || !orb.current || !glow.current || !tint.current || !her.current) return null
+  if (!choices.current || !margin.current || !foot.current || !hints.current || !back.current) return null
+  return {
+    root: root.current,
+    orb: orb.current,
+    glow: glow.current,
+    tint: tint.current,
+    her: her.current,
+    choices: choices.current,
+    margin: margin.current,
+    foot: foot.current,
+    hints: hints.current,
+    back: back.current,
+  }
+}
+
+const isWho = (who: string | undefined) => (who === 'you' || who === 'sophia' ? who : null)
+const isKind = (kind: string | undefined) => (kind === 'said' || kind === 'day' ? kind : 'more')
+
+interface Came {
+  at: number
+  item: Item
+}
+function saidIn(root: HTMLElement): Came[] {
+  return [...root.querySelectorAll<HTMLElement>('.self-said[data-key]')].map((el) => {
+    const { key = '', kind, who, now: is, long, at } = el.dataset
+    const what = { key, el, kind: isKind(kind), who: isWho(who), thing: null } as const
+    return { at: Number(at ?? 0), item: { ...what, now: is !== undefined, long: long !== undefined } }
+  })
+}
+const madeOf = (thing: Thing): Came => ({
+  at: thing.made.getTime(),
+  item: {
+    key: thing.id,
+    el: thing.el,
+    kind: 'thing',
+    who: null,
+    now: false,
+    long: false,
+    thing,
+    apart: thing.id === NOTES,
+  },
+})
+/** All there is, in the order it came: what she made stands where it was made. */
+const itemsOf = (root: HTMLElement, things: readonly Thing[]): readonly Item[] =>
+  [...saidIn(root), ...things.map(madeOf)].toSorted((a, b) => a.at - b.at).map(({ item }) => item)
+
+interface Goes {
+  self: Self
+  mode: Mode
+  evening: boolean
+  hidden: boolean
+}
+interface Room {
+  phone: boolean
+  works: { y: number } | null
+}
+function asked(parts: Parts, self: Self, items: readonly Item[], { phone, works }: Room): Asked {
+  const { root, her, choices, margin, foot, hints, back } = parts
+  const bar = foot.querySelector<HTMLElement>('.message-bar')
+  return {
+    w: root.clientWidth,
+    h: root.clientHeight,
+    phone,
+    items,
+    her,
+    choices,
+    margin,
+    works,
+    open: items.find((item) => item.key === self.open) ?? null,
+    up: self.up,
+    lands: self.lands,
+    field: bar?.offsetHeight ?? 60,
+    hints: hints.childElementCount > 0 ? 44 : 0,
+    more: !back.hidden,
+    voice: self.talks,
+    held: self.held,
+    back: self.back,
+    looks: self.looks || self.part !== null || self.her?.at !== null,
+  }
+}
+
+/** What is put away has its name over it, as wide as it is seen; and each has its corners, whatever its size. */
+function dresses(
+  root: HTMLElement,
+  laid: Laid,
+  items: readonly Item[],
+  open: string | null,
+  tabs: Map<string, HTMLElement>,
+) {
+  tabs.clear()
+  for (const item of items) {
+    const { key, thing } = item
+    if (!thing) continue
+    const place = laid.at.get(item)
+    const [tab, mini] = [root.querySelector<HTMLElement>(`.self-tab[data-of='${key}']`), place?.mini === true]
+    thing.el.toggleAttribute('data-mini', mini)
+    thing.el.toggleAttribute('data-open', open === key)
+    thing.el.toggleAttribute('data-lands', now().lands === key)
+    if (place?.s !== undefined) thing.el.style.setProperty('--r', `${String(15 / place.s)}px`)
+    if (!tab) continue
+    tabs.set(key, tab)
+    tab.hidden = !mini
+    if (place?.s !== undefined) tab.style.width = `${String(thing.el.offsetWidth * place.s)}px`
+  }
+}
+
+/** What there is may be another size without anything being told: she writes in it, or one does. */
+function useSizes(lays: () => void): (els: readonly Element[]) => void {
+  const follows = useMemo(() => {
+    let seen = new WeakSet<Element>()
+    const sizes = new ResizeObserver(lays)
+    const adds = (els: readonly Element[]) => {
+      for (const el of els) if (!seen.has(el)) sizes.observe(el)
+      for (const el of els) seen.add(el)
+    }
+    const stop = () => {
+      sizes.disconnect()
+      seen = new WeakSet()
+    }
+    return { adds, stop }
+  }, [lays])
+  useEffect(() => follows.stop, [follows])
+  return follows.adds
+}
+
+/** Where all of it stands now, by how large each is. */
+function laysOut(parts: Parts, seen: Self, items: readonly Item[], phone: boolean): Laid {
+  const { root, margin } = parts
+  const [at, open] = [seen.her?.at?.(), thingOf(seen.open)]
+  const works = at && open ? { y: at.y - open.el.getBoundingClientRect().top } : null
+  const laid = (seen.reads ? page : face)(asked(parts, seen, items, { phone, works }))
+  margin.toggleAttribute('data-row', laid.margin?.row === true)
+  if (laid.margin) margin.style.width = `${String(laid.margin.w)}px`
+  root.style.setProperty('--low', `${String(root.clientHeight - (laid.roll?.floor ?? 0))}px`)
+  return laid
+}
+
+const loud = () => directorNow()?.loud() ?? 0
+
+export function useStage({ self, mode, evening, hidden }: Goes) {
+  const refs = useRefs()
+  const stage = useRef<Stage | null>(null)
+  const first = useRef(true)
+  const last = useRef<Laid | null>(null)
+  const is = useRef(self)
+  is.current = self
+  const phone = useMedia(PHONE)
+  const follows = useRef<ReturnType<typeof useSizes>>(() => undefined)
+  const lays = useCallback(() => {
+    const [parts, on, seen] = [partsOf(refs), stage.current, is.current]
+    if (!parts || !on || parts.root.clientWidth === 0) return
+    const items = itemsOf(parts.root, seen.things)
+    if (!items.some((item) => !item.thing)) return
+    const laid = laysOut(parts, seen, items, phone)
+    dresses(parts.root, laid, items, seen.open, on.tabs)
+    on.lays(laid, items, `${String(seen.reads)} ${String(seen.open !== null)}`, first.current)
+    follows.current([...items.map(({ el }) => el), parts.her, parts.margin])
+    first.current = false
+    last.current = laid
+  }, [refs, phone])
+  follows.current = useSizes(lays)
+  useLayoutEffect(() => {
+    const parts = partsOf(refs)
+    if (!parts || hidden) return undefined
+    const on = new Stage(parts, { mode: 'rest', loud, at: () => null, open: null, close: false })
+    stage.current = on
+    first.current = true
+    const sizes = new ResizeObserver(lays)
+    sizes.observe(parts.root)
+    void document.fonts.ready.then(lays)
+    return () => {
+      sizes.disconnect()
+      on.stop()
+      stage.current = null
+    }
+  }, [refs, hidden, lays])
+  useEffect(() => stage.current?.evening(evening), [evening, hidden])
+  useLayoutEffect(() => {
+    const open = thingOf(self.open) ?? null
+    const close = self.her?.is === 'write' && self.open === 'letter'
+    stage.current?.tells({ mode, open, loud, at: () => now().her?.at?.() ?? null, close })
+    lays()
+  })
+  return useMemo(() => ({ refs, stage, last, lays }), [refs, lays])
+}

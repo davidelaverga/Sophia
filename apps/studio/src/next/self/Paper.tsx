@@ -1,0 +1,58 @@
+// Something she made, on the stage: it draws itself (types.ts), and here it is hung there, with its name where it is put away. A press
+// opens it; it is taken by hand too (carry.ts).
+import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { busy, opens } from './acts.ts'
+import { carries } from './carry.ts'
+import type { Stage } from './stage.ts'
+import { now, set } from './store.ts'
+import type { Thing } from './types.ts'
+
+interface Props {
+  thing: Thing
+  stage: RefObject<Stage | null>
+  /** Everything has its place again. */
+  lays: () => void
+}
+
+function hangs(thing: Thing, tab: HTMLElement, { stage, lays }: Omit<Props, 'thing'>, signal: AbortSignal): void {
+  const { id, el } = thing
+  const rises = (on: boolean) => () => {
+    if (now().open !== id) set({ up: on ? id : null })
+  }
+  const press = (e: PointerEvent) => {
+    if (now().open === id || !stage.current) return
+    if (!now().reads) carries(e, { id, stage: stage.current, el, tab, lays })
+    else if (!busy()) opens(id, true)
+  }
+  for (const one of [tab, el]) {
+    one.addEventListener('pointerenter', rises(true), { signal })
+    one.addEventListener('pointerleave', rises(false), { signal })
+    one.addEventListener('pointerdown', press, { signal })
+  }
+  // Put away it is one press: what is in it isn't pressed until it is open.
+  const holds = (e: Event) => {
+    if (now().open !== id && !now().reads) e.stopPropagation()
+  }
+  el.addEventListener('click', holds, { capture: true, signal })
+}
+
+export function Paper({ thing, stage, lays }: Props) {
+  const tab = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const [name, own] = [tab.current, new AbortController()]
+    name?.closest('.self')?.querySelector('.self-things')?.append(thing.el)
+    if (name) hangs(thing, name, { stage, lays }, own.signal)
+    return () => {
+      own.abort()
+      thing.el.remove()
+    }
+  }, [thing, stage, lays])
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') opens(thing.id, true)
+  }
+  return (
+    <button ref={tab} type="button" className="self-tab" data-of={thing.id} onKeyDown={key}>
+      {thing.name}
+    </button>
+  )
+}

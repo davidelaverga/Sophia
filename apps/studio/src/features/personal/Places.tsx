@@ -18,6 +18,7 @@ import {
 import type { ProjectRelease, ProjectSummary } from '@sophia/contracts'
 import { isControlled, type SpaceRead as Space } from '../../api/personal.ts'
 import { NEXT } from '../../app/next.ts'
+import { isEvening } from '../../app/time-words.ts'
 import { WORK_PLACE } from '../../app/place-names.ts'
 import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -42,6 +43,7 @@ import { NOTICE } from './notice-view.ts'
 import { PlaceDialogs } from './PlaceDialogs.tsx'
 import { PlacesBar, type InCall } from './PlacesBar.tsx'
 import { PersonalSpace } from './PersonalSpace.tsx'
+import { useFace } from './face/use-face.ts'
 import { NEEDS_SHOWN, useNeeds } from './useNeeds.ts'
 import { turnShown } from './turn-shown.ts'
 import type { NeedAt } from '../../api/needs.ts'
@@ -646,7 +648,8 @@ function Behind({ v }: { v: View }) {
     () => (listed ? listed.flatMap((id) => projects?.find((p) => p.projectId === id) ?? []) : (projects ?? [])),
     [projects, listed],
   )
-  if (!PlaceStage || place === 'home') return null
+  // A person's own space is a page of its own, as Home is.
+  if (!PlaceStage || place !== 'work') return null
   const onMap = (projectId: string, hash: string) => {
     onOpenView(projectId, 'map', {})
     // The map reads its place from the address as it mounts (use-where.ts): it opens where the press was.
@@ -778,6 +781,15 @@ function useProjectCommands(
   )
 }
 
+/** The person's own space is a page of its own there, with its own ground, by day and in the evening. */
+function useFacing(place: Place, now: Date) {
+  const face = useFace(place === 'personal') !== null
+  return {
+    'data-face': (face && place === 'personal') || undefined,
+    'data-evening': (face && isEvening(now)) || undefined,
+  }
+}
+
 export function Places(props: PlacesProps) {
   const { place, identity, lock, sheetsOnly } = props
   const root = useRef<HTMLDivElement>(null)
@@ -812,6 +824,7 @@ export function Places(props: PlacesProps) {
   useDocumentTitle(sheetsOnly ? null : PLACE_TITLE[place])
   useShutSpace(props, layers.setNotes)
   useUnlockedElsewhere(lock.locked, layers)
+  const facing = useFacing(place, v.now)
   if (sheetsOnly)
     return (
       <div className="places" data-only="sheets">
@@ -819,7 +832,7 @@ export function Places(props: PlacesProps) {
       </div>
     )
   return (
-    <div ref={root} className={`places${props.call ? ' in-room' : ''}`} data-place={place}>
+    <div ref={root} className={`places${props.call ? ' in-room' : ''}`} data-place={place} {...facing}>
       <Bar v={v} />
       <Behind v={v} />
       <Home v={v} />

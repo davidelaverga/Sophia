@@ -1,7 +1,9 @@
-/* What Home's board (features/home/board.css) and the page it stands on (next/home/board-page.css) take their values from, by
+/* What Home's board (features/home/board.css), the page it stands on (next/home/board-page.css) and the person's own space
+   (next/room-look/face.css) take their values from, by
    day and in the evening: the one sheet of theirs that holds any (guards.test.ts). In the evening the day goes down with the
    hour, and what comes first is what the lamp is on: it is still paper, and warm. */
-[data-next].vh-home[data-boards] {
+[data-next].vh-home[data-boards],
+.places[data-face] {
   --hb-sky: linear-gradient(#f4f5f7, #e9ebef);
   --hb-ground: #e9ebef;
   --hb-ink: #17161c;
@@ -99,7 +101,8 @@
   );
 }
 
-[data-next].vh-home[data-boards][data-evening] {
+[data-next].vh-home[data-boards][data-evening],
+.places[data-face][data-evening] {
   --hb-sky: linear-gradient(#1b1d22, #26241f);
   --hb-ground: #26241f;
   --hb-ink: #f4f1ec;
