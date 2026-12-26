@@ -122,6 +122,22 @@ she answered is by her name. What was seen last is one number, kept on the devic
 
 **What stays with the server** (`BACKEND_REQUESTS.md`): being told with the browser closed.
 
+## Whatever the window, the words and the moment
+
+What is out of the ordinary has the same rules as what isn't: nothing lies on anything, nothing is out of reach, and there is always a way on (`e2e-next/personal-edges.spec.ts`).
+
+- **A low window** (a phone on its side, a page seen twice as large) gives its room to what is said and asked. What one said oneself isn't repeated over its answer, two ways to have one thing stand beside
+  the question and not under it, and what can be done with what is open rolls where it is.
+- **What is said has the room there is.** Of what one said, the first lines, and all of it a press away; what she says rolls where it is. A word that never ends is broken, and what is written from the
+  right is told in its own order.
+- **What is put away can be more than there is room for.** Those that are read are seen, and «7 more» has all of them come out over the canvas, to press one.
+- **What is spoken of comes up.** A paper whose name is said, or is being written, is a little higher than the others, and is among those that are seen (`next/self/named.ts`). It is by the words
+  themselves, on this device: nothing is asked of a model for it.
+- **What can be pressed can be said.** «Peach, please» is an answer, as its button is; «yes» isn't one to «which?».
+- **Left in the middle**, by another request, another place or no connection, what she asked is there on coming back or is put away as it was. Nothing is left hanging.
+- **By the keyboard alone**, what she asks is the next key after what she said, what is put away takes no keys behind the field, and the focus isn't lost with a button that goes.
+- **Six sizes and three weights** of letter, and what she says large by the window, in `theme/self.css`.
+
 ## How
 
 - `features/personal/PersonalSpace.tsx` has the reads, the writes, the field and the notes, as before, and hands them to be seen (`face/self-props.ts`).

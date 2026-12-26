@@ -23,6 +23,7 @@ import {
   type Going,
 } from './self-act.ts'
 import { FLAT } from './self-content.ts'
+import { startMany } from './self-many.ts'
 import { changesPart, letterNow, offerLetter, partAloud, takesOut, writeLetter } from './self-letter.ts'
 import { LINES, type LineId } from './self-lines.ts'
 import { savesAgain, throwsAway } from './self-fails.ts'
@@ -31,7 +32,7 @@ import { dressed, startTaste } from './self-taste.ts'
 import { joinsCard, offersSea, paintsSea } from './self-sea.ts'
 import { hush, loudness, sayLine } from './self-voice.ts'
 import { checksTrain, plansWeekend, weekendNow } from './self-weekend.ts'
-import { nextWords, understands } from './self-words.ts'
+import { answered, nextWords, understands } from './self-words.ts'
 
 const TALK: readonly (readonly [LineId, LineId])[] = [
   ['m1', 's1'],
@@ -181,6 +182,8 @@ async function saysBack(): Promise<void> {
 /* ── What one writes ── */
 /** Followed, or null: then she answers it as she answers any words. */
 export function takes(text: string): (() => void) | null {
+  const answers = answered(text)
+  if (answers) return answers
   const next = nextLine()
   const isNext = next !== undefined && LINES[next[0]].text === text
   const does = isNext ? null : understands(text)
@@ -237,10 +240,11 @@ const story: Director = {
   },
 }
 
-export function startStory(first: boolean, taste: boolean): void {
-  if (taste) startTaste()
+export function startStory(which: string): void {
+  if (which === 'taste') startTaste()
   Object.assign(goesOn, { weekend: plansWeekend, sea: offersSea, keep: offersKeep, train: checksTrain })
-  if (!first) adds(new Checklist(space, FLAT))
+  if (which === 'many') startMany(space)
+  if (which !== 'first') adds(new Checklist(space, FLAT))
   direct(story)
 }
 

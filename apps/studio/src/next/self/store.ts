@@ -77,6 +77,8 @@ export interface Self {
   part: string | null
   /** Everything that was said is seen, and not only now. */
   reads: boolean
+  /** All that is put away is spread out, and not only what there is room for. */
+  spreads: boolean
   /** Turned back so far; null while it goes with the talk. */
   held: number | null
   back: string | null
@@ -110,6 +112,7 @@ const NEW: Self = {
   open: null,
   part: null,
   reads: false,
+  spreads: false,
   held: null,
   back: null,
   looks: false,

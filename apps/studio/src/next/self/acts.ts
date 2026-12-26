@@ -48,7 +48,7 @@ export function cant(what: string, why: string): void {
 }
 
 export function asks(choices: readonly Act[]): void {
-  set({ choices })
+  set({ choices, spreads: false })
   hers('wait', now().talks ? 'is listening for your answer' : 'waits for your answer')
 }
 /** What was pressed is what one said. */
@@ -107,7 +107,7 @@ const byHand = (thing: Thing) => !busy() && thing.at === thing.versions.length -
 export function opens(id: string, looks = false): void {
   for (const one of now().things) one.open(one.id === id && byHand(one))
   const { reads } = now()
-  set({ open: id, part: null, looks, held: null, back: null, up: null, reads: looks && reads })
+  set({ open: id, part: null, looks, held: null, back: null, up: null, spreads: false, reads: looks && reads })
 }
 export function closes(): void {
   const thing = thingOf(now().open)
@@ -121,9 +121,14 @@ export function closes(): void {
 
 export const readsBack = (): void => {
   closes()
-  set({ reads: true, held: null, back: null })
+  set({ reads: true, spreads: false, held: null, back: null })
 }
-export const toNow = (): void => set({ reads: false, held: null, back: null })
+/** All that is put away, seen at once: one is opened by a press, and it all goes back to its place. */
+export const spreads = (): void => {
+  closes()
+  if (now().open === null) set({ spreads: true, up: null })
+}
+export const toNow = (): void => set({ reads: false, spreads: false, held: null, back: null })
 export const goesTo = (key: string): void => {
   closes()
   set({ reads: true, back: key })

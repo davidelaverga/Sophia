@@ -69,6 +69,19 @@
   box-shadow: var(--vn-shadow-board);
   color: var(--hb-ink);
 }
+/* As narrow as a page seen four times as large: the three places are whole, and the lock and one's own are smaller. */
+@media (max-width: 359px) {
+  :root[data-next-room] .places[data-face] .places-bar {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+  :root[data-next-room][data-theme] .places.places[data-face] .places-switch button {
+    padding-inline: 9px;
+  }
+  :root[data-next-room][data-theme] .places.places[data-face] .places-bar .topbar-end {
+    gap: 4px;
+  }
+}
 :root[data-next-room][data-theme] .places.places[data-face] .account-btn .avatar {
   border: 0;
   background: var(--hb-face);

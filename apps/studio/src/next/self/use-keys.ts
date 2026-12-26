@@ -1,7 +1,7 @@
 // The keys of the person's own space (docs/plans/personal-face-to-face.md): Esc puts away what is open, or goes in on her while she speaks; and the
 // space bar talks, mutes and goes in, where there is a voice. What is written in, or pressed by itself, has its keys first.
 import { useEffect } from 'react'
-import { closes } from './acts.ts'
+import { closes, toNow } from './acts.ts'
 import { directorNow } from './director.ts'
 import { now } from './store.ts'
 
@@ -20,6 +20,7 @@ function escapes(e: KeyboardEvent): boolean {
     return true
   }
   if (speaks()) directorNow()?.cutsIn()
+  else if (now().spreads) toNow()
   else if (now().open === null) return false
   else closes()
   return true

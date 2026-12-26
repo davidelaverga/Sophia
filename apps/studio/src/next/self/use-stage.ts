@@ -7,6 +7,7 @@ import { directorNow } from './director.ts'
 import type { Near } from '../../features/personal/face/told.ts'
 import { SENDING, Stage, type Parts } from './stage.ts'
 import { now, type Mode, type Self } from './store.ts'
+import { called } from './named.ts'
 import { NOTES } from './notes.ts'
 import { isSample } from './samples.ts'
 import { TASTE } from './taste.ts'
@@ -94,6 +95,17 @@ interface Room {
   phone: boolean
   works: { y: number } | null
 }
+/** What it says of what is being written stands over what is put away, and not on it. */
+function saysOver(foot: HTMLElement): boolean {
+  const over = foot.querySelector<HTMLElement>('.c3-over')
+  return over !== null && over.offsetHeight > 0
+}
+/** Of what is put away, what is spoken of: in what is being written; and where that names nothing, in what is said now, by either. */
+function calledIn({ foot }: Parts, items: readonly Item[], things: readonly Thing[]): readonly string[] {
+  const written = called(foot.querySelector('textarea')?.value ?? '', things)
+  if (written.length > 0) return written
+  return called(items.map((item) => (item.now ? item.el.textContent : '')).join(' '), things)
+}
 function asked(parts: Parts, self: Self, items: readonly Item[], { phone, works }: Room): Asked {
   const { root, her, choices, margin, foot, hints, back } = parts
   const bar = foot.querySelector<HTMLElement>('.message-bar')
@@ -109,17 +121,23 @@ function asked(parts: Parts, self: Self, items: readonly Item[], { phone, works 
     open: items.find((item) => item.key === self.open) ?? null,
     picks: self.picks.flatMap((key) => items.filter((item) => item.key === key)),
     up: self.up,
+    calls: calledIn(parts, items, self.things),
     lands: self.lands,
     field: bar?.offsetHeight ?? 60,
-    hints: hints.childElementCount > 0 ? 44 : 0,
+    hints: hints.childElementCount > 0 || saysOver(foot) ? 44 : 0,
     more: !back.hidden,
     voice: self.talks,
+    spreads: self.spreads,
     held: self.held,
     back: self.back,
     looks: self.looks || self.part !== null || self.her?.at !== null,
   }
 }
 
+/** Put away it is opened by its name, and nothing in it is come to by the keyboard, behind the field. */
+function shuts(el: HTMLElement, is: boolean): void {
+  for (const one of el.children) if (one instanceof HTMLElement) one.inert = is
+}
 /** What is put away has its name over it, as wide as it is seen; and each has its corners, whatever its size. */
 function dresses(
   root: HTMLElement,
@@ -135,6 +153,7 @@ function dresses(
     const place = laid.at.get(item)
     const [tab, mini] = [root.querySelector<HTMLElement>(`.self-tab[data-of='${key}']`), place?.mini === true]
     thing.el.toggleAttribute('data-mini', mini)
+    shuts(thing.el, mini || !place?.o)
     thing.el.toggleAttribute('data-open', open === key)
     thing.el.toggleAttribute('data-lands', now().lands === key)
     if (place?.s !== undefined) thing.el.style.setProperty('--r', `${String(15 / place.s)}px`)
@@ -145,6 +164,37 @@ function dresses(
   }
 }
 
+/** Those there is no room for, by how many they are, where the next of them would be. */
+function names(root: HTMLElement, rest: Laid['rest']): void {
+  const el = root.querySelector<HTMLElement>('.self-rest')
+  if (!el) return
+  el.hidden = !rest
+  if (!rest) return
+  el.textContent = `${String(rest.many)} more`
+  el.style.width = `${String(rest.w)}px`
+  el.style.translate = `${String(rest.x)}px ${String(rest.y)}px`
+}
+/** As long as a word takes to be written, about. */
+const WORD = 260
+/** What is said of what is being written comes and goes there, by itself. */
+function followsFoot(foot: HTMLElement, lays: () => void): () => void {
+  const says = new MutationObserver(lays)
+  const [later, own] = [() => requestAnimationFrame(lays), new AbortController()]
+  says.observe(foot, { childList: true, subtree: true })
+  for (const type of ['focusin', 'focusout'] as const) foot.addEventListener(type, later, own)
+  // Something that is put away may be named in it, once a word of it is whole.
+  let waits: ReturnType<typeof setTimeout> | undefined
+  const written = () => {
+    clearTimeout(waits)
+    waits = setTimeout(lays, WORD)
+  }
+  foot.addEventListener('input', written, own)
+  return () => {
+    clearTimeout(waits)
+    says.disconnect()
+    own.abort()
+  }
+}
 /** What there is may be another size without anything being told: she writes in it, or one does. */
 function useSizes(lays: () => void): (els: readonly Element[]) => void {
   const follows = useMemo(() => {
@@ -171,7 +221,9 @@ function laysOut(parts: Parts, seen: Self, items: readonly Item[], phone: boolea
   const works = at && open ? { y: at.y - open.el.getBoundingClientRect().top } : null
   const laid = (seen.reads ? page : face)(asked(parts, seen, items, { phone, works }))
   margin.toggleAttribute('data-row', laid.margin?.row === true)
+  root.dataset['align'] = laid.align
   if (laid.margin) margin.style.width = `${String(laid.margin.w)}px`
+  parts.foot.style.setProperty('--shelf', `${String(laid.papers)}px`)
   root.style.setProperty('--low', `${String(root.clientHeight - (laid.roll?.floor ?? 0))}px`)
   return laid
 }
@@ -189,6 +241,16 @@ const REST = {
 } as const
 const loud = () => directorNow()?.loud() ?? 0
 
+const toldOf = (self: Self) => ({
+  open: thingOf(self.open) ?? null,
+  loud,
+  at: () => now().her?.at?.() ?? null,
+  close: self.her?.is === 'write' && self.open === 'letter',
+  tried: self.tried,
+  muted: self.talks && self.muted,
+  glad: self.glad,
+  heirs: self.heirs,
+})
 export function useStage({ self, mode, near, evening, hidden }: Goes) {
   const refs = useRefs()
   const stage = useRef<Stage | null>(null)
@@ -206,6 +268,7 @@ export function useStage({ self, mode, near, evening, hidden }: Goes) {
     const goes = laysOut(parts, seen, items, phone)
     const laid = (held || seen.talks) && seen.picks.length === 0 ? keeps(goes, last.current, held) : goes
     dresses(parts.root, laid, items, seen.open, on.tabs)
+    names(parts.root, laid.rest)
     on.lays(laid, items, first.current)
     follows.current([...items.map(({ el }) => el), parts.her, parts.margin])
     first.current = false
@@ -220,10 +283,12 @@ export function useStage({ self, mode, near, evening, hidden }: Goes) {
     first.current = true
     const sizes = new ResizeObserver(lays)
     sizes.observe(parts.root)
+    const forgets = followsFoot(parts.foot, lays)
     parts.her.addEventListener('pointerleave', lays)
     void document.fonts.ready.then(lays)
     return () => {
       sizes.disconnect()
+      forgets()
       parts.her.removeEventListener('pointerleave', lays)
       on.stop()
       stage.current = null
@@ -231,20 +296,7 @@ export function useStage({ self, mode, near, evening, hidden }: Goes) {
   }, [refs, hidden, lays])
   useEffect(() => stage.current?.evening(evening), [evening, hidden])
   useLayoutEffect(() => {
-    const open = thingOf(self.open) ?? null
-    const close = self.her?.is === 'write' && self.open === 'letter'
-    stage.current?.tells({
-      mode,
-      open,
-      loud,
-      at: () => now().her?.at?.() ?? null,
-      close,
-      near,
-      tried: self.tried,
-      muted: self.talks && self.muted,
-      glad: self.glad,
-      heirs: self.heirs,
-    })
+    stage.current?.tells({ mode, near, ...toldOf(self) })
     lays()
   })
   return useMemo(() => ({ refs, stage, last, lays }), [refs, lays])

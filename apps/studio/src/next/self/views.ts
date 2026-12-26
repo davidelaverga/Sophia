@@ -54,8 +54,16 @@ export interface Laid {
   papers: number
   /** How far over the field the way to everything stands. */
   over: number
+  /** Those that are put away and there is no room for: how many, and where that is said. */
+  rest?: Rest | null
   /** Where what rolls ends; null where nothing does. */
   roll: { floor: number; now: number; least: number; most: number; to: number } | null
+}
+interface Rest {
+  many: number
+  x: number
+  y: number
+  w: number
 }
 export interface Asked {
   w: number
@@ -67,6 +75,8 @@ export interface Asked {
   picks: readonly Item[]
   /** The one the pointer is over comes up. */
   up: string | null
+  /** Those that are spoken of, by their keys. */
+  calls: readonly string[]
   /** One that goes onto the one that is open. */
   lands: string | null
   her: HTMLElement
@@ -78,6 +88,8 @@ export interface Asked {
   /** There is more than what is now, and a way there. */
   more: boolean
   voice: boolean
+  /** All that is put away is seen at once. */
+  spreads: boolean
   /** The page is turned back, so far; null while it goes with the talk. */
   held: number | null
   /** Turned back to one piece of it. */
@@ -89,6 +101,12 @@ export interface Asked {
 }
 
 const PAPERS = 46
+/** In a low window, only their names. */
+const NAMES = 32
+/** Spoken of, it is seen a little more than the others, where nothing stands over them. */
+const CALLED = 16
+const risesOf = (c: Asked, item: Item) =>
+  !c.calls.includes(item.key) || c.hints > 0 ? 0 : c.phone || isLow(c) ? CALLED / 2 : CALLED
 /** Of the way down to the field, where what is on its way is seen: out of it, and not with her. */
 const WAY_UP = 0.6
 /** The way to everything: how high over the field, and how much of its width it takes. */
@@ -99,11 +117,54 @@ const isOpen = (c: Asked, item: Item) => c.open?.key === item.key
 /** It is what is shown now in more than one way: it isn't put away meanwhile. */
 const isAsked = (c: Asked, item: Item) => c.picks.some(({ thing }) => thing?.name === item.thing?.name)
 
+/** Lower than this, a window has less of all that isn't what is said: a phone on its side, or a page seen twice as large. */
+const LOW = 560
+const isLow = (c: Asked) => c.h < LOW
+/** A phone on its side. */
+const LOWEST = 400
+const GAP = 14
+/** In a low window what is answered to isn't said again over its answer. */
+const saysOf = (c: Asked, now: readonly Item[]) => (isLow(c) ? now.slice(-1) : now)
+/** Higher than its room, it rolls in it. */
+function rolls(el: HTMLElement, room: number | null): void {
+  el.style.maxHeight = room === null ? '' : `${String(room)}px`
+  el.toggleAttribute('data-rolls', room !== null)
+}
+/** At least so much of what she says is seen at once. */
+const SEEN = 48
+/** Where one was in something that rolls by itself: it is measured whole each time, and goes back there. */
+const wasAt = new WeakMap<HTMLElement, number>()
+
 /** As high as it is, so wide and in letters of that size. */
 function measure(el: HTMLElement, w: number, size?: Size): number {
+  if (el.hasAttribute('data-rolls')) wasAt.set(el, el.scrollTop)
+  for (const name of ['data-cut', 'data-rolls']) el.removeAttribute(name)
+  el.style.maxHeight = ''
   el.style.width = `${String(w)}px`
   if (size) el.dataset['size'] = size
   return el.offsetHeight
+}
+/**
+ * What is said has the room there is. What one said oneself is cut first, for one knows it, and all of it is a press away; and what she says
+ * is rolled where it is, from its beginning. Nothing of either goes under what is at the foot.
+ */
+function fitted(items: readonly Item[], heights: readonly number[], room: number): readonly number[] {
+  const all = [...heights]
+  const more = () => all.reduce((n, h) => n + h + GAP, 0) - room
+  if (more() <= 0) return all
+  for (const [i, { who, el }] of items.entries()) {
+    if (who !== 'you') continue
+    el.toggleAttribute('data-cut', true)
+    all[i] = el.offsetHeight
+  }
+  const hers = items.findLastIndex(({ who }) => who === 'sophia')
+  const [el, h = 0] = [items[hers]?.el, all[hers]]
+  if (!el || more() <= 0) return all
+  all[hers] = Math.min(h, Math.max(SEEN, h - more()))
+  el.style.maxHeight = `${String(all[hers])}px`
+  el.toggleAttribute('data-rolls', true)
+  el.scrollTop = wasAt.get(el) ?? 0
+  return all
 }
 /** What is by her name is as it will be seen before it is measured. */
 function sets(her: HTMLElement, align: Laid['align'], width: string): void {
@@ -113,23 +174,113 @@ function sets(her: HTMLElement, align: Laid['align'], width: string): void {
 const shows = (el: HTMLElement) => el.childElementCount > 0
 const natural = (thing: Thing, c: Asked) => (c.phone ? c.w - 28 : thing.wide)
 
-/** What is put away stands behind the field, each by its name. */
-function papers(c: Asked, at: Map<Item, Place>, foot: Laid['foot']): number {
-  const away = c.items.filter((item) => item.thing && !item.sample && !isOpen(c, item) && !isAsked(c, item))
-  if (away.length === 0) return 0
+const isAway = (c: Asked, item: Item) => item.thing !== null && !item.sample && !isOpen(c, item) && !isAsked(c, item)
+/** Put away, so wide and so high, with its name over it. */
+function away(c: Asked, item: Item, wide: number, tall: number): number {
+  const w = item.thing ? natural(item.thing, c) : wide
+  const s = wide / w
+  item.el.style.width = `${String(w)}px`
+  item.el.style.maxHeight = `${String(tall / s)}px`
+  item.el.style.removeProperty('--least')
+  return s
+}
+
+interface Shelf {
+  /** How much of what is put away is seen over the field. */
+  shown: number
+  rest: Rest | null
+}
+/** One's notes, what is spoken of, and then the last there is; each where it was among the others. */
+function firstOf(all: readonly Item[], most: number, calls: readonly string[]): readonly Item[] {
+  const [notes, ...others] = all
+  const last = others.toReversed()
+  const first = [...last.filter(({ key }) => calls.includes(key)), ...last.filter(({ key }) => !calls.includes(key))]
+  const seen = new Set([notes, ...first.slice(0, most - 1)])
+  return all.filter((item) => seen.has(item))
+}
+/** Those that are read there, how many aren't, and how wide each is. */
+function roomFor(all: readonly Item[], c: Asked, w: number) {
   // Beside the way to everything, where there is room for both; on a phone that stands over them.
-  const room = foot.w - 40 - (c.more && !c.phone ? WAY : 0)
-  const wide = Math.min(124, (room - (away.length - 1) * 10) / away.length)
-  for (const [i, item] of away.entries()) {
-    if (!item.thing) continue
-    const w = natural(item.thing, c)
-    const [s, up] = [wide / w, c.up === item.key]
-    item.el.style.width = `${String(w)}px`
-    item.el.style.maxHeight = up ? '' : `${String((PAPERS + 48) / s)}px`
-    const rises = up ? Math.min(112, item.el.offsetHeight * s - 8) : PAPERS
-    at.set(item, { x: foot.x + 24 + i * (wide + 10), y: foot.y - rises, s, o: 1, mini: true })
+  const room = w - 40 - (c.more && !c.phone ? WAY : 0)
+  const fits = Math.max(2, Math.floor((room + 10) / ((c.phone ? 78 : 92) + 10)))
+  const many = all.length > fits ? all.length - (fits - 1) : 0
+  const seen = many > 0 ? firstOf(all, all.length - many, c.calls) : all
+  const slots = seen.length + (many > 0 ? 1 : 0)
+  return { seen, many, slots, wide: Math.min(124, (room - (slots - 1) * 10) / slots) }
+}
+/**
+ * What is put away stands behind the field, each by its name. Where they are more than can be read there, one's notes and the last of them do,
+ * and the rest is one press away, all together.
+ */
+function papers(c: Asked, at: Map<Item, Place>, foot: Laid['foot']): Shelf {
+  const all = c.items.filter((item) => isAway(c, item))
+  if (all.length === 0) return { shown: 0, rest: null }
+  const shown = isLow(c) ? NAMES : PAPERS
+  const { seen, many, slots, wide } = roomFor(all, c, foot.w)
+  const xOf = (i: number) => foot.x + 24 + i * (wide + 10)
+  const rest = many > 0 ? { many, x: xOf(slots - 1), y: foot.y - shown, w: wide } : null
+  for (const item of all) {
+    const [i, up] = [seen.indexOf(item), c.up === item.key]
+    const s = away(c, item, wide, up ? 400 : shown + CALLED + Math.min(48 - CALLED, c.field - 10 - CALLED))
+    const rises = up ? Math.min(112, item.el.offsetHeight * s - 8) : shown + risesOf(c, item)
+    // As long as that, whatever is on it: its foot is behind the field.
+    item.el.style.setProperty('--least', `${String((rises + 8) / s)}px`)
+    // One there is no room for is with the rest, and comes out from there.
+    if (i < 0) at.set(item, { x: rest?.x ?? 0, y: foot.y, s, o: 0 })
+    else at.set(item, { x: xOf(i), y: foot.y - rises, s, o: 1, mini: true })
   }
-  return PAPERS
+  return { shown, rest }
+}
+
+/** The widest they can be for all of them to be seen, and how many a line has. */
+function gridOf(many: number, w: number, h: number): { wide: number; tall: number; cols: number; fits: number } {
+  const gap = 14
+  for (let wide = 168; ; wide -= 8) {
+    const [tall, cols] = [Math.round(wide * 0.74), Math.floor((w + gap) / (wide + gap))]
+    const fits = cols * Math.floor((h + gap) / (tall + gap))
+    if (fits >= many || wide <= 80) return { wide, tall, cols: Math.min(cols, many), fits: Math.max(1, fits) }
+  }
+}
+/** All that is put away, out over the canvas: she is over it, and what is pressed is opened. */
+function spread(c: Asked, { at, foot }: Standing): Laid {
+  // The way back to now is under them.
+  const floor = foot.y - OVER - c.hints - 12
+  const [r, pad] = [isLow(c) ? 14 : 26, c.phone ? 18 : 60]
+  sets(c.her, 'center', '')
+  const top = 12 + 2 * r + 12 + c.her.offsetHeight + 14
+  const all = c.items.filter((item) => isAway(c, item))
+  const w = Math.min(c.w - 2 * pad, 1040)
+  const { wide, tall, cols, fits } = gridOf(all.length, w, floor - top)
+  // The last of them are seen first; what doesn't fit even so is where it was made, in everything that was said.
+  const seen = all.length > fits ? all.slice(-(fits - 1)) : all
+  const cells = seen.length < all.length ? fits : seen.length
+  const lines = Math.ceil(cells / cols)
+  const y0 = top + Math.max(0, (floor - top - lines * (tall + 14) + 14) * 0.4)
+  const cell = (i: number) => {
+    const line = Math.floor(i / cols)
+    const inIt = Math.min(cols, cells - line * cols)
+    const x0 = (c.w - inIt * (wide + 14) + 14) / 2
+    return { x: x0 + (i % cols) * (wide + 14), y: y0 + line * (tall + 14) }
+  }
+  for (const item of all) {
+    const i = seen.indexOf(item)
+    const s = away(c, item, wide, tall)
+    if (i < 0) at.set(item, { x: foot.x, y: foot.y, s, o: 0 })
+    else at.set(item, { ...cell(i), s, o: 1, mini: true })
+  }
+  return {
+    orb: { x: c.w / 2, y: 12 + r, r },
+    her: { x: c.w / 2 - c.her.offsetWidth / 2, y: 12 + 2 * r + 12 },
+    at,
+    foot,
+    over: OVER,
+    papers: 0,
+    rest: seen.length < all.length ? { many: all.length - seen.length, ...cell(cells - 1), w: wide } : null,
+    align: 'center',
+    margin: null,
+    roll: null,
+    choices: { x: pad, y: floor, w, scrolls: false },
+  }
 }
 
 const footOf = (c: Asked): Laid['foot'] => {
@@ -148,21 +299,28 @@ function onto(c: Asked, at: Map<Item, Place>): void {
   at.set(item, { x: to.x, y: to.y, s, o: 1 })
 }
 
+/** On a phone, or a phone on its side, there is room for what is open, or asked, or for what is put away. */
+function hasPapers(c: Asked): boolean {
+  if (c.spreads && c.open === null) return false
+  if (c.h < LOWEST && shows(c.choices)) return false
+  return c.open === null || !(c.phone || c.h < LOWEST)
+}
 /** Face to face: she, and one thing at a time. */
 export function face(c: Asked): Laid {
   const [at, foot] = [new Map<Item, Place>(), footOf(c)]
-  const shelf = c.phone && c.open ? 0 : papers(c, at, foot)
-  const over = c.phone && c.more && shelf > 0 ? shelf + OVER - 6 : OVER
+  const { shown: shelf, rest } = hasPapers(c) ? papers(c, at, foot) : { shown: 0, rest: null }
+  const over = c.phone && c.more && shelf + c.hints > 0 ? shelf + c.hints + OVER : OVER
   const floor = foot.y - shelf - c.hints - 18 - (over > OVER ? 30 : 0)
   c.her.style.maxWidth = ''
   const now = c.items.filter((item) => item.now && !item.thing)
-  if (c.picks.length > 0) return apart(c, { at, foot, shelf, over, floor, now })
-  if (c.open) {
-    const laid = (c.phone ? under : beside)(c, { at, foot, shelf, over, floor, now })
-    onto(c, at)
-    return laid
-  }
-  return alone(c, { at, foot, shelf, over, floor, now })
+  const laid = viewOf(c)(c, { at, foot, shelf, over, floor, now })
+  if (c.open) onto(c, at)
+  return { ...laid, rest: laid.rest ?? rest }
+}
+function viewOf(c: Asked): (c: Asked, standing: Standing) => Laid {
+  if (c.picks.length > 0) return apart
+  if (c.open) return c.phone ? under : beside
+  return c.spreads ? spread : alone
 }
 
 interface Standing {
@@ -174,17 +332,20 @@ interface Standing {
   now: readonly Item[]
 }
 /** Only what is said: she is in the middle, as large as that leaves her, and it under her. */
-function alone(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid {
+function alone(c: Asked, { at, foot, shelf, over, floor, now: all }: Standing): Laid {
+  const now = saysOf(c, all)
   const w = Math.min(c.w - (c.phone ? 44 : 120), 760)
   const long = now.some((item) => item.long)
   const sizeOf = (item: Item): Size => (item.who === 'sophia' ? (long ? 'read' : 'big') : 'said')
-  const heights = now.map((item) => measure(item.el, w, sizeOf(item)))
+  const whole = now.map((item) => measure(item.el, w, sizeOf(item)))
   sets(c.her, 'center', '')
   c.choices.style.width = `${String(w)}px`
   const choices = shows(c.choices) ? c.choices.offsetHeight + 24 : 0
-  const words = heights.reduce((n, h) => n + h + 14, 0) + choices
   const [room, card] = [floor - 20, c.her.offsetHeight + 22]
-  const r = clamp((room - words - card - 40) / 2, c.phone ? 34 : 46, c.phone ? 66 : 96)
+  const [least, most] = [isLow(c) ? 20 : c.phone ? 34 : 46, c.phone ? 66 : 96]
+  const heights = fitted(now, whole, room - card - choices - 2 * least - 34)
+  const words = heights.reduce((n, h) => n + h + GAP, 0) + choices
+  const r = clamp((room - words - card - 40) / 2, least, most)
   const top = Math.max(10, (room - words - card - 2 * r - 24) * 0.46)
   let y = top + 2 * r + 20
   const her = { x: c.w / 2 - c.her.offsetWidth / 2, y }
@@ -194,7 +355,7 @@ function alone(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid 
     // What isn't with her yet is between the two, half the way up.
     if (item.way)
       at.set(item, { x: (c.w - w) / 2, y: Math.max(y, y + (foot.y - y - (heights[i] ?? 0)) * WAY_UP), o: 1 })
-    y += (heights[i] ?? 0) + 14
+    y += (heights[i] ?? 0) + GAP
   }
   return {
     orb: { x: c.w / 2, y: top + r, r },
@@ -210,22 +371,18 @@ function alone(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid 
   }
 }
 
-/** Two ways to have one thing, one beside the other, as large as there is room for: she asks over them, and is answered under them. */
-function apart(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid {
-  const [r, pad, gap] = c.phone ? [24, 16, 12] : [32, 60, 40]
-  const w = Math.min(c.w - 2 * pad, 760)
-  sets(c.her, 'center', '')
-  c.choices.style.width = `${String(w)}px`
-  let y = 12 + 2 * r + 12
-  const her = { x: c.w / 2 - c.her.offsetWidth / 2, y }
-  y += c.her.offsetHeight + 4
-  const says = now.findLast((item) => item.who === 'sophia')
-  if (says) {
-    const h = measure(says.el, w, 'middle')
-    at.set(says, { x: (c.w - w) / 2, y, o: 1 })
-    y += h + 18
-  }
-  const low = floor - (shows(c.choices) ? c.choices.offsetHeight + 12 : 60)
+/** What is spent around the two, so that they are as large as they can be: less where there is less. */
+function sparesOf(c: Asked) {
+  if (isLow(c)) return { r: 15, pad: 16, gap: 16, top: 2, size: 'small', says: 8, over: 8 } as const
+  const of = { top: 12, size: 'middle', says: 18, over: 16 } as const
+  return c.phone ? { ...of, r: 24, pad: 16, gap: 12 } : { ...of, r: 32, pad: 60, gap: 40 }
+}
+/** The two, side by side in that room and as large as it lets them be; how high they are there. */
+function pairs(
+  c: Asked,
+  at: Map<Item, Place>,
+  room: { x: number; y: number; w: number; h: number; gap: number },
+): number {
   const wide = c.picks.map(({ thing }) => (thing ? natural(thing, c) : 0))
   for (const [i, { el }] of c.picks.entries()) {
     el.style.width = `${String(wide[i] ?? 0)}px`
@@ -233,16 +390,38 @@ function apart(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid 
   }
   const tall = Math.max(...c.picks.map(({ el }) => el.offsetHeight))
   const all = wide.reduce((n, one) => n + one, 0)
-  const s = Math.min((c.w - 2 * pad - gap * (c.picks.length - 1)) / all, (low - y) / tall, 1)
-  let x = (c.w - all * s - gap * (c.picks.length - 1)) / 2
+  const gaps = room.gap * (c.picks.length - 1)
+  const s = Math.min((room.w - gaps) / all, room.h / tall, 1)
+  let x = room.x + (room.w - all * s - gaps) / 2
   for (const [i, item] of c.picks.entries()) {
     const up = c.up === item.key ? 1.025 : 1
     const own = (wide[i] ?? 0) * s
-    at.set(item, { x: x - (own * (up - 1)) / 2, y: y - (tall * s * (up - 1)) / 2, s: s * up, o: 1 })
-    x += own + gap
+    at.set(item, { x: x - (own * (up - 1)) / 2, y: room.y - (tall * s * (up - 1)) / 2, s: s * up, o: 1 })
+    x += own + room.gap
   }
+  return tall * s
+}
+/** Two ways to have one thing, one beside the other, as large as there is room for: she asks over them, and is answered under them. */
+function apart(c: Asked, standing: Standing): Laid {
+  if (c.h < LOWEST && c.w > c.h) return aside(c, standing)
+  const { at, foot, shelf, over, floor, now } = standing
+  const { r, pad, gap, top, size, says: after, over: before } = sparesOf(c)
+  const w = Math.min(c.w - 2 * pad, 760)
+  sets(c.her, 'center', '')
+  c.choices.style.width = `${String(w)}px`
+  let y = top + 2 * r + top
+  const her = { x: c.w / 2 - c.her.offsetWidth / 2, y }
+  y += c.her.offsetHeight + 4
+  const says = now.findLast((item) => item.who === 'sophia')
+  if (says) {
+    const h = measure(says.el, w, size)
+    at.set(says, { x: (c.w - w) / 2, y, o: 1 })
+    y += h + after
+  }
+  const low = floor - (shows(c.choices) ? c.choices.offsetHeight + before : 60)
+  const tall = pairs(c, at, { x: pad, y, w: c.w - 2 * pad, h: low - y, gap })
   return {
-    orb: { x: c.w / 2, y: 12 + r, r },
+    orb: { x: c.w / 2, y: top + r, r },
     her,
     at,
     foot,
@@ -251,7 +430,34 @@ function apart(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid 
     align: 'center',
     margin: null,
     roll: null,
-    choices: { x: (c.w - w) / 2, y: y + tall * s + 16, w, scrolls: false },
+    choices: { x: (c.w - w) / 2, y: y + tall + before, w, scrolls: false },
+  }
+}
+/** On a phone on its side there is no room over them: she asks at their left. */
+function aside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid {
+  const [pad, gap, col] = [20, 14, clamp(c.w * 0.34, 200, 300)]
+  sets(c.her, 'left', `${String(col - 44)}px`)
+  const x = pad + col + 20
+  const w = c.w - x - pad
+  c.choices.style.width = `${String(w)}px`
+  const y = 6 + Math.max(36, c.her.offsetHeight + 8)
+  const says = now.findLast((item) => item.who === 'sophia')
+  if (says) {
+    fitted([says], [measure(says.el, col, 'small')], floor - y)
+    at.set(says, { x: pad, y, o: 1 })
+  }
+  const tall = pairs(c, at, { x, y: 8, w, h: floor - 10 - c.choices.offsetHeight, gap })
+  return {
+    orb: { x: pad + 15, y: 21, r: 15 },
+    her: { x: pad + 40, y: 8 },
+    at,
+    foot,
+    over,
+    papers: shelf,
+    align: 'left',
+    margin: null,
+    roll: null,
+    choices: { x, y: 8 + tall + 12, w, scrolls: false },
   }
 }
 
@@ -269,14 +475,18 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
     y += Math.max(0, (room - open.el.offsetHeight) * 0.4)
     at.set(open, { x: x0 + col + 40, y, s: 1, o: 1 })
   }
-  const from = Math.min(y, 40 + room * 0.12)
+  const from = isLow(c) ? 2 : Math.min(y, 40 + room * 0.12)
+  rolls(c.margin, isLow(c) ? floor - y : null)
   sets(c.her, 'left', `${String(col - 58)}px`)
   c.choices.style.width = `${String(col)}px`
   let down = from + Math.max(52, c.her.offsetHeight + 18)
-  for (const item of now) {
-    const h = measure(item.el, col, item.who === 'sophia' && !item.long ? 'middle' : 'small')
+  const says = saysOf(c, now)
+  const whole = says.map((item) => measure(item.el, col, item.who === 'sophia' && !item.long ? 'middle' : 'small'))
+  const asks = shows(c.choices) ? c.choices.offsetHeight + 16 : 0
+  const heights = fitted(says, whole, room - down - asks)
+  for (const [i, item] of says.entries()) {
     at.set(item, { x: x0, y: down, o: 1 })
-    down += h + 12
+    down += (heights[i] ?? 0) + GAP
   }
   return {
     orb: { x: x0 + 22, y: from + 22, r: 20 },
@@ -291,6 +501,8 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
     margin: { x: x0 + col + 40 + sheet + 26, y: y + 4, w: mar, row: false, scrolls: false, least: 0 },
   }
 }
+/** On a phone on its side what one can do with it comes once she is answered. */
+const rowOf = (c: Asked) => (shows(c.margin) && !(c.h < LOWEST && shows(c.choices)) ? 46 : 0)
 /** On a phone it is over all of that, and only what she said last is under it. */
 function under(c: Asked, { at, foot, over, floor, now }: Standing): Laid {
   const { open } = c
@@ -299,13 +511,16 @@ function under(c: Asked, { at, foot, over, floor, now }: Standing): Laid {
   sets(c.her, 'left', `${String(w - 40)}px`)
   c.choices.style.width = `${String(w)}px`
   const card = Math.max(34, c.her.offsetHeight)
-  const words = last ? measure(last.el, w, 'small') : 0
+  const whole = last ? [measure(last.el, w, 'small')] : []
+  // The sheet keeps enough of itself to be read; what is said rolls in what is left.
+  const sheet = isLow(c) ? 84 : 180
   const choices = shows(c.choices) ? c.choices.offsetHeight + 12 : 0
-  const row = shows(c.margin) ? 46 : 0
+  const row = rowOf(c)
+  const [words = 0] = fitted(last ? [last] : [], whole, floor - 22 - sheet - row - card - choices)
   const y = floor + 10 - (row + card + 8 + words + choices + 8)
   if (open) {
     open.el.style.width = `${String(c.w - 28)}px`
-    open.el.style.maxHeight = `${String(Math.max(180, y - 16))}px`
+    open.el.style.maxHeight = `${String(Math.max(sheet, y - 16))}px`
     at.set(open, { x: 14, y: 6, s: 1, o: 1 })
   }
   if (last) at.set(last, { x: 16, y: y + row + card + 6, o: 1 })
@@ -319,7 +534,7 @@ function under(c: Asked, { at, foot, over, floor, now }: Standing): Laid {
     roll: null,
     align: 'left',
     choices: { x: 16, y: y + row + card + 16 + words, w, scrolls: false },
-    margin: { x: 12, y: y - 4, w: c.w - 24, row: true, scrolls: false, least: 0 },
+    margin: row > 0 ? { x: 12, y: y - 4, w: c.w - 24, row: true, scrolls: false, least: 0 } : null,
   }
 }
 

@@ -1,9 +1,11 @@
 // What Mara can write in the simulated evening and be followed (self-story.ts): what is said of what is open, and what can be made or
 // changed. Anything else she answers as she answers any words (next-self.ts).
 import { hers, note, opens, rest, thingOf } from '../src/next/self/acts.ts'
+import { meant } from '../src/next/self/named.ts'
 import { now, set } from '../src/next/self/store.ts'
 import { Checklist } from '../src/next/self/things/list.ts'
 import { Spring } from '../src/next/self/spring.ts'
+import type { Act } from '../src/next/self/store.ts'
 import { act } from './self-act.ts'
 import { changesPart, letterNow, takesOut } from './self-letter.ts'
 import { paintsSea, seaNow } from './self-sea.ts'
@@ -12,14 +14,16 @@ import { checksTrain, plansWeekend, weekendNow } from './self-weekend.ts'
 type Does = () => void
 type Reads = (words: string, text: string) => Does | null
 
-/** An answer to what she asks: the first of the ways is yes, and the last one no. */
-const answer: Reads = (words) => {
-  const { choices } = now()
-  const said = /^(?:yes|ok|sure|keep|do it|please|go on)/u.test(words)
-    ? choices[0]
-    : /^(?:no|not|don|take|put)/u.test(words)
-      ? choices.at(-1)
-      : null
+/** The first of the ways is yes, and the last one no; asked which, neither is an answer. */
+function agrees(words: string, choices: readonly Act[]): Act | null {
+  if (choices.some(({ equal }) => equal)) return null
+  if (/^(?:yes|ok|sure|keep|do it|please|go on)/u.test(words)) return choices[0] ?? null
+  return /^(?:no|not|don|take|put)/u.test(words) ? (choices.at(-1) ?? null) : null
+}
+/** An answer to what she asks, as by its button: what she is at waits for it, and isn't stopped. */
+export function answered(text: string): Does | null {
+  const [words, { choices }] = [text.toLowerCase(), now()]
+  const said = meant(words, choices) ?? agrees(words, choices)
   if (!said) return null
   return () => {
     set({ choices: [] })
@@ -126,7 +130,7 @@ const MAKES: readonly (readonly [RegExp, () => Does | null])[] = [
 ]
 const making: Reads = (words) => MAKES.find(([is]) => is.test(words))?.[1]() ?? null
 
-const READS: readonly Reads[] = [answer, ofPart, adding, ofWeekend, ofSea, making]
+const READS: readonly Reads[] = [ofPart, adding, ofWeekend, ofSea, making]
 export function understands(text: string): Does | null {
   const words = text.toLowerCase()
   for (const read of READS) {

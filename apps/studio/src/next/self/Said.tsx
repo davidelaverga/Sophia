@@ -2,7 +2,7 @@
 // goes (stage.ts). What is served has its own rows (Conversation.tsx), with all they say and offer.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Tip } from '@sophia/ui'
-import { fixed } from './acts.ts'
+import { fixed, readsBack } from './acts.ts'
 import { directorNow } from './director.ts'
 import type { Entry } from './said.ts'
 import { SENDING } from './stage.ts'
@@ -14,9 +14,15 @@ export const isLong = (text: string): boolean => text.length > LONG || text.incl
 /** What she writes with marks, or in parts, has rows that know them. */
 const isPlain = (text: string) => !/[*_`#[\]\n|]/u.test(text)
 
+/**
+ * Written from the right, its words are told in their order only where they run as one line: each in its own box would stand from left to right.
+ */
+const RIGHT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/u
+const runs = (text: string) => RIGHT.test(text) || undefined
+
 function Words({ live: { words, shown, doubt, put }, after }: { live: Live; after?: ReactNode }) {
   return (
-    <p>
+    <p dir="auto" data-runs={runs(words.join(' '))}>
       {words.map((word, i) => (
         // Told apart by their place: the same word is said more than once.
         <span key={i}>
@@ -39,7 +45,7 @@ function Words({ live: { words, shown, doubt, put }, after }: { live: Live; afte
 /** What she just answered in writing comes a word after another, by the sheet alone. */
 function Comes({ text }: { text: string }) {
   return (
-    <p className="self-comes">
+    <p className="self-comes" dir="auto" data-runs={runs(text)}>
       {text.split(' ').map((word, i) => (
         <span key={i}>
           {i > 0 && ' '}
@@ -70,12 +76,12 @@ function within({ entry, page, waits, fixing, row }: Props, comes: boolean): Rea
   if (entry.row?.kind === 'day') return <Day label={entry.row.label} note={entry.row.note} />
   // Now it is only said; with everything it has what a row offers: a note of it, a copy, its hour.
   if (kind !== 'said' || page || !isPlain(text)) return row
-  if (who === 'sophia') return comes ? <Comes text={text} /> : <p>{text}</p>
+  if (who === 'sophia') return comes ? <Comes text={text} /> : <p dir="auto">{text}</p>
   return <Yours text={text} got={gotOf(entry, waits)} />
 }
 const gotOf = ({ key, now }: Entry, waits: boolean) => (key === SENDING ? 'going' : waits && now ? 'there' : null)
 const Yours = ({ text, got }: { text: string; got: 'going' | 'there' | null }) => (
-  <p>
+  <p dir="auto">
     {text}
     {got && <Got is={got} />}
   </p>
@@ -168,6 +174,7 @@ function Fix({ live }: { live: Live }) {
     <p
       ref={box}
       className="self-fix"
+      dir="auto"
       role="textbox"
       aria-label="What you said, to put right"
       tabIndex={0}
@@ -207,6 +214,10 @@ export function Said(props: Props) {
       data-now={now || undefined}
       data-long={isLong(text) || undefined}
       data-at={at}
+      // Cut, for want of room, all of it is where everything is.
+      onClick={(e) => {
+        if (e.currentTarget.hasAttribute('data-cut')) readsBack()
+      }}
     >
       {seen && who && <span className="sr-only">{who === 'you' ? 'You: ' : 'Sophia: '}</span>}
       {within(props, comes)}

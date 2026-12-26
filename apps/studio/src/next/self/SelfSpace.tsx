@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { daysOf, type Row } from '../../features/personal/conversation-view.ts'
 import { FindLens } from '../../features/personal/Find.tsx'
 import type { SelfSpaceProps } from '../../features/personal/face/self-props.ts'
-import { answers, goesTo, opens, readsBack, toNow } from './acts.ts'
+import { answers, goesTo, opens, readsBack, spreads, toNow } from './acts.ts'
 import { Beside } from './Beside.tsx'
 import { Foot } from './Foot.tsx'
 import { HerCard } from './HerCard.tsx'
@@ -21,6 +21,7 @@ import { AT_REST, useAnswered, useBegins, useHints, useNotes, useOwn, useSounds,
 import { useKeys } from './use-keys.ts'
 import { useStage } from './use-stage.ts'
 import { useTold } from './use-told.ts'
+import { useKept } from './use-kept.ts'
 import { useWheel } from './use-wheel.ts'
 import '../theme/self.css'
 import './things/things.css'
@@ -137,6 +138,11 @@ function Turn({ button, page, open, hidden }: TurnProps) {
   )
 }
 
+/** What is put away and there is no room for; how many they are is known once it is laid out. */
+const Rest = ({ spreads: all }: Pick<Self, 'spreads'>) => (
+  <button type="button" className="self-rest" onClick={all ? readsBack : spreads} />
+)
+
 /** Find is of everything, and goes to what it has found. */
 const seenIn = (self: Self, { needsAll, lens }: SelfSpaceProps): Self =>
   needsAll ? { ...self, reads: true, open: null, back: lens?.current?.key ?? self.back } : self
@@ -149,10 +155,11 @@ const saysOf = (here: HerIs | null, told: HerIs | null): HerIs | null =>
 /** What is said under her name says it. */
 const UNSAID = { is: 'stuck', near: 'here' } as const
 /** How it is seen, for the sheet: all of it, something open, and what was written that isn't with her. */
-const marksOf = ({ reads, open, picks }: Self, { unsent }: SelfSpaceProps, her: HerIs | null) => ({
+const marksOf = ({ reads, open, picks, spreads: all }: Self, { unsent }: SelfSpaceProps, her: HerIs | null) => ({
   'data-near': her?.near ?? 'here',
   'data-page': reads || undefined,
   'data-open': open !== null || undefined,
+  'data-spreads': all || undefined,
   'data-picks': picks.length > 0 || undefined,
   'data-unsent': unsent !== null || undefined,
   // It is sent again by her name, and there is one button for it.
@@ -189,9 +196,9 @@ export function SelfSpace(props: SelfSpaceProps) {
   useSounds(is, near, mode)
   const { refs, stage, last, lays } = useStage({ self, mode, near, evening: props.evening, hidden: props.hidden })
   const hints = useHints(refs.foot, !AT_REST.has(mode) || is.choices.length > 0)
-  // Find is open: it is all of it, for as long as it is.
-  const turns = !needsAll && (page || more)
+  const elsewhere = page || self.spreads
   useWheel(refs.root, last, needsAll || !more)
+  useKept(refs.root)
   useBegins(props, stage)
   useKeys(props.covered || props.hidden || needsAll)
   return (
@@ -200,6 +207,9 @@ export function SelfSpace(props: SelfSpaceProps) {
         <div ref={refs.tint} className="self-tint" aria-hidden />
         <div ref={refs.glow} className="self-glow" aria-hidden />
         <Talked {...{ props, entries, page }} />
+        {/* What she asks comes after what she said, and before all that can be done with what there is. */}
+        <HerCard card={refs.her} her={her} did={is.did} />
+        <Choices box={refs.choices} self={is} stage={stage} />
         <div className="self-things" />
         <div className="self-tabs" hidden={page}>
           {is.things.map((thing) => (
@@ -211,10 +221,9 @@ export function SelfSpace(props: SelfSpaceProps) {
         {page && <Rail {...{ self, rows }} />}
         <Beside box={refs.margin} {...{ self, entries, page }} />
         <canvas ref={refs.orb} className="self-orb" aria-hidden />
-        <HerCard card={refs.her} her={her} did={is.did} />
-        <Choices box={refs.choices} self={is} stage={stage} />
         <Hints box={refs.hints} hints={hints} onSay={(words) => void props.actions.start(words)} />
-        <Turn button={refs.back} page={page} hidden={!turns} open={self.open !== null} />
+        <Rest spreads={self.spreads} />
+        <Turn button={refs.back} page={elsewhere} hidden={needsAll || !(elsewhere || more)} open={self.open !== null} />
         <Foot foot={refs.foot} composer={props.composer} {...{ talks: is.talks, muted: is.muted, deaf: is.deaf }} />
       </div>
     </FindLens>

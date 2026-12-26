@@ -6,10 +6,13 @@ import { now, set } from './store.ts'
 import type { Laid } from './views.ts'
 
 const near = 2
-/** Whether what is under the hand has something of its own to roll. */
-function rollsItself(target: EventTarget | null): boolean {
+/** Whether what is under the hand has something of its own to roll, that way. */
+function rollsItself(target: EventTarget | null, by: number): boolean {
   if (!(target instanceof Element)) return true
   const own = target.closest<HTMLElement>('.self-thing[data-open], textarea, .self-did, [role="menu"]')
+  // What she says, at its beginning: further up is what was said before it.
+  const said = target.closest<HTMLElement>('.self-said[data-rolls]')
+  if (said && !now().reads) return by >= 0 || said.scrollTop > 0
   return own !== null && !(now().reads && own.matches('.self-thing')) && own.scrollHeight > own.clientHeight + near
 }
 
@@ -30,10 +33,10 @@ export function useWheel(root: RefObject<HTMLElement | null>, last: RefObject<La
     }
     let from: number | null = null
     const wheel = (e: WheelEvent) => {
-      if (!rollsItself(e.target)) turn(e.deltaY)
+      if (!rollsItself(e.target, e.deltaY)) turn(e.deltaY)
     }
     const starts = (e: TouchEvent) => {
-      from = rollsItself(e.target) ? null : (e.touches[0]?.clientY ?? null)
+      from = rollsItself(e.target, 0) ? null : (e.touches[0]?.clientY ?? null)
     }
     const moves = (e: TouchEvent) => {
       const y = e.touches[0]?.clientY

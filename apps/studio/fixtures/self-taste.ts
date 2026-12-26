@@ -42,7 +42,13 @@ export async function picks(of: Thing, what: string, a: Going): Promise<void> {
       ...WAYS.map(({ label }, nth) => ({ label, equal: true, run: chooses(nth) })),
       { label: 'Either is fine', equal: true, run: chooses(null) },
     ])
-  }).finally(() => set({ picks: [] }))
+  }).catch((stopped: unknown) => {
+    // Something else was asked for: both go, and it is where what was made is, as it was.
+    set({ picks: [], heirs: {} })
+    setTimeout(drops, LEAVES)
+    throw stopped
+  })
+  set({ picks: [] })
   const look = WAYS[way.chosen ?? 0]?.look
   if (look) of.wears(look)
   set({ heirs: { [of.id]: ids[way.chosen ?? 0] ?? '' } })

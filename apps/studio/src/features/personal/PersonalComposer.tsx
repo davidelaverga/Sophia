@@ -323,7 +323,7 @@ function Count({ length }: { length: number }) {
 function Over({ note, count }: { note: React.ReactNode; count: number | null }) {
   if (!note && count === null) return null
   return (
-    <div className="c3-over">
+    <div className="c3-over" data-kept={(note === KEPT && count === null) || undefined}>
       {note && (
         <p className="chat-line" role="status">
           {note}

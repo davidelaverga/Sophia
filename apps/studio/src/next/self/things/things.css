@@ -20,7 +20,7 @@
   color-scheme: var(--self-scheme);
   font-family: var(--sans);
   font-weight: 400;
-  font-size: 16px;
+  font-size: var(--self-text-read);
   line-height: 1.5;
   letter-spacing: normal;
   text-rendering: auto;
@@ -50,6 +50,7 @@
 }
 .self-thing[data-mini] {
   overflow: hidden;
+  min-height: var(--least, 0);
   border-radius: var(--r, 74px);
   box-shadow: var(--vn-shadow-self-away);
   cursor: pointer;
@@ -63,8 +64,8 @@
 }
 .self-made h2 {
   color: inherit;
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--self-text-title);
+  font-weight: var(--self-strong);
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
@@ -135,7 +136,7 @@
   font-family: var(--sans);
 }
 .self-letter[data-letters='book'] .self-in {
-  font-size: 20px;
+  font-size: var(--self-text-letter);
 }
 .self-thing[data-paper='night'] {
   --self-day: color-mix(in srgb, var(--self-night) 88%, var(--self-night-ink));
@@ -153,7 +154,10 @@
   color: var(--self-night);
 }
 .self-block[data-kind='free'].self-block[data-kind='free'] {
-  transition: color var(--vn-motion-duration-self-inks) var(--vn-motion-duration-self-half);
+  transition:
+    opacity var(--vn-motion-duration-self-lifts),
+    scale var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-arrives),
+    color var(--vn-motion-duration-self-inks) var(--vn-motion-duration-self-half);
 }
 .self-weekend[data-letters='book'] .self-block {
   line-height: 1.22;
@@ -169,11 +173,16 @@
 /* A word is there before it is seen. */
 .self-w {
   display: inline-block;
+  max-width: 100%;
   opacity: 0;
   translate: 0 0.36em;
   transition:
     opacity var(--vn-motion-duration-self-word),
     translate var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-word);
+}
+/* Written from the right, or both ways at once: one line, in its own order. */
+[data-runs] .self-w {
+  display: inline;
 }
 .self-w.on {
   opacity: 1;
@@ -192,7 +201,7 @@
   position: relative;
   z-index: 2;
   padding: 46px 54px 42px;
-  font-size: 19px;
+  font-size: var(--self-text-letter);
   line-height: 1.62;
 }
 .self-letter p {
@@ -226,8 +235,8 @@
   width: max-content;
   margin-top: 6px;
   color: var(--hb-hers);
-  font-size: 13.5px;
-  font-weight: 560;
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
   line-height: 1.4;
   animation: self-comes var(--vn-motion-duration-self-comes) backwards;
 }
@@ -268,7 +277,7 @@
   display: grid;
   gap: 16px;
   color: var(--self-yours);
-  font-size: 19px;
+  font-size: var(--self-text-letter);
   line-height: 1.5;
   pointer-events: none;
 }
@@ -343,7 +352,7 @@
   transition: color var(--vn-motion-duration-self-inks) var(--vn-motion-duration-self-half);
   margin: 3px 0 18px;
   color: var(--self-soft);
-  font-size: 15px;
+  font-size: var(--self-text-label);
 }
 .self-days {
   position: relative;
@@ -357,8 +366,8 @@
 .self-day h3 {
   height: 30px;
   color: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--self-text-label);
+  font-weight: var(--self-strong);
 }
 .self-day::after {
   content: '';
@@ -382,7 +391,7 @@
   margin: 0 4px;
   padding: 6px 11px;
   border-radius: 12px;
-  font-size: 13.5px;
+  font-size: var(--self-text-note);
   line-height: 1.28;
   text-align: left;
 }
@@ -408,14 +417,14 @@
   scale: 1;
 }
 .self-block strong {
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 /* With no room for all of it, what is said besides goes, and not half of it. */
 .self-block[data-short] em {
   display: none;
 }
 .self-block :is(.self-when, em) {
-  font-size: 12.5px;
+  font-size: var(--self-text-note);
   font-style: normal;
   opacity: 0.8;
 }
@@ -438,7 +447,7 @@
 }
 .self-blocks .self-block[data-unsure] .self-when {
   color: var(--hb-stop);
-  font-weight: 560;
+  font-weight: var(--self-strong);
   opacity: 1;
 }
 /* What is free is the room that is left, and not one more thing on it. */
@@ -473,7 +482,7 @@
 .self-blocks .self-ghost {
   color: var(--self-yours);
   box-shadow: var(--vn-shadow-self-ghost);
-  font-size: 12.5px;
+  font-size: var(--self-text-note);
   text-decoration: line-through;
 }
 
@@ -506,7 +515,7 @@
 .self-hour {
   flex: none;
   min-width: 118px;
-  font-weight: 560;
+  font-weight: var(--self-strong);
   font-variant-numeric: tabular-nums;
 }
 .self-hours input {
@@ -547,7 +556,7 @@
   margin: 0 -8px;
   padding: 9px 8px;
   border-radius: 12px;
-  font-size: 17px;
+  font-size: var(--self-text-read);
   text-align: left;
 }
 .self-list li button:hover {
@@ -580,7 +589,7 @@
   height: 42px;
   padding: 0 2px 0 35px;
   outline: none;
-  font-size: 17px;
+  font-size: var(--self-text-read);
 }
 .self-thing.self-list input::placeholder {
   color: var(--self-soft);
@@ -590,12 +599,12 @@
 @media (max-width: 719px) {
   .self-letter .self-in {
     padding: 24px 24px 20px;
-    font-size: 17px;
+    font-size: var(--self-text-read);
     line-height: 1.55;
   }
   .self-quotes {
     inset: 28px 24px auto;
-    font-size: 17px;
+    font-size: var(--self-text-read);
   }
   .self-weekend .self-in {
     padding: 20px 14px;
@@ -605,10 +614,10 @@
   }
   .self-blocks :is(.self-block, .self-ghost) {
     padding: 5px 7px;
-    font-size: 12px;
+    font-size: var(--self-text-tiny);
   }
   .self-block .self-when {
-    font-size: 11.5px;
+    font-size: var(--self-text-tiny);
   }
   .self-block em {
     display: none;

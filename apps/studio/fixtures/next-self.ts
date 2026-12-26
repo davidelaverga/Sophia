@@ -1,7 +1,7 @@
 // A talk with Sophia in one's own space that goes on (`fx=map,self`, next-personal.ts): what is written is taken, and she answers it a
 // moment after, with what the demo's Sophia says (personal-replies.ts). `self=slow` has her take a while, and `self=late` a long one; `self=fails`, the first of them
 // gets no answer, and asked again it does; `self=long`, a long answer; `self=notes`, she suggests a note with it; `self=new`, nothing
-// was ever said. `self=tonight` and `self=first` are an evening of Mara's with a voice and things made (self-story.ts), and what is written
+// was ever said. `self=tonight`, `self=many` and `self=first` are an evening of Mara's with a voice and things made (self-story.ts), and what is written
 // is followed there where it can be. Nothing leaves the page. Simulated.
 import type { PersonalNote, PersonalReceipt, PersonalSpace, PersonalSuggestion, PersonalTurn } from '@sophia/contracts'
 import { companionReply } from './personal-replies.ts'
@@ -52,7 +52,7 @@ const receipt = (operation: PersonalReceipt['operation'], more: Partial<Personal
 })
 
 /** It is an evening they come back to: another, or the one she learns their taste in. */
-const isTonight = (fx: ReadonlySet<string>) => fx.has('self=tonight') || fx.has('self=taste')
+const isTonight = (fx: ReadonlySet<string>) => ['self=tonight', 'self=taste', 'self=many'].some((one) => fx.has(one))
 
 function saidBefore(fx: ReadonlySet<string>, base: PersonalSpace): readonly PersonalTurn[] {
   if (fx.has('self=new') || fx.has('self=first')) return []

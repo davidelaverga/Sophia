@@ -16,7 +16,7 @@ export async function open(context: BrowserContext, more: string, size: Size = S
   const page = await signedIn(context, ON)
   await page.setViewportSize(size)
   await page.goto(`${ON}/personal${FX.replace('at-11', `at-${String(hour)}`)},${more}`)
-  await expect(page.locator('.self-said[data-now]').first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('.self-said[data-now]').last()).toBeVisible({ timeout: 20_000 })
   return page
 }
 export const her = (page: Page): Locator => page.locator('.self-her:not([inert])')
@@ -40,7 +40,7 @@ interface Seen {
 }
 const PARTS = [
   '.self-orb, .self-line, .self-short, .self-why, .self-allow, .self-acts, .self-said, .self-choices button, .self-hints button, .self-margin > *',
-  '.self-thing[data-open], .self-tab:not([hidden]), .self-turn, .message-bar, .c3-ai-line, .c3-find-toggle',
+  '.self-thing[data-open], .self-tab:not([hidden]), .self-turn, .message-bar, .c3-ai-line, .c3-find-toggle, .c3-over, .self-rest:not([hidden])',
 ].join()
 const seen = (page: Page): Promise<Seen[]> =>
   page.evaluate(
@@ -50,7 +50,9 @@ const seen = (page: Page): Promise<Seen[]> =>
           (el) => !el.closest('[inert]') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
         )
         .map((el) => {
-          const { left, top, right, bottom, width } = el.getBoundingClientRect()
+          const { left, top, right, width, bottom: foot } = el.getBoundingClientRect()
+          // In what rolls, only what is in it is seen.
+          const bottom = Math.min(foot, el.closest('[data-rolls]')?.getBoundingClientRect().bottom ?? foot)
           // Her canvas is larger than she is.
           const by = el.matches('.self-orb') ? width * 0.2 : 0
           const name = el.className || el.tagName
@@ -86,7 +88,7 @@ export async function still(page: Page): Promise<void> {
   if (!size) throw new Error('No window')
   let was = ''
   const look = async () => {
-    const all = (await seen(page)).filter(({ left, right }) => right > left)
+    const all = (await seen(page)).filter(({ left, right, top, bottom }) => right > left && bottom > top)
     const is = all.map(({ name, left, top }) => `${name} ${left.toFixed()} ${top.toFixed()}`).join()
     const moves = is !== was
     was = is
@@ -125,10 +127,7 @@ export const reads = (page: Page): Promise<Read> =>
     ]
     const line = (x: number) => (x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4)
     const light = ([r, g, b]: Rgba) => 0.2126 * line(r) + 0.7152 * line(g) + 0.0722 * line(b)
-    const ratio = (a: Rgba, b: Rgba) => {
-      const [one = 0, other = 0] = [light(a), light(b)].toSorted((x, y) => y - x)
-      return (one + 0.05) / (other + 0.05)
-    }
+    const ratio = (a: Rgba, b: Rgba) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
     const has = (name: string) => colorOf(getComputedStyle(thing).getPropertyValue(name).trim() || '#fff')
     const paper = [has('--self-top'), has('--self-low')]
     /** All that it may be on: its own ground, or the paper's, at its top and at its foot. */
@@ -141,17 +140,15 @@ export const reads = (page: Page): Promise<Read> =>
       return paper
     }
     const all = [...thing.querySelectorAll<HTMLElement>('*')]
-      .filter((el) =>
-        [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== ''),
-      )
+      .filter((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue?.trim() !== ''))
       .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
       .map((el) => {
         const { color, fontSize } = getComputedStyle(el)
         const least = Math.min(...grounds(el).map((ground) => ratio(laid(colorOf(color), ground), ground)))
-        return { least, small: parseFloat(fontSize), where: (el.textContent ?? '').trim().slice(0, 30) }
+        return { least, small: parseFloat(fontSize), where: el.innerText.trim().slice(0, 30) }
       })
-    const [worst] = all.toSorted((a, b) => a.least - b.least)
-    if (!worst) throw new Error('Nothing is written on it')
+    if (all.length === 0) throw new Error('Nothing is written on it')
+    const worst = all.reduce((a, b) => (b.least < a.least ? b : a))
     return { least: worst.least, where: worst.where, small: Math.min(...all.map(({ small }) => small)) }
   })
 /* oxlint-enable unicorn/consistent-function-scoping */

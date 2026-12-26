@@ -103,6 +103,15 @@
   --vn-motion-duration-self-settles: 1000ms;
   --vn-motion-duration-self-read: 2400ms;
   /* What goes on, for as long as it does. */
+  /* Six sizes and three weights, each a step from the next: what is by the way, what is pressed, what is read, a letter, a title; and what she says large,
+     by the window. */
+  --self-text-tiny: 12px;
+  --self-text-note: 13px;
+  --self-text-label: 15px;
+  --self-text-read: 17px;
+  --self-text-letter: 20px;
+  --self-text-title: 24px;
+  --self-strong: 600;
   --vn-motion-duration-self-dyes: 1500ms;
   /* What is written turns halfway, where it is read as well on the one as on the other. */
   --vn-motion-duration-self-inks: 180ms;
