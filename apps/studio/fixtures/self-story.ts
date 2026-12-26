@@ -42,8 +42,8 @@ const TALK: readonly (readonly [LineId, LineId])[] = [
 ]
 const nextLine = () => TALK[tale.talked]
 let can: Can | null = null
-/** The talk is of what Home has, and not of her sister. */
-let ofDay = false
+/** The talk is of what Home has, or of what is to be done there, and not of her sister. */
+let ofHomes: (() => void) | null = null
 
 /* ── What she asks to keep, for another day ── */
 const KEEPS = 'Asking Inés to the sea in January'
@@ -129,7 +129,7 @@ function begins(): void {
   set({ talks: true, muted: false })
   note('You began to talk')
   if (now().choices.length > 0) return hers('listen', 'is listening for your answer')
-  if (!busy()) (ofDay ? talksOfHome : talks)()
+  if (!busy()) (ofHomes ?? talks)()
 }
 function ends(): void {
   const { choices, her } = now()
@@ -245,7 +245,7 @@ const story: Director = {
 
 export function startStory(which: string): void {
   if (which === 'taste') startTaste()
-  ofDay = which === 'day'
+  ofHomes = which === 'day' || which === 'do' ? talksOfHome(which) : null
   Object.assign(goesOn, { weekend: plansWeekend, sea: offersSea, keep: offersKeep, train: checksTrain })
   if (which === 'many') startMany(space)
   if (which !== 'first') adds(new Checklist(space, FLAT))

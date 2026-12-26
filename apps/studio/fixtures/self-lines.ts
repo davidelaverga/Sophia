@@ -258,5 +258,59 @@ export const LINES = {
     at: [0.0, 0.34, 0.7],
     loud: 'BMIWZVUVTTROIBAPOBLNKJQNMKHFCKEBAAAA',
   },
+  k1: {
+    text: 'Mark the two contracts as done.',
+    dur: 1.98,
+    at: [0.0, 0.26, 0.42, 0.58, 1.06, 1.4],
+    loud: 'AJSXYYZXMDHDCTNBQNPURLBIJTSQPIKGPPNECCHMIPNILCKYUPNMLKJGBAAA',
+  },
+  k2: {
+    text: 'Marked as done. You can still undo it.',
+    dur: 2.33,
+    at: [0.0, 0.42, 0.46, 0.84, 1.16, 1.28, 1.54, 1.86],
+    loud: 'AAKSWYZWQEBAMRNJJBLQKJIHIIFAAAAAAAGPNEPUSPOKEOSROMIOPPPOHMMKJIHCAGDBAA',
+  },
+  k3: {
+    text: 'Undo that, please.',
+    dur: 1.39,
+    at: [0.0, 0.38, 0.58],
+    loud: 'ABOXXZYTPWXVUGWXVTMDHAEHQSQQONNMINKHIGCAAA',
+  },
+  k4: {
+    text: 'It’s back on your list.',
+    dur: 1.32,
+    at: [0.0, 0.18, 0.38, 0.56, 0.66],
+    loud: 'AAQZPDNFAQURRPHEPRRONMKKNMKGFHIHIBGCAAAA',
+  },
+  k5: {
+    text: 'Open the onboarding pilot.',
+    dur: 1.77,
+    at: [0.0, 0.26, 0.44, 1.04],
+    loud: 'AFVXZSECFPQSRPQLEORRSSPGOPRHMMMLFDHKQQOOLLMKGBEKJGCAAA',
+  },
+  k6: {
+    text: 'Opening it. I stop listening there: it’s your team’s space.',
+    dur: 3.5,
+    at: [0.0, 0.34, 0.64, 0.9, 1.12, 1.54, 1.98, 2.5, 2.5, 2.96],
+    loud: 'ARWYSFBPURSSSQOOOJBBAAAAAACSSSKJJCTZUUEAHNRPJJJQNMKKIJIHHIIICAAAAAAAADWNFLKRRICLFPTSSSPLKHANPKIGEEGHIGCAA',
+  },
+  k7: {
+    text: 'It’s too late to undo it: everyone in the project sees it as done.',
+    dur: 3.8,
+    at: [0.0, 0.14, 0.28, 0.58, 0.74, 1.04, 1.56, 1.96, 2.24, 2.28, 2.64, 2.96, 3.16, 3.26],
+    loud: 'ARWEKPJCOIUSPMTTSPJBALFOHKOOPPNELPMKKIFCBBAAAAAAAAAAASYZLJTUTRVWTUTSRPCDDJQPPMFIKOMDBHJJJOOQNJMNKOLHICHQKIGEFGDAAA',
+  },
+  k8: {
+    text: 'Which one?',
+    dur: 0.83,
+    at: [0.0, 0.22],
+    loud: 'EROXZQDMNIGPROMKJKJEBAAAA',
+  },
+  k9: {
+    text: 'I can’t mark that one from here. Shall I open it where it is?',
+    dur: 3.31,
+    at: [0.0, 0.14, 0.46, 0.62, 0.86, 1.04, 1.22, 1.64, 1.98, 2.14, 2.46, 2.54, 2.68, 2.8],
+    loud: 'AANTQCGIFNUQPGIUVTRPGCDAJTOPSHFOONKEELLMHELIHGGIBAAAAAAAAAHNQWSXVULBNXZPCEVVUKGMPONOOKQPMJGFGOPOIBAA',
+  },
 } as const satisfies Readonly<Record<string, Line>>
 export type LineId = keyof typeof LINES

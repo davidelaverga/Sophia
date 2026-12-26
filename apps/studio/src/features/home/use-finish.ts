@@ -11,8 +11,8 @@ import { taskChanged } from '../artifacts/task-cache.ts'
 import type { Mine } from '../map/day.ts'
 import { isFinished, notFinished, nowStands, onHome } from './finished.ts'
 
-/** How long it can be taken back for. */
-const UNDOES = 6000
+/** How long it can be taken back for; and in a talk, where one hears that it was done, and says so, more. */
+const UNDOES = { pressed: 6000, said: 12_000 }
 
 interface Waits {
   tell: () => void
@@ -60,7 +60,8 @@ function useToldOnLeaving(waits: RefObject<ReadonlyMap<string, Waits>>) {
   }, [waits])
 }
 
-export function useFinish({ token, name }: Identity): Finishes {
+/** It is the board's, and not of the piece that has them: that may come first, or go back, while one can still be taken back. */
+export function useFinish({ token, name }: Identity, talks: boolean): Finishes {
   const client = useQueryClient()
   const waits = useRef(new Map<string, Waits>())
   /** Those with no answer yet, by task: a second press is the same press. */
@@ -99,9 +100,9 @@ export function useFinish({ token, name }: Identity): Finishes {
         waits.current.delete(id)
         void tell(task, { key: crypto.randomUUID(), revision: given.revision })
       }
-      waits.current.set(id, { tell: goes, timer: setTimeout(goes, UNDOES) })
+      waits.current.set(id, { tell: goes, timer: setTimeout(goes, talks ? UNDOES.said : UNDOES.pressed) })
     },
-    [tell],
+    [tell, talks],
   )
   const undo = useCallback((id: string) => {
     clearTimeout(waits.current.get(id)?.timer)

@@ -31,6 +31,7 @@ import { Live, Projects } from './Rooms.tsx'
 import { Notes, Space } from './Space.tsx'
 import { Today } from './Today.tsx'
 import { useAbout } from './use-about.ts'
+import { useFinish } from './use-finish.ts'
 import { useLooks } from './use-looks.ts'
 import { useLead } from './use-lead.ts'
 import { Waiting } from './Waiting.tsx'
@@ -359,14 +360,13 @@ export function HomeBoard(props: HomeBoardProps) {
   const moment = useMoment(props, day, now)
   const { order, lead } = moment
   const { into, toTask } = useEnter(props, changed)
-  const room = roomOf(projects)
-  const live = liveOf(room, lead)
+  const live = liveOf(roomOf(projects), lead)
   const few = isFew(props)
   const space = useSpaceGlance(identity)
   const { has, day: known } = useHas(props, space, read.read, live !== null, few)
   const { columns, when, spoken } = useColumns(props, shape, order.length, has)
   const onAct = useLively(board, props, moment)
-  const busy = given.coming !== null
+  const finishes = useFinish(identity, talks)
   const meets = { onTask: toTask, onEnter: into('meets') }
   const calm = <AtRest {...{ given, day, projects, ...meets }} empty={emptyOf(projects, shelved, briefs)} />
   const pieces: Pieces = {
@@ -384,7 +384,7 @@ export function HomeBoard(props: HomeBoardProps) {
         onEnter={into('joins')}
       />
     ),
-    today: <Today {...{ identity, now, known, ...meets }} begun={given.begun} day={restOf(day, lead)} />,
+    today: <Today {...{ finishes, now, known, ...meets }} begun={given.begun} day={restOf(day, lead)} />,
     notes: <Notes space={space.is} onNotes={onNotes} />,
     live: live && <Live project={live} onEnter={into('joins')} />,
     projects: (
@@ -401,7 +401,8 @@ export function HomeBoard(props: HomeBoardProps) {
     <div ref={board} className="hb" data-shape={shape} data-few={few || undefined} data-talks={talks || undefined}>
       <Columns columns={columns} pieces={pieces} />
       <Her
-        {...{ board, shape, busy, coming: given.coming, talks }}
+        {...{ board, shape, coming: given.coming, talks }}
+        busy={given.coming !== null}
         left={leftIn(space.is, useMaking(), accountOf(identity))?.is ?? null}
         when={[when, lead?.id, order.length].join(' ')}
         press={props.her}

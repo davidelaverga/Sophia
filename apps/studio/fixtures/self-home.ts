@@ -3,31 +3,23 @@
 // yes. Aloud (`fx=self=day`) it is told in Kokoro's voices; written, in any of the evenings. Made up, and nothing leaves the page.
 import { asks, glad, hers, note, rest } from '../src/next/self/acts.ts'
 import { looksAt, type Looks } from '../src/next/self/elsewhere.ts'
-import { now, set } from '../src/next/self/store.ts'
+import { set } from '../src/next/self/store.ts'
+import { at, goesOn, HOME, isHome, stays } from './self-home-at.ts'
+import { doesOnHome, marks, opensProject, undoes } from './self-home-does.ts'
 import { act, hears, nudge, pause, tells, thinks, type Cues, type Going } from './self-act.ts'
 
-const HOME = '.vh-home .hb'
-const isHome = () => document.querySelector(HOME) !== null
-const at = (piece: Looks['piece'], item: string | null = null): void => looksAt({ piece, item, by: true })
 const to =
   (piece: Looks['piece'], item: string): (() => void) =>
   () =>
     at(piece, item)
-/** She said it: it stays first, and she is back with whoever asked. */
-function stays(): void {
-  const { looks } = seen
-  if (looks) looksAt({ ...looks, item: null, by: false })
-}
-const seen: { looks: Looks | null } = { looks: null }
 async function reads(piece: 'today' | 'notes', a: Going, line: 'd2' | 'd4', cues: Cues): Promise<void> {
-  seen.looks = { piece, item: null, by: true }
   await thinks(a, 520)
   at(piece)
   // It comes first, and she with it, before she says a word of it.
   await pause(900, a)
   await tells(line, a, cues)
   await pause(420, a)
-  stays()
+  stays(piece)
 }
 const DAY: Cues = {
   weekly: to('today', 'meets:0'),
@@ -37,7 +29,6 @@ const DAY: Cues = {
   writing: to('today', 'task:2'),
 }
 const NOTES: Cues = { moving: to('notes', 'note:0') }
-const goesOn = () => (now().talks ? hers('listen', 'is listening') : rest())
 
 /* ── What she is asked to do ── */
 const ABOUT = 'Should the checklist go to a new admin by itself'
@@ -101,30 +92,39 @@ async function saysYes(a: Going): Promise<void> {
   set({ choices: [] })
   presses()
 }
-let asked = 0
-export const talksOfHome = act(async (a) => {
-  const each: readonly ((b: Going) => Promise<void>)[] = [
-    async (b) => {
-      await hears('d1', b)
-      await reads('today', b, 'd2', DAY)
-    },
-    async (b) => {
-      await hears('d3', b)
-      await reads('notes', b, 'd4', NOTES)
-    },
-    async (b) => {
-      await hears('d5', b)
-      await offers(b)
-      await saysYes(b)
-    },
-  ]
-  for (let next = each[asked]; next; next = each[asked]) {
-    asked += 1
-    await next(a)
-    goesOn()
-    await pause(900, a)
+type Step = (a: Going) => Promise<void>
+const asked =
+  (line: Parameters<typeof hears>[0], then: Step): Step =>
+  async (a) => {
+    await hears(line, a)
+    await then(a)
   }
-})
+/** What she is asked aloud, one after another: of her day (`self=day`), or to do (`self=do`). */
+const SCRIPTS: Readonly<Record<'day' | 'do', readonly Step[]>> = {
+  day: [
+    asked('d1', (a) => reads('today', a, 'd2', DAY)),
+    asked('d3', (a) => reads('notes', a, 'd4', NOTES)),
+    asked('d5', async (a) => {
+      await offers(a)
+      await saysYes(a)
+    }),
+  ],
+  do: [
+    asked('k1', (a) => marks('Send Ana the two contracts', a)),
+    asked('k3', undoes),
+    asked('k5', (a) => opensProject('Onboarding pilot', a)),
+  ],
+}
+let said = 0
+export const talksOfHome = (which: keyof typeof SCRIPTS): (() => void) =>
+  act(async (a) => {
+    for (let next = SCRIPTS[which][said]; next; next = SCRIPTS[which][said]) {
+      said += 1
+      await next(a)
+      goesOn()
+      await pause(900, a)
+    }
+  })
 
 /* ── Written ── */
 const written = (run: (a: Going) => Promise<void>, then: () => void = goesOn) =>
@@ -140,7 +140,7 @@ const READS: readonly (readonly [RegExp, () => void])[] = [
 /** What was written is of what Home has; null where it isn't, or one isn't there. */
 export function ofHome(text: string): (() => void) | null {
   if (!isHome()) return null
-  const does = READS.find(([is]) => is.test(text))?.[1] ?? null
+  const does = doesOnHome(text) ?? READS.find(([is]) => is.test(text))?.[1] ?? null
   // Of anything else, nothing on the board comes first.
   if (!does) looksAt(null)
   return does

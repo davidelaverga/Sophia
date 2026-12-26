@@ -2,17 +2,15 @@
 // meeting is pressed to see to its room, and a task to open it where it is.
 import { useState } from 'react'
 import { inWords, type Day, type Meets, type Mine } from '../map/day.ts'
-import type { Identity } from '../../app/dev-identity.ts'
 import { isMarked, useFinished, withFinished, type Shown, type Stands } from './finished.ts'
 import { TaskMark, Ticks } from './Marks.tsx'
-import { useFinish, type Finishes } from './use-finish.ts'
+import type { Finishes } from './use-finish.ts'
 
 const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'long' })
 const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long' })
 const MOST = { meets: 3, mine: 4 }
 
 interface Props {
-  identity: Identity
   day: Day
   /** What is on it is known. */
   known: boolean
@@ -21,6 +19,7 @@ interface Props {
   now: Date
   onEnter: (projectId: string, from: HTMLElement) => void
   onTask: (task: Mine) => void
+  finishes: Finishes
 }
 
 interface NextProps extends Pick<Props, 'onEnter' | 'now'> {
@@ -121,9 +120,8 @@ function Row({ onTask, ...row }: RowProps) {
 }
 
 /** Theirs, whoever gave them; as many as there is room for, and the rest where they are asked for. */
-function Tasks({ mine, identity, onTask }: { mine: readonly Mine[] } & Pick<Props, 'onTask' | 'identity'>) {
+function Tasks({ mine, finishes, onTask }: { mine: readonly Mine[] } & Pick<Props, 'onTask' | 'finishes'>) {
   const [all, setAll] = useState(false)
-  const finishes = useFinish(identity)
   const tasks = withFinished(mine, useFinished())
   const shown = all ? tasks : tasks.slice(0, MOST.mine)
   const more = tasks.length - shown.length
@@ -145,7 +143,7 @@ function Tasks({ mine, identity, onTask }: { mine: readonly Mine[] } & Pick<Prop
   )
 }
 
-export function Today({ day: { meets, today, mine }, identity, known, begun, now, onEnter, onTask }: Props) {
+export function Today({ day: { meets, today, mine }, finishes, known, begun, now, onEnter, onTask }: Props) {
   const [next, ...later] = known ? meets : []
   return (
     <section className="hb-piece hb-today" data-moves="today" aria-label="Today">
@@ -173,7 +171,7 @@ export function Today({ day: { meets, today, mine }, identity, known, begun, now
           ))}
         </ul>
       )}
-      {known && <Tasks {...{ mine, identity, onTask }} />}
+      {known && <Tasks {...{ mine, finishes, onTask }} />}
     </section>
   )
 }

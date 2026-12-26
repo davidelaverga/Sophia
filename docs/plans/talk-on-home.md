@@ -24,11 +24,16 @@ The rule is one: **what the person can see or press there can be asked for; and 
 | --- | --- |
 | What one has: the day, notes, projects, what waits | Its piece comes first, and is read from there. It stays first until something else is asked, or the talk is over |
 | One of the things that wait | It comes first, as if it was pressed |
-| To do something that can be taken back | It is done where it is done by hand, and the way back is where it always is (not simulated yet) |
+| To do something that can be undone: a task marked as done | It is done at once by its own ring, and «Undo» is where it always is, pressed or asked for. Asked for later than it can be, she says that it can't |
+| To open a project, or a task | She goes to its line and that is pressed. Before that she says that she stops listening there: it is the team's |
 | To do something that can't, or that others see | She goes to the button, says what comes of it, and waits for a yes. Then that same button is pressed, and she says it is done once it is told so, never before |
 | Something to be made | It is made as the first piece of the board |
 | Anything else | It is answered at the foot of the page, and the board is as it was |
 
+- **What was said is what is so.** She says «marked», and not that everyone knows it, for nobody was told yet; and where it isn't got after that, she says so by herself.
+- **There is more time to undo in a talk**, 12 s and not 6: it is heard first, and said after. It belongs to the board, and not to the piece that has the task: that may go back while it can still be undone.
+- **What nobody can do there, she can't either.** A task of a plan has no ring on Home: she offers to open it where it is.
+- **Which one, where they are.** Named more than one, or none, she asks which with the projects first: each is pressed where it is, or named, and none is drawn twice.
 - **She reads what is private aloud only as it is asked for**, by its name. Nothing of it is said to whoever only begins to talk.
 - **It is the same in writing.** The same piece, the same lines, without a voice.
 - **Whoever hears doesn't have to look, and whoever looks doesn't have to hear.**
@@ -65,11 +70,12 @@ wide and as high on the way as it is then, so that what is in it is read all the
 
 - What she may know of the work on Home when she is spoken to there, and do of it: today she has the person's own talk and notes, and nothing of their projects (BACKEND_REQUESTS, 21).
 - Whether a yes said aloud is enough for what can't be taken back, or it has to be pressed: whoever is in the room can say it. Here both are taken, and nothing leaves the page.
-- The same in a project: there she is the team's, and who hears what is said to her has to be seen before one speaks.
+- What a talk is in a project, once one is in it by voice: there she is the team's, and who hears what is said to her has to be seen before one speaks.
 - By words alone what is said brings nothing forward on the board, as what one writes does: it brought the wrong things. It is whoever understood it that says which piece it is of.
 
 ## Checked
 
+`e2e-next/home-does.spec.ts`: a task marked, undone, undone too late, not saved, and not one that can be marked; what comes first meanwhile; and a project opened, named and not, aloud and in writing.
 `e2e-next/home-asked.spec.ts`: at four sizes, that each line lit is the one she names, that it is seen, and that the board and the page are as they were after; hung up and cut in on as she reads; in writing; and a
 yes, a no and a refusal of what she is asked to do. `e2e-next/home-talk.spec.ts`: by a press, by the keyboard, from one place to the other, and each way a message can fail. Not checked: a real voice, a real phone, a
 screen reader.

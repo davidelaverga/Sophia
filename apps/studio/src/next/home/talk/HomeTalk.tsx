@@ -187,14 +187,17 @@ function useSaid({ identity, since, phase, going, written, onSend, onPersonal }:
   return { her, ...(phase.kind === 'failed' ? NOTHING : linesOf(turns, self.live, since, going)) }
 }
 
-const Choices = ({ choices }: Pick<Self, 'choices'>) =>
-  choices.length > 0 && (
+function Choices({ choices }: Pick<Self, 'choices'>) {
+  const here = choices.filter(({ there }) => !there)
+  if (here.length === 0) return null
+  return (
     <div className="ht-acts">
-      {choices.map((choice, i) => (
+      {here.map((choice, i) => (
         <Press key={choice.label} act={{ ...choice, run: () => answers(choice) }} first={i === 0 && !choice.equal} />
       ))}
     </div>
   )
+}
 
 /** What is said now. Of what a piece of the board says, only as she says it: it is there. */
 function seenNow({ yours, hers }: ReturnType<typeof useSaid>, looks: Looks | null, mode: string) {

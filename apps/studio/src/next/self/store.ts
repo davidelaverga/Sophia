@@ -18,6 +18,8 @@ export interface Act {
   equal?: boolean
   /** It is an answer about what was said, and no more of the talk. */
   aside?: boolean
+  /** It is on the page already, where it is pressed: on Home it isn't shown twice. */
+  there?: boolean
   /** Drawn by its name, where a drawing says it sooner. */
   icon?: 'bell'
 }

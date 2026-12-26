@@ -11,6 +11,7 @@
   --hb-paper: #ffffff;
   /* What is on it under the pointer, or lit there with what belongs to it. */
   --hb-press: #f1eff5;
+  --hb-said: rgb(109 91 208 / 0.14);
   --hb-act: #f1f0f4;
   --hb-act-over: #e7e5ed;
   --hb-on-ink: #ffffff;
@@ -120,6 +121,7 @@
   --hb-soft: #aeaaa7;
   --hb-paper: #2b2c31;
   --hb-press: #393a41;
+  --hb-said: rgb(150 128 255 / 0.18);
   --hb-act: #393a41;
   --hb-act-over: #45464e;
   --hb-on-ink: #1c1b1f;

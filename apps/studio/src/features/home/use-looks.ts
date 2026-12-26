@@ -15,12 +15,15 @@ function itemOf(board: HTMLElement, item: string): HTMLElement | undefined {
 /** Under the bar of the page, and over what is at its foot. */
 const HEAD = 76
 const ROOM = 24
+/** Of a whole piece this much is enough: the page doesn't go for the rest of it until she is there. */
+const BEGINS = 160
 /** How far the page goes for all of it to be seen, or its beginning where it is longer than that: by where it will be, and not on its way there. */
-function away(one: HTMLElement, board: HTMLElement): number {
+function away(one: HTMLElement, board: HTMLElement, needs: number): number {
   const { y, h } = whereItWillBe(board, () => stands(one, board))
-  const [middle, half] = [board.getBoundingClientRect().top + y * board.currentCSSZoom, (h / 2) * board.currentCSSZoom]
+  const larger = board.currentCSSZoom
+  const top = board.getBoundingClientRect().top + (y - h / 2) * larger
   const foot = Number.parseFloat(getComputedStyle(board).getPropertyValue('--ht-foot')) || 0
-  const [over, under] = [middle - half - HEAD, middle + half - (window.innerHeight - foot - ROOM)]
+  const [over, under] = [top - HEAD, top + Math.min(h, needs) * larger - (window.innerHeight - foot - ROOM)]
   return over < 0 ? over : Math.max(0, Math.min(over, under))
 }
 const rolls = (to: number) => window.scrollTo({ top: to, behavior: calm() ? 'auto' : 'smooth' })
@@ -28,8 +31,8 @@ const rolls = (to: number) => window.scrollTo({ top: to, behavior: calm() ? 'aut
 /** The page goes to what is looked at; and with nothing any more, back to where one was, unless one went elsewhere since. */
 function useSight() {
   const went = useRef<{ from: number; to: number } | null>(null)
-  const sees = useCallback((one: HTMLElement, board: HTMLElement) => {
-    const by = away(one, board)
+  const sees = useCallback((one: HTMLElement, board: HTMLElement, needs = Infinity) => {
+    const by = away(one, board, needs)
     if (Math.abs(by) < 1) return
     const to = window.scrollY + by
     went.current = { from: went.current?.from ?? window.scrollY, to }
@@ -50,7 +53,7 @@ export function useLooks(board: RefObject<HTMLElement | null>, looks: Looks): vo
     const el = board.current
     const first = el?.querySelector<HTMLElement>('[data-front] > [data-moves], .hb-lead')
     if (piece === null) back()
-    else if (el && first) sees(first, el)
+    else if (el && first) sees(first, el, BEGINS)
   }, [board, piece, sees, back])
   useEffect(() => {
     const el = board.current
