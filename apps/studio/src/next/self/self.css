@@ -881,6 +881,9 @@
   box-shadow: var(--vn-shadow-self);
   font-size: 14px;
 }
+.self-margin[data-row] > .self-main {
+  background: var(--hb-ink);
+}
 .self-rail {
   position: absolute;
   top: 26px;

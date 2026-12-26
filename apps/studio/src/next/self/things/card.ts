@@ -1,7 +1,6 @@
 // A card has two sides, the letter on one and the picture on the other, and it is turned as one turns one: by its edge, as far as the hand
 // takes it, and let go it falls to the side it is nearer. The picture stays alive there.
 import { Spring } from '../spring.ts'
-import type { Sea } from './sea.ts'
 import { make } from './thing.ts'
 
 export type Side = 'letter' | 'picture'
@@ -17,6 +16,19 @@ const PAST = 30
 /** As fast as this it shows its other side, and falls back. */
 const PEEK = 330
 
+/** What can be on its other side. */
+export interface Picture {
+  readonly picture: HTMLCanvasElement
+  /** What it is used by, below it; null where there is nothing. */
+  readonly hours: HTMLElement | null
+  goesOnCard: () => void
+  draw: (dt: number) => void
+  /** Its colours, for the page it is on. */
+  tones: () => { up: string; low: string }
+  /** The letter is seen as it was with this version of it, or has just been kept as that. */
+  stands?: (version: object, kept: boolean) => void
+}
+
 interface Hand {
   busy: () => boolean
   /** It was let go: the side that is seen may be the other. */
@@ -25,21 +37,21 @@ interface Hand {
 
 export class Card {
   readonly el: HTMLElement
-  readonly sea: Sea
+  readonly shows: Picture
   private side: Side = 'picture'
   private readonly turn = new Spring(TURNED.picture, 62, 11)
   private readonly front: HTMLElement
   private readonly back: HTMLElement
   private readonly hand: Hand
 
-  constructor(page: HTMLElement, sea: Sea, hand: Hand) {
-    this.sea = sea
+  constructor(page: HTMLElement, picture: Picture, hand: Hand) {
+    this.shows = picture
     this.hand = hand
-    this.front = make('div', { class: 'self-side self-front' }, sea.picture, sea.hours)
+    this.front = make('div', { class: 'self-side self-front' }, picture.picture, picture.hours)
     this.back = make('div', { class: 'self-side self-back' }, page)
     this.el = make('div', { class: 'self-flip' }, this.back, this.front)
     this.el.addEventListener('pointerdown', (e) => this.grab(e))
-    sea.goesOnCard()
+    picture.goesOnCard()
     this.turnTo('picture')
   }
 
@@ -60,7 +72,7 @@ export class Card {
   }
   draw(dt: number): void {
     this.turn.step(dt)
-    this.sea.draw(dt)
+    this.shows.draw(dt)
     this.el.style.transform = `rotateY(${this.turn.x.toFixed(2)}deg)`
   }
 

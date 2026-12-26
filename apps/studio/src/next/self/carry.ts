@@ -12,13 +12,15 @@ interface Taken {
   /** Everything has its place again. */
   lays: () => void
 }
-/** Let go there, these two are one. */
-const PICTURE = 'sea'
-const LETTER = 'letter'
+/** A picture let go on it, the two are one. */
+const letterOpen = () => {
+  const thing = thingOf(now().open)
+  return thing?.side === 'letter' ? thing : undefined
+}
 
 function isOver(id: string, { clientX: x, clientY: y }: PointerEvent): boolean {
-  const letter = thingOf(LETTER)
-  if (id !== PICTURE || now().open !== LETTER || !letter) return false
+  const letter = letterOpen()
+  if (thingOf(id)?.side !== 'picture' || !letter) return false
   const r = letter.el.getBoundingClientRect()
   return x > r.left && x < r.right && y > r.top && y < r.bottom
 }
@@ -27,7 +29,7 @@ export function carries(e: PointerEvent, { id, stage, el, tab, lays }: Taken): v
   const pos = stage.pos.get(id)
   if (e.button !== 0 || !pos || now().open === id || busy()) return
   const from = { x: e.clientX, y: e.clientY, px: pos.get('x'), py: pos.get('y'), s: pos.get('s') }
-  const letter = thingOf(LETTER)
+  const letter = letterOpen()
   let far = false
   const move = (m: PointerEvent) => {
     const [dx, dy] = [m.clientX - from.x, m.clientY - from.y]

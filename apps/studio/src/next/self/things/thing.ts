@@ -39,7 +39,7 @@ export interface About {
 
 export abstract class Sheet<Is> implements Thing {
   readonly id: string
-  readonly name: string
+  name: string
   readonly el: HTMLElement
   readonly wide: number
   readonly made: Date
@@ -47,7 +47,7 @@ export abstract class Sheet<Is> implements Thing {
   at = -1
   compares = false
   protected readonly space: Space
-  protected readonly file: string
+  protected file: string
 
   constructor(space: Space, { id, name, file, made }: About, look: string, wide: number) {
     this.space = space

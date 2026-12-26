@@ -21,6 +21,7 @@ const SWAYS = 1.5
 const at = (hour: number) => `${String(Math.floor(hour))}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}`
 
 export class Sea extends Sheet<number> {
+  readonly side = 'picture'
   readonly picture: HTMLCanvasElement
   /** The hour, said, and to be moved with the keyboard too. */
   readonly hours: HTMLElement

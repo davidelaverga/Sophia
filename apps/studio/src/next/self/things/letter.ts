@@ -1,9 +1,9 @@
 // A letter Sophia writes with the person's own words: it is written word by word by whoever tells it, and then it is written in. What the
 // person said is marked, and so is what was only her idea. One paragraph is changed and the rest is as it was. It never goes anywhere.
-import type { Space } from '../types.ts'
-import { bothSides, Card, type Side } from './card.ts'
+import type { Space, Version } from '../types.ts'
+import { bothSides, Card, type Picture, type Side } from './card.ts'
 import { changed } from './changed.ts'
-import type { Sea } from './sea.ts'
+import { Sea } from './sea.ts'
 import { make, saveFile, Sheet, type About } from './thing.ts'
 
 export interface Part {
@@ -38,6 +38,8 @@ export interface Next {
 }
 
 const WIDE = 600
+/** So long a paragraph is on its way to another place. */
+export const GOES = 520
 /** The class of a word that is seen: the others are there, and have their place. */
 const SEEN = 'on'
 export const textOf = (parts: readonly Part[]): string => parts.map((part) => part.t).join(' ')
@@ -57,11 +59,14 @@ const wordsIn = (el: HTMLElement | null) => [...(el?.querySelectorAll<HTMLElemen
 const isSeen = (word: HTMLElement) => word.classList.contains(SEEN)
 
 export class Letter extends Sheet<readonly Paragraph[]> {
+  readonly side = 'letter'
   private readonly content: LetterContent
   private readonly page = make('div', { class: 'self-in' })
   private readonly loose = make('div', { class: 'self-quotes', 'aria-hidden': 'true' })
   private paras: readonly Paragraph[]
   private card: Card | null = null
+  /** Told that a paragraph was emptied by hand; without it, that is refused. */
+  emptied: ((id: string) => void) | null = null
   /** What the paragraph one is in said before. */
   private was = ''
 
@@ -71,6 +76,12 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     this.paras = this.first()
     this.page.append(...this.paras.map((p) => this.paragraph(p, false)))
     this.el.append(this.page, this.loose)
+  }
+  /** What it is called, once that is known. */
+  named(name: string): void {
+    this.name = name
+    this.file = `${name}.txt`
+    this.el.setAttribute('aria-label', name)
   }
   private first(): Paragraph[] {
     return this.content.paragraphs.map(({ id, parts, idea = false }) => ({ id, parts, idea }))
@@ -174,10 +185,11 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     this.elOf(id)?.classList.toggle('self-changing', on)
   }
   /** It says this now, and none of its words is seen yet. Until a version is kept, `show(at)` has it as it was. */
-  replace(id: string, parts: readonly Part[]): readonly HTMLElement[] {
+  replace(id: string, parts: readonly Part[], idea = this.isIdea(id)): readonly HTMLElement[] {
     const el = this.elOf(id)
     if (!el) return []
-    this.paras = this.paras.map((p) => (p.id === id ? { ...p, parts } : p))
+    this.paras = this.paras.map((p) => (p.id === id ? { ...p, parts, idea } : p))
+    el.toggleAttribute('data-idea', idea)
     fill(el, parts, false)
     return wordsIn(el)
   }
@@ -190,6 +202,33 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     const told = (part: Part): Part => ({ ...part, t: part.t.replace(before, () => `${insert} ${before}`) })
     this.paras = this.paras.map((p) => (p.id === id ? { ...p, parts: p.parts.map(told) } : p))
     return word
+  }
+  /** A paragraph more, after another or first of all; none of its words is seen yet. */
+  takesIn(paragraph: Paragraph, after: string | null): readonly HTMLElement[] {
+    const el = this.paragraph(paragraph, false)
+    const before = after === null ? null : this.elOf(after)
+    if (before) before.after(el)
+    else this.page.prepend(el)
+    const at = this.paras.findIndex((p) => p.id === after) + 1
+    this.paras = this.paras.toSpliced(at, 0, paragraph)
+    return wordsIn(el)
+  }
+  /** They stand in this order now, and each goes there from where it was. */
+  arrange(ids: readonly string[]): void {
+    const place = (id: string) => ids.indexOf(id)
+    const from = new Map(this.paras.map((p) => [p.id, this.elOf(p.id)?.getBoundingClientRect().top ?? 0]))
+    this.paras = this.paras.toSorted((a, b) => place(a.id) - place(b.id))
+    const all = this.paras.flatMap((p) => this.elOf(p.id) ?? [])
+    this.page.append(...all)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    for (const el of all) {
+      const by = (from.get(el.dataset['p'] ?? '') ?? 0) - el.getBoundingClientRect().top
+      if (by !== 0)
+        el.animate([{ transform: `translateY(${String(by)}px)` }, { transform: 'none' }], {
+          duration: GOES,
+          easing: 'cubic-bezier(0.3, 0, 0.1, 1)',
+        })
+    }
   }
   takeOut(id: string): void {
     this.paras = this.paras.filter((p) => p.id !== id)
@@ -213,6 +252,7 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     if (this.compares || !el.isContentEditable || text === this.was) return
     if (text === '') {
       fill(el, this.has(id)?.parts ?? [], true)
+      if (this.emptied) return this.emptied(id)
       this.space.cant('That part would be empty', 'To take it out, press Take it out beside it.')
       return
     }
@@ -231,6 +271,15 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     this.page.replaceChildren(...is.map((p) => this.paragraph(p, true)))
     this.open(this.isLast)
   }
+  protected override adds(version: Version<readonly Paragraph[]>): void {
+    super.adds(version)
+    this.picture?.stands?.(version, true)
+  }
+  override show(at: number): void {
+    super.show(at)
+    const version = this.versions[at]
+    if (version) this.picture?.stands?.(version, false)
+  }
   override get comparable(): boolean {
     return this.at > 0 && !this.faces
   }
@@ -242,11 +291,11 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     }
     this.compares = true
     this.open(false)
-    const both = this.content.paragraphs.map((p) => ({
-      id: p.id,
-      was: was.find((q) => q.id === p.id),
-      is: is.find((q) => q.id === p.id),
-    }))
+    // In the order they are in now, and one that went where it was.
+    const ids = is.map((p) => p.id)
+    for (const [at, { id }] of was.entries())
+      if (!ids.includes(id)) ids.splice(ids.indexOf(was[at - 1]?.id ?? '') + 1, 0, id)
+    const both = ids.map((id) => ({ id, was: was.find((q) => q.id === id), is: is.find((q) => q.id === id) }))
     this.page.replaceChildren(
       ...both.flatMap((p) => (p.was || p.is ? [between(p.id, p.was?.parts ?? [], p.is?.parts ?? [])] : [])),
     )
@@ -255,22 +304,34 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     if (!this.isLast || this.compares) return null
     return this.faces
       ? 'Drag it to turn it, too.'
-      : 'Press a line to change it. The letter is only here: Sophia doesn’t send it.'
+      : 'Press a line to change it. The letter is only here: Sophia never sends it by herself.'
   }
 
   /* ── A card, with the picture on its other side ── */
-  join(sea: Sea): void {
+  join(picture: Picture): void {
     const turned = () => this.space.part(this, null)
-    this.card = new Card(this.page, sea, { busy: () => this.space.busy(), turned })
+    this.card = new Card(this.page, picture, { busy: () => this.space.busy(), turned })
     this.el.classList.add('self-two')
     this.el.replaceChildren(this.card.el)
+  }
+  /** It is only a letter again; gives what was on its other side. */
+  apart(): Picture | null {
+    const picture = this.picture
+    this.card = null
+    this.el.classList.remove('self-two')
+    this.page.inert = false
+    this.el.replaceChildren(this.page, this.loose)
+    return picture
   }
   get two(): boolean {
     return this.card !== null
   }
   /** The picture on it; null while it is only a letter. */
+  get picture(): Picture | null {
+    return this.card?.shows ?? null
+  }
   get sea(): Sea | null {
-    return this.card?.sea ?? null
+    return this.picture instanceof Sea ? this.picture : null
   }
   /** The picture's side is the one that is seen. */
   get faces(): boolean {
@@ -284,7 +345,7 @@ export class Letter extends Sheet<readonly Paragraph[]> {
   }
   /** The hour of the picture, for the page it is on, while that side is seen. */
   tint(): { up: string; low: string } | null {
-    return this.faces ? (this.sea?.tones() ?? null) : null
+    return this.faces ? (this.picture?.tones() ?? null) : null
   }
   draw(dt: number): void {
     this.card?.draw(dt)
@@ -300,7 +361,7 @@ export class Letter extends Sheet<readonly Paragraph[]> {
     }
     const letters = getComputedStyle(this.page).fontFamily
     const paragraphs = (this.now ?? []).map((p) => textOf(p.parts))
-    bothSides(this.card.sea.picture, paragraphs, letters).toBlob((blob) => {
+    bothSides(this.card.shows.picture, paragraphs, letters).toBlob((blob) => {
       if (blob) saveFile(this.content.card, blob)
     })
   }

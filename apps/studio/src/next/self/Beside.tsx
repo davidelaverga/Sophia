@@ -31,6 +31,16 @@ function Part({ part, entries }: { part: string; entries: readonly Entry[] }) {
       <button type="button" onPointerDown={keeps} onClick={change('out')}>
         Take it out
       </button>
+      {director?.moves && (
+        <>
+          <button type="button" onPointerDown={keeps} onClick={() => director.moves?.(part, -1)}>
+            Move it up
+          </button>
+          <button type="button" onPointerDown={keeps} onClick={() => director.moves?.(part, 1)}>
+            Move it down
+          </button>
+        </>
+      )}
       <p className="self-quiet">Or write in it yourself</p>
       {from && (
         <>
