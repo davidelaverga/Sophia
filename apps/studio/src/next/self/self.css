@@ -131,6 +131,7 @@
   font-weight: var(--self-strong);
   line-height: 1.32;
   letter-spacing: -0.014em;
+  text-wrap: balance;
 }
 .self-said[data-size='small'] {
   font-size: var(--self-text-read);
@@ -1239,6 +1240,7 @@ p:has(> .self-wrong) .self-w:hover {
   font-weight: var(--self-strong);
 }
 .self-margin .self-quiet {
+  text-wrap: balance;
   color: var(--self-soft);
   font-size: var(--self-text-label);
 }

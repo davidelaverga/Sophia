@@ -41,7 +41,8 @@
   --self-new: rgb(125 104 236 / 0.22);
   --self-came: rgb(125 104 236 / 0.2);
   /* A day of the weekend, and what is on it. */
-  --self-day: #f5f4f8;
+  /* A little of the ink over its paper, and so of its colour. */
+  --self-day: rgb(23 22 28 / 0.028);
   --self-peach: #f8e4d7;
   --self-mint: #dcebe2;
   --self-note: #fff6dc;
@@ -141,7 +142,7 @@
   --self-writes: rgb(150 130 255 / 0.12);
   --self-new: rgb(150 130 255 / 0.22);
   --self-came: rgb(150 130 255 / 0.2);
-  --self-day: #323339;
+  --self-day: rgb(255 255 255 / 0.06);
   --self-peach: #4a3a32;
   --self-mint: #2e4038;
   --self-note: #3a352a;

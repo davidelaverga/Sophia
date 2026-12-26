@@ -135,7 +135,7 @@ export const reads = (page: Page): Promise<Read> =>
       for (let e: Element | null = el; e && e !== thing; e = e.parentElement) {
         const ground = colorOf(getComputedStyle(e).backgroundColor)
         if (ground[3] > 0.01) return paper.map((one) => laid(ground, one))
-        if (e.matches('.self-blocks')) return [has('--self-day')]
+        if (e.matches('.self-blocks')) return paper.map((one) => laid(has('--self-day'), one))
       }
       return paper
     }
