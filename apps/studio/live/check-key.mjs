@@ -7,6 +7,8 @@ const WHY = [
   [/SERVICE_DISABLED/u, 'is not enabled in your Google project'],
   [/BLOCKED/u, 'is not allowed for this key'],
   [/BILLING/u, 'needs billing to be on'],
+  // What Google says where no key, or an empty one, arrives too.
+  [/ACCESS_DENIED/u, 'got no key from here, or does not let this Google project in'],
   [/HTTP_REFERRER|IP_ADDRESS/u, 'is limited to certain websites or addresses for this key'],
 ]
 const key = (process.env.GOOGLE_MAPS_API_KEY ?? '').trim()
