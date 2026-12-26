@@ -40,6 +40,69 @@ export function hoursOf({ hours }, days) {
 const isOpen = ({ hours }, date, from, to) =>
   hours.some((h) => h.date === date && h.from <= from && (h.until < h.from ? h.until + 24 : h.until) >= to)
 
+/* ── The ways, as they were looked up ── */
+const took = (hours) => {
+  const minutes = Math.round(hours * 60)
+  return minutes < 60
+    ? `${String(minutes)} min`
+    : `${String(Math.floor(minutes / 60))} h${minutes % 60 ? ` ${String(minutes % 60)}` : ''}`
+}
+const trainLine = ({ leaves, arrives, changes, before, after, rides }) => {
+  const its = rides.map(({ line, from, to }) => `${line} ${from} to ${to}`).join(', then ')
+  const walk = before + after > 0.1 ? `, ${took(before + after)} on foot besides` : ''
+  return `${clock(leaves)} to ${clock(arrives)}, ${changes === 0 ? 'direct' : `${String(changes)} change${changes > 1 ? 's' : ''}`}: ${its}${walk}`
+}
+/** What is known of both ways, for whoever plans the day. */
+export function waysLines({ by, hours, km, trains }) {
+  if (by !== 'train') return `The way was looked up: ${took(hours)} by car, ${String(km)} km, each way.`
+  const lines = (some) => some.map((one) => `  ${one.id}: ${trainLine(one)}`).join('\n')
+  return `The trains there were looked up:\n${lines(trains.there)}\nThe trains back:\n${lines(trains.back)}`
+}
+/** The sky of a day in a few words. */
+export function skyLine(sky) {
+  if (!sky || sky.hours.length === 0) return ''
+  const temps = sky.hours.map(({ temp }) => temp).filter((temp) => temp !== null)
+  const kinds = [...Map.groupBy(sky.hours, ({ sky: is }) => is)].toSorted((a, b) => b[1].length - a[1].length)
+  const wet = sky.hours.filter(({ sky: is }) => is === 'rain' || is === 'snow' || is === 'thunder')
+  const when = wet.length > 0 ? `, ${wet[0].sky} from ${clock(wet[0].hour)} to ${clock(wet.at(-1).hour + 1)}` : ''
+  const snow =
+    sky.snow && (sky.snow.depth > 0 || sky.snow.falls > 0)
+      ? `, ${String(sky.snow.depth ?? 0)} cm of snow on the ground by the model`
+      : ''
+  return `${String(Math.round(Math.min(...temps)))} to ${String(Math.round(Math.max(...temps)))} degrees, mostly ${kinds[0][0]}${when}${snow}`
+}
+/** A way is as it was looked up: a train goes when it goes, and a drive takes as long as it takes. */
+function asLooked(b, ways) {
+  if (!ways || ways.by !== b.by || (b.kind !== 'there' && b.kind !== 'back') || b.said) return b
+  const from = { state: 'looked', source: ways.source.url }
+  if (ways.by === 'car') {
+    const len = Math.max(0.25, Math.ceil(ways.hours * 4) / 4)
+    // Who gets there at ten gets there at ten, and sets off earlier.
+    return {
+      ...b,
+      ...from,
+      len,
+      from: b.kind === 'there' ? b.from + b.len - len : b.from,
+      note: `${String(ways.km)} km`,
+    }
+  }
+  const some = ways.trains[b.kind]
+  const near = some.toSorted((x, y) => Math.abs(x.leaves - b.from) - Math.abs(y.leaves - b.from))[0]
+  const is = some.find(({ id }) => id === b.train) ?? near
+  if (!is) return b
+  const { rides } = is
+  const note = `${rides.map(({ line }) => line).join(', ')}, ${is.changes === 0 ? 'direct' : `${String(is.changes)} change${is.changes > 1 ? 's' : ''}`}`
+  return {
+    ...b,
+    ...from,
+    train: is.id,
+    from: is.leaves,
+    len: is.arrives - is.leaves,
+    note,
+    name: `Train to ${rides.at(-1).to}`,
+  }
+}
+
 const SPAN = { from: 9, to: 22 }
 /** As the page has it: each part with what is certain of it, in quarters of an hour, and with what it was looked up from. */
 export function settledPlan({ title, why, blocks }, { found, days, was, said = '', strict = false }) {
@@ -96,8 +159,10 @@ export function settledPlan({ title, why, blocks }, { found, days, was, said = '
             }))
           : null,
         source: place?.source ?? '',
+        train: b.train ?? null,
       }
     })
+    .map((b) => asLooked(b, found.ways))
     .toSorted((a, b) => a.day - b.day || a.from - b.from)
   if (strict) {
     // Whatever can't be goes, the way there and back last of all.
@@ -122,6 +187,11 @@ export function faults({ days, blocks, found }) {
   const at = (b) => `${days[b.day].name} at ${clock(b.from)}`
   const there = blocks.find(({ kind }) => kind === 'there')
   const back = blocks.findLast(({ kind }) => kind === 'back')
+  const { leave = null, backBy = null } = found?.compared?.wants ?? {}
+  if (there && leave !== null && there.from < leave - 0.02)
+    wrong.push(`They can set off at ${clock(leave)} at the earliest, and not at ${clock(there.from)}.`)
+  if (back && backBy !== null && back.from + back.len > backBy + 0.02)
+    wrong.push(`They want to be home by ${clock(backBy)}, and not at ${clock(back.from + back.len)}.`)
   for (const [i, b] of blocks.entries()) {
     if (b.from < 6 || b.from + b.len > 24) wrong.push(`“${b.name}” is outside the day: ${at(b)}.`)
     const over = blocks.slice(i + 1).find((o) => o.day === b.day && o.from < b.from + b.len && b.from < o.from + o.len)
@@ -147,6 +217,7 @@ const STATE = {
   simulated: ', time simulated',
   unsure: ', hours not checked',
   said: ', time given by the person',
+  looked: ', looked up',
   checked: '',
   own: '',
 }

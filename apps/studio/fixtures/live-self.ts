@@ -47,7 +47,8 @@ import { isMailOpen, readiesMail, showsBoth } from './live-mail.ts'
 import { listWords, memory, watches } from './live-memory.ts'
 import { LivePlan } from './live-plan-card.ts'
 import { movedByHand } from './live-carry.ts'
-import { awaitsWeek, isFilling, isOpenOuting, weekAsks } from './live-week.ts'
+import { awaitsWeek, goesLooking, isFilling, isOpenOuting, weekAsks } from './live-week.ts'
+import { LiveWeek } from './live-week-card.ts'
 import {
   changesPlan,
   goesOnPlanning,
@@ -906,6 +907,8 @@ export function startLive(server: SelfServer): void {
     if (voice.isTalking())
       voice.tells('knows', `They changed something by hand: ${what}. This is how it stands now.\n${all}`)
     if (thing instanceof LivePlan) movedByHand(thing, what)
+    // Another day has another sky: a day away that was moved is looked up for the day it is on now.
+    if (thing instanceof LiveWeek) goesLooking(thing)
   })
   window.addEventListener('pagehide', () => voice.ends())
   window.addEventListener('offline', () => note('The connection dropped', 'no'))

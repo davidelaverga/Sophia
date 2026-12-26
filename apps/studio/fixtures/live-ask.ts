@@ -62,6 +62,11 @@ export interface Trip {
   from: string
   party: string
   wishes: readonly string[]
+  by?: string
+  /** What it is called in their week. */
+  name?: string
+  /** What else is on that day leaves so much of it. */
+  between?: { from: number | null; to: number | null }
 }
 export type Missing = 'where' | 'when' | 'from'
 export interface PlaceFound {
@@ -79,6 +84,109 @@ export interface Found {
   weather: { says: string; isForecast: boolean; source: string }
   places: readonly PlaceFound[]
   days: readonly { date: string; name: string }[]
+  /** Looked up, and when: the way there and back, and for a day away the sky there and what else it could have been. */
+  ways?: Way & { looked: string }
+  sky?: Sky | null
+  spot?: Spot
+  compared?: Compared
+}
+/* ── A day away (live/trip.mjs): what is so of each place, from those who know it (live/travel.mjs) ── */
+export interface Source {
+  name: string
+  url: string
+}
+export interface Ride {
+  from: string
+  to: string
+  leaves: number
+  arrives: number
+  line: string
+  company: string
+  url: string
+  isTrain: boolean
+  stops: number
+}
+/** One way to go by train, in hours of that day; before and after it one walks. */
+export interface Connection {
+  id: string
+  leaves: number
+  arrives: number
+  changes: number
+  before: number
+  after: number
+  fare: string
+  rides: readonly Ride[]
+}
+interface Took {
+  /** One way. */
+  hours: number
+  source: Source
+}
+export type Way =
+  | (Took & { by: 'car'; km: number; line: string; traffic: boolean })
+  | (Took & { by: 'train'; trains: { there: readonly Connection[]; back: readonly Connection[] } })
+export interface SkyHour {
+  hour: number
+  temp: number | null
+  sky: 'clear' | 'some clouds' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'thunder'
+  /** How likely it is to rain or snow, of a hundred. */
+  wet: number | null
+  wind: number | null
+}
+export interface Sky {
+  hours: readonly SkyHour[]
+  /** What a model of the weather reckons: how many centimetres lie, and fall that day. */
+  snow: { depth: number | null; falls: number } | null
+  height: number | null
+  source: Source
+  snowSource: Source | null
+}
+export interface At {
+  lat: number
+  lng: number
+  url: string
+}
+export interface Spot {
+  id: string
+  name: string
+  town: string
+  what: string
+  /** What its own page says of right now. */
+  news: string
+  newsSource: string
+  /** Whether that page says that there is snow now. */
+  snow: 'yes' | 'no' | 'unknown'
+  source: string
+  at: At | null
+  way: Way | null
+  sky: Sky | null
+}
+export interface Wants {
+  isFixed: boolean
+  where: string
+  home: string
+  by: 'car' | 'train'
+  /** So many hours at most, one way. */
+  limit: number | null
+  needs: 'snow' | 'sun' | 'none'
+  leave: number | null
+  backBy: number | null
+  wishes: readonly string[]
+}
+export interface Compared {
+  wants: Wants
+  home: (At & { name: string }) | null
+  spots: readonly Spot[]
+  looked: string
+}
+export interface Retrip {
+  does: 'limit' | 'choose' | 'by' | 'times' | 'search' | 'week' | 'plan' | 'show' | 'nothing'
+  limit: number | null
+  id: string
+  by: 'car' | 'train' | 'none'
+  leave: number | null
+  backBy: number | null
+  where: string
 }
 export interface PlanBlock {
   id: string
@@ -92,11 +200,13 @@ export interface PlanBlock {
   len: number
   place: string | null
   /** What is certain of it: a way's time may be made up, a place's hours may not have been found. */
-  state: 'said' | 'simulated' | 'own' | 'checked' | 'unsure'
+  state: 'said' | 'simulated' | 'own' | 'checked' | 'unsure' | 'looked'
   open: readonly { day: number; from: number; until: number }[] | null
   source: string
   /** It is on that day, and has no hour. */
   allDay?: boolean
+  /** Which of the trains that were looked up. */
+  train?: string | null
 }
 export interface Planned {
   title: string
@@ -146,6 +256,10 @@ export interface Entry {
   took: string
   /** Looked up: how long one way takes, what it is, and where from. */
   drive?: number | null
+  /** The way home, where that takes another time. */
+  back?: number | null
+  /** When the day there begins, as it was planned (live-trip.ts); an hour of theirs counts before it. */
+  at?: number | null
   what?: string
   source?: string
   weather?: Found['weather']
@@ -193,18 +307,10 @@ export interface WeekTold {
   gone: readonly string[]
   puts: readonly (Put & { id: string })[]
   outs: readonly string[]
+  /** The outing their words are about by itself. */
+  trip: string
   start: string
   ask: string
-}
-export interface Outing {
-  name: string
-  what: string
-  len: number
-  drive: number | null
-  way: string
-  weather: string
-  isForecast: boolean
-  sources: { place: string; way: string; weather: string }
 }
 /** What it is at on the web, on the way. */
 export interface Tell {
@@ -278,7 +384,10 @@ interface Answers {
   carry: { needs: boolean; how: string; ask: string }
   look: { says: string; source: string; found: boolean }
   week: WeekTold
-  outing: Outing
+  spots: Compared
+  ways: Pick<Compared, 'spots' | 'looked'>
+  retrip: Retrip
+  map: { key: string }
   calendar: { file: string }
   voice: { sdp: string; call: string }
   goes: { ok: boolean; known: boolean }
@@ -318,9 +427,11 @@ const PATIENCE = {
   replan: 120_000,
   list: 45_000,
   carry: 8000,
+  ways: 25_000,
+  retrip: 12_000,
   look: 45_000,
   week: 20_000,
-  outing: 90_000,
+  spots: 100_000,
   goes: 8000,
 }
 const isTimed = (what: string): what is keyof typeof PATIENCE => what in PATIENCE
@@ -370,7 +481,7 @@ async function inLines<Is>(r: Response, came: (line: object) => void): Promise<I
   return takes(left) as Is
 }
 /** As `ask`, where it takes a while and tells what it is at. */
-export async function asksLong<What extends 'found' | 'replan' | 'look' | 'outing'>(
+export async function asksLong<What extends 'found' | 'replan' | 'look' | 'spots'>(
   what: What,
   body: object,
   came: (tell: Tell) => void,

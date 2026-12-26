@@ -1,7 +1,8 @@
 // The live space on one's own computer: Luis's page as it is built (vite.live.config.ts), and behind it what asks the models.
 //   OPENAI_API_KEY=... node server.mjs        then open http://127.0.0.1:4762
+// With GOOGLE_MAPS_API_KEY routes, trains, places and the hours of the sky are Google's (travel.mjs); without it no train is known.
 // It stops spending at LIMIT dollars each time it is started. The key stays in this process, and nothing goes to anyone but OpenAI,
-// except a mail the person sends themselves with a press, where it was started with RESEND_API_KEY too (mail.mjs).
+// except the places of a trip to those who know the way and the weather, and a mail the person sends themselves with a press, where it was started with RESEND_API_KEY too (mail.mjs).
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -10,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { asker } from './ask.mjs'
 import { mailer } from './mail.mjs'
 import { calendarFile } from './plan-rules.mjs'
+import { traveller } from './travel.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const stops = (why) => {
@@ -52,7 +54,9 @@ setInterval(() => {
 }, 1000).unref()
 
 /* ── What the page may ask for ── */
-const ask = asker({ key, charge, hold, note: console.log })
+const maps = (process.env.GOOGLE_MAPS_API_KEY ?? '').trim()
+const travel = traveller({ key: maps, note: console.log })
+const ask = asker({ key, charge, hold, travel, note: console.log })
 const answers = {
   decide: ask.decide,
   write: ask.write,
@@ -74,7 +78,11 @@ const answers = {
   carry: ask.carry,
   look: ask.look,
   week: ask.week,
-  outing: ask.outing,
+  spots: ask.spots,
+  ways: ask.ways,
+  retrip: ask.retrip,
+  /** The map itself is drawn in the page, by Google's own script, which needs the key there. It goes to this page alone. */
+  map: () => ({ key: maps }),
   /** The plan as a file that any calendar opens. */
   calendar: ({ plan }) => ({ file: calendarFile(plan) }),
   mail: async (asked, signal) => ({ ...(await ask.mail(asked, signal)), sends: Boolean(process.env.RESEND_API_KEY) }),

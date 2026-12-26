@@ -6,6 +6,7 @@ import { datesOf } from './now.mjs'
 import { painter } from './paint.mjs'
 import { planner, seenOnly } from './plan.mjs'
 import { weeks } from './week.mjs'
+import { tripper } from './trip.mjs'
 import { settled, unsaid } from './words.mjs'
 
 const API = process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1'
@@ -211,7 +212,7 @@ const choice = (name, instructions, choices) => ({
 /** How sure one has to be to do something rather than talk. */
 const SURE = 0.5
 
-export function asker({ key, charge, hold, note = () => {} }) {
+export function asker({ key, charge, hold, travel, note = () => {} }) {
   const headers = { authorization: `Bearer ${key}`, 'content-type': 'application/json' }
   const read = async (r, what) => {
     const j = await r.json().catch(() => ({}))
@@ -403,9 +404,11 @@ export function asker({ key, charge, hold, note = () => {} }) {
     ),
   ]
 
+  const trips = tripper({ shaped, searched, talk, model: MODEL.decides, travel, seenOnly })
   return {
-    ...planner({ shaped, searched, talk, models: MODEL, note }),
-    ...weeks({ shaped, searched, talk, model: MODEL.decides, seenOnly }),
+    ...planner({ shaped, searched, talk, models: MODEL, note, waysOf: trips.waysOf }),
+    ...trips,
+    ...weeks({ shaped, talk, model: MODEL.decides }),
     ...painter({ headers, read, charge, hold, shaped, talk, written, model: MODEL.writes, looks: MODEL.decides }),
     /** While they still speak: which part of the text they seem to mean. Nothing is done with it but to show it. */
     async means({ letter, latest }, signal) {

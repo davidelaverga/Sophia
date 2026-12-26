@@ -55,7 +55,7 @@ interface Kept extends Spot {
 const NOTHING: Spot = { id: '', day: 0, from: 0, sure: true }
 const isKept = (spot: Spot): spot is Kept => 'plan' in spot
 
-const link = (url: string): HTMLElement =>
+export const link = (url: string): HTMLElement =>
   make('a', { href: url, target: '_blank', rel: 'noreferrer noopener' }, new URL(url).hostname.replace(/^www\./u, ''))
 const month = (date: string) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -81,7 +81,7 @@ export class LivePlan extends Weekend {
   private picked: string | null = null
   trip: Trip
 
-  constructor(space: Space, id: string, trip: Trip, days: Planned['days']) {
+  constructor(space: Space, id: string, trip: Trip, days: Planned['days'], wide?: number) {
     const plan: Planned = {
       title: 'A plan',
       why: '',
@@ -99,6 +99,7 @@ export class LivePlan extends Weekend {
       hours: plan.hours,
       blocks: [],
       ...(trip.kind === 'week' && { tall: WEEK.tall(), wide: WEEK.wide }),
+      ...(wide !== undefined && { wide }),
     }
     super(space, content)
     this.is = plan
@@ -149,14 +150,16 @@ export class LivePlan extends Weekend {
     const { found, blocks, days } = this.is
     const sub = this.el.querySelector('.self-sub')
     if (sub) sub.textContent = [found.place, this.trip.party, daysAre(this.daysSeen(days))].filter(Boolean).join(', ')
-    const { weather } = found
-    const some: (Node | string)[] = []
-    if (weather.says !== '') some.push(`${weather.isForecast ? 'Forecast' : 'Weather'}: ${weather.says} `)
-    if (weather.says !== '' && weather.source !== '') some.push(link(weather.source), ' ')
+    const some = [...this.weatherSaid()]
     if (blocks.some(({ state }) => state === 'simulated'))
       some.push(make('b', {}, 'Travel times are simulated, not looked up.'))
     this.notes.replaceChildren(...some, ...this.besides())
     this.about()
+  }
+  protected weatherSaid(): readonly (Node | string)[] {
+    const { says, isForecast, source } = this.is.found.weather
+    if (says === '') return []
+    return [`${isForecast ? 'Forecast' : 'Weather'}: ${says} `, ...(source === '' ? [] : [link(source), ' '])]
   }
   protected daysSeen(days: Planned['days']): Planned['days'] {
     return days
@@ -186,7 +189,16 @@ export class LivePlan extends Weekend {
       : open.map(({ from, until }) => `${clock(from)} to ${clock(until)}`).join(' and ')
     const says = this.saysOf(b, isAlways, hours)
     const more = [place?.what, b.note].filter(Boolean).join(' ')
-    this.foot.replaceChildren(make('b', {}, b.name), ` ${says} ${more} `, ...(b.source === '' ? [] : [link(b.source)]))
+    this.foot.replaceChildren(
+      make('b', {}, b.name),
+      ` ${says} ${more} `,
+      ...(b.source === '' ? [] : [link(b.source)]),
+      ...this.more(b),
+    )
+  }
+  /** What else there is of one of it. */
+  protected more(_b: PlanBlock): readonly (Node | string)[] {
+    return []
   }
   /** How sure one of it is, and why. */
   protected saysOf(b: PlanBlock, isAlways: boolean, hours: string): string {
@@ -201,9 +213,10 @@ export class LivePlan extends Weekend {
             b.day,
           )} ${hours}.`,
       unsure: 'I didn’t find when it’s open. Check before you go.',
+      looked: 'Looked up, as it goes that day.',
     }[b.state]
   }
-  private picks(id: string): void {
+  protected picks(id: string): void {
     this.picked = id
     this.about()
   }
@@ -283,7 +296,11 @@ export class LivePlan extends Weekend {
     return { ...is, said: said.join(' ') }
   }
   /** A way really goes then, as they said; false where the rest of the day no longer goes with it. */
-  goes(id: string, to: { day: number; from: number; len: number }): boolean {
+  goes(
+    id: string,
+    to: { day: number; from: number; len: number },
+    how: Partial<Pick<PlanBlock, 'state' | 'train' | 'note'>> = {},
+  ): boolean {
     const is = this.whole
     const way = is.blocks.find((b) => b.id === id)
     if (!way) return false
@@ -294,7 +311,10 @@ export class LivePlan extends Weekend {
       return b.day > to.day || (b.day === to.day && b.from + b.len > to.from)
     })
     if (clashes) return false
-    this.becomes({ ...is, blocks: is.blocks.map((b) => (b.id === id ? { ...b, ...to, state: 'said' as const } : b)) })
+    this.becomes({
+      ...is,
+      blocks: is.blocks.map((b) => (b.id === id ? { ...b, ...to, state: 'said' as const, ...how } : b)),
+    })
     return true
   }
   takesOut(id: string): string | null {
@@ -335,6 +355,7 @@ export class LivePlan extends Weekend {
       said: ' (they gave this time)',
       own: '',
       checked: '',
+      looked: '',
     }
     return days
       .flatMap((_, i) => {

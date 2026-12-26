@@ -1,0 +1,323 @@
+// A day away as one looks at it before one goes: where it is and how one gets there, what else it could have been, what the sky does by the
+// hour, and the day itself step by step, each with where it is from. It is a plan like any other (live-plan-card.ts): it has its versions, it
+// is told, mailed and put into a calendar the same way, and only looks another way. What it knows was looked up (live/trip.mjs).
+import { make } from '../src/next/self/things/thing.ts'
+import type { Space, Who } from '../src/next/self/types.ts'
+import type { Compared, Connection, PlanBlock, Planned, Sky, SkyHour, Source, Spot, Trip, Way } from './live-ask.ts'
+import { LivePlan, link } from './live-plan-card.ts'
+import { draw, TripMap, type Mark } from './live-trip-map.ts'
+import { chooses, comparedInWords, factsOf, isNear, took } from './live-trip-rules.ts'
+import { clock } from './live-week-rules.ts'
+
+/** What a press on it does. */
+export interface Presses {
+  spot: (card: LiveTrip, id: string) => void
+  train: (card: LiveTrip, way: PlanBlock, train: Connection) => void
+}
+const at = (looked: string): string => {
+  const is = new Date(looked)
+  return Number.isNaN(is.getTime()) ? '' : `, looked up at ${clock(is.getHours() + is.getMinutes() / 60)}`
+}
+const from = ({ name, url }: Source): HTMLElement =>
+  make('a', { href: url, target: '_blank', rel: 'noreferrer noopener' }, name)
+
+/* ── The sky, drawn ── */
+const SUN = () => draw('circle', { cx: 9, cy: 9, r: 4.5, class: 'live-sky-sun' })
+const CLOUD = () =>
+  draw('path', { d: 'M8 18a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.4A3.4 3.4 0 0 1 17.6 18Z', class: 'live-sky-cloud' })
+const drops = (kind: string, ...xs: number[]) =>
+  xs.map((x) => draw('path', { d: `M${String(x)} 20.5v${kind === 'snow' ? '.01' : '2.5'}`, class: `live-sky-${kind}` }))
+const SKY: Readonly<Record<SkyHour['sky'], () => readonly SVGElement[]>> = {
+  clear: () => [draw('circle', { cx: 12, cy: 12, r: 6, class: 'live-sky-sun' })],
+  'some clouds': () => [SUN(), CLOUD()],
+  cloudy: () => [CLOUD()],
+  fog: () => [6, 11, 16].map((y) => draw('path', { d: `M4 ${String(y)}h16`, class: 'live-sky-fog' })),
+  rain: () => [CLOUD(), ...drops('rain', 9, 13, 17)],
+  snow: () => [CLOUD(), ...drops('snow', 9, 13, 17)],
+  thunder: () => [CLOUD(), draw('path', { d: 'M13 16l-2.5 4h3L12 23', class: 'live-sky-bolt' })],
+}
+function hourOf({ hour, temp, sky, wet }: SkyHour): HTMLElement {
+  const svg = draw('svg', { viewBox: '0 0 24 24', role: 'img', 'aria-label': sky }, ...SKY[sky]())
+  const isWet = wet !== null && wet >= 20
+  return make(
+    'li',
+    { title: `${clock(hour)}: ${sky}` },
+    make('span', {}, String(hour)),
+    svg,
+    make('b', {}, temp === null ? '' : `${String(Math.round(temp))}°`),
+    make('small', {}, isWet ? `${String(wet)}%` : ''),
+  )
+}
+const DAYTIME = { from: 7, to: 21 }
+function skyIn(is: Sky | null, looked: string): (Node | string)[] {
+  if (!is || is.hours.length === 0)
+    return [make('p', {}, 'There is no forecast for that day yet: it comes about ten days before.')]
+  const hours = is.hours.filter(({ hour }) => hour >= DAYTIME.from && hour <= DAYTIME.to && hour % 2 === 0)
+  const { snow, snowSource } = is
+  const lies =
+    snow && snowSource && ((snow.depth ?? 0) > 0 || snow.falls > 0)
+      ? [
+          ` About ${String(snow.depth ?? 0)} cm of snow on the ground${snow.falls > 0 ? `, and ${String(snow.falls)} cm more that day` : ''}, reckoned by `,
+          from(snowSource),
+          '.',
+        ]
+      : []
+  return [
+    make('ol', { class: 'live-trip-hours', 'aria-label': 'The sky by the hour' }, ...hours.map(hourOf)),
+    make('p', {}, 'Forecast: ', from(is.source), `${at(looked)}.`, ...lies),
+  ]
+}
+
+/* ── The trains, one under another ── */
+const changesIn = ({ changes }: Connection): string =>
+  changes === 0 ? 'direct' : `${String(changes)} change${changes > 1 ? 's' : ''}`
+function rowOf(it: Connection): HTMLElement {
+  const stops = it.rides.map(({ from: a, to: b, leaves, arrives, line, company }) =>
+    make(
+      'li',
+      {},
+      make('b', {}, clock(leaves)),
+      ` ${a} `,
+      make('i', {}, [line, company].filter(Boolean).join(', ')),
+      ` ${b} `,
+      make('b', {}, clock(arrives)),
+    ),
+  )
+  return make('ol', { class: 'live-trip-rides' }, ...stops)
+}
+
+/** One after another, each with its full stop. */
+const sentences = (...all: readonly (string | undefined)[]): string =>
+  all.flatMap((one) => (one ? [/[.!?]$/u.test(one) ? one : `${one}.`] : [])).join(' ')
+const STATE: Readonly<Record<PlanBlock['state'], string>> = {
+  looked: 'looked up',
+  checked: '',
+  unsure: 'hours not found',
+  said: 'your time',
+  simulated: 'time not looked up',
+  own: '',
+}
+
+export class LiveTrip extends LivePlan {
+  private readonly map = new TripMap()
+  private readonly way = make('div', { class: 'live-trip-way' })
+  private readonly sky = make('div', { class: 'live-trip-sky' })
+  private readonly spots = make('ol', { class: 'live-trip-spots', 'aria-label': 'Places compared' })
+  private readonly steps = make('ol', { class: 'live-trip-steps', 'aria-label': 'The day, step by step' })
+  private readonly each = new Map<string, HTMLElement>()
+  private readonly presses: Presses
+  /** Told whenever there is another version of it: their week goes along. */
+  follows: (() => void) | null = null
+
+  constructor(space: Space, id: string, trip: Trip, days: Planned['days'], presses: Presses) {
+    super(space, id, trip, days, 960)
+    this.presses = presses
+    this.el.classList.add('live-trip')
+    const where = make('div', { class: 'live-trip-where' }, this.map.el, this.way, this.sky, this.spots)
+    this.grid.before(make('div', { class: 'live-trip-both' }, where, this.steps))
+    this.steps.addEventListener('focusin', (e) => {
+      const step = e.target instanceof Element ? e.target.closest<HTMLElement>('li') : null
+      if (step?.dataset['b'] !== undefined) this.picks(step.dataset['b'])
+    })
+    this.draws()
+  }
+  get compared(): Compared | null {
+    return this.is.found.compared ?? null
+  }
+  get chosen(): Spot | null {
+    return this.is.found.spot ?? null
+  }
+  /** Which day it is. */
+  get date(): string {
+    return this.is.days[0]?.date ?? ''
+  }
+
+  /* ── What there is of it ── */
+  /** The places are known, and one of them is it; the day there comes after. */
+  takesPlaces(compared: Compared, spot: Spot | null): void {
+    const { found, ...is } = this.whole
+    const { spot: _spot, ways: _ways, sky: _sky, ...rest } = found
+    this.becomes({
+      ...is,
+      blocks: spot !== null && spot.town === found.spot?.town ? is.blocks : [],
+      found: {
+        ...rest,
+        compared,
+        ...(spot && { spot, place: spot.name, sky: spot.sky }),
+        ...(spot?.way && { ways: { ...spot.way, looked: compared.looked } }),
+      },
+    })
+  }
+  override becomes(plan: Planned): void {
+    super.becomes(plan)
+    this.draws()
+  }
+  private draws(): void {
+    const { found, blocks } = this.is
+    const { compared, spot, ways } = found
+    const looked = compared?.looked ?? ''
+    const isTrain = ways?.by === 'train'
+    // What is known of trains is not shown on a map, nor beside one: Google asks for that in Europe.
+    this.map.el.hidden = isTrain || !spot?.at
+    if (!isTrain) this.map.shows({ marks: this.marks(), line: ways?.by === 'car' ? ways.line : '' })
+    this.way.replaceChildren(...this.wayIn(ways, looked))
+    this.sky.replaceChildren(...(spot ? skyIn(spot.sky, looked) : []))
+    const all = compared && compared.spots.length > 1 ? this.inOrder(compared) : []
+    this.spots.replaceChildren(...all.map((one, i) => this.spotIn(one, i, compared ?? null)))
+    this.each.clear()
+    this.steps.replaceChildren(...blocks.map((b) => this.stepIn(b)))
+    this.place()
+  }
+  /** The nearest first: "the second one" is the second they see. */
+  inOrder({ spots }: Compared): readonly Spot[] {
+    return spots.toSorted((a, b) => (a.way?.hours ?? 99) - (b.way?.hours ?? 99))
+  }
+  private marks(): Mark[] {
+    const { compared, chosen: spot } = this
+    if (!compared) return []
+    const home = compared.home ? [{ sign: '', name: compared.home.name, at: compared.home, isChosen: false }] : []
+    const some = this.inOrder(compared).flatMap((one, i) =>
+      one.at ? [{ sign: String(i + 1), name: one.name, at: one.at, isChosen: one.id === spot?.id }] : [],
+    )
+    return [...home, ...some]
+  }
+  private wayIn(is: (Way & { looked: string }) | undefined, looked: string): (Node | string)[] {
+    const { chosen: spot, compared } = this
+    if (!spot || !compared) return []
+    if (!is)
+      return [
+        make(
+          'p',
+          {},
+          `I didn’t find out how long the way takes${compared.wants.by === 'train' ? ', or which trains go' : ''}.`,
+        ),
+      ]
+    const home = compared.home?.name ?? compared.wants.home
+    if (is.by === 'car')
+      return [
+        make(
+          'p',
+          {},
+          make('b', {}, `${took(is.hours)} by car`),
+          ` from ${home}, ${String(is.km)} km each way. `,
+          from(is.source),
+          `${is.traffic ? ', with the traffic to expect' : ', without traffic'}${at(looked)}.`,
+        ),
+      ]
+    return [
+      ...(['there', 'back'] as const).map((way) => this.trainsIn(way, is.trains[way])),
+      make('p', {}, 'Trains: ', from(is.source), `${at(looked)}. Check before you go: I can’t buy tickets.`),
+    ]
+  }
+  private trainsIn(kind: 'there' | 'back', all: readonly Connection[]): HTMLElement {
+    const block = this.is.blocks.find((b) => b.kind === kind)
+    const it = all.find(({ id }) => id === block?.train) ?? (block ? null : all[0])
+    const others = all.filter((one) => one !== it)
+    const other = (one: Connection) => {
+      const press = make('button', { type: 'button' }, clock(one.leaves))
+      press.title = `${clock(one.leaves)} to ${clock(one.arrives)}, ${changesIn(one)}`
+      press.addEventListener('click', () => block && this.presses.train(this, block, one))
+      return press
+    }
+    const says = it ? `${took(it.arrives - it.leaves)}, ${changesIn(it)}${it.fare ? `, ${it.fare}` : ''}` : ''
+    return make(
+      'section',
+      { class: 'live-trip-train' },
+      make('h3', {}, kind === 'there' ? 'There' : 'Back', make('small', {}, says)),
+      it ? rowOf(it) : null,
+      others.length > 0 ? make('p', { class: 'live-trip-others' }, 'Also at ', ...others.map(other)) : null,
+    )
+  }
+  private spotIn(one: Spot, i: number, compared: Compared | null): HTMLElement {
+    const { wants } = compared ?? { wants: null }
+    const isChosen = one.id === this.chosen?.id
+    const isFar = wants !== null && one.way !== null && !isNear(one, wants)
+    const facts = [...(isFar ? ['too far'] : []), ...factsOf(one, wants?.needs ?? 'none')]
+    const press = make(
+      'button',
+      { type: 'button', 'aria-pressed': isChosen ? 'true' : 'false' },
+      make('span', {}, String(i + 1)),
+      make('b', {}, one.name),
+      make('small', {}, facts.join(' · ')),
+    )
+    press.addEventListener('click', () => this.presses.spot(this, one.id))
+    const news = one.news === '' ? [] : [make('p', { title: one.news }, link(one.newsSource), ` ${one.news}`)]
+    return make('li', { 'data-far': isFar }, press, ...news)
+  }
+  private stepIn(b: PlanBlock): HTMLElement {
+    const place = this.is.found.places.find(({ id }) => id === b.place)
+    const open = (b.open ?? []).filter(({ day }) => day === b.day)
+    const isAlways = open.some((one) => one.until - one.from >= 24)
+    const hours =
+      open.length === 0 || isAlways
+        ? ''
+        : `open ${open.map((one) => `${clock(one.from)} to ${clock(one.until)}`).join(' and ')}`
+    const sure = [STATE[b.state], hours].filter(Boolean).join(', ')
+    const its = b.source === '' ? [] : [link(b.source)]
+    const isWay = b.kind === 'there' || b.kind === 'back'
+    const says = sentences(b.note, place?.what, isWay ? `You arrive at ${clock(b.from + b.len)}` : '')
+    const step = make(
+      'li',
+      { 'data-b': b.id, 'data-kind': b.kind, tabindex: 0 },
+      make('span', { class: 'live-trip-when' }, clock(b.from), make('small', {}, took(b.len))),
+      make(
+        'div',
+        {},
+        make('b', {}, b.name),
+        make('p', { title: says }, says),
+        make('small', {}, sure, sure !== '' && its.length > 0 ? ' · ' : '', ...its),
+      ),
+    )
+    this.each.set(b.id, step)
+    return step
+  }
+
+  /* ── As a plan has it ── */
+  override blockEl(id: string): HTMLElement | null {
+    return (this.each as LiveTrip['each'] | undefined)?.get(id) ?? null
+  }
+  override place(): void {
+    super.place()
+    for (const [id, el] of (this.each as LiveTrip['each'] | undefined) ?? [])
+      el.toggleAttribute('data-on', this.has(id))
+  }
+  protected override weatherSaid(): readonly (Node | string)[] {
+    return this.is.found.sky ? [] : super.weatherSaid()
+  }
+  protected override besides(): readonly (Node | string)[] {
+    const { compared, spot } = this.is.found
+    if (!compared || !spot) return []
+    const is = chooses(compared)
+    return is.but !== '' && is.spot?.id === spot.id ? [make('b', {}, is.but)] : []
+  }
+  protected override get hint(): string {
+    return (this.compared?.spots.length ?? 0) > 1
+      ? 'Press another place to go there instead, or tell me.'
+      : 'Tell me what should be different.'
+  }
+  override get how(): string | null {
+    return null
+  }
+  override keep(who: Who, what: string): void {
+    super.keep(who, what)
+    this.follows?.()
+  }
+  override undo(): void {
+    super.undo()
+    this.follows?.()
+  }
+  override goBack(): void {
+    super.goBack()
+    this.follows?.()
+  }
+  override get inWords(): string {
+    const { found } = this.is
+    const { compared, spot } = found
+    const facts = spot ? `The way to ${spot.name}: ${factsOf(spot, compared?.wants.needs ?? 'none').join(', ')}.` : ''
+    const others =
+      compared && compared.spots.length > 1
+        ? `Places that were compared:\n${comparedInWords(compared, spot?.id ?? '')}`
+        : ''
+    return [super.inWords, facts, others].filter(Boolean).join('\n')
+  }
+}

@@ -1,7 +1,8 @@
 // A weekend, a trip or a day, planned from what a person said: what is known of it, what there really is there (looked up on the web, each
 // with where it stands), and the days themselves. What was not found out is never passed off as if it was: a train's time is made up here
 // and says so, and a place whose hours nobody found is marked as not checked.
-import { asLines, faults, hoursOf, isNamed, settledPlan } from './plan-rules.mjs'
+import { clockOf } from './now.mjs'
+import { asLines, faults, hoursOf, isNamed, settledPlan, skyLine, waysLines } from './plan-rules.mjs'
 
 const DAY = 86_400_000
 const text = { type: 'string' }
@@ -49,7 +50,7 @@ const TRIP = `Someone wants time planned: a weekend, a trip, a day out, an eveni
 "kind": "week" if it is about their own days and what belongs in them: work, workouts, meetings, appointments, errands, dinners, all of it in one calendar, even if an outing or a hike is among it. "help me organize my week", "plan my day tomorrow" and "plan an activity for this week" are that. "trip" if it is about one thing: some days away, a weekend together, a day out or an evening, where the question is what to do there.
 "where": the town, the region or the kind of place they want, in their words ("Camogli", "somewhere by the sea in Liguria"). Empty if they said nothing about it. For time at home or in their own town, that.
 "isPlace": true if "where" names one town or place, false if it is still open which.
-"start": the first day as a date from the calendar, empty if they did not say when. "This weekend" is the coming Saturday, or today if it is Saturday or Sunday; "next weekend" is the one after that; "a weekend in January" is the first whole one in it that is still to come. For a weekend with Friday, the Friday.
+"start": the first day as a date from the calendar, empty if they did not say when. "This weekend" is the coming Saturday, or today if it is Saturday or Sunday; "next weekend" is the one after that; "a weekend in January" is the first whole one in it that is still to come. For a weekend with Friday, the Friday. A day that is nearly over is not meant: from the afternoon on, the name of today's weekday is that day next week, unless they say "today" or "tonight".
 "days": how many days, 1 to 7. Their week is 7, whatever is in it. A weekend is 2, and 3 if they leave on Friday or say a long weekend. A day or an evening is 1.
 "from": where they start from, empty if they did not say.
 "by": how they travel. "none" if they stay where they are, "unknown" if they did not say.
@@ -73,7 +74,9 @@ Use what they said first of all. Then the places that were found, by their id: o
 Leave room. Two to four things a day, with breaks between them, one stretch of free time a day where the days allow it, and never a race. Each day has something to look forward to. Eat at the hours of that country. If rain is expected, have something under a roof that day.
 "day" counts from 0. "from" and "len" are hours as numbers, in quarters: 13.5 is half past one. Nothing overlaps. Everything lasts at least 1. A day begins at 8 at the earliest and ends by 23.
 "kind": "there" is the way there and "back" the way home, where they travel; the first is the first thing of the trip, and the last is the last. "free" is a stretch with nothing in it. All the rest is "thing".
-"by": for the ways, how they travel, otherwise "none". If they gave a time for a train or a flight, use it and set "said" to true. Otherwise choose a likely time: it will be marked as simulated.
+"by": for the ways, how they travel, otherwise "none". If they gave a time for a train or a flight, use it and set "said" to true. Where trains were looked up, take one of them for "there" and one for "back": give its id in "train", and its times; the day is planned round them, with the time from and to the station. Where the drive was looked up, it takes that long. Otherwise choose a likely time: it will be marked as simulated. "train" is null for all else.
+A day away is spent there by daylight, and they are home by about 20, unless they want the evening there or gave an hour.
+Who has a day away sees when they set off and when they are home again: both ways are in it, and lunch, and for what is done there at least how long it takes and what helps to know.
 "look": "out" under the open sky, "eat" for meals, "see" for what is looked at, "own" for the rest.
 "name": two to five words, plain, such as "Lunch at Da Paolo" or "Walk to San Rocco". "note": at most six words, or empty.
 "title": what the plan is called, two to five words, such as "A weekend in Camogli".
@@ -142,6 +145,7 @@ const BLOCK = {
   from: number,
   len: number,
   place: maybe(text),
+  train: maybe(text),
 }
 const PLANNED = obj({ title: text, why: text, blocks: list(obj(BLOCK)) })
 
@@ -167,18 +171,32 @@ const about = ({ trip, days }) =>
   ]
     .filter(Boolean)
     .join('\n')
-const foundLines = ({ places, weather, travel }, days) =>
+/** Between when and when they are away. */
+const windowOf = ({ leave, backBy }) =>
   [
-    `Weather: ${weather.says || 'not found out'}`,
-    `The way there: ${travel.says || 'not found out'}`,
+    leave !== null && `They can set off at ${String(leave)} at the earliest.`,
+    backBy !== null && `They have to be home by ${String(backBy)}.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+const foundLines = ({ places, weather, travel, ways, sky, spot, compared }, days) =>
+  [
+    compared && windowOf(compared.wants),
+    spot &&
+      `It is settled that they go to ${spot.name}, even if the way takes longer than they once said: plan the whole day there.`,
+    spot && `${spot.name}: ${[spot.what, spot.news].filter(Boolean).join(' ')}`,
+    `Weather: ${skyLine(sky) || weather.says || 'not found out'}`,
+    ways ? waysLines(ways) : `The way there: ${travel.says || 'not found out'}`,
     'Places that were found:',
     ...places.map(
       (p) =>
         `${p.id}: ${p.name}, ${p.what}. ${p.known ? `Open: ${hoursOf(p, days) || 'on none of these days'}` : 'Hours not found'}. ${p.note}`,
     ),
-  ].join('\n')
+  ]
+    .filter(Boolean)
+    .join('\n')
 
-export function planner({ shaped, searched, talk, models, note = () => {}, now = () => new Date() }) {
+export function planner({ shaped, searched, talk, models, waysOf, note = () => {}, now = () => new Date() }) {
   const today = () => now().toLocaleDateString('en-CA')
   const thinks = (what, rules, content, schema, signal, more = {}) =>
     shaped(what, { model: models.decides, rules, content, schema, most: 1600, keep: 0.004, signal, ...more })
@@ -218,7 +236,7 @@ export function planner({ shaped, searched, talk, models, note = () => {}, now =
       const is = await thinks(
         'trip',
         TRIP,
-        `The calendar:\n${calendar(today(), 60)}\n\n${memory ? `What is beside them:\n${memory}\n\n` : ''}The conversation:\n${talk(lines)}`,
+        `It is ${clockOf(now())}.\nThe calendar:\n${calendar(today(), 60)}\n\n${memory ? `What is beside them:\n${memory}\n\n` : ''}The conversation:\n${talk(lines)}`,
         obj({
           kind: one('trip', 'week'),
           where: text,
@@ -250,13 +268,13 @@ export function planner({ shaped, searched, talk, models, note = () => {}, now =
       return { trip, missing }
     },
     /** What there is, from the web; what it does meanwhile is told on the way. */
-    async found({ trip }, signal, came = () => {}) {
+    async found({ trip, spot = null }, signal, came = () => {}) {
       const days = daysOf(trip)
       const { is, seen } = await searched(
         'find',
         {
           rules: FIND,
-          content: `Today is ${today()}.\n${about({ trip, days })}`,
+          content: `Today is ${today()}.\n${about({ trip, days })}${spot ? `\nWhat is known of it: ${spot.what} ${spot.news}\nThe way and the weather are known already: leave both empty.` : ''}`,
           schema: FOUND,
           tell: (what) => came({ tell: what }),
           calls: 7,
@@ -267,8 +285,13 @@ export function planner({ shaped, searched, talk, models, note = () => {}, now =
         const source = seenOnly(p.source, seen)
         return { ...p, id: `f${String(i + 1)}`, source, known: p.known && source !== '' }
       })
+      // For some days away the way is looked up as well, once it is clear where they go.
+      const where = { from: trip.from, by: trip.by, start: days[0].date, end: days.at(-1).date, place: is.place }
+      const ways = spot ? spot.way : await waysOf(where, signal)
       return {
         ...is,
+        ...(ways && { ways: { ...ways, looked: now().toISOString() } }),
+        ...(spot && { spot, sky: spot.sky, place: spot.name }),
         places,
         weather: { ...is.weather, source: seenOnly(is.weather.source, seen) },
         travel: { ...is.travel, source: seenOnly(is.travel.source, seen) },

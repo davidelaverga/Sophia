@@ -1,9 +1,11 @@
 // A week of one's own (live-week-rules.ts) on the plan's card (live-plan-card.ts), as a calendar is read (live-week-frame.ts): what has its
 // time, and what found room, which looks lighter. By hand and by voice it is moved by the same rules, and what is not in it yet stands above it.
+import { opens } from '../src/next/self/acts.ts'
 import { make } from '../src/next/self/things/thing.ts'
 import type { Block, Fits, Move, Refused } from '../src/next/self/things/weekend-plan.ts'
 import type { WeekendContent } from '../src/next/self/things/weekend.ts'
 import type { Space } from '../src/next/self/types.ts'
+import type { LiveTrip } from './live-trip-card.ts'
 import type { AllDay, Entry, Part, PlanBlock, Planned, Put, Room, Trip, WeekIs, WeekState } from './live-ask.ts'
 import { after, LivePlan } from './live-plan-card.ts'
 import { dateOf, firstSeen, hourOf, type Around } from './live-week-days.ts'
@@ -26,12 +28,17 @@ const nameOf = (e: Entry, { is }: Part): string => {
   return is === 'back' ? `${WAY[e.by]} back` : e.name
 }
 function stateOf(e: Entry, { id, is }: Part, { put }: WeekState): PlanBlock['state'] {
-  if (is === 'there' || is === 'back') return ['car', 'none', 'unknown'].includes(e.by) ? 'own' : 'simulated'
+  if (is === 'there' || is === 'back') {
+    if (typeof e.at === 'number') return 'looked'
+    return ['car', 'none', 'unknown'].includes(e.by) ? 'own' : 'simulated'
+  }
   return is === 'set' || id in put || (is === 'outing' && (e.from !== null || `${e.id}-main` in put)) ? 'said' : 'own'
 }
 
 export class LiveWeek extends LivePlan {
   private readonly frame: Frame
+  /** Each day away in it, as it was planned by itself (live-trip.ts). */
+  readonly trips = new Map<string, LiveTrip>()
   constructor(space: Space, id: string, trip: Trip, { days, week }: Around) {
     super(space, id, trip, days)
     this.frame = new Frame(this.grid, this.tall, () => this.tellsDays())
@@ -305,12 +312,21 @@ export class LiveWeek extends LivePlan {
     return kind === 'train' && !sure ? `${time}, simulated` : time
   }
   protected override saysOf(b: PlanBlock): string {
+    if (b.state === 'looked') return 'Looked up for that day.'
     if (b.kind !== 'thing')
       return b.state === 'simulated'
         ? 'This time is simulated, not looked up.'
         : 'It goes along with where you’re going.'
     if (b.state === 'said') return b.id in this.state.put ? 'You put it there.' : 'You gave this time.'
     return b.note === '' ? 'I found room here. Drag it, or tell me when you’d rather.' : 'I chose the time.'
+  }
+  /** A day away has more to see than has room here. */
+  protected override more(b: PlanBlock): readonly (Node | string)[] {
+    const card = this.trips.get(entryOf(b.id))
+    if (!card) return []
+    const press = make('button', { type: 'button', class: 'live-week-trip' }, 'Show the day')
+    press.addEventListener('click', () => opens(card.id))
+    return [' ', press]
   }
   override get inWords(): string {
     const { open } = this.laidOut

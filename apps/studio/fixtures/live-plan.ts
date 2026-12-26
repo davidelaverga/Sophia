@@ -7,6 +7,7 @@ import { clock } from '../src/next/self/things/weekend-plan.ts'
 import {
   ask,
   asksLong,
+  type Connection,
   type Found,
   type Missing,
   type Move,
@@ -20,8 +21,10 @@ import { tellsOf } from './live-carry.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
 import { LivePlan } from './live-plan-card.ts'
+import { changedBy, changesTrip, makesTrip, opensTrip, takesTrain, trainAsked } from './live-trip.ts'
+import { LiveTrip } from './live-trip-card.ts'
 import { LiveWeek } from './live-week-card.ts'
-import { beginsWeek, tellsWeek } from './live-week.ts'
+import { beginsWeek, tellsWeek, weekOfTrip } from './live-week.ts'
 import { by, doing, pause, stopper, type Going } from './self-act.ts'
 
 let last: LivePlan | null = null
@@ -91,7 +94,9 @@ export function leaves(): void {
 /** The week they have open, or were at last. */
 export const weekNow = (): LiveWeek | null => {
   const is = planNow()
-  return is instanceof LiveWeek ? is : null
+  if (is instanceof LiveWeek) return is
+  // A day away that is part of it.
+  return is instanceof LiveTrip ? weekOfTrip(is) : null
 }
 /** They want one: what is known of it is taken from the talk, and then it is asked, or done. */
 export function wantsPlan(): void {
@@ -177,8 +182,12 @@ async function plansOn(a: Going): Promise<void> {
   if (!mine) return rest()
   const trip = await knows(mine, a)
   if (!trip) return
-  mine.plan ??= opensNew(trip)
-  const { plan } = mine
+  if (isDayAway(trip)) return daysAway(mine, trip, a)
+  await plansDays(mine, trip, a)
+}
+async function plansDays(mine: Job, trip: Trip, a: Going): Promise<void> {
+  const plan = mine.plan && !(mine.plan instanceof LiveTrip) ? mine.plan : opensNew(trip)
+  mine.plan = plan
   const isNew = plan.versions.length === 0
   opens(plan.id)
   const found = await looksFor(mine, trip, plan, a)
@@ -205,6 +214,17 @@ async function plansOn(a: Going): Promise<void> {
     `Here it is. ${is.why}${travel[1] ?? ''}`,
   )
 }
+/** One day somewhere else, with a way there and back: that is looked up for real, and has its own look. */
+const isDayAway = (is: Trip): boolean => is.days === 1 && !['none', 'plane', 'ferry'].includes(is.by ?? '')
+async function daysAway(mine: Job, trip: Trip, a: Going): Promise<void> {
+  const was = mine.plan instanceof LiveTrip && mine.plan.versions.length === 0 ? mine.plan : null
+  const card = was ?? opensTrip(trip, daysFrom(trip))
+  mine.plan = card
+  // What they say meanwhile is a change of that day, as soon as it is there.
+  mine.isAt = 'plans'
+  await makesTrip(card, a, stop())
+  job = null
+}
 const simulated = ({ blocks }: Planned) => blocks.some(({ state }) => state === 'simulated')
 function needs(missing: Missing): void {
   if (!job) return
@@ -217,15 +237,17 @@ function needs(missing: Missing): void {
 }
 function opensNew(trip: Trip): LivePlan {
   many += 1
+  const plan = new LivePlan(space, `plan-${String(many)}`, trip, daysFrom(trip))
+  adds(plan)
+  return plan
+}
+function daysFrom(trip: Trip): Planned['days'] {
   const from = Date.parse(`${trip.start}T12:00:00Z`)
-  const days = Array.from({ length: trip.days }, (_, i) => {
+  return Array.from({ length: trip.days }, (_, i) => {
     const day = new Date(from + i * 86_400_000)
     const name = day.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
     return { date: day.toISOString().slice(0, 10), name: `${name} ${String(day.getUTCDate())}` }
   })
-  const plan = new LivePlan(space, `plan-${String(many)}`, trip, days)
-  adds(plan)
-  return plan
 }
 /** What it is at on the web is seen by her name, and what it has found on the card. */
 function finds(plan: LivePlan, { search, page, found }: Tell): void {
@@ -253,12 +275,17 @@ export function changesPlan(latest: string): void {
   const plan = planNow()
   if (!plan) return wantsPlan()
   if (plan instanceof LiveWeek) return tellsWeek(plan, latest)
+  if (plan instanceof LiveTrip) return changesTrip(plan, latest)
+  changesIn(plan, latest)
+}
+/** What changes within the days themselves. */
+function changesIn(plan: LivePlan, latest: string): void {
   opens(plan.id)
   plan.show(plan.versions.length - 1)
   const before = plan.versions.length
   orSays(
     'change the plan',
-    () => changesPlan(latest),
+    () => changesIn(plan, latest),
     async (a) => {
       hers('think', 'is looking at the plan')
       const asked = { plan: plan.whole, latest, lines: lines(), pressed: plan.pressed }
@@ -277,12 +304,17 @@ async function does(plan: LivePlan, is: Move, latest: string, a: Going): Promise
   if (is.does === 'days') return begins(plan, ['from'])
   const one = plan.whole.blocks.find(({ id }) => id === is.id)
   if (!one || is.does === 'new') return thinksAnew(plan, latest, is.search, a)
-  const what = is.does === 'remove' ? out(plan, one) : isWay(one) ? goesAt(plan, one, whereTo(one, is)) : null
-  if (what !== null) return isSo(plan, what)
-  // What no longer fits around it is planned anew.
-  if (is.does === 'remove' || isWay(one)) return thinksAnew(plan, latest, '', a)
+  if (is.does === 'remove') return isSoOrAnew(plan, out(plan, one), latest, a)
+  if (isWay(one)) {
+    const train = trainNear(plan, one, whereTo(one, is))
+    if (train && plan instanceof LiveTrip) return goesBy(plan, one, train, a)
+    return isSoOrAnew(plan, goesAt(plan, one, whereTo(one, is)), latest, a)
+  }
   return puts(plan, one.id, whereTo(one, is), { latest, isLoose: is.does === 'move' && !is.exact })
 }
+/** What no longer fits around it is planned anew. */
+const isSoOrAnew = (plan: LivePlan, what: string | null, latest: string, a: Going): Promise<void> =>
+  what === null ? thinksAnew(plan, latest, '', a) : isSo(plan, what)
 function leavesIt(is: Move): void {
   rest()
   const asked = is.ask || 'Which part of the plan do you mean?'
@@ -291,6 +323,20 @@ function leavesIt(is: Move): void {
     'The plan is like that already, and nothing was changed. If they agreed to something, take it kindly in a few words. If they want something else, ask what.',
     'It’s like that already.',
   )
+}
+/** By train they go when one goes: the nearest that was looked up, and never at another time. */
+function trainNear(plan: LivePlan, one: PlanBlock, to: To): Connection | null {
+  const { ways } = plan.whole.found
+  if (ways?.by !== 'train' || (one.kind !== 'there' && one.kind !== 'back')) return null
+  const others = ways.trains[one.kind].filter(({ id }) => id !== one.train)
+  const some = others.filter((it) => (to.from > one.from ? it.leaves > one.from : it.leaves < one.from))
+  return some.toSorted((x, y) => Math.abs(x.leaves - to.from) - Math.abs(y.leaves - to.from))[0] ?? null
+}
+async function goesBy(plan: LiveTrip, way: PlanBlock, train: Connection, a: Going): Promise<void> {
+  if (!takesTrain(plan, way, train)) return thinksAnew(plan, trainAsked(way, train), '', a)
+  rest()
+  const what = `${way.kind === 'there' ? 'The train there' : 'The train home'} goes at ${clock(train.leaves)} now, and arrives at ${clock(train.arrives)}.`
+  await tellsOf(plan, what, `The day is changed: ${what} Say that in one short sentence.`, what)
 }
 interface To {
   day: number
@@ -386,6 +432,7 @@ async function isSo(plan: LivePlan, what: string): Promise<void> {
     what,
   )
 }
+changedBy({ steps: changesIn })
 export function undoesPlan(): void {
   const plan = planNow()
   if (!plan || plan.versions.length < 2) {

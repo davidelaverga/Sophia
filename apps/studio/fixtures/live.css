@@ -597,3 +597,335 @@
 .live-week .self-block[data-low] strong {
   font-size: 11px;
 }
+
+/* A day away (live-trip-card.ts): where it is, how one gets there and what the sky does at its left, and the day step by step at its right. */
+.live-trip .self-days {
+  display: none;
+}
+.live-trip .live-plan-notes:empty {
+  display: none;
+}
+.live-trip .self-in {
+  padding: 24px 28px 22px;
+}
+.live-trip-both {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+  gap: 28px;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.live-trip-where {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+.live-trip :is(p, small) {
+  color: var(--self-soft);
+  font-size: 13px;
+}
+.live-trip-both a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.live-trip-map {
+  overflow: hidden;
+  position: relative;
+  border-radius: 18px;
+  background: var(--self-day);
+}
+.live-trip-map[hidden],
+.live-trip-map:empty,
+.live-trip-where > :empty {
+  display: none;
+}
+.live-trip-sheet {
+  height: 200px;
+}
+.live-trip-map > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.live-trip-map > p {
+  position: absolute;
+  right: 12px;
+  bottom: 6px;
+  font-size: 12px;
+}
+.live-trip-map text {
+  fill: var(--hb-ink);
+  font-size: 13px;
+  font-weight: 560;
+}
+.live-trip-map .live-trip-sign {
+  font-size: 11.5px;
+}
+.live-trip-line {
+  fill: none;
+  stroke: var(--hb-hers);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.live-trip-home {
+  fill: var(--hb-ink);
+}
+.live-trip-other {
+  fill: color-mix(in srgb, var(--hb-ink) 14%, var(--of, var(--hb-paper)));
+}
+.live-trip-chosen {
+  fill: color-mix(in srgb, var(--hb-hers) 55%, var(--of, var(--hb-paper)));
+}
+.live-trip-pin {
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 30%);
+  color: #2a2438;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.live-trip-pin[data-chosen] {
+  background: #7a63d8;
+  color: #fff;
+}
+.live-trip :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.live-trip-hours {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  margin-bottom: 6px !important;
+}
+.live-trip-hours li {
+  display: grid;
+  justify-items: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.live-trip-hours span {
+  color: var(--self-soft);
+}
+.live-trip-hours b {
+  font-weight: 600;
+}
+.live-trip-hours small {
+  min-height: 18px;
+  color: var(--live-wet, #3d74b8);
+  font-size: 12px;
+}
+[data-evening] .live-trip-hours small {
+  --live-wet: #9cc4f2;
+}
+.live-trip-hours svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+.live-sky-sun {
+  fill: #f2b64a;
+}
+.live-sky-cloud {
+  fill: color-mix(in srgb, var(--hb-ink) 32%, var(--of, var(--hb-paper)));
+}
+.live-sky-rain {
+  stroke: #4f8fd6;
+}
+.live-sky-snow {
+  stroke: #7fb4e8;
+  stroke-width: 3;
+}
+.live-sky-fog {
+  stroke: color-mix(in srgb, var(--hb-ink) 40%, transparent);
+}
+.live-sky-bolt {
+  stroke: #e3a02c;
+}
+.live-trip-train h3 {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 14px;
+  font-weight: 600;
+}
+.live-trip-train + .live-trip-train {
+  margin-top: 12px;
+}
+.live-trip-rides {
+  margin: 4px 0 !important;
+  padding: 8px 12px !important;
+  border-radius: 14px;
+  background: var(--self-day);
+}
+.live-trip-rides li + li {
+  margin-top: 4px;
+}
+.live-trip-rides b {
+  font-variant-numeric: tabular-nums;
+}
+.live-trip-rides i {
+  margin: 0 4px;
+  color: var(--self-soft);
+  font-style: normal;
+}
+.live-trip-others button {
+  min-height: 26px;
+  margin-left: 6px;
+  padding: 0 9px;
+  border-radius: 13px;
+  background: var(--self-day);
+  color: var(--hb-ink);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.live-trip-way > p {
+  margin-top: 6px;
+}
+.live-trip-way > p:first-child {
+  margin-top: 0;
+}
+.live-trip-spots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0 -8px !important;
+}
+.live-trip-spots li {
+  padding: 5px 8px 6px;
+  border-radius: 12px;
+}
+.live-trip-spots li:hover {
+  background: var(--self-day);
+}
+.live-trip-spots li:has([aria-pressed='true']) {
+  background: color-mix(in srgb, var(--hb-hers) 22%, transparent);
+}
+.live-trip-spots button {
+  display: grid;
+  grid-template-columns: 14px auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.live-trip-spots span {
+  color: var(--self-soft);
+  font-variant-numeric: tabular-nums;
+}
+.live-trip-spots b {
+  font-weight: 600;
+}
+.live-trip-spots small {
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+.live-trip .live-trip-spots :is(p, small, a) {
+  font-size: 12.5px;
+  text-wrap: nowrap;
+  white-space: nowrap;
+}
+.live-trip-spots p {
+  overflow: hidden;
+  margin-left: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-trip-spots [data-far] b {
+  font-weight: 500;
+  opacity: 0.75;
+}
+.live-trip-steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 18px;
+  padding: 0 8px 11px 0;
+  border-radius: 12px;
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-self-half);
+}
+.live-trip-steps li[data-on] {
+  opacity: 1;
+}
+/* The day runs down between the hours and what is done in them. */
+.live-trip-steps li::before {
+  position: absolute;
+  top: 6px;
+  bottom: -6px;
+  left: 66px;
+  width: 2px;
+  background: color-mix(in srgb, var(--hb-ink) 14%, transparent);
+  content: '';
+}
+.live-trip-steps li:last-child::before {
+  display: none;
+}
+.live-trip-steps li::after {
+  position: absolute;
+  top: 6px;
+  left: 62px;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--hb-hers);
+  content: '';
+}
+.live-trip-steps li[data-kind='free']::after {
+  background: color-mix(in srgb, var(--hb-ink) 30%, transparent);
+}
+.live-trip-steps li[data-meant] b {
+  text-decoration: underline;
+  text-decoration-color: var(--hb-hers);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 3px;
+}
+.live-trip-when {
+  display: grid;
+  align-content: start;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.live-trip-when small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.live-trip-steps b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.live-trip-steps p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--hb-ink);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.live-trip-steps p:empty {
+  display: none;
+}
+.live-plan .live-week-trip {
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--self-day);
+  color: var(--hb-ink);
+  font-weight: 560;
+  cursor: pointer;
+}
+@media (width < 720px) {
+  .live-trip-both {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

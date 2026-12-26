@@ -48,12 +48,13 @@ function setParts(e: Entry, { put, out }: WeekState): Part[] {
 /** With its way there and back, where that is known. */
 export function group(e: Entry, main: Put): Part[] {
   const { drive } = e
+  const back = e.back ?? drive
   const parts = [part(e, `${e.id}-main`, main, 'outing')]
   if (!drive) return parts
   return [
     part(e, `${e.id}-there`, { ...main, from: main.from - drive, len: drive }, 'there'),
     ...parts,
-    part(e, `${e.id}-back`, { ...main, from: end(main), len: drive }, 'back'),
+    part(e, `${e.id}-back`, { ...main, from: end(main), len: back ?? drive }, 'back'),
   ]
 }
 const inDay = (parts: readonly Part[]): boolean =>
@@ -65,15 +66,15 @@ const isFree = (its: readonly Part[], taken: readonly Part[]): boolean =>
 function outing(e: Entry, { put }: WeekState, taken: readonly Part[], days: Days): Part[] | null {
   const fixed = put[`${e.id}-main`]
   if (fixed) return group(e, fixed)
-  const best = e.from ?? Math.max(9.5, 8 + (e.drive ?? 0))
+  const best = e.from ?? e.at ?? Math.max(9.5, 8 + (e.drive ?? 0))
   const on = (e.days.length > 0 ? e.days : days.all).filter((day) => day >= days.first)
-  const tries = Array.from({ length: 73 }, (_, i) => 5 + i * STEP)
+  const tries = [best, ...Array.from({ length: 73 }, (_, i) => 5 + i * STEP)]
     // An hour that was said is that hour.
     .filter((from) => (e.from === null ? true : from === best))
     .toSorted((a, b) => Math.abs(a - best) - Math.abs(b - best))
   for (const day of on)
     for (const from of tries) {
-      const parts = group(e, { day, from: Math.round(from * 4) / 4, len: e.len })
+      const parts = group(e, { day, from, len: e.len })
       if (inDay(parts) && isFree(parts, taken)) return parts
     }
   return null
