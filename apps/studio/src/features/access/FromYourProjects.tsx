@@ -5,10 +5,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { createInvitation, listInvitablePeople } from '../../api/access.ts'
+import { Segmented } from '@sophia/ui'
+import { grows } from '../../app/panel/worn.ts'
 import { ROLE_NOTE } from './access-view.ts'
 import type { SheetContext } from './useAccess.ts'
 
 type Role = 'editor' | 'viewer'
+const ROLES: readonly { id: Role; label: string }[] = [
+  { id: 'editor', label: 'Editor' },
+  { id: 'viewer', label: 'Viewer' },
+]
 
 interface Sent {
   sending: boolean
@@ -95,16 +101,20 @@ export function FromYourProjects({ context, onSent, said }: Props) {
         ))}
       </ul>
       <div className="invite-from-acts">
-        <div className="field invite-from-role">
-          <select
-            aria-label="Invite as"
-            value={role}
-            onChange={(e) => setRole(e.target.value === 'viewer' ? 'viewer' : 'editor')}
-          >
-            <option value="editor">Editor</option>
-            <option value="viewer">Viewer</option>
-          </select>
-        </div>
+        {grows() ? (
+          <Segmented role="group" label="Invite as" size="sm" items={ROLES} value={role} onChange={setRole} />
+        ) : (
+          <div className="field invite-from-role">
+            <select
+              aria-label="Invite as"
+              value={role}
+              onChange={(e) => setRole(e.target.value === 'viewer' ? 'viewer' : 'editor')}
+            >
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+            </select>
+          </div>
+        )}
         <button
           type="button"
           className="pill primary"

@@ -1,5 +1,6 @@
 // What the way in says (docs/plans/one-moment.md), pure: each line says what happens, whose it is and what comes next, and each
 // press what it does. New words, to be approved.
+import type { Place } from '../../app/route.ts'
 import type { AuthState } from '../../app/auth.ts'
 import { veiled } from '../../app/remembered.ts'
 
@@ -42,9 +43,13 @@ export const offers = (account: string) =>
   `This link signs you in to Sophia as ${account}. Continue only if that address is yours.`
 
 /** What is going on once there is nothing left for the person to do. */
-export function opening(status: AuthState['status'], home: boolean): string {
-  if (status !== 'signed_in') return 'Signing you in'
-  return home ? 'Opening your Home' : 'Opening your project'
+export const opening = (status: AuthState['status'], to: Place | 'project'): string =>
+  status === 'signed_in' ? OPENING[to] : 'Signing you in'
+const OPENING: Record<Place | 'project', string> = {
+  home: 'Opening your Home',
+  work: 'Opening your projects',
+  personal: 'Opening your space',
+  project: 'Opening your project',
 }
 export const stillOpening = (words: string) => `Still ${words.charAt(0).toLowerCase()}${words.slice(1)}`
 

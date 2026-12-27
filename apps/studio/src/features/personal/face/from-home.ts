@@ -1,12 +1,11 @@
 // From Home to the person's own space without a cut (docs/plans/personal-face-to-face.md): what the two have in common is told by the one
 // to the other, so that it goes on from where it is seen; and the rest of Home makes way for it. It is of this page and this moment.
-import { isAskedHome, whereLeft } from '../../../app/passage.ts'
+import { isAskedHome, justLeft } from '../../../app/passage.ts'
 import { calm, GLIDE } from '../../home/moves.ts'
 
 /** Longer than that, it wasn't from there that one came. */
 const FRESH = 1500
 const TAKES = 520
-let left: { words: DOMRect | null; at: number } | null = null
 /** The rest of Home while it goes: behind what comes, once there is something to be behind of. */
 let leaving: HTMLElement | null = null
 
@@ -48,22 +47,18 @@ function makesWay(home: HTMLElement): void {
 /** Home is being left for it. */
 export function leavesHome(): void {
   const home = document.querySelector<HTMLElement>('main.vh-home[data-boards]')
-  if (!home) return
-  left = { words: home.querySelector('.hb-space .hb-said')?.getBoundingClientRect() ?? null, at: performance.now() }
-  if (!calm()) makesWay(home)
+  if (home && !calm()) makesWay(home)
 }
 
 /** What of it can come from somewhere (next/self/stage.ts). */
 interface Comes {
   herFrom: (at: { x: number; y: number; r: number }) => void
 }
-/** She comes from where she was on Home, where one was just there. */
+/** She comes from where she was in the place one was in just now: Home, or a room. */
 export function fromHome(stage: Comes): void {
-  const [is, her] = [left, whereLeft()]
-  left = null
+  const her = justLeft(['face'])
   if (leaving) document.querySelector('.places')?.prepend(leaving)
-  if (!is || performance.now() - is.at > FRESH || !her || calm()) return
-  stage.herFrom({ x: her.x, y: her.y, r: her.size / 2 })
+  if (her && !calm()) stage.herFrom({ x: her.x, y: her.y, r: her.size / 2 })
 }
 
 let her: { rect: DOMRect; at: number } | null = null
@@ -77,6 +72,16 @@ function endsStay(): void {
   stays.copy.remove()
   stays = null
 }
+/** Home is there, and has her: only what was said goes on going out over it. */
+function givesWay(): void {
+  if (!stays) return
+  const { copy, watch } = stays
+  clearInterval(watch)
+  stays = null
+  copy.style.background = 'none'
+  for (const one of copy.querySelectorAll('.topbar, .self-orb, .self-glow, .self-tint')) one.remove()
+  setTimeout(() => copy.remove(), OUT)
+}
 function staysOn(draws: () => void): void {
   const place = document.querySelector<HTMLElement>('.places[data-face]')
   const copy = place?.cloneNode(true)
@@ -86,6 +91,8 @@ function staysOn(draws: () => void): void {
   copy.ariaHidden = 'true'
   copy.classList.add('self-stays')
   for (const el of [copy, ...copy.querySelectorAll('[id]')]) el.removeAttribute('id')
+  // Come from Home a moment ago, what of that was on its way out isn't seen to go again.
+  for (const el of copy.querySelectorAll('.self-leaves')) el.remove()
   // What a copy doesn't have of itself: her as she is drawn, and what is in the field.
   const [orb, seen] = [place, copy].map((one) => one.querySelector<HTMLCanvasElement>('canvas.self-orb'))
   draws()
@@ -108,14 +115,19 @@ export const leavesFace = (rect: DOMRect, draws: () => void): void => {
   her = rect.width > 0 ? { rect, at: performance.now() } : null
   if (her && isAskedHome() && !calm()) staysOn(draws)
 }
+/** Out of a room she comes from where she was in it. */
+function fromRoom(): DOMRect | null {
+  const at = justLeft(['board', 'face'])
+  return at && new DOMRect(at.x - at.size / 2, at.y - at.size / 2, at.size, at.size)
+}
 export function herFromFace(light: HTMLElement): void {
-  const was = her
+  const was = (her && performance.now() - her.at < FRESH ? her.rect : null) ?? fromRoom()
   her = null
   // From here on she is there.
-  endsStay()
-  if (!was || performance.now() - was.at > FRESH || calm()) return
+  givesWay()
+  if (!was || calm()) return
   const to = light.getBoundingClientRect()
-  const by = `translate(${px(was.rect.x - to.x)}, ${px(was.rect.y - to.y)}) scale(${String(was.rect.width / to.width)})`
+  const by = `translate(${px(was.x - to.x)}, ${px(was.y - to.y)}) scale(${String(was.width / to.width)})`
   light.style.transformOrigin = '0 0'
   light.animate([{ transform: by }, { transform: 'none' }], { duration: 820, easing: GLIDE })
 }

@@ -14,6 +14,7 @@ import { Icon, ReadNote, Segmented, Tabs, Tip } from '@sophia/ui'
 import { listArtifactVersions, listReportSources } from '../../api/artifacts.ts'
 import { ReviseSections } from './ReviseSections.tsx'
 import type { Identity } from '../../app/dev-identity.ts'
+import { useBeside } from '../../app/panel/useBeside.ts'
 import { modalOnScreen, onScreen as isVisible, ShortcutScope } from '../../app/shortcuts.ts'
 import { useCommands } from '../../app/useCommands.ts'
 import { HashMismatch, ownedSave, saveBlob, SaveWithheld, utf8, type LoadedBytes, type LoadedText } from './download.ts'
@@ -504,6 +505,7 @@ function usePaneBehaviour(props: Props, data: PaneData, showing: (to: string) =>
 export function DocumentPane(props: Props) {
   const { identity, link, tab, onTab, onVersion, onFormat, onEnlarge, onStepDown, onClose, onChat } = props
   const pane = useRef<HTMLElement>(null)
+  useBeside(pane, true, () => focused())
   const data = usePaneData(identity, link, props.cursor, tab)
   // A section asked for (a search hit's): its heading, once its version's Markdown is on screen.
   useSectionArrival(props.section, { text: data.parsed, inSight: data.shown.inSight, versionId: data.version?.id })

@@ -3,9 +3,11 @@
 // nothing typed, what waits on the viewer leads («For you»), then what was run last («Recent»;
 // docs/plans/palette-knows.md).
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Search } from '@sophia/ui'
 import { paletteRows, type Offered, type PaletteRow } from './commands.ts'
 import { noteRun, readRecent } from './palette-recent.ts'
+import { usePanel } from './panel/usePanel.ts'
 import { keyLabel, onMac } from './shortcuts.ts'
 import { useOffered } from './useCommands.ts'
 import { SheetCall } from './call-in-reach.tsx'
@@ -63,19 +65,24 @@ function usePalette({ onClose, onSearch }: Props) {
 function Row({
   id,
   row: { command, label },
+  same,
   active,
   onPick,
   onPoint,
 }: {
   id: string
   row: PaletteRow
+  /** Of the same kind as the one before it, which has said so. */
+  same: boolean
   active: boolean
   onPick: () => void
   onPoint: () => void
 }) {
   return (
     <li id={id} role="option" aria-selected={active} className="palette-row" onPointerMove={onPoint} onClick={onPick}>
-      <span className="palette-group">{label}</span>
+      <span className="palette-group" data-same={same || undefined}>
+        {label}
+      </span>
       <span className="palette-words">{command.words}</span>
       {command.key !== undefined && <kbd>{keyLabel(command.key, onMac)}</kbd>}
     </li>
@@ -106,6 +113,7 @@ function List({ id, p }: { id: string; p: ReturnType<typeof usePalette> }) {
           // (Codex P2 on #264).
           id={`${id}-${String(i)}`}
           row={row}
+          same={p.rows[i - 1]?.label === row.label}
           active={row.command === p.active}
           onPick={() => p.pick(row.command)}
           onPoint={() => p.setAt(i)}
@@ -115,9 +123,14 @@ function List({ id, p }: { id: string; p: ReturnType<typeof usePalette> }) {
   )
 }
 
+/** Where the page is asked: the field at its foot, or Sophia on one's Home. */
+const askedAt = () =>
+  [...document.querySelectorAll('.map-field-box, .hb-her')].find((el) => el.checkVisibility()) ?? null
+
 export function Palette(props: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
+  const surface = usePanel(panel, props.onClose, undefined, askedAt)
   useDialog(panel, props.onClose)
   // The field, not the panel, takes the focus: typing is what the palette is for.
   useEffect(() => field.current?.focus(), [])
@@ -132,8 +145,13 @@ export function Palette(props: Props) {
   const onVeil = (e: PointerEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) props.onClose()
   }
-  return (
-    <div className="sheet-backdrop palette-veil" onPointerDown={onVeil}>
+  const palette = (
+    <div className="sheet-backdrop palette-veil" data-grows={surface.grows || undefined} onPointerDown={onVeil}>
+      {surface.grows && (
+        <svg ref={surface.paper} className="panel-paper" aria-hidden>
+          <path />
+        </svg>
+      )}
       <div
         ref={panel}
         className="palette"
@@ -162,4 +180,5 @@ export function Palette(props: Props) {
       </div>
     </div>
   )
+  return surface.grows ? createPortal(palette, document.body) : palette
 }

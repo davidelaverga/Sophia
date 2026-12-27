@@ -303,7 +303,7 @@ export function startKnows(fx: ReadonlySet<string>, read: (path: string) => Prom
     return method === 'GET' ? readOf(projectId, what + rest, search) : null
   }
   const readOf = (projectId: string, what: string, search: string) => {
-    if (what === 'membership') return Promise.resolve(json({ actorId: ME, role: 'editor' }))
+    if (what === 'membership') return Promise.resolve(json({ actorId: ME, role: fx.has('admin') ? 'admin' : 'editor' }))
     if (what === 'mission') return search.includes('plain=1') ? null : mission(projectId)
     return projectId === BRAND ? joinedAnswer(what) : null
   }

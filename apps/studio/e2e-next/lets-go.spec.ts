@@ -22,6 +22,7 @@ test.describe('what was deleted is not on Home', () => {
     await field.fill('Not sent yet')
     await page.getByRole('button', { name: 'Account', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Your personal data' }).click()
+    await page.getByRole('button', { name: 'Delete all personal data', exact: true }).click()
     await page.locator('#c-del').fill('delete')
     await page.getByRole('button', { name: 'Delete everything' }).click()
     await expect(page.locator('#c-del')).toHaveCount(0)

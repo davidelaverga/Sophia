@@ -164,7 +164,8 @@ function fade(el: HTMLElement, going: Going, now: number) {
     (going.to[AT.y] ?? 0) - (going.from[AT.y] ?? 0),
   )
   const crosses = moving(going, now) && way > FADES.far && now < going.began + going.ms * FADES.until
-  const was = lights.get(el) ?? { is: 1, at: now }
+  // Written anew on a piece that is on its way, it was never seen where it sets out from.
+  const was = lights.get(el) ?? { is: crosses ? 0 : 1, at: now }
   const dt = Math.min(50, now - was.at)
   const is = Math.min(1, Math.max(0, was.is + (crosses ? -dt / FADES.out : dt / FADES.in)))
   lights.set(el, { is, at: now })

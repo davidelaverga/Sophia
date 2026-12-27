@@ -55,7 +55,7 @@ function steadyOf({ lies, above, look, box }: Chart): Box | null {
 
 export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
   const steady = steadyOf(chart)
-  if (steady) return fit([steady], view, chart.look)
+  if (steady) return fromFirst(fit([steady], view, chart.look), steady, view)
   if (seen.found && seen.found.length > 0) return onFound(seen.found, chart, view)
   // Written as large as the rest of the app: its top is a little nearer than the floor the look is measured on.
   if (seen.spot?.page) return fit([boxAround([seen.spot])], view, { most: AS_WRITTEN })
@@ -65,6 +65,14 @@ export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
   if (seen.spot) return onPiece(seen.spot, seen, view)
   if (seen.land) return onLand(seen.land, view)
   return ofAll(chart, view)
+}
+
+/** What is wider than there is room for, as beside a report that is read, is seen from the first of it on. */
+function fromFirst(c: Camera, box: Box, view: View): Camera {
+  const { left, right, top, bottom } = onStageAll(c, view, [box])
+  if (right - left <= view.w - view.clear.left - view.clear.right) return c
+  const y = (top + bottom) / 2
+  return carry(c, view, { x: left, y }, { x: view.clear.left, y })
 }
 
 const ofAll = ({ lands, look, box }: Chart, view: View): Camera =>
@@ -122,7 +130,7 @@ function amid(c: Camera, lands: readonly Land[], view: View): Camera {
 
 /** A section's own look at its lands: whole where they can be read, else, as on a phone, from the first of it on. */
 function onBoard(lands: readonly Land[], { most, least, pose, whole: round }: Look, view: View): Camera {
-  if (round) return fit([round], view, { most, least })
+  if (round) return fromFirst(fit([round], view, { most, least }), round, view)
   const every = lands.map((l) => withTops(l, 1 / Math.tan(pose.up)))
   const boxes = view.w < PHONE ? underOneAnother(every, least, view) : every
   const whole = fit(boxes, view, { most })

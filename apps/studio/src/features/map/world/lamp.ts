@@ -2,6 +2,8 @@
 // so when a person goes from one to the next it is seen to go there too. The page having scrolled or been given another
 // size, it is simply where its place is now. The room draws it (scene/); the place itself is empty.
 import { useEffect } from 'react'
+import { hasHer } from '../../../app/one-take.ts'
+import { justLeft } from '../../../app/passage.ts'
 import { goesIn, onLanded } from './goes-in.ts'
 import { roomNow, useWorld } from './world.ts'
 import type { Lamp } from '../scene/scene.ts'
@@ -53,6 +55,8 @@ export function lampAgain(): void {
 let met = false
 let last: Lamp | null = null
 function puts(el: HTMLElement) {
+  // Its section went, and says so a moment after its place is off the page: she is where she was, and goes on from there.
+  if (!el.isConnected) return
   const lamp = lampAt(el)
   if (lamp === undefined) return
   roomNow()?.scene.lamp(lamp, met ? 'is' : 'goes')
@@ -64,7 +68,11 @@ function hold(el: HTMLElement): () => void {
   clearTimeout(out)
   place = el
   met = false
+  // From Home, or one's own space, she comes from where she was there.
+  const from = justLeft(['room'])
+  if (from) roomNow()?.scene.lamp({ x: from.x, y: from.y, r: from.size / 2 }, 'stood')
   puts(el)
+  const has = hasHer(() => last && { x: last.x, y: last.y, size: last.r * 2 })
   const again = () => {
     if (place === el) puts(el)
   }
@@ -79,6 +87,7 @@ function hold(el: HTMLElement): () => void {
   el.addEventListener('animationend', again)
   const left = onLanded(again)
   return () => {
+    has()
     says.disconnect()
     sizes.disconnect()
     window.removeEventListener('scroll', again)

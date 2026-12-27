@@ -25,9 +25,11 @@ describe('what the one piece holds', () => {
   })
 
   it('says what is going on, and where to', () => {
-    assert.equal(opening('loading', true), 'Signing you in')
-    assert.equal(opening('signed_in', true), 'Opening your Home')
-    assert.equal(opening('signed_in', false), 'Opening your project')
+    assert.equal(opening('loading', 'home'), 'Signing you in')
+    assert.equal(opening('signed_in', 'home'), 'Opening your Home')
+    assert.equal(opening('signed_in', 'project'), 'Opening your project')
+    assert.equal(opening('signed_in', 'work'), 'Opening your projects')
+    assert.equal(opening('signed_in', 'personal'), 'Opening your space')
     assert.equal(stillOpening('Opening your Home'), 'Still opening your Home')
   })
 

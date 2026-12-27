@@ -17,6 +17,7 @@ import {
   type View,
 } from './route.ts'
 import { legalDoc } from './legal.ts'
+import { leaves } from './one-take.ts'
 import type { NeedAt } from '../api/needs.ts'
 import type { InStudio } from './in-place.ts'
 
@@ -47,7 +48,10 @@ export function useProjectRoute() {
       // (Codex on #284).
       window.dispatchEvent(new Event(ADDRESS_MOVED))
     }
-    const onPop = () => setRoute(current())
+    const onPop = () => {
+      leaves(route, current())
+      setRoute(current())
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [route])
@@ -59,6 +63,7 @@ export function useProjectRoute() {
     const path = routePath(next) + (search ?? (keep ? reportSearch(window.location.search) : ''))
     if (replace) window.history.replaceState(null, '', path)
     else window.history.pushState(null, '', path)
+    leaves(route, next)
     setRoute(next)
     // A view pressed again keeps its shell mounted: what it mirrors in the address (the Studio's lens) writes it again.
     window.dispatchEvent(new Event(ADDRESS_MOVED))

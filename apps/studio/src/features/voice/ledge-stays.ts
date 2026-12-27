@@ -7,7 +7,8 @@ let left: { el: HTMLElement; at: Part; timer: ReturnType<typeof setTimeout> } | 
 /** A section takes less than this to be there; where none comes, as on Home, it isn't waited for. */
 const STAYS = 640
 const LOOKS = 60
-const inProject = () => document.querySelector('.view-nav') !== null
+/** But in what of it is on its way out (app/one-take.ts). */
+const inProject = () => document.querySelector('.view-nav:not([data-leaves] *)') !== null
 
 function gone() {
   if (!left) return

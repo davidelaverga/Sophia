@@ -3,6 +3,7 @@
 // can't draw it, or takes the drawing back too often, nothing is marked and every section keeps its own ground.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Camera, View } from '../camera.ts'
+import { picturesRoom } from '../../../app/one-take.ts'
 import { hourNow } from '../scene/hour.ts'
 import { paletteOf } from '../scene/palette.ts'
 import { sceneOn } from '../scene/scene.ts'
@@ -49,6 +50,7 @@ export default function World(): ReactNode {
     document.documentElement.setAttribute(WORLD, '')
     document.documentElement.style.setProperty(EVENING, hourNow().evening.toFixed(2))
     setWorld({ scene, palette })
+    const pictured = picturesRoom(scene.still)
     // Until a section says from where it is looked at, the room is seen from afar: it is never a blank picture.
     if (!lastLook()) lookBy(AFAR, wholeWindow())
     return () => {
@@ -56,6 +58,7 @@ export default function World(): ReactNode {
       document.documentElement.removeAttribute(WORLD)
       document.documentElement.style.removeProperty(EVENING)
       setWorld(null)
+      pictured()
       scene.stop()
       canvas.remove()
     }

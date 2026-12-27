@@ -107,6 +107,7 @@ test('emptied, nothing that was said or made is left', async ({ context }) => {
   await expect(page.locator('.self-tab[data-of="flat"]')).toBeVisible()
   await page.getByRole('button', { name: 'Account', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Your data' }).click()
+  await press(page, 'Delete all personal data')
   await page.locator('#c-del').fill('delete')
   await press(page, 'Delete everything')
   await expect(page.locator('.self-tab[data-of="flat"]')).toHaveCount(0)

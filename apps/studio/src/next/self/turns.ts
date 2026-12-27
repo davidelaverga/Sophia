@@ -36,6 +36,7 @@ export class Turns {
   private readonly box: HTMLElement
   private readonly of: string
   private was: readonly Word[] = []
+  private out: HTMLElement | null = null
   private copy: HTMLElement | null = null
 
   /** `of`: what in it is a word, or a button, of its own. */
@@ -60,6 +61,11 @@ export class Turns {
     const by = { stays, by: from.x - to.x, waits: how.apart ? WAITS * 4 : WAITS }
     for (const [i, el] of all.entries()) seen(el, now[i], by)
   }
+  /** All of it waits: nothing of what was said is seen on its way out either. */
+  waits(): void {
+    this.box.style.opacity = '0'
+    this.out?.remove()
+  }
   /** As it was, where it was: what is said no more goes out. */
   private goes(old: HTMLElement, { x, y }: At, stays: ReadonlySet<string>): void {
     old.inert = true
@@ -68,6 +74,7 @@ export class Turns {
     for (const el of old.querySelectorAll<HTMLElement>(this.of))
       if (stays.has(keyOf(el)) || stays.has(el.textContent)) el.style.visibility = 'hidden'
     this.box.after(old)
+    this.out = old
     const steps = [
       { transform: `translate(${px(x)}, ${px(y)})`, opacity: 1 },
       { transform: `translate(${px(x)}, ${px(y - 5)})`, opacity: 0 },

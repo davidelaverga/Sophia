@@ -1,8 +1,9 @@
 // How someone begins with Sophia (docs/plans/first-minute.md), pure: what they are working on, who with, and when they first meet.
 // One thing at a time, each a record of theirs, and each seen on their Home as it is made. Where they are is known from the
 // records and from one line this device keeps; whoever leaves in the middle finds it as they left it.
-import type { ProjectSummary, SessionCreate } from '@sophia/contracts'
-import { clock, dayLabel } from '../../app/time-words.ts'
+import type { ProjectSummary } from '@sophia/contracts'
+
+export { slotsFrom, slotsWith, type Slot } from '../../app/soon.ts'
 
 const KEY = 'sophia.home.begin.v1.'
 
@@ -52,42 +53,6 @@ export function beginOf(projects: readonly ProjectSummary[], kept: Kept | null):
   const project = projects.find((p) => p.projectId === kept?.projectId)
   if (!kept || !project) return null
   return kept.step === 'meets' && project.nextSession ? null : { ...kept, title: project.title }
-}
-
-const MINUTE = 60_000
-const HOURS = [10, 16] as const
-/** Nobody is called to meet sooner than this. */
-const AHEAD = 45 * MINUTE
-const LASTS = 45 * MINUTE
-
-export interface Slot {
-  label: string
-  session: SessionCreate
-}
-
-const labelOf = (from: Date, now: Date) => `${dayLabel(from, now.getTime())}, ${clock(from)}`
-
-/** The next times people usually meet at, on days they work: a press each. */
-export function slotsFrom(now: Date, timeZone: string, title: string, most = 3): readonly Slot[] {
-  const slots: Slot[] = []
-  for (let day = 0; slots.length < most; day += 1)
-    for (const hour of HOURS) {
-      const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, hour)
-      const works = from.getDay() !== 0 && from.getDay() !== 6
-      if (!works || from.getTime() < now.getTime() + AHEAD || slots.length === most) continue
-      const endsAt = new Date(from.getTime() + LASTS).toISOString()
-      slots.push({
-        label: labelOf(from, now),
-        session: { title, startsAt: from.toISOString(), endsAt, timeZone },
-      })
-    }
-  return slots
-}
-
-/** Those, and the one that was asked for and nobody has heard of: it stays, first, also once it is too near to be offered. */
-export function slotsWith(slots: readonly Slot[], open: SessionCreate | null, now: Date): readonly Slot[] {
-  if (!open || slots.some(({ session }) => session.startsAt === open.startsAt)) return slots
-  return [{ label: labelOf(new Date(open.startsAt), now), session: open }, ...slots.slice(0, -1)]
 }
 
 /** New words, to be approved. */

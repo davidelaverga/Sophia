@@ -9,6 +9,7 @@ import { archiveProject } from '../../api/client.ts'
 import { listArchivedProjects } from '../../api/personal.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
+import { grows } from '../../app/panel/worn.ts'
 import { Sheet } from '../../app/Sheet.tsx'
 import { READ_FAILED, readState } from '../personal/places-view.ts'
 import { usePresses } from '../personal/presses.ts'
@@ -148,6 +149,7 @@ export function ArchiveSheet({ title, projectId, identity, onClose, onArchived }
   const cancel = useRef<HTMLButtonElement>(null)
   const open = useRef(true)
   const status = useArchiveStatus(identity, projectId)
+  const asks = grows()
   useEffect(() => cancel.current?.focus(), [])
   useEffect(() => {
     open.current = true
@@ -173,11 +175,16 @@ export function ArchiveSheet({ title, projectId, identity, onClose, onArchived }
     await onArchived()
   }
   return (
-    <Sheet id="archive-project-title" title="Archive project" onClose={onClose}>
+    <Sheet
+      id="archive-project-title"
+      title={asks ? `Archive “${title}”?` : 'Archive project'}
+      onClose={onClose}
+      className={asks ? 'panel-asks' : ''}
+    >
       <div className="sheet-form">
         <p className="leave-note">
-          «{title}» leaves everyone’s list of projects. It stays as it is, readable from Archived in Your projects, and
-          an admin can bring it back.
+          {asks ? 'It' : `«${title}»`} leaves everyone’s list of projects. It stays as it is, readable from Archived in
+          Your projects, and an admin can bring it back.
         </p>
         {state.failed && <p role="alert">{state.failed}</p>}
         <div className="rename-acts">

@@ -26,9 +26,15 @@ export interface WayIn {
 }
 export type Does = 'think' | 'rest'
 
+/** From which place she comes, and when that was left. */
+interface Left {
+  of: 'board' | 'face' | 'room'
+  when: number
+}
+
 let way: WayIn | null = null
 let given: Rects | null = null
-let left: At | null = null
+let left: (At & Left) | null = null
 
 /** The way in is up, until what is returned is called. */
 export function openWay(is: WayIn): () => void {
@@ -56,14 +62,21 @@ export const gives = (): void => way?.gives()
 export const does = (mode: Does): void => way?.does(mode)
 export const herAt = (): At | null => way?.her() ?? null
 
-/** Where she was as Home went, for the way in to have her from there. */
-export const leftAt = (at: At): void => {
-  left = at
+/** Where she was as a place went, for whatever comes next to have her from there. */
+export const leftAt = (at: At, of: Left['of'] = 'board'): void => {
+  left = { ...at, of, when: performance.now() }
 }
 export function whereLeft(): At | null {
   const at = left
   left = null
-  return at
+  return at && { x: at.x, y: at.y, size: at.size }
+}
+/** Longer than that, it wasn't from there that one came. */
+const FRESH = 1500
+/** The same, where one has only just left it, and it wasn't one of these. */
+export function justLeft(but: readonly Left['of'][] = []): At | null {
+  if (!left || but.includes(left.of) || performance.now() - left.when > FRESH) return null
+  return whereLeft()
 }
 
 /** Home was asked for, and nothing else took one there: what one leaves may go on until it is. */
@@ -74,8 +87,25 @@ export const asksHome = (): void => {
 }
 export const isAskedHome = (): boolean => performance.now() - asked < ASKED
 
-/** Drawn by any place that isn't Home as a board: the way in ends there. */
-export function Lands(): null {
-  useEffect(land, [])
+/** How often what it waits for is looked for, and no longer than this in all. */
+const [LOOKS, WAITS] = [40, 1600]
+/**
+ * Drawn by any place that isn't Home as a board: the way in ends there. `there`: once that is on the page, for what a place stands on may
+ * come a moment after it.
+ */
+export function Lands({ there }: { there?: string | undefined }): null {
+  useEffect(() => {
+    const since = performance.now()
+    if (!there || document.querySelector(there)) {
+      land()
+      return undefined
+    }
+    const looks = setInterval(() => {
+      if (!document.querySelector(there) && performance.now() - since < WAITS) return
+      clearInterval(looks)
+      land()
+    }, LOOKS)
+    return () => clearInterval(looks)
+  }, [there])
   return null
 }

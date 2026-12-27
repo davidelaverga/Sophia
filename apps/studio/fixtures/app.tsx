@@ -19,7 +19,7 @@
 import { CITED_OPTIONS_KEY } from './cited-text-data.ts'
 import '@fontsource-variable/geist/wght.css'
 import '@fontsource-variable/geist-mono/wght.css'
-import { StrictMode } from 'react'
+import { Fragment, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '../src/app/App.tsx'
 import { SkipLink } from '../src/app/SkipLink.tsx'
@@ -30,6 +30,7 @@ import { attentionAnswer } from './attention-data.ts'
 import { membership, type RoomAsked } from './data.ts'
 import { personId, setSophia, sophiaAsked } from './fake-people.ts'
 import type { Written } from './next-lively.ts'
+import { OFFERED } from './invitations-data.ts'
 import { dropStream, installFixtureApi, MENTIONED_IN, publish, unexpected } from './fixture-api.ts'
 import { SOPHIAS_DESCRIPTION, TITLE } from './report-data.ts'
 import { SOURCE_REVIEW } from './source-review-data.ts'
@@ -307,7 +308,11 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
       receipts: new Map(),
     },
     missionPlus: conversationMission(),
-    ...(sessionStorage.getItem('fixture.next.demo') === '1' && demoFloor()),
+    ...(sessionStorage.getItem('fixture.next.demo') === '1' && {
+      ...demoFloor(),
+      // What is made in Invite is kept as the API keeps it: the demo's has no dead end.
+      invitations: { kept: [], made: 0, offered: OFFERED },
+    }),
   }
   demoStays(project)
   installFixtureApi(project)
@@ -408,12 +413,15 @@ begin()
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html must contain #root')
 
+// `once=1`: each part is mounted once, as it is where the app is built: how one place goes to another is filmed so.
+const Whole = new URLSearchParams(window.location.search).get('once') === '1' ? Fragment : StrictMode
+
 createRoot(root).render(
-  <StrictMode>
+  <Whole>
     <SkipLink />
     <p className="fixture-label" role="note" data-simulated>
       Simulated — the Studio app, signed in by a synthetic Auth service, no account
     </p>
     <App />
-  </StrictMode>,
+  </Whole>,
 )

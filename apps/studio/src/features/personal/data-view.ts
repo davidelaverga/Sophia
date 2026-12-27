@@ -32,6 +32,18 @@ export const factWords = (facts: Facts) => ({
   carried: 'carried to work',
 })
 
+const some = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? '' : 's'}`
+
+/** The same three in a sentence or two, as one says them: «1 day with Sophia, and 2 notes. Nothing carried to work.» */
+export function factsSaid({ days, notes, carried }: Facts): string {
+  const [day, note] = [days === 0 ? 'No conversations yet' : `${some(days, 'day')} with Sophia`, some(notes, 'note')]
+  if (notes === 0 && carried === 0) return `${day}. No notes, and nothing carried to work.`
+  if (notes === 0) return `${day}, and ${String(carried)} carried to work. No notes.`
+  return carried === 0
+    ? `${day}, and ${note}. Nothing carried to work.`
+    : `${day}, ${note} and ${String(carried)} carried to work.`
+}
+
 /** A day as a copy kept for later says it: in full, never in words relative to the day it was made (export-dates.md). */
 const FULL_DAY = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
@@ -211,8 +223,14 @@ export function exportText(everything: Everything, who: string): string {
   return lines.join('\n')
 }
 
+const WORD = 'delete'
 /** The typed confirmation for the one thing that can't be undone. */
-export const confirmsErasure = (typed: string) => typed.trim().toLowerCase() === 'delete'
+export const confirmsErasure = (typed: string) => typed.trim().toLowerCase() === WORD
+/** How much of it is written, 0…1; nothing of anything else. */
+export const erasureSaid = (typed: string): number => {
+  const said = typed.trim().toLowerCase()
+  return WORD.startsWith(said) ? said.length / WORD.length : 0
+}
 
 /** What the "Your data" sheet says. */
 export const DATA = {
