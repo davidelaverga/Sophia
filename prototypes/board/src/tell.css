@@ -14,6 +14,16 @@
 .deep .read a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .deep .empty{padding:130px 20px;color:var(--soft);text-align:center;font-size:16px}
 .deep .offer{display:grid;gap:12px;margin-top:26px;padding-top:20px;border-top:1px solid #e2e2e8}
+.deep .offer h4{font-size:15px;font-weight:600}
+.deep .offer .news{padding:10px 14px;border-radius:14px;background:#fbeedd;color:#6d4210}
+.deep .offer ol{display:grid;gap:6px;list-style:none;counter-reset:part}
+.deep .offer li{display:flex;align-items:center;gap:12px;border-radius:16px;background:#f6f5f8;counter-increment:part}
+.deep .offer li button{flex:1;display:grid;grid-template-columns:22px 1fr;column-gap:8px;padding:10px 0 10px 14px;text-align:left}
+.deep .offer li button:before{content:counter(part);grid-row:span 2;color:var(--soft)}
+.deep .offer li b{font-weight:500}.deep .offer li small{padding-right:14px;color:var(--soft);font-size:12.5px}
+.deep .offer li[data-is=done] button:before{content:'✓';color:#2c7a52}
+.deep .offer li[data-is=next]{background:#efebfb}.deep .offer li[data-is=next] b,.deep .offer li[data-is=next] small{color:var(--violet);font-weight:600}
+.deep .offer li:hover{background:#eae8ef}.deep .offer li[data-is=next]:hover{background:#e4def8}
 .deep .offer .deeper{display:grid;gap:2px;justify-self:start;padding:12px 18px;border-radius:18px;background:#efebfb;text-align:left}
 .deep .offer .deeper b{color:var(--violet);font-weight:600}.deep .offer span,.deep .offer p{color:var(--soft);font-size:14px}
 .deep .offer p button{min-height:34px;margin:2px 2px 2px 4px;padding:6px 13px;border-radius:99px;background:#eeedf1;color:#17171c}

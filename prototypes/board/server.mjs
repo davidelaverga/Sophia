@@ -19,7 +19,7 @@ import { work, writePackage } from './work.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const key = process.env.OPENAI_API_KEY
 if (!key) { console.error('Set OPENAI_API_KEY first.'); process.exit(1) }
-const PORT = Number(process.env.PORT ?? 4759)
+const PORT = Number(process.env.PORT ?? 4760)
 const LIMIT = Number(process.env.LIMIT ?? 5)
 if (!(LIMIT > 0 && LIMIT < Infinity)) { console.error(`LIMIT has to be an amount in dollars, such as 1.50. It is “${process.env.LIMIT}”.`); process.exit(1) }
 if (!findChrome()) console.error('Chrome was not found. Links and the check of the screens need it. Set CHROME_PATH if it is in another place.')
@@ -50,7 +50,8 @@ async function hold(usd) {
 const fonts = JSON.parse(readFileSync(join(here, 'fonts/list.json'), 'utf8'))
 const set = JSON.parse(readFileSync(join(here, 'public/icons.json'), 'utf8'))
 const ask = studio({ key, charge, hold, fonts, note: (t) => console.log(t) })
-const make = maker({ ask, fonts, set, address })
+const parts3d = readFileSync(join(here, 'public/kit3d.js'), 'utf8')
+const make = maker({ ask, fonts, set, address, parts3d })
 const at = room(ask.tools)
 const beside = work({ ...ask.tools, planLines: ask.planLines })
 const library = sources({ tools: ask.tools, facts: ask.facts })
@@ -82,6 +83,8 @@ const answers = {
   /** A new piece: the title, the lines and the directions arrive one by one. */
   async begin(b, line, signal) { await at.begin(b, line, signal); line({ done: true }) },
   async decide(b, line, signal) { line({ done: await at.decide(b, signal) }) },
+  /** The program of an explanation takes in what the person brings into it. */
+  async program(b, line, signal) { line({ done: await at.program(b, signal) }) },
   async aim(b, line, signal) { line({ done: await at.aim(b, signal) }) },
   async split(b, line, signal) { line({ done: await at.split(b, signal) }) },
   async paint(b, line, signal) { line({ done: await ask.paint(b, signal) }) },
@@ -89,6 +92,8 @@ const answers = {
   async build(b, line, signal) { await make.screen(b, line, signal); line({ end: true }) },
   /** A prototype: its flow arrives first, then the page, then what the ways through it have shown. */
   async prototype(b, line, signal) { await make.prototype(b, line, signal); line({ end: true }) },
+  /** Tries a prototype again whose check never came to its end. */
+  async recheck(b, line, signal) { await make.recheck(b, line, signal); line({ end: true }) },
   async remember(b, line, signal) { line({ done: await beside.remember(b, signal) }) },
   async report(b, line, signal) { line({ done: await beside.report(b, line, signal) }) },
   /** Writes the package for a coding tool into a folder of this test. Nothing is sent anywhere. */
@@ -96,7 +101,7 @@ const answers = {
     const about = await beside.pack(b, signal)
     const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '').slice(4, 12)
     const name = `${about.title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'package'}-${stamp}`
-    line({ done: { about, ...writePackage(join(here, 'packages'), name, { ...b, about, read: b.sources ?? [], fonts, at: inside }) } })
+    line({ done: { about, ...writePackage(join(here, 'packages'), name, { ...b, about, read: b.sources ?? [], fonts, at: inside, parts3d }) } })
   },
   /** What was made and said, so that it is there again after the page was loaded anew. */
   async save(b, line) { mkdirSync(join(here, 'runs'), { recursive: true }); writeFileSync(join(here, 'runs/last.json.new'), JSON.stringify(b)); renameSync(join(here, 'runs/last.json.new'), join(here, 'runs/last.json')); line({ done: true }) },
@@ -125,7 +130,7 @@ const answers = {
     mkdirSync(dir, { recursive: true })
     const { screens = [], paintings = [], look, ...rest } = b // the explanations stay in the list as text
     if (look) writeFileSync(join(dir, 'DESIGN.md'), designFile(look))
-    for (const s of screens) if (/^[a-z0-9-]{1,40}$/.test(s.id)) writeFileSync(join(dir, `${s.id}.html`), frame({ look, body: s.body, fonts, at: inside, title: s.title, places: s.places, cuts: s.cuts }))
+    for (const s of screens) if (/^[a-z0-9-]{1,40}$/.test(s.id)) writeFileSync(join(dir, `${s.id}.html`), frame({ look, body: s.body, fonts, at: inside, title: s.title, places: s.places, cuts: s.cuts, parts3d }))
     for (const p of paintings) if (/^[a-z0-9-]{1,40}$/.test(p.id)) writeFileSync(join(dir, `${p.id}.jpg`), Buffer.from(p.picture, 'base64'))
     writeFileSync(join(dir, 'talk.json'), JSON.stringify({ ...rest, spentUsd: Math.round(total() * 1000) / 1000 }, null, 1))
     line({ done: { name } })

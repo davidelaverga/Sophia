@@ -205,7 +205,8 @@ else{const e=fields().find((x)=>like(called(x))===like(c.name));e.scrollIntoView
 if(c.kind==='do')e.click();else if(c.kind==='value'){const from=+e.value,to=Number(value);for(let i=1;i<=8;i++){setTo(e,String(from+(to-from)*i/8));await wait(35)}}else if(e.tagName==='SELECT'){e.value=[...e.options].find((o)=>like(o.text)===like(value))?.value??e.value;e.dispatchEvent(new Event('change',{bubbles:true}))}else if(isOn(e)!==(value==='on'))e.click()
 await wait(450)}}catch(x){ok=false;why=String(x?.message??x).slice(0,140)}
 return{ok,why,state:picture(),controls:controls()}}
-let spoken='',before='';setInterval(()=>{if(parent===window)return;const now=JSON.stringify({controls:controls(),state:picture()});if(now===before&&now!==spoken){spoken=now;say({model:JSON.parse(now)})}before=now},450)
+const round=()=>{const r=window.round;if(!r)return null;try{return{stage:String(r.stage()),question:String(r.question),answers:[...r.answers].map(String).slice(0,4),says:String(r.says?.()??'').replace(/\\s+/g,' ').slice(0,500)}}catch{return null}}
+let spoken='',before='';setInterval(()=>{if(parent===window)return;const now=JSON.stringify({controls:controls(),state:picture(),...(window.round&&{round:round()})});if(now===before&&now!==spoken){spoken=now;say({model:JSON.parse(now)})}before=now},450)
 const kept=document.getElementById('studio-icons')
 if(kept){const all=JSON.parse(kept.textContent);const put=()=>{for(const i of document.querySelectorAll('i[data-icon]')){const d=all[i.dataset.icon];if(!d)continue;const s=document.createElementNS('http://www.w3.org/2000/svg','svg');for(const a of i.attributes)if(a.name!=='data-icon'&&a.name!=='class')s.setAttribute(a.name,a.value);s.setAttribute('class',('i '+i.className).trim());s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.innerHTML=d;i.replaceWith(s)}};put();new MutationObserver(put).observe(document.body,{childList:true,subtree:true})}
 const tell=()=>say({parts:all().map((el)=>({name:el.dataset.part,away:el.hasAttribute('data-away'),controls:[...new Set([...el.querySelectorAll('button,input,select,textarea,a[href],[role=tab],[role=switch]')].map(name).filter(Boolean))].slice(0,14)}))})
@@ -217,6 +218,8 @@ if('fact'in m)document.querySelectorAll('[data-fact]').forEach((el)=>el.toggleAt
 if(m.away)all().forEach((el)=>{if(el.dataset.part===m.away)el.toggleAttribute('data-away',m.on)})
 if(m.page)go(m.page)
 if(m.use)(async()=>{const done=[];for(const s of m.use.steps){const r=await window.operate(s.name,s.value,()=>say({began:m.use.id,name:s.name}));done.push({...s,ok:r.ok,why:r.why,state:r.state,controls:r.controls});if(!r.ok)break}say({used:m.use.id,done})})()
+if(m.round)(async()=>{let ok=true,why=null,right=null;try{const all=[...document.querySelectorAll('[data-round]')].filter(there);await fly(m.round.skip?all.at(-1):all.find((e)=>like(name(e))===like(m.round.answer)));say({began:m.round.id,name:'round'})
+const r=await Promise.race([Promise.resolve(m.round.skip?window.round.skip():window.round.answer(m.round.answer)),wait(16000)]);right=r?.right??null}catch(x){ok=false;why=String(x?.message??x).slice(0,140)}say({used:m.round.id,done:[{name:'round',ok,why,right,round:round(),state:picture(),controls:controls()}]})})()
 if('draft'in m){document.body.innerHTML=m.draft;const start=document.body.dataset.start||'';let own=null;const pages=[...document.querySelectorAll('[data-page]')];for(const p of pages){if(!own&&(!start||like(p.dataset.page)===like(start)))own=p;p.hidden=p!==own;p.style.display=''}
 if(start&&!own){own=document.createElement('section');own.dataset.page=start;document.body.append(own)}}
 if(m.ask||m.away)tell()})
@@ -226,12 +229,15 @@ if(document.readyState==='complete')tell();else addEventListener('load',tell)
 })()`
 const guard = (from) => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:${from ? ` ${from}` : ''}">`
 
+/** Whether a page stands on the 3D parts, which are then put in before it. */
+export const is3d = (body) => /\bS3\s*\.\s*open\b/.test(body ?? '')
 /** Puts the cut-out pictures in where the code names them, as cut:name. */
 export const cutIn = (body, cuts) => (cuts ? body.replace(/cut:([a-z0-9-]+)/g, (all, n) => cuts[n]?.url ?? all) : body)
 /** One screen as a whole document. `places` are the painted places behind its pages, `cuts` the things of the painting that move. `at` says where a font file is found, `from` which address fonts may come from. */
-export function frame({ look, body = '', fonts, at, from, title = 'Screen', page = '', places = null, cuts = null }) {
+export function frame({ look, body = '', fonts, at, from, title = 'Screen', page = '', places = null, cuts = null, parts3d = '' }) {
   const v = values(look)
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">${guard(from)}<title>${title.replace(/[<&]/g, ' ')}</title><style>${faces([v.head, v.text, v.mono], fonts, at)}${variables(v, fonts)}${kit(v)}${Object.entries(places ?? {}).map(([n, b], _, all) => `${all.length > 1 ? `[data-page="${n.replace(/["\\<]/g, ' ')}"]` : 'body'}{background:url(data:image/jpeg;base64,${b.split(',').pop()}) 0 0/100% 100% no-repeat}`).join('')}</style></head><body${page ? ` data-start="${page.replace(/["<&]/g, ' ')}"` : ''}>${cutIn(body, cuts)}<script>${STAGE}</script></body></html>`
+  const deep = is3d(body) && parts3d
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">${guard(from)}<title>${title.replace(/[<&]/g, ' ')}</title><style>${deep ? faces([v.text], fonts, at).replaceAll(`font-family:"${v.text}"`, 'font-family:"Studio Sans"') : ''}${faces([v.head, v.text, v.mono], fonts, at)}${variables(v, fonts)}${kit(v)}${Object.entries(places ?? {}).map(([n, b], _, all) => `${all.length > 1 ? `[data-page="${n.replace(/["\\<]/g, ' ')}"]` : 'body'}{background:url(data:image/jpeg;base64,${b.split(',').pop()}) 0 0/100% 100% no-repeat}`).join('')}</style></head><body${page ? ` data-start="${page.replace(/["<&]/g, ' ')}"` : ''}>${deep ? `<script>${parts3d.split('</script').join('<\\/script')}</script>` : ''}${cutIn(body, cuts)}<script>${STAGE}</script></body></html>`
 }
 /** A page a model has written as a whole, with only the lock and the fonts added. */
 export function adopt({ html, fonts, at, from }) {

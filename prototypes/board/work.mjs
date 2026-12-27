@@ -138,11 +138,11 @@ ${lines(files)}
 `
 }
 /** Writes the package as a folder, and the same as one file to download. */
-export function writePackage(dir, name, { about, memory, plan, learned, ways, states = [], read, body, look, places, cuts, designs = [], fonts, at }) {
+export function writePackage(dir, name, { about, memory, plan, learned, ways, states = [], read, body, look, places, cuts, designs = [], fonts, at, parts3d = '' }) {
   const folder = join(dir, name)
   mkdirSync(folder, { recursive: true })
   const all = new Map()
-  if (body) all.set('prototype.html', Buffer.from(frame({ look, body, fonts, at, title: about.title, places, cuts })))
+  if (body) all.set('prototype.html', Buffer.from(frame({ look, body, fonts, at, title: about.title, places, cuts, parts3d })))
   if (plan) all.set('flow.json', Buffer.from(JSON.stringify(plan, null, 2)))
   if (look) all.set('LOOK.md', Buffer.from(designFile(look)))
   for (const s of states) if (/^[a-z0-9-]{1,60}$/i.test(s.id) && s.shot) all.set(`states/${s.id}.jpg`, Buffer.from(s.shot, 'base64'))

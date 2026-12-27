@@ -4,7 +4,8 @@ import { createParser, mergeStatements, type LibraryJSONSchema } from '@openuide
 export type Step = { part: string; say: string; set: Record<string, unknown> }
 /** What Sophia says when the person presses a named thing in a drawing. */
 export type BoxLine = { part: string; box: string; say: string }
-export type Part = { title: string; about: string }
+/** `try` marks a part that is better tried in a small model than read. */
+export type Part = { title: string; about: string; try?: boolean }
 /** How a page ends: what Sophia offers, and after an overview the parts of the topic. */
 export type Next = { say: string; plan: Part[] }
 
@@ -21,7 +22,7 @@ export function split(text: string, done: boolean): { code: string; steps: Step[
     if (end) {
       try {
         const n = JSON.parse(end[1]!)
-        const plan = (Array.isArray(n.plan) ? n.plan : []).filter((p: Part) => typeof p?.title === 'string' && typeof p.about === 'string').slice(0, 5).map((p: Part) => ({ title: p.title, about: p.about }))
+        const plan = (Array.isArray(n.plan) ? n.plan : []).filter((p: Part) => typeof p?.title === 'string' && typeof p.about === 'string').slice(0, 5).map((p: Part) => ({ title: p.title, about: p.about, ...(p.try === true && { try: true }) }))
         if (typeof n.say === 'string') next = { say: n.say, plan }
       } catch { /* without an offer she only asks whether it is clear */ }
       continue

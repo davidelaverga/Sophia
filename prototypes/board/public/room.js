@@ -1,5 +1,5 @@
 // The room and its board: what stands where, from how close, and what can be pressed. The work itself is in pieces.js, Sophia in mind.js.
-import { frame } from '/kit.mjs'
+import { frame, is3d } from '/kit.mjs'
 import * as B from '/brought.js'
 import { calling, talking } from '/call.js'
 import { LOOK } from '/house.js'
@@ -67,6 +67,8 @@ function now() {
 
 // ---------- live screens ----------
 const stages = new Map()
+let parts3d = null // the parts for lessons in 3D, loaded when the first one is shown
+const load3d = () => (parts3d ??= fetch('/kit3d.js').then((r) => r.text()))
 /** The screen of a piece in one of the places it can stand. It is only loaded again when there is something new in it. */
 function live(where, p, n = p.now) {
   if (p.kind === 'picture') return shownPicture(p, n)
@@ -78,7 +80,9 @@ function live(where, p, n = p.now) {
   if (s.sig !== sig && v) {
     s.sig = sig
     if (n === p.now) p.model = null
-    s.show(frame({ look: LOOK, body: v.body, fonts, at: fontAt, from: location.origin, title: p.title, places: v.places, cuts: v.cuts })).then(() => { if (p.marking) s.post({ marks: true }) })
+    if (n === p.now && p.model === null) p.stage = null
+    const show = (parts3d) => s.show(frame({ look: LOOK, body: v.body, fonts, at: fontAt, from: location.origin, title: p.title, places: v.places, cuts: v.cuts, parts3d }))
+    ;(is3d(v.body) ? load3d().then(show) : show()).then(() => { if (p.marking) s.post({ marks: true }) })
   }
   return s.box
 }
@@ -113,18 +117,36 @@ M.io.use = async (p, steps) => {
     s.post({ use: { id, steps } })
   })
 }
+/** Answers the question of a lesson, where they can see it. Says how it ended. */
+M.io.round = async (p, what) => {
+  Object.assign(p, { flowing: false, compare: false })
+  marking(p, false)
+  draw()
+  for (let i = 0; i < 100 && !(inFront(p) && p.model?.round); i++) await new Promise((r) => setTimeout(r, 100))
+  const s = inFront(p)
+  if (!s) throw new Error('the lesson did not come to the front')
+  const id = ++uses
+  const all = await new Promise((done, fail) => {
+    const late = setTimeout(() => { used.delete(id); fail(new Error('the lesson does not answer')) }, 24000)
+    used.set(id, (all) => { clearTimeout(late); used.delete(id); done(all) })
+    s.post({ round: { id, ...what } })
+  })
+  return all.at(-1) ?? { ok: false, why: 'the lesson does not answer' }
+}
 /** Puts a prototype back to how it opens. */
 M.io.fresh = async (p) => { const s = inFront(p); if (s) { s.sig = ''; draw() } }
 addEventListener('message', (e) => {
   if (e.data?.studio !== 1) return
   const s = [...stages.values()].find((x) => x.is(e.source))
   if (!s) return
-  if (e.data.used) { const all = Array.isArray(e.data.done) ? e.data.done : []; const m = all.at(-1); if (m?.controls) s.p.model = { controls: m.controls, state: m.state }; return used.get(e.data.used)?.(all) }
-  if (e.data.model) { if (s === inFront(s.p)) { s.p.model = e.data.model; M.inform() } return }
+  if (e.data.used) { const all = Array.isArray(e.data.done) ? e.data.done : []; const m = all.at(-1); if (m?.controls) s.p.model = { controls: m.controls, state: m.state, round: m.round ?? s.p.model?.round }; if (m?.round) stageOf(s.p); return used.get(e.data.used)?.(all) }
+  if (e.data.model) { if (s === inFront(s.p)) { s.p.model = e.data.model; if (e.data.model.round) stageOf(s.p); M.inform() } return }
   if (e.data.key === 'Escape') back()
   else if ('state' in e.data) { s.p.standing = String(e.data.state).slice(0, 60); M.inform() }
   else if ('mark' in e.data && s.p.marking) { s.p.mark = e.data.mark ? { name: String(e.data.mark).slice(0, 60), rect: e.data.rect?.map(Number) } : null; $('#words').focus(); draw() }
 })
+/** Tells Sophia when the round of a lesson has gone on. */
+function stageOf(p) { const now = p.model.round.stage; const was = p.stage; p.stage = now; if (was !== now) { M.rounded(p, was, now); draw() } }
 /** Before and now on top of each other, with a line to pull. */
 function compared(where, p) {
   const box = el('div', { class: 'compare' }, live(`${where} before`, p, p.now - 1), live(`${where} now`, p, p.now), el('span', { class: 'was' }, 'Before'), el('span', { class: 'is' }, 'Now'), el('i'))
@@ -148,6 +170,7 @@ function status(p) {
   const s = P.since(p)
   if (p.changing.length) { const c = Math.round((performance.now() - (p.changedAt ?? performance.now())) / 1000); return ['busy', p.state === 'pick' ? 'Sophia paints your change' : `Sophia is changing it${c > 0 ? `, ${c} s` : ''}`, `“${p.changing.map((c) => c.words).join(', ')}”`] }
   const more = p.waiting.length ? `Then: “${p.waiting.map((w) => w.words).join(', ')}”` : 'Go on with something else: it goes on without you'
+  if (p.lesson && !p.versions.length && ['planning', 'building'].includes(p.state)) return ['busy', p.state === 'planning' ? `Sophia thinks up the lesson, ${s} s` : `Sophia builds it in 3D, ${s} s`, p.guess === undefined ? 'You can guess already' : 'Your guess is noted']
   const n = p.kind === 'proto' && p.versions.length ? ` version ${p.versions.length + (p.versions.at(-1).fresh ? 0 : 1)}` : ''
   const many = p.directions.length || p.count
   return { reading: ['busy', p.reading ?? 'Sophia reads up on it', `Before anything is made, ${s} s`], brief: ['busy', `Sophia is setting it up, ${s} s`, more], painting: ['busy', `Sophia is painting ${many === 1 ? 'one direction' : `${P.NUMBER[many]} directions`}, ${s} s`, more], pick: ['ask', p.settled || p.picked !== null || many === 1 ? (many === 1 ? 'One direction' : `${P.NUMBER[many][0].toUpperCase()}${P.NUMBER[many].slice(1)} directions`) : 'Which one do you like?', p.kind === 'picture' ? 'Open one to mark a part and change it.' : 'Say what should be different, or let Sophia build a prototype from one.'],
@@ -161,16 +184,34 @@ function missing(p) {
   if (p.kind === 'report') return `${plural(p.read.length, 'source')}. Written by a stand-in for the specialist.`
   if (p.kind === 'package') return 'Nothing was sent. You take it along yourself.'
   const v = P.shown(p)
-  if (p.kind !== 'proto' || !v?.ways) return 'It stays here.'
+  if (p.kind !== 'proto') return 'It stays here.'
+  if (p.lost) return `Version ${p.versions.length + 1} could not be built: ${p.lost.why}`
+  if (v?.unchecked) return `You can try it, but its check did not finish: ${v.unchecked}`
+  if (!v?.ways) return 'It stays here.'
+  if (P.brokenIn(v).length) return `Something does not work yet: ${P.brokenIn(v)[0]}`
+  if (p.lesson) return { ask: 'What do you think? Press an answer or say it', watch: 'Watch what happens', why: 'Now the new case is yours', try: 'Now the new case is yours', solved: 'Solved. Everything can still be tried' }[p.stage] ?? 'Say it or do it yourself'
   if (v.plan?.works === 'model') { const c = (p.model?.controls ?? v.plan.controls).map((x) => x.name); return `Say it or do it yourself: ${c.slice(0, 4).join(', ')}${v.ways.some((w) => !w.ok) ? '. Not everything in it works yet' : ''}` }
   const good = v.ways.filter((w) => w.ok).length
   const not = (v.learned ?? []).filter((l) => l.kept && l.kept !== 'yes').length
   return `${good === v.ways.length ? good === 1 ? 'The way through it works' : `All ${P.NUMBER[good] ?? good} ways through it work` : `${good} of ${v.ways.length} ways through it work completely`}${not ? `. ${not} of ${v.learned.length} points ${not === 1 ? 'is' : 'are'} not fully there, see “Flow”` : ''}`
 }
-function versions(p) { return p.versions.length > 1 && el('div', { class: 'versions', role: 'group', 'aria-label': 'Versions' }, 'Versions', p.versions.map((v, i) => el('button', { type: 'button', title: v.said, 'aria-pressed': String(i === p.now), onclick: () => { p.compare = false; P.goTo(p, i) } }, String(i + 1)))) }
+/** Every version there is: ready, not checked, being built, or failed. None of them disappears. */
+function versions(p) {
+  const making = p.kind === 'proto' && p.versions.length > 0 && !p.changing.length && ['reading', 'planning', 'building'].includes(p.state)
+  if (p.versions.length < 2 && !making && !p.lost) return false
+  const is = (v) => (v.fresh ? 'busy' : v.unchecked ? 'open' : p.kind === 'proto' && P.brokenIn(v).length ? 'bad' : '')
+  const words = { busy: ', being checked', open: ', not checked', bad: ', something does not work yet' }
+  return el('div', { class: 'versions', role: 'group', 'aria-label': 'Versions' }, 'Versions',
+    p.versions.map((v, i) => el('button', { type: 'button', title: `${v.said}${words[is(v)] ?? ''}`, 'data-is': is(v), 'aria-label': `Version ${i + 1}${words[is(v)] ?? ''}`, 'aria-pressed': String(i === p.now), onclick: () => { p.compare = false; P.goTo(p, i) } }, String(i + 1))),
+    making && el('span', { class: 'coming' }, `${p.versions.length + 1} is being built`),
+    p.lost && el('button', { type: 'button', class: 'lost', title: p.lost.why, onclick: () => again(p) }, `${p.versions.length + 1} failed. Try again`))
+}
+const verKey = (p) => p.versions.map((v) => `${v.fresh} ${v.unchecked} ${v.ways?.length} ${v.seen?.ok}`).join() + p.state + Boolean(p.lost)
+/** What failed or was never checked is taken up again. */
+function again(p) { const was = p.lost ? `You are trying again to build version ${p.versions.length + 1} of “${p.title}”.` : p.versions.length ? `You are checking “${p.title}” again.` : `You are trying again to make “${p.title || p.words.slice(0, 60)}”.`; P.again(p); M.pressed(was, p) }
 function actions(p, where) {
   const large = where === 'open'
-  if (p.state === 'stopped') return [button('Try again', () => P.again(p), { class: 'pill dark' })]
+  if (p.state === 'stopped') return [button('Try again', () => again(p), { class: 'pill dark' })]
   if (p.state === 'pick') return [p.directions.length === 1 && p.kind === 'page' && button('Build a prototype from it', () => pickIt(p, 0), { class: 'pill dark' }), button(p.directions.length === 1 ? 'More directions' : 'Other directions', () => { P.repaint(p, '', { count: Math.max(3, p.directions.length) }); M.pressed(`New directions for “${p.title}” are being painted.`, p) })]
   if (p.state !== 'ready') return [button('Stop', () => P.stop(p))]
   if (p.marking) return [button('Done', () => marking(p, false), { class: 'pill dark' })]
@@ -178,7 +219,11 @@ function actions(p, where) {
   if (p.kind === 'picture') return [button('Change a part', () => openPicture(p), { class: 'pill dark' }), p.now > 0 && button('Take it back', () => P.goTo(p, p.now - 1)), !p.kept && button('Keep it', () => { p.kept = true; M.save(); draw() })]
   if (p.kind === 'report') return [!large && button('Open it', () => { at.focus = p.id; setView('open') }, { class: 'pill dark' }), button('Copy the text', () => copy(`# ${p.title}\n\n${p.text}\n\nRead for it:\n${p.read.map((x) => `- ${x.title}${x.url ? ` ${x.url}` : ''}`).join('\n')}`))]
   if (p.kind === 'package') return [el('a', { class: 'pill dark', href: `/packages/${p.pack.name}.zip`, download: `${p.pack.name}.zip` }, 'Download the folder'), button('Copy the task', () => copy(p.pack.task)), !large && button('Open it', () => { at.focus = p.id; setView('open') })]
-  return [!large && button('Open it', () => { at.focus = p.id; setView('open') }, { class: 'pill dark' }), large && !p.flowing && button('Show me how it works', () => M.showHow(p)), button('Ask for a change', () => { at.focus = p.id; p.flowing = false; marking(p, true) }), p.now > 0 && button(p.compare ? 'Only now' : 'Before and now', () => { p.flowing = false; M.io.compare(p, !p.compare) }), button(p.flowing ? 'The page' : P.shown(p)?.plan?.works === 'model' ? 'How it is made' : 'Flow', () => { p.flowing = !p.flowing; p.compare = false; draw() }), large && button('Prepare for building', () => { at.focus = p.id; M.type('Prepare the package for building this prototype.') }, { class: 'pill violet' })]
+  const v = P.shown(p)
+  const fix = p.kind === 'proto' && (v?.unchecked ? button('Check it again', () => again(p), { class: 'pill dark' }) : P.brokenIn(v).length > 0 && button('Repair it', () => { P.repair(p, 'Please repair this.'); M.pressed(`You are repairing “${p.title}”: ${P.brokenIn(v).join('; ')}.`, p) }, { class: 'pill dark' }))
+  const restart = large && !p.flowing && button('Start again', () => { M.io.fresh(p); M.pressedQuiet(`They put “${p.title}” back to its beginning.`) })
+  if (p.lesson) return [!large && button('Open it', () => M.went(p), { class: 'pill dark' }), fix, restart, large && p.stage === 'ask' && button('Just show me', () => { const r = M.showHow(p); return r }), button('Ask for a change', () => { at.focus = p.id; p.flowing = false; marking(p, true) }), button(p.flowing ? 'The lesson' : 'How it is made', () => { p.flowing = !p.flowing; p.compare = false; draw() })]
+  return [!large && button('Open it', () => { at.focus = p.id; setView('open') }, { class: 'pill dark' }), fix, restart, large && !p.flowing && button('Show me how it works', () => M.showHow(p)), button('Ask for a change', () => { at.focus = p.id; p.flowing = false; marking(p, true) }), p.now > 0 && button(p.compare ? 'Only now' : 'Before and now', () => { p.flowing = false; M.io.compare(p, !p.compare) }), button(p.flowing ? 'The page' : P.shown(p)?.plan?.works === 'model' ? 'How it is made' : 'Flow', () => { p.flowing = !p.flowing; p.compare = false; draw() }), large && button('Prepare for building', () => { at.focus = p.id; M.type('Prepare the package for building this prototype.') }, { class: 'pill violet' })]
 }
 const copy = (t) => navigator.clipboard.writeText(t).then(() => M.io.say('Copied.'), () => M.io.say('This browser did not allow copying.'))
 function pickIt(p, n) { closePainting(); const made = M.choose(p, n); if (made) M.chose(p, n, made) }
@@ -209,11 +254,20 @@ const row = el('div', { class: 'row-below' })
 board.append(side, stand, row)
 const paint = (p) => el('div', { class: 'paintings', style: { '--n': Math.max(1, places(p).length) } }, paintings(p))
 const chooseKey = (p) => `choose ${p.id} ${places(p).map((i) => face(p.directions[i])).join()} ${p.picked} ${briefKey(p)}`
+/** A lesson that is still being built: its question can be answered already. */
+function waitingLesson(p) {
+  const r = p.flow?.round
+  if (p.state === 'stopped') return el('div', { class: 'wait' }, el('h3', null, 'It stopped'), el('p', null, p.why))
+  if (!r) return el('div', { class: 'wait' }, el('h3', null, titleOf(p)), el('p', null, 'Sophia works out a small model for it and one question. The question comes first, in about half a minute.'))
+  const guess = (g) => { P.at.focus = p.id; M.guessed(p, g) }
+  return el('div', { class: 'wait lesson' }, el('h3', null, r.question), el('div', { class: 'answers' }, r.answers.map((a, i) => el('button', { type: 'button', 'aria-pressed': String(p.guess === i), onclick: () => guess(i) }, a.text)), el('button', { type: 'button', class: 'pill', 'aria-pressed': String(p.guess === 'skip'), onclick: () => guess('skip') }, 'Just show me')), el('p', { class: 'note' }, p.guess === undefined ? 'Guess first. You see what really happens as soon as the model is there.' : 'We will see it together as soon as the model is there. You can still change your mind.'))
+}
 /** What a piece looks like, wherever it stands. */
 function content(e, where, p) {
   if (choosing(p)) return slot(e, chooseKey(p), () => [paint(p), brief(p, true)])
   if (p.kind === 'report') return slot(e, `report ${p.id} ${p.state} ${p.reading}`, () => (p.state === 'ready' ? report(p) : el('div', { class: 'wait' }, el('h3', null, p.state === 'stopped' ? 'It stopped' : 'The specialist is working'), el('p', null, p.reading ?? p.why), el('p', { class: 'note' }, `The task: ${p.words}`))))
   if (p.kind === 'package') return slot(e, `package ${p.id} ${p.state}`, () => (p.pack ? pack(p) : el('div', { class: 'wait' }, el('h3', null, 'The package'), el('p', null, p.why || 'The goal, the decisions, the prototype, what is only simulated, and the checks come together here.'))))
+  if (p.lesson && !p.versions.length) return slot(e, `lesson ${p.id} ${p.state} ${Boolean(p.flow?.round)} ${p.guess}`, () => waitingLesson(p))
   if (p.kind === 'proto' && (!p.versions.length || p.flowing)) { const v = p.flowing ? P.shown(p) : null; const f = v?.plan ?? p.flow; return slot(e, `flow ${p.id} ${p.now} ${v?.learned?.length} ${v?.ways?.length} ${f?.states.length} ${f?.controls?.length} ${f?.learnings.length} ${p.state === 'reading'}`, () => (f?.states.length || f?.controls?.length ? flow(f, v) : el('div', { class: 'wait' }, el('h3', null, 'First the plan'), el('p', null, 'What it does, what can be operated in it, and what can go wrong. It appears here in a moment.')))) }
   if (p.kind !== 'explain' && !p.versions.length) return slot(e, `brief ${p.id} ${p.state} ${briefKey(p)}`, () => [brief(p, p.state === 'brief')])
   if (p.compare && p.now > 0) return slot(e, `compare ${p.id} ${p.now}`, () => compared(where, p))
@@ -234,7 +288,7 @@ function drawBoard() {
     st.textContent = words; st.dataset.tone = tone; sub.textContent = small
     slot(sb, `${p.id} ${p.state} ${P.busy(p)}`, () => steps(p))
     slot(ac, actionKey(p), () => actions(p, 'room'))
-    slot(mo, `${p.id} ${p.versions.length} ${p.now}`, () => versions(p) || [])
+    slot(mo, `${p.id} ${p.versions.length} ${p.now} ${verKey(p)}`, () => versions(p) || [])
     content(stand, 'room', p)
     stand.dataset.busy = P.busy(p) && p.versions.length ? '' : 'no'
   }
@@ -291,7 +345,7 @@ function drawWall() {
     slot(head, `${p.title} ${words} ${small} ${p.state}`, () => [el('div', null, el('h3', null, titleOf(p)), el('p', { class: 'status', 'data-tone': tone }, words), small && el('p', { class: 'sub' }, small)), steps(p)])
     content(body, 'wall', p)
     body.dataset.kind = p.kind
-    slot(foot, `${actionKey(p)} ${p.versions.length}`, () => [el('div', { class: 'actions' }, actions(p, 'wall')), versions(p)])
+    slot(foot, `${actionKey(p)} ${p.versions.length} ${verKey(p)}`, () => [el('div', { class: 'actions' }, actions(p, 'wall')), versions(p)])
     x += wide(p) + 110
   }
   threads.innerHTML = pieces.filter((p) => p.belongs && cards.has(p.belongs)).map((p) => {
@@ -360,10 +414,11 @@ function drawRail() {
   const read = [...new Map([...P.known.flatMap((k) => k.read), ...pieces.flatMap((p) => p.read ?? [])].map((x) => [x.title, x])).values()]
   const { goal, decisions, planned } = P.project
   const all = talks()
-  slot(rail, JSON.stringify([at.focus, pieces.map((p) => [p.title, p.state, P.busy(p), p.now, p.versions.length, p.picked, p.directions.map((d) => d?.picture64?.length)]), decisions, planned, goal, read.length, all.map((t) => [t.n, t.minutes]), saying, which]), () => [
+  slot(rail, JSON.stringify([at.focus, pieces.map((p) => [p.title, p.state, P.busy(p), p.now, p.versions.length, p.lesson, verKey(p), p.picked, p.directions.map((d) => d?.picture64?.length)]), decisions, planned, goal, read.length, all.map((t) => [t.n, t.minutes]), saying, which]), () => [
     el('h2', null, 'This project'), el('p', { class: 'sub' }, goal || 'Everything you make and say stays here.'),
     designs.length > 0 && [el('h3', null, 'Designs'), designs.map((p) => [line(p, p.kind === 'picture' ? 'picture' : ''), p.directions.some((d) => d?.picture64) && el('div', { class: 'thumbs' }, p.directions.map((d, i) => d?.picture64 && el('button', { type: 'button', title: d.name, 'aria-label': `The design “${d.name}”`, 'aria-pressed': String(p.picked === i), onclick: () => { M.front(p); openPainting(p, i) } }, el('img', { src: jpeg(d.picture64), alt: '' }), el('small', null, d.name))))])],
-    of('proto').length > 0 && [el('h3', null, 'Prototypes'), of('proto').map((p) => line(p, p.versions.length ? `version ${p.now + 1}${p.versions.length > 1 ? ` of ${p.versions.length}` : ''}` : ''))],
+    of('proto').some((p) => !p.lesson) && [el('h3', null, 'Prototypes'), of('proto').filter((p) => !p.lesson).map((p) => line(p, p.lost ? 'a version failed' : P.shown(p)?.unchecked ? 'not checked' : p.versions.length ? `version ${p.now + 1}${p.versions.length > 1 ? ` of ${p.versions.length}` : ''}` : ''))],
+    of('proto').some((p) => p.lesson) && [el('h3', null, 'To try in 3D'), of('proto').filter((p) => p.lesson).map((p) => line(p, p.stage === 'solved' ? 'solved' : P.shown(p)?.unchecked ? 'not checked' : ''))],
     of('explain').length > 0 && [el('h3', null, 'Explained'), of('explain').map((p) => line(p, T.know(p)?.pages.length > 1 ? `${T.know(p).pages.length} parts` : ''))],
     of('report').length > 0 && [el('h3', null, 'Reports'), of('report').map((p) => line(p))],
     of('package').length > 0 && [el('h3', null, 'For building'), of('package').map((p) => line(p))],
@@ -400,7 +455,7 @@ function drawAlone() {
   alone.dataset.kind = choosing(p) ? 'choosing' : p.kind === 'proto' && (!p.versions.length || p.flowing) ? 'flow' : p.kind
   shownBox.dataset.busy = P.busy(p) && p.versions.length ? '' : 'no'
   const [tone, words, small] = status(p)
-  slot(tab, `${words} ${small} ${p.title} ${actionKey(p)} ${p.versions.length} ${p.picked} ${P.project.decisions.length} ${document.body.dataset.wide}`, () => [el('div', { class: 'line' }, el('h1', null, titleOf(p)), versions(p), el('div', { class: 'actions' }, actions(p, 'open'), button(document.body.dataset.wide === 'yes' ? 'Show the project' : 'Larger', () => { document.body.dataset.wide = document.body.dataset.wide === 'yes' ? 'no' : 'yes'; draw() }))), el('div', { class: 'line' }, el('span', { class: 'status', 'data-tone': tone }, words), el('span', { class: 'sub' }, small), madeFrom(p))])
+  slot(tab, `${words} ${small} ${p.title} ${actionKey(p)} ${p.versions.length} ${verKey(p)} ${p.stage} ${p.picked} ${P.project.decisions.length} ${document.body.dataset.wide}`, () => [el('div', { class: 'line' }, el('h1', null, titleOf(p)), versions(p), el('div', { class: 'actions' }, actions(p, 'open'), button(document.body.dataset.wide === 'yes' ? 'Show the project' : 'Larger', () => { document.body.dataset.wide = document.body.dataset.wide === 'yes' ? 'no' : 'yes'; draw() }))), el('div', { class: 'line' }, el('span', { class: 'status', 'data-tone': tone }, words), el('span', { class: 'sub' }, small), madeFrom(p))])
   content(shownBox, 'open', p)
   const room = middle.getBoundingClientRect()
   const high = room.bottom - shownBox.getBoundingClientRect().top - 4

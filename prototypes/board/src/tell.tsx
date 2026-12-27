@@ -18,7 +18,7 @@ const check = reader(library.toJSONSchema())
 export const io = {
   note: (_: string) => {}, changed: () => {}, talking: () => false, deciding: () => false, on: (_: Piece) => true, print: (_: string) => {},
   tell: (_text: string, _id?: string | null, _aloud?: boolean) => {}, sound: () => ({ last: -1e9, word: -1e9 }), voiced: () => '', steer: (_: string) => {},
-  conversation: () => '', want: (_p: Piece, _part: Part) => {}, asked: (_: string) => {}, ended: (_p: Piece, _offer: string) => {}, spoke: (_: string) => {},
+  conversation: () => '', want: (_p: Piece, _part: Part) => {}, open: (_id: string) => {}, asked: (_: string) => {}, ended: (_p: Piece, _offer: string) => {}, spoke: (_: string) => {},
 }
 about.note = (what) => io.note(what)
 
@@ -30,14 +30,14 @@ type Explained = { id: number; question: string; title: string; code: string; wr
   lines: Line[]; done: Set<number>; last: number // what there is to say, which of it was said, and the line said last
   looks: Map<string, Look>; base: string; fixes: string[]; round: number; failed: boolean; offered: boolean; status: string; job: Promise<unknown> } // `base` is the code before what is being written, `fixes` are repairs laid over that, `round` counts the writings
 /** A topic is one piece on the board: its pages, the parts it falls into, and which of them were explained. */
-type Topic = { piece: Piece; title: string; plan: (Part & { page?: number })[]; depth: string; pages: Explained[]; desk: Desk }
+type Topic = { piece: Piece; title: string; plan: (Part & { page?: number; lesson?: string; is?: string })[]; news?: string; depth: string; pages: Explained[]; desk: Desk }
 type Desk = { host: HTMLElement; stage: HTMLElement; view: HTMLElement; ring: HTMLElement; back: HTMLButtonElement }
-export type How = { depth?: string; notes?: string; read?: Source[]; picture?: string; room?: string; signal?: AbortSignal }
+export type How = { depth?: string; notes?: string; read?: Source[]; picture?: string; room?: string; signal?: AbortSignal; kind?: string; elsewhere?: string }
 
 const topics = new Map<string, Topic>()
 const none: Topic = { piece: { id: '', title: '', words: '', state: '' }, title: '', plan: [], depth: 'everyday', pages: [], desk: null as unknown as Desk }
 let count = 0
-const left = (t: Topic) => t.plan.filter((p) => !p.page)
+const left = (t: Topic) => t.plan.filter((p) => !p.page && !p.lesson)
 const blank = (x: Partial<Explained> = {}): Explained => ({ id: 0, question: '', title: '', code: '', writing: false, vars: {}, read: [], topic: none, lines: [], done: new Set(), last: -1, looks: new Map(), base: '', fixes: [], round: 0, failed: false, offered: false, status: '', job: Promise.resolve(), ...x })
 let page = blank() // the explanation Sophia is at; what is left to say on the others waits there
 const all = () => [...topics.values()].flatMap((t) => t.pages)
@@ -59,18 +59,25 @@ function Stage({ topic }: { topic: Topic }) {
       {e.part && <p className="asked">{e.part.title}</p>}
       {e.code ? <div className="shown"><Page question={e.question} code={e.code} writing={e.writing} start={e.start} onState={(s) => controls(e, s)} ask={(t) => io.asked(t)} /></div> : <p className="empty">{e.failed ? 'This page could not be written.' : e.status}</p>}
       {e.read.length > 0 && <p className="read">Read for this: {e.read.map((s, i) => <span key={s.title}>{i > 0 && ' · '}{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title}</span>)}</p>}
-      {!making(topic) && e.code && e === topic.pages.at(-1) && <Offer topic={topic} />}
+      {!making(topic) && e.code && e === topic.pages.at(-1) && <Program topic={topic} />}
     </section>
   ))
 }
-/** What comes next in this topic. The first button is what Sophia offers; the others are there for whoever wants another order. */
-function Offer({ topic }: { topic: Topic }) {
-  const [first, ...rest] = left(topic)
-  if (!first) return null
+/** The program of this topic: what was explained, what comes next, and what the person brought into it. Every part can be pressed. */
+function Program({ topic }: { topic: Topic }) {
+  const next = left(topic)[0]
+  if (!topic.plan.length) return null
+  const go = (p: Topic['plan'][number]) => (p.lesson ? io.open(p.lesson) : p.page ? document.getElementById(`e${p.page}`)?.scrollIntoView({ behavior: 'smooth' }) : io.want(topic.piece, p))
   return (
     <div className="offer">
-      <button type="button" className="deeper" onClick={() => io.want(topic.piece, first)}><b>Go deeper: {first.title}</b><span>{first.about}</span></button>
-      {rest.length > 0 && <p>Or first: {rest.map((p) => <button type="button" key={p.title} title={p.about} onClick={() => io.want(topic.piece, p)}>{p.title}</button>)}</p>}
+      <h4>{topic.title}: what belongs to it</h4>
+      {topic.news && <p className="news">{topic.news}</p>}
+      <ol>{topic.plan.map((p) => (
+        <li key={p.title} data-is={p.page || p.lesson ? 'done' : p === next ? 'next' : 'open'}>
+          <button type="button" onClick={() => go(p)}><b>{p.title}</b><span>{p.about}</span></button>
+          <small>{p.lesson ? 'to try' : p.page ? 'explained' : [p.is === 'new' ? 'new' : p.is === 'changed' ? 'changed' : '', p.try ? 'to try in 3D' : p === next ? 'next' : ''].filter(Boolean).join(', ')}</small>
+        </li>
+      ))}</ol>
     </div>
   )
 }
@@ -152,7 +159,7 @@ async function write(own: Explained, words: string, change: boolean, how: How) {
   }
   if (page === own) walk()
   try {
-    for await (const e of server('tell', { question: words, view, conversation: io.conversation(), page: own.base || null, depth: how.depth ?? topic.depth, notes: how.notes ?? own.notes, topic: context || undefined, room: how.room, picture: how.picture }, how.signal)) {
+    for await (const e of server('tell', { question: words, view, conversation: io.conversation(), page: own.base || null, depth: how.depth ?? topic.depth, kind: how.kind, elsewhere: how.elsewhere, notes: how.notes ?? own.notes, topic: context || undefined, room: how.room, picture: how.picture }, how.signal)) {
       if (e.error) throw new Error(e.error)
       if (e.word) { text += e.word; if (e.word.includes('\n')) take(false) }
     }
@@ -170,7 +177,7 @@ async function write(own: Explained, words: string, change: boolean, how: How) {
   if (!change) {
     own.next = end.next ?? undefined
     own.words = [...end.code.matchAll(/\bText\("((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).concat(end.steps.map((x) => x.say)).join(' ').slice(0, 3500)
-    if (!part) Object.assign(topic, { title: own.title, plan: end.next?.plan ?? [] })
+    if (!part) Object.assign(topic, { title: own.title, plan: end.next?.plan ?? [], news: undefined })
   }
   changed()
   io.note(`${change ? 'The change' : 'The page'} is written after ${((performance.now() - s) / 1000).toFixed(1)} s`)
@@ -240,12 +247,29 @@ export async function fill(id: number, words: string, how: How = {}) {
   e.job = job.catch(() => {})
   await job
 }
+/** Everything that was read for a topic, for the pages that come after. The newest comes first. */
+const notesOf = (t: Topic) => [...new Set(t.pages.map((x) => x.notes).filter(Boolean))].reverse().join('\n\n').slice(0, 14000) || undefined
+/** The program takes in what the person brought: what is still to come is replaced, what was explained stays. */
+export function program(piece: Piece, parts: (Part & { is?: string })[], said: string) {
+  const t = topics.get(piece.id)
+  if (!t) return
+  t.plan = [...t.plan.filter((p) => p.page || p.lesson), ...parts.filter((p) => !t.plan.some((x) => (x.page || x.lesson) && x.title === p.title))]
+  if (said) t.news = said
+  const first = left(t)[0]
+  // What was going to be offered may not come next any more.
+  for (const e of t.pages) if (e.next && !e.offered) e.next = first ? { ...e.next, say: `That was this part. Shall we go on with ${first.title}? ${first.about}` } : undefined
+  changed()
+  // What changed is brought into view, unless she is speaking about something else on the page right now.
+  if (!speaking) setTimeout(() => t.desk?.host.querySelector('.offer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 150)
+}
+/** A part that is tried in a model of its own. Without an id it is open again. */
+export function lesson(piece: Piece, title: string, id?: string) { const p = topics.get(piece.id)?.plan.find((x) => x.title === title); if (p) { p.lesson = id; changed() } }
 /** Begins the page of one part. `part` is one of the plan, or something of the topic that the plan does not name. */
 export function deeper(piece: Piece, part: Part) {
   const t = topics.get(piece.id)
   if (!t || making(t)) return null
   const mine = t.plan.find((p) => p.title === part.title) ?? (t.plan.push({ ...part }), t.plan.at(-1)!)
-  const e = blank({ id: ++count, question: part.about, topic: t, part: mine, notes: t.pages[0]?.notes, read: [], status: 'Getting ready' })
+  const e = blank({ id: ++count, question: part.about, topic: t, part: mine, notes: notesOf(t), read: [], status: 'Getting ready' })
   mine.page = e.id
   t.pages.push(e)
   for (const x of t.pages) x.offered = true
@@ -272,17 +296,18 @@ export const know = (piece: Piece) => {
   const t = topics.get(piece.id)
   if (!t) return null
   const e = meant(t)
-  return { title: t.title, left: making(t) ? [] : left(t).map(({ title, about }) => ({ title, about })), controls: io.on(piece) && e.code ? controlsOf(e.code, e.vars) : {}, view: io.on(piece) ? focus() : '', notes: t.pages.map((x) => x.notes).filter(Boolean).join('\n').slice(0, 1200), read: t.pages.flatMap((x) => x.read), words: t.pages.map((x) => x.words ?? '').join(' ').slice(0, 1600), writing: Boolean(t.pages.some((x) => x.writing)), half: t.pages.some((x) => toTell(undefined, x) && x.done.size > 0), untold: t.pages.some((x) => toTell(undefined, x)) && !t.pages.some((x) => x.done.size > 0), pages: t.pages.map((x) => ({ question: x.question, title: x.title, code: x.code, read: x.read })) }
+  return { title: t.title, left: making(t) ? [] : left(t).map((p) => ({ title: p.title, about: p.about, try: p.try })), parts: t.plan.map((p) => ({ title: p.title, about: p.about, try: p.try, done: Boolean(p.page || p.lesson) })), allNotes: notesOf(t) ?? '', controls: io.on(piece) && e.code ? controlsOf(e.code, e.vars) : {}, view: io.on(piece) ? focus() : '', notes: t.pages.map((x) => x.notes).filter(Boolean).join('\n').slice(0, 1200), read: t.pages.flatMap((x) => x.read), words: t.pages.map((x) => x.words ?? '').join(' ').slice(0, 1600), writing: Boolean(t.pages.some((x) => x.writing)), half: t.pages.some((x) => toTell(undefined, x) && x.done.size > 0), untold: t.pages.some((x) => toTell(undefined, x)) && !t.pages.some((x) => x.done.size > 0), pages: t.pages.map((x) => ({ question: x.question, title: x.title, code: x.code, read: x.read })) }
 }
 /** Everything of a topic, to have it there again after the page was loaded anew. */
 export const save = (piece: Piece) => {
   const t = topics.get(piece.id)
-  return t && { title: t.title, depth: t.depth, plan: t.plan.map(({ title, about, page }) => ({ title, about, page })), pages: t.pages.filter((x) => x.code && !x.writing).map((x) => ({ id: x.id, question: x.question, title: x.title, code: x.code, read: x.read, notes: x.notes, words: x.words, boxes: x.boxes, next: x.next, vars: x.vars, lines: x.lines, done: [...x.done], part: x.part?.title })) }
+  return t && { title: t.title, depth: t.depth, plan: t.plan.map((p) => ({ ...p })), news: t.news, pages: t.pages.filter((x) => x.code && !x.writing).map((x) => ({ id: x.id, question: x.question, title: x.title, code: x.code, read: x.read, notes: x.notes, words: x.words, boxes: x.boxes, next: x.next, vars: x.vars, lines: x.lines, done: [...x.done], part: x.part?.title })) }
 }
 export function restore(piece: Piece, saved: NonNullable<ReturnType<typeof save>>) {
   const t = begin(piece, saved.depth)
   const ids = new Map<number, number>()
   t.title = saved.title
+  t.news = saved.news
   for (const x of saved.pages) { const id = ++count; ids.set(x.id, id); t.pages.push(blank({ ...x, id, topic: t, part: undefined, done: new Set(x.done), start: x.vars, base: x.code, offered: true, round: 2, looks: new Map(partsOf(x.code).map((n) => [n, { state: 'ready' as const }])) })) }
   t.plan = saved.plan.map((p) => ({ ...p, page: p.page && ids.get(p.page) }))
   saved.pages.forEach((x, i) => { t.pages[i].part = t.plan.find((p) => p.title === x.part) })
@@ -470,6 +495,9 @@ let saying = -1 // the line that is being said
 let paused: false | 'asked' | 'quiet' | 'interrupted' = false
 let walking = 0
 let walkingNow = false
+let aside = '' // something that must not wait until the explanation is over
+/** Says something between two lines of a running explanation. Returns false when none is running. */
+export function between(cue: string) { if (!telling()) return false; aside = cue; return true }
 const quietFor = (ms: number) => performance.now() - io.sound().last > ms
 /** She is explaining right now, so nothing else is told meanwhile. */
 export const telling = () => walkingNow && !paused && onStage() && (saying >= 0 || page.lines.length > 0)
@@ -558,6 +586,7 @@ async function walk() {
         if (settling || (press && (io.deciding() || (io.talking() && !quietFor(900))))) return false
         if (press) return true
         if (!free()) return false
+        if (aside) return true
         i = next()
         if (own.writing && (i < 0 || own.round > 1)) return false // a change is talked about once it is there
         if (i < 0) return true
@@ -569,6 +598,7 @@ async function walk() {
         return ready
       }))) return
       if (press) { await answer(on); continue }
+      if (aside) { const cue = aside; aside = ''; speaking = null; await speak('', on, cue); continue }
       if (i < 0) break
       const step = own.lines[i]!
       const look = own.looks.get(step.part)

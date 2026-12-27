@@ -59,7 +59,7 @@ export async function chrome({ allow }) {
   const bin = findChrome()
   if (!bin) throw new Error('Chrome was not found on this computer. Install it, or set CHROME_PATH.')
   const profile = mkdtempSync(join(tmpdir(), 'studio-'))
-  const child = spawn(bin, ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--use-mock-keychain', '--password-store=basic', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--disable-features=Translate,MediaRouter,OptimizationHints', '--mute-audio', '--hide-scrollbars', '--force-color-profile=srgb', ...(PROXY ? [`--proxy-server=${PROXY}`] : []), ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] })
+  const child = spawn(bin, ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--use-mock-keychain', '--password-store=basic', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--disable-features=Translate,MediaRouter,OptimizationHints', '--mute-audio', '--hide-scrollbars', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--force-color-profile=srgb', ...(PROXY ? [`--proxy-server=${PROXY}`] : []), ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] })
   const pending = new Map()
   const listeners = new Map() // session -> Set of functions
   let id = 0
@@ -103,7 +103,7 @@ export async function chrome({ allow }) {
   await raw('Browser.setDownloadBehavior', { behavior: 'deny' }).catch(() => {})
 
   /** One tab. */
-  async function page({ width = 1440, height = 900, scale = 1, mobile = false } = {}) {
+  async function page({ width = 1440, height = 900, scale = 1, mobile = false, patience = 1 } = {}) {
     const { targetId } = await raw('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await raw('Target.attachToTarget', { targetId, flatten: true })
     const heard = new Set()
@@ -127,13 +127,14 @@ export async function chrome({ allow }) {
     ])
     await Promise.all([send('Page.enable'), send('Runtime.enable'), send('Network.enable'), send('Fetch.enable', { patterns: [{ urlPattern: '*' }] }), view(width, height, scale, mobile)])
     state.frame = (await send('Page.getFrameTree')).frameTree.frame.id
+    const answered = async (p) => { const r = await within(p, 20000 * patience); if (!r) throw new Error('The page did not answer in time.'); return r }
     const run = async (expression, ms = 20000) => {
-      const r = await within(send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }), ms)
+      const r = await within(send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }), ms * patience)
       if (!r) throw new Error('The page did not answer in time.')
       if (r.exceptionDetails) throw new Error(String(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text).split('\n')[0])
       return r.result.value
     }
-    const shot = async ({ clip, scale: s = 1, quality = 82, png = false } = {}) => (await send('Page.captureScreenshot', { ...(png ? { format: 'png' } : { format: 'jpeg', quality }), captureBeyondViewport: Boolean(clip), ...(clip && { clip: { ...clip, scale: s } }) })).data
+    const shot = async ({ clip, scale: s = 1, quality = 82, png = false } = {}) => (await answered(send('Page.captureScreenshot', { ...(png ? { format: 'png' } : { format: 'jpeg', quality }), captureBeyondViewport: Boolean(clip), ...(clip && { clip: { ...clip, scale: s } }) }))).data
     return {
       send, run, shot, view, errors, state, once,
       /** Opens an address. Some pages never finish loading, so once the text is there the rest gets a few seconds more. */
@@ -330,12 +331,28 @@ export async function look(url, allow, tell = () => {}) {
 let kept = null // the Chrome that looks at screens stays open between them
 /** Opens a written screen, waits until it stands still, and hands the tab over. Only fonts from this server may load. */
 export async function open(html, { width, height, fonts }, use) {
-  if (!kept?.alive()) kept = await chrome({ allow: (u) => u.href.startsWith(fonts) })
-  const p = await kept.page({ width, height })
+  const look = async (browser, patience) => {
+    const p = await browser.page({ width, height, patience })
+    try {
+      await p.set(html)
+      await p.run('Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]).then(() => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 120)); setTimeout(r, 1500) }))')
+      return await use(p)
+    } finally { await within(p.close().catch(() => {}), 2000) }
+  }
+  const allow = (u) => u.href.startsWith(fonts)
   try {
-    await p.set(html)
-    await p.run('Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]).then(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 120))))')
-    return await use(p)
-  } finally { await p.close() }
+    if (!kept?.alive()) { opening ??= chrome({ allow }).finally(() => { opening = null }); kept = await opening }
+    return await look(kept, 1)
+  } catch (e) {
+    if (!silent(e)) throw e
+    // A computer that is busy can be too slow for several pages at once. Once more, alone, in a Chrome of its own, with more time.
+    const mine = calm.then(async () => { const own = await chrome({ allow }); try { return await look(own, 2) } finally { await own.close() } })
+    calm = mine.catch(() => {})
+    return mine
+  }
 }
+/** Whether an error only says that a page or Chrome did not answer, which says nothing about the page yet. */
+export const silent = (e) => /did not answer in time|Chrome (has stopped|was closed)|Target closed|Session with given id not found/i.test(e?.message ?? '')
+let calm = Promise.resolve()
+let opening = null
 export const shut = async () => { await kept?.close(); kept = null }
