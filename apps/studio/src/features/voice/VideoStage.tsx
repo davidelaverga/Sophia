@@ -17,6 +17,8 @@ import { createPortal } from 'react-dom'
 import { Icon, Tip } from '@sophia/ui'
 import { FLOOR } from './floor-words.ts'
 import type { VideoFeed } from './livekit-room.ts'
+import { Someone } from '../../app/panel/Someone.tsx'
+import { grows } from '../../app/panel/worn.ts'
 import { Sheet } from '../../app/Sheet.tsx'
 import { ShortcutScope } from '../../app/shortcuts.ts'
 import {
@@ -556,12 +558,13 @@ function InTheCall(props: {
     // Over the whole page, never inside the stage: its layers (the dock, the captions) would draw over a sheet held
     // in the gallery's own stacking.
     createPortal(
-      <Sheet id={id} title="In the call" onClose={props.onClose} returnTo={backToRoom}>
+      <Sheet id={id} title="In the call" onClose={props.onClose} returnTo={backToRoom} className="in-the-call-sheet">
         <ul className="in-the-call">
           {props.people.map((p) => {
             const role = presenceRole(p, props.floor.holder?.identity === p.identity)
             return (
               <li key={p.identity}>
+                {grows() && <Someone id={p.identity} shown={{ name: p.name, displayName: p.name }} size={34} />}
                 <span className="in-the-call-name">{`${shortName(p.name)}${p.local ? ' · you' : ''}`}</span>
                 {role && <span className="in-the-call-role">{role}</span>}
                 {p.local && props.flip && (

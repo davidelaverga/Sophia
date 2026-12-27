@@ -224,9 +224,15 @@
   height: 52px;
   padding-inline: 18px;
 }
+/* As high as what one is asked to write. */
 .sheet-backdrop[data-grows] textarea {
+  height: auto;
+  min-height: 112px;
   padding: 14px 18px;
   border-radius: 22px;
+  resize: none;
+  field-sizing: content;
+  max-height: 260px;
 }
 .sheet-backdrop[data-grows] :is(input, textarea)::placeholder {
   color: var(--panel-soft);
@@ -925,8 +931,9 @@
   min-height: 50px;
   border: 0;
 }
-.sheet-backdrop[data-grows] .field:has(> textarea) {
+.sheet-backdrop.sheet-backdrop[data-grows] .field:has(> textarea) {
   align-items: stretch;
+  height: auto;
   padding: 0;
   border-radius: 22px;
 }
@@ -969,6 +976,14 @@
 }
 .sheet-backdrop[data-grows] .passkey-text .muted {
   font-size: 14px;
+}
+/* Its title says it already: over the call's own switches it is not said again. */
+.sheet-backdrop[data-grows] .in-the-call-sheet .sheet-call .field-label {
+  visibility: hidden;
+}
+.sheet-backdrop[data-grows] .in-the-call-name {
+  flex: 1;
+  min-width: 0;
 }
 .sheet-backdrop[data-grows] .in-the-call li {
   align-items: center;
