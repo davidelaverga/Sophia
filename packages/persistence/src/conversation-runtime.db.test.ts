@@ -2961,7 +2961,7 @@ async function assertWork0145Additions(c: pg.Client) {
 
 async function promotedRelations(c: pg.Client, withScopedWork = false) {
   const laterRelations = [...LATER_0067.relations, WORK_0145.relation].map((r) => `'${r}'`).join(',')
-  const selected = `n.nspname='sophia' AND t.relname LIKE 'conversation_%'
+  const selected = `n.nspname='sophia' AND (t.relname LIKE 'conversation_%' OR starts_with(t.relname,'retained_b2_'))
     AND t.relname NOT IN ('conversation_executions','conversation_cancellations',${laterRelations})`
   const constraints = (
     await c.query<{
@@ -3031,9 +3031,12 @@ async function promotedRelations(c: pg.Client, withScopedWork = false) {
 
 const finchAdmissions = 'conversation_finch_admissions'
 const finchScope = 'conversation_finch_scope'
-const finchTables = [finchAdmissions, finchScope]
+const retainedGrants = 'retained_b2_grants'
+const retainedTransfers = 'retained_b2_transfers'
+const retainedViews = 'retained_b2_views'
+const finchTables = [finchAdmissions, finchScope, retainedGrants, retainedTransfers, retainedViews]
 
-async function assertFinch0209Relations(c: pg.Client, prior: Awaited<ReturnType<typeof promotedRelations>>) {
+async function assertFinchRelations(c: pg.Client, prior: Awaited<ReturnType<typeof promotedRelations>>) {
   const { columns, constraints, indexes, rls, triggers } = await promotedRelations(c, true)
   const finchTable = ({ relname }: { relname: string }) => finchTables.includes(relname)
   const otherTable = ({ relname }: { relname: string }) => !finchTable({ relname })
@@ -3064,17 +3067,52 @@ async function assertFinch0209Relations(c: pg.Client, prior: Awaited<ReturnType<
         ['executor_digest', 'text'],
       ],
     ],
+    [
+      retainedGrants,
+      [
+        ['id', 'uuid', 'gen_random_uuid()'],
+        ['project_id', 'uuid'],
+        ['conversation_id', 'uuid'],
+        ['actor_id', 'uuid'],
+        ['membership_revision', 'bigint'],
+        ['settings_revision', 'bigint'],
+        ['erasure_revision', 'bigint'],
+        ['expires_at', 'timestamp with time zone'],
+        ['enabled', 'boolean', 'true'],
+        ['metadata', 'jsonb', null, false],
+        ['files', 'jsonb', null, false],
+      ],
+    ],
+    [
+      retainedTransfers,
+      [
+        ['grant_id', 'uuid'],
+        ['view_id', 'uuid'],
+        ['request_key', 'text'],
+        ['receipt', 'jsonb'],
+        ['bundle', 'jsonb', null, false],
+      ],
+    ],
+    [
+      retainedViews,
+      [
+        ['grant_id', 'uuid'],
+        ['id', 'uuid', 'gen_random_uuid()'],
+        ['request_key', 'text'],
+        ['issued_at', 'timestamp with time zone', 'clock_timestamp()'],
+      ],
+    ],
   ] as const
   assert.deepEqual(
     columns.filter(finchTable),
     finchColumns.flatMap(([relname, fields]) =>
-      fields.map(([attname, type], index) => ({
+      fields.map(([attname, type, defaultValue = null, attnotnull = true], index) => ({
         relname,
         attname,
         type,
         attnum: index + 1,
-        attnotnull: true,
-        default: null,
+        attnotnull,
+        default: defaultValue,
       })),
     ),
   )
@@ -3088,6 +3126,37 @@ async function assertFinch0209Relations(c: pg.Client, prior: Awaited<ReturnType<
     ],
     [finchScope, `${finchScope}_executor_digest_check`, 'c', "CHECK (executor_digest ~ '^[0-9a-f]{64}$'::text)"],
     [finchScope, `${finchScope}_pkey`, 'p', 'PRIMARY KEY (project_id, lineage_id)'],
+    [
+      retainedGrants,
+      'retained_b2_grants_check',
+      'c',
+      'CHECK (metadata IS NOT NULL AND files IS NOT NULL OR NOT enabled AND metadata IS NULL AND files IS NULL)',
+    ],
+    [retainedGrants, 'retained_b2_grants_pkey', 'p', 'PRIMARY KEY (id)'],
+    [
+      retainedGrants,
+      'retained_b2_grants_project_id_conversation_id_fkey',
+      'f',
+      'FOREIGN KEY (project_id, conversation_id) REFERENCES sophia.conversations(project_id, id)',
+    ],
+    [retainedGrants, 'retained_b2_grants_project_id_conversation_id_key', 'u', 'UNIQUE (project_id, conversation_id)'],
+    [
+      retainedTransfers,
+      'retained_b2_transfers_grant_id_view_id_fkey',
+      'f',
+      'FOREIGN KEY (grant_id, view_id) REFERENCES sophia.retained_b2_views(grant_id, id)',
+    ],
+    [retainedTransfers, 'retained_b2_transfers_pkey', 'p', 'PRIMARY KEY (grant_id)'],
+    [retainedTransfers, 'retained_b2_transfers_request_key_check', 'c', "CHECK (request_key ~ '^[0-9a-f]{64}$'::text)"],
+    [
+      retainedViews,
+      'retained_b2_views_grant_id_fkey',
+      'f',
+      'FOREIGN KEY (grant_id) REFERENCES sophia.retained_b2_grants(id)',
+    ],
+    [retainedViews, 'retained_b2_views_grant_id_request_key_key', 'u', 'UNIQUE (grant_id, request_key)'],
+    [retainedViews, 'retained_b2_views_pkey', 'p', 'PRIMARY KEY (grant_id, id)'],
+    [retainedViews, 'retained_b2_views_request_key_check', 'c', "CHECK (request_key ~ '^[0-9a-f]{64}$'::text)"],
   ] as const
   assert.deepEqual(
     constraints.filter(finchTable),
@@ -3102,12 +3171,17 @@ async function assertFinch0209Relations(c: pg.Client, prior: Awaited<ReturnType<
   assert.deepEqual(
     indexes.filter(finchTable),
     [
-      [finchAdmissions, 'reply_id'],
-      [finchScope, 'lineage_id'],
-    ].map(([relname, key]) => ({
+      [finchAdmissions, 'pkey', 'project_id, reply_id'],
+      [finchScope, 'pkey', 'project_id, lineage_id'],
+      [retainedGrants, 'pkey', 'id'],
+      [retainedGrants, 'project_id_conversation_id_key', 'project_id, conversation_id'],
+      [retainedTransfers, 'pkey', 'grant_id'],
+      [retainedViews, 'grant_id_request_key_key', 'grant_id, request_key'],
+      [retainedViews, 'pkey', 'grant_id, id'],
+    ].map(([relname, suffix, key]) => ({
       relname,
-      name: `${relname}_pkey`,
-      definition: `CREATE UNIQUE INDEX ${relname}_pkey ON sophia.${relname} USING btree (project_id, ${key})`,
+      name: `${relname}_${suffix}`,
+      definition: `CREATE UNIQUE INDEX ${relname}_${suffix} ON sophia.${relname} USING btree (${key})`,
     })),
   )
   assert.deepEqual(
@@ -3138,8 +3212,27 @@ async function assertFinch0209Relations(c: pg.Client, prior: Awaited<ReturnType<
       'ROW',
       'conversation_finch_reservation_scope',
     ],
+    [retainedGrants, 'retained_b2_grant_kept', 'DELETE OR UPDATE', 'ROW', 'keep_retained_b2'],
+    [retainedGrants, 'retained_b2_grant_not_truncated', 'TRUNCATE', 'STATEMENT', 'keep_retained_b2'],
+    [retainedTransfers, 'retained_b2_transfer_kept', 'DELETE OR UPDATE', 'ROW', 'keep_retained_b2'],
+    [retainedTransfers, 'retained_b2_transfer_not_truncated', 'TRUNCATE', 'STATEMENT', 'keep_retained_b2'],
+    [retainedViews, 'retained_b2_view_kept', 'DELETE OR UPDATE', 'ROW', 'keep_retained_b2'],
+    [retainedViews, 'retained_b2_view_not_truncated', 'TRUNCATE', 'STATEMENT', 'keep_retained_b2'],
   ] as const
   const expectedTriggers = new Map(prior.triggers)
+  expectedTriggers.set('conversations.retained_b2_work_erased', {
+    enabled: 'O',
+    definition:
+      'CREATE TRIGGER retained_b2_work_erased AFTER UPDATE OF state ON sophia.conversations FOR EACH ROW ' +
+      "WHEN (new.state = 'erased'::text AND old.state IS DISTINCT FROM new.state) " +
+      'EXECUTE FUNCTION sophia.erase_retained_b2()',
+  })
+  expectedTriggers.set('retained_b2_grants.retained_b2_content_removed', {
+    enabled: 'O',
+    definition:
+      'CREATE TRIGGER retained_b2_content_removed AFTER UPDATE OF metadata ON sophia.retained_b2_grants FOR EACH ROW ' +
+      'WHEN (old.metadata IS NOT NULL AND new.metadata IS NULL) EXECUTE FUNCTION sophia.clear_retained_b2_bundle()',
+  })
   for (const [table, name, event, level, routine] of finchTriggers) {
     expectedTriggers.set(`${table}.${name}`, {
       enabled: 'O',
@@ -3150,7 +3243,7 @@ async function assertFinch0209Relations(c: pg.Client, prior: Awaited<ReturnType<
   return { columns, constraints, indexes, rls, triggers }
 }
 
-async function assertFinch0209TableAuthority(c: pg.Client) {
+async function assertFinchTableAuthority(c: pg.Client) {
   const { rows } = await c.query(
     `SELECT t.relname, t.relkind, t.relowner::regrole::text AS owner,
     t.relacl::text[] AS acl,
@@ -3203,6 +3296,11 @@ async function assertPromotedTriggerDriftIsRejected(
     [
       'conversation_finch_reservation_scope',
       'ALTER TABLE sophia.conversation_reply_allowances DISABLE TRIGGER conversation_finch_reservation_scope',
+    ],
+    ['retained_b2_work_erased', 'ALTER TABLE sophia.conversations DISABLE TRIGGER retained_b2_work_erased'],
+    [
+      'retained_b2_content_removed',
+      'ALTER TABLE sophia.retained_b2_grants DISABLE TRIGGER retained_b2_content_removed',
     ],
   ] as const
   for (const [name, mutation] of withFinch ? finchMutations : mutations) {
@@ -3313,17 +3411,55 @@ describe('CON migration preservation (real PostgreSQL)', () => {
     }
   })
 
-  it('adds only the reviewed 0209 Finch tables, indexes, constraints and triggers to the promoted catalog', async () => {
-    const expected = await assertFinch0209Relations(owner, preFinch.relations)
-    await assertFinch0209TableAuthority(owner)
+  it('adds only the reviewed 0209 and 0213 Finch tables, indexes, constraints and triggers to the promoted catalog', async () => {
+    const expected = await assertFinchRelations(owner, preFinch.relations)
+    await assertFinchTableAuthority(owner)
     await assertPromotedTriggerDriftIsRejected(owner, expected)
     await assertPromotedTriggerDriftIsRejected(owner, expected, true)
     await owner.query('BEGIN')
     try {
       await owner.query('GRANT SELECT ON sophia.conversation_finch_scope TO sophia_api')
-      await assert.rejects(assertFinch0209TableAuthority(owner), { code: 'ERR_ASSERTION', message: /sophia_api/u })
+      await assert.rejects(assertFinchTableAuthority(owner), { code: 'ERR_ASSERTION', message: /sophia_api/u })
     } finally {
       await owner.query('ROLLBACK')
+    }
+  })
+
+  it('rejects retained B2 catalog drift in erasure, private columns, routine definitions and authority', async () => {
+    const cases = [
+      [
+        `CREATE OR REPLACE TRIGGER retained_b2_work_erased AFTER UPDATE ON sophia.conversations
+         FOR EACH ROW WHEN (NEW.state='erased' AND OLD.state IS DISTINCT FROM NEW.state)
+         EXECUTE FUNCTION sophia.erase_retained_b2()`,
+        () => assertFinchRelations(owner, preFinch.relations),
+      ],
+      [
+        'ALTER TABLE sophia.retained_b2_transfers ALTER COLUMN bundle SET NOT NULL',
+        () => assertFinchRelations(owner, preFinch.relations),
+      ],
+      ['GRANT SELECT (files) ON sophia.retained_b2_grants TO sophia_api', () => assertFinchTableAuthority(owner)],
+      [
+        'GRANT EXECUTE ON FUNCTION sophia.purge_retained_b2(uuid,uuid,uuid) TO sophia_api',
+        () => assertFinchRoutines(preFinch.routines, owner),
+      ],
+      [
+        `CREATE OR REPLACE FUNCTION sophia.erase_retained_b2() RETURNS trigger LANGUAGE plpgsql
+         SET search_path=pg_catalog AS $$ BEGIN RETURN NEW; END $$`,
+        () => assertFinchRoutines(preFinch.routines, owner),
+      ],
+      [
+        'ALTER FUNCTION sophia.erase_retained_b2() SECURITY DEFINER',
+        () => assertFinchRoutines(preFinch.routines, owner),
+      ],
+    ] as const
+    for (const [mutation, check] of cases) {
+      await owner.query('BEGIN')
+      try {
+        await owner.query(mutation)
+        await assert.rejects(check(), { code: 'ERR_ASSERTION' }, mutation)
+      } finally {
+        await owner.query('ROLLBACK')
+      }
     }
   })
 
