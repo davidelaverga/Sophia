@@ -837,6 +837,8 @@ async function confirmedThenOpen(page: Page, kind: 'stop' | 'hold') {
   }
   await reviewer.getByRole('button', { name: 'Open work: Review the report pane' }).click()
   await expect(page).toHaveURL(/work\.html\?.*#task-work-2$/)
+  // As in F05, the fixture URL commits before the Work module loads.
+  await page.waitForLoadState('load')
   const task = page.getByRole('dialog', { name: /Review the report pane/ })
   await expect(task).toBeVisible()
   return task
@@ -953,6 +955,8 @@ test('r3-repair9 · F12 · a confirmed covering Stop stays said, and a Hold stil
   await page.goto(`${PAGE}?viewer=davide&seed=pending`)
   const sheet = await open(page, 'Davide · Codex')
   await row(sheet).getByRole('button', { name: 'Open work: Review the report pane' }).click()
+  await expect(page).toHaveURL(/work\.html\?.*#task-work-2$/)
+  await page.waitForLoadState('load')
   const pendingTask = page.getByRole('dialog', { name: /Review the report pane/ })
   await expect(pendingTask).toBeVisible()
   await observedStopped(page)
