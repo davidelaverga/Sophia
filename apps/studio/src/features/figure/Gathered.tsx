@@ -455,7 +455,9 @@ function Gathered(props: Props) {
   const list = useRef<HTMLUListElement>(null)
   const inRoom = isAtTable(seats)
   const { cameras, onCamera } = useCameras()
-  useInRoom(list, inRoom ? set : null, `${told(sides)} ${[...cameras].flat().join(' ')}`)
+  // Whoever is there as their light until their figure is made, or heard of, is drawn from then on.
+  const figured = here.filter((p) => hasFigure(figure(p))).map((p) => p.identity)
+  useInRoom(list, inRoom ? set : null, `${told(sides)} ${[...cameras].flat().join(' ')} ${figured.join(' ')}`)
   if (!seats) return <Presences {...{ people, floor, revision }} />
   const reacts = new Set(here.filter((p) => doings(p).reaction ?? p.handRaised).map((p) => p.identity))
   const places = placesOf(headsOf(seats, reacts), notes, room?.width ?? 0)

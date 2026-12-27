@@ -382,8 +382,8 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 ### 22. A person's figure, and how a room looks to them
 
 - **What the person gets.** They make a figure and sit at the table as it, and everyone in the room sees it, on whatever device either of them is.
-- **Today.** It is kept in the browser it was made in (`features/figure/kept.ts`), and the page says so: «Kept on this device for now: others still see your light.» So is how they
-  furnished a room (`features/map/set/kept-office.ts`).
+- **Today.** In a call everyone sees everyone's: each page says its own to the others (`features/figure/told.ts`, a packet on its own topic, nothing in the API). It is kept in the browser it was made in
+  (`features/figure/kept.ts`), and so is how they furnished a room (`features/map/set/kept-office.ts`). So on another device one has neither; and on Home, on Map and before joining, the others are their light.
 - **Needed.** With the profile (`GET` and `PUT /api/v1/me/profile`), `figure`: `{ skin, hair, hairColour, top, colour, glasses, beard }` (`Look` in `features/figure/look.ts`: small numbers and a few
   names, no picture), or null for one's light. And wherever a member's name is given to the others today (the members, who is in the room), their `figure` beside it. How a room looks is five more of
   the same kind (`Office` in `features/map/set/office.ts`), by room, for that person.
@@ -392,15 +392,15 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 
 ## The day on Home (26 December 2026)
 
-### 23. All of a person's meetings today
+### 23. A person's calendar on their Home
 
 - **What the person gets.** Home says what their day is: what is next, in how long, and the rest of it. Asked for it aloud, Sophia reads that same list (21).
-- **Today.** `GET /api/v1/projects` has `nextSession` for each project: one. A project's second meeting today isn't there until the first is over, and there is no day that isn't a project's.
-- **Needed.** One read of the person's own meetings between two moments, of every project they are in, in order: `GET /api/v1/me/sessions?from=&to=` →
+- **Today, and no longer asked for.** All of each project's meetings are on Home: `sessions` in `GET /api/v1/projects/{id}/snapshot` has them, and Home reads that already. (This request asked for a read of its own for
+  them; there is no need of one.)
+- **Needed.** What isn't a project's: one read of the person's own meetings between two moments, `GET /api/v1/me/sessions?from=&to=` →
   `{ sessions: [{ id, projectId, projectTitle, title, startsAt, endsAt }] }`. The page asks from now to the end of the day where the person is, for the API doesn't know where that is.
 - **With a calendar of theirs**, the same list with where each is from, and `projectId` null for what is no project's. Those are the person's alone: never in a project, nor shown to anyone in it.
 - **Open for the owner.** Whether what is in a person's calendar is only read as it is asked for, or kept, and for how long; and whether Sophia may speak of it (21).
-- **While that one is on**, the page can't tell whether another comes after it, so Home says nothing of it (it said «No meetings planned», and two were).
 
 ## Seen on the local stack (26 December 2026)
 

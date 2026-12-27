@@ -49,6 +49,7 @@ import { chosenDevices, deviceName, type DeviceKind, type MediaDevice } from './
 import { followingSignal } from './following-signal.ts'
 import { POINT_TOPIC, pointSignal, type Point } from './point-signal.ts'
 import { HAND_TOPIC, handSignal, type Publish } from './hand-signal.ts'
+import { NEXT } from '../../app/next.ts'
 import { VISION } from '../../app/vision.ts'
 import { standingOf, type RoomParticipant } from './room-view.ts'
 import { MEDIAPIPE_BASE, SEGMENTER_FILE } from './mediapipe-path.ts'
@@ -330,15 +331,23 @@ function modeSignal(room: Room, textOnly: () => boolean): () => void {
   return send
 }
 
-/** The hand's packets on their own topic: to everyone in the call, or to the identities named alone (hand-signal.ts). */
-const handPublish =
-  (room: Room): Publish =>
+/** Packets on a topic of their own: to everyone in the call, or to the identities named alone (hand-signal.ts). */
+const publishOn =
+  (room: Room, topic: string): Publish =>
   (data, to) =>
-    room.localParticipant.publishData(data, {
-      reliable: true,
-      topic: HAND_TOPIC,
-      ...(to ? { destinationIdentities: to } : {}),
-    })
+    room.localParticipant.publishData(data, { reliable: true, topic, ...(to ? { destinationIdentities: to } : {}) })
+
+/**
+ * On the pilot, the figures people made, told to each other (figure/told.ts): a part of its own, asked for as the call begins. A build
+ * without the pilot has nothing of it, and a page that can't have it shows everyone as their light.
+ */
+const figures =
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
+    ? (room: Room) =>
+        void import('../figure/told.ts')
+          .then(({ FIGURE_TOPIC, figureSignal }) => figureSignal(room, publishOn(room, FIGURE_TOPIC)))
+          .catch(() => undefined)
+    : null
 
 /** The people in the call, Sophia apart. */
 const remotePeople = (room: Room) => [...room.remoteParticipants.values()].filter((p) => !isSophia(p))
@@ -349,12 +358,13 @@ const remotePeople = (room: Room) => [...room.remoteParticipants.values()].filte
  */
 function peopleSignals(room: Room, cb: Pick<RoomCallbacks, 'onChange' | 'onHandRaised'>) {
   const { onChange } = cb
+  figures?.(room)
   const following = followingSignal(room, onChange, { resync: VISION })
   const onRaised = (identity: string) => {
     const p = room.remoteParticipants.get(identity)
     if (p) cb.onHandRaised?.(toView(p, false).name)
   }
-  const hands = handSignal(room, handPublish(room), onChange, { onRaised })
+  const hands = handSignal(room, publishOn(room, HAND_TOPIC), onChange, { onRaised })
   const { localParticipant: me } = room
   const pointing = pointSignal(
     room,

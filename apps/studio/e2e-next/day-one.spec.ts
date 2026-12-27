@@ -1,5 +1,6 @@
 // What a real first day has and the fixture page hadn't, found on the local stack (docs/plans/on-the-real-stack.md): nobody has made
 // a figure, there is one meeting and no more, it is late, and the way in may never come. Simulated.
+import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 import { home, ON, PROJECT, signedIn } from './support.ts'
 import { MORNING } from './self-support.ts'
@@ -61,6 +62,35 @@ for (const [where, width, height] of [
       .evaluateAll((all) => all.map((el) => getComputedStyle(el).backgroundColor))
     expect(new Set(grounds)).toEqual(new Set(['rgb(255, 255, 255)']))
   })
+
+const WORLD = `/@fs/${fileURLToPath(new URL('../src/features/map/world/world.ts', import.meta.url))
+  .replaceAll('\\', '/')
+  .replace(/^\//u, '')}`
+/** How many of those at the table the room draws up on their seats: nobody it doesn't. */
+const drawn = (page: Page): Promise<number> =>
+  page.evaluate<number>(`import('${WORLD}').then(({ roomNow }) =>
+    [...document.querySelectorAll('.gathered-seat')].filter(
+      (li) => li.querySelector('canvas.face') && (roomNow()?.scene.sits(li.dataset.actor) ?? 0) > 0.5,
+    ).length)`)
+
+test('whoever’s figure is heard of once they are at the table is drawn in the room, and is their light again without it', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(LATE)
+  await page.locator('.dock .pill.primary').click({ timeout: 20_000 })
+  await expect(page.locator('.gathered-seat[data-table]')).toHaveCount(4, { timeout: 20_000 })
+  expect(await drawn(page)).toBe(0)
+  const look = { skin: 1, hair: 'part', hairColour: 3, top: 'blazer', colour: 7, glasses: 'none', beard: false }
+  await page.evaluate(`window.call.figure(1, ${JSON.stringify(look)})`)
+  await expect.poll(() => drawn(page), { timeout: 15_000 }).toBe(1)
+  // And the others are where they were, as they were.
+  await expect(page.locator('.gathered-seat .orbit')).toHaveCount(3)
+  await page.evaluate('window.call.figure(1, null)')
+  await expect(page.locator('.gathered-seat .orbit')).toHaveCount(4)
+  await expect.poll(() => drawn(page)).toBe(0)
+})
 
 const DEMO = 'work=lost&demo=1&clean=1&scene=1&fx=map,map=many'
 test('while the one meeting we are told of stands first, nobody says there are no others', async ({ page }) => {
