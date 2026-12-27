@@ -18,6 +18,7 @@ import { HomeTalk } from './HomeTalk.tsx'
 import { lastTurn } from './lines.ts'
 import { takes } from './does.ts'
 import { Made, useMade } from './Makes.tsx'
+import { Mic } from './Mic.tsx'
 import { toField, useInvites, useWritesToHer } from './use-calls.ts'
 import { Talk } from './Voice.tsx'
 
@@ -28,6 +29,7 @@ export interface Goes {
   send: () => void
 }
 const nothing = () => undefined
+const hears = (onHeard: (heard: string) => void) => <Mic key="mic" onHeard={onHeard} />
 const NONE: readonly never[] = []
 const AT_REST: Goes = { phase: IDLE, going: null, send: nothing }
 
@@ -63,7 +65,8 @@ function useField({ identity, epoch, failed, again, onWords, onPersonal }: Args,
       name={identity.name}
       token={identity.token}
       onOpenPersonal={onPersonal}
-      beside={!talks && <Talk />}
+      beside={!talks && <Talk key="talk" />}
+      {...(directorNow() === null && { mic: hears })}
     />
   )
 }
