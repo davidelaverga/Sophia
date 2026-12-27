@@ -2,6 +2,7 @@
 // of it, and goes back. Pressed, one talks with her there. While one does, she is in the talk itself (next/home/talk), and not here.
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Tip } from '@sophia/ui'
+import { hasHer } from '../../app/one-take.ts'
 import { does, leftAt } from '../../app/passage.ts'
 import { SophiaLight, type SophiaLightHandle } from '../light/SophiaLight.tsx'
 import { herFromFace } from '../personal/face/from-home.ts'
@@ -63,9 +64,15 @@ function useHer(board: RefObject<HTMLElement | null>, shape: Shape, when: unknow
   // As Home goes she is where she was: whatever comes next has her from there.
   useLayoutEffect(() => {
     const light = her.current
-    return () => {
+    const is = () => {
       const { x, y, width } = light?.getBoundingClientRect() ?? { x: 0, y: 0, width: 0 }
-      if (width > 0) leftAt({ x: x + width / 2, y: y + width / 2, size: width })
+      return width > 0 ? { x: x + width / 2, y: y + width / 2, size: width } : null
+    }
+    const has = hasHer(is)
+    return () => {
+      const last = is()
+      if (last) leftAt(last)
+      has()
     }
   }, [])
   return her

@@ -85,7 +85,8 @@ export const LIES_MS = 260
  */
 export function leave(go: () => void): void {
   const home = document.querySelector<HTMLElement>('main[data-next]')
-  if (!home || !document.documentElement.hasAttribute('data-world') || still()) {
+  // Its board has nothing held up: it makes way as what comes is there (app/one-take.ts).
+  if (!home || home.hasAttribute('data-boards') || !document.documentElement.hasAttribute('data-world') || still()) {
     go()
     return
   }

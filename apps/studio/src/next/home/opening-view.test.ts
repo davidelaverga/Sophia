@@ -44,7 +44,7 @@ describe('what Home says before what waits is known', () => {
 
 describe('how it is said', () => {
   it('goes on with the very words the way in ended with, for long enough to be read', () => {
-    assert.equal(OPENS.words, opening('signed_in', true))
+    assert.equal(OPENS.words, opening('signed_in', 'home'))
     assert.ok(SAID_ONCE >= READ_MS && READ_MS >= 1000)
   })
 })

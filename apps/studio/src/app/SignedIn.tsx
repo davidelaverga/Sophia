@@ -78,6 +78,15 @@ const roomLook = RoomLook && NEXT && (
   </Fragment>
 )
 
+/** What is on the page once a place is there, where the room behind them all is drawn; without it a place is there as it is. */
+const STANDS: Partial<Record<Place | 'project', string>> = fetchWorld
+  ? {
+      project: ':root[data-world] .shell :is(main.mapped, .room-stage)',
+      work: ':root[data-world] .places > .ws',
+      personal: '.places[data-face]',
+    }
+  : {}
+
 /** Whether the pilot's Home is the home on screen: built in, chosen by this person (app/next.ts), and the place is home. */
 const onPilot = (place: Place) => NextHomeMount !== null && NEXT && place === 'home'
 
@@ -109,7 +118,7 @@ function HomeOrPilot(props: {
     return (
       <>
         {roomLook}
-        <Lands />
+        <Lands there={STANDS.project} />
         {grows() && sheets.up && props.children}
       </>
     )
@@ -119,7 +128,7 @@ function HomeOrPilot(props: {
   return (
     <>
       {roomLook}
-      {pilot ? <PilotHome {...props} /> : <Lands />}
+      {pilot ? <PilotHome {...props} /> : <Lands there={STANDS[routing.route.place]} />}
       {(!pilot || sheets.up) && props.children}
       {foot}
     </>

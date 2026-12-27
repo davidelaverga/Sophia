@@ -49,23 +49,10 @@ function bared(el: Element, how: 'goes' | 'is'): void {
   roomNow()?.scene.bares(held ?? (clear ? 1 : 0), held === null ? how : 'is')
 }
 
-/** Come in by its picture, which is of the office, one is in that office for a moment: then it is as they have it. */
-const LANDS = 120
+/** Come in by its picture, that is of it as they have it (seat.ts): it is so from the beginning. */
 function asSaid(el: Element): () => void {
-  let lands: ReturnType<typeof setInterval> | undefined
-  if (cameBy()) {
-    roomNow()?.scene.bares(0, 'is')
-    lands = setInterval(() => {
-      if (cameBy()) return
-      clearInterval(lands)
-      bared(el, 'goes')
-    }, LANDS)
-  } else bared(el, 'is')
-  const stop = onRoomView(() => bared(el, 'goes'))
-  return () => {
-    clearInterval(lands)
-    stop()
-  }
+  bared(el, 'is')
+  return onRoomView(() => bared(el, 'goes'))
 }
 
 interface Follows {

@@ -3,6 +3,7 @@
 // unsent message or a brief edit in progress is never lost. On a phone the panel covers the room.
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Icon, Tabs, Tip, type IconName } from '@sophia/ui'
+import { useBeside } from '../../app/panel/useBeside.ts'
 import { ShortcutScope } from '../../app/shortcuts.ts'
 import type { Snapshot } from '@sophia/contracts'
 import { authorLabel } from '../conversation/conversation-view.ts'
@@ -106,13 +107,19 @@ function useEscFromNowhere(open: Panel | null, onOpen: (panel: Panel | null) => 
     if (!open || !scoped) return undefined
     const onKey = (e: KeyboardEvent) => {
       const at = e.target instanceof HTMLElement ? e.target : null
-      const nowhere = !at || at === document.body || at === document.documentElement
+      // The controls that open it are its own: pressed there again or closed from there, it is the same.
+      const nowhere =
+        !at || at === document.body || at === document.documentElement || at.closest('.panel-toggles') !== null
       if (e.key === 'Escape' && !e.defaultPrevented && nowhere) onOpen(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onOpen, scoped])
 }
+
+/** The control of the stage's corner that opens it. */
+const toggleOf = (panel: Element | null, which: Panel | null): Element | null =>
+  (which && panel?.closest('.studio')?.querySelector(`.panel-toggles [data-panel="${which}"]`)) || null
 
 /**
  * Where the panel's top (its head, the call's switches, the note) ends on screen, as --panel-top on the shell: where
@@ -140,6 +147,7 @@ export function SidePanel({ open, opener, aim = 0, onOpen, onClose, chat, people
   const body: Record<Panel, ReactNode> = { chat, people, brief }
   const panel = useRef<HTMLElement>(null)
   const top = useRef<HTMLDivElement>(null)
+  useBeside(panel, open !== null, () => toggleOf(panel.current, opener ?? open))
   usePanelFocus(open, opener, panel)
   useAimFocus(aim, panel)
   useEscFromNowhere(open, onOpen)

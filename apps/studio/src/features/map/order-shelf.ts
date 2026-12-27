@@ -34,6 +34,9 @@ const WHOLE: Box = {
 /** With nothing round them, only they are. */
 const BARE: Box = { left: -20, top: -COVER.h - 20, right: WIDE + 20, bottom: (SHELF.rows - 1) * STEP + 20 }
 
+/** No farther back than the wall that is behind one. */
+const WALL = 0.64
+
 export function shelvesOf(all: readonly Island[], { page, room, year }: Asked): Chart {
   const known = monthsOf(all, year).flatMap((m) => m.results)
   const more = known.length > HELD
@@ -64,7 +67,7 @@ export function shelvesOf(all: readonly Island[], { page, room, year }: Asked): 
   return {
     lands: [land],
     box: room ? WHOLE : BARE,
-    look: { pose: POSE, most: 1.12, least: 0.5, whole: room ? WHOLE : BARE, lens: LENS, holds: true },
+    look: { pose: POSE, most: 1.12, least: room ? WALL : 0.5, whole: room ? WHOLE : BARE, lens: LENS, holds: true },
     ...(room ? { lies: { on: 'shelf' as const, lie: onShelf({ metre: METRE, x: WIDE / 2, y: 0 }) } } : { clear: true }),
   }
 }

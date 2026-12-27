@@ -53,6 +53,8 @@ const isWriting = (foot: HTMLElement) => {
 const isFresh = ({ when }: { when: number }) => performance.now() - when < PRESSED
 const between = (x: number) => Math.max(0, Math.min(1, x))
 
+/** What is round what is said. */
+const ROUND = '.self-foot, .self-tabs, .self-turn, .self-rail'
 export class Stage {
   /** Each piece's own, kept while it is there. */
   readonly pos = new Map<string, Pos>()
@@ -133,6 +135,10 @@ export class Stage {
     this.orb.at({ x: x - left, y: y - top, r })
     if (this.laid) this.orb.to(this.laid.orb)
     this.comes = performance.now()
+    this.says.waits()
+    // Where one writes, and what is behind it, are there once what was before has made way.
+    for (const one of this.parts.root.querySelectorAll(ROUND))
+      one.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 640, easing: 'ease-out' })
   }
 
   /** What there is has another place. `begins`: it is only now seen, and is where it is; as all is with less motion. */

@@ -34,6 +34,8 @@ function uncover(of: unknown, { at, to }: Sprung) {
   else of.style.removeProperty('clip-path')
 }
 
+const HURRY = 2.4
+
 /** All of them, by what each is of. */
 export function partsIn(under: HTMLElement) {
   const all = new Map<unknown, One>()
@@ -61,7 +63,8 @@ export function partsIn(under: HTMLElement) {
     step: (seconds: number, quick: boolean) => {
       let moves = false
       for (const [id, one] of all) {
-        const is = quick ? resting(one.is.to) : sprung(one.is, seconds)
+        // What was written on it is gone already: it goes in as soon as it can.
+        const is = quick ? resting(one.is.to) : sprung(one.is, one.goes ? seconds * HURRY : seconds)
         const next = { ...one, is }
         all.set(id, next)
         draw(next)

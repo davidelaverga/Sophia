@@ -1,5 +1,6 @@
 // What the person's own space (SelfSpace.tsx) takes from what is served and from what goes on here: the notes as a paper, what is new, what could be written, and how one comes and goes.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { drawsAgain, hasHer } from '../../app/one-take.ts'
 import { isAskedHome } from '../../app/passage.ts'
 import { fromHome, leavesFace } from '../../features/personal/face/from-home.ts'
 import { seesMade } from '../../features/personal/face/making.ts'
@@ -11,6 +12,7 @@ import { bare } from './bare.ts'
 import { NOTES, notesPaper } from './notes.ts'
 import { knows, lookOf, TASTE, TONES, type Taste } from './taste.ts'
 import type { Entry } from './said.ts'
+import type { Stage } from './stage.ts'
 import { soundOf, sounds, type Heard } from './sounds.ts'
 import { empty, now as selfNow, set, type Mode, type Self } from './store.ts'
 import type { useStage } from './use-stage.ts'
@@ -99,6 +101,20 @@ export function useHints(box: RefObject<HTMLElement | null>, blocked: boolean): 
 
 export const AT_REST: ReadonlySet<Mode> = new Set<Mode>(['rest', 'listen', 'stopped'])
 
+/** Whatever comes next has her from where she is on it, and as she is drawn. */
+function sheIsOn(on: Stage): () => void {
+  const has = hasHer(() => {
+    const { x, y, r } = on.herAt()
+    return { x, y, size: r * 2 }
+  })
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.self-orb')
+  const draws = canvas && drawsAgain(canvas, () => on.still())
+  return () => {
+    has()
+    draws?.()
+  }
+}
+
 /** Whoever tells what goes on is told that one is here; and one comes from Home, where one does, and is seen to go. */
 export function useBegins({ hidden, rows, write }: SelfSpaceProps, stage: ReturnType<typeof useStage>['stage']) {
   const keeps = useRef(write)
@@ -110,9 +126,11 @@ export function useBegins({ hidden, rows, write }: SelfSpaceProps, stage: Return
     clearTimeout(gone.current)
     const on = stage.current
     if (on) fromHome(on)
+    const seen = on && sheIsOn(on)
     seesMade()
     directorNow()?.begins({ keep: (text) => keeps.current(text) })
     return () => {
+      seen?.()
       // She hears nobody who isn't here; on Home one goes on being with her. Not where React only takes it up again.
       const home = isAskedHome()
       gone.current = setTimeout(() => {

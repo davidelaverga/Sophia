@@ -262,8 +262,9 @@ export interface Scene {
   /** `drifts`: it goes slowly by itself, and is told less often than every frame. */
   look: (c: Camera, view: View, drifts?: boolean) => void
   show: (shown: Shown) => void
-  /** Where her light is on the page: it goes there from wherever it was, or, the page having moved, is there. */
-  lamp: (to: Lamp | null, how: 'goes' | 'is') => void
+  /** Where her light is on the page: it goes there from wherever it was, or, the page having moved, is there; or it was there already,
+   * on the page that was before. */
+  lamp: (to: Lamp | null, how: 'goes' | 'is' | 'stood') => void
   /** The Studio's room: its shape and pictures once they are read, how it lies, or that it isn't there, who at its table is
    * heard, and who sits there; and that a face of theirs is another. */
   furnish: (room: Solid3) => void
@@ -281,6 +282,8 @@ export interface Scene {
   voices: (all: readonly Voice[]) => void
   seats: (all: readonly Seated3[]) => void
   stirs: () => void
+  /** The room as it is seen now, in a picture that stays; null while it isn't drawn. */
+  still: () => HTMLCanvasElement | null
   /** Something of the page is over all of it: it isn't drawn until that goes, and is then as it would have been. */
   covered: (is: boolean) => void
   /** From where the Studio's room is seen, in its own metres, and whether anything lies in it; null while it isn't there. */
@@ -769,11 +772,15 @@ function lookAt(run: Run, c: Camera, v: View, drifts: boolean) {
   if (run.more || run.part < 1 || lives(run, run.looked)) wake(run)
 }
 
-function lampTo(run: Run, to: Lamp | null, how: 'is' | 'goes') {
+function lampTo(run: Run, to: Lamp | null, how: 'is' | 'goes' | 'stood') {
   const take = () => {
     run.lamp = to
   }
-  if (how === 'goes' || (run.lamp === null) !== (to === null)) sendHer(run, take)
+  if (how === 'stood') {
+    take()
+    run.lights.set('there', still([1]))
+    run.lights.set('off', still([0, 0, 0]))
+  } else if (how === 'goes' || (run.lamp === null) !== (to === null)) sendHer(run, take)
   else take()
   wake(run)
 }
@@ -859,6 +866,20 @@ const inRoom3 = (
   },
 })
 
+/** What the card has drawn is only there as it is drawn: it is drawn again, and copied. */
+function pictureOf(run: Run, canvas: HTMLCanvasElement): HTMLCanvasElement | null {
+  if (run.covered || canvas.width === 0 || !run.look) return null
+  // Where the page has her own orb, that goes with it: in the picture she is the room's.
+  const { lamp } = run
+  if (lamp?.whole) run.lamp = { ...lamp, whole: false }
+  drawIt(run)
+  run.lamp = lamp
+  const picture = document.createElement('canvas')
+  Object.assign(picture, { width: canvas.width, height: canvas.height })
+  picture.getContext('2d')?.drawImage(canvas, 0, 0)
+  return picture
+}
+
 /** Null where it can't be drawn. */
 export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | null {
   const paint = painter(canvas, palette)
@@ -906,6 +927,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
       wake(run)
     },
     heard: () => wake(run),
+    still: () => pictureOf(run, canvas),
     ...inRoom3(run),
     ...marks3(run),
     stop: () => {

@@ -188,8 +188,11 @@ export function comes(all: Comes): readonly Rides[] {
     if (travels.some((t) => t.contains(one))) continue
     const at = one.getBoundingClientRect()
     const [dx, dy] = [at.x + at.width / 2 - from.x, at.y + at.height / 2 - from.y]
+    // What is pressed in a page of its own is pressed where that is: it only comes to be seen.
+    const still = one.matches('iframe') || one.querySelector('iframe') !== null
+    const by = still ? '0 0' : `${-dx * 0.06}px ${Math.max(-26, Math.min(26, -dy * 0.1))}px`
     const frames = [
-      { opacity: 0, translate: `${-dx * 0.06}px ${Math.max(-26, Math.min(26, -dy * 0.1))}px` },
+      { opacity: 0, translate: by },
       { opacity: 1, translate: '0 0' },
     ]
     const delay = AFTER[way] + Math.min(1, Math.hypot(dx, dy) / far) * LATEST

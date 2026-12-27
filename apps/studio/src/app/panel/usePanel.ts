@@ -19,19 +19,23 @@ function openerOf(returnTo: (() => HTMLElement | null) | undefined): Element | n
   return at === document.body ? (returnTo?.() ?? null) : at
 }
 
+/** `from`: what it comes out of, wherever one is, and it stands in the middle of the window. */
 export function usePanel(
   panel: RefObject<HTMLElement | null>,
   onClose: () => void,
   returnTo?: () => HTMLElement | null,
+  from?: () => Element | null,
 ): Panel {
   const [on] = useState(grows)
   const [before] = useState(() => (on ? wayBack() : null))
   const paper = useRef<SVGSVGElement>(null)
   const home = useRef(returnTo)
+  const out = useRef(from)
   useLayoutEffect(() => {
     if (!on || !panel.current || !paper.current) return undefined
     taken()
-    const surface = new Surface(panel.current, paper.current, openerOf(home.current))
+    const by = out.current ? out.current() : openerOf(home.current)
+    const surface = new Surface(panel.current, paper.current, by, 'page', { middle: out.current !== undefined })
     panel.current.dataset['way'] = surface.way
     return () => surface.leave()
   }, [on, panel])
@@ -55,7 +59,7 @@ export function useMenuPanel(mark: RefObject<HTMLElement | null>, opener: RefObj
     if (over > 0) menu.style.marginLeft = `${-over}px`
     const paper = paperIn()
     menu.before(paper)
-    const surface = new Surface(menu, paper, opener.current, true)
+    const surface = new Surface(menu, paper, opener.current, 'menu')
     menu.dataset['way'] = surface.way
     return () => {
       surface.leave()
