@@ -16,6 +16,8 @@ interface Props {
   known: boolean
   /** Whoever is beginning is told what it is for. */
   begun: boolean
+  /** The meeting there is stands first, on a piece of its own; whether another comes after it nobody told us. */
+  leads: boolean
   now: Date
   onEnter: (projectId: string, from: HTMLElement) => void
   onTask: (task: Mine) => void
@@ -143,7 +145,7 @@ function Tasks({ mine, finishes, onTask }: { mine: readonly Mine[] } & Pick<Prop
   )
 }
 
-export function Today({ day: { meets, today, mine }, finishes, known, begun, now, onEnter, onTask }: Props) {
+export function Today({ day: { meets, today, mine }, finishes, known, begun, leads, now, onEnter, onTask }: Props) {
   const [next, ...later] = known ? meets : []
   return (
     <section className="hb-piece hb-today" data-moves="today" aria-label="Today">
@@ -156,7 +158,7 @@ export function Today({ day: { meets, today, mine }, finishes, known, begun, now
         </span>
       </p>
       {next && <Next meets={next} {...{ now, today, onEnter }} />}
-      {known && !next && (
+      {known && !next && !leads && (
         <p className="hb-next">{begun ? 'Your meetings and tasks appear here' : 'No meetings planned'}</p>
       )}
       {later.length > 0 && (

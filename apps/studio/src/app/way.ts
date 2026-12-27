@@ -5,6 +5,12 @@ import { MAP } from './map.ts'
 
 export const WAY = MAP
 
+/**
+ * The ground the page painted for the way in before any of this was here (public/entry.js) goes: it is over all else, the room
+ * included, so whoever has no way in to go on from it has to take it away.
+ */
+export const leaveFirstGround = (): void => document.documentElement.removeAttribute('data-way')
+
 /** What the way in is given (next/way-in), and whatever stands in for it where it can't be had. */
 export interface WayInProps {
   auth: AuthState

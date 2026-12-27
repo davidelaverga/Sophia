@@ -1,7 +1,7 @@
 // First: the ear for a new version, before the eager imports below can ask for a part that is gone (new-version.md).
 import { newVersion } from './new-version-early.ts'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import type { ComponentProps, ComponentType, ReactNode } from 'react'
 import { draftsOnlyOf, forgetDrafts } from '../features/personal/draft.ts'
 import { cacheFor, cacheOf } from './account-cache.ts'
@@ -28,7 +28,7 @@ import { LoadFailed } from './LoadFailed.tsx'
 import { NewVersion } from './NewVersion.tsx'
 import { NEXT } from './next.ts'
 import { loadSignedIn, warmSignedIn } from './signed-in-load.ts'
-import { WAY, type WayInProps } from './way.ts'
+import { leaveFirstGround, WAY, type WayInProps } from './way.ts'
 
 // Invitation links are a separate door: their page loads only when someone opens one.
 const JoinFlow = lazy(() => import('../features/access/JoinFlow.tsx').then((m) => ({ default: m.JoinFlow })))
@@ -313,6 +313,9 @@ function useWay(ownPage: boolean) {
   const onHere = useCallback(() => setStands('here'), [])
   const onNone = useCallback(() => setStands('none'), [])
   const on = WAY && WayIn !== null && stands !== 'none' && !ownPage && authMode === 'supabase'
+  useLayoutEffect(() => {
+    if (!on) leaveFirstGround()
+  }, [on])
   return { on, here: stands === 'here', onHere, onNone }
 }
 

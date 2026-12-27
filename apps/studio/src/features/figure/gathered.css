@@ -128,6 +128,23 @@
   min-height: 36px;
   margin-bottom: calc(var(--size) * 0.16);
 }
+/* At the table it is the light they have on their own Home, and it rings while they talk. */
+.gathered-seat[data-table] .orbit {
+  width: calc(var(--size) * 0.38);
+  height: calc(var(--size) * 0.38);
+  border-color: transparent;
+  background: var(--vn-light-person);
+  color: var(--vn-color-person-ink);
+  font-size: max(13px, calc(var(--size) * 0.15));
+  font-weight: 500;
+}
+.gathered-seat[data-table][data-speaking] .orbit {
+  box-shadow: var(--vn-shadow-person-talks);
+}
+/* From higher their name is right under them: their light stands over it, whole. */
+.gathered-seat[data-table='tall'] .orbit {
+  margin-bottom: calc(var(--size) * 0.16 + 17px);
+}
 /* By the keyboard one goes to someone as by a press on them (map/set/look.ts). */
 .gathered-goes {
   position: absolute;
