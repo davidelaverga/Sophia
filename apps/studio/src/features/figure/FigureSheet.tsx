@@ -240,7 +240,7 @@ export function FigureSheet({ person, onClose }: { person: string; onClose: () =
     >
       <header>
         <h2 id="figure-title">Your figure</h2>
-        <p>Kept on this device for now: others still see your light.</p>
+        <p>Everyone in your calls sees you like this. It’s kept on this device.</p>
         <button type="button" aria-label="Close" onClick={close}>
           <svg viewBox="0 0 16 16" aria-hidden>
             <path d="m4 4 8 8M12 4l-8 8" />

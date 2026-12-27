@@ -1,7 +1,7 @@
 // A person's day, as Home has it (features/home, docs/plans/home-board.md): when they meet, who is in a room right
-// now, and what they have under way. Only what the records say: a project's next session, its room as the list has it, and
+// now, and what they have under way. Only what the records say: a project's sessions, its room as the list has it, and
 // the tasks whose own hand is this person's. Pure.
-import type { ProjectSummary } from '@sophia/contracts'
+import type { ProjectSummary, RoomSession } from '@sophia/contracts'
 import { clock, dayLabel } from '../../app/time-words.ts'
 import { shortName } from '../voice/room-view.ts'
 import type { ProjectTask } from '../../api/vision.ts'
@@ -51,9 +51,16 @@ const idOf = (key: string) => key.slice(key.indexOf(':') + 1)
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 
-function meetsOf(projects: readonly ProjectSummary[], now: Date): Pick<Day, 'meets' | 'today'> {
+/** Each project's meetings from now on, by its place in the list; none for one that isn't read yet. */
+type Sessions = readonly (readonly RoomSession[] | undefined)[]
+
+/** The next one is the list's, which is the last word of it; those after it are the project's own. */
+const aheadOf = ({ nextSession: next }: ProjectSummary, sessions: Sessions[number]): readonly RoomSession[] =>
+  next ? [next, ...(sessions ?? []).filter((s) => s.id !== next.id && s.startsAt >= next.startsAt)] : []
+
+function meetsOf(projects: readonly ProjectSummary[], sessions: Sessions, now: Date): Pick<Day, 'meets' | 'today'> {
   const all = projects
-    .flatMap((p) => (p.nextSession ? [{ p, s: p.nextSession, from: new Date(p.nextSession.startsAt) }] : []))
+    .flatMap((p, i) => aheadOf(p, sessions[i]).map((s) => ({ p, s, from: new Date(s.startsAt) })))
     .filter(({ s }) => new Date(s.endsAt) > now)
     .toSorted((a, b) => a.from.getTime() - b.from.getTime())
   const todays = all.filter(({ from }) => from < now || sameDay(from, now))
@@ -89,11 +96,14 @@ function givenTo(me: string | null, projects: readonly ProjectSummary[], tasks: 
 /** Each project's own, by its place in the list. */
 type Tasks = readonly (readonly ProjectTask[])[]
 
-export function dayOf(
-  { projects, islands, tasks = [] }: { projects: readonly ProjectSummary[]; islands: readonly Island[]; tasks?: Tasks },
-  me: string | null,
-  now: Date,
-): Day {
+interface Records {
+  projects: readonly ProjectSummary[]
+  islands: readonly Island[]
+  tasks?: Tasks
+  sessions?: Sessions
+}
+
+export function dayOf({ projects, islands, tasks = [], sessions = [] }: Records, me: string | null, now: Date): Day {
   // Work of no goal has no project it is opened in.
   const planned = islands.flatMap((i) => (i.goal ? i.tasks.map((t) => ({ ...t, of: i.goal?.projectId ?? '' })) : []))
   const own = planned.filter((t) => me !== null && t.by?.kind === 'person' && t.by.id === me)
@@ -102,7 +112,7 @@ export function dayOf(
       .filter((t) => t.standing === is)
       .map(({ key, of, title }): Mine => ({ id: idOf(key), of, title, moving: is === 'moving' }))
   return {
-    ...meetsOf(projects, now),
+    ...meetsOf(projects, sessions, now),
     within: projects.flatMap((p) =>
       p.room && p.room.people.length > 0
         ? [{ projectId: p.projectId, project: p.title, people: p.room.people.map(shortName) }]
