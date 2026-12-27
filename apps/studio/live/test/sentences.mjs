@@ -29,6 +29,7 @@ const wanted = { lines: [...team, her('What would you like to tell them?')] }
 const offered = {
   lines: [...told, her('Shall I write it, with your words?')],
   choices: ['Yes, write it', 'Not yet'],
+  isOffer: true,
 }
 const working = { lines: [...told, her('I’m writing it now.')], working: 'is writing it' }
 const stopped = { lines: [...told, her('Stopped.')], stopped: true }
@@ -41,6 +42,7 @@ const idea = {
   ],
   letter: withIdea,
   choices: ['Keep it', 'Take it out'],
+  isOffer: true,
 }
 const early = {
   lines: [...team, her('Here it is. Does it sound like you?')],
@@ -55,6 +57,7 @@ const changed = {
   lines: [...there.lines, you('Make it shorter'), her('It is shorter now. Is this closer?')],
   letter: plain,
   choices: ['Yes', 'Put it back'],
+  isOffer: true,
 }
 
 const card = { ...there, picture: { says: 'A snowy village at dusk with a tall lit tree.', on: true, seen: true } }
@@ -67,6 +70,7 @@ const apart = {
   letter: plain,
   picture: { ...card.picture, on: false },
   choices: ['Yes, put it on', 'Keep them apart'],
+  isOffer: true,
 }
 const lettered = {
   ...card,

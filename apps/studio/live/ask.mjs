@@ -173,6 +173,8 @@ const NEW_ENOUGH = {
   yes: 'They have said who the new text is for and at least one thing it should say, or what it is for says it.',
   no: 'It is not known yet who the new text is for, or what it should say. What was said for the text that is there does not count.',
 }
+/** Of an offer: whoever only says yes takes it, and whoever says no leaves it. */
+const OFFERED = [', or only say yes to it', ', or only say no to it']
 const FINISHED = {
   yes: 'They have come to the end of what they are saying: it can be done or answered as it stands. Also when it is only a word or two, such as "yes" or "stop", and when they hesitated on the way but the last sentence is whole.',
   no: 'They are in the middle of it: the very last words are "uh", "um", "and", "like", "with the" or a word that asks for another, or the last sentence is only begun.',
@@ -437,6 +439,7 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
         picture,
         last,
         choices = [],
+        isOffer = false,
         working,
         stopped,
         latest,
@@ -525,7 +528,12 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
         ...(choices.length > 0
           ? [
               choice('answer', 'Do they answer what she has just asked, and how?', {
-                ...Object.fromEntries(choices.map((one, i) => [`answer ${String(i + 1)}`, `they mean "${one}"`])),
+                ...Object.fromEntries(
+                  choices.map((one, i) => [
+                    `answer ${String(i + 1)}`,
+                    `they mean "${one}"${isOffer ? OFFERED[i] : ''}`,
+                  ]),
+                ),
                 none: 'they say something else, or want something else',
               }),
             ]

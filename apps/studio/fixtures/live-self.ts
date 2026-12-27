@@ -450,6 +450,7 @@ function decides(latest: string): Promise<Decided> {
     picture: picture(),
     last: lastDone(),
     choices: choices.map(({ label }) => label),
+    isOffer: choices.length === 2 && !choices[0]?.quiet && choices[1]?.quiet === true,
     working,
     stopped: (isUnfinished() || isStopped() || isPlanning()) && !working,
     latest,

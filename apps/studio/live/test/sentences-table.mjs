@@ -120,6 +120,16 @@ const sea = {
   ...none,
   lines: [you('I keep thinking about Camogli.'), her('What draws you there?')],
 }
+/** What would change in Google Calendar is listed, and she asked whether it should. */
+const listed = {
+  ...week,
+  choices: ['Change it there', 'Not now'],
+  isOffer: true,
+  lines: [
+    you('Put the workouts in my Google Calendar as well.'),
+    her('Here’s what would change: the two workouts, and the drive and the dinner an hour later. Shall I?'),
+  ],
+}
 export const atTheTable = [
   [trip, 'Show me the calendar, please', ['show'], undefined, { thing: 'week-1' }],
   [trip, 'Let’s go back to our calendar', ['show'], undefined, { thing: 'week-1' }],
@@ -162,6 +172,9 @@ export const atTheTable = [
   [week, 'How do we get there on Sunday?', ['route', 'show', 'talk']],
   [week, 'Move the dinner with Ada to Wednesday', ['replan'], undefined, { thing: 'week-1' }],
   [week, 'When is my dinner with Ada?', ['talk'], undefined, { known: true }],
+  ...['Yes.', 'Yes, please.', 'Okay, go ahead', 'Do it'].map((said) => [listed, said, ['Change it there']]),
+  ...['No.', 'Not now, thanks', 'No, leave it'].map((said) => [listed, said, ['Not now']]),
+  [listed, 'Move the Wednesday workout to Thursday first', ['replan']],
   [week, 'Put this into my Google calendar', ['to_google']],
   // Their own calendar at Google is looked into, or gets what was planned: two different things.
   [trip, 'Add this trip to Google Calendar', ['to_google']],

@@ -70,6 +70,7 @@ const when = {
   open: 'plan',
   planning: 'when Dinner with Sam should be, or whether she should find a time',
   choices: ['Find a time', 'Later'],
+  isOffer: true,
 }
 /** What lands in the week either way. */
 const IN = ['plan', 'replan']
