@@ -66,6 +66,14 @@ export function whereLeft(): At | null {
   return at
 }
 
+/** Home was asked for, and nothing else took one there: what one leaves may go on until it is. */
+const ASKED = 400
+let asked = -Infinity
+export const asksHome = (): void => {
+  asked = performance.now()
+}
+export const isAskedHome = (): boolean => performance.now() - asked < ASKED
+
 /** Drawn by any place that isn't Home as a board: the way in ends there. */
 export function Lands(): null {
   useEffect(land, [])

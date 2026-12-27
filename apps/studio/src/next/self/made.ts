@@ -17,8 +17,9 @@ export const space: Space = {
       note('You put it back')
       rest()
     }
-    hers('rest', 'saw your change', {
-      why: `${says}. ${why}`.trim(),
+    hers('rest', '', {
+      name: `${says}.`,
+      short: why,
       acts: [{ label: 'Put it back', quiet: true, run: back }],
     })
     const mine = now().her

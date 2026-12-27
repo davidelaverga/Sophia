@@ -5,7 +5,7 @@
   inset: 0;
   isolation: isolate;
   color: var(--hb-ink);
-  font: 400 16px/1.5 var(--sans);
+  font: 400 var(--self-text-read)/1.5 var(--sans);
 }
 .self :is(p, span) {
   line-height: inherit;
@@ -85,7 +85,23 @@
   transform-origin: 0 0;
   pointer-events: auto;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
   will-change: transform;
+}
+/* For want of room: of what one said oneself its first lines are seen, and what she says rolls where it is. */
+.self-said[data-cut] {
+  cursor: pointer;
+}
+.self-said[data-cut] p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.self-said[data-rolls] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .self-said p {
   margin: 0;
@@ -98,26 +114,27 @@
 }
 .self-said[data-size='big'] {
   font-size: clamp(26px, 2.7vw, 40px);
-  font-weight: 560;
+  font-weight: var(--self-strong);
   line-height: 1.2;
   letter-spacing: -0.024em;
   text-align: center;
   text-wrap: balance;
 }
 .self-said[data-size='said'] {
-  font-size: clamp(17px, 1.35vw, 20px);
+  font-size: clamp(var(--self-text-read), 1.35vw, var(--self-text-letter));
   line-height: 1.45;
   text-align: center;
   text-wrap: balance;
 }
 .self-said[data-size='middle'] {
-  font-size: 23px;
-  font-weight: 540;
+  font-size: var(--self-text-title);
+  font-weight: var(--self-strong);
   line-height: 1.32;
   letter-spacing: -0.014em;
+  text-wrap: balance;
 }
 .self-said[data-size='small'] {
-  font-size: 16px;
+  font-size: var(--self-text-read);
   line-height: 1.45;
 }
 .self-said[data-size='read'] {
@@ -131,8 +148,8 @@
 .self-said[data-kind='day'] h3 {
   margin: 0;
   color: var(--self-soft);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--self-text-label);
+  font-weight: var(--self-strong);
   letter-spacing: 0;
 }
 .self-comes .self-w {
@@ -146,8 +163,87 @@
   }
 }
 
+/* The word she isn't sure of; the one that was put right; and any of them, to be pressed. */
+.self-w[data-doubt] {
+  border-radius: 6px;
+  background: var(--self-mark);
+  box-shadow: var(--vn-shadow-self-word);
+}
+.self-w[data-put] {
+  border-radius: 6px;
+  animation: self-put var(--vn-motion-duration-self-read) var(--vn-motion-easing-self-goes);
+}
+@keyframes self-put {
+  0%,
+  45% {
+    background: var(--self-mark);
+    box-shadow: var(--vn-shadow-self-word);
+  }
+}
+p:has(> .self-wrong) .self-w {
+  border-radius: 6px;
+  cursor: text;
+}
+p:has(> .self-wrong) .self-w:hover {
+  background: var(--self-mark);
+}
+.self-wrong button {
+  width: 30px;
+  height: 30px;
+  margin: -6px -36px -6px 6px;
+  border-radius: 50%;
+  color: var(--self-soft);
+  vertical-align: middle;
+}
+.self-wrong button:hover {
+  background: var(--hb-press);
+  color: var(--hb-ink);
+}
+/* On its way, or with her: after its words, and out of their measure. */
+.self-got {
+  width: 17px;
+  height: 17px;
+  margin: 0 -24px -3px 7px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.self-got[data-is='going'] {
+  animation: self-goes var(--vn-motion-duration-self-waits) var(--vn-motion-easing-self-breathes) infinite;
+}
+.self-got[data-is='there'] path {
+  stroke-dasharray: 22;
+  animation: self-got var(--vn-motion-duration-self-word) var(--vn-motion-easing-self-goes) backwards;
+}
+@keyframes self-goes {
+  50% {
+    translate: 0 -3px;
+  }
+}
+@keyframes self-got {
+  from {
+    stroke-dashoffset: 22;
+  }
+}
+.self-wrong svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* What she heard, while one puts it right. */
 .self .self-said .self-fix {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
   padding: 6px 14px;
   border-radius: 14px;
   background: var(--self-writes);
@@ -180,7 +276,7 @@
   top: 0;
   translate: none;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--self-text-label);
   opacity: 0;
 }
 /* Its hour is at one side of it, and what can be done with it at the other: neither is on what comes next. */
@@ -232,7 +328,7 @@
   margin: 10px 0 6px;
   padding: 0;
   color: var(--hb-ink);
-  font-size: 15px;
+  font-size: var(--self-text-label);
   font-weight: 400;
 }
 .self .self-said .c3-noteform .field {
@@ -255,7 +351,7 @@
   border: 0;
   background: none;
   box-shadow: none;
-  font-size: 16px;
+  font-size: var(--self-text-read);
   outline: none;
 }
 .self .self-said .c3-noteform .pill {
@@ -264,19 +360,19 @@
   border-radius: 18px;
   background: var(--hb-ink);
   color: var(--hb-on-ink);
-  font-size: 15px;
+  font-size: var(--self-text-label);
   font-weight: 500;
 }
 .self .self-said .c3-noteform .ghost {
   height: 36px;
   color: var(--hb-ink);
-  font-size: 15px;
+  font-size: var(--self-text-label);
   font-weight: 500;
 }
 
 /* What goes with what is said, and can be answered. */
 .self .self-said[data-kind='more'] {
-  font-size: 16px;
+  font-size: var(--self-text-read);
   line-height: 1.45;
 }
 .self:not([data-page], [data-open]) .self-said[data-kind='more'] {
@@ -297,7 +393,7 @@
 }
 .self .self-said .c3-suggest .field-label {
   color: var(--self-soft);
-  font-size: 14px;
+  font-size: var(--self-text-label);
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
@@ -322,7 +418,7 @@
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self);
   color: var(--hb-ink);
-  font-size: 16px;
+  font-size: var(--self-text-read);
   font-weight: 500;
   text-decoration: none;
   transition: scale var(--vn-motion-duration-self-press) var(--vn-motion-easing-self-press);
@@ -339,7 +435,7 @@
   display: none;
 }
 
-/* Sophia, by her name: what she is doing, and if she couldn't, why. */
+/* Sophia, by her name: what goes on in one short sentence, and the rest for whoever asks. */
 .self-her {
   position: absolute;
   top: 0;
@@ -347,7 +443,7 @@
   z-index: 10;
   width: max-content;
   max-width: min(560px, calc(100vw - 32px));
-  font-size: 15px;
+  font-size: var(--self-text-label);
   line-height: 1.45;
 }
 .self-line {
@@ -365,9 +461,15 @@
 .self-her[data-align='center'] :is(.self-line, .self-acts) {
   justify-content: center;
 }
+/* In a narrow place it is read as any sentence is, one word after another. */
+.self-her[data-align='left'] .self-line {
+  display: block;
+  padding-block: 7px;
+}
 .self-line button {
+  text-align: inherit;
   border-radius: 6px;
-  font-weight: 650;
+  font-weight: var(--self-strong);
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 4px;
@@ -375,48 +477,129 @@
 .self-line button:hover {
   text-decoration-color: currentcolor;
 }
-.self-secs {
+.self-her:is([data-is='stuck'], [data-is='yours']) .self-line {
+  color: var(--hb-stop);
+}
+.self-her {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 9px;
+}
+.self-her[data-align='center'] {
+  justify-content: center;
+}
+.self-line .self-ask {
   color: var(--self-soft);
-  font-variant-numeric: tabular-nums;
+  font-size: var(--self-text-label);
+  font-weight: 400;
+  text-decoration-color: var(--self-line);
 }
-.self-why {
-  max-width: 46ch;
-  margin: -4px 0 0;
+.self-line .self-ask:is(:hover, [aria-expanded='true']) {
   color: var(--hb-ink);
-  text-wrap: pretty;
 }
-.self-her[data-align='center'] .self-why {
-  margin-inline: auto;
+/* Each of these on a line of its own. */
+.self-her :is(.self-short, .self-why) {
+  flex: 1 0 100%;
+  margin: 0;
   text-wrap: balance;
 }
-.self-her[data-is='stuck'] .self-line {
+.self-her .self-why {
+  max-width: 46ch;
+  margin-block: 4px 0;
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+}
+.self-her[data-align='center'] .self-why {
+  flex-basis: 46ch;
+}
+/* The browser's own bar, with where it is allowed. */
+.self-allow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  margin: 10px 100% 0 0;
+  padding: 0 18px 0 5px;
+  border-radius: 19px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-edge);
+  color: var(--self-soft);
+  font-size: var(--self-text-note);
+  white-space: nowrap;
+}
+.self-her[data-align='center'] .self-allow {
+  margin-inline: calc(50% - 100px);
+}
+.self-allow i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--hb-paper);
   color: var(--hb-stop);
+  animation: self-here var(--vn-motion-duration-self-waits) var(--vn-motion-easing-self-breathes) infinite;
+}
+.self-allow svg {
+  width: 16px;
+  height: 16px;
+}
+@keyframes self-here {
+  50% {
+    scale: 1.14;
+  }
 }
 .self-acts {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 9px;
 }
-.self-her:not(:has(.self-why)) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 14px;
+.self-her:has(:is(.self-short, .self-why, .self-allow, .self-ask)) .self-acts,
+.self-her[data-align='left'] .self-acts {
+  flex: 1 0 100%;
+  margin-top: 8px;
 }
-.self-her:not(:has(.self-why))[data-align='center'] {
-  justify-content: center;
+.self-acts svg {
+  width: 17px;
+  height: 17px;
+  margin: -3px 7px -3px -3px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-origin: 50% 10%;
 }
-.self-her:not(:has(.self-why)) .self-acts {
-  margin: 0;
+.self-acts svg[data-on] {
+  fill: currentcolor;
+  animation: self-rings var(--vn-motion-duration-self-marks) var(--vn-motion-easing-self-goes);
+}
+.self-acts button[aria-pressed='true'] {
+  background: var(--hb-hers);
+  color: var(--hb-on-ink);
+}
+@keyframes self-rings {
+  20% {
+    rotate: 16deg;
+  }
+  40% {
+    rotate: -13deg;
+  }
+  60% {
+    rotate: 8deg;
+  }
+  80% {
+    rotate: -4deg;
+  }
 }
 .self-acts button {
-  height: 36px;
-  padding: 0 15px;
+  min-height: 36px;
+  padding: 7px 15px;
   border-radius: 18px;
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self);
-  font-size: 14px;
+  font-size: var(--self-text-label);
   font-weight: 500;
 }
 .self-acts button[data-first] {
@@ -456,7 +639,7 @@
   border-radius: 24px;
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self-up);
-  font-size: 14.5px;
+  font-size: var(--self-text-label);
   text-align: start;
   animation: self-comes var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-word);
 }
@@ -470,8 +653,8 @@
 }
 .self-did h2 {
   margin: 0 0 10px;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--self-text-read);
+  font-weight: var(--self-strong);
   letter-spacing: -0.01em;
 }
 .self-did p {
@@ -522,6 +705,19 @@
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self-up);
 }
+/* What is beside the field takes its room little by little. */
+.self .self-foot .message-bar.message-bar {
+  transition: padding-inline-start var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-goes);
+}
+.self-talk > * {
+  animation: self-arrives var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-goes) backwards;
+}
+@keyframes self-arrives {
+  from {
+    opacity: 0;
+    scale: 0.86;
+  }
+}
 .self .self-foot .message-bar.message-bar:focus-within {
   box-shadow: var(--vn-shadow-self-field);
 }
@@ -529,11 +725,14 @@
 .self[data-unsent] .self-foot .message-bar.message-bar {
   box-shadow: var(--vn-shadow-self-back);
 }
+.self[data-again] .self-foot .message-bar .send.send {
+  visibility: hidden;
+}
 .self .self-foot textarea {
   min-width: 0;
   min-height: 40px;
   padding: 8px 12px;
-  font-size: 16px;
+  font-size: var(--self-text-read);
   line-height: 24px;
   outline: none;
 }
@@ -560,10 +759,10 @@
 .self .self-foot :is(.c3-private, .ps-destination) {
   display: none;
 }
-/* What it says of what is being written is over what is put away, on paper: one is writing. */
+/* What it says of what is being written stands over what is put away, and not on it. */
 .self .self-foot .c3-over {
   position: absolute;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + var(--shelf, 0px) + 8px);
   left: 0;
   max-width: 100%;
   padding: 7px 15px;
@@ -571,13 +770,15 @@
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self);
 }
+/* That it is kept is said once one has left it: whoever is writing has it before them. */
+.self .self-foot .ps-composer:focus-within .c3-over[data-kept],
 .self .self-foot .c3-over:not(:has(:not(:empty))) {
   display: none;
 }
 .self .self-foot .c3-over .chat-line {
   margin: 0;
   color: var(--hb-ink);
-  font-size: 13.5px;
+  font-size: var(--self-text-note);
 }
 .self .self-foot .c3-ai-line {
   position: absolute;
@@ -587,7 +788,7 @@
   margin: 0;
   padding: 5px 0 0;
   color: var(--self-soft);
-  font-size: 12.5px;
+  font-size: var(--self-text-note);
   line-height: 18px;
   text-align: center;
 }
@@ -598,6 +799,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  z-index: 0;
 }
 .self-foot[data-voice] .message-bar .round {
   display: none;
@@ -608,12 +810,12 @@
   padding: 0 20px;
   border-radius: 22px;
   background: var(--hb-act);
-  font-weight: 560;
+  font-weight: var(--self-strong);
 }
 .self-deaf {
   padding: 0 14px;
   color: var(--self-soft);
-  font-weight: 560;
+  font-weight: var(--self-strong);
   white-space: nowrap;
 }
 .self-talk .self-main {
@@ -624,9 +826,84 @@
   background: var(--hb-stop);
   color: var(--hb-on-ink);
 }
+/* One's own microphone: it swells with one's voice, is crossed out by one's own hand, and only its ring is left where it is lost. */
+.self-talk .self-mic {
+  position: relative;
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--hb-ink);
+}
+.self-talk .self-mic:disabled {
+  opacity: 1;
+}
+.self-mic::before,
+.self-mic i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+}
+.self-mic::before {
+  background: var(--hb-act);
+  content: '';
+}
+/* Behind it, and out of it as far as one is loud. */
+.self-mic i {
+  z-index: -2;
+  background: var(--self-heard);
+  scale: calc(1 + var(--loud, 0) * 0.42);
+}
+.self-mic:not([data-is='on']) i {
+  display: none;
+}
+.self-mic svg {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+}
+.self-mic[data-is='on']:hover::before {
+  background: var(--hb-press);
+}
+/* Muted there is nothing to be heard, and in its place what the button does. */
+.self-talk .self-mic[data-is='muted'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  padding: 0 18px 0 14px;
+  border-radius: 22px;
+  color: var(--hb-on-ink);
+}
+.self-mic[data-is='muted'] svg {
+  margin: 0;
+}
+.self-mic[data-is='muted']::before {
+  border-radius: 22px;
+  background: var(--hb-stop);
+}
+.self-talk .self-mic[data-is='gone'] {
+  color: var(--hb-stop);
+}
+.self-mic[data-is='gone']::before {
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-unsure);
+}
+.self-talk .self-mic[data-is='waits'] {
+  color: var(--self-soft);
+}
+.self-talk canvas[data-who='you'] {
+  color: var(--self-voice);
+}
 .self-talk canvas {
   width: 112px;
   height: 28px;
+  /* With less room, the last of it, and not all of it squeezed. */
+  object-fit: cover;
+  object-position: right;
   color: var(--hb-hers);
 }
 .self-hints {
@@ -652,7 +929,7 @@
   border-radius: 18px;
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self);
-  font-size: 14px;
+  font-size: var(--self-text-label);
   text-overflow: ellipsis;
   white-space: nowrap;
   animation: self-comes var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-word) backwards;
@@ -668,9 +945,32 @@
   height: 36px;
   padding: 0 12px;
   border-radius: 18px;
-  font-size: 14px;
+  font-size: var(--self-text-label);
   font-weight: 500;
   white-space: nowrap;
+}
+/* What is put away and there is no room for: the last on the shelf, as the others are, and all of them come out from it. */
+.self-rest.self-rest {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 14px;
+  color: var(--self-soft);
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
+  white-space: nowrap;
+  transition: background var(--vn-motion-duration-self-press);
+}
+.self-rest.self-rest:hover {
+  background: var(--hb-act-over);
+  color: var(--hb-ink);
+}
+/* Out over the canvas its name is where it says it itself, and no more of it is covered. */
+.self[data-spreads] .self-tab.self-tab {
+  height: 27px;
 }
 .self-turn.self-turn:hover {
   background: var(--hb-act-over);
@@ -707,14 +1007,28 @@
   padding: 0 6px;
   border-radius: 14px 14px 0 0;
   background: var(--of, var(--hb-paper));
-  font-size: 12.5px;
-  font-weight: 560;
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: grab;
   pointer-events: auto;
   touch-action: none;
   transition: width var(--vn-motion-duration-self-press) linear;
+}
+/* It isn't as it was asked: a word of it under its name, where it is put away. */
+.self-tab:has(small) {
+  line-height: 14px;
+}
+.self-tab small {
+  display: block;
+  color: var(--self-soft);
+  font-size: var(--self-text-tiny);
+  font-weight: 500;
+  line-height: 13px;
+}
+.self-tab small:is([data-rests='unfinished'], [data-rests='unsaved']) {
+  color: var(--self-yours);
 }
 .self-notes,
 .self-tab[data-of='notes'] {
@@ -750,7 +1064,7 @@
 }
 .places .self .self-notes #c-notes-h {
   color: inherit;
-  font: 600 24px/1.2 var(--sans);
+  font: var(--self-strong) var(--self-text-title)/1.2 var(--sans);
   letter-spacing: -0.02em;
   text-transform: none;
 }
@@ -759,8 +1073,105 @@
   border-bottom-color: var(--hb-note-line);
 }
 .places .self .self-notes .c2-t p {
-  font-size: 17px;
+  font-size: var(--self-text-read);
   line-height: 1.4;
+}
+
+/* One's taste, on a paper made as they like: put away, its name and its colour say it. */
+.self-taste .self-in {
+  display: grid;
+  gap: 8px;
+  padding: 30px 34px 32px;
+}
+.self-taste h2 {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  font-size: var(--self-text-title);
+  font-weight: var(--self-strong);
+  line-height: 1.2;
+}
+.self-taste h3 {
+  margin: 16px 0 0;
+  color: inherit;
+  font: inherit;
+  font-size: var(--self-text-label);
+  font-weight: var(--self-strong);
+}
+.self-taste p {
+  margin: 0;
+  font-size: var(--self-text-label);
+  line-height: 1.45;
+}
+.self-taste .self-quiet {
+  color: var(--self-soft);
+}
+.self-taste .self-quiet:last-child {
+  margin-top: 18px;
+}
+.self-taste .self-from {
+  display: flex;
+  gap: 12px;
+  color: var(--self-soft);
+}
+.self-taste .self-from button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.self-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 0;
+}
+.self-ways button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--hb-act);
+  color: var(--hb-ink);
+  font-size: var(--self-text-label);
+}
+.self-ways button[data-letters='book'] {
+  font-family: var(--self-book);
+}
+.self-ways button[aria-pressed='true'] {
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+}
+.self-ways .self-dot {
+  width: 34px;
+  padding: 0;
+  background: var(--of, var(--hb-paper));
+  box-shadow: var(--vn-shadow-self-edge);
+}
+.self-ways .self-dot[aria-pressed='true'] {
+  background: var(--of, var(--hb-paper));
+  box-shadow: var(--vn-shadow-self-chosen);
+}
+.self-look {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-top: 6px;
+}
+.self-margin .self-ways button {
+  padding: 0 14px;
+  text-decoration: none;
+}
+.self-margin .self-ways .self-dot {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+/* She asks over the ways it is shown, in the middle. */
+.self[data-picks][data-align='center'] .self-said {
+  text-align: center;
+}
+.self-choices button[data-up] {
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
 }
 
 /* What one can do with what is open. */
@@ -774,7 +1185,7 @@
   align-items: flex-start;
   gap: 3px;
   width: 168px;
-  font-size: 15px;
+  font-size: var(--self-text-label);
   line-height: 1.4;
 }
 .self-margin p {
@@ -805,14 +1216,14 @@
   align-items: center;
   gap: 4px;
   margin-left: -9px;
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 .self-margin .self-vers button {
   width: 28px;
   height: 28px;
   padding: 0;
   border-radius: 50%;
-  font-size: 19px;
+  font-size: var(--self-text-letter);
   line-height: 1;
   text-align: center;
   text-decoration: none;
@@ -826,11 +1237,12 @@
   cursor: default;
 }
 .self-of {
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 .self-margin .self-quiet {
+  text-wrap: balance;
   color: var(--self-soft);
-  font-size: 14px;
+  font-size: var(--self-text-label);
 }
 .self-margin .self-what {
   margin-bottom: 8px;
@@ -854,7 +1266,27 @@
 .self-from small {
   display: block;
   color: var(--self-soft);
-  font-size: 13px;
+  font-size: var(--self-text-note);
+}
+/* On a phone on its side what is asked has the room, and what was said is behind it until it is answered. */
+@media (max-height: 448px) {
+  .self:is([data-picks], [data-open]) .self-turn {
+    visibility: hidden;
+  }
+  .self[data-picks] .self-choices.self-choices button {
+    height: 40px;
+    padding: 0 14px;
+    font-size: var(--self-text-label);
+  }
+}
+/* In a low window what one can do rolls where it is. */
+.self-margin[data-rolls] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.self-margin[data-rolls] > * {
+  flex: none;
 }
 .self-margin[data-row] {
   flex-direction: row;
@@ -872,14 +1304,27 @@
   flex: none;
   margin: 0;
 }
-.self-margin[data-row] > button {
+.self-margin[data-row] :is(.self-look, .self-ways) {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 3px;
+}
+.self-margin[data-row] > button,
+.self-margin[data-row] .self-look > button {
   flex: none;
   height: 34px;
   padding: 0 13px;
   border-radius: 17px;
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self);
-  font-size: 14px;
+  font-size: var(--self-text-label);
+}
+.self-margin[data-row] > .self-main {
+  background: var(--hb-ink);
 }
 .self-margin[data-row] > .self-main {
   background: var(--hb-ink);
@@ -891,7 +1336,7 @@
   z-index: 7;
   display: grid;
   gap: 22px;
-  font-size: 14px;
+  font-size: var(--self-text-label);
 }
 .self-rail nav {
   display: grid;
@@ -900,7 +1345,7 @@
 }
 .self-rail strong {
   margin-bottom: 4px;
-  font-weight: 600;
+  font-weight: var(--self-strong);
 }
 .self-rail button {
   padding: 5px 0;
@@ -917,7 +1362,7 @@
 .self-rail small {
   display: block;
   color: var(--self-soft);
-  font-size: 13px;
+  font-size: var(--self-text-note);
   font-weight: 400;
 }
 .self-earlier.self-earlier {
@@ -930,7 +1375,7 @@
   border-radius: 18px;
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self);
-  font-size: 14px;
+  font-size: var(--self-text-label);
   font-weight: 500;
   translate: -50% 0;
   pointer-events: auto;
@@ -945,7 +1390,7 @@
   }
   .self-talk button {
     padding: 0 13px;
-    font-size: 14.5px;
+    font-size: var(--self-text-label);
   }
 }
 @media (max-width: 1079px) {
@@ -955,12 +1400,12 @@
 }
 @media (max-width: 719px) {
   .self-said:is([data-size='middle'], [data-size='small']) {
-    font-size: 17px;
-    font-weight: 520;
+    font-size: var(--self-text-read);
+    font-weight: 500;
     line-height: 1.38;
   }
   .self-her {
-    font-size: 14.5px;
+    font-size: var(--self-text-label);
   }
   .self-turn[data-over] {
     display: none;
@@ -977,6 +1422,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .self-w,
+  .self .self-foot .message-bar.message-bar,
   .self :is(button, .self-tab) {
     transition: none;
   }
@@ -984,5 +1430,12 @@
   :is(.self-choices, .self-hints) button,
   .self-did {
     animation-duration: 0s;
+  }
+  .self-talk > *,
+  .self-got,
+  .self-got path,
+  .self-allow i,
+  .self-acts svg {
+    animation: none;
   }
 }

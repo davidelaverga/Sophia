@@ -373,7 +373,7 @@ export function readiesMail(): void {
   const is = finished(letter)
   is.opensMail()
   doing(async (a) => {
-    hers('think', 'is getting it ready to send', { timed: true })
+    hers('think', 'is getting it ready to send')
     try {
       const asked = { lines: lines(), letter: paragraphsOf(letter), now: is.asked }
       const mail = await waits(a, (signal) => ask('mail', asked, signal))

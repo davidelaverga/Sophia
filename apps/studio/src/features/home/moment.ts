@@ -64,7 +64,16 @@ const CALM: Readonly<Record<Shape, Columns>> = {
   ],
   narrow: [['you', 'waits', 'live', 'space', 'today', 'projects', 'notes']],
 }
-export const columnsOf = (shape: Shape, calm: boolean): Columns => (calm ? CALM : COLUMNS)[shape]
+/** `front`: what is spoken of now. It comes before what waits, where that is, and in one column before all there is; and the rest closes up. */
+export function columnsOf(shape: Shape, calm: boolean, front: Piece | null = null): Columns {
+  const columns = (calm ? CALM : COLUMNS)[shape]
+  if (front === null || front === 'waits') return columns
+  return columns.map((column) => {
+    const rest = column.filter((piece) => piece !== front)
+    const at = shape === 'narrow' ? 0 : rest.indexOf('waits')
+    return at < 0 ? rest : [...rest.slice(0, at), front, ...rest.slice(at)]
+  })
+}
 
 /** How it is with a piece: there is what it says, there is nothing for it to say, or it is still being read. */
 export type Has = 'here' | 'none' | 'coming'

@@ -381,6 +381,10 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 - **Needed.** A talk that belongs to a person and to their space's epoch, with nobody else in it: begin, end, and a token for its sound. Each turn of it as the
   written ones are (`author`, `text`, `createdAt`, in one order with those), with when each word was said, so that it can be shown as it is heard; and
   how a turn ended (whole, or cut in on, and at which word). Erasing the space ends the talk and takes its turns.
+- **So that little has to be read.** With each word heard, how sure it is, and what else it may have been, so that she asks for one word and not for all of it;
+  a turn corrected by the person, by word, before she answers it, or in place of the one she answered; what was heard kept when a microphone or the
+  connection goes, and the same turn gone on with; and the two or three things she says of the talk itself («There you are», «I can't hear you yet») in
+  her own voice.
 - **Said on the screen, and to be true.** «No recording was kept.» It is written on the page once a talk ends: the sound must not be stored.
 - **Open for the owner.** Whether a talk is spent from the same allowance as the written turns; how long one may last; and whether a person under a
   hold may begin one.
@@ -394,6 +398,9 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 - **Needed.** `GET /api/v1/personal/things`, and what changes in them after a revision, as the turns have: per thing its kind, name, versions
   (`{ by, what, when }` and what it says), and what goes on in it now: a step in plain words, since when, and, where it stopped, why and whether it can go on.
   Then, with an `Idempotency-Key`: ask for one, stop, go on, change a part (`{ part, how }` or the words themselves), keep a version the person made, and forget it.
+- **How it ends, when it doesn't end well.** Told apart, for each is another thing to do: it couldn't begin, it broke off (and what there is of it is kept), it broke off again, it was
+  stopped, it is made and not saved, a change wasn't made (and it is as it was), there is no more today. One that broke off twice can be left to be
+  finished by itself: tried again on the server, and told once it is there. One thrown away can be had back for a while.
 - **Whose words are whose.** Each part of a text says which of the person's turns it comes from, or that it is her own idea. The page marks both, so it can't be
   guessed.
 - **What was looked up says so.** A fact of it that comes from outside (a train's hour) has whether it was checked and when. Unchecked, it is drawn as unchecked.
@@ -407,3 +414,28 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
 - **Needed.** Web push for the owner of a space: keep a browser's subscription, by account and device; send once a reply they asked for is answered or fails;
   drop it on sign-out, on erasure and when the browser refuses it. The message carries no words of the talk, only that there is an answer: it is read by whoever is near.
 - **Open for the owner.** Whether it is wanted for the personal space alone, or with what a project needs of someone.
+
+### 20. How a person likes what is made for them
+
+- **What the person gets.** They choose once between two ways to have the same thing, and what Sophia makes after that starts there. They see what is known of it and from where, change it,
+  forget it, and have any one thing another way.
+- **Today.** Nothing of it is kept: the pilot has it for as long as the page is open. The builder's own guides (`sophia-web-finish-v1`, `aesthetic-routing`) already ask for references the person
+  accepted, for a brand, and for what they accepted or refused before; the app has nowhere to give them.
+- **Needed.** Of a person's own space and its epoch, a few plain facts and no free text: each with its value, what it was chosen for, and when. Read with the space; written only by the person's own
+  press, with an `Idempotency-Key`; in their export, and gone with the erasure. What is made says which of them it started from.
+- **Not the same thing.** A brand is a team's: kept with an organisation or a project, by whoever may, and what is made there starts from it. A person's taste never goes to a project, nor a brand to a
+  personal space, unless they carry it.
+- **Open for the owner.** Which facts there are (here, paper and writing); whether a picture, a logo or a page can be given as an example, where it is read and how long it is kept; and what leads where a brand
+  and a person's taste meet.
+
+### 21. Talking with her from Home
+
+- **What the person gets.** They talk with Sophia from their Home, aloud or in writing, without going anywhere: it is the talk of their own space, seen there.
+- **Today.** What is written there is sent and answered as in their own space. The voice is simulated (17), and so is what she makes (18).
+- **Needed, beyond those.** One talk aloud that goes on as the person goes from their Home to their own space and back: the session is the person's, and not the page's; and it ends by itself where no page shows it.
+- **What Home has, asked of her** («what's my schedule today?», «read me my notes», «about the checklist: send it by itself»). Simulated. With what she says would come which piece of Home it is of and, as she names
+  it, which line: the piece by its kind, the line by the record it shows. Nothing of how it is drawn, and nothing the person's own page doesn't have already.
+- **What she is asked to do** goes by the same operations the person's page has, as that person, one at a time. What can't be taken back, or others see, waits for a yes to that very thing; and she says it is done once
+  the service has said so.
+- **Open for the owner.** Whether she may know what is on that person's Home as she is asked about it: what waits on them, their day and their tasks, read as that person, for that talk only. Until that is said she
+  doesn't, and nothing on Home says she does. And whether a yes said aloud is enough for what can't be taken back, or it has to be pressed: whoever is in the room can say it.

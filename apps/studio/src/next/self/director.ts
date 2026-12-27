@@ -14,6 +14,8 @@ export interface Director {
   mutes: (on: boolean) => void
   /** She is speaking, and the person goes in. */
   cutsIn: () => void
+  /** That isn't what was said, from that word or as a whole: it waits while it is put right. */
+  wrong: (key: string, word: number | null) => void
   /** What was heard was put right, or was right after all: it goes on from there. */
   corrected: (key: string) => void
   /** How loud whoever speaks is just now, 0…1. */
@@ -24,6 +26,11 @@ export interface Director {
   changes: (part: string, how: 'shorter' | 'warmer' | 'out') => void
   /** One place up or down, where the order can be changed by hand. */
   moves?: (part: string, by: -1 | 1) => void
+  /** The person had that one another way: whether it is for that one alone can be asked. */
+  dressed: (id: string) => void
+  /** What was left as it was is gone on with, saved again, or thrown away. */
+  goesOn: (id: string) => void
+  throws: (id: string) => void
   /** The picture was let go on the letter. */
   joins: () => void
   /** What the person said that a part of something comes from, in their words. */

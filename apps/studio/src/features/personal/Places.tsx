@@ -17,6 +17,7 @@ import {
 } from 'react'
 import type { ProjectRelease, ProjectSummary } from '@sophia/contracts'
 import { isControlled, type SpaceRead as Space } from '../../api/personal.ts'
+import { asksHome } from '../../app/passage.ts'
 import { NEXT } from '../../app/next.ts'
 import { isEvening } from '../../app/time-words.ts'
 import { WORK_PLACE } from '../../app/place-names.ts'
@@ -255,6 +256,7 @@ function usePlaceNavigation(props: PlacesProps, layers: Layers) {
     (target: Place, then?: () => void) => {
       layers.closeMenus()
       if (target !== 'home') writeFlag(account, 'last', target)
+      if (target === 'home') asksHome()
       if (target !== place) onGo(target)
       then?.()
     },

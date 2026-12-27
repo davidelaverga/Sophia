@@ -39,6 +39,10 @@ export interface SelfSpaceProps {
   unsent: { why: Unsent; same: boolean } | null
   /** She answered while one was away: when. */
   away: string | null
+  /** Something is written in the field; and it goes by itself once there is a connection, as was asked. */
+  written: boolean
+  later: boolean
+  onLater: (on: boolean) => void
   /** The field's own Send; and the message on its way isn't waited for any longer. */
   onSend: () => void
   onStop: () => void
