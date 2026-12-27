@@ -1,0 +1,84 @@
+// What a real first day has and the fixture page hadn't, found on the local stack (docs/plans/on-the-real-stack.md): nobody has made
+// a figure, there is one meeting and no more, it is late, and the way in may never come. Simulated.
+import { expect, test, type Page } from '@playwright/test'
+import { home, ON, PROJECT, signedIn } from './support.ts'
+import { MORNING } from './self-support.ts'
+
+test.use(MORNING)
+
+/** What is painted between the window and the canvas: whatever fills the window with a ground of its own and is not under it. */
+const over = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.querySelector('.vw canvas')
+    if (!canvas) return ['no canvas']
+    const fills = [...document.querySelectorAll<HTMLElement>('body, body *')].filter((el) => {
+      const { width, height } = el.getBoundingClientRect()
+      return !el.contains(canvas.parentElement) || el === document.body
+        ? width >= window.innerWidth && height >= window.innerHeight * 0.9 && el !== canvas
+        : false
+    })
+    return fills
+      .filter((el) => {
+        const { backgroundColor, backgroundImage, opacity, visibility } = getComputedStyle(el)
+        const clear = backgroundColor === 'transparent' || backgroundColor.endsWith(', 0)')
+        return opacity !== '0' && visibility === 'visible' && (!clear || backgroundImage !== 'none')
+      })
+      .map((el) => `${el.tagName}.${el.className}`)
+  })
+
+// The ground the page painted for the way in is over the canvas: whoever has no way in to go on from it takes it away.
+for (const [when, blocked] of [
+  ['it is there', false],
+  ['its file never comes', true],
+] as const)
+  test(`the way in, when ${when}: the room behind a project is seen`, async ({ context }) => {
+    const page = await signedIn(context, ON)
+    if (blocked) await context.route(/\/way-in\/WayIn\.tsx/u, (route) => route.abort())
+    await page.goto(`${ON}/p/${PROJECT}/goals?work=lost&clean=1&scene=1&fx=map,map=many,map=at-11`)
+    await expect(page.locator('.land-name').first()).toBeVisible({ timeout: 20_000 })
+    await expect.poll(() => over(page)).toEqual([])
+    await expect(page.locator('html')).not.toHaveAttribute('data-way')
+  })
+
+const LATE = `${ON}/p/${PROJECT}/studio?work=lost&demo=1&clean=1&scene=1&people=3&fx=map,map=many,map=here,map=at-21`
+for (const [where, width, height] of [
+  ['a desk', 1280, 800],
+  ['a small window', 1024, 700],
+] as const)
+  test(`with no figure made, everyone has a seat at the table and a name that is read, at ${where}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height })
+    await page.goto(LATE)
+    await page.locator('.dock .pill.primary').click({ timeout: 20_000 })
+    await expect(page.locator('.gathered-seat[data-table]')).toHaveCount(4, { timeout: 20_000 })
+    await expect(page.locator('.presences')).toHaveCount(0)
+    await expect(page.locator('.gathered-seat canvas.face')).toHaveCount(0)
+    // Each name is on a card of its own, and not on whatever of the room is behind it.
+    const grounds = await page
+      .locator('.gathered-seat .name')
+      .evaluateAll((all) => all.map((el) => getComputedStyle(el).backgroundColor))
+    expect(new Set(grounds)).toEqual(new Set(['rgb(255, 255, 255)']))
+  })
+
+const DEMO = 'work=lost&demo=1&clean=1&scene=1&fx=map,map=many'
+test('while the one meeting we are told of stands first, nobody says there are no others', async ({ page }) => {
+  await page.goto(`${ON}/?${DEMO},map=alone,map=here,map=soon,map=at-11,empty`)
+  await expect(home(page).locator('.hb-lead h2')).toHaveText('Rollout review', { timeout: 20_000 })
+  await expect(home(page).locator('.hb-today .hb-date')).toBeVisible()
+  await expect(home(page).getByText('No meetings planned')).toHaveCount(0)
+})
+
+test('in the evening, when the meeting one can get ready for begins is read', async ({ page }) => {
+  await page.goto(`${ON}/personal?${DEMO},map=at-21,self=new`)
+  const note = page.locator('.c3-way-note').first()
+  await expect(note).toBeVisible({ timeout: 20_000 })
+  const [size, light] = await note.evaluate((el) => {
+    const [r = 0, g = 0, b = 0] = (/\d+, \d+, \d+/u.exec(getComputedStyle(el).color)?.[0] ?? '').split(', ').map(Number)
+    return [parseFloat(getComputedStyle(el).fontSize), 0.2126 * r + 0.7152 * g + 0.0722 * b]
+  })
+  expect(size).toBeGreaterThanOrEqual(14)
+  // On what is dark by then: its ink is of the hour, and not of the page's theme.
+  expect(light).toBeGreaterThan(150)
+})
