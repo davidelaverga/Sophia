@@ -80,9 +80,10 @@ function skySaid(is: Sky | null, looked: string): string {
   const hours = (is?.hours ?? []).filter(({ hour }) => hour >= 8 && hour <= 20 && hour % 3 === 0)
   if (!is || hours.length === 0) return 'There is no forecast for that day yet.'
   const each = hours.map(
-    ({ hour, sky, temp }) => `${clock(hour)} ${sky}${temp === null ? '' : ` ${String(Math.round(temp))}°`}`,
+    ({ hour, sky, temp, wet }) =>
+      `${clock(hour)} ${sky}${temp === null ? '' : ` ${String(Math.round(temp))}°`}${wet === null ? '' : `, ${String(wet)}% chance of rain or snow`}`,
   )
-  return `The forecast there for that day, by ${is.source.name}${at(looked)}: ${each.join(', ')}.`
+  return `The forecast there for that day, by ${is.source.name}${at(looked)}: ${each.join('; ')}. The hours before 8:00 and after 20:00 are not in it, and can be asked for.`
 }
 function skyIn(is: Sky | null, looked: string): (Node | string)[] {
   if (!is || is.hours.length === 0)

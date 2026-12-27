@@ -1,8 +1,9 @@
 // Their real Google Calendar. Google asks for the sign-in in a window of its own, opened only by a press; what it gives in return is kept in
-// this page's memory and nowhere else, goes to Google alone, and is gone with the page. First it may only look, at the days that are seen;
-// that it may write as well is asked when they press to put something there. What it changes or takes out is only what it put there itself.
+// this page's memory and nowhere else, goes to Google alone, and is gone with the page. They press once, for looking and for writing; from
+// then on, as long as Google lets it, a spoken yes is enough. Nothing is written without a yes to exactly that list, their own days are only
+// read when they ask for them, and what is changed or taken out is only what was put there from here.
 import { asks, hers, note, opens, rest } from '../src/next/self/acts.ts'
-import { now } from '../src/next/self/store.ts'
+import { now, type Act } from '../src/next/self/store.ts'
 import { make } from '../src/next/self/things/thing.ts'
 import { ask, type Entry, type Planned } from './live-ask.ts'
 import {
@@ -25,11 +26,8 @@ import { isFilling, weekOfNow } from './live-week.ts'
 
 const SCRIPT = 'https://accounts.google.com/gsi/client'
 const EVENTS = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
-const SCOPE = {
-  look: 'https://www.googleapis.com/auth/calendar.events.owned.readonly',
-  write: 'https://www.googleapis.com/auth/calendar.events.owned',
-}
-type May = keyof typeof SCOPE
+/** To see and to change the appointments in calendars of their own, and nothing else of Google's. */
+const SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned'
 interface Answer {
   access_token?: string
   expires_in?: number | string
@@ -52,14 +50,13 @@ const oauth = (): OAuth | null => {
 
 /* ── Whether there is a sign-in here at all ── */
 let client = ''
-/** What Google gave, for so long. */
-const given = new Map<May, { token: string; until: number }>()
-const tokenFor = (may: May): string | null => {
-  const some = may === 'look' ? [given.get('look'), given.get('write')] : [given.get('write')]
-  return some.find((one) => one !== undefined && one.until > Date.now())?.token ?? null
-}
+/** What Google gave, for so long: about an hour. */
+let given: { token: string; until: number } | null = null
+const tokenNow = (): string | null => (given !== null && given.until > Date.now() ? given.token : null)
 export const canConnect = (): boolean => client !== '' && oauth() !== null
-export const isConnected = (): boolean => tokenFor('look') !== null
+export const isConnected = (): boolean => tokenNow() !== null
+/** They have just pressed something. A spoken yes is no press: with that alone the browser keeps Google's window shut. */
+const isPressed = (): boolean => navigator.userActivation.isActive
 /** Google's own script is there before anybody presses: a window may only open right after a press. */
 export async function readiesGoogle(): Promise<void> {
   const { client: id } = await ask('google', {}).catch(() => ({ client: '' }))
@@ -71,7 +68,10 @@ export async function readiesGoogle(): Promise<void> {
     document.head.append(script)
   })
   client = id
-  window.setInterval(dresses, 400)
+  window.setInterval(() => {
+    dresses()
+    asksAgain()
+  }, 400)
 }
 
 /* ── The sign-in ── */
@@ -87,9 +87,9 @@ const WHY: Readonly<Record<string, string>> = {
   popup_failed_to_open: 'The browser didn’t let Google’s window open.',
   access_denied: 'It wasn’t allowed in Google’s window.',
 }
-/** Only ever called by a press, for Google opens its window then. */
-function signsIn(may: May): Promise<string> {
-  const has = tokenFor(may)
+/** Without what Google gave before, only ever called by a press, for Google opens its window then. */
+function signsIn(): Promise<string> {
+  const has = tokenNow()
   if (has !== null) return Promise.resolve(has)
   const google = oauth()
   if (!google) return Promise.reject(new NotGoogles('Google’s sign-in didn’t load.'))
@@ -98,12 +98,12 @@ function signsIn(may: May): Promise<string> {
     google
       .initTokenClient({
         client_id: client,
-        scope: SCOPE[may],
+        scope: SCOPE,
         callback: ({ access_token: token, expires_in: seconds, scope = '', error }) => {
           if (error !== undefined || token === undefined) return fails(error ?? 'nothing')
           // They can leave a tick out in that window.
-          if (!scope.split(' ').includes(SCOPE[may])) return fails('access_denied')
-          given.set(may, { token, until: Date.now() + (Number(seconds) || 0) * 1000 - 60_000 })
+          if (!scope.split(' ').includes(SCOPE)) return fails('access_denied')
+          given = { token, until: Date.now() + (Number(seconds) || 0) * 1000 - 60_000 }
           return done(token)
         },
         error_callback: ({ type = 'unknown' }) => fails(type),
@@ -119,7 +119,7 @@ async function goes(method: string, token: string, path: string, body?: object):
     ...(body && { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(PATIENCE),
   })
-  if (r.status === 401) given.clear()
+  if (r.status === 401) given = null
   return r
 }
 
@@ -164,7 +164,7 @@ async function eventsIn(token: string, first: string, last: string): Promise<GEv
 }
 /** The days that are seen now, or all that were read before, once more. */
 async function pulls(week: LiveWeek, isAnew: boolean): Promise<number | null> {
-  const token = tokenFor('look')
+  const token = tokenNow()
   if (token === null) return null
   const was = read.get(week) ?? { events: new Map<string, GEvent>(), dates: new Set<string>() }
   const dates = [...new Set([...(isAnew ? was.dates : []), ...week.datesSeen])].toSorted()
@@ -210,10 +210,21 @@ function goesAlong(week: LiveWeek): void {
     .finally(() => reading.delete(week))
 }
 
+/** They said yes, and only a press opens Google's window: that is said, and what there is to press stays. */
+function needsPress(again: () => void): void {
+  note('Google’s window opens only for a press')
+  rest()
+  again()
+  saysIt(
+    'They said yes, but Google opens its window only when the button is pressed by hand, this once; after that their yes is enough for about an hour. Nothing has happened in their Google Calendar yet. The button is there: ask them in one or two short sentences to press it, and ask nothing else.',
+    'Please press the button once: Google opens its window only for a press. After that, your yes is enough.',
+  )
+}
 /** Pressed: Google asks them, and then their own appointments stand in the week. */
 export function connects(): void {
+  if (!isConnected() && !isPressed()) return needsPress(offersGoogle)
   hers('wait', 'is waiting for Google’s window')
-  signsIn('look')
+  signsIn()
     .then(async () => {
       const week = weekOfNow()
       hers('check', 'is looking into your Google Calendar')
@@ -233,23 +244,25 @@ export function connects(): void {
       saysIt(
         none
           ? 'Their Google Calendar is connected, and nothing stands in it on the days they see. Say so in one short sentence, and ask what they would like to plan.'
-          : `Their Google Calendar is connected, and what stands in it on these days is in the week before them now: ${googlesIn(week)} You can only look at those. Say in one or two short sentences that you see them, and name one or two. ${besides.filter(Boolean).join(' ') || 'Then ask what they would like to plan around them.'}`,
+          : `Their Google Calendar is connected, and what stands in it on these days is in the week before them now: ${googlesIn(week)} Those are theirs, and you never change them. Say in one or two short sentences that you see them, and name one or two. ${besides.filter(Boolean).join(' ') || 'Then ask what they would like to plan around them.'}`,
         none
           ? 'It’s connected. Nothing stands there on these days.'
           : 'It’s connected: your appointments are in the week now.',
       )
     })
-    .catch(isNotDone)
+    .catch((error: unknown) => isNotDone(error, offersGoogle))
 }
 const googlesIn = (week: LiveWeek): string =>
   week.state.entries.flatMap((e) => (isGoogles(e) ? [week.said.get(e.id) ?? e.name] : [])).join(' ')
-function isNotDone(error: unknown): void {
+/** It went wrong, and what there was to press is there again. */
+function isNotDone(error: unknown, again: () => void): void {
   const why = whyIs(error)
   note(`Google Calendar: ${why}`, 'no')
   rest()
+  again()
   saysIt(
-    `That did not work with Google Calendar: ${why} Nothing was changed there. Say so in one short sentence, and that they can press again.`,
-    `That didn’t work: ${why}`,
+    `That did not work with Google Calendar: ${why} Nothing was changed there. The button is there again. Say so in one short sentence, and that they can press it.`,
+    `That didn’t work: ${why} The button is still there.`,
   )
 }
 /** Asked for by voice: a window may only open by a press, so there is one to press. */
@@ -266,8 +279,8 @@ export function wantsGoogle(): void {
   if (isConnected()) return connects()
   if (offersGoogle())
     return saysIt(
-      'They want their Google Calendar here. For that they press the button that is there now: Google opens a window of its own and asks them there. At first you can only look at it. Say so in one or two short sentences.',
-      'Press “Connect Google Calendar”: Google asks you in its own window. I can only look at first.',
+      'They want their Google Calendar here. For that they press the button that is there now, once: Google opens a window of its own and asks them there. You see their appointments then, and you put something there only after their yes. Say so in one or two short sentences.',
+      'Press “Connect Google Calendar” once: Google asks you in its own window. I only put something there after your yes.',
     )
   saysIt(
     'Google Calendar is not set up in this test page, so you can’t look into it. Say so honestly in one sentence. What is planned here can be saved as a file that any calendar opens.',
@@ -335,16 +348,35 @@ async function goesOut(token: string, id: string): Promise<boolean> {
   there.delete(id)
   return true
 }
-/** What would go there is listed on the card that is open, before anybody presses. */
-let listed: { on: LivePlan; of: LivePlan } | null = null
-/** Pressed under that list: exactly this goes there, and what Google confirmed is said, and no more. */
-function addsToGoogle(plan: LivePlan): void {
-  const change = changeOf(plan)
+interface Asked {
+  /** The card it is listed on. */
+  on: LivePlan
+  /** What would go there: all of a plan, or only what stands there already and is different by now. */
+  of: LivePlan
+  isOnlyThere: boolean
+}
+type What = Omit<Asked, 'on'>
+const wanted = ({ of, isOnlyThere }: What): Change => {
+  const { puts, outs } = changeOf(of)
+  return { puts: isOnlyThere ? puts.filter(({ id }) => there.has(id)) : puts, outs }
+}
+/** What they were asked of each, whether they said yes, not for now or nothing yet, and what it was then. */
+const told = new WeakMap<LivePlan, { is: 'asked' | 'yes' | 'no'; isOnlyThere: boolean; to: string }>()
+const tells = ({ of, isOnlyThere }: What, is: 'asked' | 'yes' | 'no'): void => {
+  told.set(of, { is, isOnlyThere, to: JSON.stringify(wanted({ of, isOnlyThere })) })
+}
+/** What would go there is listed on the card that is open, before anybody says yes. */
+let listed: Asked | null = null
+/** Their yes to that list: exactly this goes there, and what Google confirmed is said, and no more. */
+function addsToGoogle(asked: Asked): void {
+  const change = wanted(asked)
+  const again = (): void => asksToAdd(asked)
   listed = null
   if (isNothing(change)) return isThereAlready()
+  if (!isConnected() && !isPressed()) return needsPress(again)
   const wasThere = isAnother(change)
-  hers('wait', 'is waiting for Google’s window')
-  signsIn('write')
+  hers('wait', isConnected() ? 'is opening your Google Calendar' : 'is waiting for Google’s window')
+  signsIn()
     .then(async (token) => {
       hers('write', 'is putting it into your Google Calendar')
       const done: string[] = []
@@ -357,9 +389,12 @@ function addsToGoogle(plan: LivePlan): void {
       for (const { id, name } of change.outs) ((await goesOut(token, id).catch(() => false)) ? out : not).push(name)
       note(`Google Calendar: ${[...done, ...out.map((name) => `${name} taken out`)].join(', ') || 'nothing changed'}`)
       rest()
+      tells(asked, 'yes')
+      // What Google did not take can be tried again.
+      if (not.length > 0) again()
       tellsDone({ done, out, not, wasThere })
     })
-    .catch(isNotDone)
+    .catch((error: unknown) => isNotDone(error, again))
 }
 function isThereAlready(): void {
   rest()
@@ -393,19 +428,36 @@ function tellsDone(of: { done: string[]; out: string[]; not: string[]; wasThere:
 }
 const namesOf = ({ puts, outs }: Change): string =>
   [...new Set([...puts.map(({ summary }) => summary), ...outs.map(({ name }) => `${name} (taken out)`)])].join(', ')
-/** By voice as well it is listed first, and goes there with a yes. */
-function asksToAdd(on: LivePlan, of: LivePlan): void {
-  listed = { on, of }
-  dresses()
-  asks([
-    { label: isAnother(changeOf(of)) ? 'Change it there' : 'Put it in Google Calendar', run: () => addsToGoogle(of) },
-    { label: 'Not now', quiet: true, run: leavesList },
-  ])
+/** What there is to press for it: where Google wasn't asked yet, that this opens its window. */
+function yesTo(asked: Asked): Act {
+  const isChange = isAnother(wanted(asked))
+  const label = isConnected()
+    ? isChange
+      ? 'Change it there'
+      : 'Put it in Google Calendar'
+    : `Connect Google and ${isChange ? 'change it' : 'put it'} there`
+  return { label, run: () => addsToGoogle(asked) }
 }
-function leavesList(): void {
+const noTo = (asked: Asked): Act => ({ label: 'Not now', quiet: true, run: () => leavesList(asked) })
+/** By voice as well it is listed first, and goes there with a yes. */
+function asksToAdd(asked: Asked): void {
+  listed = asked
+  tells(asked, 'asked')
+  dresses()
+  asks([yesTo(asked), noTo(asked)])
+}
+/** They are not asked again of themselves; on the card it can still be pressed. */
+function leavesList(asked: Asked): void {
   listed = null
+  // Their week has the same day in it.
+  for (const of of now().things) if (of instanceof LiveWeek) tells({ of, isOnlyThere: true }, 'no')
+  tells(asked, 'no')
   rest()
 }
+const how = (): string =>
+  isConnected()
+    ? 'It happens with their yes.'
+    : 'They press the button for it, for Google opens its window only then; after that their yes is enough.'
 /** They want it in their Google Calendar. False where that isn't set up here. */
 export function offersAdding(plan: LivePlan | null): boolean {
   if (!plan || !canConnect()) return false
@@ -416,20 +468,64 @@ export function offersAdding(plan: LivePlan | null): boolean {
   }
   opens(plan.id)
   rest()
-  asksToAdd(plan, plan)
+  asksToAdd({ on: plan, of: plan, isOnlyThere: false })
   saysIt(
-    `What would ${isAnother(change) ? 'change in' : 'go into'} their Google Calendar is listed on the card, with its hours: ${namesOf(change)}. It happens as soon as they press the button, or say yes, and not before. Say so in one short sentence.`,
-    `I’ve listed what would ${isAnother(change) ? 'change' : 'go'} there: ${namesOf(change)}. Shall I?`,
+    `What would ${isAnother(change) ? 'change in' : 'go into'} their Google Calendar is listed on the card, with its hours: ${namesOf(change)}. Nothing has happened there yet. ${how()} Say so in one short sentence.`,
+    `I’ve listed what would ${isAnother(change) ? 'change' : 'go'} there: ${namesOf(change)}. ${isConnected() ? 'Shall I?' : 'Press the button for it.'}`,
   )
   return true
 }
-/** A day away was just put into the week here: whether it should stand in their own calendar too is asked, once. */
-const wasOffered = new WeakSet<LivePlan>()
-export function offersToo(on: LivePlan, of: LivePlan): boolean {
-  if (!canConnect() || wasOffered.has(of) || isNothing(changeOf(of))) return false
-  wasOffered.add(of)
-  asksToAdd(on, of)
-  return true
+/** They have just asked for a day away to stand in their calendar: whether it should in Google's too, each time it isn't there as it is here. */
+export function offersToo(on: LivePlan, of: LivePlan): string {
+  if (!canConnect()) return ''
+  const change = changeOf(of)
+  if (isNothing(change))
+    return isAnyThere(of) ? 'It stands in their Google Calendar just like that as well: say so.' : ''
+  asksToAdd({ on, of, isOnlyThere: false })
+  return `It ${isAnother(change) ? 'is not like that yet' : 'is not yet'} in their Google Calendar. What would ${isAnother(change) ? 'change' : 'go'} there is listed under it, with a button. ${how()} Ask in a few words whether to do that, and ask nothing else.`
+}
+/** The same, as soon as what was just asked is settled. */
+export function offersLater(of: LivePlan): void {
+  told.set(of, { is: 'asked', isOnlyThere: false, to: '' })
+}
+const isAnyThere = (of: LivePlan): boolean => wouldBe(of).some(({ id }) => there.has(id))
+
+/* ── What stands there, and was changed here since ── */
+/** What was asked of first, for a week has the same day in it. */
+function differs(): What | null {
+  const its = now().things.flatMap((one) => (one instanceof LivePlan && one.versions.length > 0 ? [one] : []))
+  for (const of of its.toSorted((a, b) => Number(told.has(b)) - Number(told.has(a)))) {
+    const was = told.get(of)
+    const what = { of, isOnlyThere: was?.isOnlyThere ?? true }
+    const change = wanted(what)
+    if (was?.is !== 'no' && !isNothing(change) && JSON.stringify(change) !== was?.to) return what
+  }
+  return null
+}
+const AT_EASE = new Set(['rest', 'listen'])
+const isAtEase = (): boolean => now().choices.length === 0 && !isFilling() && AT_EASE.has(now().her?.is ?? 'rest')
+const QUIET = 2500
+let quiet = { by: '', since: 0 }
+/** As soon as nothing is going on and nobody has said anything for a moment, whether Google's should go along is asked: once for each change. */
+function asksAgain(): void {
+  const { live, open, things } = now()
+  const by = `${String(live.length)} ${String(live.at(-1)?.words.length ?? 0)} ${String(isAtEase())}`
+  if (quiet.by !== by) quiet = { by, since: Date.now() }
+  if (!canConnect() || !isAtEase() || Date.now() - quiet.since < QUIET) return
+  const what = differs()
+  if (!what) return
+  const seen = things.find(({ id }) => id === open)
+  const change = wanted(what)
+  asksToAdd({ ...what, on: seen instanceof LivePlan ? seen : what.of })
+  const [isChange, press] = [isAnother(change), isConnected() ? '' : ' Press the button for it.']
+  saysIt(
+    isChange
+      ? `${what.of.name} is different here by now from what stands in their Google Calendar. What would change there is listed, with a button: ${namesOf(change)}. ${how()} Ask in one short sentence whether to change it there too, and ask nothing else.`
+      : `${what.of.name} is not in their Google Calendar yet. What would go there is listed, with a button: ${namesOf(change)}. ${how()} Ask in one short sentence whether to put it there as well, and ask nothing else.`,
+    isChange
+      ? `Your Google Calendar still has it as it was. Shall I change it there too?${press}`
+      : `Shall it go into your Google Calendar too?${press}`,
+  )
 }
 
 /* ── What there is to press on the card ── */
@@ -441,7 +537,8 @@ const button = (label: string, run: () => void): HTMLElement => {
 type Press = readonly [string, () => void]
 function lookButton(week: LiveWeek): Press[] {
   const was = read.get(week)
-  if (!was || !isConnected()) return [['Connect Google Calendar', connects]]
+  if (!was || !isConnected())
+    return [[isConnected() ? 'Show my Google Calendar here' : 'Connect Google Calendar', connects]]
   const at = new Date(was.at)
   return [[`Google Calendar, read at ${clock(at.getHours() + at.getMinutes() / 60)}`, connects]]
 }
@@ -449,7 +546,7 @@ function addButton(plan: LivePlan): Press[] {
   const change = changeOf(plan)
   if (plan.versions.length === 0 || isNothing(change)) return []
   const lists = () => {
-    listed = { on: plan, of: plan }
+    listed = { on: plan, of: plan, isOnlyThere: false }
     dresses()
   }
   return [[isAnother(change) ? 'Update Google Calendar' : 'Add to Google Calendar', lists]]
@@ -457,17 +554,12 @@ function addButton(plan: LivePlan): Press[] {
 /** The list of what would go there, with its hours, and the press for it. */
 function listOn(plan: LivePlan): { title: string; says: string[]; presses: Press[] } | null {
   if (listed?.on !== plan) return null
-  const { of } = listed
-  const change = changeOf(of)
+  const change = wanted(listed)
   if (isNothing(change)) return null
-  const isChange = isAnother(change)
   return {
-    title: `This ${isChange ? 'changes in' : 'goes into'} your Google Calendar:`,
+    title: `This ${isAnother(change) ? 'changes in' : 'goes into'} your Google Calendar:`,
     says: [...change.puts.map(eventSaid), ...change.outs.map(({ name }) => `Taken out: ${name}`)],
-    presses: [
-      [isChange ? 'Change it there' : 'Put it in Google Calendar', () => addsToGoogle(of)],
-      ['Not now', leavesList],
-    ],
+    presses: [yesTo(listed), noTo(listed)].map(({ label, run }) => [label, run]),
   }
 }
 /** Kept as it is now: what can be read, and what isn't there yet. */

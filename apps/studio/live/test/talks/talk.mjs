@@ -34,9 +34,13 @@ const ASKED = [
   'decide',
   'route',
   'look',
+  'weather',
 ]
 
-/** Holds a talk. Each turn is `{ says, waits, presses }`: the words, how long at most the work behind it may take, and which buttons are pressed then. */
+/**
+ * Holds a talk. Each turn is `{ her, says, waits, pause, presses, so }`: what Sophia says before it, the words, how long at most the work
+ * behind it may take, how long nobody says anything then, which buttons are pressed then, and what has to be so afterwards, each by its name. Gives back how much of that wasn't.
+ */
 export async function talks(turns, { before = async () => {}, pictures = null } = {}) {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: process.env.TZ })
@@ -66,6 +70,14 @@ export async function talks(turns, { before = async () => {}, pictures = null } 
     while (Date.now() < until && (await isBusy())) await page.waitForTimeout(300)
     await page.waitForTimeout(900)
   }
+  let wrong = 0
+  const checks = (so, seen) => {
+    for (const [name, is] of Object.entries(so)) {
+      const isSo = is(seen)
+      if (!isSo) wrong += 1
+      console.log(`       ${isSo ? 'ok ' : 'NOT'}: ${name}`)
+    }
+  }
   const looks = async (n) => {
     const sent = await page.evaluate(() => globalThis.V.sent.splice(0).map((e) => e.content ?? ''))
     for (const one of sent.filter(Boolean)) console.log('       told:', short(one, 300))
@@ -73,6 +85,7 @@ export async function talks(turns, { before = async () => {}, pictures = null } 
     const cards = await page.locator('[data-shown] .live-plan-google, [data-shown] .live-plan-notes').allInnerTexts()
     console.log('       there:', JSON.stringify([choices, cards.map((one) => short(one, 500)).filter(Boolean)]))
     if (pictures) await page.screenshot({ path: join(pictures, `${n}.png`) })
+    return { told: sent.join('\n'), choices, cards: cards.join('\n') }
   }
   try {
     await page.goto(HOME)
@@ -83,21 +96,29 @@ export async function talks(turns, { before = async () => {}, pictures = null } 
       .first()
       .waitFor()
     await page.waitForTimeout(1000)
-    for (const [i, { says, waits = 0, presses = [] }] of turns.entries()) {
+    for (const [i, { her = '', says, waits = 0, pause = 0, presses = [], so = {} }] of turns.entries()) {
+      if (her !== '') {
+        tells('<<', her)
+        await page.evaluate((words) => globalThis.V.says(words), her)
+        await page.waitForTimeout(600)
+      }
       tells('>>', says)
       await page.evaluate((words) => globalThis.V.hears(words, true), says)
       await rests(90_000)
       if (waits > 0) await rests(waits)
-      await looks(`${String(i + 1)}`)
+      if (pause > 0) await page.waitForTimeout(pause)
+      let seen = await looks(`${String(i + 1)}`)
       for (const [k, name] of presses.entries()) {
         tells('press', name)
         const button = page.locator('[data-shown] .live-plan-google button, .self-choices button')
         await button.filter({ hasText: name }).first().click({ timeout: 5000 })
         await rests(20_000)
-        await looks(`${String(i + 1)}-${String(k + 1)}`)
+        seen = await looks(`${String(i + 1)}-${String(k + 1)}`)
       }
+      checks(so, seen)
     }
   } finally {
     await browser.close()
   }
+  return wrong
 }

@@ -53,11 +53,11 @@ export const ACTIONS = {
     'They want to look at a way from one place to another: the route, the itinerary or the directions opened on the map, the map larger, how to get somewhere, another way without the motorway or tolls, where to stop on the way, or how that same way would be by car, by train or on foot. Not when the day itself is to be planned with a train or other hours.',
   site: 'They want the page of something opened, or its address: a website, a link, a menu, a booking page, or the source something is from.',
   enter:
-    'They want what was planned here, such as the trip, put into the calendar or their week as it is: “add it to the calendar”, “put it directly on the calendar”, “put it in my calendar”, “I confirm it, add it to my week”. Not when they tell something new for their week, or want something in it moved.',
+    'They want what was planned here, such as the trip, put into the calendar or their week as it is: “add it to the calendar”, “put it directly on the calendar”, “put it in my calendar”, “I confirm it, add it to my week”. Not when they tell something new for their week, or want something in it moved, nor when they mean something that was only found or spoken of and is not in the trip yet, such as an event: that goes into the plan first.',
   export:
     'They want what is planned here in another calendar than the one that lies here, and say so: on their phone or computer, in Apple or Outlook, or as a file. Not when they name Google.',
   to_google:
-    'They name Google, and want what was planned here, such as the trip or the week, put into their Google Calendar.',
+    'They name Google, and want what was planned here put or synced into their Google Calendar: the trip, the week, or something in it, such as the workouts. Also if what stands there already should be changed there too, or brought up to date.',
   google:
     'They want their own, real Google Calendar connected, opened, looked into or read again, or want to see here what stands in it already: “connect my Google Calendar”, “can you see my real appointments?”, “what do I have in my Google Calendar?”.',
 }

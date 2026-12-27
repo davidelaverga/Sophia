@@ -79,6 +79,7 @@ const answers = {
   list: ask.list,
   carry: ask.carry,
   look: ask.look,
+  weather: ask.weather,
   week: ask.week,
   brief: ask.brief,
   spots: ask.spots,

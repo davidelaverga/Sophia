@@ -26,6 +26,7 @@ import { waySaid } from './live-news.ts'
 import { after } from './live-plan-card.ts'
 import {
   anew,
+  asksHome,
   changedBy,
   changesTrip,
   dayAt,
@@ -41,6 +42,7 @@ import { LiveTrip } from './live-trip-card.ts'
 import { chooses, factsOf, type Choice } from './live-trip-rules.ts'
 import { opensWeek, LiveWeek } from './live-week-card.ts'
 import { dateOf, daysAround, weekAt, weekOfDay } from './live-week-days.ts'
+import { isGoogles } from './live-google-rules.ts'
 import { clock, entryOf, moved, NIGHT } from './live-week-rules.ts'
 import { by, doing, pause, type Going } from './self-act.ts'
 
@@ -620,8 +622,27 @@ const hoursIn = (plan: LiveWeek, e: Entry, { wants }: Compared): Pick<Wants, 'le
 }
 const byOf = (e: Entry, { wants }: Compared): 'car' | 'train' => (e.by === 'car' || e.by === 'train' ? e.by : wants.by)
 const firstOf = ([first]: readonly PlanBlock[]): number => first?.from ?? 10
+type Hours = Pick<Entry, 'at' | 'len' | 'drive' | 'back' | 'backAt' | 'early' | 'things' | 'homeAfter'>
+/** Who goes for one thing has it at its own hour, and the next one at its own: being there early is no part of the dinner. */
+function hoursOfEach({ blocks }: Planned): Hours | null {
+  const [there, back] = [blocks.find(({ kind }) => kind === 'there'), blocks.findLast(({ kind }) => kind === 'back')]
+  const its = blocks.filter(({ kind }) => kind === 'thing').toSorted((a, b) => a.from - b.from)
+  const [first] = its
+  if (!first) return null
+  const isNextDay = back !== undefined && back.from >= NIGHT
+  return {
+    at: first.from,
+    len: first.len,
+    drive: there?.len ?? null,
+    early: there ? Math.max(0, first.from - there.from - there.len) : 0,
+    things: its.map(({ name, from, len }) => ({ name, after: from - first.from, len })),
+    back: back?.len ?? null,
+    backAt: isNextDay ? back.from : null,
+    ...(back && !isNextDay && { homeAfter: back.from - first.from }),
+  }
+}
 /** When the day there begins and ends, and how long the ways are. */
-function hoursThere({ blocks }: Planned, len: number): Pick<Entry, 'at' | 'len' | 'drive' | 'back' | 'backAt'> {
+function hoursThere({ blocks }: Planned, len: number): Hours {
   const [there, back] = [blocks.find(({ kind }) => kind === 'there'), blocks.findLast(({ kind }) => kind === 'back')]
   const its = blocks.filter(({ kind }) => kind === 'thing')
   const at = there ? there.from + there.len : firstOf(its)
@@ -638,32 +659,57 @@ const stepsOf = ({ blocks }: Planned): string =>
     .filter(({ kind }) => kind === 'thing')
     .map(({ from, name }) => `${clock(from)} ${name}`)
     .join(', ')
+/** They said when they have to be there, or when it begins. */
+const isTheirHour = ({ compared }: LiveTrip): boolean =>
+  compared !== null && (compared.wants.arriveBy !== null || compared.wants.things.some((t) => t.from !== null))
+/** What it is called, and its hours: who goes for one thing calls it by that, and not by the town. */
+const whatFor = (e: Entry, { whole, compared }: LiveTrip): Hours & Pick<Entry, 'name'> => {
+  const its = compared?.wants.size === 'only' ? hoursOfEach(whole) : null
+  return { name: its ? e.name : whole.found.place || e.name, ...(its ?? hoursThere(whole, e.len)) }
+}
 /** The day away as their week has it: where it is, when they leave and when they are home. */
 function fromTrip(e: Entry, card: LiveTrip): Entry {
   const { whole, chosen, compared } = card
+  // Of another way of planning it, nothing is left.
+  const { early: _early, things: _things, homeAfter: _home, ...was } = e
   return {
-    ...e,
-    ...hoursThere(whole, e.len),
-    // Who goes for one thing calls it by that, and not by the town.
-    name: compared?.wants.size === 'only' ? e.name : whole.found.place || e.name,
+    ...was,
+    ...whatFor(e, card),
     what: chosen?.what ?? '',
     steps: stepsOf(whole),
     source: chosen?.source ?? '',
     by: compared?.wants.by ?? e.by,
-    isTheirs:
-      compared !== null && (compared.wants.arriveBy !== null || compared.wants.things.some((t) => t.from !== null)),
+    isTheirs: isTheirHour(card),
     // Where it was planned to begin counts now, whatever was thought before.
     from: null,
     weather: whole.found.weather,
   }
+}
+const wordsIn = (name: string): string[] => name.toLowerCase().match(/\p{L}{4,}/gu) ?? []
+/** Told for that day by itself, and part of the day away by now: it stands there once, with the way it goes along with. */
+function isPartOf(one: Entry, { id, at, things = [] }: Entry, day: number | undefined): boolean {
+  if (one.id === id || one.kind !== 'set' || isGoogles(one) || one.days.length !== 1 || one.days[0] !== day)
+    return false
+  const { from, len, name } = one
+  if (from === null || typeof at !== 'number') return false
+  return things.some(
+    (t) =>
+      at + t.after < from + len &&
+      from < at + t.after + t.len &&
+      wordsIn(t.name).some((word) => wordsIn(name).includes(word)),
+  )
 }
 function takesTrip(plan: LiveWeek, id: string, card: LiveTrip): string {
   const before = plan.said
   const { entries, put } = plan.state
   const key = `${id}-main`
   const [day, at] = [plan.laidOut.parts.find((p) => p.id === key)?.day, put[key]]
-  const found = entries.map((one) => (one.id === id ? fromTrip(one, card) : one))
-  const on = day === undefined ? found : found.map((one) => (one.id === id ? { ...one, days: [day] } : one))
+  const found = entries.map((one) => {
+    if (one.id !== id) return one
+    return { ...fromTrip(one, card), ...(day !== undefined && { days: [day] }) }
+  })
+  const own = found.find((one) => one.id === id)
+  const on = found.filter((one) => !own || !isPartOf(one, own, day))
   const { [key]: _was, ...others } = put
   plan.fills({ ...plan.state, entries: on, put: at ? others : put })
   plan.allArrive()
@@ -790,26 +836,34 @@ function isFound(plan: LiveWeek, id: string, card: LiveTrip, but: string): void 
     offersTrip(card)
     const where = card.chosen?.name ?? 'it'
     asking = `whether they like ${where}, and want to see that day`
-    const [aloud, written] = foundWords(plan, id, card, { what, but })
+    const [aloud, written] =
+      card.compared?.wants.size === 'only' ? onlyWords(plan, id, card) : foundWords(plan, id, card, { what, but })
     await tellsOf(plan, what, aloud, written)
   })
+}
+/** What they go for and the way to it: what doesn't go together is asked first, and else how they get home. */
+function onlyWords(plan: LiveWeek, id: string, card: LiveTrip): readonly [string, string] {
+  const { whole } = card
+  const both = plan.doubled.filter(({ entry }) => entry === id).map((is) => plan.whyNot(is))
+  const not = [whole.but ?? '', ...both].filter(Boolean).join(' ')
+  const [aloud, written] =
+    not === ''
+      ? asksHome(card)
+      : [` This doesn’t go together: ${not} Say so, and ask what should give way.`, ` ${not} What should give way?`]
+  if (not === '' && aloud !== '') asking = 'whether they go home that night, or stay there'
+  const way = waySaid(whole)
+  return [
+    `You worked out the way, and it stands in their week now, with nothing else planned: ${whole.title}. ${way || 'You did not find out how long the way takes: say so.'} Say in one or two short sentences when they leave, any stop, and when they are there: only these hours.${aloud}`,
+    `It’s in your week. ${way}${written}`,
+  ]
 }
 function foundWords(
   plan: LiveWeek,
   id: string,
-  { chosen, compared, whole }: LiveTrip,
+  { chosen, compared }: LiveTrip,
   { what, but }: { what: string; but: string },
 ): readonly [string, string] {
   const isIn = plan.laidOut.parts.some((p) => p.entry === id)
-  if (compared?.wants.size === 'only') {
-    const both = plan.doubled.filter(({ entry }) => entry === id).map((is) => plan.whyNot(is))
-    const not = [whole.but ?? '', ...both].filter(Boolean).join(' ')
-    const way = waySaid(whole)
-    return [
-      `You worked out the way, and it stands in their week now, with nothing else planned: ${whole.title}. ${way || 'You did not find out how long the way takes: say so.'} Say in one or two short sentences when they leave, any stop, and when they are there: only these hours.${not === '' ? '' : ` This doesn’t go together: ${not} Say so, and ask what should give way.`}`,
-      `It’s in your week. ${way} ${not}`.trim(),
-    ]
-  }
   const facts = chosen && compared ? `${chosen.name}: ${factsOf(chosen, compared.wants.needs).join(', ')}.` : ''
   const honest = but === '' ? '' : ', and honestly what it doesn’t have'
   return [

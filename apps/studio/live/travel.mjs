@@ -119,12 +119,22 @@ function kindOf(type = '') {
   return /PARTLY/u.test(type) ? 'some clouds' : 'cloudy'
 }
 const BY_DAY = { from: 7, to: 21 }
+const nextDay = (date) => {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
+}
+/** An hour there, counted from the beginning of that day: what is after midnight goes on counting. Null on any other day. */
+const countedFrom = (date, day, hour) => (day === date ? hour : day === nextDay(date) ? hour + 24 : null)
 /** The hours of that day from Open-Meteo, and how much snow lies and falls. */
-export function openSky(is, date) {
+export function openSky(is, date, when = BY_DAY) {
   const { hourly: h } = is
-  const at = h.time.flatMap((time, i) => (time.startsWith(date) ? [{ i, hour: Number(time.slice(11, 13)) }] : []))
-  const hours = at
-    .filter(({ hour }) => hour >= BY_DAY.from && hour <= BY_DAY.to)
+  const all = h.time.flatMap((time, i) => {
+    const hour = countedFrom(date, time.slice(0, 10), Number(time.slice(11, 13)))
+    return hour === null ? [] : [{ i, hour }]
+  })
+  const at = all.filter(({ hour }) => hour < 24)
+  const hours = all
+    .filter(({ hour }) => hour >= when.from && hour <= when.to)
     .map(({ i, hour }) => ({
       hour,
       temp: h.temperature_2m[i],
@@ -305,17 +315,17 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
     if (out.length === 0 || (inTime.length === 0 && !isLoose)) return null
     return { there: out, back: inTime.map((one) => laterBy(one, night)), source: FROM.google }
   }
-  /** The hours of that day there, and the snow; nothing where it is too far away to be told. */
-  async function sky({ lat, lng }, date, signal) {
+  /** The hours of that day there, or the ones that are asked for, also in the night after it, and the snow; nothing where it is too far away to be told. */
+  async function sky({ lat, lng }, date, signal, when = BY_DAY) {
     const far = (momentOf(date, 12).getTime() - now().getTime()) / (24 * HOUR)
     if (far > 15 || far < -1) return null
     const fields = 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m,snowfall,snow_depth'
     const [open, own] = await Promise.all([
       either(async () => {
-        const at = `${OPEN}?latitude=${String(lat)}&longitude=${String(lng)}&hourly=${fields}&start_date=${date}&end_date=${date}&timezone=auto`
-        return openSky(await asks('open-meteo', at, {}, signal), date)
+        const at = `${OPEN}?latitude=${String(lat)}&longitude=${String(lng)}&hourly=${fields}&start_date=${date}&end_date=${when.to >= 24 ? nextDay(date) : date}&timezone=auto`
+        return openSky(await asks('open-meteo', at, {}, signal), date, when)
       }),
-      far < 9.5 && key ? either(() => googleSky({ lat, lng }, date, signal)) : null,
+      far < 9.5 && key ? either(() => googleSky({ lat, lng }, date, signal, when)) : null,
     ])
     if (!open && !own) return null
     return {
@@ -326,8 +336,8 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
       snowSource: open ? FROM.open : null,
     }
   }
-  async function googleSky({ lat, lng }, date, signal) {
-    const until = Math.ceil((momentOf(date, 22).getTime() - now().getTime()) / HOUR)
+  async function googleSky({ lat, lng }, date, signal, when) {
+    const until = Math.ceil((momentOf(date, when.to + 1).getTime() - now().getTime()) / HOUR)
     if (until < 1 || until > 240) return null
     const hours = []
     let page = ''
@@ -338,8 +348,9 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
       page = is.nextPageToken ?? ''
     } while (page && hours.length < until)
     const its = hours.flatMap((h) => {
-      const { year, month, day, hours: hour = 0 } = h.displayDateTime ?? {}
-      if (`${String(year)}-${pad(month)}-${pad(day)}` !== date || hour < BY_DAY.from || hour > BY_DAY.to) return []
+      const { year, month, day, hours: at = 0 } = h.displayDateTime ?? {}
+      const hour = countedFrom(date, `${String(year)}-${pad(month)}-${pad(day)}`, at)
+      if (hour === null || hour < when.from || hour > when.to) return []
       return [
         {
           hour,

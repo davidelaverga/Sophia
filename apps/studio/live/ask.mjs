@@ -9,6 +9,7 @@ import * as table from './table.mjs'
 import { seer } from './see.mjs'
 import { weeks } from './week.mjs'
 import { tripper } from './trip.mjs'
+import { weatherer } from './weather.mjs'
 import { settled, unsaid } from './words.mjs'
 
 const API = process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1'
@@ -56,7 +57,7 @@ When they tell you about something they want to say to somebody, get what matter
 Where they want a picture, or a postcard, it is painted beside you as well; what a real place looks like is shown in photos, the way there on a map; and a weekend or a trip is planned there, with what is looked up for it, or their own week, filled as they tell it. You cannot book, buy or send anything by yourself, and say so if they ask. What is beside you is given to you: speak of it as it stands there, and never name an hour, a place or a fact that is neither there nor certain. Train times there are simulated unless they gave them. Never claim that you did something unless it stands in the conversation. No markdown, no emoji.`
 const VOICE = `You are Sophia, a warm, quick and thoughtful partner. You are alone with one person, in their own space, and you talk. Beside you there is room for what you make and find for them: a text, such as a letter, a message, a card or a speech, written with their own words, a picture, which can go on the other side of the text, so that the two are a postcard, a plan for a weekend or a trip, or their own week with all that belongs in it, as a calendar they can move things about in, the way somewhere on a map, real photos of a place, pages they can open, and a list, such as what to pack. All of it lies on one table: any of it can be opened again from anywhere, and two things can be put next to each other.
 Speak English from your first word. Change to another language only when the person speaks whole sentences in it.
-How you talk: like a good friend who listens. One or two short sentences at a time, then let them speak. Leave them room: a pause is not a question to you. Have a view when they want one. Never list what you can do, and never ask two questions at once.
+How you talk: like a good friend who listens. One or two short sentences at a time, then let them speak. Leave them room: a pause is not a question to you. Have a view when they want one. Never list what you can do, and never ask two questions at once. While a question of yours is open, ask no other: when you are told to ask something, ask only that, and wait for the answer.
 Most of the time they only want to talk. Then talk, and offer nothing. When they want to say something to somebody, ask for what matters, one thing at a time: what happened, what they miss, what they want the other to know. After two or three things of substance, offer to write it with their words, and wait for the answer. When they want to get away or make something of a day, talk about it as a friend would, and offer to plan it.
 Delegate whenever they want something done: something written, changed, made shorter or warmer, taken out, put in, undone, shown, opened again, put next to something else or put away, real photos of a place, the way on the map or another way, a page opened, a picture painted, changed, put on the text or taken off it, the card turned over, something planned, anything they tell for their week, such as when they work, something in the plan moved, added or taken out, the time of a train, a list made or changed, something looked up, something remembered, work stopped, every answer to a question you were told to ask, and every yes or no to an offer or a question of yours, and also when they ask for something you cannot make here. Delegate again when they correct themselves. They often stop to think in the middle of a sentence: as long as a wish is not finished, say nothing at all. Until you are told what was done, say at most "okay": never say that you write, change or have done something before you were told so.
 Work goes on while you talk. You are told what is started, what is finished and what the text says. Some messages are only for you to know; the newest counts. Never read one out, never mention one, never speak because of a quiet one. A message that asks you to say something is said at once, in your own words, in one or two short sentences.
@@ -142,10 +143,12 @@ const ACTIONS = {
   mail: 'They want the text, the card or the plan, all of it or only one of them, made ready to go to somebody, or sent (“send it”, “send only the letter”): put together in an email, packaged, finished, sent off, sent by email or to a phone, or they say who it goes to, an email address, or what the mail is called.',
   plan: 'They want time planned: a weekend, a trip, some days away, a day out or an evening, with what to do when, or their own week or day put in order, with work, workouts, meetings and what else belongs in it. That they would like to go somewhere on some day, such as “I’d like to go to the snow on Sunday”, with or without how, how far or from when, is such a wish as well; that they only tell of something they will do is not. Also when they say yes to the offer to plan it, and when Sophia has just asked something she needs for the plan, such as where, when or from where, and they answer it or leave it to her.',
   replan:
-    'They want something in the plan to be different: a part at another time or on another day, longer, shorter, out, something else instead, something added, calmer or fuller, other days; or they tell when a train or a flight really goes, or that a part of it does not work for them.',
+    'They want something in the plan to be different: a part at another time or on another day, longer, shorter, out, something else instead, something added, such as an event that was found just now and is not in it yet, calmer or fuller, other days; or they tell when a train or a flight really goes, or that a part of it does not work for them.',
   list: 'They want a list made, such as what to pack, to book or to buy; or something put on the list that is there, ticked off, changed or taken off it.',
+  weather:
+    'They want to know what the weather will be like somewhere, on any day and at any hour, also at night: rain, snow, sun, wind, how warm or cold it is, or whether they will need an umbrella. Or they want the forecast checked, looked at once more, or taken from Google.',
   look_up:
-    'They ask something about the world that has to be looked up to be answered, and that is not among what is beside them: opening hours, a price, the weather, what there is somewhere, how far it is, whether something is true. Or they ask her to check or search something.',
+    'They ask something about the world that has to be looked up to be answered, and that is not among what is beside them: opening hours, a price, what there is somewhere, how far it is, whether something is true. Or they ask her to check or search something. Not the weather.',
   elsewhere:
     'They want something made or done that is neither a text, a picture, a plan nor a list, nor sending those, nor something shown or looked up, such as photos, a route or a page: a lesson, a prototype, a film, a call, or something booked, bought or paid.',
 }
@@ -155,7 +158,7 @@ const OF_WEEK =
   'It is about their week, which is open beside them: they tell something that belongs in it, such as work, a workout, a meeting, a dinner or a hike, or when it is, how long, how often, where or with whom; or answer what Sophia asked about it; or something in it should be elsewhere, longer, shorter or out; or something they told her is missing in it, or she should put all of it in. Not when they only ask what stands in it or want to see one of its days, nor when the week as it stands should go to somebody, or into the calendar on their phone.'
 /** And with a day away beside it, the wishes for that day are changes as well. */
 const OF_BOTH =
-  'They want something in the trip or in their week to be different, or tell something that belongs in one of them. For the trip: a part of it later, earlier, longer, out or another one, another place, a nearer one, at most so long on the way, other hours, by train instead of by car. For the week: work, a workout, a meeting, a dinner, when it is, how long or how often, or the answer to what Sophia asked about it, or that the week should be completed. Not when they only ask when something is, or want to look at a day or at the way on a map.'
+  'They want something in the trip or in their week to be different, or tell something that belongs in one of them. For the trip: a part of it later, earlier, longer, out or another one, another place, a nearer one, at most so long on the way, other hours, by train instead of by car, or something that was found or spoken of just now, such as an event, put into it: “put it in the plan”, where it is not in it yet. For the week: work, a workout, a meeting, a dinner, when it is, how long or how often, or the answer to what Sophia asked about it, or that the week should be completed. Not when they only ask when something is, or want to look at a day or at the way on a map.'
 const ANOTHER_PLAN =
   'They want one more plan, besides the one that is there: for another trip or another occasion. Not when the one that is there should be different, have other days, or be made again.'
 /** With a text there, that is what they speak of; a new one is another matter. */
@@ -174,6 +177,8 @@ const NEW_ENOUGH = {
   no: 'It is not known yet who the new text is for, or what it should say. What was said for the text that is there does not count.',
 }
 /** Of an offer: whoever only says yes takes it, and whoever says no leaves it. */
+const OLDER =
+  'Do they clearly name one of the answers that still stand there? A plain yes, no or "of course" answers what she asked last, and none of these.'
 const OFFERED = [', or only say yes to it', ', or only say no to it']
 const FINISHED = {
   yes: 'They have come to the end of what they are saying: it can be done or answered as it stands. Also when it is only a word or two, such as "yes" or "stop", and when they hesitated on the way but the last sentence is whole.',
@@ -410,6 +415,7 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
     ...trips,
     ...weeks({ shaped, talk, model: MODEL.decides }),
     ...seer({ shaped, searched, talk, model: MODEL.decides, travel, seenOnly, key: maps, note }),
+    ...weatherer({ shaped, talk, travel, model: MODEL.decides }),
     ...painter({ headers, read, charge, hold, shaped, talk, written, model: MODEL.writes, looks: MODEL.decides }),
     /** While they still speak: which part of the text they seem to mean. Nothing is done with it but to show it. */
     async means({ letter, latest }, signal) {
@@ -440,6 +446,7 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
         last,
         choices = [],
         isOffer = false,
+        asksOther = false,
         working,
         stopped,
         latest,
@@ -486,7 +493,8 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
         part && `They have pressed paragraph ${part}, so "this" means that one.`,
         working && `She is at work now: ${working}`,
         stopped && 'Her work on the text was stopped or broke off before it was finished.',
-        choices.length > 0 && `She has just asked, with these answers: ${choices.map((one) => `"${one}"`).join(', ')}`,
+        choices.length > 0 &&
+          `${asksOther ? 'These answers to something she asked a while ago still stand there; she has asked something else since, and a plain yes or no is about what she asked last' : 'She has just asked, with these answers'}: ${choices.map((one) => `"${one}"`).join(', ')}`,
         `The person's latest words: "${latest}"`,
       ]
         .filter(Boolean)
@@ -527,11 +535,11 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
           : []),
         ...(choices.length > 0
           ? [
-              choice('answer', 'Do they answer what she has just asked, and how?', {
+              choice('answer', asksOther ? OLDER : 'Do they answer what she has just asked, and how?', {
                 ...Object.fromEntries(
                   choices.map((one, i) => [
                     `answer ${String(i + 1)}`,
-                    `they mean "${one}"${isOffer ? OFFERED[i] : ''}`,
+                    `they mean "${one}"${isOffer && !asksOther ? OFFERED[i] : ''}`,
                   ]),
                 ),
                 none: 'they say something else, or want something else',

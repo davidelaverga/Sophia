@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Entry, Part, WeekState } from './live-ask.ts'
-import { beside, clock, laid, moved } from './live-week-rules.ts'
+import { beside, clock, laid, moved, thingOf } from './live-week-rules.ts'
 
 const entry = (id: string, name: string, is: Partial<Entry>): Entry => ({
   id,
@@ -206,5 +206,50 @@ describe('a day away that is planned', () => {
       [['e8', 'both', 'e7']],
     )
     assert.deepEqual(laid(week({ ...dinnerAway, anyway: true }, saturday), WEEK).open, [])
+  })
+})
+
+describe('a day away for one thing, and what comes after it', () => {
+  const party = entry('e8', 'Dinner at Ada’s', {
+    kind: 'outing',
+    look: 'out',
+    days: [3],
+    by: 'car',
+    at: 19,
+    len: 3,
+    drive: 5.5,
+    early: 0.5,
+    back: null,
+    things: [
+      { name: 'Dinner at Ada’s', after: 0, len: 3 },
+      { name: 'Party', after: 5.5, len: 3.5 },
+    ],
+  })
+  const ids = (state: WeekState) => laid(state, WEEK).parts.map(({ id, day, from, len }) => [id, day, from, from + len])
+  it('has the dinner at its own hour, the way before it, and the party by itself', () => {
+    assert.deepEqual(ids(week(party)), [
+      ['e8-there', 3, 13, 18.5],
+      ['e8-main', 3, 19, 22],
+      ['e8-also1', 3, 24.5, 28],
+    ])
+    assert.equal(thingOf(party, 'e8-main'), 'Dinner at Ada’s')
+    assert.equal(thingOf(party, 'e8-also1'), 'Party')
+    assert.equal(thingOf(hike, 'e4-main'), null)
+  })
+  it('goes home when all of it is over, or at the hour that was planned', () => {
+    const home = (is: Partial<Entry>) => ids(week({ ...party, back: 5, ...is })).at(-1)
+    assert.deepEqual(home({}), ['e8-back', 3, 28, 33])
+    assert.deepEqual(home({ homeAfter: 9.5 }), ['e8-back', 3, 28.5, 33.5])
+    assert.deepEqual(home({ backAt: 34 }), ['e8-back', 4, 10, 15])
+  })
+})
+describe('what has no hour yet', () => {
+  const on = (name: string, is: Partial<Entry>) =>
+    laid(week(entry('e1', name, { days: [2], len: 2, ...is })), WEEK).parts.find(({ is: what }) => what !== 'there')
+      ?.from
+  it('is at the hour such a thing usually has: nobody has dinner in the morning', () => {
+    assert.equal(on('New Year’s Eve dinner', { kind: 'outing', drive: 5 }), 19)
+    assert.equal(on('Lunch with Ada', { kind: 'flexible' }), 12.5)
+    assert.equal(on('Hike', { kind: 'outing', drive: 1 }), 9.5)
   })
 })

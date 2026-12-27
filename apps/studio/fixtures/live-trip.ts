@@ -17,9 +17,10 @@ import {
   type Trip,
   type Wants,
 } from './live-ask.ts'
-import { isSameBrief, understood } from './live-brief.ts'
+import { isSameBrief, opens as openFor, understood } from './live-brief.ts'
 import { tellsOf } from './live-carry.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
+import { later } from './live-later.ts'
 import { lines } from './live-lines.ts'
 import { newsOf, shortly, waySaid } from './live-news.ts'
 import { wantsPhotos } from './live-photos.ts'
@@ -241,7 +242,52 @@ async function isThere(card: LiveTrip, instead: string): Promise<void> {
   rest()
   await tellsTrip(card, instead || 'it was just made')
 }
-/** What it still needs from them: hours that don't go together, or that it stands only here. */
+/* ── The way home, where nobody has said how it is ── */
+const askedHome = new WeakSet<LiveTrip>()
+/** Asked by itself, once for each day, after what they came for is planned; until they say it, no way home is made up. */
+export function asksHome(card: LiveTrip): readonly [string, string] {
+  const wants = card.compared?.wants
+  if (wants?.size !== 'only' || askedHome.has(card) || !openFor(wants).includes('night')) return ['', '']
+  askedHome.add(card)
+  const goes = wants.by === 'train' ? 'go' : 'drive'
+  asks([
+    { label: `We ${goes} home that night`, run: () => goesHome(card) },
+    { label: 'We stay the night', run: () => staysThere(card) },
+  ])
+  return [
+    ` Then ask only this one thing: whether they ${goes} home that night, or stay there.`,
+    ` Do you ${goes} home that night, or stay there?`,
+  ]
+}
+/** It begins as soon as the last thing there is over, and is looked up for that hour. */
+function goesHome(card: LiveTrip): void {
+  orSays(
+    'plan the way home',
+    () => goesHome(card),
+    async (a) => {
+      const { compared } = card
+      if (compared) await otherwise(card, { ...compared, wants: { ...compared.wants, nights: 'none' } }, '', a)
+    },
+  )
+}
+function staysThere(card: LiveTrip): void {
+  if (!card.compared) return rest()
+  card.wants({ ...card.compared.wants, nights: 'one' })
+  card.keep('sophia', 'You stay the night')
+  note('They stay the night')
+  rest()
+  const [aloud, written] = asksThen(card)
+  saysIt(
+    `It is noted: they stay the night, and when they go home the next day is still open. Say so in one short sentence.${aloud}`,
+    `You stay the night, then. When you go home the next day is still open.${written}`,
+  )
+}
+/** They wanted it in their calendar before there was a plan of it: then it goes there as soon as it is made, and nobody is asked again. */
+let isWanted = false
+export const wantsInWeek = (): void => {
+  isWanted = true
+}
+/** What it still needs from them: hours that don't go together, how they get home, or that it stands only here. */
 function asksThen(card: LiveTrip): readonly [string, string] {
   const { but = '' } = card.whole
   if (but !== '')
@@ -249,7 +295,13 @@ function asksThen(card: LiveTrip): readonly [string, string] {
       ` This doesn’t go together: ${but} Say so honestly, and ask what should give way.`,
       ` ${but} What should give way?`,
     ]
-  if (isInWeek(card)) return ['', '']
+  const home = asksHome(card)
+  if (home[0] !== '' || isInWeek(card)) return home
+  if (isWanted) {
+    isWanted = false
+    later(() => enters(card))
+    return [' Ask nothing: it goes into their calendar now, as they wanted.', ' It goes into your calendar now.']
+  }
   asks([
     { label: 'Put it in my calendar', run: () => enters(card) },
     { label: 'Not yet', quiet: true, run: rest },

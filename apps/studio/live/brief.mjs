@@ -18,10 +18,10 @@ const obj = (properties) => ({
 
 const BRIEF = `Somebody wants to go somewhere for a day or an evening, and you write down what they said of it, and nothing they did not say. The newest counts over the older, and what they agreed to counts as said. What they did not say stays null, empty or "unknown": it will be asked, and must never be guessed.
 Only this one outing counts. What they say of other things in their week does not belong here.
-"told": first, everything they said of this outing that has an hour, a length or a day in it, each by itself in their words, from the first sentence to the last: when it begins, when they want to be there, a stop, when they set off, whether they stay, when they go home. The last sentence counts as much as the first. Each with its "words", what it "means" and its "hour" (null if it has none): "begins" for the hour of the dinner, concert or whatever they go for, "leave" for setting off on the way there, "there by" for being there, "stays" for staying the night, "leave for home" for setting off on the way home, whichever day that is, "home by" for being home, "other" for anything else, such as a stop. Every one of these has its place in one of the fields below, and none is left out there.
+"told": first, everything they said of this outing that has an hour, a length or a day in it, each by itself in their words, from the first sentence to the last: when it begins, when they want to be there, a stop, when they set off, whether they stay, when they go home. The last sentence counts as much as the first. Each with its "words", as they were said, "who" said it ("person" if it stands in one of the person's own lines; "agreed" if Sophia asked about just that and the person said yes; "sophia" if only Sophia said it, such as when she tells what is planned), what it "means" and its "hour" (null if it has none): "begins" for the hour of the dinner, concert or whatever they go for, "leave" for setting off on the way there, "there by" for being there, "stays" for sleeping there (staying at a party until four is not that, but "other"), "leave for home" for setting off on the way home, whichever day that is, "home by" for being home, "other" for anything else, such as a stop. Every one of these has its place in one of the fields below, and none is left out there.
 "what": what they go there for, in two to five words as they would call it, such as "Dinner at Ada’s" or "Hike in the snow". Empty if they did not say.
 "size": "only" if they go for one thing or for a few things they named, and want nothing else planned: a dinner, a visit, a party, a meeting, a match, a concert, picking somebody up. "day" if they want to spend some hours there and see, do or try something, such as a hike, a walk, a nice lunch out, skiing, the beach, a town to look at, or if they ask what there is to do. If they say that it is just for that one thing, it is "only", whatever was said before. "unknown" if neither can be told.
-"things": what is fixed there, each with its "name" (two to five words), "from" (the hour it begins, null if they did not say), "usual" (the hour at which such a thing usually begins, always a number), "len" (how many hours it takes, null if they did not say), "usualLen" (how long such a thing usually takes, always a number, 3 for a dinner with friends), and "isHome": true if it is at the home of somebody they know, or with family or friends without a restaurant or another place being named. Only what they go there for: no way, no break, no night, no idea of yours. A hike or a day by the sea without an hour is no fixed thing, but a wish.
+"things": what is fixed there, each with its "name" (two to five words), "from" (the hour it begins, null if they did not say), "usual" (the hour at which such a thing usually begins, always a number), "len" (how many hours it takes, null if they did not say; if they say until when they stay, it is until then, whatever hours it was announced for), "usualLen" (how long such a thing usually takes, always a number, 3 for a dinner with friends), and "isHome": true if it is at the home of somebody they know, or with family or friends without a restaurant or another place being named. Only what they go there for: no way, no break, no night, no idea of yours. A hike or a day by the sea without an hour is no fixed thing, but a wish.
 "isFixed": true if they named the town or the place they go to, false if it is open which, such as "in the snow", "in Piemonte" or "somewhere by the sea".
 "where": that town or place, as a map would find it, or the kind of place or the region in their words. A person's name never belongs in it: for "dinner at Ada’s in Ancona" it is "Ancona". Empty if they did not say.
 "home": where they set off from, a town. Empty if they did not say.
@@ -31,11 +31,11 @@ Only this one outing counts. What they say of other things in their week does no
 "arriveBy": the hour by which they want to be there, if they said one for the arrival. The hour at which a dinner begins is not that.
 "leave": the hour at which or from which they want to set off. "isExact": true if they leave at that very hour ("I leave at quarter to one"), false if it is only the earliest. Who goes to another town "half an hour before" something wants to be there by then: that is "arriveBy", and says nothing of when they leave. "Not in the morning" is 12, "after lunch" 14, "not too early" 10, each as the earliest.
 "breaks": every break they want on the way: "name" (such as "Break" or "Lunch on the way"), "len" in hours (0.75 for forty-five minutes, 0.5 if they did not say how long) and "way", "there" or "back".
-"nights": "one" if they stay there until the next day, "none" if they go home the same day or that night, "unknown" if they did not say. Being home by an hour of that day is "none". That they go for an evening, a dinner or a concert says neither: it is "unknown" until they say it.
+"nights": "one" if they stay there until the next day, "none" if they go home the same day or that night, also late in it, such as "we stay until four and then drive home", "unknown" if they did not say. Being home by an hour of that day is "none". That they go for an evening, a dinner or a concert says neither: it is "unknown" until they say it.
 "homeFrom": the hour at which they want to set off for home, whichever day that is: "we drive back on Sunday at ten", after a dinner on Saturday, is 10. "backBy": the hour by which they want to be home.
 "free": true only if they say that Sophia should plan all of it herself, without asking more.
 "wishes": what else they want to do or see there, or can't do, each in a few words. No hours that stand elsewhere already.
-Hours are numbers: 18.5 is half past six in the evening. What is after midnight goes on counting: one in the night is 25. Between morning and evening take what fits the thing: a dinner "at seven" is 19.
+Hours are numbers: 18.5 is half past six in the evening. What is after midnight goes on counting: one in the night is 25. Between morning and evening take what fits the thing: a dinner "at seven" is 19, and a party "from twelve-thirty", on an evening they are out for a dinner, is 24.5 and never noon.
 If something was written down before, all of it stays exactly as it is, word by word, except for what they have said differently since.`
 
 const THING = obj({
@@ -50,6 +50,7 @@ const WANTED = obj({
   told: list(
     obj({
       words: text,
+      who: one('person', 'agreed', 'sophia'),
       means: one('begins', 'leave', 'there by', 'stays', 'leave for home', 'home by', 'other'),
       hour: maybe(number),
     }),
@@ -76,12 +77,53 @@ const WANTED = obj({
 
 const BYS = new Set(['car', 'train'])
 const quarter = (hour) => Math.round(hour * 4) / 4
-const hourOf = (hour) => (hour === null || !Number.isFinite(hour) || hour < 0 || hour > 30 ? null : quarter(hour))
+const hourOf = (hour, most = 30) =>
+  hour === null || !Number.isFinite(hour) || hour < 0 || hour > most ? null : quarter(hour)
 /** Who has named one thing and no wish goes for that; who leaves all of it to her wants a day there. */
 function sizeOf({ size, wishes, free }, things) {
   if (size !== 'unknown') return size
   if (things.length > 0) return 'only'
   return free || wishes.length > 0 ? 'day' : 'unknown'
+}
+/* ── Whose hour it is ── */
+const plain = (some) =>
+  ` ${some
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()} `
+/** Only Sophia has said it, as she tells what is planned: nobody asked for that hour. */
+function isHers({ who, words }, lines) {
+  const by = (whose) => lines.some((line) => line.who === whose && plain(line.text).includes(plain(words)))
+  return who === 'sophia' || (who === 'person' && by('sophia') && !by('you'))
+}
+const sameHour = (a, b) => a !== null && b !== null && Math.abs(a - b) % 12 < 0.01
+const HOURS = { arriveBy: 'there by', leave: 'leave', homeFrom: 'leave for home', backBy: 'home by' }
+/** What begins at its hour goes on beginning then, until they say another: being there half an hour before is no earlier dinner. */
+function begins(t, told, stood) {
+  if (!stood || t.from === null || t.from === stood.from) return t
+  const its = told.filter(({ means, hour }) => means === 'begins' && sameHour(hour, t.from))
+  if (its.some(({ isHer }) => !isHer)) return t
+  // It isn't what they said: as it was before, or open where only she has named it.
+  return stood.from !== null || its.length > 0 ? { ...t, from: stood.from } : t
+}
+/** The same one as before, also where it is called a little differently now. */
+const stoodBefore = (t, things, was = []) =>
+  was.find(({ name }) => plain(name) === plain(t.name)) ?? (was.length === 1 && things.length === 1 ? was[0] : null)
+/** An hour counts if they said it or agreed to it. One that only she has said, telling them the plan, leaves what they said as it was. */
+function onlyTheirs({ told = [], ...is }, { lines = [], was = null }) {
+  const all = told.map((one) => ({ ...one, isHer: isHers(one, lines) }))
+  const hours = Object.entries(HOURS).flatMap(([field, what]) => {
+    const its = all.filter(({ means, hour }) => means === what && sameHour(hour, is[field]))
+    return its.length > 0 && its.every(({ isHer }) => isHer) ? [[field, was?.[field] ?? null]] : []
+  })
+  const { leave } = Object.fromEntries(hours)
+  return {
+    ...is,
+    ...Object.fromEntries(hours),
+    ...(leave !== undefined && { isExact: leave !== null && was?.isExact === true }),
+    things: is.things.map((t) => begins(t, all, stoodBefore(t, is.things, was?.things))),
+    told: all.filter(({ isHer }) => !isHer),
+  }
 }
 /** Whatever they said has its place: what was listed of it, and then left out, is put there after all. */
 function withAll({ told = [], ...is }) {
@@ -89,13 +131,16 @@ function withAll({ told = [], ...is }) {
   const nights = is.nights === 'unknown' && told.some(({ means }) => means === 'stays') ? 'one' : is.nights
   // Ten on the next morning is ten, also where it was counted on from the day before.
   const next = (at) => (nights === 'one' && at !== null && at >= 24 ? at - 24 : at)
+  const [homeFrom, backBy] = [next(is.homeFrom ?? hour('leave for home')), next(is.backBy ?? hour('home by'))]
+  // Who drives home at four in the morning doesn't stay the night: that is still the same one.
+  const isStillNight = nights !== 'unknown' && homeFrom !== null && homeFrom < 6
   return {
     ...is,
     arriveBy: is.arriveBy ?? hour('there by'),
     leave: is.leave ?? hour('leave'),
-    homeFrom: next(is.homeFrom ?? hour('leave for home')),
-    backBy: next(is.backBy ?? hour('home by')),
-    nights,
+    homeFrom: isStillNight ? homeFrom + 24 : homeFrom,
+    backBy: isStillNight && backBy !== null && backBy < 24 ? backBy + 24 : backBy,
+    nights: isStillNight ? 'none' : nights,
   }
 }
 /** Nobody is expected anywhere: it is open where they go, and nothing there has its hour. A walk and a lunch are what the day is made of. */
@@ -108,9 +153,9 @@ const asDay = (is) => ({
   wishes: [...is.wishes, ...is.things.map(({ name }) => name).filter((name) => !is.wishes.includes(name))],
 })
 /** As it was written down, with only what can be, and with what is known of that day from elsewhere. */
-export function settledBrief(written, trip = {}) {
-  const was = withAll(written)
-  const is = isOut(was) ? asDay(was) : was
+export function settledBrief(written, trip = {}, before = {}) {
+  const all = withAll(onlyTheirs(written, before))
+  const is = isOut(all) ? asDay(all) : all
   const things = is.things
     .filter(({ name }) => name.trim() !== '')
     .slice(0, 4)
@@ -136,7 +181,8 @@ export function settledBrief(written, trip = {}) {
     isExact: leave !== null && is.isExact,
     arriveBy: hourOf(is.arriveBy),
     homeFrom: hourOf(is.homeFrom),
-    backBy: hourOf(is.backBy) ?? (is.nights === 'one' ? null : (trip.between?.to ?? null)),
+    // Who goes home at four in the morning may want to be there by ten.
+    backBy: hourOf(is.backBy, 36) ?? (is.nights === 'one' ? null : (trip.between?.to ?? null)),
     breaks: is.breaks
       .filter(({ len }) => len > 0)
       .slice(0, 4)
@@ -164,7 +210,7 @@ export const briefer =
       keep: 0.004,
       signal,
     })
-    return settledBrief(is, trip)
+    return settledBrief(is, trip, { lines, was })
   }
 
 /* ── What it means for a plan ── */

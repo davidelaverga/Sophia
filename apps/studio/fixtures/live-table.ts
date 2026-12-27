@@ -7,7 +7,7 @@ import { Letter } from '../src/next/self/things/letter.ts'
 import { Checklist } from '../src/next/self/things/list.ts'
 import { make } from '../src/next/self/things/thing.ts'
 import type { Thing } from '../src/next/self/types.ts'
-import { offersToo } from './live-google.ts'
+import { offersLater, offersToo } from './live-google.ts'
 import { letterNow, saysIt } from './live-letter.ts'
 import { LivePages } from './live-pages.ts'
 import { LivePhotos } from './live-photos.ts'
@@ -16,7 +16,7 @@ import { LivePlan } from './live-plan-card.ts'
 import { besidesBy, opensRoute, routeNow } from './live-route.ts'
 import { LiveRoute, wayOfTrip } from './live-route-card.ts'
 import { wayInWords } from './live-route-rules.ts'
-import { changedBy } from './live-trip.ts'
+import { asksHome, changedBy } from './live-trip.ts'
 import { LiveTrip } from './live-trip-card.ts'
 import { LiveWeek } from './live-week-card.ts'
 import { entersWeek, weekOfTrip, weekWith } from './live-week.ts'
@@ -200,6 +200,18 @@ function tripFor(id: string | null): LiveTrip | null {
   const last = now().things.findLast((one) => one instanceof LiveTrip && one.versions.length > 0)
   return [thing, open, last].map(ofRoute).find((one) => one instanceof LiveTrip) ?? null
 }
+/** One thing at a time: how they get home comes first, for it changes what would go into Google's calendar; that is asked after it. */
+function asksNext(week: LiveWeek, card: LiveTrip): readonly [string, string] {
+  const [aloud, written] = asksHome(card)
+  if (aloud !== '') {
+    offersLater(card)
+    return [aloud, written]
+  }
+  const google = offersToo(week, card)
+  return google === ''
+    ? ['', '']
+    : [` ${google}`, now().choices.length > 0 ? ' Shall it go into your Google Calendar too?' : '']
+}
 /** What was planned stands in their week afterwards, and that is looked at before it is said. False where there is nothing to put there. */
 export function intoWeek(id: string | null): boolean {
   const card = tripFor(id)
@@ -216,10 +228,10 @@ export function intoWeek(id: string | null): boolean {
   opens(is.week.id)
   void until(() => isSeen(is.week.id)).then((isThere) => {
     note(`In the week: ${is.says}`)
-    const isAsked = offersToo(is.week, card)
+    const [aloud, written] = asksNext(is.week, card)
     saysIt(
-      `${isThere ? 'Their week is open in front of them, and this stands in it now' : 'This stands in their week now'}: ${is.says} Say in one short sentence that it is in their calendar here, and when.${isAsked ? ' What would go into their own Google Calendar is listed under it, with a button: ask in a few words whether it should go there too.' : ''}`,
-      `It’s in your week: ${is.says}${isAsked ? ' Shall it go into your Google Calendar too?' : ''}`,
+      `${isThere ? 'Their week is open in front of them, and this stands in it now' : 'This stands in their week now'}: ${is.says} Say in one short sentence that it is in their calendar here, and when.${aloud}`,
+      `It’s in your week: ${is.says}${written}`,
     )
   })
   return true

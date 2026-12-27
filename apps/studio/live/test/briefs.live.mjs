@@ -1,6 +1,7 @@
 // What people say of a trip, and what has to be written down of it, by the real model. Costs about a cent: OPENAI_API_KEY=... node test/briefs.live.mjs
 // Each is [what was said, what must be so], and where it goes on from something written down before, that comes after it.
 import { asker } from '../ask.mjs'
+import { settledBrief } from '../brief.mjs'
 
 const you = (text) => ({ who: 'you', text })
 const her = (text) => ({ who: 'sophia', text })
@@ -127,6 +128,48 @@ const talks = [
     { size: 'only', thing: (is) => is.things.length === 1, leave: null },
   ],
 ]
+/** What only Sophia has said, as she tells them the plan, is no word of theirs. */
+const DINNER = { name: 'Dinner at Ada’s', from: 19, usual: 19, len: null, usualLen: 3, isHome: true }
+const before = settledBrief({
+  ...{ what: 'Dinner at Ada’s', size: 'only', things: [DINNER], isFixed: true, where: 'Ancona', home: 'Genoa' },
+  ...{ by: 'car', limit: null, needs: 'none', arriveBy: 18.5, leave: null, isExact: false, nights: 'unknown' },
+  ...{ breaks: [{ name: 'Break', len: 0.75, way: 'there' }], homeFrom: null, backBy: null, free: false, wishes: [] },
+})
+const party = her('I found a party on the Piazza Roma, from half past twelve until two.')
+const told = her('You leave at 13:00 now, and are there at 18:30. The dinner is from six-thirty to ten.')
+talks.push(
+  [
+    [you(ada), told, you('Seven is the dinner. I arrive at 6.30, that sounds good.')],
+    { arriveBy: 18.5, thing: (is) => first(is).from === 19, isExact: false },
+    before,
+  ],
+  [
+    [you(ada), told, party, you('This event is not in the trip. Please add it to the trip.')],
+    { arriveBy: 18.5, thing: (is) => first(is).from === 19 && is.things[1]?.from === 24.5, size: 'only' },
+    before,
+  ],
+  ...Array.from({ length: 4 }, () => [
+    [
+      you(ada),
+      told,
+      party,
+      you('Put it in the plan.'),
+      you('We stay at the party until four, and then we drive home.'),
+    ],
+    { nights: 'none', thing: (is) => first(is).from === 19 && is.things[1]?.from === 24.5 && is.things[1].len === 3.5 },
+    before,
+  ]),
+  [
+    [you(ada), told, you('Ada says the dinner is at eight now.')],
+    { arriveBy: 18.5, thing: (is) => first(is).from === 20 },
+    before,
+  ],
+)
+/** The day they name is the day of the outing, Saturday where they name none. */
+const startOf = (lines) => {
+  const [first] = lines.filter(({ who }) => who === 'you').map((one) => /(Fri|Sun)day/u.exec(one.text)?.[1] ?? 'Sat')
+  return { Fri: '2027-01-08', Sat: '2027-01-09', Sun: '2027-01-10' }[first]
+}
 let spent = 0
 const charge = (_what, usd) => {
   spent += usd
@@ -137,8 +180,8 @@ const isAs = (is, name, want) => {
   return want instanceof RegExp ? want.test(is[name]) : is[name] === want
 }
 const failed = await Promise.all(
-  talks.map(async ([lines, want]) => {
-    const is = await ask.brief({ trip: { start: '2027-01-09' }, lines })
+  talks.map(async ([lines, want, was = null]) => {
+    const is = await ask.brief({ trip: { start: startOf(lines) }, lines, was })
     const wrong = Object.keys(want).filter((name) => !isAs(is, name, want[name]))
     return wrong.length === 0 ? [] : [`${lines.at(-1).text}\n  ${wrong.join(', ')}: ${JSON.stringify(is)}`]
   }),

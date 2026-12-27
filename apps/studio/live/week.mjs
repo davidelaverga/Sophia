@@ -36,11 +36,11 @@ Mornings and evenings: work from nine to six is 9 to 18. "Thursday at 7:15", sai
 "name": as few words as possible, one to four, plain, only the first with a capital letter, as they called it: "Work", "Workout", "Meeting", "Dinner with my wife" becomes "Dinner with your wife". If several have the same name and they said nothing to tell them apart, the same name is right.
 "look": "out" under the open sky, "eat" for meals, "see" for what is looked at, "own" for the rest.
 "anyway": true only if they were told that it is at the same time as something else and want it there all the same.
-"gone": the ids of entries that they no longer want at all.
+"gone": the ids of entries that they no longer want at all, also an outing they don't go to after all, with everything that was planned for it: then "trip" is empty.
 "puts": only where one single time of an entry is to be elsewhere, and the others stay: the id of that part of the calendar, such as "e2-1", with its new "day", "from" and "len". If they name only a day, keep its hour, and the other way round. Only what the latest words ask for: what was moved before stands in the calendar already. Also when they say yes to a time Sophia proposed for something that was not placed: then the "id" is that entry's id with "-new".
 "outs": the ids of single parts of the calendar that go, while the others of that entry stay. Only what the latest words ask for.
-An entry with "isGoogles" stands in their Google Calendar: you can look at it, and nobody can change it here. It is never given in "entries", "gone", "puts" or "outs". Only if the latest words want such a one moved, changed or taken out, say so in "ask", with its name, such as "The dentist is in your Google Calendar, and I can only look at it. Would you like to change it there?"
-"trip": the id of an outing, if the latest words are about that outing by itself: how far it may be, by what they go there, which place, another one, what there is to do, more details, or to see it. Then its entry is given again only if its day, its hours or where they set off from is different. Otherwise empty.
+An entry with "isGoogles" stands in their Google Calendar: you can look at it, and nobody can change it here. It is never given in "entries", "gone", "puts" or "outs". Only if the latest words want such a one moved, changed or taken out, say so in "ask", with its name, such as "The dentist is in your Google Calendar, and I can only look at it. Would you like to change it there?" Every entry without that mark is changed and taken out here as any other, also if it was put into their Google Calendar from here.
+"trip": the id of an outing, if the latest words are about that outing by itself: how far it may be, by what they go there, which place, another one, what there is to do, more details, or to see it. Also if they tell of something else they go to there, in that same town and on that same day or in the night after it, such as a party after the dinner, or until when they stay at it: that belongs to the outing, and is no entry by itself. Then its entry is given again only if its day, its hours or where they set off from is different. Otherwise empty.
 "start": a date, only if they say that another week than the marked one is meant as their week: its first day. What is to go along to that week is given again in "entries" with its new days. Otherwise empty; one thing in another week is no reason.
 "ask": only if something they said cannot be written down at all without knowing more, such as which of two things they mean, or if a day and its date do not go together: the one short question. A missing hour, a missing room or a place that is still open is not that: it is asked by itself. Otherwise empty.
 If the latest words change nothing in the week, all of it is empty.`
@@ -123,10 +123,14 @@ export function weeks({ shaped, talk, model, now = () => new Date() }) {
       const isDay = (day) => Number.isInteger(day) && day >= 0 && day < days.length
       // What is Google's is only looked at, whatever the model says.
       const isGoogles = (id) => entries.some((e) => e.isGoogles && e.id === id.split('-')[0])
+      // And nothing is said to be Google's that isn't: what was put there from here can be changed there from here as well.
+      const looked = entries.filter((e) => e.isGoogles).map(({ name }) => name.toLowerCase())
+      const isOfTheirs = (says) => looked.some((name) => says.toLowerCase().includes(name))
       const ids = new Set(entries.map(({ id }) => id))
       let free = Math.max(0, ...entries.map(({ id }) => (id.startsWith('e') ? Number(id.slice(1)) || 0 : 0)))
       return {
         ...is,
+        ask: !/google/iu.test(is.ask) || isOfTheirs(is.ask) ? is.ask : '',
         start: /^\d{4}-\d\d-\d\d$/u.test(is.start) && is.start !== days[week.from].date ? is.start : '',
         entries: is.entries
           .filter(({ id }) => !isGoogles(id))

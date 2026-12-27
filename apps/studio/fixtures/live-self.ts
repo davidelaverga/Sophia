@@ -72,6 +72,8 @@ import {
 } from './live-plan.ts'
 import { Checklist } from '../src/next/self/things/list.ts'
 import * as voice from './live-voice.ts'
+import { wantsInWeek } from './live-trip.ts'
+import { wantsWeather } from './live-weather.ts'
 import type { Thing } from '../src/next/self/types.ts'
 import type { SelfServer } from './next-self.ts'
 
@@ -325,8 +327,9 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
   enter: (_part, _latest, { thing }) => {
     if (intoWeek(thing)) return
     // They only talked of it until now: it is planned first, as little as it needs.
-    if (planNow()) standsThere()
-    else wantsPlan()
+    if (planNow()) return standsThere()
+    wantsInWeek()
+    wantsPlan()
   },
   photos: (_part, latest, { isClose }) => wantsPhotos(latest, memory, isClose),
   route: (_part, latest) => wantsRoute(latest, memory),
@@ -346,6 +349,7 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
   list: (_part, latest) => wantsList(latest, memory),
   look_up: (_part, latest) =>
     isOpenOuting(weekNow()) && !latest.trim().endsWith('?') ? changesPlan(latest) : looksUp(latest),
+  weather: (_part, latest) => wantsWeather(latest, memory, () => looksUp(latest)),
   write: (_part, latest) => (isUnfinished() ? changes(latest, null) : writesLetter(latest)),
   // Only what they have pressed is the one part that may change; the one they name is told by their words.
   change: (part, latest, { place }) => {
@@ -437,6 +441,19 @@ function picture(): { says: string; words: string | null; on: boolean; seen: boo
 /** Something to take or to leave: a plain yes is enough for it. */
 const isOffer = ([first, other, ...more]: readonly Act[]): boolean =>
   more.length === 0 && first !== undefined && !first.quiet && other?.quiet === true
+/** How many questions she had asked aloud when these first stood there: they are of the next one, and not of any after it. */
+const askedBefore = new WeakMap<readonly Act[], number>()
+const questions = (): number =>
+  said
+    .lines()
+    .filter(({ who }) => who === 'sophia')
+    .reduce((all, { text }) => all + text.split('?').length - 1, 0)
+function countsQuestions(): void {
+  const { choices } = now()
+  if (choices.length > 0 && !askedBefore.has(choices)) askedBefore.set(choices, questions())
+}
+/** She has asked something else since: a plain yes is about that. */
+const asksOther = (choices: readonly Act[]): boolean => questions() - (askedBefore.get(choices) ?? questions()) > 1
 function decides(latest: string): Promise<Decided> {
   const { choices, part } = now()
   const working = workNow()
@@ -454,6 +471,7 @@ function decides(latest: string): Promise<Decided> {
     last: lastDone(),
     choices: choices.map(({ label }) => label),
     isOffer: isOffer(choices),
+    asksOther: asksOther(choices),
     working,
     stopped: (isUnfinished() || isStopped() || isPlanning()) && !working,
     latest,
@@ -475,6 +493,7 @@ const WAITS: ReadonlySet<Decided['action']> = new Set([
   'replan',
   'list',
   'look_up',
+  'weather',
   'photos',
   'route',
   'site',
@@ -497,6 +516,7 @@ const AWAITS: ReadonlySet<Decided['action']> = new Set([
   'replan',
   'list',
   'look_up',
+  'weather',
   'photos',
   'route',
   'site',
@@ -698,6 +718,7 @@ const hearing: voice.Hears = {
   },
   words: (who, delta, from, to) => {
     if (who === 'sophia' && voice.isCut()) return
+    if (who === 'sophia') countsQuestions()
     said.hears(who, delta, from, to)
     if (who === 'sophia') return
     window.clearTimeout(silence)

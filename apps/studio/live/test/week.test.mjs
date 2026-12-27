@@ -16,6 +16,7 @@ const entry = (id, more = {}) => ({
   ...more,
 })
 const none = { entries: [], gone: [], puts: [], outs: [], trip: '', start: '', ask: '' }
+const known = [entry('g77', { isGoogles: true }), entry('e1', { name: 'Work' })]
 const told = (says, seen = () => undefined) =>
   weeks({
     shaped: (_what, asked) => {
@@ -26,7 +27,7 @@ const told = (says, seen = () => undefined) =>
     model: 'x',
   }).week({
     days,
-    entries: [entry('g77', { isGoogles: true }), entry('e1', { name: 'Work' })],
+    entries: known,
     parts: '',
     open: '',
     lines: [],
@@ -51,6 +52,13 @@ void describe('a week with what stands at Google', () => {
   void it('gives a new one an id of its own, and none of Google’s', async () => {
     const is = await told({ entries: [entry('new', { name: 'Workout' })] })
     assert.equal(is.entries[0].id, 'e2')
+  })
+  void it('says only of what was read there that it can’t be changed here', async () => {
+    const ask = (name) => `The ${name} is in your Google Calendar, and I can only look at it. Shall we leave it there?`
+    assert.equal((await told({ ask: ask('dentist') })).ask, ask('dentist'))
+    // It was put there from here.
+    assert.equal((await told({ ask: ask('work') })).ask, '')
+    assert.equal((await told({ ask: 'Which of the two?' })).ask, 'Which of the two?')
   })
   void it('tells the model which are Google’s', async () => {
     let asked = null

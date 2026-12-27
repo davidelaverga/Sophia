@@ -6,7 +6,15 @@ const TALKS = {
   visit: [
     { says: 'I’d like to drive to Turin on Saturday to see Sam.' },
     { says: 'We meet at noon, and I’m home in the evening. I start from Genoa, by car.' },
-    { says: 'Perfect, put it in the calendar.', waits: 40_000 },
+    {
+      says: 'Perfect, put it in the calendar.',
+      waits: 40_000,
+      pause: 4000,
+      so: {
+        'it stands in the week, and nobody is asked again': ({ told, choices }) =>
+          /this stands in it now/u.test(told) && !choices.includes('Put it in my calendar'),
+      },
+    },
   ],
   // A day out: she asks for their hours first, and an hour later is an hour later.
   snow: [
@@ -28,4 +36,4 @@ const TALKS = {
 }
 const which = process.argv[2] ?? 'visit'
 if (!(which in TALKS)) throw new Error(`Which talk? ${Object.keys(TALKS).join(', ')}`)
-await talks(TALKS[which])
+process.exitCode = (await talks(TALKS[which])) === 0 ? 0 : 1

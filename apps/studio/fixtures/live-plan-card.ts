@@ -11,7 +11,8 @@ import { ask, whyOf, type PlanBlock, type Planned, type Trip } from './live-ask.
 const TINT: Partial<Record<PlanBlock['look'], 'mint' | 'cream'>> = { out: 'mint', see: 'cream' }
 const TOLD = 'Tell me when it really goes, and I’ll plan around it.'
 /** What begins after midnight is of the evening before, and that is said. */
-export const after = ({ from }: Pick<Block, 'from'>): string => (from >= 24 ? ' after midnight' : '')
+export const after = ({ from }: Pick<Block, 'from'>): string =>
+  from >= 30 ? ' the next day' : from >= 24 ? ' after midnight' : ''
 /** How each way is said. */
 const GOES = {
   none: { leaves: 'You leave', arrives: 'You get there', why: TOLD },

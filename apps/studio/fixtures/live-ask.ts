@@ -42,6 +42,7 @@ export type Does =
   | 'replan'
   | 'list'
   | 'look_up'
+  | 'weather'
   | 'no'
   | 'elsewhere'
 export interface Decided {
@@ -354,6 +355,12 @@ export interface Entry {
   back?: number | null
   /** Who stays the night goes home on the next day: at that hour, counted from the day before. */
   backAt?: number | null
+  /** They are there so many hours before it begins. */
+  early?: number
+  /** What they go there for, each with its own hours, counted from when the first begins; where it is a whole day out, it is one. */
+  things?: readonly { name: string; after: number; len: number }[]
+  /** The way home begins so many hours after the first, on the same evening; without it, as soon as all is over. */
+  homeAfter?: number
   /** They said themselves when they have to be there, or when it begins. */
   isTheirs?: boolean
   /** When the day there begins, as it was planned (live-trip.ts); an hour of theirs counts before it. */
@@ -464,6 +471,15 @@ export interface Changed {
   /** What is different, and never more than is so. */
   said: string
 }
+/** The forecast for the hours they mean; no source where nobody has one for them, and no day where it isn't clear what they mean. */
+export interface Weather {
+  place: string
+  day: string
+  when: string
+  says: string
+  source: Source | null
+  hours: readonly SkyHour[]
+}
 interface Answers {
   decide: Decided
   write: { name: string; paragraphs: readonly Paragraph[] }
@@ -486,6 +502,7 @@ interface Answers {
   list: { name: string; items: readonly { t: string; done: boolean }[]; said: string }
   carry: { needs: boolean; how: string; ask: string }
   look: { says: string; source: string; found: boolean }
+  weather: Weather
   week: WeekTold
   spots: Compared
   ways: Pick<Compared, 'spots' | 'looked'>
@@ -541,6 +558,8 @@ const PATIENCE = {
   ways: 25_000,
   retrip: 12_000,
   look: 45_000,
+  weather: 25_000,
+  brief: 20_000,
   week: 20_000,
   spots: 100_000,
   goes: 8000,

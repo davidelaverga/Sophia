@@ -68,6 +68,40 @@ const trip = {
     her('I found Prato Nevoso. The day is planned beside you.'),
   ],
 }
+/** An evening far away for one thing, and a party that was only found until now. */
+const EVENING = `Thursday 31: 12:00 to 18:30 Drive to Ancona, 19:00 to 22:00 Dinner at Ada’s
+The way home isn’t planned yet.
+The forecast there for that day, by Google: 8:00 cloudy 6°; 14:00 some clouds 9°; 20:00 clear 7°. The hours before 8:00 and after 20:00 are not in it, and can be asked for.`
+const party = her(
+  'I found a party on the Piazza Roma in Ancona, from half past midnight until two. Would you like that?',
+)
+const evening = {
+  ...base,
+  plan: { title: 'Dinner at Ada’s', text: EVENING, isWeek: true },
+  open: 'plan',
+  last: 'by Sophia: The day',
+  table: [
+    { ...all.week, says: 'Thursday: Dinner at Ada’s', isOpen: false },
+    { ...all.trip, name: 'Dinner at Ada’s', says: 'Thursday 31, from Genoa to Ancona by car', isOpen: true },
+  ],
+  lines: [
+    you('On the 31st we have dinner at Ada’s in Ancona. Is there something going on there after midnight?'),
+    party,
+  ],
+}
+/** Two questions of hers, and only the first of them has something to press. */
+const twice = {
+  ...evening,
+  choices: ['Connect Google and put it there', 'Not now'],
+  isOffer: true,
+  asksOther: true,
+  lines: [
+    ...evening.lines,
+    you('Yes, that sounds good.'),
+    her('It is in your week. Should I add it to your Google Calendar too?'),
+    her('Should I add the party from twelve-thirty to two to the day as well?'),
+  ],
+}
 const tripL = {
   ...base,
   letter,
@@ -145,7 +179,7 @@ export const atTheTable = [
   [trip, 'Can I see the itinerary on the map?', ['route', 'show']],
   [trip, 'Is there another way without the motorway?', ['route']],
   [trip, 'Where could we stop on the way?', ['route']],
-  [trip, 'Is that the weather for Sunday?', ['talk'], undefined, { known: true }],
+  [trip, 'Is that the weather for Sunday?', ['talk', 'weather'], undefined, { known: true }],
   [trip, 'At what time do we get home?', ['talk'], undefined, { known: true }],
   [trip, 'Show me the trip and the week next to each other', ['beside'], undefined, { pair: ['week-1', 'trip-1'] }],
   [trip, 'What does it look like there?', ['photos']],
@@ -159,7 +193,20 @@ export const atTheTable = [
   [trip, 'Make lunch a bit later', ['replan'], undefined, { thing: 'trip-1' }],
   [trip, 'Not more than an hour by car, please', ['replan']],
   [trip, 'I like it', ['talk']],
-  [trip, 'Will there really be snow?', ['talk', 'look_up']],
+  [trip, 'Will there really be snow?', ['talk', 'weather', 'look_up']],
+  [trip, 'What will the weather be like there on Saturday?', ['weather']],
+  [evening, 'Can you check if there is any rain forecasted there between midnight and five a.m.?', ['weather']],
+  [evening, 'Will it rain during the night?', ['weather']],
+  [evening, 'You have a connection with Google weather actually, right? You can check there.', ['weather']],
+  [evening, 'Do I need an umbrella after the party?', ['weather', 'talk']],
+  [evening, 'How cold will it be at two in the night?', ['weather']],
+  [evening, 'You can confirm the event, you can put it in the plan.', ['replan']],
+  [evening, 'Yes, let’s add the party to the trip', ['replan']],
+  [evening, 'Let’s make sure that this day is properly added to our calendar.', ['enter']],
+  [evening, 'Put the finish time around four in the morning', ['replan']],
+  ...['Yeah, of course.', 'Yes, please.', 'Sure'].map((said) => [twice, said, ['replan', 'enter']]),
+  [twice, 'Yes, put it in my Google Calendar', ['Connect Google and put it there', 'to_google']],
+  [{ ...twice, asksOther: false, lines: twice.lines.slice(0, -1) }, 'Yeah, of course.', [twice.choices[0]]],
   [trip, 'Find out if the road is open', ['look_up']],
   [trip, 'Close this', ['close']],
   [trip, 'Make me a list of what to pack', ['list']],

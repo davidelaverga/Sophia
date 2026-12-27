@@ -34,6 +34,12 @@ const within = (a: Part, b: Part): boolean =>
 const clash = (a: Part, b: Part): boolean => over(a, b) && !within(a, b) && !within(b, a)
 const part = (e: Entry, id: string, at: Put, is: Part['is']): Part => ({ id, entry: e.id, ...at, is })
 
+/** «e2-also1»: the next thing they go there for. */
+const ALSO = 'also'
+/** What a part of a day away is called by itself: the dinner, and the party after it. */
+export const thingOf = ({ things = [] }: Entry, id: string): string | null =>
+  things[Number(bare(id).split(`-${ALSO}`)[1] ?? 0)]?.name ?? null
+
 /* ── What has its time ── */
 /** Each day of it, and where it was put by itself. */
 function setParts(e: Entry, { put, out }: WeekState): Part[] {
@@ -49,11 +55,19 @@ function setParts(e: Entry, { put, out }: WeekState): Part[] {
 export function group(e: Entry, main: Put): Part[] {
   const { drive } = e
   const back = e.back === undefined ? drive : e.back
-  const { backAt } = e
-  const home = backAt ? { day: main.day + Math.floor(backAt / 24), from: backAt % 24 } : { from: end(main) }
+  const { backAt, early = 0, things = [], homeAfter } = e
+  // The others go along with the first, each at its own hour.
+  const others = things
+    .slice(1)
+    .map(({ after, len }, i) =>
+      part(e, `${e.id}-${ALSO}${String(i + 1)}`, { ...main, from: main.from + after, len }, 'outing'),
+    )
+  const last = homeAfter === undefined ? Math.max(...[main, ...others].map(end)) : main.from + homeAfter
+  const home = backAt ? { day: main.day + Math.floor(backAt / 24), from: backAt % 24 } : { from: last }
   return [
-    ...(drive ? [part(e, `${e.id}-there`, { ...main, from: main.from - drive, len: drive }, 'there')] : []),
+    ...(drive ? [part(e, `${e.id}-there`, { ...main, from: main.from - early - drive, len: drive }, 'there')] : []),
     part(e, `${e.id}-main`, main, 'outing'),
+    ...others,
     ...(back ? [part(e, `${e.id}-back`, { ...main, ...home, len: back }, 'back')] : []),
   ]
 }
@@ -65,10 +79,18 @@ const isFree = (its: readonly Part[], taken: readonly Part[]): boolean =>
 const isPlanned = ({ at }: Entry): boolean => (at ?? null) !== null
 /** Once it is planned it stands at the hours it was planned for, here as there: it isn't moved, and never left out. */
 const asPlanned = (e: Entry, day: number): Part[] => group(e, { day, from: e.from ?? e.at ?? 0, len: e.len })
+/** Nobody has dinner in the morning: where no hour was said yet, it is the one such a thing usually has. */
+const USUAL: readonly (readonly [RegExp, number])[] = [
+  [/\b(?:dinner|supper)\b/iu, 19],
+  [/\b(?:party|concert|opera|theatre|theater|new year.?s eve|evening|night)\b/iu, 20],
+  [/\blunch\b/iu, 12.5],
+  [/\b(?:breakfast|brunch)\b/iu, 9.5],
+]
+const usualFor = ({ name }: Entry): number | null => USUAL.find(([is]) => is.test(name))?.[1] ?? null
 /** From the best hour on to those further from it. An hour that was said is that hour. */
 function hoursFor(e: Entry): number[] {
   if (e.from !== null) return [e.from]
-  const best = Math.max(9.5, 8 + (e.drive ?? 0))
+  const best = usualFor(e) ?? Math.max(9.5, 8 + (e.drive ?? 0))
   const all = [best, ...Array.from({ length: 73 }, (_, i) => 5 + i * STEP)]
   return all.toSorted((a, b) => Math.abs(a - best) - Math.abs(b - best))
 }
@@ -79,10 +101,12 @@ function outing(e: Entry, { put }: WeekState, taken: readonly Part[], days: Days
   const on = (e.days.length > 0 ? e.days : days.all).filter((day) => day >= days.first)
   if (isPlanned(e) && on[0] !== undefined) return asPlanned(e, on[0])
   const tries = hoursFor(e)
+  // Who goes out in the evening may be home in the night.
+  const last = (e.from ?? usualFor(e) ?? 0) >= 17 ? NIGHT : DAY.to
   for (const day of on)
     for (const from of tries) {
       const parts = group(e, { day, from, len: e.len })
-      if (inDay(parts) && isFree(parts, taken)) return parts
+      if (inDay(parts, last) && isFree(parts, taken)) return parts
     }
   return null
 }
@@ -96,7 +120,7 @@ interface Days {
   hour: number
 }
 const hoursOf = (e: Entry) => ({ from: e.earliest ?? DAY.from, to: e.latest ?? 22.5 })
-const liked = (e: Entry): number => e.from ?? e.earliest ?? (e.latest === null ? 10 : e.latest - e.len)
+const liked = (e: Entry): number => e.from ?? e.earliest ?? (e.latest === null ? (usualFor(e) ?? 10) : e.latest - e.len)
 /** With a break before and after, except where it was said that it may begin or end just then. */
 function hasRoom(e: Entry, at: Put, taken: readonly Part[], breath = BREATH): boolean {
   const before = at.from === e.earliest ? 0 : breath
