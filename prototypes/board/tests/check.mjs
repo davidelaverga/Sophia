@@ -66,6 +66,11 @@ for (const [name, html] of Object.entries(signs)) test(`notices: ${name}`, async
   const r = await ask(html)
   assert.ok(r.signs.some((s) => s.kind === name), JSON.stringify(r.signs))
 })
+test('a drawing with several equal parts is measured like anything else', async () => {
+  const r = await ask(`<svg width="900" height="200"><g>${[0, 1, 2, 3].map((i) => `<g transform="translate(${i * 220} 0)"><rect width="200" height="90" fill="#0b4a6f"/></g>`).join('')}</g></svg><p>The four stages of the chiller.</p>`)
+  assert.deepEqual(r.faults, [])
+  assert.ok(!r.signs.some((s) => /number/.test(s.kind)))
+})
 test('notices a script that stops', async () => {
   const r = await ask('<p>Hello</p><script>missing.thing()</script>')
   assert.equal(r.errors.length, 1)

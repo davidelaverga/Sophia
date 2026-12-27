@@ -133,3 +133,40 @@ test('a comparison is written as one, and knows what was read for both subjects'
   assert.match(asked, /explained elsewhere/)
   assert.match(r.map((l) => l.word ?? '').join(''), /Side by side/)
 })
+
+// ---------- a lesson without breaks ----------
+test('when our own measuring stumbles, no page is blamed for it', async () => {
+  const said = []
+  const { error } = console
+  console.error = (t) => said.push(t)
+  const broken = '<script>Object.defineProperty(document.body, "innerText", { get() { throw new TypeError("ours") } })</script>'
+  const w = await walk(MODEL() + broken, { ...ROVER, works: 'model' }).finally(() => { console.error = error })
+  assert.ok(said.some((t) => /ours/.test(t)), 'the measuring did stumble')
+  assert.ok(!w.faults.some((f) => /ours/.test(f.what ?? '')), JSON.stringify(w.faults))
+  assert.ok(!w.walks.some((x) => x.steps.some((y) => /ours/.test(y.why ?? ''))))
+})
+test('“build the second one” beside paintings picks it, also when it is a close call', () => {
+  const page = { key: 'piece 1', title: 'Sign in', kind: 'page', versions: 0, paintings: ['Quiet', 'Loud'] }
+  const all = (name, o) => ({ name, choice: Object.entries(o).sort((a, b) => b[1] - a[1])[0][0], probabilities: Object.entries(o).map(([value, probability]) => ({ value, probability })) })
+  const paintings = page.paintings.map((name, i) => ({ key: `piece 1 painting ${i + 1}`, p: page, i, name }))
+  const d = chosen([all('action', { prototype: 0.42, pick: 0.38, make: 0.2 }), all('who', { board: 0.88, talk: 0.12 }), all('painting', { 'piece 1 painting 2': 0.95 })], { pieces: [page], paintings, left: [], controls: {}, names: [], offered: '', front: 'piece 1', latest: 'build the second one' })
+  assert.deepEqual([d.name, d.painting?.n], ['pick', 1])
+})
+const chiller = { key: 'piece 2', title: 'Inside the chiller', kind: 'proto', versions: 1 }
+test('a prototype of another part is another one, a new version is a new version', () => {
+  const again = (latest, more = {}) => { const all = [{ name: 'again', probability: 0.9 }]; const r = chosen([{ name: 'action', choice: 'prototype', probabilities: [{ value: 'prototype', probability: 0.9 }] }, { name: 'who', choice: 'board', probabilities: [{ value: 'board', probability: 0.9 }] }, ...all], { pieces: [cua, chiller], paintings: [], left: [], controls: {}, names: [], offered: '', front: 'piece 2', latest, ...more }); return [r.name, r.again] }
+  for (const t of ['Yes, would you build me a prototype also on the air handling unit', 'and one for the cabin too', 'build another prototype for the pump']) assert.deepEqual(again(t), ['prototype', false], t)
+  for (const t of ['build the prototype again', 'build a new version of the prototype, also with the pump', 'remake the prototype']) assert.deepEqual(again(t), ['prototype', true], t)
+})
+test('“continue with the lesson” goes on with it, however it is said', () => {
+  const say = (latest, action = { talk: 0.7, go_deeper: 0.2 }) => decide(action, { part: 0.5, other: 0.2 }, {}, { latest })
+  for (const t of ['In the meantime that the prototype um, finish, would you continue with the teaching lesson', 'Okay, bring me to the lesson', 'Okay, Sophia, let’s go back to the teaching lesson', 'please carry on with the program']) assert.deepEqual([say(t).name, say(t).resume], ['go_deeper', true], t)
+  for (const t of ['what did you think of the lesson', 'don’t continue the lesson yet', 'go back to the first lesson', 'let us wait before we continue the lesson']) assert.equal(say(t).resume, false, t)
+  assert.equal(say('build me a prototype and continue with the lesson', { prototype: 0.9 }).name, 'prototype')
+})
+test('a more interactive model of what is being learned is a lesson, a prototype stays a prototype', () => {
+  const say = (latest) => decide({ prototype: 0.89 }, { part: 0.8 }, {}, { latest }).name
+  assert.equal(say('show me more interactive model that simulate how the chiller work from inside'), 'lesson')
+  assert.equal(say('build me a prototype of the chiller'), 'prototype')
+  assert.equal(say('make it a clickable screen of the app'), 'prototype')
+})

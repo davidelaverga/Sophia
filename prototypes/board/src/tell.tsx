@@ -18,7 +18,7 @@ const check = reader(library.toJSONSchema())
 export const io = {
   note: (_: string) => {}, changed: () => {}, talking: () => false, deciding: () => false, on: (_: Piece) => true, print: (_: string) => {},
   tell: (_text: string, _id?: string | null, _aloud?: boolean) => {}, sound: () => ({ last: -1e9, word: -1e9 }), voiced: () => '', steer: (_: string) => {},
-  conversation: () => '', want: (_p: Piece, _part: Part) => {}, open: (_id: string) => {}, asked: (_: string) => {}, ended: (_p: Piece, _offer: string) => {}, spoke: (_: string) => {},
+  conversation: () => '', want: (_p: Piece, _part: Part) => {}, open: (_id: string) => {}, asked: (_: string) => {}, ended: (_p: Piece, _offer: string) => {}, due: () => '', lesson: () => false, spoke: (_: string) => {},
 }
 about.note = (what) => io.note(what)
 
@@ -27,6 +27,7 @@ type Look = { state: 'looking' | 'ready' | 'faulty'; problem?: string }
 type Line = Step & { nr: number } // `nr` is its place in the order of writing
 export type Source = { title: string; url?: string | null }
 type Explained = { id: number; question: string; title: string; code: string; writing: boolean; vars: State; start?: State; read: Source[]; notes?: string; topic: Topic; part?: Part; next?: Next; words?: string; boxes?: BoxLine[]
+  heard?: Map<number, string> // of lines that were cut off: what was heard of them
   lines: Line[]; done: Set<number>; last: number // what there is to say, which of it was said, and the line said last
   looks: Map<string, Look>; base: string; fixes: string[]; round: number; failed: boolean; offered: boolean; status: string; job: Promise<unknown> } // `base` is the code before what is being written, `fixes` are repairs laid over that, `round` counts the writings
 /** A topic is one piece on the board: its pages, the parts it falls into, and which of them were explained. */
@@ -125,7 +126,7 @@ async function write(own: Explained, words: string, change: boolean, how: How) {
   const s = performance.now()
   const was = { lines: own.lines, done: own.done, last: own.last, boxes: own.boxes ?? [] } // comes back if the change does not work
   const from = Math.max(-1, ...was.lines.map((x) => x.nr)) + 1
-  Object.assign(own, { writing: true, failed: false, base: own.code, fixes: [], round: own.round + 1, lines: [], done: new Set(), last: -1, status: 'Writing the page' })
+  Object.assign(own, { writing: true, failed: false, base: own.code, fixes: [], round: own.round + 1, lines: [], done: new Set(), heard: new Map(), last: -1, status: 'Writing the page' })
   if (page === own) { press = null; lead() } // they asked for something here, so it is shown and talked about
   let text = ''
   let first = false
@@ -257,7 +258,7 @@ export function program(piece: Piece, parts: (Part & { is?: string })[], said: s
   if (said) t.news = said
   const first = left(t)[0]
   // What was going to be offered may not come next any more.
-  for (const e of t.pages) if (e.next && !e.offered) e.next = first ? { ...e.next, say: `That was this part. Shall we go on with ${first.title}? ${first.about}` } : undefined
+  for (const e of t.pages) if (e.next && !e.offered) e.next = first ? { ...e.next, say: first.try ? tries(first) : `That was this part. Shall we go on with ${first.title}? ${first.about}` } : undefined
   changed()
   // What changed is brought into view, unless she is speaking about something else on the page right now.
   if (!speaking) setTimeout(() => t.desk?.host.querySelector('.offer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 150)
@@ -271,8 +272,8 @@ export function deeper(piece: Piece, part: Part) {
   const mine = t.plan.find((p) => p.title === part.title) ?? (t.plan.push({ ...part }), t.plan.at(-1)!)
   const e = blank({ id: ++count, question: part.about, topic: t, part: mine, notes: notesOf(t), read: [], status: 'Getting ready' })
   mine.page = e.id
-  t.pages.push(e)
   for (const x of t.pages) x.offered = true
+  t.pages.push(e)
   turnTo(e)
   changed()
   lead()
@@ -296,7 +297,7 @@ export const know = (piece: Piece) => {
   const t = topics.get(piece.id)
   if (!t) return null
   const e = meant(t)
-  return { title: t.title, left: making(t) ? [] : left(t).map((p) => ({ title: p.title, about: p.about, try: p.try })), parts: t.plan.map((p) => ({ title: p.title, about: p.about, try: p.try, done: Boolean(p.page || p.lesson) })), allNotes: notesOf(t) ?? '', controls: io.on(piece) && e.code ? controlsOf(e.code, e.vars) : {}, view: io.on(piece) ? focus() : '', notes: t.pages.map((x) => x.notes).filter(Boolean).join('\n').slice(0, 1200), read: t.pages.flatMap((x) => x.read), words: t.pages.map((x) => x.words ?? '').join(' ').slice(0, 1600), writing: Boolean(t.pages.some((x) => x.writing)), half: t.pages.some((x) => toTell(undefined, x) && x.done.size > 0), untold: t.pages.some((x) => toTell(undefined, x)) && !t.pages.some((x) => x.done.size > 0), pages: t.pages.map((x) => ({ question: x.question, title: x.title, code: x.code, read: x.read })) }
+  return { title: t.title, at: e.part?.title ?? null, left: making(t) ? [] : left(t).map((p) => ({ title: p.title, about: p.about, try: p.try })), parts: t.plan.map((p) => ({ title: p.title, about: p.about, try: p.try, done: Boolean(p.page || p.lesson) })), allNotes: notesOf(t) ?? '', controls: io.on(piece) && e.code ? controlsOf(e.code, e.vars) : {}, view: io.on(piece) ? focus() : '', notes: t.pages.map((x) => x.notes).filter(Boolean).join('\n').slice(0, 1200), read: t.pages.flatMap((x) => x.read), words: t.pages.map((x) => x.words ?? '').join(' ').slice(0, 1600), writing: Boolean(t.pages.some((x) => x.writing)), half: t.pages.some((x) => toTell(undefined, x) && x.done.size > 0), untold: t.pages.some((x) => toTell(undefined, x)) && !t.pages.some((x) => x.done.size > 0), pages: t.pages.map((x) => ({ question: x.question, title: x.title, code: x.code, read: x.read })) }
 }
 /** Everything of a topic, to have it there again after the page was loaded anew. */
 export const save = (piece: Piece) => {
@@ -392,7 +393,7 @@ setInterval(() => {
 }, 150)
 
 // ---------- what the person presses
-type Press = { page: Explained; part: string; what: string; line: string | null; step: number; at: number }
+type Press = { page: Explained; part: string; what: string; line: string | null; step: number; at: number; moved?: { name: string; value: unknown } }
 let press: Press | null = null
 let pressing: ReturnType<typeof setTimeout> | undefined
 let settling = false // a press has just happened, and it is not clear yet whether another one follows
@@ -414,7 +415,7 @@ function controls(e: Explained, vars: State) {
     before = null
     if (!m) return
     const step = e.lines.findIndex((x) => Object.entries(x.set).some(([k, v]) => k === `$${m.name}` && String(v) === String(m.value)))
-    pressed({ page: e, part: m.part, what: `moved the control “${m.name}”${m.from && m.from !== m.to ? ` from ${m.from}` : ''} to ${m.to}`, line: e.lines[step]?.say ?? null, step: e === page ? step : -1, at: performance.now() })
+    pressed({ page: e, part: m.part, what: `moved the control “${m.name}”${m.from && m.from !== m.to ? ` from ${m.from}` : ''} to ${m.to}`, line: e.lines[step]?.say ?? null, step: e === page ? step : -1, at: performance.now(), moved: { name: `$${m.name}`, value: m.value } })
   })
 }
 function pressed(p: Press) {
@@ -429,11 +430,20 @@ async function answer(on: () => boolean) {
   const p = press!
   press = null
   if (paused === 'interrupted') paused = false
-  if (p.step >= 0) { p.page.done.add(p.step); p.page.last = p.step }
+  const told = p.step >= 0 && p.page.done.has(p.step)
+  if (p.step >= 0) {
+    const { lines, done } = p.page
+    done.add(p.step)
+    p.page.last = p.step
+    // They are further on already: a line that would turn this control back to an earlier state is not told any more.
+    if (p.moved) lines.forEach((x, i) => { const v = x.set[p.moved!.name]; if (i < p.step && x.part === p.part && v !== undefined && String(v) !== String(p.moved!.value)) done.add(i) })
+  }
   const was = speaking
   saying = p.page === page ? p.step : -1
   speaking = p.page === page ? { part: p.part, boxes: boxNames(page, p.part) } : null
-  if (p.line) {
+  if (told) {
+    if (io.talking()) await speak('', on, `The person just ${p.what} again. You explained this already: “${p.line}” In one short sentence, say one thing about what is seen now that you have not said yet. Repeat nothing. Then stop.`)
+  } else if (p.line) {
     io.tell(`The person just ${p.what}. Your next line is the answer to that; say it at once.`)
     await speak(p.line, on)
   } else if (io.talking()) await speak('', on, `The person just ${p.what}, in the section “${titleOf(p.page, p.part)}”. Look at the page and say in one or two sentences what is seen there now, or what this thing does, and why. Then stop.`)
@@ -528,12 +538,18 @@ export function leave() { stopWalk() }
 /** Goes on where the explanation stopped, also after a visit to something else. Says whether there was anything left. */
 export function goOn(piece?: Piece) {
   const t = piece && topics.get(piece.id)
-  if (t && page.topic !== t) turnTo(t.pages.find((e) => toTell(undefined, e) || e.writing) ?? t.pages.at(-1)!)
+  if (t && page.topic !== t) turnTo([t.pages.at(-1)!, ...t.pages].find((e) => toTell(undefined, e) || e.writing) ?? t.pages.at(-1)!)
   paused = false
   lead()
   const more = pending()
   if (!walkingNow && more) walk()
   return more
+}
+/** Whether the page they are at still has something to say, or is only being written. */
+export function unfinished(piece: Piece) {
+  const t = topics.get(piece.id)
+  const e = page.topic === t ? page : t?.pages.at(-1)
+  return Boolean(e && !e.failed && (e.writing || !e.code || toTell(undefined, e)))
 }
 /** From the start, or once more. */
 export function retell(piece: Piece) {
@@ -547,6 +563,7 @@ export function retell(piece: Piece) {
     const order = partsOf(page.code)
     page.lines.sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part) || a.nr - b.nr)
     page.done.clear()
+    page.heard = new Map()
     page.last = -1
     stopWalk()
   }
@@ -560,13 +577,28 @@ export function where(piece: Piece) {
   const i = e.lines.findIndex((_, k) => !e.done.has(k))
   return { title: e.title || e.question, line: e.lines[i]?.say.slice(0, 200) ?? '' }
 }
-/** A drawing can take half a minute to be checked. She does not leave that time silent, once for each page. */
-const bridged = new WeakSet<Explained>()
+/** Writing a page and checking a drawing takes up to half a minute. She does not leave that time silent, and never fills it twice in the same way. */
+const bridged = new WeakMap<Explained, number>()
+let bridging = -1e9 // when she was last asked to fill such a time
 function bridge(e: Explained) {
-  if (bridged.has(e) || !e.done.size || !io.talking() || !quietFor(5000)) return
-  bridged.add(e)
-  io.tell('The drawing for your next line is still being finished; it takes up to half a minute. Say in one natural sentence that it is about to be ready, and ask one short question about what matters most to them here. If they answer, talk about it. Your next line follows by itself.', null, true)
+  const n = bridged.get(e) ?? 0
+  if (n > 2 || !io.talking() || performance.now() - bridging < 9000 || !quietFor(n ? 8000 : e.done.size ? 5000 : 3500)) return
+  bridged.set(e, n + 1)
+  bridging = performance.now()
+  const before = e.topic.pages[e.topic.pages.indexOf(e) - 1]
+  const after = ' You do not know yet what stands on the page, so tell nothing from it. Your lines follow by themselves.'
+  io.note(`Fills the time (${n + 1})`)
+  io.tell((e.done.size
+    ? ['The drawing for your next line is still being finished. Say one sentence that ties what you have just explained to an everyday example. Do not mention waiting.',
+      'The drawing needs a little longer. Ask one short question about what matters most to them in this.',
+      'Say in at most six words that the drawing is nearly there.']
+    : [e.part && before ? `While the page about “${e.part.title}” is being written, lead over to it in one or two natural sentences: how it follows from “${before.part?.title ?? before.title}”, only from what you have explained already. Do not mention waiting.` : 'While the page is being written, ask in one short sentence what they know about this already, or where they have come across it. Do not mention waiting.',
+      e.part ? `Give them this to wonder about, in your own words and in one sentence: “${e.part.about}” Do not answer it.` : 'Say in one sentence why this is worth knowing, only from general knowledge.',
+      'Say in at most six words that the page is nearly there.'])[n] + after, null, true)
 }
+/** The page in front is being prepared or written and there is nothing to say on it yet. */
+export const coming = () => Boolean(page.id) && onStage() && !paused && !page.failed && page.round <= 1 && (page.writing || !page.code) && next() < 0
+setInterval(() => { if (coming() && !walkingNow && !io.deciding()) bridge(page) }, 400)
 async function walk() {
   const me = ++walking
   saying = -1
@@ -575,6 +607,7 @@ async function walk() {
   const until = async (ok: () => boolean) => { while (on() && !ok()) await wait(120); return on() }
   const free = () => {
     if (paused === 'interrupted' && !io.deciding() && quietFor(3500)) paused = false
+    if (performance.now() - bridging < 2500 && io.sound().last < bridging) return false // she is just about to say something
     return !paused && !io.deciding() && (!io.talking() || quietFor(900))
   }
   walkingNow = true
@@ -588,6 +621,7 @@ async function walk() {
         if (!free()) return false
         if (aside) return true
         i = next()
+        if (own.writing && i < 0 && own.round <= 1) bridge(own)
         if (own.writing && (i < 0 || own.round > 1)) return false // a change is talked about once it is there
         if (i < 0) return true
         // They have just gone somewhere else: see first whether they stay there.
@@ -601,6 +635,8 @@ async function walk() {
       if (aside) { const cue = aside; aside = ''; speaking = null; await speak('', on, cue); continue }
       if (i < 0) break
       const step = own.lines[i]!
+      // What has finished meanwhile is told where one part ends and the next begins, never inside one.
+      if (own.done.size && own.lines[own.last]?.part !== step.part) { const cue = io.due(); if (cue) { speaking = null; await speak('', on, `${cue} The explanation goes on right after.`); continue } }
       const look = own.looks.get(step.part)
       const skipped = i < own.last && !own.lines.some((x, j) => own.done.has(j) && x.part === step.part)
       const from = own.lines[own.last]?.part
@@ -631,7 +667,10 @@ async function walk() {
       if (to?.querySelector('[data-looking]')) io.tell('A picture in this part is still being looked for. Do not speak as if it were there.')
       if (look?.state === 'faulty') io.tell(`Something in this part of the page is not right: ${look.problem} If you speak about it, say so.`)
       saying = i
-      const how = await speak(step.say, on)
+      const was = own.heard?.get(i)
+      const at = io.voiced().length
+      const how = await (was ? speak(step.say, on, `You were cut off in the middle of a line. They heard this much: “${was}” The whole line is: “${step.say}” Say now only what is missing, as one natural sentence that goes on from there. Do not begin with the same words and repeat nothing.`, wordsIn(step.say) - wordsIn(was)) : speak(step.say, on))
+      if (how === 'cut' && wordsIn(io.voiced().slice(at)) > 3) (own.heard ??= new Map()).set(i, `${was ? `${was} ` : ''}${io.voiced().slice(at).trim()}`)
       if (how !== 'said') undo()
       if (!on()) return
       saying = -1
@@ -645,17 +684,23 @@ async function walk() {
       if (!(await until(() => (press ? !io.deciding() : free()) && !settling))) return
       if (press) { await answer(on); continue }
       // The offer comes once for each page, after the last line.
-      const offer = own.offered ? null : own.next
+      if (io.lesson()) return // a lesson they asked for is ready: that comes now, and no other offer
+      const news = own.offered ? '' : io.due()
+      if (news) { await speak('', on, `${news} Your next line follows.`); continue }
+      const after = left(own.topic)[0]
+      const offer = own.offered ? null : after?.try ? { say: tries(after) } : own.next ?? (after ? { say: `So much for ${own.part ? `“${own.part.title}”` : 'the overview'}. Shall we go on with “${after.title}”? ${after.about}` } : { say: 'That was all of it. Is anything still open for you?' })
       const say = offer?.say ?? 'That is on the page now. Is it clear?'
       own.offered = true
       if ((await speak(say, on)) === 'cut' && !on() && offer) { own.offered = false; return } // they left while she asked; it comes again when they are back
-      io.ended(own.topic.piece, offer && left(own.topic).length ? `to go deeper, next with “${left(own.topic)[0]!.title}”` : '')
+      io.ended(own.topic.piece, offer && after ? (after.try ? `to go on with “${after.title}”, either by building a small 3D model of it to try, or by just explaining it` : `to go deeper, next with “${after.title}”`) : '')
       return
     }
   } finally {
     if (me === walking) { walkingNow = false; speaking = null; changed(); if (press) react() }
   }
 }
+/** The offer of a part that is better tried than told: yes or no. */
+const tries = (p: Part) => `Next comes “${p.title}”: ${p.about} Shall I build a small 3D model of it for you to try, or just explain it?`
 /** Someone who stays elsewhere or presses something is not made to wait for a long line: she ends the sentence she is in. */
 let breaking = false
 let mute = 0 // lines in a row that were not spoken at all
@@ -666,7 +711,7 @@ function breakOff(at: number, text: string) {
   io.steer('Finish the sentence you are in and stop there. The person has turned to something else; your next line is about that.')
 }
 /** Says one line, and tells whether it was said, cut short, or not spoken at all. */
-async function speak(text: string, on: () => boolean, cue = `Say now: ${text}`): Promise<'said' | 'cut' | 'silent'> {
+async function speak(text: string, on: () => boolean, cue = `Say now: ${text}`, words = wordsIn(text)): Promise<'said' | 'cut' | 'silent'> {
   breaking = false
   if (!io.talking()) {
     io.print(text)
@@ -691,7 +736,7 @@ async function speak(text: string, on: () => boolean, cue = `Say now: ${text}`):
     await wait(100)
   }
   // Someone who speaks just after the end of a line has heard it.
-  if (text && wordsIn(io.voiced().slice(from)) >= 0.8 * wordsIn(text)) return 'said'
+  if (text && wordsIn(io.voiced().slice(from)) >= 0.8 * words) return 'said'
   return over() ? 'cut' : silent ? 'silent' : 'said'
 }
 

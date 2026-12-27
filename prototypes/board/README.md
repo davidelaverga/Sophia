@@ -1,4 +1,4 @@
-# Learn by trying
+# Learn without breaks
 
 A local test in Luis's room: talk, look things up, learn a subject part by part, try a part yourself in 3D, design, try a prototype and prepare it for building, in one conversation and one project. It runs only on this computer.
 The room, the people and the project in it are simulated. The pictures of the room are drawn after Luis's videos, which are still in progress.
@@ -6,9 +6,9 @@ The room, the people and the project in it are simulated. The pictures of the ro
 ## Start
 1. Double-click `start.command`. If the Mac refuses, run `bash start.command` in the Terminal.
 2. Type the OpenAI key in the hidden window. It stays in the running program and is not saved.
-3. Chrome opens http://localhost:4760. Press **Talk with Sophia** and allow the microphone.
+3. Chrome opens http://localhost:4761. Press **Talk with Sophia** and allow the microphone.
 
-Node 22 or later and Google Chrome are needed. Spending stops at $5. For another limit: `LIMIT=2 bash start.command`.
+Node 22 or later and Google Chrome are needed. Spending stops at $4. For another limit: `LIMIT=2 bash start.command`.
 
 ## Try it
 Talk as you would with a colleague, in any order. Nothing has to be pressed first. For example:
@@ -17,6 +17,8 @@ Talk as you would with a colleague, in any order. Nothing has to be pressed firs
 - "Explain how agents use a computer." She leads through an overview. Under it stands the program: the parts that are still to come.
 - "What if two people use it at once?" That becomes a new part of the same program. "Switch to my repository" begins a subject with its own program.
 - "Compare the two." One drawing with both, and one case played through in both.
+- "Continue with the lesson." She goes straight on with the next part, also while something else is being built.
+- "Show me a more interactive model of how it works inside." While you learn something, that is a small 3D model. "Build me a prototype" is a prototype.
 - "Let me try that myself." She builds a small 3D model, which takes three to four minutes. Meanwhile she asks what you think will happen. Then you watch it, hear why, and solve a new case. "Just show me" skips the guess, "just explain it" skips the lesson.
 - "Show me one design direction for a shared browser." Or three. If you do not say how many, she asks.
 - "Build me a prototype of that." It is built directly, from the painted design you like if there is one.
@@ -54,6 +56,8 @@ Links, documents, pictures and code go into **Bring something**, into the line a
 | Writing prototypes, lessons, pages and explanations | GPT-6.3 Astra |
 | Brief, plan, program, memory, reading, reports, packages, changes and repairs | GPT-6.2 Sol |
 | Checking the brief, choosing what to open | GPT-6 Luna |
+
+- **While she waits for a page**, she leads over to it and gives you its question to wonder about. What finished meanwhile is told between two parts, in one sentence. A small flaw in the looks is repaired and not brought up.
 
 ## Known limits
 - Lessons in 3D need a wide window and a computer with a normal graphics card. They are simplified models with invented numbers, made to show one idea.

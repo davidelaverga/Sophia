@@ -25,7 +25,7 @@ export function stateOf(p) {
   return [s, p.changing.length && `being changed: ${p.changing.map((c) => `“${c.words}”`).join(', ')}`, p.kept && 'kept'].filter(Boolean).join('; ')
 }
 /** What is known about how well a version works. */
-export const brokenIn = (v) => [...(v?.ways ?? []).filter((w) => !w.ok).map((w) => w.steps.find((s) => !s.ok)?.why ?? `“${w.name}” stops early`), v?.seen?.problem && !v.seen.ok && v.seen.problem].filter(Boolean)
+export const brokenIn = (v) => [...(v?.ways ?? []).filter((w) => !w.ok).map((w) => w.steps.find((s) => !s.ok)?.why ?? `“${w.name}” stops early`), v?.seen?.problem && !v.seen.ok && v.seen.hurts !== false && v.seen.problem].filter(Boolean)
 const wellOf = (v) => (v.fresh ? '' : v.unchecked ? ', there to try but not checked' : brokenIn(v).length ? ', in which something does not work yet' : ' that works')
 let count = 0
 /** Every piece has a name of its own, whatever its letters look like. */
@@ -265,6 +265,7 @@ async function building(p, words, named) {
       v = { body: l.body, code: l.code, plan: p.flow, places: p.places, cuts: p.cuts, from, said: p.versions.length ? 'A new version' : 'The first version', asked: words, fresh: true, made, at: Date.now() }
       p.versions.push(v)
       p.now = p.versions.length - 1
+      Object.assign(p, { model: null, operated: null, stage: null }) // what stood on the controls belongs to the version before
       become(p, 'testing')
       if (at.focus === p.id) io.news(p, `“${p.title}” can already be tried on the board. It is still being checked at this moment, so call it “there to try” and not finished.`, 'early')
     }
@@ -288,12 +289,13 @@ export function facts(p, v = shown(p)) {
   if (!v?.plan) return ''
   const model = v.plan.works === 'model'
   const bad = (v.ways ?? []).filter((w) => !w.ok)
-  const fault = v.seen?.problem && !v.seen.ok ? v.seen.problem : null
+  const fault = v.seen?.problem && !v.seen.ok && v.seen.hurts !== false ? v.seen.problem : null
+  const small = v.seen?.problem && !v.seen.ok && !fault ? v.seen.problem : null
   const now = p.model?.controls?.length ? p.model.controls : model ? v.plan.controls : v.plan.states[0]?.actions.map((a) => ({ name: a.label, kind: 'do' })) ?? []
   const sure = (v.learned ?? []).filter((l) => l.kept === 'yes')
   const not = (v.learned ?? []).filter((l) => l.kept && l.kept !== 'yes')
   return [p.lesson && p.stage && p.stage !== 'ask' ? `It is a lesson in 3D. They have answered its question already, so do not ask it again. The new case is ${p.stage === 'solved' ? 'solved' : `still open: ${v.plan.round?.goal}`}.` : p.lesson ? `It is a lesson to try, in 3D. It asks: “${v.plan.round?.question}” Then the person guesses, watches it happen, hears why, and gets one new case to solve: ${v.plan.round?.goal}` : '', model ? 'It is a small working model: everything in it is computed, and any order works, by hand or when they ask you.' : `It is a prototype with ${v.plan.states.length} states; what it does with the world outside is played out, not real. They can press it by hand or ask you to.`, `What can be operated in it right now, by its exact name: ${now.map((c) => `“${c.name}”${c.kind === 'do' ? '' : ` (${c.now ?? c.start}${c.unit ? ` ${c.unit}` : ''})`}`).join(', ') || 'nothing at the moment'}. Name no other button.`, design(p), !(p.versions.length > 1 && v.plan.changed?.length) ? '' : v.looks !== null && v.looks !== undefined && v.looks < 0.004 ? `Against the version before nothing looks different on the screen. Say so honestly, and that this was planned: ${v.plan.changed.join(' ')}` : `New against the version before: ${v.plan.changed.join(' ')}`, v.unchecked ? `The check of it did not finish (${v.unchecked}), so do not say that it works; offer to check it again.` : v.ways && (bad.length ? `A check found something that does not work yet: ${bad.map((w) => w.steps.find((s) => !s.ok)?.why ?? 'it stops early').join('; ')}. Say so in plain words, and offer to repair it.` : fault ? '' : 'Every way that was planned in it was tried and works.'), fault && `Known fault, found by the check: ${fault} Tell them, and offer to repair it. Do not say that everything works.`, v.changes?.length && `Changed since: ${v.changes.join('; ')}.`,
-    sure.length && `Learnings that were checked and can be seen in it: ${sure.map((l) => `${l.learning} (${l.seen}${l.from === 'talk' ? '' : `; from ${l.from}`})`).join(' ')}`, not.length && `Not or only partly in it: ${not.map((l) => `${l.learning} (${l.where})`).join('; ')}. Say so if you speak of them.`].filter(Boolean).join(' ')
+    small && `A small flaw in its looks is still in it; do not bring it up by yourself, only when they ask about its looks: ${small}`, sure.length && `Learnings that were checked and can be seen in it: ${sure.map((l) => `${l.learning} (${l.seen}${l.from === 'talk' ? '' : `; from ${l.from}`})`).join(' ')}`, not.length && `Not or only partly in it: ${not.map((l) => `${l.learning} (${l.where})`).join('; ')}. Say so if you speak of them.`].filter(Boolean).join(' ')
 }
 
 /** Which painting a prototype takes its look from, in words. */

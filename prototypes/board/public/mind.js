@@ -19,6 +19,8 @@ let voiced = '' // everything she has said, as it was heard
 let told = -1e9 // when she was last asked to say something
 let quiet = false // the person asked for a moment of quiet
 let open = '' // what she offered or asked last
+let answering = '' // the offer that their latest words may answer
+const models3d = new Set() // parts of a program for which a 3D model was offered already
 let deciding = 0
 export const conversation = (n = 18) => said.slice(-n).map((l) => `${l.who}: ${l.text.trim()}`).join('\n')
 Object.assign(P.io, { note, conversation, remembered: () => Promise.race([remember(), wait(9000)]) })
@@ -105,6 +107,7 @@ const fresh = (n) => !(n.kind === 'early' && (n.p.state !== 'testing' || n.p.les
 /** Tells the results as soon as nobody is speaking. Several at once are told together. */
 function pump() {
   if (!talking() || quiet || deciding || demo || T.telling() || !news.length) return
+  if (T.coming() && !news.some((n) => ['said', 'failed'].includes(n.kind))) return // a page is about to begin: it is told at its first pause
   if (!still(1500) || (performance.now() - told < 5000 && lastSound < told)) return
   const all = news.splice(0).filter(fresh)
   if (!all.length) return
@@ -164,7 +167,17 @@ Object.assign(T.io, {
   deciding: () => deciding > 0 || Boolean(quiet && !T.telling()), on: (piece) => P.at.focus === piece.id && P.at.view !== 'wall', print: (t) => io.say(t),
   sound: () => ({ last: lastSound, word: lastWord }), voiced: () => voiced, spoke: (text) => said.push({ who: 'Sophia', text, end: 0 }),
   asked: (text) => type(text), want: (piece, part) => wants(P.find(piece.id), part), open: (id) => { const x = P.find(id); if (x) { const r = enter(x); settled(); answer(r.plain, r.cue) } },
-  ended: (piece, offer) => { open = offer; const p = P.find(piece.id); if (p) p.seen = true },
+  /** What was finished meanwhile, for a pause in the explanation: only that it is there. The rest is told when they look at it. */
+  due: () => {
+    const all = news.filter((n) => n.p && ['ready', 'changed', 'report', 'pick', 'painted', 'package', 'explained'].includes(n.kind) && !(n.kind === 'ready' && n.p.lesson))
+    for (const n of all) news.splice(news.indexOf(n), 1)
+    const now = all.filter((n) => fresh(n) && !shown(n.p))
+    if (!now.length) return ''
+    note(`Told in a pause: ${now.map((n) => n.p.title).join(', ')}`)
+    return `Something has finished meanwhile: ${now.map((n) => `“${n.p.title}”${n.p.kind === 'proto' && P.brokenIn(P.shown(n.p)).length ? ', in which one thing does not work yet' : ''}`).join(' and ')}. Tell them in one short sentence, in passing, that it is on the board and that they can look at it whenever they like. No details, no buttons, no question. Then stop.`
+  },
+  lesson: () => news.some((n) => n.kind === 'ready' && n.p?.lesson && P.at.focus === n.p.belongs),
+  ended: (piece, offer) => { open = offer; if (offer.includes('small 3D model')) models3d.add(T.know(P.find(piece.id) ?? piece)?.left[0]?.title); const p = P.find(piece.id); if (p) p.seen = true },
 })
 /** A part of the program was pressed. */
 function wants(p, part) {
@@ -252,6 +265,7 @@ async function heard(id, words) {
   if (d.name === 'nothing' && demo) { for (const l of mine) l.done = false; demo.hold = false; return tell('You go on showing it; your next line follows. Say nothing now.', id) }
   if (demo) { halted = demo.x; demo = null }
   if (d.name === 'nothing') { for (const l of mine) l.done = false; if (!talking()) answer('Tell me a little more.', ''); return tell('Nothing was asked yet. If they broke off, wait and listen. If you were explaining, your next line follows.', id) }
+  answering = open
   if (d.several && !asked) {
     const { wishes } = await ask('split', { latest, conversation: conversation() })
     if (wishes.length > 1) {
@@ -388,6 +402,17 @@ function openRound() {
   }
   return null
 }
+/** Which part of the program a lesson is about: one they name, also one that was explained already, else the one they are at, else the one that is best tried. */
+function partFor(k, d, latest) {
+  const said = latest.toLowerCase()
+  const own = (t) => (t.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []).filter((w) => !/^(inside|with|from|what|when|that|this|part|model|work|works|system)$/.test(w))
+  const named = (p) => own(p.title).filter((w) => said.includes(w.replace(/s$/, ''))).length
+  const best = k.parts.map((p) => [p, named(p)]).sort((x, y) => y[1] - x[1])[0]
+  if (best?.[1]) return best[0]
+  const offered = k.left.find((p) => answering.includes(`“${p.title}”`))
+  if (offered && /^\W*(yes|yeah|sure|ok|okay|please|do|go)\b/i.test(latest) && latest.split(' ').length < 9) return offered
+  return k.parts.find((p) => p.title === k.at) ?? k.left.find((p) => p.try) ?? (d.part !== null && k.left[d.part]) ?? null
+}
 /** Begins a lesson. Its question is asked while it is being built, so that the time is not empty. */
 function teach(words, { topic = null, part = null, reads = null, said: news = '' } = {}) {
   const { p } = P.lesson(words, { topic, part, reads })
@@ -506,7 +531,7 @@ async function act(d, latest) {
   if (d.name === 'lesson') {
     const x = ['part', 'aspect'].includes(d.scope) ? topicNow() : null
     const k = x && T.know(x)
-    const part = k ? (d.part !== null && k.left[d.part]) || k.left.find((y) => y.try) || null : null
+    const part = k ? partFor(k, d, latest) : null
     return { ...teach(latest, { topic: x, part, reads }), waits: false }
   }
   if (d.name === 'compare') {
@@ -609,8 +634,19 @@ async function act(d, latest) {
     return { did: `${reads ? `You are reading ${reads.uses ? 'what they brought' : 'up on it on the web'} for this first, about twenty seconds. Then a` : 'A'} page is being written on the board that explains it: first the overview, then part by part if they like. You lead through it as soon as its first part is there; until then you do not know what stands in it.`, plain: reads ? 'I read up on it first, then I put it on the board.' : 'I am putting it on the board. The first part comes in a few seconds.', but: made }
   }
   if (d.name === 'go_deeper') {
-    const x = p?.kind === 'explain' ? p : topicNow()
+    if (d.resume) {
+      const l = p?.lesson && d.meant ? p : f?.lesson ? f : P.pieces.findLast((y) => y.lesson && y.belongs === topicNow()?.id)
+      const v = l && P.shown(l)
+      // A lesson in 3D that is not finished is where they were.
+      if (l && (v ? l.stage !== 'solved' : P.busy(l) && l.guess === undefined && l.flow?.round)) return enter(l)
+    }
+    const x = p?.kind === 'explain' && !(d.resume && !d.meant) ? p : topicNow()
     const k = T.know(x)
+    if (d.resume) {
+      front(x)
+      if (T.unfinished(x)) { T.goOn(x); return talking() && T.coming() ? { cue: `You go on with “${x.title}”. ${goes(x)} Say in a few words that you go on.`, plain: '' } : null }
+      if (!k.left.length) return { cue: `Everything of “${x.title}” was explained, and nothing is left in its program. It is in front of them. Say so in one sentence, and ask what about it they still want to know.`, plain: 'Everything of it was explained. What else would you like to know?' }
+    }
     let part = !d.aspect && d.part !== null && x === topicNow() ? k.left[d.part] : null
     let news = ''
     if (!part && !k.writing) { // something new inside this subject: the program takes it in first
@@ -620,7 +656,15 @@ async function act(d, latest) {
       if (!part) return { cue: `Everything of “${x.title}” was explained, and nothing is left in its program. Say so in one sentence, and ask what about it they still want to know.`, plain: 'Everything of it was explained. What else would you like to know?' }
     }
     // A part that is better tried becomes a lesson, unless they only want to hear it.
-    if (part?.try && !/\b(just|only|simply|rather) (explain|tell|say)|without (a |the |any )?(model|3d|guess|question)/i.test(latest)) return teach(`${latest} (${part.title}: ${part.about})`, { topic: x, part, reads, said: news })
+    // A model to try takes minutes, so it is offered, and they say yes or no. Whoever says “go on” after the offer gets it explained.
+    const offer = part?.try && (answering.includes('small 3D model') || (d.resume && models3d.has(part.title)))
+    if (part?.try && !offer && !/\b(3d|model|try|play|build|simulat\w*)\b/i.test(latest)) {
+      front(x)
+      models3d.add(part.title)
+      open = `to go on with “${part.title}”, either by building a small 3D model of it to try, or by just explaining it`
+      return { cue: `${news ? `The program of “${x.title}” took in what they said: ${news} Say that first. ` : ''}Next comes “${part.title}”: ${part.about} Nothing was started yet. Ask in one or two short sentences whether you shall build a small 3D model of it that they can try, in about three minutes, or just explain it now.`, plain: `Next comes “${part.title}”: ${part.about} Shall I build a small 3D model of it to try, or just explain it?` }
+    }
+    if (part?.try && !(offer && d.resume) && !/\b(just|only|simply|rather) (explain|tell|say)|without (a |the |any )?(model|3d|guess|question)/i.test(latest)) return teach(`${latest} (${part.title}: ${part.about})`, { topic: x, part, reads, said: news })
     front(x)
     if (!deeper(x, part ?? { title: latest.slice(0, 60), about: latest }, false, reads)) return null
     return { did: `${news ? `The program of “${x.title}” took in what they said: ${news} Say that first, in one sentence. ` : ''}You go into “${part.title}” now. ${goes(x)}`, plain: `${news ? `${news} ` : ''}I go into “${part.title}”.` }

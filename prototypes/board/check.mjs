@@ -188,7 +188,7 @@ function measure({ width, height, scrolls, palette, families, names, facts, free
     const f = facts[Number(n) - 1]
     if (!f) continue
     used.add(Number(n))
-    const has = digits(el.innerText)
+    const has = digits(el.innerText ?? el.textContent ?? '')
     const said = `${f.text} ${f.quote ?? ''}`
     const right = [...digits(said), ...spelled(said)]
     if (right.length && has.length && !has.some((d) => right.includes(d))) fault('changed fact', el, `shows ${has.slice(0, 3).join(', ')}, the document says “${f.text}”`)
@@ -241,7 +241,7 @@ function measure({ width, height, scrolls, palette, families, names, facts, free
       const boxes = kids.map((k) => k.getBoundingClientRect())
       const same = boxes.every((b) => Math.abs(b.width - boxes[0].width) < 4 && Math.abs(b.height - boxes[0].height) < 4 && b.width > 120)
       if (same && kids.every((k) => k.querySelector('svg') && k.querySelector('h2,h3,h4,strong,b') && card(k))) sign('row of equal cards', el, 'icon, heading and text in boxes of the same size')
-      if (same && kids.every((k) => k.innerText.length < 70 && [...k.querySelectorAll('*'), k].some((e) => own(e) && /^[\s$€£+-]*\d/.test(e.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) >= 24))) sign('row of big numbers', el, 'big numbers with small labels')
+      if (same && !(el instanceof SVGElement) && kids.every((k) => (k.innerText ?? k.textContent ?? '').length < 70 && [...k.querySelectorAll('*'), k].some((e) => own(e) && /^[\s$€£+-]*\d/.test(e.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) >= 24))) sign('row of big numbers', el, 'big numbers with small labels')
     }
   }
   if (families.length) for (const [f, n] of faces) if (!families.includes(f)) sign('another typeface', null, `${f} is not in the look (${n} times)`)

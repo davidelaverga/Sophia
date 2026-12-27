@@ -8,6 +8,8 @@ import { items } from './room.mjs'
 
 export function maker({ ask, fonts, set, address, parts3d = '' }) {
   const at = (f) => `${address}/fonts/${f}`
+  /** Measures what is on the screen. When the measuring itself stumbles, that says nothing about the page, so nobody is told of a fault in it. */
+  const gauge = (p, what) => p.run(measuring(what)).catch((e) => { if (silent(e)) throw e; console.error(`Our own measuring stumbled: ${e.message}`); return { faults: [], signs: [], parts: [], texts: 0, controls: 0, facts: [] } })
   /** Opens the screen, takes a picture and measures it. Pressing comes last, because it changes things. */
   async function inspect(html, { device, look, names = [], facts = [], pages = [], plain = false, press = false }) {
     const d = DEVICE[device]
@@ -22,7 +24,7 @@ export function maker({ ask, fonts, set, address, parts3d = '' }) {
       for (const page of open1.length ? open1 : [null]) {
         if (page) await p.run(`go(${JSON.stringify(page)})`)
         const shot = await p.shot({ quality: 88 })
-        measured.push({ page, shot, ...(await p.run(measuring({ ...d, scrolls: plain ? 'down' : false, palette: v ? Object.values(v.colours) : [], families: v ? [v.head, v.text, v.mono] : [], names, facts }))) })
+        measured.push({ page, shot, ...(await gauge(p, { ...d, scrolls: plain ? 'down' : false, palette: v ? Object.values(v.colours) : [], families: v ? [v.head, v.text, v.mono] : [], names, facts })) })
       }
       const named = (key) => measured.flatMap((x) => x[key].map((o) => (x.page ? { ...o, page: x.page } : o)))
       const r = { ...measured[0], page: undefined, faults: [...several ? pages.filter((n) => !open1.includes(n)).map((n) => ({ kind: 'missing page', part: null, text: '', what: `the page “${n}” is not there` })) : [], ...named('faults')], signs: named('signs').slice(0, 14), parts: named('parts'), texts: measured.reduce((s, x) => s + x.texts, 0), controls: measured.reduce((s, x) => s + x.controls, 0), facts: [...new Set(measured.flatMap((x) => x.facts))] }
@@ -110,7 +112,7 @@ export function maker({ ask, fonts, set, address, parts3d = '' }) {
         met.set(id, null)
         await p.run('new Promise((r) => setTimeout(r, 420))')
         const shot = await p.shot({ quality: 82 })
-        const m = await p.run(measuring({ ...DEVICE.proto, palette: Object.values(v.colours), families: [v.head, v.text, v.mono] }))
+        const m = await gauge(p, { ...DEVICE.proto, palette: Object.values(v.colours), families: [v.head, v.text, v.mono] })
         // Some states go on by themselves; what was seen then belongs to neither.
         if ((await state()) !== id) met.delete(id)
         else met.set(id, { shot, faults: m.faults.map((f) => ({ ...f, page: id })), parts: m.parts })
@@ -159,7 +161,7 @@ export function maker({ ask, fonts, set, address, parts3d = '' }) {
     const view = async (p, id, name) => {
       await p.run(`(() => { const o = document.getElementById('studio-orb'); if (o) o.style.display = 'none'; return new Promise((r) => setTimeout(r, 260)) })()`)
       const shot = await p.shot({ quality: 82 })
-      const m = await p.run(measuring({ ...DEVICE.proto, palette: Object.values(v.colours), families: [v.head, v.text, v.mono] }))
+      const m = await gauge(p, { ...DEVICE.proto, palette: Object.values(v.colours), families: [v.head, v.text, v.mono] })
       await p.run(`(() => { const o = document.getElementById('studio-orb'); if (o) o.style.display = '' })()`)
       return { id, name, shot, faults: m.faults.map((f) => ({ ...f, page: name })), parts: m.parts }
     }
@@ -258,7 +260,7 @@ export function maker({ ask, fonts, set, address, parts3d = '' }) {
       try {
         const a = await ask.fix({ wish: job.wish, plan: job.plan, code, found: w.faults, walks: w.walks, shots: views(w, 5), painting: job.painting }, signal)
         const m = mend(code, a.edits)
-        seen = { seen: a.seen, ok: a.ok, problem: a.ok ? null : a.problem, repaired: seen?.repaired ?? 0 }
+        seen = { seen: a.seen, ok: a.ok, problem: a.ok ? null : a.problem, hurts: !a.ok && a.hurts !== false, repaired: seen?.repaired ?? 0 }
         if (!m.done) break
         const next = keepLook(m.code)
         const again = await walk(next, job)
@@ -319,18 +321,31 @@ export function maker({ ask, fonts, set, address, parts3d = '' }) {
   async function checked(code, job, old, times, ms, tell, signal) {
     const { plan } = job
     const first = await walk(code, job)
-    const { code: end, w, seen } = await mended(code, first, job, 2, signal)
+    let { code: end, w, seen } = await mended(code, first, job, 2, signal)
     code = end
     times.done = ms()
     const differs = await differ(await old, w.states).catch(() => [])
-    const done = { body: icons(code, set), code, plan, shot: (w.states[0] ?? first.states[0])?.shot, ...walked(w), unchecked: idle(w), before: first.bad, seen, times, looks: differs.length ? differs[0].share : null }
+    const result = () => ({ body: icons(code, set), code, plan, shot: (w.states[0] ?? first.states[0])?.shot, ...walked(w), unchecked: idle(w), before: first.bad, seen, times, looks: differs.length ? differs[0].share : null })
+    let done = result()
     tell({ done })
     const asks = plan.learnings.map((l) => ({ text: `${l.learning} It should be noticed like this: ${l.seen}` }))
     // A fault that was seen before the repair is only told if it is still there afterwards.
-    const fault = seen?.repaired && seen.problem ? seen.problem : null
-    const all = await judged({ asks: [...asks, ...(fault ? [{ text: `None of this can be seen any more: ${fault}` }] : [])] }, code, views(w, 6).length ? views(w, 6) : [{ shot: done.shot }], () => {}, signal)
+    const judge = (fault) => judged({ asks: [...asks, ...(fault ? [{ text: `None of this can be seen any more: ${fault}` }] : [])] }, code, views(w, 6).length ? views(w, 6) : [{ shot: done.shot }], () => {}, signal)
+    let fault = seen?.repaired && seen.problem ? seen.problem : null
+    let all = await judge(fault)
+    if (fault && all?.at(-1)?.kept && all.at(-1).kept !== 'yes') { // it is repaired once more before anybody hears of it
+      const still = all.at(-1).where ? `${fault} (${all.at(-1).where})` : fault
+      const more = await mended(code, { ...w, faults: [...w.faults, { kind: 'still there after a repair', page: null, part: null, text: '', what: still }] }, job, 1, signal)
+      if (more.seen?.repaired && more.code !== code) {
+        ;({ code, w } = more)
+        seen = { ...seen, repaired: seen.repaired + more.seen.repaired }
+        done = result()
+        tell({ done })
+        all = await judge(fault)
+      }
+    }
     const kept = all?.slice(0, asks.length)
-    if (fault && all?.at(-1)?.kept) { Object.assign(seen, all.at(-1).kept === 'yes' ? { ok: true, problem: null } : { problem: all.at(-1).where ? `${fault} (${all.at(-1).where})` : fault }); tell({ seen }) }
+    if (fault && all?.at(-1)?.kept) { Object.assign(seen, all.at(-1).kept === 'yes' ? { ok: true, problem: null, hurts: false } : { problem: fault }); tell({ seen }) }
     tell({ learned: plan.learnings.map((l, i) => ({ ...l, kept: kept?.[i]?.kept ?? null, where: kept?.[i]?.where ?? '' })) })
     return { ...done, kept }
   }

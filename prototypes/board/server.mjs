@@ -1,6 +1,6 @@
 // A local test: a board in Luis's room, where Sophia makes pages with you while you talk. Runs on your own computer only.
 //   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4759
-// Stops spending at LIMIT dollars (5 by default) each time it is started. The key stays in this process.
+// Stops spending at LIMIT dollars (4 by default) each time it is started. The key stays in this process.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -19,8 +19,8 @@ import { work, writePackage } from './work.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const key = process.env.OPENAI_API_KEY
 if (!key) { console.error('Set OPENAI_API_KEY first.'); process.exit(1) }
-const PORT = Number(process.env.PORT ?? 4760)
-const LIMIT = Number(process.env.LIMIT ?? 5)
+const PORT = Number(process.env.PORT ?? 4761)
+const LIMIT = Number(process.env.LIMIT ?? 4)
 if (!(LIMIT > 0 && LIMIT < Infinity)) { console.error(`LIMIT has to be an amount in dollars, such as 1.50. It is “${process.env.LIMIT}”.`); process.exit(1) }
 if (!findChrome()) console.error('Chrome was not found. Links and the check of the screens need it. Set CHROME_PATH if it is in another place.')
 const address = `http://localhost:${PORT}`
