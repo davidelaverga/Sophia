@@ -49,6 +49,14 @@
 .room-stage[data-live]:not([data-inked]) > .board-said {
   padding-top: 8px;
 }
+/* Before one joins the foot is as high as four rows of it: on a phone that isn't tall there is room for the first of them under her name. */
+@media (max-width: 600px) and (max-height: 890px) {
+  .room-stage:not([data-inked], [data-live])
+    > .board-said:not([data-came], [data-asking], .made-said)
+    li:nth-child(n + 2) {
+    display: none;
+  }
+}
 .board-said h2 {
   margin: 0;
   padding: 0 10px 4px;
