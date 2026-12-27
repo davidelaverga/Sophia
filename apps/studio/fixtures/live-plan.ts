@@ -24,7 +24,7 @@ import { LivePlan } from './live-plan-card.ts'
 import { changedBy, changesTrip, makesTrip, opensTrip, takesTrain, trainAsked } from './live-trip.ts'
 import { LiveTrip } from './live-trip-card.ts'
 import { LiveWeek } from './live-week-card.ts'
-import { beginsWeek, cameFrom, putsInWeek, tellsWeek, weekOfTrip } from './live-week.ts'
+import { beginsWeek, cameFrom, inWork, putsInWeek, tellsWeek, weekOfTrip } from './live-week.ts'
 import { by, doing, pause, stopper, type Going } from './self-act.ts'
 
 let last: LivePlan | null = null
@@ -450,7 +450,28 @@ export function undoesPlan(): void {
     'It’s as it was before.',
   )
 }
-/** As a file for their own calendar. */
+/** What they want in the calendar is in it already: whether they mean another one, on their phone, is asked. */
+export function standsThere(): void {
+  const plan = planNow()
+  if (!plan) return rest()
+  opens(plan.id)
+  rest()
+  const its = plan instanceof LiveWeek ? inWork(plan).join(' and ') : ''
+  if (its !== '')
+    return saysIt(
+      `You are still planning ${its}. As soon as that is done, it stands in the calendar here with its way and its hours, by itself. Say so in one short sentence.`,
+      `I’m still planning ${its}. It goes into your calendar here as soon as it’s done.`,
+    )
+  asks([
+    { label: 'Make a file for it', run: toCalendar },
+    { label: 'No, this one', quiet: true, run: rest },
+  ])
+  saysIt(
+    'What they mean stands in the calendar here already. Say so in a few words, and ask whether they want it in the calendar on their phone or computer as well: for that you can make a file.',
+    'It’s in your calendar here. Shall I make a file for the calendar on your phone or computer as well?',
+  )
+}
+/** As a file for another calendar, on their phone or computer. */
 export function toCalendar(): void {
   const plan = planNow()
   if (!plan) return rest()
@@ -458,8 +479,10 @@ export function toCalendar(): void {
   plan.save()
   note('Made a calendar file of the plan')
   rest()
+  const not = plan instanceof LiveWeek ? plan.missing.map((one) => plan.whyNot(one)).join(' ') : ''
+  const honest = not === '' ? '' : ` Say too that this is not in it: ${not}`
   saysIt(
-    'The plan was saved as a calendar file on their computer: once they open it, all of it goes into their own calendar. Say that in one sentence.',
-    'It’s saved as a calendar file. Open it, and all of it goes into your calendar.',
+    `The plan was saved as a calendar file on their computer: once they open it, what stands here goes into their own calendar. Say that in one sentence.${honest}`,
+    `It’s saved as a calendar file. Open it, and it goes into your calendar.${not === '' ? '' : ` Not in it: ${not}`}`,
   )
 }

@@ -25,6 +25,7 @@ export type Does =
   | 'route'
   | 'site'
   | 'export'
+  | 'enter'
   | 'close'
   | 'stop'
   | 'go_on'
@@ -345,7 +346,7 @@ export interface Part extends Put {
 /** What is not in it yet, and why. */
 export interface Room {
   entry: string
-  why: 'clash' | 'hour' | 'room' | 'named'
+  why: 'clash' | 'hour' | 'room' | 'named' | 'both'
   many: number
   with: Part | null
   at: Part | null

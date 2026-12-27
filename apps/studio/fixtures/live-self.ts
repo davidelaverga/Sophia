@@ -51,7 +51,7 @@ import { movedByHand } from './live-carry.ts'
 import { awaitsWeek, goesLooking, isFilling, isOpenOuting, weekAsks } from './live-week.ts'
 import { undoesRoute, wantsRoute } from './live-route.ts'
 import { LiveRoute } from './live-route-card.ts'
-import { asksWhich, followsTable, leavesTwo, opensOne, opensTwo, table, thingAt } from './live-table.ts'
+import { asksWhich, followsTable, intoWeek, leavesTwo, opensOne, opensTwo, table, thingAt } from './live-table.ts'
 import { LiveTrip } from './live-trip-card.ts'
 import { LiveWeek } from './live-week-card.ts'
 import {
@@ -63,6 +63,7 @@ import {
   planAsks,
   planNow,
   remembersBy,
+  standsThere,
   toCalendar,
   undoesPlan,
   wantsPlan,
@@ -314,6 +315,10 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
     turnsTo(thing)
     toCalendar()
   },
+  // The calendar is the one that lies here; a file for another is only made where they say so.
+  enter: (_part, _latest, { thing }) => {
+    if (!intoWeek(thing)) standsThere()
+  },
   photos: (_part, latest, { isClose }) => wantsPhotos(latest, memory, isClose),
   route: (_part, latest) => wantsRoute(latest, memory),
   site: (_part, latest) => wantsPage(latest, memory),
@@ -389,10 +394,12 @@ const isUnderstood = (): void => {
     .map(({ text }) => text)
     .join('\n')
 }
-/** What she is at. That she thinks about what was just written to her is no work of hers. */
+/** That she thinks about what was just written to her is no work of hers. */
+const THINKS = 'is thinking'
+/** What she is at: planning a day anew is work as much as writing is, and what they say meanwhile comes after it and does not end it. */
 function workNow(): string | null {
   const { her } = now()
-  return isGoing() && (isPainting() || her?.is !== 'think') ? (her?.says ?? 'at work') : null
+  return isGoing() && (isPainting() || her?.says !== THINKS) ? (her?.says ?? 'at work') : null
 }
 /** They want something written, and have not said yet what it should say: whether she was told to ask. */
 function waitsToHear(): boolean {
@@ -833,7 +840,7 @@ function corrected(): void {
   voice.mutes(now().muted)
   const is = said.lastOf('you')
   isUnderstood()
-  hers('think', 'is thinking')
+  hers('think', THINKS)
   if (!voice.isTalking()) return rest()
   voice.tells('knows', `You misheard them. What they really said is: “${is}”`)
   understands(is).then(
@@ -852,7 +859,7 @@ function corrected(): void {
 /* ── Written ── */
 /** A moment for what she has read, as anyone needs. */
 async function answersIn(text: string, a: Going): Promise<void> {
-  hers('think', 'is thinking')
+  hers('think', THINKS)
   try {
     await pause(200, a)
     if (await understands(text)) {

@@ -45,33 +45,38 @@ function setParts(e: Entry, { put, out }: WeekState): Part[] {
     return at ? [part(e, id, at, 'set')] : []
   })
 }
-/** With its way there and back, where that is known. */
+/** With its way there and back, where that is known. Who planned no way home, because they stay or it is still open, has none here either. */
 export function group(e: Entry, main: Put): Part[] {
   const { drive } = e
-  const back = e.back ?? drive
-  const parts = [part(e, `${e.id}-main`, main, 'outing')]
-  if (!drive) return parts
+  const back = e.back === undefined ? drive : e.back
   return [
-    part(e, `${e.id}-there`, { ...main, from: main.from - drive, len: drive }, 'there'),
-    ...parts,
-    part(e, `${e.id}-back`, { ...main, from: end(main), len: back ?? drive }, 'back'),
+    ...(drive ? [part(e, `${e.id}-there`, { ...main, from: main.from - drive, len: drive }, 'there')] : []),
+    part(e, `${e.id}-main`, main, 'outing'),
+    ...(back ? [part(e, `${e.id}-back`, { ...main, from: end(main), len: back }, 'back')] : []),
   ]
 }
-const inDay = (parts: readonly Part[]): boolean =>
-  parts.every((p) => (p.is === 'set' ? p.from >= 0 && end(p) <= NIGHT : p.from >= 5 && end(p) <= DAY.to))
+const inDay = (parts: readonly Part[], last = DAY.to): boolean =>
+  parts.every((p) => (p.is === 'set' ? p.from >= 0 && end(p) <= NIGHT : p.from >= 5 && end(p) <= last))
 const isFree = (its: readonly Part[], taken: readonly Part[]): boolean =>
   !its.some((p) => taken.some((t) => over(p, t)))
 
+const isPlanned = ({ at }: Entry): boolean => (at ?? null) !== null
+/** Once it is planned it stands at the hours it was planned for, here as there: it isn't moved, and never left out. */
+const asPlanned = (e: Entry, day: number): Part[] => group(e, { day, from: e.from ?? e.at ?? 0, len: e.len })
+/** From the best hour on to those further from it. An hour that was said is that hour. */
+function hoursFor(e: Entry): number[] {
+  if (e.from !== null) return [e.from]
+  const best = Math.max(9.5, 8 + (e.drive ?? 0))
+  const all = [best, ...Array.from({ length: 73 }, (_, i) => 5 + i * STEP)]
+  return all.toSorted((a, b) => Math.abs(a - best) - Math.abs(b - best))
+}
 /** An outing goes where the day leaves it whole; nearest to the hour that was said, or in the morning. */
 function outing(e: Entry, { put }: WeekState, taken: readonly Part[], days: Days): Part[] | null {
   const fixed = put[`${e.id}-main`]
   if (fixed) return group(e, fixed)
-  const best = e.from ?? e.at ?? Math.max(9.5, 8 + (e.drive ?? 0))
   const on = (e.days.length > 0 ? e.days : days.all).filter((day) => day >= days.first)
-  const tries = [best, ...Array.from({ length: 73 }, (_, i) => 5 + i * STEP)]
-    // An hour that was said is that hour.
-    .filter((from) => (e.from === null ? true : from === best))
-    .toSorted((a, b) => Math.abs(a - best) - Math.abs(b - best))
+  if (isPlanned(e) && on[0] !== undefined) return asPlanned(e, on[0])
+  const tries = hoursFor(e)
   for (const day of on)
     for (const from of tries) {
       const parts = group(e, { day, from, len: e.len })
@@ -250,6 +255,23 @@ export interface Span {
   from: number
   to: number
 }
+/** The days away, each whole, after what has its time; one that is planned stands there even where something else is, and that is asked. */
+function outingsIn(week: WeekState, sets: readonly Part[], days: Days): { parts: readonly Part[]; open: Room[] } {
+  let parts = sets
+  const open: Room[] = []
+  for (const e of week.entries.filter(({ kind }) => kind === 'outing')) {
+    const its = outing(e, week, parts, days)
+    if (!its) {
+      open.push(room(e, { why: 'room' }))
+      continue
+    }
+    const isFine = e.anyway || `${e.id}-main` in week.put
+    const other = isFine ? undefined : parts.find((t) => its.some((p) => over(p, t)))
+    if (other) open.push(room(e, { why: 'both', with: other, at: its.find(({ is }) => is === 'outing') ?? null }))
+    parts = [...parts, ...its]
+  }
+  return { parts, open }
+}
 /** Everything where it belongs, and what is not in the week yet. */
 export function laid(week: WeekState, when: When, was: readonly Part[] = []): WeekIs {
   const { from, to } = when.week
@@ -259,13 +281,9 @@ export function laid(week: WeekState, when: When, was: readonly Part[] = []): We
     hour: when.hour ?? 0,
   }
   const sets = setsIn(week)
-  let taken: readonly Part[] = sets.parts
-  const open: Room[] = [...sets.open]
-  for (const e of week.entries.filter(({ kind }) => kind === 'outing')) {
-    const parts = outing(e, week, taken, days)
-    if (parts) taken = [...taken, ...parts]
-    else open.push(room(e, { why: 'room' }))
-  }
+  const away = outingsIn(week, sets.parts, days)
+  let taken = away.parts
+  const open: Room[] = [...sets.open, ...away.open]
   // Their own hours are kept first, and who has the least to choose from comes before the others.
   const isPut = (e: Entry) => Object.keys(week.put).some((id) => entryOf(id) === e.id)
   const flexible = week.entries.filter(({ kind }) => kind === 'flexible')
@@ -336,7 +354,7 @@ export function moved(
   const there = { day: to.day, from: Math.round(to.from * 4) / 4, len: Math.max(STEP, to.len) }
   const { key, main } = e.kind === 'outing' ? outingAt(e, is, own, there) : { key: own, main: there }
   const parts = e.kind === 'outing' ? group(e, main) : [part(e, key, main, 'set')]
-  if (!inDay(parts)) return { with: null }
+  if (!inDay(parts, isPlanned(e) ? NIGHT : DAY.to)) return { with: null }
   const firm = is.parts.filter((p) => p.entry !== e.id && (p.is !== 'room' || p.id in week.put))
   const same = is.parts.filter((p) => p.entry === e.id && e.kind !== 'outing' && bare(p.id) !== key)
   const other = [...firm, ...same].find((t) => parts.some((p) => (e.kind === 'set' ? clash(p, t) : over(p, t))))

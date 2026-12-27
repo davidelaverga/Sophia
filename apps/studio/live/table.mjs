@@ -52,10 +52,12 @@ export const ACTIONS = {
   route:
     'They want to look at a way from one place to another: the route, the itinerary or the directions opened on the map, the map larger, how to get somewhere, another way without the motorway or tolls, where to stop on the way, or how that same way would be by car, by train or on foot. Not when the day itself is to be planned with a train or other hours.',
   site: 'They want the page of something opened, or its address: a website, a link, a menu, a booking page, or the source something is from.',
+  enter:
+    'They want what was planned here, such as the trip, put into the calendar or their week as it is: “add it to the calendar”, “put it directly on the calendar”, “put it in my calendar”, “I confirm it, add it to my week”. Not when they tell something new for their week, or want something in it moved.',
   export:
-    'They want all that is planned here taken over as it is into the calendar they use themselves, such as “put it in my calendar” or “add this to my calendar”: on their phone or computer, in Google, Apple or Outlook, or as a calendar file. Not when the calendar that lies here should be seen, or something new put into it.',
+    'They want what is planned here in another calendar than the one that lies here, and say so: on their phone or computer, in Google, Apple or Outlook, or as a file.',
 }
-export const canOf = (table, plan) => ({ beside: table.length > 1, export: Boolean(plan) })
+export const canOf = (table, plan) => ({ beside: table.length > 1, enter: Boolean(plan), export: Boolean(plan) })
 
 const LOOK = {
   real: 'What something that exists really looks like: the place they would go to, a restaurant, a hotel, a town, a trail, a dish, somebody’s work. A photo tells them, and a painting would not help them.',

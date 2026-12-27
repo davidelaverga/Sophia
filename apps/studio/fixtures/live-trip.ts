@@ -65,6 +65,9 @@ const tripTo = (card: LiveTrip, { wants }: Compared, spot: Spot): Trip => ({
 export async function finds(card: LiveTrip, run: Run, came: Came, trip: Trip = card.trip): Promise<Compared> {
   return run((signal) => asksLong('spots', { trip, lines: lines() }, came, signal))
 }
+/** From here on what they say no longer reaches the plan that is being made: until then it is made from the whole talk. */
+const planning = new WeakSet<LiveTrip>()
+export const isBeingPlanned = (card: LiveTrip): boolean => planning.has(card)
 /** The day there: what there is, and then the plan of it. */
 export async function dayAt(card: LiveTrip, compared: Compared, spot: Spot, run: Run, came: Came): Promise<Planned> {
   const trip = tripTo(card, compared, spot)
@@ -81,7 +84,12 @@ export async function dayAt(card: LiveTrip, compared: Compared, spot: Spot, run:
     compared,
     ...(spot.way && { ways: { ...spot.way, looked: compared.looked } }),
   }
-  return run((signal) => ask('plan', { trip, found, lines: lines() }, signal))
+  planning.add(card)
+  try {
+    return await run((signal) => ask('plan', { trip, found, lines: lines() }, signal))
+  } finally {
+    planning.delete(card)
+  }
 }
 
 /* ── While they look on ── */

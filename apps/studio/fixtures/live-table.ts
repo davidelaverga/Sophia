@@ -17,7 +17,7 @@ import { LiveRoute, wayOfTrip } from './live-route-card.ts'
 import { wayInWords } from './live-route-rules.ts'
 import { LiveTrip } from './live-trip-card.ts'
 import { LiveWeek } from './live-week-card.ts'
-import { weekOfTrip, weekWith } from './live-week.ts'
+import { entersWeek, weekOfTrip, weekWith } from './live-week.ts'
 
 export type Kind = 'text' | 'picture' | 'week' | 'trip' | 'plan' | 'route' | 'photos' | 'links' | 'list' | 'mail'
 export interface On {
@@ -188,6 +188,38 @@ export function opensOne(id: string): void {
   rest()
   const at = is && brings(id)
   if (is && at) void saysOpen(is, at, was)
+}
+
+/* ── Into the calendar that lies here ── */
+const ofRoute = (is: Thing | null | undefined) => (is instanceof LiveRoute ? is.trip : is)
+/** The day away they mean: the one they name, the one that is open, or the last one. */
+function tripFor(id: string | null): LiveTrip | null {
+  const [thing, open] = [id, now().open].map((one) => (one === null ? null : thingAt(one)))
+  const last = now().things.findLast((one) => one instanceof LiveTrip && one.versions.length > 0)
+  return [thing, open, last].map(ofRoute).find((one) => one instanceof LiveTrip) ?? null
+}
+/** What was planned stands in their week afterwards, and that is looked at before it is said. False where there is nothing to put there. */
+export function intoWeek(id: string | null): boolean {
+  const card = tripFor(id)
+  if (!card || card.versions.length === 0) return false
+  const is = entersWeek(card)
+  rest()
+  if (!is) {
+    saysIt(
+      `You could not put ${card.name} into their week. Say so honestly in one sentence, and ask which day it should be.`,
+      `I couldn’t put ${card.name} into your week. Which day should it be?`,
+    )
+    return true
+  }
+  opens(is.week.id)
+  void until(() => isSeen(is.week.id)).then((isThere) => {
+    note(`In the week: ${is.says}`)
+    saysIt(
+      `${isThere ? 'Their week is open in front of them, and this stands in it now' : 'This stands in their week now'}: ${is.says} Say in one short sentence that it is in their calendar here, and when.`,
+      `It’s in your week: ${is.says}`,
+    )
+  })
+  return true
 }
 
 /* ── Two of them, next to each other ── */

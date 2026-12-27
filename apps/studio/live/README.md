@@ -59,7 +59,7 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 - "Do they have a website?" The link is there to press. So is every page she got something from, under "Pages I found".
 - "What do we need to pack?" A list next to the plan. "Is the museum open on Sunday?" She looks it up and says where it is from.
 - Move something the letter speaks of: she asks whether the letter should follow.
-- "Put it in my calendar": a file that every calendar opens. "Package everything in one email": the letter, the plan and that file.
+- "Add it to the calendar": the day stands in the week that lies here, at the hours it was planned for. "Put it in the calendar on my phone": a file that every calendar opens. "Package everything in one email": the letter, the plan and that file.
 - For some days away trains are looked up as well; a time that was not looked up says "simulated". What she could not check says so too. She books and pays nothing.
 - "Let's send it", or "package it in one email". It is made of the letter you are at; if a picture is there and not on it, you are asked first.
   The card, the subject and who it goes to are before you to look over, with the names she only heard, to be put right.

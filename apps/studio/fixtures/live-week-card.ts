@@ -287,12 +287,21 @@ export class LiveWeek extends LivePlan {
     return [...this.said].filter(([id, says]) => id !== but && before.get(id) !== says).map(([, says]) => says)
   }
   /** Why one is not in it. */
+  /** What is not in it, and what is in it at the same time as something else. */
+  get missing(): readonly Room[] {
+    return this.laidOut.open.filter(({ why }) => why !== 'both')
+  }
+  get doubled(): readonly Room[] {
+    return this.laidOut.open.filter(({ why }) => why === 'both')
+  }
   whyNot(is: Room): string {
     const e = this.entry(is.entry)
     if (!e) return ''
     if (is.why === 'named') return `${e.name}: no day yet.`
     if (is.why === 'hour') return `${[e.name, this.dayOf(is.day)].filter(Boolean).join(' on ')}: no time yet.`
     const { at, with: other } = is
+    if (at && other && is.why === 'both')
+      return `${e.name} on ${this.dayOf(at.day)} is at the same time as ${this.nameOf(other.id)}, ${clock(other.from)} to ${clock(other.from + other.len)}.`
     if (at && other)
       return `${e.name} on ${this.dayOf(at.day)} at ${clock(at.from)}: ${this.nameOf(other.id)} is there from ${clock(other.from)} to ${clock(other.from + other.len)}.`
     const some = e.times > 1 ? `${String(is.many)} of ${String(e.times)} times ${e.name.toLowerCase()}` : e.name
@@ -300,8 +309,10 @@ export class LiveWeek extends LivePlan {
     return `${some}: no room${hours.length === 2 ? ` between ${hours.join(' and ')}` : ''}.`
   }
   protected override besides(): readonly (Node | string)[] {
-    const { open } = this.laidOut
-    return open.length > 0 ? [make('b', {}, 'Not in it yet: '), open.map((is) => this.whyNot(is)).join(' ')] : []
+    const { missing, doubled } = this
+    const said = (title: string, some: readonly Room[]) =>
+      some.length > 0 ? [make('b', {}, `${title}: `), `${some.map((is) => this.whyNot(is)).join(' ')} `] : []
+    return [...said('Not in it yet', missing), ...said('At the same time', doubled)]
   }
   protected override get hint(): string {
     const mine = this.is.blocks.some(({ state, kind }) => state === 'own' && kind === 'thing')
@@ -329,8 +340,10 @@ export class LiveWeek extends LivePlan {
     return [' ', press]
   }
   override get inWords(): string {
-    const { open } = this.laidOut
-    const not = open.length > 0 ? `\nNot in it yet: ${open.map((is) => this.whyNot(is)).join(' ')}` : ''
+    const { missing, doubled } = this
+    const said = (title: string, some: readonly Room[]) =>
+      some.length > 0 ? `\n${title}: ${some.map((is) => this.whyNot(is)).join(' ')}` : ''
+    const not = `${said('Not in it yet', missing)}${said('At the same time', doubled)}`
     const away = this.state.entries.flatMap(({ name, steps }) => (steps ? [`\n${name}, step by step: ${steps}`] : []))
     return this.is.blocks.length === 0 && not === ''
       ? 'Nothing is in it yet.'

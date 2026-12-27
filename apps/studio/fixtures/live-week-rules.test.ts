@@ -173,3 +173,38 @@ describe('a calendar with today in it', () => {
     assert.deepEqual(places.get('d'), { at: 0, of: 1 })
   })
 })
+
+describe('a day away that is planned', () => {
+  // Five hours to a dinner in another town, and no way home planned: they stay, or it is still open.
+  const dinnerAway = entry('e8', 'Ancona', {
+    kind: 'outing',
+    look: 'eat',
+    days: [5],
+    at: 18.5,
+    len: 3,
+    by: 'car',
+    drive: 5.75,
+    back: null,
+    what: 'Dinner at Ada’s',
+  })
+  it('stands at its hours, and no way home is made up for it', () => {
+    const { parts, open } = laid(week(dinnerAway), WEEK)
+    assert.deepEqual(open, [])
+    assert.deepEqual(at(parts, 'e8'), ['5 12:45-18:30', '5 18:30-21:30'])
+  })
+  it('may go on after midnight', () => {
+    const { parts, open } = laid(week({ ...dinnerAway, len: 7.5 }), WEEK)
+    assert.deepEqual(open, [])
+    assert.deepEqual(at(parts, 'e8'), ['5 12:45-18:30', '5 18:30-2:00'])
+  })
+  it('is not pushed out by something at the same time: both stand there, and it is asked', () => {
+    const { parts, open } = laid(week(dinnerAway, saturday), WEEK)
+    assert.deepEqual(at(parts, 'e7'), ['5 15:00-16:00'])
+    assert.ok(parts.some((p) => p.id === 'e8-main' && p.from === 18.5))
+    assert.deepEqual(
+      open.map(({ entry: id, why, with: other }) => [id, why, other?.entry]),
+      [['e8', 'both', 'e7']],
+    )
+    assert.deepEqual(laid(week({ ...dinnerAway, anyway: true }, saturday), WEEK).open, [])
+  })
+})
