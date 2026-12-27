@@ -57,6 +57,17 @@ describe('a person’s day', () => {
     )
   })
 
+  it('has all of a project’s today once it is read, each once, and none the list says is gone', () => {
+    const [next, later, far] = [session('next', 23, 12), session('later', 23, 17), session('far', 26, 9)]
+    const ids = (more: Partial<ProjectSummary>, sessions?: (typeof next)[]) =>
+      dayOf({ projects: [project('a', more)], islands: [], sessions: [sessions] }, 'me', NOW).meets.map((m) => m.id)
+    assert.deepEqual(ids({ nextSession: next }), ['next'], 'not read yet: the one the list has')
+    assert.deepEqual(ids({ nextSession: next }, [next, later, far]), ['next', 'later'])
+    // The list is newer: what came before its next one was called off, and with none there is none.
+    assert.deepEqual(ids({ nextSession: later }, [next, later]), ['later'])
+    assert.deepEqual(ids({ nextSession: null }, [next, later]), [])
+  })
+
   it('with none left today, has the next there is, and says what day that is', () => {
     const day = dayOf({ projects: [project('a', { nextSession: session('next', 24, 9) })], islands: [] }, 'me', NOW)
     assert.deepEqual([day.today, day.meets[0]?.at.day], [false, 'Tomorrow'])

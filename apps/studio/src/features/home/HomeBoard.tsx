@@ -87,7 +87,12 @@ function useDay(projects: readonly ProjectSummary[], identity: Identity) {
   const day = useMemo(
     () =>
       dayOf(
-        { projects, islands: shelved.flatMap((s) => s.islands), tasks: given.map(({ tasks }) => tasks) },
+        {
+          projects,
+          islands: shelved.flatMap((s) => s.islands),
+          tasks: given.map(({ tasks }) => tasks),
+          sessions: shelved.map(({ snapshot }) => snapshot?.sessions),
+        },
         tokenSubject(identity.token),
         now,
       ),

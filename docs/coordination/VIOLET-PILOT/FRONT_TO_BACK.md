@@ -13,7 +13,7 @@ and one that is served by now has to leave it.
 | **Connected** | The Studio calls it and the API serves it | everything not named below |
 | **Path ready, not served** | The Studio calls it, checks what comes back, and only the fixture page answers | 14 of the pilot, 9 older ones |
 | **No path yet** | Drawn and working on the fixture page, with one place in the code to plug it in | her voice, what she makes for one person, what she knows of Home, a person's taste, a notice with the page closed |
-| **Only on this device** | Works, and nobody else sees it | the figure, the room's look, pins on a design |
+| **Only on this device** | Works, and isn't on another of theirs | the figure (seen by everyone in a call), the room's look, pins on a design |
 
 ## Connected today
 
@@ -87,7 +87,7 @@ Each is drawn, works on the fixture page and is off in the app, for nobody is in
 
 | What | Request | Kept in |
 | --- | --- | --- |
-| The figure a person sits at the table as. **The others still see their light** | 22 | `features/figure/kept.ts` |
+| The figure a person made. In a call everyone sees everyone's (`features/figure/told.ts`); before it, and on another device, they are their light | 22 | `features/figure/kept.ts` |
 | How a person furnished a room | 22 | `features/map/set/kept-office.ts` |
 | Which element a comment is pinned to | 2 | `next/studio`, by account and project |
 
@@ -95,7 +95,7 @@ Each is drawn, works on the fixture page and is off in the app, for nobody is in
 
 | What | Request | Today |
 | --- | --- | --- |
-| The day on Home | 23 | `nextSession` of each project in `GET /api/v1/projects`: one meeting for each, so a project's second meeting today isn't there |
+| The day on Home | 23 | All of the projects' meetings are there. What a person has in a calendar of theirs isn't |
 | Sophia on her way into a call | 24 | `sophia.voice` in the snapshot is `unavailable` until the bridge's first report, so everyone reads that she can't be had, and then she speaks |
 | What a decision asks | 25 | `question` is written for whoever runs it («reads 1 source against 1 criterion»), and Home shows it whole |
 
