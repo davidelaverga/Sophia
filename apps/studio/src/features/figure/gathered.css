@@ -109,8 +109,15 @@
   font-size: 11.5px;
 }
 /* The light on the table says who has the floor: the words there are ink, to be read on wood. */
+/* And on the card before them, as their name is. */
 .gathered-seat[data-table]:is(*, [data-floor], [data-hand]) .role {
   color: var(--text-2);
+}
+.gathered-seat[data-table='wide']:not([data-speaking]) .role:not(:empty) {
+  margin-top: 1px;
+  padding: 0 7px 1px;
+  border-radius: 6px;
+  background: var(--surface-raised);
 }
 .gathered-seat[data-table] .gathered-floor {
   display: none;

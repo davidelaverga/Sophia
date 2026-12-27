@@ -496,6 +496,12 @@ function OnTheBoard(props: Props & RoomParts) {
             }}
           />
           <parts.RoomPlaces stage={stage} isRoom={parts.onRoom} busy={false} />
+          {/* A guest has no panels: the foot goes to the end all the same. */}
+          {identity.role === 'guest' && (
+            <div className="stage-corner" aria-hidden>
+              <span className="panel-toggles" />
+            </div>
+          )}
           <parts.RoomTools room={projectId} onJoin={joins(room) ? () => void room.join() : null} faces={inCall(room)} />
         </>
       )}
