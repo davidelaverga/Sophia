@@ -37,7 +37,7 @@ export function maker({ ask, fonts, set, address }) {
     })
   }
   const placesOf = (job) => job.places ?? (job.paintings ? Object.fromEntries(job.paintings.map((p) => [p.page, p.place])) : null)
-  const whole = (body, look, title, places) => frame({ look, body: icons(body, set), fonts, at, from: address, title, places })
+  const whole = (body, look, title, places, cuts) => frame({ look, body: icons(body, set), fonts, at, from: address, title, places, cuts })
   const olds = (job) => ({ pictures: (job.seen ?? []).filter((p) => (job.redo ?? []).some((r) => r.n === p.n) || job.asks?.some((a) => sources(a).includes(p.n))), redo: job.redo })
 
   /** `tell` hears every stage. Returns what is worth keeping. */
@@ -96,8 +96,9 @@ export function maker({ ask, fonts, set, address }) {
   /** Goes every way through a prototype as a person would, and measures each state it meets. */
   async function walk(code, job) {
     const { plan } = job
+    if (plan.works === 'model') return trial(code, job)
     const v = values(job.look)
-    const html = whole(code, job.look, plan.title, job.places)
+    const html = whole(code, job.look, plan.title, job.places, job.cuts)
     const met = new Map() // state -> its picture and faults
     const errors = new Set()
     const go = (w) => open(html, { ...DEVICE.proto, fonts: `${address}/fonts/` }, async (p) => {
@@ -132,45 +133,123 @@ export function maker({ ask, fonts, set, address }) {
     const faults = [...missing.map((id) => ({ kind: 'state not reached', page: id, part: null, text: '', what: `no way through it leads to “${id}”` })), ...states.flatMap((x) => x.faults), ...[...errors].slice(0, 3).map((e) => ({ kind: 'script', part: null, text: '', what: e }))]
     return { walks, states, faults, bad: walks.reduce((n, w) => n + w.steps.filter((x) => !x.ok).length * 10 + (w.ok ? 0 : 10), 0) + faults.length }
   }
+  /** Tries a working model: every control has to be there and to tell the truth, and every experiment has to end as its rules say. */
+  async function trial(code, job) {
+    const { plan } = job
+    const v = values(job.look)
+    const html = whole(code, job.look, plan.title, job.places, job.cuts)
+    const errors = new Set()
+    const view = async (p, id, name) => {
+      await p.run(`(() => { const o = document.getElementById('studio-orb'); if (o) o.style.display = 'none'; return new Promise((r) => setTimeout(r, 260)) })()`)
+      const shot = await p.shot({ quality: 82 })
+      const m = await p.run(measuring({ ...DEVICE.proto, palette: Object.values(v.colours), families: [v.head, v.text, v.mono] }))
+      await p.run(`(() => { const o = document.getElementById('studio-orb'); if (o) o.style.display = '' })()`)
+      return { id, name, shot, faults: m.faults.map((f) => ({ ...f, page: name })), parts: m.parts }
+    }
+    const opened = (use) => open(html, { ...DEVICE.proto, fonts: `${address}/fonts/` }, async (p) => { try { return await use(p) } finally { for (const e of p.errors) errors.add(e) } })
+    const run = (steps) => async (p) => {
+      const out = []
+      for (const s of steps) {
+        const r = await p.run(`window.operate(${JSON.stringify(s.control)}, ${JSON.stringify(s.value)})`, 26000).catch((e) => ({ ok: false, why: e.message }))
+        out.push({ press: s.value ? `${s.control}: ${s.value}` : s.control, then: '', ok: r.ok, why: r.why ?? null, pressed: r.ok, state: r.state })
+        if (!r.ok) break
+      }
+      return out
+    }
+    const first = opened(async (p) => {
+      const faults = await p.run(`(${fits})(${JSON.stringify({ controls: plan.controls, shows: plan.shows.map((s) => s.key) })})`)
+      const start = await view(p, 'start', 'At the start')
+      const t = plan.tries[0]
+      const last = t?.steps.at(-1)
+      if (last && !last.value && !faults.length) { // the same by hand: what a finger does and what Sophia does have to be one
+        await run(t.steps.slice(0, -1))(p)
+        if (!(await p.run(`(${byHand})(${JSON.stringify(last.control)})`))) faults.push(`pressing “${last.control}” on the screen changes nothing in state()`)
+      }
+      return { faults, start }
+    }).catch((e) => ({ faults: [e.message], start: null }))
+    const tries = Promise.all(plan.tries.map((t, i) => opened(async (p) => {
+      const steps = await run(t.steps)(p)
+      const last = steps.at(-1)
+      if (last?.ok) {
+        const wrong = t.expect.map((x) => ({ ...x, got: keyed(last.state, x.key) })).filter((x) => x.got === undefined || !fitting(x.got, x.is))
+        last.then = t.expect.map((x) => `${x.key} is ${x.is}`).join(', ')
+        if (wrong.length) Object.assign(last, { ok: false, why: wrong.map((x) => (x.got === undefined ? `state() has no “${x.key}”` : `“${x.key}” is ${JSON.stringify(x.got)} and the plan expects ${x.is}`)).join('; ') })
+      }
+      return { way: { name: t.name, ok: steps.length === t.steps.length && steps.every((x) => x.ok), steps }, seen: await view(p, `try-${i + 1}`, t.name) }
+    }).catch((e) => ({ way: { name: t.name, ok: false, steps: [{ press: t.steps[0]?.control ?? '', then: '', ok: false, why: e.message }] }, seen: null }))))
+    const [a, b] = [await first, await tries]
+    const states = [a.start, ...b.map((x) => x.seen)].filter(Boolean)
+    const faults = [...a.faults.map((what) => ({ kind: 'control', page: null, part: null, text: '', what })), ...states.flatMap((x) => x.faults), ...[...errors].slice(0, 3).map((e) => ({ kind: 'script', part: null, text: '', what: e }))]
+    const walks = b.map((x) => x.way)
+    return { walks, states, faults, bad: walks.filter((w) => !w.ok).length * 20 + a.faults.length * 10 + faults.length }
+  }
+  /** How much of each picture is different from the one before, by its name: 0 is the same, 1 is another picture. */
+  async function differ(before, now) {
+    const pairs = now.map((s) => ({ id: s.id, a: before.find((b) => b.id === s.id)?.shot, b: s.shot })).filter((x) => x.a && x.b)
+    if (!pairs.length) return []
+    const shares = await open('<!doctype html><html><body></body></html>', { width: 320, height: 200, fonts: `${address}/fonts/` }, (p) => p.run(`(${compared})(${JSON.stringify(pairs.map((x) => [x.a, x.b]))})`))
+    return pairs.map((x, i) => ({ ...x, share: shares[i] })).sort((x, y) => y.share - x.share)
+  }
+  /** The things of a painting that move, each as a picture of its own with nothing around it. Null when they cannot be told apart. */
+  async function cutOut(painting, pieces, signal) {
+    for (let i = 0; i < 2; i++) {
+      const { picture } = await ask.paint({ like: painting, cut: pieces, device: 'proto' }, signal)
+      const found = await open('<!doctype html><html><body></body></html>', { width: 320, height: 200, fonts: `${address}/fonts/` }, (p) => p.run(`(${cropped})(${JSON.stringify(picture)}, ${pieces.length})`))
+      if (found) return Object.fromEntries(pieces.map((x, n) => [x.id, { ...found[n], what: x.what }]))
+    }
+    return null
+  }
   const views = (w, most = 4) => { const hurt = w.states.filter((x) => x.faults.length); return [...new Set([w.states[0], ...hurt, ...w.states])].filter(Boolean).slice(0, most).map((x) => ({ page: x.id, shot: x.shot })) }
   /** Repairs a prototype until its ways work, twice at most. What makes it worse is not kept. */
   async function mended(code, w, job, rounds, signal) {
     let seen = null
     for (let i = 0; i < rounds && (w.bad || !i); i++) {
       try {
-        const a = await ask.fix({ wish: job.wish, plan: job.plan, code, found: w.faults, walks: w.walks, shots: views(w, 5) }, signal)
+        const a = await ask.fix({ wish: job.wish, plan: job.plan, code, found: w.faults, walks: w.walks, shots: views(w, 5), painting: job.painting }, signal)
         const m = mend(code, a.edits)
-        seen = { seen: a.seen, ok: a.ok || !w.bad, problem: a.problem, repaired: seen?.repaired ?? 0 }
+        seen = { seen: a.seen, ok: a.ok, problem: a.ok ? null : a.problem, repaired: seen?.repaired ?? 0 }
         if (!m.done) break
         const next = keepLook(m.code)
         const again = await walk(next, job)
-        if (again.bad <= w.bad) { code = next; w = again; seen.repaired += m.done }
+        if (again.bad <= w.bad) { code = next; w = again; seen.repaired += m.done; seen.left = again.bad }
       } catch (e) { if (signal?.aborted) throw e; seen ??= { seen: '', ok: null, problem: `It could not be looked at: ${e.message}`, repaired: 0 }; break }
     }
     return { code, w, seen }
   }
-  const walked = (w) => ({ ways: w.walks.map((x) => ({ name: x.name, ok: x.ok, steps: x.steps.map(({ press, then, ok, why }) => ({ press, then, ok, why })) })), states: w.states.map((x) => ({ id: x.id, shot: x.shot })), faults: w.faults, parts: [...new Set(w.states.flatMap((x) => x.parts.map((y) => y.name)))] })
+  const walked = (w) => ({ ways: w.walks.map((x) => ({ name: x.name, ok: x.ok, steps: x.steps.map(({ press, then, ok, why }) => ({ press, then, ok, why })) })), states: w.states.map((x) => ({ id: x.id, name: x.name, shot: x.shot })), faults: w.faults, parts: [...new Set(w.states.flatMap((x) => x.parts.map((y) => y.name)))] })
   /** A prototype: its flow is settled first, then it is written, and then every way through it is walked. */
   async function prototype(job, tell, signal) {
     const s = performance.now()
     const ms = () => Math.round(performance.now() - s)
     const times = {}
-    const told = { states: 0, learnings: 0 }
+    const told = { states: 0, learnings: 0, controls: 0 }
     let clearing = null
     const plan = await ask.plan(job, (t) => {
       const one = (k) => { if (told[k]) return; const m = t.match(new RegExp(`"${k}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`)); if (m) { told[k] = true; tell({ [k]: JSON.parse(m[1]) }) } }
       one('title'); one('goal')
-      if (job.painting && !clearing && /"place"\s*:\s*true/.test(t)) clearing = ask.paint({ like: job.painting, clean: true, device: 'proto' }, signal).then((r) => r.picture, () => null)
+      if (!told.works) { const m = t.match(/"works"\s*:\s*"(model|flow)"/); if (m) { told.works = true; tell({ works: m[1] }) } }
+      // The painting becomes the place behind the prototype while the rest is still being planned, and what moves is cut out of it.
+      if (job.painting && !clearing && /"place"\s*:\s*true/.test(t) && /"goal"\s*:/.test(t)) {
+        const pieces = items(t, 'pieces').slice(0, 4).map((x, i) => ({ what: x.what, id: x.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `thing-${i + 1}` }))
+        const had = job.before
+        clearing = had?.places && had.sameDesign && pieces.every((x) => had.cuts?.[x.id]) ? Promise.resolve([Object.values(had.places)[0], had.cuts])
+          : Promise.all([ask.paint({ like: job.painting, clean: true, without: pieces, device: 'proto' }, signal).then((r) => r.picture, () => null), pieces.length ? cutOut(job.painting, pieces, signal).catch(() => null) : null])
+      }
+      for (const o of items(t, 'controls').slice(told.controls)) tell({ control: o, n: told.controls++ })
       for (const o of items(t, 'states').slice(told.states)) tell({ state: o, n: told.states++ })
       for (const o of items(t, 'learnings').slice(told.learnings)) tell({ learning: o, n: told.learnings++ })
     }, signal)
     if (job.before?.title) plan.title = job.before.title
+    settle(plan)
     times.planned = ms()
     tell({ plan })
-    const place = await clearing
+    const [place = null, cuts = null] = (await clearing) ?? []
     const places = place ? { [plan.title]: place } : null
-    if (places) tell({ places })
-    job = { ...job, plan, places, place }
+    if (places) tell({ places, cuts })
+    times.cleared = ms()
+    job = { ...job, plan, places, place, cuts: place ? cuts : null }
+    // How the version before looks in every state, so that nobody is told of a difference that cannot be seen.
+    const old = job.before?.code && job.before.was?.length ? walk(job.before.code, { ...job, plan: job.before, places: job.before.places, cuts: job.before.cuts }).then((w) => w.states, () => []) : []
     let text = ''
     tell({ stage: 'writing' })
     await ask.proto(job, (w) => { text += w; tell({ grown: text.length }) }, signal)
@@ -181,10 +260,15 @@ export function maker({ ask, fonts, set, address }) {
     const { code: end, w, seen } = await mended(code, first, job, 2, signal)
     code = end
     times.done = ms()
-    const done = { body: icons(code, set), code, plan, shot: (w.states[0] ?? first.states[0])?.shot, ...walked(w), before: first.bad, seen, times }
+    const differs = await differ(await old, w.states).catch(() => [])
+    const done = { body: icons(code, set), code, plan, shot: (w.states[0] ?? first.states[0])?.shot, ...walked(w), before: first.bad, seen, times, looks: differs.length ? differs[0].share : null }
     tell({ done })
     const asks = plan.learnings.map((l) => ({ text: `${l.learning} It should be noticed like this: ${l.seen}` }))
-    const kept = await judged({ asks }, code, views(w, 6).length ? views(w, 6) : [{ shot: done.shot }], () => {}, signal)
+    // A fault that was seen before the repair is only told if it is still there afterwards.
+    const fault = seen?.repaired && seen.problem ? seen.problem : null
+    const all = await judged({ asks: [...asks, ...(fault ? [{ text: `None of this can be seen any more: ${fault}` }] : [])] }, code, views(w, 6).length ? views(w, 6) : [{ shot: done.shot }], () => {}, signal)
+    const kept = all?.slice(0, asks.length)
+    if (fault && all?.at(-1)?.kept) { Object.assign(seen, all.at(-1).kept === 'yes' ? { ok: true, problem: null } : { problem: all.at(-1).where ? `${fault} (${all.at(-1).where})` : fault }); tell({ seen }) }
     tell({ learned: plan.learnings.map((l, i) => ({ ...l, kept: kept?.[i]?.kept ?? null, where: kept?.[i]?.where ?? '' })) })
     return { ...done, kept }
   }
@@ -200,23 +284,40 @@ export function maker({ ask, fonts, set, address }) {
   }
   /** Changes a finished screen by the person's words and measures it again. */
   async function change(job, signal, tell = () => {}) {
-    const before = await inspect(whole(job.code, job.look, undefined, placesOf(job)), job)
+    const before = await inspect(whole(job.code, job.look, undefined, placesOf(job), job.cuts), job)
+    const old = job.plan ? walk(job.code, job).then((w) => w.states, () => []) : null
     const a = await ask.change({ ...job, shot: before.shot, shots: before.shots }, signal)
     const m = mend(job.code, a.edits)
     if (!m.done) return { did: a.edits.length ? 'The change did not fit the code. Please say it in another way.' : a.did, body: null }
     let code = keepLook(m.code)
     tell({ stage: 'looking', did: a.did, body: icons(code, set) }) // it can be seen before it is checked
-    let ways = null
-    if (job.plan) { // the ways through a prototype still have to work after a change
-      const w = await walk(code, job)
-      const r = w.bad ? await mended(code, w, job, 1, signal) : { code, w }
-      code = r.code
-      ways = walked(r.w)
+    const asks = [{ text: job.part ? `${job.words} (about the part “${job.part}”)` : job.words }]
+    if (job.plan) { // the ways through a prototype still have to work after a change, and the change has to be seen somewhere
+      const was = await old
+      const settled = async (code) => {
+        const w = await walk(code, job)
+        const r = w.bad ? await mended(code, w, { ...job, painting: null }, 1, signal) : { code, w }
+        const differs = await differ(was, r.w.states).catch(() => [])
+        const most = differs[0]
+        // It is judged where it shows most, next to the same moment before.
+        const shots = most ? differs.slice(0, 3).map((x) => ({ page: x.id, shot: x.b })) : views(r.w, 3)
+        const kept = await judged({ ...job, was: most?.a ?? before.shot, asks }, r.code, shots, () => {}, signal)
+        return { ...r, kept, looks: most?.share ?? null }
+      }
+      let r = await settled(code)
+      let did = a.did
+      if (r.kept?.[0]?.kept === 'no') { // once more, now knowing what is missing
+        const b = await ask.change({ ...job, code: r.code, words: `${job.words}\n(A first attempt is in the code, but it cannot be seen: ${r.kept[0].where}. Do it so that it shows.)`, shot: r.w.states[0]?.shot ?? before.shot, shots: views(r.w, 2) }, signal).catch(() => null)
+        const n = b && mend(r.code, b.edits)
+        if (n?.done) { const next = await settled(keepLook(n.code)); if (next.w.bad <= r.w.bad + 2) { r = next; did = b.did } }
+      }
+      const ways = walked(r.w)
+      return { did, missed: m.missed, body: icons(r.code, set), code: r.code, found: { parts: ways.parts, faults: ways.faults }, shot: r.w.states[0]?.shot ?? before.shot, kept: r.kept, looks: r.looks, ms: a.ms, ways: ways.ways, states: ways.states, faults: ways.faults }
     }
     const found = await inspect(whole(code, job.look, undefined, placesOf(job)), { ...job, press: true })
     // What they just said is what counts now: it is checked by itself, in their own words.
-    const kept = await judged({ ...job, was: before.shot, asks: [{ text: job.part ? `${job.words} (about the part “${job.part}”)` : job.words }] }, code, found.shots, () => {}, signal)
-    return { did: a.did, missed: m.missed, body: icons(code, set), code, found: tidy(found), shot: found.shot, kept, ms: a.ms, ...(ways && { ways: ways.ways, states: ways.states, faults: ways.faults }) }
+    const kept = await judged({ ...job, was: before.shot, asks }, code, found.shots, () => {}, signal)
+    return { did: a.did, missed: m.missed, body: icons(code, set), code, found: tidy(found), shot: found.shot, kept, ms: a.ms }
   }
   /** What was written for an explanation becomes a page: its title, what Sophia says at each part, and what was measured. */
   async function finish(written, job) {
@@ -228,9 +329,103 @@ export function maker({ ask, fonts, set, address }) {
     const says = [...code.matchAll(/<[a-z][^>]*\sdata-part="([^"]*)"[^>]*>/gi)].map((m) => ({ part: plainWords(m[1]), say: plainWords(m[0].match(/\sdata-say="([^"]*)"/)?.[1] ?? '') })).filter((x) => x.say)
     return { title: String(about.title ?? '').slice(0, 60), deeper: (about.deeper ?? []).slice(0, 4).map(String), says, body: icons(code, set), code, found: tidy(found), shot: found.shot }
   }
-  return { screen, prototype, walk, change, inspect, whole, finish }
+  return { screen, prototype, walk, change, inspect, whole, finish, cutOut, differ }
 }
-/** Runs inside a prototype: finds the button with these words, as soon as it can really be pressed, and says where it led. */
+const alike = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+const keyed = (state, key) => { const k = Object.keys(state ?? {}).find((x) => alike(x) === alike(key)); return k === undefined ? undefined : state[k] }
+/** Whether what is there is what the plan expects. Numbers are compared; words can be put in many ways, so any words will do. */
+export function fitting(got, is) {
+  const [a, b] = [got, is].map((x) => (typeof x === 'number' ? x : /^\s*[-−]?\d/.test(String(x)) ? parseFloat(String(x).replace('−', '-').replace(',', '.')) : NaN))
+  if (Number.isNaN(b)) return true
+  return Math.abs(a - b) <= Math.max(0.06, Math.abs(b) * 0.02)
+}
+/** Puts a plan into order, so that everything after it can rely on it. */
+export function settle(plan) {
+  plan.works = plan.works === 'model' && plan.controls?.length ? 'model' : 'flow'
+  for (const k of ['controls', 'shows', 'tries', 'pieces', 'states', 'walks', 'learnings', 'changed']) plan[k] ??= []
+  if (plan.works === 'flow') { Object.assign(plan, { controls: [], shows: [], tries: [] }); return plan }
+  Object.assign(plan, { states: [], walks: [] })
+  for (const c of plan.controls) {
+    if (c.kind !== 'value') continue
+    const n = [c.min, c.max, c.step].map(Number)
+    Object.assign(c, { min: Math.min(n[0], n[1]), max: Math.max(n[0], n[1]), step: n[2] > 0 ? n[2] : 1, start: String(parseFloat(c.start) || n[0]) })
+  }
+  const named = (n) => plan.controls.find((c) => alike(c.name) === alike(n))
+  plan.tries = plan.tries.map((t) => ({ ...t, steps: t.steps.filter((s) => named(s.control)).map((s) => { const c = named(s.control); return { control: c.name, value: c.kind === 'do' ? '' : c.kind === 'value' ? String(parseFloat(s.value)) : s.value } }) })).filter((t) => t.steps.length)
+  return plan
+}
+// ---------- what runs inside a page ----------
+/** What a working model still owes: its controls on the screen and in window.model, and everything that state() has to tell. */
+function fits({ controls, shows }) {
+  const like = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  const m = window.model
+  if (!m || !Array.isArray(m.controls) || typeof m.do !== 'function' || typeof m.state !== 'function') return ['window.model with controls, state() and do() is missing']
+  const out = []
+  let s = {}
+  try { s = m.state() } catch (e) { out.push(`state() throws: ${e.message}`) }
+  const keys = Object.keys(s ?? {}).map(like)
+  for (const c of controls) {
+    if (!m.controls.some((x) => like(x.name) === like(c.name))) out.push(`the control “${c.name}” is missing in window.model.controls`)
+    const e = [...document.querySelectorAll('[data-control]')].find((x) => like(x.dataset.control) === like(c.name))
+    const r = e?.getBoundingClientRect()
+    if (!e) out.push(`no element has data-control="${c.name}"`)
+    else if (r.width < 24 || r.height < 24 || getComputedStyle(e).visibility !== 'visible') out.push(`the control “${c.name}” cannot be seen or is too small`)
+    else if (r.x < -1 || r.y < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`the control “${c.name}” hangs over the edge of the screen`)
+    if (c.kind !== 'do' && !keys.includes(like(c.name))) out.push(`state() has no “${c.name}”`)
+  }
+  const own = (e) => e.closest('[data-control]') || e.querySelector('[data-control]')
+  for (const e of document.querySelectorAll('button,[role=button],a[href]')) if (!own(e) && e.getBoundingClientRect().width > 0) out.push(`“${(e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 40)}” looks as if it could be pressed, but it is none of the controls: take it out`)
+  for (const k of shows) if (!keys.includes(like(k))) out.push(`state() has no “${k}”`)
+  return out
+}
+/** Presses a control on the screen as a finger would, and says whether anything came of it. */
+async function byHand(name) {
+  const like = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  const box = [...document.querySelectorAll('[data-control]')].find((x) => like(x.dataset.control) === like(name))
+  const e = box?.matches('button,[role=button]') ? box : box?.querySelector('button,[role=button]') ?? box
+  const was = JSON.stringify(window.model.state())
+  for (const n of ['pointerdown', 'pointerup']) e.dispatchEvent(new PointerEvent(n, { bubbles: true, pointerId: 1, isPrimary: true }))
+  e.click()
+  for (let i = 0; i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); if (JSON.stringify(window.model.state()) !== was) return true }
+  return false
+}
+async function compared(pairs) {
+  const load = async (b) => { const i = new Image(); i.src = `data:image/jpeg;base64,${b}`; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: 640, height: 400 }); const x = c.getContext('2d'); x.drawImage(i, 0, 0, 640, 400); return x.getImageData(0, 0, 640, 400).data }
+  const out = []
+  for (const [a, b] of pairs) { const [p, q] = [await load(a), await load(b)]; let n = 0; for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 60) n++; out.push(n / (p.length / 4)) }
+  return out
+}
+/** Finds the things in a row on a transparent ground and gives each back as a picture of its own. */
+async function cropped(b64, want) {
+  const img = new Image()
+  img.src = `data:image/png;base64,${b64}`
+  await img.decode()
+  const [w, h] = [img.naturalWidth, img.naturalHeight]
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h })
+  const x = c.getContext('2d', { willReadFrequently: true })
+  x.drawImage(img, 0, 0)
+  const d = x.getImageData(0, 0, w, h).data
+  const solid = (i, j) => d[(j * w + i) * 4 + 3] > 40
+  const columns = Array.from({ length: w }, (_, i) => { let n = 0; for (let j = 0; j < h; j++) if (solid(i, j)) n++; return n })
+  if (columns.filter((n) => n > h * 0.97).length > w * 0.5) return null // the ground is not transparent
+  let runs = []
+  for (let i = 0; i < w; i++) if (columns[i] > 2) { if (runs.length && i - runs.at(-1)[1] <= 5) runs.at(-1)[1] = i; else runs.push([i, i]) }
+  runs = runs.filter(([a, b]) => b - a > w * 0.012)
+  if (runs.length > want) { const area = ([a, b]) => columns.slice(a, b + 1).reduce((s, n) => s + n, 0); const big = [...runs].sort((p, q) => area(q) - area(p)); if (area(big[want]) > area(big[want - 1]) * 0.25) return null; runs = runs.filter((r) => big.slice(0, want).includes(r)) }
+  if (runs.length !== want) return null
+  return runs.map(([a, b]) => {
+    let [top, end] = [h, 0]
+    for (let j = 0; j < h; j++) for (let i = a; i <= b; i++) if (solid(i, j)) { top = Math.min(top, j); end = Math.max(end, j); break }
+    const [cw, ch] = [b - a + 1, end - top + 1]
+    const k = Math.min(1, 520 / Math.max(cw, ch))
+    const o = Object.assign(document.createElement('canvas'), { width: Math.round(cw * k), height: Math.round(ch * k) })
+    const y = o.getContext('2d')
+    y.imageSmoothingQuality = 'high'
+    y.drawImage(c, a, top, cw, ch, 0, 0, o.width, o.height)
+    return { url: o.toDataURL('image/webp', 0.9), w: o.width, h: o.height }
+  })
+}
+/** Finds the button with these words, as soon as it can really be pressed, and says where it led. */
 async function step({ press, then, only }) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   const same = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()

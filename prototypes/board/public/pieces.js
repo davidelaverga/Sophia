@@ -25,6 +25,14 @@ export function stateOf(p) {
   return [s, p.changing.length && `being changed: ${p.changing.map((c) => `“${c.words}”`).join(', ')}`, p.kept && 'kept'].filter(Boolean).join('; ')
 }
 let count = 0
+/** Every piece has a name of its own, whatever its letters look like. */
+export function unique(title, p, more = '') {
+  const taken = (t) => pieces.some((x) => x !== p && x.title.trim().toLowerCase() === t.trim().toLowerCase())
+  let t = title.trim()
+  if (taken(t) && more) t = `${t}, ${more}`
+  for (let n = 2; taken(t); n++) t = `${title.trim()}${more ? `, ${more}` : ''} ${n}`
+  return t
+}
 // ---------- what the project knows ----------
 /** Decisions, plans and open questions come from the conversation, sources from what was read. Every step gets them. */
 export const project = { goal: '', decisions: [], planned: [], open: [] }
@@ -89,7 +97,7 @@ async function setUp(p, named) {
   const like = likeOf(p)
   for await (const l of lines('begin', { words: p.words, count: p.count, project: memo(5000), conversation: io.conversation(), on: pieces.filter((x) => x !== p && x.title).map((x) => `“${x.title}”, ${stateOf(x)}`), belongs: find(p.belongs)?.title, from: p.base?.name, notes: p.notes, like, pictures: g.pictures, facts: g.facts, house: g.house ? FACTS : null }, signal)) {
     if (l.error) throw new Error(l.error)
-    if (l.title) { p.title = pieces.some((x) => x !== p && x.title === l.title) ? `${l.title} ${pieces.filter((x) => x.title.startsWith(l.title)).length + 1}` : l.title; named() }
+    if (l.title) { p.title = unique(l.title, p); named() }
     if (l.makes) { p.kind = l.makes; if (at.focus === p.id) at.focus = p.id }
     if (l.line) p.lines.push(l.line)
     if (l.direction) { p.directions[l.n] = { ...l.direction, picture64: null, error: null }; if (p.state === 'brief') p.state = 'painting'; jobs.push(paintOne(p, l.n, { like })) }
@@ -153,7 +161,7 @@ export function prototype(words, { before = null, design = null, reads = null } 
   const p = before ?? piece({ kind: 'proto', words, state: 'planning' })
   if (before) { p.words = `${p.words}\n${words}`.slice(-3000); at.focus = p.id }
   const d = design && design.p.directions[design.n]
-  Object.assign(p, { asked: words, from: performance.now(), stop: new AbortController(), flow: { states: [], learnings: [] }, why: '', unread: false, ...(d && { design: { p: design.p.id, n: design.n, name: d.name }, belongs: design.p.id }) })
+  Object.assign(p, { asked: words, from: performance.now(), stop: new AbortController(), flow: { states: [], learnings: [], controls: [] }, why: '', unread: false, ...(d && { design: { p: design.p.id, n: design.n, name: d.name }, belongs: design.p.id }) })
   p.reads = reads
   let named
   const title = new Promise((r) => { named = r })
@@ -182,30 +190,38 @@ async function building(p, words, named) {
   const d = p.design && find(p.design.p)?.directions[p.design.n]
   const project = memo()
   const made = { design: p.design?.name ?? null, explained: pieces.filter((x) => x.kind === 'explain' && x.title).map((x) => x.title), read: [...new Set(known.flatMap((k) => k.read.map((x) => x.title)))] }
+  // Which picture it was made from. As long as this is the same, its place and its things are kept.
+  const from = d ? `${p.design.p} ${p.design.n} ${d.before?.length ?? 0}` : null
   let v = null
-  for await (const l of lines('prototype', { wish: words, conversation: io.conversation(40), project, before: old && { ...old.plan, title: p.title, code: old.code, shot: old.shot }, painting: d?.picture64 ?? null, pictures: g.house ? g.pictures.filter((x) => x.house) : g.pictures, look: LOOK, house: g.house ? FACTS : null, product: PRODUCT }, signal)) {
+  for await (const l of lines('prototype', { wish: words, conversation: io.conversation(40), project, before: old && { ...old.plan, title: p.title, code: old.code, shot: old.shot, was: old.states ?? [], places: old.places ?? null, cuts: old.cuts ?? null, sameDesign: Boolean(from) && old.from === from }, painting: d?.picture64 ?? null, pictures: g.house ? g.pictures.filter((x) => x.house) : g.pictures, look: LOOK, house: g.house && !d ? FACTS : null, product: PRODUCT }, signal)) {
     if (l.error) throw new Error(l.error)
-    if (l.title && !p.title) { p.title = pieces.some((x) => x !== p && x.title === l.title) ? `${l.title}, prototype` : l.title; named() }
+    if (l.title && !p.title) { p.title = unique(l.title, p, 'prototype'); named() }
     if (l.goal) p.flow.goal = l.goal
     if (l.state) p.flow.states[l.n] = l.state
     if (l.learning) p.flow.learnings[l.n] = l.learning
-    if (l.plan) p.flow = l.plan
-    if (l.places) p.places = l.places
+    if (l.works) p.flow.works = l.works
+    if (l.control) p.flow.controls[l.n] = l.control
+    if (l.plan) {
+      p.flow = l.plan
+      if (p.versions.length && l.plan.changed.length) io.news(p, `The plan of the next version of “${p.title}” is settled. What will be new in it: ${l.plan.changed.join(' ')} It is being built now and cannot be seen yet; until then the version before stands there.`, 'planned')
+    }
+    if (l.places) Object.assign(p, { places: l.places, cuts: l.cuts ?? null })
     if (l.stage === 'writing') become(p, 'building')
     if (l.grown) p.grown = l.grown
     if (l.stage === 'looking') {
-      v = { body: l.body, plan: p.flow, places: p.places, said: p.versions.length ? 'A new version' : 'The first version', asked: words, fresh: true, made, at: Date.now() }
+      v = { body: l.body, plan: p.flow, places: p.places, cuts: p.cuts, from, said: p.versions.length ? 'A new version' : 'The first version', asked: words, fresh: true, made, at: Date.now() }
       p.versions.push(v)
       p.now = p.versions.length - 1
       become(p, 'testing')
-      if (at.focus === p.id) io.news(p, `“${p.title}” can already be tried on the board. Every way through it is being checked at the same moment, so call it “there to try” and not finished.`, 'early')
+      if (at.focus === p.id) io.news(p, `“${p.title}” can already be tried on the board. It is still being checked at this moment, so call it “there to try” and not finished.`, 'early')
     }
     if (l.done) {
-      const { ways, states, parts, seen, times, ...x } = l.done
-      Object.assign(v, { body: x.body, code: x.code, shot: x.shot, ways, states, parts, seen, faults: x.faults.length, times, fresh: false, said: p.versions.length > 1 ? (x.plan.changed[0] ?? 'A new version') : 'The first version' })
+      const { ways, states, parts, seen, times, looks, ...x } = l.done
+      Object.assign(v, { body: x.body, code: x.code, shot: x.shot, ways, states, parts, seen, looks, faults: x.faults.length, times, fresh: false, said: p.versions.length > 1 ? (x.plan.changed[0] ?? 'A new version') : 'The first version' })
       io.changed()
     }
     if (l.learned) v.learned = l.learned
+    if (l.seen) v.seen = l.seen
   }
   if (!v || v.fresh) throw new Error('The connection broke off.')
   p.mark = null
@@ -216,12 +232,17 @@ async function building(p, words, named) {
 /** What is true about a prototype, from the checks. She may claim nothing else about it. */
 export function facts(p, v = shown(p)) {
   if (!v?.plan) return ''
-  const good = v.ways?.filter((w) => w.ok).length
+  const model = v.plan.works === 'model'
+  const bad = (v.ways ?? []).filter((w) => !w.ok)
+  const now = p.model?.controls?.length ? p.model.controls : model ? v.plan.controls : v.plan.states[0]?.actions.map((a) => ({ name: a.label, kind: 'do' })) ?? []
   const sure = (v.learned ?? []).filter((l) => l.kept === 'yes')
   const not = (v.learned ?? []).filter((l) => l.kept && l.kept !== 'yes')
-  return [`It is a prototype with ${v.plan.states.length} states; what it does with the world outside is played out, not real.`, p.versions.length > 1 && v.plan.changed?.length && `New against the version before: ${v.plan.changed.join(' ')}`, v.ways && (good === v.ways.length ? `All ${good} ways through it were tried and work: ${v.ways.map((w) => w.name).join(', ')}.` : `${good} of ${v.ways.length} ways through it work completely; not yet: ${v.ways.filter((w) => !w.ok).map((w) => `${w.name} (${w.steps.find((s) => !s.ok)?.why ?? 'it stops early'})`).join('; ')}. Say so.`), v.changes?.length && `Changed since: ${v.changes.join('; ')}.`,
+  return [model ? 'It is a small working model: everything in it is computed, and any order works, by hand or when they ask you.' : `It is a prototype with ${v.plan.states.length} states; what it does with the world outside is played out, not real. They can press it by hand or ask you to.`, `What can be operated in it right now, by its exact name: ${now.map((c) => `“${c.name}”${c.kind === 'do' ? '' : ` (${c.now ?? c.start}${c.unit ? ` ${c.unit}` : ''})`}`).join(', ') || 'nothing at the moment'}. Name no other button.`, design(p), !(p.versions.length > 1 && v.plan.changed?.length) ? '' : v.looks !== null && v.looks !== undefined && v.looks < 0.004 ? `Against the version before nothing looks different on the screen. Say so honestly, and that this was planned: ${v.plan.changed.join(' ')}` : `New against the version before: ${v.plan.changed.join(' ')}`, v.ways && (bad.length ? `A check found something that does not work yet: ${bad.map((w) => w.steps.find((s) => !s.ok)?.why ?? 'it stops early').join('; ')}. Say so in plain words.` : 'Everything in it was tried and works.'), v.seen?.problem && !v.seen.ok && `Known fault, found by the check: ${v.seen.problem} Tell them, and offer to repair it.`, v.changes?.length && `Changed since: ${v.changes.join('; ')}.`,
     sure.length && `Learnings that were checked and can be seen in it: ${sure.map((l) => `${l.learning} (${l.seen}${l.from === 'talk' ? '' : `; from ${l.from}`})`).join(' ')}`, not.length && `Not or only partly in it: ${not.map((l) => `${l.learning} (${l.where})`).join('; ')}. Say so if you speak of them.`].filter(Boolean).join(' ')
 }
+
+/** Which painting a prototype takes its look from, in words. */
+const design = (p) => { const x = p.design && find(p.design.p); return x ? `It is made from the painted design “${p.design.name}” of “${x.title}”.` : '' }
 
 // ---------- beside the board ----------
 /** Long work of a specialist, in the background. It never takes the front. */
@@ -250,7 +271,7 @@ export function pack(words, about) {
     const design = about?.kind === 'proto' ? about.design && find(about.design.p) : about?.kind === 'page' ? about : null
     const n = about?.kind === 'proto' ? about.design?.n : design?.picked ?? design?.last ?? 0
     const sources = [...new Map([...known, ...pieces.filter((x) => x.kind === 'report')].flatMap((k) => k.read ?? []).map((x) => [x.title, x])).values()]
-    const r = await ask('package', { wish: words, project: memo(), conversation: io.conversation(), checks: about?.kind === 'proto' ? facts(about) : null, memory: { decisions: project.decisions, open: project.open }, plan: v?.plan ?? null, learned: v?.learned ?? [], ways: v?.ways ?? [], states: v?.states ?? [], sources, read: sources.map((x) => x.title), body: v?.plan ? v.body : null, places: v?.places ?? null, look: LOOK, designs: design?.directions[n]?.picture64 ? [{ name: design.directions[n].name, picture: design.directions[n].picture64 }] : [] }, { signal: p.stop.signal })
+    const r = await ask('package', { wish: words, project: memo(), conversation: io.conversation(), checks: about?.kind === 'proto' ? facts(about) : null, memory: { decisions: project.decisions, open: project.open }, plan: v?.plan ?? null, learned: v?.learned ?? [], ways: v?.ways ?? [], states: v?.states ?? [], sources, read: sources.map((x) => x.title), body: v?.plan ? v.body : null, places: v?.places ?? null, cuts: v?.cuts ?? null, look: LOOK, designs: design?.directions[n]?.picture64 ? [{ name: design.directions[n].name, picture: design.directions[n].picture64 }] : [] }, { signal: p.stop.signal })
     Object.assign(p, { title: `Package: ${r.about.title}`, pack: { ...r.about, name: r.name, files: r.files, decisions: [...project.decisions], version: v ? about.now + 1 : null, of: about?.title ?? null, task: r.task } })
     become(p, 'ready')
     io.news(p, `The package for “${r.about.title}” is on the board, to be read and downloaded. Nothing was sent anywhere. It has ${project.decisions.length} decisions, ${r.about.checks.length} checks it has to pass, ${r.about.simulated.length} things that are only simulated so far, and these open questions: ${r.about.open.slice(0, 3).join(' ')}`, 'package')
@@ -312,7 +333,7 @@ async function waiting(p) {
   try {
     const old = shown(p)
     let done = null
-    for await (const l of lines('change', { words, asks: p.lines.map((x) => ({ text: x.text, from: [] })), code: old.code, look: LOOK, device: 'proto', facts: [], names: [], pages: [p.title], plan: old.plan, wish: p.words, notes: memo(5000), ...(old.places ? { places: old.places } : p.places && { paintings: Object.entries(p.places).map(([page, place]) => ({ page, place })) }) }, p.stop.signal)) {
+    for await (const l of lines('change', { words, asks: p.lines.map((x) => ({ text: x.text, from: [] })), code: old.code, look: LOOK, device: 'proto', facts: [], names: [], pages: [p.title], plan: old.plan, wish: p.words, notes: memo(5000), cuts: old.cuts ?? null, ...(old.places ? { places: old.places } : p.places && { paintings: Object.entries(p.places).map(([page, place]) => ({ page, place })) }) }, p.stop.signal)) {
       if (l.error) throw new Error(l.error)
       if (l.stage) { p.versions.push({ ...old, body: l.body, said: l.did, asked: all.map((w) => w.words).join(' '), changes: [...(old.changes ?? []), l.did], fresh: true, at: Date.now() }); p.now = p.versions.length - 1; p.mark = null; io.changed() }
       if (l.done) done = l.done
@@ -321,10 +342,12 @@ async function waiting(p) {
     if (!done.body) io.news(p, `The change to “${p.title}” was not made. ${done.did}`)
     else {
       const v = p.versions.at(-1)
-      Object.assign(v, { body: done.body, code: done.code, shot: done.shot, parts: done.found.parts.map((x) => x.name ?? x), faults: (done.faults ?? done.found.faults).length, kept: done.kept, fresh: false, ...(done.ways && { ways: done.ways, states: done.states }) })
+      Object.assign(v, { body: done.body, code: done.code, shot: done.shot, parts: done.found.parts.map((x) => x.name ?? x), faults: (done.faults ?? done.found.faults).length, kept: done.kept, fresh: false, looks: done.looks ?? null, ...(done.ways && { ways: done.ways, states: done.states }) })
       const broken = (done.ways ?? []).filter((w) => !w.ok && old.ways?.find((o) => o.name === w.name)?.ok)
       const k = done.kept?.[0]
-      io.news(p, `The change to “${p.title}” is on the board, after ${seconds(from)} seconds. What was changed: ${done.did} They asked: “${v.asked}”. ${!k ? '' : k.kept === 'yes' ? 'The check confirms it.' : `The check says ${k.kept === 'no' ? 'it is not there' : 'it is only partly there'}: ${k.where} Say so honestly.`}${broken.length ? ` And a way through it that worked before does not work completely any more: ${broken.map((w) => w.name).join(', ')}. Say so.` : ''}`, 'changed')
+      const nothing = done.looks !== null && done.looks !== undefined && done.looks < 0.0001
+      const small = !nothing && done.looks !== null && done.looks !== undefined && done.looks < 0.0025
+      io.news(p, `The change to “${p.title}” is on the board, after ${seconds(from)} seconds. What was changed: ${done.did} They asked: “${v.asked}”. ${nothing ? `But nothing looks different on the screen at rest${k?.kept === 'yes' ? `; the difference is in how it behaves: ${k.where} Say exactly that, and where they notice it.` : '. Do not call it done: say so honestly, and ask what they expected to see.'}` : !k ? '' : k.kept === 'yes' ? `The check confirms it: ${k.where}${small ? ' It is a small difference on the screen, so say exactly where to look.' : ''}` : `The check says ${k.kept === 'no' ? 'it is not there' : 'it is only partly there'}: ${k.where} Say so honestly.`}${broken.length ? ` And something that worked before does not work completely any more: ${broken.map((w) => w.steps.find((s) => !s.ok)?.why ?? 'it stops early').join('; ')}. Say so.` : ''}`, 'changed')
     }
   } catch (e) {
     const last = p.versions.at(-1)
@@ -404,7 +427,7 @@ export function again(p) {
   else repaint(p, '')
   io.changed()
 }
-const plain = ({ stop: _, job: __, draft: ___, ...p }) => ({ ...p, directions: p.directions.map((d) => d && { ...d, busy: false, spots: null, laying: undefined }), changing: [], waiting: [], running: false })
+const plain = ({ stop: _, job: __, draft: ___, model: ____, ...p }) => ({ ...p, directions: p.directions.map((d) => d && { ...d, busy: false, spots: null, laying: undefined }), changing: [], waiting: [], running: false })
 /** Everything that is needed to have the project there again. */
 export const snapshot = () => ({ count, focus: at.focus, project, known, pieces: pieces.map((p) => ({ ...plain(p), ...(p.kind === 'explain' && { pages: T.save(p) }) })) })
 export function restore(s) {
@@ -426,7 +449,7 @@ export function restore(s) {
 }
 export const keepable = () => ({
   look: LOOK, project, known,
-  screens: pieces.flatMap((p) => p.versions.filter((v) => v.body).map((v, i) => ({ id: `${p.id}-${i + 1}`, title: p.title, body: v.body, places: v.places ?? null }))),
+  screens: pieces.flatMap((p) => p.versions.filter((v) => v.body).map((v, i) => ({ id: `${p.id}-${i + 1}`, title: p.title, body: v.body, places: v.places ?? null, cuts: v.cuts ?? null }))),
   paintings: pieces.flatMap((p) => p.directions.flatMap((d, i) => (d?.picture64 ? [{ id: `${p.id}-painting-${i + 1}`, picture: d.picture64 }] : [])).concat(p.versions.flatMap((v, i) => (v.picture64 ? [{ id: `${p.id}-picture-${i + 1}`, picture: v.picture64 }] : [])))),
   pieces: pieces.map(({ id, kind, title, words, lines, directions, picked, versions, now, state, why, kept, belongs, notes, read, text, pack }) => ({ id, kind, notes, read, text, pack, ...(kind === 'explain' && { pages: T.know({ id })?.pages }), title, words, lines, directions: directions.map(({ picture64: _, before: __, laying: ___, ...d }) => d), picked, state, why, kept, belongs, now, versions: versions.map(({ said, asked, kept, faults, seen, plan, ways, learned, times }) => ({ said, asked, kept, faults, seen, plan, ways, learned, times })) })),
 })

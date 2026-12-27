@@ -44,12 +44,17 @@ export const pack = (p) => el('article', { class: 'paper', tabindex: '0' },
     el('section', null, el('h3', null, 'What has to exist at the end'), list(p.pack.build)), el('section', null, el('h3', null, 'Decided by you'), list(p.pack.decisions)),
     el('section', null, el('h3', null, 'Only simulated so far'), list(p.pack.simulated)), el('section', null, el('h3', null, 'Checks before it counts as done'), list(p.pack.checks)),
     el('section', null, el('h3', null, 'Open questions'), list(p.pack.open)), el('section', null, el('h3', null, 'Where to begin'), el('p', null, p.pack.first), el('h3', null, 'In the folder'), el('p', { class: 'files' }, p.pack.files.join(', ')))))
+const learned = (f, v) => f.learnings?.length > 0 && el('div', { class: 'learned' }, el('h3', null, 'What it shows'), el('ul', null, (v?.learned ?? f.learnings).filter(Boolean).map((l) => el('li', { 'data-kept': l.kept ?? '' }, l.learning, el('small', null, `${l.kept && l.kept !== 'yes' ? `${l.kept === 'no' ? 'Not there yet' : 'Only partly there'}: ${l.where}` : l.seen}${l.from && l.from !== 'talk' ? ` From ${l.from}.` : ''}`)))))
 /** The flow of a prototype: what can happen, who has the control, and what was learned. It is there before the page is. */
 export function flow(f, v = null) {
   const name = (id) => f.states.find((s) => s?.id === id)?.name ?? id
   const shot = (id) => v?.states?.find((s) => s.id === id)?.shot
+  if (f.works === 'model') return el('div', { class: 'flow', tabindex: '0' }, f.goal && el('p', { class: 'goal' }, f.goal),
+    el('ol', null, f.controls.filter(Boolean).map((c) => el('li', null, el('header', null, el('b', null, c.name), el('small', null, c.kind === 'do' ? 'press' : c.kind === 'value' ? `${c.min} to ${c.max} ${c.unit}` : c.options.join(', '))), el('p', null, c.does)))),
+    v?.states?.length > 0 && [el('h3', null, 'What was tried in it'), el('ol', null, v.states.map((s) => el('li', null, el('img', { src: jpeg(s.shot), alt: '' }), el('header', null, el('b', null, s.name ?? s.id)))))],
+    learned(f, v))
   return el('div', { class: 'flow', tabindex: '0' }, f.goal && el('p', { class: 'goal' }, f.goal),
     el('ol', null, f.states.filter(Boolean).map((s, i) => el('li', null, shot(s.id) && el('img', { src: jpeg(shot(s.id)), alt: '' }), el('header', null, el('b', null, `${i + 1}. ${s.name}`), el('small', null, s.control)), !shot(s.id) && el('p', null, s.sees), el('footer', null, s.actions.map((a) => el('span', null, el('b', null, a.label), ` ${name(a.to)}`)), s.after && el('span', null, `by itself: ${name(s.after)}`))))),
-    f.learnings?.length > 0 && el('div', { class: 'learned' }, el('h3', null, 'What it shows'), el('ul', null, (v?.learned ?? f.learnings).filter(Boolean).map((l) => el('li', { 'data-kept': l.kept ?? '' }, l.learning, el('small', null, `${l.kept && l.kept !== 'yes' ? `${l.kept === 'no' ? 'Not there yet' : 'Only partly there'}: ${l.where}` : l.seen}${l.from && l.from !== 'talk' ? ` From ${l.from}.` : ''}`))))),
+    learned(f, v),
     v?.ways?.length > 0 && el('div', { class: 'learned' }, el('h3', null, 'Ways that were tried'), el('ul', null, v.ways.map((w) => el('li', { 'data-kept': w.ok ? 'yes' : 'no' }, w.name, el('small', null, w.ok ? w.steps.map((s) => s.press).join(', ') : w.steps.find((s) => !s.ok)?.why ?? 'It stops early.'))))))
 }

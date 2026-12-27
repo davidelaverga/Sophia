@@ -1,5 +1,5 @@
 // A local test: a board in Luis's room, where Sophia makes pages with you while you talk. Runs on your own computer only.
-//   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4758
+//   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4759
 // Stops spending at LIMIT dollars (5 by default) each time it is started. The key stays in this process.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -19,7 +19,7 @@ import { work, writePackage } from './work.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const key = process.env.OPENAI_API_KEY
 if (!key) { console.error('Set OPENAI_API_KEY first.'); process.exit(1) }
-const PORT = Number(process.env.PORT ?? 4758)
+const PORT = Number(process.env.PORT ?? 4759)
 const LIMIT = Number(process.env.LIMIT ?? 5)
 if (!(LIMIT > 0 && LIMIT < Infinity)) { console.error(`LIMIT has to be an amount in dollars, such as 1.50. It is “${process.env.LIMIT}”.`); process.exit(1) }
 if (!findChrome()) console.error('Chrome was not found. Links and the check of the screens need it. Set CHROME_PATH if it is in another place.')
@@ -82,6 +82,7 @@ const answers = {
   /** A new piece: the title, the lines and the directions arrive one by one. */
   async begin(b, line, signal) { await at.begin(b, line, signal); line({ done: true }) },
   async decide(b, line, signal) { line({ done: await at.decide(b, signal) }) },
+  async aim(b, line, signal) { line({ done: await at.aim(b, signal) }) },
   async split(b, line, signal) { line({ done: await at.split(b, signal) }) },
   async paint(b, line, signal) { line({ done: await ask.paint(b, signal) }) },
   /** Builds the chosen painting: clears its place, writes the page on top, checks it and looks at it. */
@@ -124,7 +125,7 @@ const answers = {
     mkdirSync(dir, { recursive: true })
     const { screens = [], paintings = [], look, ...rest } = b // the explanations stay in the list as text
     if (look) writeFileSync(join(dir, 'DESIGN.md'), designFile(look))
-    for (const s of screens) if (/^[a-z0-9-]{1,40}$/.test(s.id)) writeFileSync(join(dir, `${s.id}.html`), frame({ look, body: s.body, fonts, at: inside, title: s.title, places: s.places }))
+    for (const s of screens) if (/^[a-z0-9-]{1,40}$/.test(s.id)) writeFileSync(join(dir, `${s.id}.html`), frame({ look, body: s.body, fonts, at: inside, title: s.title, places: s.places, cuts: s.cuts }))
     for (const p of paintings) if (/^[a-z0-9-]{1,40}$/.test(p.id)) writeFileSync(join(dir, `${p.id}.jpg`), Buffer.from(p.picture, 'base64'))
     writeFileSync(join(dir, 'talk.json'), JSON.stringify({ ...rest, spentUsd: Math.round(total() * 1000) / 1000 }, null, 1))
     line({ done: { name } })

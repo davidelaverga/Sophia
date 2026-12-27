@@ -12,7 +12,7 @@ const list = (items, more) => ({ type: 'array', items, ...more })
 
 const REMEMBER = `You keep the memory of a project while a person and Sophia talk and make things. You get the memory so far, what was said since, and what stands on the board. Write the whole memory anew: keep what still holds, add what is new, and drop what was taken back. Only what was really said counts, and only the person decides.
 - goal: what the person is after in this project, in one sentence of at most 25 words. Empty while nobody has said it.
-- decisions: what the person has decided, wants, likes, refuses, or confirmed when Sophia put it to them. Each is one plain sentence of at most 25 words that can be understood alone, exact about the matter: “One browser session, and only one side drives at a time.” What is only a question, a guess of Sophia's, a command such as “show me”, or praise without a matter is none. An order to Sophia is none either: that she should write a report, build or remake a prototype, use a source for it, or prepare it for building says what to do next, not what the product is like. The newest wins where two of them clash. At most 16.
+- decisions: what the person has decided, wants, likes, refuses, or confirmed when Sophia put it to them. Each is one plain sentence of at most 25 words that can be understood alone, exact about the matter: “One browser session, and only one side drives at a time.” What is only a question, a guess of Sophia's, a command such as “show me”, or praise without a matter is none. An order to Sophia is none either: that she should write a report, build or remake a prototype, use a source for it, or prepare it for building says what to do next, not what the product is like. The same holds for using a prototype: moving, setting, pressing or running something in it, such as “put more weight on the left” or “double the range”, only tries it out and changes nothing about the product. The newest wins where two of them clash. At most 16.
 - planned: subjects they said they would still look at or go through one after the other, and have not yet. “Let's take the approaches one by one” means every approach on the board, by its name, except the one they go into first. Leave out what has been looked at since or is on the board as a piece of its own. "title": its name, one to five words; "about": what it is, at most 14 words. At most 6.
 - open: real questions about the product that came up and nobody has settled, at most 14 words each. At most 6.`
 
@@ -82,7 +82,23 @@ ${lines(about.build)}
 
 ## Decided by the person
 ${lines(memory.decisions, 'Nothing was decided explicitly.')}
-${plan ? `
+${plan?.works === 'model' ? `
+## How it behaves
+It is a small working model. The same in \`flow.json\`. Everything is computed from these controls.
+
+| Control | What it takes | What it does |
+| --- | --- | --- |
+${plan.controls.map((c) => `| ${[c.name, c.kind === 'do' ? 'a press' : c.kind === 'value' ? `${c.min} to ${c.max} ${c.unit}, step ${c.step}, at first ${c.start}` : `${c.options.join(', ')}; at first ${c.start}`, c.does].map((x) => String(x).replace(/\|/g, '/').replace(/\n/g, ' ')).join(' | ')} |`).join('\n')}
+
+### Rules
+${plan.rules}
+
+## What was learned and has to stay
+${lines(learned.map((l) => `${l.learning} ${l.seen}${l.kept ? ` (${kept[l.kept]})` : ''} From: ${l.from === 'talk' ? 'the conversation' : l.from}.`))}
+
+## Experiments that were tried
+${lines(ways.map((w) => `${w.name}: ${w.steps.map((x) => `“${x.press}”`).join(', ')}${w.steps.at(-1)?.then ? `. Then ${w.steps.at(-1).then}` : ''}${w.ok ? '' : ' (does not work completely yet)'}`))}
+` : plan ? `
 ## How it behaves
 The same in \`flow.json\`. The words on the buttons are those of the prototype.
 
@@ -122,11 +138,11 @@ ${lines(files)}
 `
 }
 /** Writes the package as a folder, and the same as one file to download. */
-export function writePackage(dir, name, { about, memory, plan, learned, ways, states = [], read, body, look, places, designs = [], fonts, at }) {
+export function writePackage(dir, name, { about, memory, plan, learned, ways, states = [], read, body, look, places, cuts, designs = [], fonts, at }) {
   const folder = join(dir, name)
   mkdirSync(folder, { recursive: true })
   const all = new Map()
-  if (body) all.set('prototype.html', Buffer.from(frame({ look, body, fonts, at, title: about.title, places })))
+  if (body) all.set('prototype.html', Buffer.from(frame({ look, body, fonts, at, title: about.title, places, cuts })))
   if (plan) all.set('flow.json', Buffer.from(JSON.stringify(plan, null, 2)))
   if (look) all.set('LOOK.md', Buffer.from(designFile(look)))
   for (const s of states) if (/^[a-z0-9-]{1,60}$/i.test(s.id) && s.shot) all.set(`states/${s.id}.jpg`, Buffer.from(s.shot, 'base64'))

@@ -1,4 +1,4 @@
-# One project, from exploring to building
+# Prototypes that you run by talking
 
 A local test in Luis's room: talk, look things up, explain, design, try a prototype and prepare it for building, in one conversation and one project. It runs only on this computer.
 The room, the people and the project in it are simulated. The pictures of the room are drawn after Luis's videos, which are still in progress.
@@ -6,7 +6,7 @@ The room, the people and the project in it are simulated. The pictures of the ro
 ## Start
 1. Double-click `start.command`. If the Mac refuses, run `bash start.command` in the Terminal.
 2. Type the OpenAI key in the hidden window. It stays in the running program and is not saved.
-3. Chrome opens http://localhost:4758. Press **Talk with Sophia** and allow the microphone.
+3. Chrome opens http://localhost:4759. Press **Talk with Sophia** and allow the microphone.
 
 Node 22 or later and Google Chrome are needed. Spending stops at $5. For another limit: `LIMIT=2 bash start.command`.
 
@@ -15,7 +15,10 @@ Talk as you would with a colleague, in any order. Nothing has to be pressed firs
 - "What do you think about agents that use a browser?" You only talk. Nothing appears on the board.
 - "Who has the best one at the moment?" She looks it up on the web and answers.
 - "Show me one design direction for a shared browser." Or three. If you do not say how many, she asks.
-- "Build me a prototype of that." It is built directly.
+- "Build me a prototype of that." It is built directly, from the painted design you like if there is one.
+- "Show me how it works." She operates it in front of you and tells you what happens.
+- "Double the range and run it again." She does it in the prototype, in about a second. Nothing is built for it.
+- "Make the dial bigger." That changes the design and makes a new version.
 - "Look at this repository" with a link, then: "Remake the prototype with these learnings."
 - "What changed from before?"
 - "I would like a thorough report on how others solve this, while we go on here."
@@ -26,7 +29,10 @@ Links, documents, pictures and code go into **Bring something**, into the line a
 ## How it works
 - **Who does it** is decided from every sentence: only talk, a quick look on the web, work on the board, a specialist in the background, or a package for a coding tool. When it is unclear, she asks one short question. When she is unsure between talking and making, she talks.
 - **Designs** are paintings (about 30 seconds): one, or as many as you ask for. They are for exploring. A prototype does not need one.
-- **Prototypes** begin with their flow, which is on the board in under a minute. Then the page is written, and every way through it is pressed. What does not work is repaired. "Remake it" makes a new version of the same prototype, and the version before stays.
+- **Prototypes** begin with a plan, which is on the board in under a minute. Where something is understood by trying, it becomes a small working model: everything is computed from its controls, and any order works. Where it is about screens and steps, it becomes a flow. Then the page is written and tried: every control, every experiment, every way. What does not work is repaired, and what is still wrong is told.
+- **From the design.** The painted place stays behind the prototype. The things that move are cut out of the painting as pictures of their own, so the prototype looks like the design.
+- **Using it by voice.** A small glass orb flies to the control and moves it. You can use the same controls by hand at any time. Only what is really on the screen can be operated.
+- **Changes** are compared with the moment before, picture by picture. If nothing looks different, she says so. "Remake it" makes a new version of the same prototype, and the version before stays.
 - **The memory of the project** (its goal, what you decided, what was learned, what you still want to look at) goes into every next step. A learning only counts as built in after it was looked for on the page.
 - **Project** at the bottom right shows everything: designs, prototypes with their versions, explanations, reports, packages, conversations and sources. A line of a conversation opens what it made.
 - **The specialist** is a stand-in here, a model with web search. This page is not connected to the real ones.
@@ -37,13 +43,14 @@ Links, documents, pictures and code go into **Bring something**, into the line a
 | --- | --- |
 | Voice, and seeing the board | GPT-Live 1.2 |
 | What is meant | GPT-6 Luna through the Decisions API |
-| Painted directions and changes in them | GPT Image 2.6 Sunburst |
+| Painted directions, changes in them, and the things cut out of them | GPT Image 2.6 Sunburst |
 | Writing prototypes, pages and explanations | GPT-6.3 Astra |
-| Brief, flow, memory, reading, reports, packages, changes and repairs | GPT-6.2 Sol |
+| Brief, plan, memory, reading, reports, packages, changes and repairs | GPT-6.2 Sol |
 | Checking the brief, choosing what to open | GPT-6 Luna |
 
 ## Known limits
-- The place behind a page is one still picture. People in it do not move, and there is no phone version.
+- The place behind a page is one still picture. People in it do not move, a thing that was cut out is seen from one side only, and there is no phone version.
+- Sophia operates by the words you say. When two controls could be meant, she takes the likelier one and says which.
 - Pages do not keep anything: a sign-in or a sent message is played out.
 - Only the last project is kept, in `runs/last.json`. After a reload, press **Go on where you stopped**.
 - What a prototype does with the world outside, such as a browser that Sophia uses, is played out.

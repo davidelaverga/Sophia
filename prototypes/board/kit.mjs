@@ -176,6 +176,36 @@ if(names.length||typeof window.go!=='function')window.go=(n)=>{const to=names.fi
 if(names.length)go(names.find((x)=>like(x)===like(document.body.dataset.start||''))||names[0])
 addEventListener('click',(e)=>{const a=e.target.closest?.('[data-go]');if(a&&!e.defaultPrevented){e.preventDefault();go(a.dataset.go)}})
 addEventListener('submit',(e)=>{const a=e.submitter?.closest('[data-go]')||e.target.closest('[data-go]');if((e.submitter?.formMethod||e.target.method)!=='dialog')e.preventDefault();if(a)go(a.dataset.go)})
+/* What can be done in the page, by hand or by Sophia. A model names its own controls; of a flow they are read from the screen. */
+const wait=(ms)=>new Promise((r)=>setTimeout(r,ms))
+const there=(e)=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&!e.closest('[hidden]')&&getComputedStyle(e).visibility==='visible'}
+const spot=(n)=>[...document.querySelectorAll('[data-control]')].find((e)=>like(e.dataset.control)===like(n)&&there(e))
+const short=(v)=>typeof v==='number'?Math.round(v*100)/100:typeof v==='string'?v.replace(/\\s+/g,' ').slice(0,160):Array.isArray(v)?v.slice(0,6).map(short):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).slice(0,14).map(([k,x])=>[k,short(x)])):v
+const known=()=>{try{return window.model?.state?.()??null}catch{return null}}
+const called=(e)=>(e.getAttribute('aria-label')||(e.labels?.[0]?.innerText??'')||name(e)).replace(/\\s+/g,' ').trim().slice(0,40)
+const fields=()=>[...document.querySelectorAll('button,[role=button],input[type=range],input[type=checkbox],[role=switch],select')].filter((e)=>there(e)&&!e.disabled&&called(e)&&!e.closest('[data-away]'))
+const kindOf=(e)=>e.type==='range'?'value':e.tagName==='SELECT'?'choice':e.type==='checkbox'||e.getAttribute('role')==='switch'?'choice':'do'
+const isOn=(e)=>e.type==='checkbox'?e.checked:e.getAttribute('aria-checked')==='true'
+const controls=()=>{const m=window.model
+if(m&&Array.isArray(m.controls)){const s=known()??{};return m.controls.slice(0,14).map((c)=>({...short(c),options:c.options?.slice(0,24).map(String),...(c.kind!=='do'&&{now:s[c.name]})}))}
+return fields().slice(0,14).map((e)=>{const k=kindOf(e);return{name:called(e),kind:k,...(k==='value'&&{min:+e.min||0,max:+(e.max||100),step:+e.step||1,unit:e.dataset.unit||'',now:+e.value}),...(e.tagName==='SELECT'?{options:[...e.options].map((o)=>o.text),now:e.selectedOptions[0]?.text}:k==='choice'?{options:['on','off'],now:isOn(e)?'on':'off'}:{})}})}
+const picture=()=>window.model?short(known()??{}):{screen:document.getElementById('flow')?.dataset.state??'',shown:(document.getElementById('flow')??document.body).innerText.replace(/\\s+/g,' ').trim().slice(0,500)}
+let orb=null,resting=0
+const fly=async(e)=>{if(!e)return;if(!orb){orb=document.createElement('i');orb.setAttribute('aria-hidden','true');orb.id='studio-orb';orb.style.cssText='all:initial;position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;z-index:2147483000;pointer-events:none;background:radial-gradient(circle at 32% 28%,#fff 0 8%,#e3dcff 20%,#a694f5 48%,#6d5bd0 78%,#4c3bb0);box-shadow:0 6px 18px rgba(76,59,176,.45),0 0 0 7px rgba(140,122,240,.2);opacity:0;transition:transform .6s cubic-bezier(.3,.8,.3,1),opacity .25s;transform:translate('+(innerWidth-40)+'px,'+(innerHeight+20)+'px)';document.documentElement.append(orb);orb.getBoundingClientRect()}
+clearTimeout(resting);const r=e.getBoundingClientRect();orb.style.opacity='1';orb.style.transform='translate('+Math.min(innerWidth-20,r.right-Math.min(16,r.width/4))+'px,'+Math.min(innerHeight-20,r.bottom-Math.min(12,r.height/4))+'px)';await wait(640);orb.animate?.([{scale:'1'},{scale:'.72'},{scale:'1'}],{duration:240});await wait(120);resting=setTimeout(()=>{orb.style.opacity='0'},1600)}
+const setTo=(e,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,v);for(const n of['input','change'])e.dispatchEvent(new Event(n,{bubbles:true}))}
+/** Does one thing in the page as a person would, with the orb where it happens. Says what is so afterwards. In a flow the next button may come a moment later, after a screen such as “Sending”. */
+window.operate=async(n,value,began=()=>{})=>{const look=()=>controls().find((x)=>like(x.name)===like(n));let c=look();for(let i=0;!c&&!window.model&&i<40;i++){await wait(150);c=look()}
+if(!c)return{ok:false,why:'“'+n+'” is not there right now',state:picture(),controls:controls()}
+let ok=true,why=null
+try{if(window.model){await fly(spot(c.name));began();const v=c.kind==='do'?undefined:c.kind==='value'?Number(value):value
+await Promise.race([Promise.resolve(window.model.do(c.name,v)),wait(20000)])
+if(c.kind==='value'&&Math.abs(Number(known()?.[c.name])-v)>1e-6)ok=false,why='“'+c.name+'” is '+known()?.[c.name]+' and not '+v}
+else{const e=fields().find((x)=>like(called(x))===like(c.name));e.scrollIntoView?.({block:'nearest'});await fly(e);began()
+if(c.kind==='do')e.click();else if(c.kind==='value'){const from=+e.value,to=Number(value);for(let i=1;i<=8;i++){setTo(e,String(from+(to-from)*i/8));await wait(35)}}else if(e.tagName==='SELECT'){e.value=[...e.options].find((o)=>like(o.text)===like(value))?.value??e.value;e.dispatchEvent(new Event('change',{bubbles:true}))}else if(isOn(e)!==(value==='on'))e.click()
+await wait(450)}}catch(x){ok=false;why=String(x?.message??x).slice(0,140)}
+return{ok,why,state:picture(),controls:controls()}}
+let spoken='',before='';setInterval(()=>{if(parent===window)return;const now=JSON.stringify({controls:controls(),state:picture()});if(now===before&&now!==spoken){spoken=now;say({model:JSON.parse(now)})}before=now},450)
 const kept=document.getElementById('studio-icons')
 if(kept){const all=JSON.parse(kept.textContent);const put=()=>{for(const i of document.querySelectorAll('i[data-icon]')){const d=all[i.dataset.icon];if(!d)continue;const s=document.createElementNS('http://www.w3.org/2000/svg','svg');for(const a of i.attributes)if(a.name!=='data-icon'&&a.name!=='class')s.setAttribute(a.name,a.value);s.setAttribute('class',('i '+i.className).trim());s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.innerHTML=d;i.replaceWith(s)}};put();new MutationObserver(put).observe(document.body,{childList:true,subtree:true})}
 const tell=()=>say({parts:all().map((el)=>({name:el.dataset.part,away:el.hasAttribute('data-away'),controls:[...new Set([...el.querySelectorAll('button,input,select,textarea,a[href],[role=tab],[role=switch]')].map(name).filter(Boolean))].slice(0,14)}))})
@@ -186,6 +216,7 @@ if('lit'in m)all().forEach((el)=>el.toggleAttribute('data-lit',el.dataset.part==
 if('fact'in m)document.querySelectorAll('[data-fact]').forEach((el)=>el.toggleAttribute('data-lit',el.dataset.fact.split(/[\\s,]+/).includes(String(m.fact))))
 if(m.away)all().forEach((el)=>{if(el.dataset.part===m.away)el.toggleAttribute('data-away',m.on)})
 if(m.page)go(m.page)
+if(m.use)(async()=>{const done=[];for(const s of m.use.steps){const r=await window.operate(s.name,s.value,()=>say({began:m.use.id,name:s.name}));done.push({...s,ok:r.ok,why:r.why,state:r.state,controls:r.controls});if(!r.ok)break}say({used:m.use.id,done})})()
 if('draft'in m){document.body.innerHTML=m.draft;const start=document.body.dataset.start||'';let own=null;const pages=[...document.querySelectorAll('[data-page]')];for(const p of pages){if(!own&&(!start||like(p.dataset.page)===like(start)))own=p;p.hidden=p!==own;p.style.display=''}
 if(start&&!own){own=document.createElement('section');own.dataset.page=start;document.body.append(own)}}
 if(m.ask||m.away)tell()})
@@ -195,10 +226,12 @@ if(document.readyState==='complete')tell();else addEventListener('load',tell)
 })()`
 const guard = (from) => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:${from ? ` ${from}` : ''}">`
 
-/** One screen as a whole document. `places` are the painted places behind its pages. `at` says where a font file is found, `from` which address fonts may come from. */
-export function frame({ look, body = '', fonts, at, from, title = 'Screen', page = '', places = null }) {
+/** Puts the cut-out pictures in where the code names them, as cut:name. */
+export const cutIn = (body, cuts) => (cuts ? body.replace(/cut:([a-z0-9-]+)/g, (all, n) => cuts[n]?.url ?? all) : body)
+/** One screen as a whole document. `places` are the painted places behind its pages, `cuts` the things of the painting that move. `at` says where a font file is found, `from` which address fonts may come from. */
+export function frame({ look, body = '', fonts, at, from, title = 'Screen', page = '', places = null, cuts = null }) {
   const v = values(look)
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">${guard(from)}<title>${title.replace(/[<&]/g, ' ')}</title><style>${faces([v.head, v.text, v.mono], fonts, at)}${variables(v, fonts)}${kit(v)}${Object.entries(places ?? {}).map(([n, b], _, all) => `${all.length > 1 ? `[data-page="${n.replace(/["\\<]/g, ' ')}"]` : 'body'}{background:url(data:image/jpeg;base64,${b.split(',').pop()}) 0 0/100% 100% no-repeat}`).join('')}</style></head><body${page ? ` data-start="${page.replace(/["<&]/g, ' ')}"` : ''}>${body}<script>${STAGE}</script></body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">${guard(from)}<title>${title.replace(/[<&]/g, ' ')}</title><style>${faces([v.head, v.text, v.mono], fonts, at)}${variables(v, fonts)}${kit(v)}${Object.entries(places ?? {}).map(([n, b], _, all) => `${all.length > 1 ? `[data-page="${n.replace(/["\\<]/g, ' ')}"]` : 'body'}{background:url(data:image/jpeg;base64,${b.split(',').pop()}) 0 0/100% 100% no-repeat}`).join('')}</style></head><body${page ? ` data-start="${page.replace(/["<&]/g, ' ')}"` : ''}>${cutIn(body, cuts)}<script>${STAGE}</script></body></html>`
 }
 /** A page a model has written as a whole, with only the lock and the fonts added. */
 export function adopt({ html, fonts, at, from }) {

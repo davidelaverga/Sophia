@@ -10,6 +10,6 @@ if [ -z "$OPENAI_API_KEY" ]; then
   fi
   export OPENAI_API_KEY
 fi
-address="http://localhost:${PORT:-4758}"
+address="http://localhost:${PORT:-4759}"
 ( for _ in $(seq 40); do curl -s -o /dev/null "$address" && { command -v open >/dev/null && { open -a "Google Chrome" "$address" 2>/dev/null || open "$address"; }; break; }; sleep 0.25; done ) &
 exec node server.mjs

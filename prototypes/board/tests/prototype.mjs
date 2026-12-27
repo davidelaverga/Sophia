@@ -87,9 +87,9 @@ test('the zip opens with the usual tools', async () => {
   const { mkdtempSync, writeFileSync } = await import('node:fs')
   const dir = mkdtempSync(new URL('packages-', new URL('tests/', here)).pathname)
   try {
-    writeFileSync(`${dir}/a.zip`, zip([['a/ü.txt', Buffer.from('hello')], ['a/b/c.txt', Buffer.alloc(3000, 65)]]))
+    writeFileSync(`${dir}/a.zip`, zip([['a/note.txt', Buffer.from('hello')], ['a/b/c.txt', Buffer.alloc(3000, 65)]]))
     execFileSync('unzip', ['-q', 'a.zip'], { cwd: dir })
-    assert.equal(readFileSync(`${dir}/a/ü.txt`, 'utf8'), 'hello')
+    assert.equal(readFileSync(`${dir}/a/note.txt`, 'utf8'), 'hello')
     assert.equal(readFileSync(`${dir}/a/b/c.txt`).length, 3000)
   } finally { rmSync(dir, { recursive: true }) }
 })

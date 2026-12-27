@@ -77,7 +77,8 @@ function live(where, p, n = p.now) {
   const sig = `${n} ${v?.body.length} ${v?.at}`
   if (s.sig !== sig && v) {
     s.sig = sig
-    s.show(frame({ look: LOOK, body: v.body, fonts, at: fontAt, from: location.origin, title: p.title, places: v.places })).then(() => { if (p.marking) s.post({ marks: true }) })
+    if (n === p.now) p.model = null
+    s.show(frame({ look: LOOK, body: v.body, fonts, at: fontAt, from: location.origin, title: p.title, places: v.places, cuts: v.cuts })).then(() => { if (p.marking) s.post({ marks: true }) })
   }
   return s.box
 }
@@ -92,10 +93,34 @@ function marking(p, on) {
   if (on) { p.compare = false; $('#words').focus() }
   draw()
 }
+/** The screen of a prototype that is really in front of them now. */
+const inFront = (p) => [...stages.values()].find((s) => s.p === p && s.where === at.view && s.box.isConnected && s.box.offsetWidth > 0)
+const used = new Map() // what Sophia is operating, until the page says what came of it
+let uses = 0
+/** Sophia operates a prototype: one thing after the other, where they can see it. Says what is so afterwards. */
+M.io.use = async (p, steps) => {
+  p.flowing = false
+  p.compare = false
+  marking(p, false)
+  draw()
+  for (let i = 0; i < 60 && !(inFront(p) && p.model); i++) await new Promise((r) => setTimeout(r, 100))
+  const s = inFront(p)
+  if (!s) throw new Error('the prototype did not come to the front')
+  const id = ++uses
+  return new Promise((done, fail) => {
+    const late = setTimeout(() => { used.delete(id); fail(new Error('the prototype does not answer')) }, 24000 * steps.length)
+    used.set(id, (all) => { clearTimeout(late); used.delete(id); done(all) })
+    s.post({ use: { id, steps } })
+  })
+}
+/** Puts a prototype back to how it opens. */
+M.io.fresh = async (p) => { const s = inFront(p); if (s) { s.sig = ''; draw() } }
 addEventListener('message', (e) => {
   if (e.data?.studio !== 1) return
   const s = [...stages.values()].find((x) => x.is(e.source))
   if (!s) return
+  if (e.data.used) { const all = Array.isArray(e.data.done) ? e.data.done : []; const m = all.at(-1); if (m?.controls) s.p.model = { controls: m.controls, state: m.state }; return used.get(e.data.used)?.(all) }
+  if (e.data.model) { if (s === inFront(s.p)) { s.p.model = e.data.model; M.inform() } return }
   if (e.data.key === 'Escape') back()
   else if ('state' in e.data) { s.p.standing = String(e.data.state).slice(0, 60); M.inform() }
   else if ('mark' in e.data && s.p.marking) { s.p.mark = e.data.mark ? { name: String(e.data.mark).slice(0, 60), rect: e.data.rect?.map(Number) } : null; $('#words').focus(); draw() }
@@ -112,7 +137,7 @@ M.io.compare = (p, on) => { p.compare = on && p.now > 0; marking(p, false); draw
 
 // ---------- parts that the room, the wall and the large view share ----------
 const button = (words, on, more = {}) => el('button', { type: 'button', class: 'pill', ...more, onclick: on }, words)
-const STEPS = { page: ['Brief', 'Paint', 'Look'], picture: ['Brief', 'Paint', 'Ready'], explain: ['Read', 'Explain', 'Ready'], proto: ['Flow', 'Build', 'Try', 'Ready'], report: ['Hand over', 'Research', 'Ready'], package: ['Prepare', 'Ready'] }
+const STEPS = { page: ['Brief', 'Paint', 'Look'], picture: ['Brief', 'Paint', 'Ready'], explain: ['Read', 'Explain', 'Ready'], proto: ['Plan', 'Build', 'Try', 'Ready'], report: ['Hand over', 'Research', 'Ready'], package: ['Prepare', 'Ready'] }
 const STEP = { reading: 0, brief: 0, painting: 1, pick: 2, planning: 0, building: 1, testing: 2, working: 1, packing: 0, ready: 4 }
 function steps(p) {
   const names = STEPS[p.kind]
@@ -126,7 +151,7 @@ function status(p) {
   const n = p.kind === 'proto' && p.versions.length ? ` version ${p.versions.length + (p.versions.at(-1).fresh ? 0 : 1)}` : ''
   const many = p.directions.length || p.count
   return { reading: ['busy', p.reading ?? 'Sophia reads up on it', `Before anything is made, ${s} s`], brief: ['busy', `Sophia is setting it up, ${s} s`, more], painting: ['busy', `Sophia is painting ${many === 1 ? 'one direction' : `${P.NUMBER[many]} directions`}, ${s} s`, more], pick: ['ask', p.settled || p.picked !== null || many === 1 ? (many === 1 ? 'One direction' : `${P.NUMBER[many][0].toUpperCase()}${P.NUMBER[many].slice(1)} directions`) : 'Which one do you like?', p.kind === 'picture' ? 'Open one to mark a part and change it.' : 'Say what should be different, or let Sophia build a prototype from one.'],
-    planning: ['busy', `Sophia works out the flow of${n || ' the prototype'}, ${s} s`, more], building: ['busy', `Sophia is building${n || ' the prototype'}, ${s} s`, n ? 'You still see the version before' : 'This is its flow. The page you can press takes its place.'], testing: ['busy', `You can try it. Sophia tries every way through it, ${s} s`, more],
+    planning: ['busy', `Sophia works out the plan of${n || ' the prototype'}, ${s} s`, more], building: ['busy', `Sophia is building${n || ' the prototype'}, ${s} s`, n ? 'You still see the version before' : 'This is its plan. The page you can use takes its place.'], testing: ['busy', `You can try it. Sophia tries it too, ${s} s`, more],
     working: ['busy', p.reading ?? `The specialist is working, ${s} s`, `In the background, ${s} s. A stand-in does this here.`], packing: ['busy', `Sophia puts the package together, ${s} s`, 'Nothing is sent'],
     explaining: ['busy', p.reading ?? `Sophia is writing it, ${s} s`, p.reading ? `Before she explains, ${s} s` : more], stopped: ['bad', `It stopped ${p.failed ?? ''}`, p.why],
     ready: ['good', p.versions.length > 1 ? `Version ${p.now + 1}: ${p.versions[p.now].said}` : p.kind === 'explain' ? (T.telling() ? 'Sophia explains' : 'It stays here') : p.kind === 'package' ? 'Ready to download' : p.took >= 90 ? `Ready after ${Math.floor(p.took / 60)} min${p.took % 60 ? ` ${p.took % 60} s` : ''}` : p.took ? `Ready after ${p.took} s` : 'Ready', missing(p)] }[p.state]
@@ -137,6 +162,7 @@ function missing(p) {
   if (p.kind === 'package') return 'Nothing was sent. You take it along yourself.'
   const v = P.shown(p)
   if (p.kind !== 'proto' || !v?.ways) return 'It stays here.'
+  if (v.plan?.works === 'model') { const c = (p.model?.controls ?? v.plan.controls).map((x) => x.name); return `Say it or do it yourself: ${c.slice(0, 4).join(', ')}${v.ways.some((w) => !w.ok) ? '. Not everything in it works yet' : ''}` }
   const good = v.ways.filter((w) => w.ok).length
   const not = (v.learned ?? []).filter((l) => l.kept && l.kept !== 'yes').length
   return `${good === v.ways.length ? good === 1 ? 'The way through it works' : `All ${P.NUMBER[good] ?? good} ways through it work` : `${good} of ${v.ways.length} ways through it work completely`}${not ? `. ${not} of ${v.learned.length} points ${not === 1 ? 'is' : 'are'} not fully there, see “Flow”` : ''}`
@@ -152,7 +178,7 @@ function actions(p, where) {
   if (p.kind === 'picture') return [button('Change a part', () => openPicture(p), { class: 'pill dark' }), p.now > 0 && button('Take it back', () => P.goTo(p, p.now - 1)), !p.kept && button('Keep it', () => { p.kept = true; M.save(); draw() })]
   if (p.kind === 'report') return [!large && button('Open it', () => { at.focus = p.id; setView('open') }, { class: 'pill dark' }), button('Copy the text', () => copy(`# ${p.title}\n\n${p.text}\n\nRead for it:\n${p.read.map((x) => `- ${x.title}${x.url ? ` ${x.url}` : ''}`).join('\n')}`))]
   if (p.kind === 'package') return [el('a', { class: 'pill dark', href: `/packages/${p.pack.name}.zip`, download: `${p.pack.name}.zip` }, 'Download the folder'), button('Copy the task', () => copy(p.pack.task)), !large && button('Open it', () => { at.focus = p.id; setView('open') })]
-  return [!large && button('Open it', () => { at.focus = p.id; setView('open') }, { class: 'pill dark' }), button('Ask for a change', () => { at.focus = p.id; p.flowing = false; marking(p, true) }), p.now > 0 && button(p.compare ? 'Only now' : 'Before and now', () => { p.flowing = false; M.io.compare(p, !p.compare) }), button(p.flowing ? 'The page' : 'Flow', () => { p.flowing = !p.flowing; p.compare = false; draw() }), large && button('Prepare for building', () => { at.focus = p.id; M.type('Prepare the package for building this prototype.') }, { class: 'pill violet' })]
+  return [!large && button('Open it', () => { at.focus = p.id; setView('open') }, { class: 'pill dark' }), large && !p.flowing && button('Show me how it works', () => M.showHow(p)), button('Ask for a change', () => { at.focus = p.id; p.flowing = false; marking(p, true) }), p.now > 0 && button(p.compare ? 'Only now' : 'Before and now', () => { p.flowing = false; M.io.compare(p, !p.compare) }), button(p.flowing ? 'The page' : P.shown(p)?.plan?.works === 'model' ? 'How it is made' : 'Flow', () => { p.flowing = !p.flowing; p.compare = false; draw() }), large && button('Prepare for building', () => { at.focus = p.id; M.type('Prepare the package for building this prototype.') }, { class: 'pill violet' })]
 }
 const copy = (t) => navigator.clipboard.writeText(t).then(() => M.io.say('Copied.'), () => M.io.say('This browser did not allow copying.'))
 function pickIt(p, n) { closePainting(); const made = M.choose(p, n); if (made) M.chose(p, n, made) }
@@ -163,7 +189,7 @@ function paintings(p) {
     const d = p.directions[n]
     return el('figure', { 'data-is': d?.busy ? 'busy' : d?.error ? 'bad' : '' },
       el('button', { type: 'button', class: 'canvas', disabled: !d?.picture64, 'aria-label': d ? `See “${d.name}” large` : 'Not there yet', onclick: () => openPainting(p, n) }, d?.picture64 ? [el('img', { src: jpeg(d.picture64), alt: '' }), spots(d.spots)] : el('span', null, d?.error ? `It did not arrive: ${d.error}` : d ? 'is being painted' : '')),
-      el('figcaption', null, el('b', { class: 'n' }, String(n + 1)), el('div', null, el('b', null, d?.name ?? ''), el('small', null, d?.idea ?? '')), d?.picture64 && (p.directions.length > 1 || p.kind === 'picture') && button(p.kind === 'picture' ? 'Take this one' : p.picked === n ? 'Build it again' : 'Build a prototype', () => pickIt(p, n))))
+      el('figcaption', null, el('b', { class: 'n' }, String(n + 1)), el('div', null, el('b', null, d?.name ?? ''), d?.picture64 && el('span', { class: 'kind' }, 'Picture'), el('small', null, d?.idea ?? '')), d?.picture64 && (p.directions.length > 1 || p.kind === 'picture') && button(p.kind === 'picture' ? 'Take this one' : p.picked === n ? 'Build it again' : 'Build a prototype', () => pickIt(p, n))))
   })
 }
 let editing = null
@@ -188,7 +214,7 @@ function content(e, where, p) {
   if (choosing(p)) return slot(e, chooseKey(p), () => [paint(p), brief(p, true)])
   if (p.kind === 'report') return slot(e, `report ${p.id} ${p.state} ${p.reading}`, () => (p.state === 'ready' ? report(p) : el('div', { class: 'wait' }, el('h3', null, p.state === 'stopped' ? 'It stopped' : 'The specialist is working'), el('p', null, p.reading ?? p.why), el('p', { class: 'note' }, `The task: ${p.words}`))))
   if (p.kind === 'package') return slot(e, `package ${p.id} ${p.state}`, () => (p.pack ? pack(p) : el('div', { class: 'wait' }, el('h3', null, 'The package'), el('p', null, p.why || 'The goal, the decisions, the prototype, what is only simulated, and the checks come together here.'))))
-  if (p.kind === 'proto' && (!p.versions.length || p.flowing)) { const v = p.flowing ? P.shown(p) : null; const f = v?.plan ?? p.flow; return slot(e, `flow ${p.id} ${p.now} ${v?.learned?.length} ${v?.ways?.length} ${f?.states.length} ${f?.learnings.length} ${p.state === 'reading'}`, () => (f?.states.length ? flow(f, v) : el('div', { class: 'wait' }, el('h3', null, 'First the flow'), el('p', null, 'What can happen, who has the control, and what can go wrong. It appears here in a moment.')))) }
+  if (p.kind === 'proto' && (!p.versions.length || p.flowing)) { const v = p.flowing ? P.shown(p) : null; const f = v?.plan ?? p.flow; return slot(e, `flow ${p.id} ${p.now} ${v?.learned?.length} ${v?.ways?.length} ${f?.states.length} ${f?.controls?.length} ${f?.learnings.length} ${p.state === 'reading'}`, () => (f?.states.length || f?.controls?.length ? flow(f, v) : el('div', { class: 'wait' }, el('h3', null, 'First the plan'), el('p', null, 'What it does, what can be operated in it, and what can go wrong. It appears here in a moment.')))) }
   if (p.kind !== 'explain' && !p.versions.length) return slot(e, `brief ${p.id} ${p.state} ${briefKey(p)}`, () => [brief(p, p.state === 'brief')])
   if (p.compare && p.now > 0) return slot(e, `compare ${p.id} ${p.now}`, () => compared(where, p))
   stands(e, where, p)
@@ -423,7 +449,7 @@ function openPainting(p, n) {
   const step = (by) => { const all = p.directions.map((_, i) => i).filter((i) => p.directions[i]?.picture64); d.mark = null; openPainting(p, all[(all.indexOf(n) + by + all.length) % all.length]) }
   const can = choosing(p)
   fill($('#painting'), can ? markable(d, d.picture64, d.spots) : el('div', { class: 'big' }, el('img', { src: jpeg(d.picture64), alt: `The painting “${d.name}”` })),
-    el('div', { class: 'tab' }, p.directions.length > 1 && button('Before', () => step(-1), { class: 'pill before' }), el('span', null, el('b', null, `${n + 1}. ${d.name}`), el('small', null, can ? 'Press or draw around a part, then say or write what should change.' : d.idea)), p.directions.length > 1 && button('Next', () => step(1), { class: 'pill next' }), can && d.before?.length > 0 && button('Take it back', () => { P.unpaint(p); openPainting(p, n) }), can && button(p.kind === 'picture' ? 'Take this one' : 'Build a prototype', () => pickIt(p, n), { class: 'pill dark' }), button('Close', closePainting)))
+    el('div', { class: 'tab' }, el('span', { class: 'kind' }, 'Picture'), p.directions.length > 1 && button('Before', () => step(-1), { class: 'pill before' }), el('span', null, el('b', null, `${n + 1}. ${d.name}`), el('small', null, can ? 'Press or draw around a part, then say or write what should change.' : d.idea)), p.directions.length > 1 && button('Next', () => step(1), { class: 'pill next' }), can && d.before?.length > 0 && button('Take it back', () => { P.unpaint(p); openPainting(p, n) }), can && button(p.kind === 'picture' ? 'Take this one' : 'Build a prototype', () => pickIt(p, n), { class: 'pill dark' }), button('Close', closePainting)))
   $('#painting').hidden = false
 }
 M.io.painting = openPainting
