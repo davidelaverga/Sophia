@@ -31,13 +31,17 @@ export function hoursMeant({ from, until }) {
   const last = Number.isFinite(until) ? Math.ceil(until) : 22
   return { from: first, until: Math.min(first + 24, last > first ? last : last + 24) }
 }
+const WET = new Set(['rain', 'snow', 'thunder'])
+/** Below this it most likely stays dry, whatever the service draws for that hour: «then rain» would say more than it knows. */
+const LIKELY = 35
+const looksLike = ({ sky, wet }) => (WET.has(sky) && wet !== null && wet < LIKELY ? 'mostly dry clouds' : sky)
 /** «clear until 3:00, then cloudy». */
-function skies(hours) {
+function skies(all) {
+  const hours = all.map((one) => ({ ...one, sky: looksLike(one) }))
   const runs = hours.filter(({ sky }, i) => sky !== hours[i - 1]?.sky)
   if (runs.length > 3) return [...new Set(runs.map(({ sky }) => sky))].join(', ')
   return runs.map(({ sky }, i) => `${sky}${runs[i + 1] ? ` until ${said(runs[i + 1].hour)}` : ''}`).join(', then ')
 }
-const WET = new Set(['rain', 'snow', 'thunder'])
 /** Whether it gets wet is what most want to know: how likely, and when it is likeliest. */
 function wetSaid(hours) {
   const its = hours.filter(({ wet }) => wet !== null)
@@ -46,6 +50,7 @@ function wetSaid(hours) {
   const falls = hours.find(({ sky }) => WET.has(sky))?.sky
   const what = falls === 'snow' ? 'snow' : 'rain'
   if (most.wet < 15) return `no ${what} expected, the chance is ${String(most.wet)}% at most`
+  if (most.wet < LIKELY) return `a small chance of ${what}, ${String(most.wet)}% at most, at ${said(most.hour)}`
   return `the chance of ${what} is highest at ${said(most.hour)}, with ${String(most.wet)}%`
 }
 /** All of it in a few words, exactly as it was forecast. */
@@ -75,7 +80,7 @@ export const weatherer = ({ shaped, talk, travel, model, now = () => new Date() 
       signal,
     })
     const [place, date] = [is.place.trim(), isDate(is.date) ? is.date : '']
-    if (place === '' || date === '') return { place, day: '', when: '', says: '', source: null, hours: [] }
+    if (place === '' || date === '') return { place, day: '', when: '', says: '', short: '', source: null, hours: [] }
     const { from, until } = hoursMeant(is)
     const at = await travel.locates(place, signal)
     const sky = at && (await travel.sky(at, date, signal, { from, to: until - 1 }))
@@ -85,6 +90,8 @@ export const weatherer = ({ shaped, talk, travel, model, now = () => new Date() 
       day: dayOf(date),
       when: `${said(from)} to ${said(until)}`,
       says: hours.length > 0 ? skyInWords(hours) : '',
+      // What most want to know first, by itself.
+      short: hours.length > 0 ? wetSaid(hours) || skies(hours) : '',
       source: hours.length > 0 ? sky.source : null,
       hours,
     }

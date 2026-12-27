@@ -577,6 +577,7 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
               ),
             ]),
         ...table.questionsOf(things),
+        table.alsoOf(choices.length > 0),
         choice('finished', 'Have they finished saying it, or are they still in the middle of it?', FINISHED),
         ...(has ? [...ofText(letter, picture), choice('on', 'If they want a picture, what is it for?', ON_TEXT)] : []),
         ...(picture
@@ -597,7 +598,7 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
           : []),
       ]
       const answers = await decides('understand', input, questions, signal)
-      const is = chosen(table.named(answers ?? [], latest, things), choices, things)
+      const is = table.hereFirst(chosen(table.named(answers ?? [], latest, things), choices, things), latest, choices)
       // Whatever is to become of the words on the picture, neither the text nor the painting changes with it.
       const ofWords = is.part === 'words' || (picture?.words && is.part === null && LOOKS.test(latest))
       return ofWords ? { ...is, part: null, ...(ON_PICTURE.has(is.action) && { action: 'words' }) } : is
@@ -767,8 +768,8 @@ export function chosen(answers, choices, things = []) {
   if (isTaken) isOf('choose')
   // None of the options is meant: then it is whatever else it sounded like.
   else if (heard === 'choose') by.action = without(by.action, 'choose')
-  const [action, answer, where] = [top('action'), top('answer'), top('where')]
-  const nth = /^answer (\d+)$/u.exec(answer.value ?? '')?.[1]
+  const [action, where] = [top('action'), top('where')]
+  const answer = table.answerOf(by, choices)
   const sure = action.value !== 'talk' && (action.probability >= SURE || table.isEnough(action, by.action))
   const isYes = (name, unasked = 0) =>
     (by[name]?.probabilities ?? []).find(({ value }) => value === 'yes')?.probability ?? unasked
@@ -778,7 +779,8 @@ export function chosen(answers, choices, things = []) {
   const only = isYes('only') >= SURE && which.probability >= SURE && to.probability >= SURE
   const place = only && which.value !== 'none' ? to.place : undefined
   // They asked for it before, and now it is told what it should say: that is all there is to wait for.
-  const briefed = action.value === 'talk' && !nth && isYes('wants') >= SURE && top('tells').value === 'several'
+  const briefed =
+    action.value === 'talk' && answer === null && isYes('wants') >= SURE && top('tells').value === 'several'
   const rest = {
     finished,
     place: null,
@@ -790,13 +792,23 @@ export function chosen(answers, choices, things = []) {
     ...meant,
   }
   if (briefed)
-    return { action: 'write', sure: top('tells').probability, enough: true, part: null, answer: null, ...rest }
+    return {
+      action: 'write',
+      also: null,
+      sure: top('tells').probability,
+      enough: true,
+      part: null,
+      answer: null,
+      ...rest,
+    }
   // The postcard is the letter as well: where something goes, and it is no part of the text, it is the picture.
   const picture = (by.where?.probabilities ?? []).find(({ value }) => value === 'picture')?.probability ?? 0
   const isPicture = action.value === 'take_out' && picture >= 0.25 && ['picture', 'all'].includes(where.value)
   const enough = by.enough?.probabilities?.find(({ value }) => value === 'yes')?.probability ?? 1
+  const does = sure ? action.value : 'talk'
   return {
-    action: sure ? action.value : 'talk',
+    action: does,
+    also: table.also(by, does, answer !== null),
     sure: action.probability,
     enough: enough >= SURE,
     part:
@@ -809,7 +821,7 @@ export function chosen(answers, choices, things = []) {
             : null,
     ...rest,
     place: place ?? null,
-    answer: nth && answer.probability >= SURE && Number(nth) <= choices.length ? Number(nth) - 1 : null,
+    answer,
   }
 }
 

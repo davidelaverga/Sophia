@@ -19,17 +19,20 @@ import { LiveRoute, wayOfTrip } from './live-route-card.ts'
 import { wayInWords } from './live-route-rules.ts'
 import { asksHome, changedBy } from './live-trip.ts'
 import { LiveTrip } from './live-trip-card.ts'
+import { LiveWeather } from './live-weather-card.ts'
 import { LiveWeek } from './live-week-card.ts'
 import { entersWeek, weekOfTrip, weekWith } from './live-week.ts'
 
 export type Kind =
-  'text' | 'picture' | 'week' | 'trip' | 'plan' | 'route' | 'photos' | 'options' | 'links' | 'list' | 'mail'
+  'text' | 'picture' | 'week' | 'trip' | 'plan' | 'route' | 'photos' | 'options' | 'weather' | 'links' | 'list' | 'mail'
 export interface On {
   id: string
   kind: Kind
   name: string
   says: string
   isOpen: boolean
+  /** It was open before what is open now: most go back to that. */
+  wasOpen?: boolean
   /** What there is to choose from in it. */
   choices?: readonly { id: string; says: string }[]
 }
@@ -46,7 +49,8 @@ const tripSays = (trip: LiveTrip): string => {
   const way = trip.chosen ? wayInWords(wayOfTrip(trip)) : ''
   return [whole.days[0]?.name, way, its.join(', ')].filter(Boolean).join('; ')
 }
-type Lies = Omit<On, 'id' | 'isOpen'>
+type Lies = Omit<On, 'id' | 'isOpen' | 'wasOpen'>
+let before: string | null = null
 /** A plan of any kind: their week, a day away, or some days. */
 function planLies(plan: LivePlan): Lies {
   const { name } = plan
@@ -65,6 +69,8 @@ function foundLies(thing: Thing): Lies | null {
       says: thing.options.options.map((o) => o.name).join(', '),
       choices: thing.choices,
     }
+  if (thing instanceof LiveWeather)
+    return { kind: 'weather', name, says: `${thing.whole.day}, ${thing.whole.when}: ${thing.whole.short}` }
   if (thing instanceof LivePages) return { kind: 'links', name, says: thing.pages.map((one) => one.name).join(', ') }
   return null
 }
@@ -82,7 +88,9 @@ export function table(): On[] {
   const { things, open } = now()
   const all = things.flatMap((thing): On[] => {
     const is = lies(thing)
-    return is ? [{ ...is, id: thing.id, isOpen: thing.id === open }] : []
+    return is
+      ? [{ ...is, id: thing.id, isOpen: thing.id === open, wasOpen: thing.id === before && before !== open }]
+      : []
   })
   const [letter, still] = [letterNow(), pictureNow()]
   if (letter?.two && still && still.versions.length > 0 && !all.some(({ kind }) => kind === 'picture'))
@@ -134,6 +142,7 @@ export function called({ kind, name }: Pick<On, 'kind' | 'name'>): string {
     route: 'the route',
     photos: 'the photos',
     options: 'the options',
+    weather: 'the weather',
     links: 'the pages',
     list: 'the list',
     mail: 'the finished card',
@@ -141,7 +150,7 @@ export function called({ kind, name }: Pick<On, 'kind' | 'name'>): string {
   const lower = `${name.charAt(0).toLowerCase()}${name.slice(1)}`
   if (kind === 'trip') return `the day “${name}”`
   if (kind === 'options') return `the options for “${name}”`
-  return kind === 'photos' || kind === 'route' ? lower : plain[kind]
+  return kind === 'photos' || kind === 'route' || kind === 'weather' ? lower : plain[kind]
 }
 
 /* ── Opened, and seen to be ── */
@@ -316,6 +325,7 @@ export function followsTable(told: (says: string) => void): void {
     if (picks.length > 0 && (open !== null || !choices.some(({ equal }) => equal))) leavesTwo()
     for (const { id, el } of things) el.toggleAttribute('data-shown', id === open)
     if (open === last && picks === two) return
+    if (open !== last && last !== null) before = last
     ;[last, two] = [open, picks]
     if (picks.length > 0) return
     const is = onTable(open)

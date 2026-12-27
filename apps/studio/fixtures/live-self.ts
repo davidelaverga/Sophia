@@ -559,6 +559,13 @@ function clears({ action, part }: Decided): void {
   if (action !== 'beside') leavesTwo()
   if (WAITS.has(action) && part !== PICTURE) dropsStopped()
 }
+/** What else they wanted, said in the same breath: it comes as soon as the first is done, and is never lost. */
+function doesToo(is: Decided, latest: string): void {
+  const { also } = is
+  if (also === null) return
+  note(`Two things at once: does the other as well (${also.replace('_', ' ')})`)
+  later(() => DOES[also](null, latest, { ...is, action: also, also: null, answer: null, part: null }))
+}
 function does(is: Decided, latest: string): boolean {
   const { choices } = now()
   const answer = is.answer === null ? undefined : choices[is.answer]
@@ -569,6 +576,7 @@ function does(is: Decided, latest: string): boolean {
     answer.run()
     // What it does may say nothing: she is told all the same.
     if (owed) tells('knows', `They mean: ${answer.label}. It is taken care of.`)
+    doesToo(is, latest)
     return true
   }
   isKnown = is.action === 'talk' && is.known
@@ -584,13 +592,16 @@ function does(is: Decided, latest: string): boolean {
   }
   clears(is)
   run(is.part, latest, is)
+  isKept = true
+  doesToo(is, latest)
   return true
 }
 
 /* ── What she says she will do is done ── */
-/** The last words for which nothing was begun, until she has answered them. */
-let left: string | null = null
+/** Since they last spoke something was done or begun for it: what she says of it then is kept already. */
+let isKept = false
 const BY_HERSELF: Omit<Decided, 'action' | 'thing'> = {
+  also: null,
   sure: 1,
   enough: true,
   part: null,
@@ -610,8 +621,8 @@ const isIdle = (): boolean => !isGoing() && !isAtWork() && !isAwaited()
 /** She said it by herself, and nobody is at it: it is begun after all, or she takes it back. Nobody waits for nothing. */
 function keepsHerWord(): void {
   const promise = promiseIn(said.lastOf('sophia').slice(-260))
-  if (left === null || promise === null || !voice.isTalking() || !isIdle()) return
-  left = null
+  if (isKept || promise === null || !voice.isTalking() || !isIdle()) return
+  isKept = true
   const open = now().open
   ask('promised', { lines: said.lines(), memory: memory(), promise }).then(
     ({ does: what }) => {
@@ -634,6 +645,7 @@ function takesBack(promise: string): void {
 function followsWorks(): void {
   let last = ''
   window.setInterval(() => {
+    if (isAtWork()) isKept = true
     const is = worksSaid()
     if (is === last || !voice.isTalking() || !joined) return
     if (last !== '' || isAtWork()) voice.tells('knows', is)
@@ -656,7 +668,6 @@ function leftToSay(id: string | null, why: string | null): void {
   const from = isKnown
     ? ` The answer stands beside you: say it from there, as it is written, and whether it was looked up or is a forecast.\n\n${memory()}`
     : ''
-  left = why === null ? said.lastOf('you') : null
   if (id !== null)
     tells(
       'says',
@@ -698,6 +709,7 @@ async function looksAt(latest: string, late: boolean): Promise<void> {
   }
   isUnderstood()
   means(null)
+  isKept = false
   if (!is || !does(is, latest)) leftToSay(owed, why)
   if (!isGoing() && now().her?.is === 'think') seems()
 }
@@ -785,6 +797,8 @@ const hearing: voice.Hears = {
     if (who === 'sophia') return
     window.clearTimeout(silence)
     lastWord = performance.now()
+    // Until it is understood, nobody can say that nothing was begun for it.
+    isKept = true
     waitsFor()
     prepares()
   },

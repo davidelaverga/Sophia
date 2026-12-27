@@ -3,24 +3,13 @@
 // is told, mailed and put into a calendar the same way, and only looks another way. What it knows was looked up (live/trip.mjs).
 import { make } from '../src/next/self/things/thing.ts'
 import type { Space, Who } from '../src/next/self/types.ts'
-import type {
-  Compared,
-  Connection,
-  PlanBlock,
-  Planned,
-  Sky,
-  SkyHour,
-  Source,
-  Spot,
-  Trip,
-  Wants,
-  Way,
-} from './live-ask.ts'
+import type { Compared, Connection, PlanBlock, Planned, Sky, Source, Spot, Trip, Wants, Way } from './live-ask.ts'
 import { leftOpen, understood } from './live-brief.ts'
 import { legsOf } from './live-legs.ts'
 import { stopsSaid } from './live-news.ts'
+import { hourOf } from './live-sky.ts'
 import { LivePlan, link, openOn } from './live-plan-card.ts'
-import { draw, TripMap, type Mark } from './live-trip-map.ts'
+import { TripMap, type Mark } from './live-trip-map.ts'
 import { chooses, comparedInWords, factsOf, isNear, took } from './live-trip-rules.ts'
 import { clock } from './live-week-rules.ts'
 
@@ -49,33 +38,6 @@ const pressOf = (label: string, run: () => void): HTMLElement => {
 const from = ({ name, url }: Source): HTMLElement =>
   make('a', { href: url, target: '_blank', rel: 'noreferrer noopener' }, name)
 
-/* ── The sky, drawn ── */
-const SUN = () => draw('circle', { cx: 9, cy: 9, r: 4.5, class: 'live-sky-sun' })
-const CLOUD = () =>
-  draw('path', { d: 'M8 18a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.4A3.4 3.4 0 0 1 17.6 18Z', class: 'live-sky-cloud' })
-const drops = (kind: string, ...xs: number[]) =>
-  xs.map((x) => draw('path', { d: `M${String(x)} 20.5v${kind === 'snow' ? '.01' : '2.5'}`, class: `live-sky-${kind}` }))
-const SKY: Readonly<Record<SkyHour['sky'], () => readonly SVGElement[]>> = {
-  clear: () => [draw('circle', { cx: 12, cy: 12, r: 6, class: 'live-sky-sun' })],
-  'some clouds': () => [SUN(), CLOUD()],
-  cloudy: () => [CLOUD()],
-  fog: () => [6, 11, 16].map((y) => draw('path', { d: `M4 ${String(y)}h16`, class: 'live-sky-fog' })),
-  rain: () => [CLOUD(), ...drops('rain', 9, 13, 17)],
-  snow: () => [CLOUD(), ...drops('snow', 9, 13, 17)],
-  thunder: () => [CLOUD(), draw('path', { d: 'M13 16l-2.5 4h3L12 23', class: 'live-sky-bolt' })],
-}
-function hourOf({ hour, temp, sky, wet }: SkyHour): HTMLElement {
-  const svg = draw('svg', { viewBox: '0 0 24 24', role: 'img', 'aria-label': sky }, ...SKY[sky]())
-  const isWet = wet !== null && wet >= 20
-  return make(
-    'li',
-    { title: `${clock(hour)}: ${sky}` },
-    make('span', {}, String(hour)),
-    svg,
-    make('b', {}, temp === null ? '' : `${String(Math.round(temp))}°`),
-    make('small', {}, isWet ? `${String(wet)}%` : ''),
-  )
-}
 const DAYTIME = { from: 7, to: 21 }
 /** The same in words, with whose forecast it is and since when. */
 function skySaid(is: Sky | null, looked: string): string {
@@ -101,7 +63,7 @@ function skyIn(is: Sky | null, looked: string): (Node | string)[] {
         ]
       : []
   return [
-    make('ol', { class: 'live-trip-hours', 'aria-label': 'The sky by the hour' }, ...hours.map(hourOf)),
+    make('ol', { class: 'live-trip-hours', 'aria-label': 'The sky by the hour' }, ...hours.map((one) => hourOf(one))),
     make('p', {}, 'Forecast: ', from(is.source), `${at(looked)}.`, ...lies),
   ]
 }

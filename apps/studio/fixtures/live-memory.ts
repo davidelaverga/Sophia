@@ -14,6 +14,7 @@ import { LivePhotos } from './live-photos.ts'
 import { LivePlan } from './live-plan-card.ts'
 import { planNow } from './live-plan.ts'
 import { LiveRoute } from './live-route-card.ts'
+import { LiveWeather } from './live-weather-card.ts'
 import { worksSaid } from './live-work.ts'
 
 export const listWords = (list: Checklist | null): string =>
@@ -46,7 +47,11 @@ export function memory(): string {
   const plans = things.filter((one) => one instanceof LivePlan).filter((one) => one !== plan && one.versions.length > 0)
   const others = things.filter(
     (one) =>
-      one instanceof LiveRoute || one instanceof LivePhotos || one instanceof LivePages || one instanceof LiveOptions,
+      one instanceof LiveRoute ||
+      one instanceof LivePhotos ||
+      one instanceof LivePages ||
+      one instanceof LiveWeather ||
+      one instanceof LiveOptions,
   )
   const did = now()
     .did.filter(({ how }) => how === 'ok')

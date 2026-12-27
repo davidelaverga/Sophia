@@ -50,6 +50,8 @@ export type Does =
   | 'elsewhere'
 export interface Decided {
   action: Does
+  /** What else they want done, said in the same breath. */
+  also: Exclude<Does, 'talk'> | null
   sure: number
   /** There is something to write from: they said what it should say. */
   enough: boolean
@@ -553,6 +555,8 @@ export interface Weather {
   day: string
   when: string
   says: string
+  /** What most want to know first: how likely it gets wet. */
+  short: string
   source: Source | null
   hours: readonly SkyHour[]
 }

@@ -1014,8 +1014,28 @@
 .live-route-in,
 .live-photos-in,
 .live-pages-in,
+.live-weather-in,
 .live-options-in {
   padding: 24px 28px 22px;
+}
+/* The forecast they asked for: what they want to know first, and then each hour. */
+.live-weather .live-weather-short {
+  margin: 10px 0 18px;
+  font-size: 21px;
+  font-weight: 560;
+  line-height: 1.3;
+}
+.self-thing.live-weather .live-trip-hours {
+  padding: 0;
+  list-style: none;
+}
+.live-weather .live-trip-hours svg {
+  width: 34px;
+  height: 34px;
+}
+.live-weather .live-trip-hours li {
+  gap: 4px;
+  font-size: 15px;
 }
 .live-route-in {
   display: grid;

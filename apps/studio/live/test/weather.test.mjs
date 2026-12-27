@@ -61,6 +61,13 @@ describe('the weather, wherever they ask for it', () => {
     assert.match(is.says, /^the chance of rain is highest at 3:00, with 45%; cloudy until 3:00, then rain until 4:00/u)
     assert.ok(asked.includes('weather.googleapis.com'))
   })
+  it('doesn’t say that it rains where it most likely stays dry', () => {
+    const night = [hour(24), hour(25), hour(26, { sky: 'rain', wet: 20 })]
+    assert.match(
+      skyInWords(night),
+      /^a small chance of rain, 20% at most, at 2:00; clear until 2:00, then mostly dry clouds/u,
+    )
+  })
   it('goes on past midnight, where the evening does', async () => {
     const { travel } = service()
     const is = await asks(travel, { place: 'Ancona', date: '2026-12-31', from: 22, until: 28 })

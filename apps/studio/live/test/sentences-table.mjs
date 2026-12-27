@@ -160,6 +160,62 @@ const goingHome = {
     her('You leave at 12:45 and are there at 18:30. When do you drive home the next day? It can stay open.'),
   ],
 }
+/** Only one was found, and it lies there: nobody has said yet that they take it. */
+const onlyOne = {
+  ...evening,
+  open: 'options',
+  table: [
+    ...evening.table.map((one) => ({ ...one, isOpen: false })),
+    {
+      id: 'options-1',
+      kind: 'options',
+      name: 'After midnight in Ancona',
+      says: 'Next to each other: Night on the Piazza Roma',
+      isOpen: true,
+      choices: [{ id: 'o1', says: '1. Night on the Piazza Roma: music in the square until two' }],
+    },
+  ],
+  lines: [
+    you('Is there any other option?'),
+    her('I only found the same one: the night on the Piazza Roma, free, from half past twelve.'),
+    you('Then I will consider it. Will it rain from midnight to two?'),
+    her('Google says some clouds, and the chance of rain is twenty percent at most.'),
+  ],
+}
+/** The forecast took its place: what lies behind it is one press or one word away. */
+const rain = {
+  ...onlyOne,
+  open: 'weather',
+  table: [
+    ...onlyOne.table.map((one) => ({ ...one, isOpen: false, wasOpen: one.id === 'options-1' })),
+    {
+      id: 'weather-1',
+      kind: 'weather',
+      name: 'The weather in Ancona',
+      says: 'Friday 1 January, 0:00 to 3:00',
+      isOpen: true,
+    },
+  ],
+  lines: [
+    ...onlyOne.lines.slice(0, 2),
+    you('What’s the weather from midnight to three?'),
+    her('Dry, says Google, 12 degrees.'),
+  ],
+}
+/** Google Calendar was offered a while ago, and since then something else was put in. */
+const offeredGoogle = {
+  ...evening,
+  choices: ['Connect Google and put it there', 'Not now'],
+  isOffer: true,
+  asksOther: false,
+  lines: [
+    her(
+      'The trip is in your calendar for Thursday. It isn’t in your Google Calendar yet; would you like me to add it there?',
+    ),
+    you('I don’t see the party on the calendar yet.'),
+    her('You’re right. The party is on the plan now, at half past twelve.'),
+  ],
+}
 /** What a present costs or who it is for was asked, before any were looked for. */
 const present = {
   ...evening,
@@ -244,6 +300,8 @@ const listed = {
     her('Here’s what would change: the two workouts, and the drive and the dinner an hour later. Shall I?'),
   ],
 }
+/** One answer or several: both look for it. */
+const FINDS = new Set(['compare', 'look_up'])
 export const atTheTable = [
   [trip, 'Show me the calendar, please', ['show'], undefined, { thing: 'week-1' }],
   [trip, 'Let’s go back to our calendar', ['show'], undefined, { thing: 'week-1' }],
@@ -433,6 +491,53 @@ export const atTheTable = [
   [lunch, 'Can you find one event there after midnight?', ['compare', 'look_up']],
   [goingHome, 'I don’t know yet', ['We don’t know yet']],
   [goingHome, 'On Friday, after breakfast, around ten.', ['replan']],
+  // An answer and a wish in one breath, and two wishes: neither is lost.
+  [
+    goingHome,
+    'Um, I don’t know yet, we stay open about that, but before we close the day, I’d like you to look for some events that we may go to in Ancona after midnight',
+    ['We don’t know yet'],
+    undefined,
+    { also: FINDS },
+  ],
+  [goingHome, 'We don’t know yet. And will it rain that night?', ['We don’t know yet'], undefined, { also: 'weather' }],
+  [goingHome, 'Leave it open. Can you show me my week?', ['We don’t know yet'], undefined, { also: 'show' }],
+  [
+    detour,
+    'Only on the motorway. And check the weather for the evening, please.',
+    ['Only on the motorway'],
+    undefined,
+    { also: 'weather' },
+  ],
+  [evening, 'Add the party to the plan, and tell me if it will rain then.', ['replan'], undefined, { also: 'weather' }],
+  [
+    trip,
+    'Open the route and show me some photos of the restaurant.',
+    ['route', 'show', 'photos'],
+    undefined,
+    { also: new Set(['route', 'show', 'photos']) },
+  ],
+  [
+    onlyOne,
+    'Okay, we can then confirm and we can put it on the calendar',
+    ['choose'],
+    undefined,
+    { option: 'o1', also: 'enter' },
+  ],
+  [onlyOne, 'Good, we’ll go there. Add it to the calendar.', ['choose'], undefined, { option: 'o1', also: 'enter' }],
+  ...['Okay, back to the event.', 'Show me the event again', 'Go back'].map((said) => [
+    rain,
+    said,
+    ['show'],
+    undefined,
+    { thing: 'options-1' },
+  ]),
+  [rain, 'Show me the day', ['show'], undefined, { thing: 'trip-1' }],
+  [rain, 'And at five in the morning?', ['weather']],
+  [rain, 'Good, we go there then', ['choose'], undefined, { option: 'o1' }],
+  [onlyOne, 'I’m not sure about it yet.', ['talk', 'no'], undefined, { option: null }],
+  [offeredGoogle, 'Okay, very good. Can you put it on the calendar now', ['enter']],
+  [offeredGoogle, 'Yes, please.', ['Connect Google and put it there']],
+  [offeredGoogle, 'Yes, put it in Google', ['Connect Google and put it there', 'to_google']],
   [present, 'Something to eat, she loves chocolate.', ['Something to eat', 'compare']],
   [present, 'She’s into gardening.', ['compare']],
   [stops, 'Any option should be on the highway, nothing that needs a detour. Remove the others.', ['route', 'compare']],

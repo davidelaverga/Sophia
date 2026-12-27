@@ -93,8 +93,17 @@ export async function talks(turns, { before = async () => {}, pictures = null } 
     const options = await page.locator('[data-shown] .live-options-all > li[data-o]').allInnerTexts()
     for (const one of options) console.log('       next to each other:', short(one, 260))
     const isAtWork = await page.locator('[data-works]').count()
+    // Which kind of thing is open: by the name its look has.
+    const classes =
+      (await page
+        .locator('.self-thing[data-shown]')
+        .first()
+        .getAttribute('class')
+        .catch(() => null)) ?? ''
+    const open = classes.split(' ').findLast((one) => one.startsWith('live-')) ?? ''
+    console.log('       open:', open)
     if (pictures) await page.screenshot({ path: join(pictures, `${n}.png`) })
-    return { told: sent.join('\n'), choices, cards: cards.join('\n'), options, isAtWork: isAtWork > 0 }
+    return { told: sent.join('\n'), choices, cards: cards.join('\n'), options, open, isAtWork: isAtWork > 0 }
   }
   try {
     await page.goto(HOME)

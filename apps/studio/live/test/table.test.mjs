@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { chosen } from '../ask.mjs'
 import { photoOf, seer, wayAsked, reckoner } from '../see.mjs'
-import { inWords, questionsOf, tableOf, named } from '../table.mjs'
+import { hereFirst, inWords, questionsOf, tableOf, named } from '../table.mjs'
 
 const share = (name, all) => ({
   name,
@@ -238,4 +238,33 @@ describe('a way without Google', () => {
     const { facts } = await reckoner({ key: 'k', get, travel })(way, null)
     assert.equal(facts.hours, 8)
   })
+})
+
+describe('two things in one breath', () => {
+  const open = ['We don’t know yet']
+  const heard = share('action', { compare: 0.86, look_up: 0.12, talk: 0.02 })
+  it('are an answer and a wish, also where the answer sounds weaker beside it', () => {
+    const wants = share('also', { none: 0.45, compare: 0.27, look_up: 0.14, replan: 0.14 })
+    const is = chosen([heard, share('answer', { 'answer 1': 0.3, none: 0.7 }), wants], open, table)
+    assert.deepEqual([is.answer, is.also], [0, 'compare'])
+  })
+  it('are none where only the answer is meant', () => {
+    const only = share('also', { none: 0.65, route: 0.23, compare: 0.12 })
+    const is = chosen([heard, share('answer', { 'answer 1': 0.95, none: 0.05 }), only], open, table)
+    assert.deepEqual([is.answer, is.also], [0, null])
+  })
+  it('are two wishes, and never the same one twice', () => {
+    const rain = share('also', { weather: 0.89, none: 0.11 })
+    assert.equal(chosen([share('action', { replan: 0.95, talk: 0.05 }), rain], [], table).also, 'weather')
+    assert.equal(chosen([share('action', { weather: 0.98, talk: 0.02 }), rain], [], table).also, null)
+    assert.equal(chosen([share('action', { talk: 0.98, weather: 0.02 }), rain], [], table).also, null)
+  })
+})
+
+it('the calendar is the one that lies here, until they name Google or say a plain yes to it', () => {
+  const [choices, is] = [['Connect Google and put it there'], { action: 'talk', answer: 0 }]
+  const after = (latest) => hereFirst(is, latest, choices)
+  assert.deepEqual(after('Can you put it on the calendar now?'), { action: 'enter', answer: null })
+  for (const latest of ['Yes, please.', 'Put it in my Google Calendar', 'Yes, put it on the calendar'])
+    assert.equal(after(latest).answer, 0, latest)
 })
