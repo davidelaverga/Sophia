@@ -16,7 +16,12 @@
   padding: 0;
 }
 .shell:has(> .report-pane[data-size='side']) > main.page.mapped {
+  margin-top: calc(-1 * var(--topbar));
   padding-inline: 0;
+}
+/* What is read beside it is under nothing: the tip about keys waits. */
+:root:has(.shell > .report-pane) .keys-tip {
+  display: none;
 }
 :root .shell.shell:has(> main.mapped) .topbar {
   border-bottom-color: transparent;
@@ -1670,6 +1675,11 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 /* On wood what waits on the person is said darker than on the floor. */
 .map[data-table] .land-count b {
   color: color-mix(in srgb, var(--you) 44%, var(--ink));
+}
+/* And in the evening's light on it, by its weight alone. */
+.map[data-table]:not([data-clear]) :is(.land-count b, .land-next[data-standing='yours'] b) {
+  color: var(--ink);
+  font-weight: 600;
 }
 /* How many more a column of the board holds: a press has all of them on it. */
 .land-more {

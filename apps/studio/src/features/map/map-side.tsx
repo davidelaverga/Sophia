@@ -12,6 +12,7 @@ import { cameFor } from '../../app/came.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useMembership } from '../access/useAccess.ts'
 import { isFinished } from '../home/finished.ts'
+import { safeHref } from '../artifacts/markdown.ts'
 import { hostOf, sourceTitle } from '../artifacts/report-view.ts'
 import { nativeTaskDetailKey, useOwnedTaskDetail } from '../artifacts/task-detail.ts'
 import { taskChanged } from '../artifacts/task-cache.ts'
@@ -222,7 +223,13 @@ function TodoSide({
           </button>
         )}
         {me && mayAssign(me.role) && piece.standing !== 'done' && (
-          <InTasks todo id={taskId} request={false} says="Assign it to someone else" {...{ inTasks, onTask }} />
+          <InTasks
+            todo
+            id={taskId}
+            request={false}
+            says={piece.doer ? 'Assign it to someone else' : 'Assign it to someone'}
+            {...{ inTasks, onTask }}
+          />
         )}
       </div>
       {piece.standing !== 'done' && <p className="map-side-means">Everyone in the project will see it’s done.</p>}
@@ -322,7 +329,7 @@ function Cites({
       <h3>{rests}</h3>
       <ul>
         {sources.map((s) => {
-          const key = own.get(s.sourceId)
+          const [key, href] = [own.get(s.sourceId), s.url ? safeHref(s.url) : null]
           return (
             <li
               key={s.sourceId}
@@ -336,8 +343,8 @@ function Cites({
                 <button type="button" className="text-button" onClick={() => onOpen(key)}>
                   {sourceTitle(s)}
                 </button>
-              ) : s.url ? (
-                <a href={s.url} target="_blank" rel="noopener noreferrer">
+              ) : href ? (
+                <a href={href} target="_blank" rel="noopener noreferrer">
                   {sourceTitle(s)}
                 </a>
               ) : (

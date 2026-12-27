@@ -118,8 +118,14 @@
 }
 @media (pointer: coarse) {
   .furnish-colour {
-    width: 38px;
-    height: 38px;
+    width: 36px;
+    height: 36px;
+  }
+}
+/* On a phone the foot is as high as four rows of it: the panel ends under the bar all the same, and the rest of it is a drag away. */
+@media (max-width: 600px) {
+  .furnish {
+    max-height: calc(100dvh - 340px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

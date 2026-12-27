@@ -77,6 +77,18 @@ describe('what is written on the board', () => {
     })
   })
 
+  it('says when they meet next, and leaves the name out where both don’t fit', () => {
+    const said = {
+      ...SAID,
+      soon: 'Review of the launch with everyone in it starts in 37 min',
+      when: 'Starts in 37 min',
+    }
+    const corner = (size: typeof SIZE) =>
+      pageOf({ ...QUIET, said, knows: knows(1) }, size, measure).words.find((w) => w.id.startsWith('soon'))?.text
+    assert.equal(corner({ ...SIZE, w: 1400 }), said.soon)
+    assert.equal(corner({ ...SIZE, w: 460 }), said.when)
+  })
+
   it('leaves the middle of its head to the lens bar', () => {
     const words = isWhole({
       ...QUIET,

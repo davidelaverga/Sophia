@@ -42,6 +42,7 @@ import { joinedListed, startKnows } from './next-knows.ts'
 import { startNew } from './next-new.ts'
 import { startMake } from './next-make.ts'
 import { startStays } from './next-stays.ts'
+import { serveJoin } from './next-door.ts'
 import { onTheWay, opensIn, startWay } from './next-way.ts'
 
 arriving()
@@ -453,6 +454,8 @@ async function inEpoch(answer: Response): Promise<Response> {
   return json({ ...(typeof body === 'object' && body), personalEpoch: personal.epoch() }, answer.status)
 }
 
+const MANY = fx.has('map=many')
+
 /**
  * In the guided demo the project goes by one name: the app's fixture lists it as «Fixture project» while the needs
  * name it as the demo does, so the way into its room and the cards about it read as two projects. Here the list takes
@@ -466,11 +469,15 @@ async function namedAsTheCards(answer: Response): Promise<Response> {
   if (!Array.isArray(listed)) return answer
   const projects = listed.map((p: unknown) =>
     typeof p === 'object' && p !== null && Reflect.get(p, 'projectId') === PROJECT
-      ? { ...p, title: PROJECT_NAME, ...(fx.has('map=many') && ownRoom()) }
+      ? { ...p, title: PROJECT_NAME, ...(MANY && ownRoom()) }
       : p,
   )
   return json(
-    { ...body, projects: fx.has('map=many') ? [...projects, ...othersListed(fx), ...joinedListed()] : projects },
+    // `map=alone`: the project of the page is the only one there is.
+    {
+      ...body,
+      projects: MANY && !fx.has('map=alone') ? [...projects, ...othersListed(fx), ...joinedListed()] : projects,
+    },
     answer.status,
   )
 }
@@ -492,6 +499,7 @@ const servePilot = (
   init: RequestInit | undefined,
   passOn: () => Promise<Response>,
 ) =>
+  serveJoin(pathname, init) ??
   serveMake(pathname, method, init) ??
   serveStays(pathname, search, method, init) ??
   serveKnows(pathname, search, method, init) ??

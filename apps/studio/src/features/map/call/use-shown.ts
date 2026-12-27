@@ -17,7 +17,8 @@ export interface Shares {
   people: readonly RoomParticipant[]
   feeds: readonly VideoFeed[]
   points: ReadonlyMap<string, Point>
-  point: (at: Point | null) => void
+  /** This person points there; null where nobody would be told of it (a guest's token says nothing to the room). */
+  point: ((at: Point | null) => void) | null
   /** This person stops sharing theirs. */
   onStop: () => void
   looking: Snapshot['room']['sophia']['looking'] | undefined

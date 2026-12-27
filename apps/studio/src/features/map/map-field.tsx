@@ -12,13 +12,15 @@ interface Props {
   onOpen: (found: Found) => void
   /** Absent for whoever may only read the project. */
   onAsk?: ((question: string) => void) | undefined
+  /** It is asked in the room's chat, and not from here. */
+  inRoom: boolean
   /** The goal a question would be asked about; null asks about the project. */
   about: string | null
   asking: AskState
   field: RefObject<HTMLInputElement | null>
 }
 
-export function MapField({ seek, onOpen, onAsk, about, asking, field }: Props) {
+export function MapField({ seek, onOpen, onAsk, inRoom, about, asking, field }: Props) {
   const { words, onWords, choices, index, move } = seek
   const list = useId()
   const sending = asking.status === 'sending'
@@ -71,7 +73,7 @@ export function MapField({ seek, onOpen, onAsk, about, asking, field }: Props) {
           {failure ? (
             <AskSaid why={failure} retry={() => onAsk?.(words.trim())} />
           ) : (
-            <Offers {...{ list, seek, about, take, sending }} />
+            <Offers {...{ list, seek, about, take, sending, inRoom }} />
           )}
         </div>
       )}
@@ -96,10 +98,11 @@ interface OffersProps {
   about: string | null
   take: (c: Choice) => void
   sending: boolean
+  inRoom: boolean
 }
 
 /** What the words find and the question they could be; once it is being asked, only the question. */
-function Offers({ list, seek, about, take, sending }: OffersProps) {
+function Offers({ list, seek, about, take, sending, inRoom }: OffersProps) {
   const { words, choices, index, pick } = seek
   const rows = useRef<HTMLUListElement>(null)
   useEffect(() => {
@@ -125,7 +128,7 @@ function Offers({ list, seek, about, take, sending }: OffersProps) {
               onPointerDown={(e) => e.preventDefault()}
               onClick={() => !sending && take(c)}
             >
-              {c.kind === 'ask' ? <Ask {...{ words, about, sending }} /> : <Hit found={c.found} />}
+              {c.kind === 'ask' ? <Ask {...{ words, about, sending, inRoom }} /> : <Hit found={c.found} />}
               {!sending && <kbd aria-hidden>↵</kbd>}
             </li>
           ),
@@ -149,7 +152,7 @@ function Hit({ found }: { found: Found }) {
   )
 }
 
-function Ask({ words, about, sending }: { words: string; about: string | null; sending: boolean }) {
+function Ask({ words, about, sending, inRoom }: Pick<OffersProps, 'about' | 'sending' | 'inRoom'> & { words: string }) {
   return (
     <>
       <span className="map-offer-sophia" data-sending={sending || undefined}>
@@ -157,7 +160,11 @@ function Ask({ words, about, sending }: { words: string; about: string | null; s
       </span>
       <span className="map-offer-words" role={sending ? 'status' : undefined}>
         <b>{words.trim()}</b>
-        {sending ? 'Asking Sophia…' : `Ask Sophia about ${about ?? 'the project'}`}
+        {sending
+          ? 'Asking Sophia…'
+          : inRoom
+            ? 'Ask Sophia in the room’s chat'
+            : `Ask Sophia about ${about ?? 'the project'}`}
       </span>
     </>
   )

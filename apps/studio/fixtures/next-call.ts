@@ -1,6 +1,8 @@
 // What goes on in the call of the pilot's fixture page, done from outside it (`window.call`): someone shares a window or turns a camera on,
 // theirs freezes, they come and go, ask for the one who looks, or point at what is shown; and `fx=call=…` for what is so as it opens.
 // Simulated: nobody is there, and nothing reaches a server.
+import { seeFigure } from '../src/features/figure/kept.ts'
+import type { Look } from '../src/features/figure/look.ts'
 import {
   browserAsks,
   deliverCaption,
@@ -40,6 +42,8 @@ const call = {
   comes: personComes,
   leaves: personLeaves,
   hand: handBy,
+  /** Their figure is heard of, or put away, as their own page tells it (figure/told.ts). */
+  figure: (n: number, look: Look | null) => seeFigure(personId(n), look),
   /** Someone points at a place of the screen of another, or of the viewer's (0); or no more. */
   points: (n: number, on: number, x: number, y: number) =>
     pointBy(n, { on: on === 0 ? VIEWER_ID : personId(on), x, y }),

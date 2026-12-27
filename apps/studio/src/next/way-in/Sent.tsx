@@ -2,6 +2,7 @@
 // code, and the code once it is written.
 import { useEffect, useRef } from 'react'
 import { mailHome } from '../../app/mail-home.ts'
+import { veiled } from '../../app/remembered.ts'
 import { useSendAgain } from '../../app/send-again.ts'
 import { useSlow } from '../../app/useSlow.ts'
 import { finePointer, Said } from './Address.tsx'
@@ -10,6 +11,8 @@ import { againIn, opensMail, sentTo, WORDS } from './words.ts'
 
 interface Props extends Ports {
   email: string
+  /** The device knew it, and nobody wrote it now: it is said only in part. */
+  known: boolean
   onOther: () => void
 }
 
@@ -103,7 +106,7 @@ function Go({ email, code, going }: { email: string } & Pick<Checking, 'code' | 
   )
 }
 
-export function Sent({ email, send, verify, onOther }: Props) {
+export function Sent({ email, known, send, verify, onOther }: Props) {
   const checking = useCode({ verify }, email)
   const { going, trouble, check } = checking
   const slow = useSlow(going)
@@ -115,7 +118,7 @@ export function Sent({ email, send, verify, onOther }: Props) {
         check()
       }}
     >
-      <p className="wi-to">{sentTo(email)}</p>
+      <p className="wi-to">{sentTo(known ? veiled(email) : email)}</p>
       <h1 className="wi-title">{WORDS.check}</h1>
       <p className="wi-how">{WORDS.checkHow}</p>
       <Code {...checking} />

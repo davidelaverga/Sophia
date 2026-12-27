@@ -31,7 +31,7 @@ const choice = (p: ProjectSummary): RoomChoice => ({ projectId: p.projectId, tit
 /** The entrance for these projects, or null when the person has none (there is no room to enter). */
 export function entranceFor(projects: readonly ProjectSummary[], leadId: string | null): Entrance | null {
   const lead = leadId === null ? undefined : projects.find((p) => p.projectId === leadId)
-  const live = projects.find((p) => p.room !== null)
+  const live = projects.find((p) => (p.room?.people.length ?? 0) > 0)
   const [first] = projects
   const main = lead ?? live ?? first
   if (!main) return null

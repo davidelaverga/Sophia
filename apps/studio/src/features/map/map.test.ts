@@ -251,6 +251,32 @@ const boxOf = (s: { x: number; y: number; w: number; h: number }): Box => ({
 const touch = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
 describe('where things stand', () => {
+  it('has a plan that is only proposed: it is asked of whoever decides on it, waits for the others, and isn’t counted', () => {
+    const { current_plan: plan, ...rest } = boardWith('proposed', 'ana')
+    const board = { ...rest, current_plan: null, proposed_plans: [plan], items: [] } as unknown as GoalView
+    const at = (viewer: string, now = NOW, view = board) =>
+      islandsOf(snapshot({ goals: [goal('g1', 'One')] }), [view], viewer, now)[0]
+    const [asked, waits] = [at('ana'), at('ben')]
+    assert.deepEqual(
+      asked?.tasks.map((t) => [t.id, t.standing, t.asks, t.decisionId]),
+      [['w1', 'yours', 'Which one?', 'd1']],
+    )
+    assert.deepEqual(
+      waits?.tasks.map((t) => [t.standing, t.note, t.asks]),
+      [['waiting', 'Waits for an answer', null]],
+    )
+    assert.deepEqual([asked?.done, asked?.total, islandNote(asked ?? island('x', 0, 0))], [0, 0, ''])
+    // Too late to answer, it asks nothing of anyone.
+    assert.equal(at('ana', Date.parse('2026-12-23T10:00:00.000Z'))?.tasks[0]?.standing, 'waiting')
+    // Agreed to, it is the same one, once.
+    const agreed = { ...board, current_plan: plan }
+    assert.deepEqual(
+      at('ben', NOW, agreed)?.tasks.map((t) => [t.id, t.proposed]),
+      [['w1', undefined]],
+    )
+    assert.equal(at('ben', NOW, agreed)?.total, 1)
+  })
+
   it('keeps every piece clear of the others and of the goal’s name, on a full plot', () => {
     const [land] = chartOf([island('a', 16, 12)]).lands
     assert.ok(land)
@@ -988,6 +1014,8 @@ describe('what stands around a report', () => {
       'Searching “why”',
     )
     assert.equal(workingWords([], true), 'Thinking about the question')
+    // Where what she opens isn't told, nobody says that she only thinks.
+    assert.equal(workingWords([], true, false), 'Researching')
     assert.equal(workingWords([step('2')], true), 'Working through what she read')
   })
 

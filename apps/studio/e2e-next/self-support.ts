@@ -2,6 +2,13 @@
 import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { ON, signedIn } from './support.ts'
 
+/** A place where it is ten in the morning now: the simulated day begins from now, and near midnight the half of it would be tomorrow's. */
+const isMorning = (): string => {
+  const by = ((10 - new Date().getUTCHours() + 36) % 24) - 12
+  // These are named the other way round.
+  return `Etc/GMT${by > 0 ? '-' : '+'}${String(Math.abs(by))}`
+}
+export const MORNING = { timezoneId: isMorning() }
 export const SIZES = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },

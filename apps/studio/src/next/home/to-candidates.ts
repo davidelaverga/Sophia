@@ -148,8 +148,9 @@ const LIVE_ROOM_SENTENCE = (title: string, names: readonly string[]): Candidate[
 
 /** A project whose room has people in it (`room` on today's project list), as a candidate. */
 function fromRoom(project: ProjectSummary, source: Source): Candidate | null {
+  // An empty room is one that was looked into: nobody is there, and there is nothing to say of it.
   const room = project.room
-  if (!room) return null
+  if (!room || room.people.length === 0) return null
   const names = room.people.filter((name) => name !== '')
   return {
     id: stable('room-live', project.projectId),

@@ -179,7 +179,8 @@ function useSaid({ identity, since, phase, going, written, onSend, onPersonal }:
   const [sent, setSent] = useState<number | null>(null)
   if ((phase.kind === 'sending') !== (sent !== null)) setSent(phase.kind === 'sending' ? Date.now() : null)
   const at = useNow(turns.at(-1)?.author === 'person' || sent !== null ? SECOND : MINUTE)
-  const goes = { turns, phase, sending: sent, online: useOnline(), written, at }
+  const can = space?.companion !== 'unavailable'
+  const goes = { turns, phase, can, sending: sent, online: useOnline(), written, at }
   const open: Act = { label: 'Open Personal', run: onPersonal }
   const send: Act = { label: 'Send it again', run: onSend }
   const her = self.her ?? saysOf({ ...goes, open, send })
@@ -199,9 +200,9 @@ function Choices({ choices }: Pick<Self, 'choices'>) {
   )
 }
 
-/** What is said now. Of what a piece of the board says, only as she says it: it is there. */
-function seenNow({ yours, hers }: ReturnType<typeof useSaid>, looks: Looks | null, mode: string) {
-  if (looks === null || looks.piece === 'waits' || mode === 'speak') return { yours, hers }
+/** What is said now. Of what a piece of the board says, only as she says it: it is there. What she asks is seen until it is answered. */
+function seenNow({ yours, hers }: ReturnType<typeof useSaid>, looks: Looks | null, mode: string, asks: boolean) {
+  if (looks === null || looks.piece === 'waits' || mode === 'speak' || asks) return { yours, hers }
   return { yours: hers ? null : yours, hers: null }
 }
 
@@ -241,7 +242,7 @@ export function HomeTalk(props: HomeTalkProps) {
   useEscape(close)
   useAway(said.yours === null && said.hers === null && !talks && !written && props.phase.kind === 'idle', close)
   const { foot, outer, inner } = useFoot(talks)
-  const { yours, hers } = seenNow(said, looks, mode)
+  const { yours, hers } = seenNow(said, looks, mode, choices.length > 0)
   return (
     <section
       ref={foot}

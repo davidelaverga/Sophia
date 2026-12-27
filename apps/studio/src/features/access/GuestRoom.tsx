@@ -1,6 +1,8 @@
 // An admitted guest in the room: the same stage as the members' (the light, the people, video), with only
 // what a guest can do: microphone, camera, screen and leave. No lens, no floor, no project records.
-import { useEffect, useRef, useState } from 'react'
+import { NEXT } from '../../app/next.ts'
+import { RoomBehind } from '../../app/RoomBehind.tsx'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import type { LobbyEntry } from '@sophia/contracts'
 import { getLobbyEntry, issueGuestRoomToken } from '../../api/access.ts'
 import { currentToken, endGuestSession } from '../../app/auth.ts'
@@ -12,6 +14,18 @@ import { RoomStage } from '../voice/RoomStage.tsx'
 import { HandSaidLine } from '../voice/HandSaidLine.tsx'
 import { useRoomConnection } from '../voice/useProjectRoom.ts'
 import { Mark } from '../../app/Mark.tsx'
+
+// Its table, where the build has the room: its own chunk, and one that can't be fetched is none.
+const GuestStage =
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
+    ? lazy<ComponentType<{ inCall: boolean }>>(async () => {
+        try {
+          return { default: (await import('../map/GuestStage.tsx')).GuestStage }
+        } catch {
+          return { default: () => null }
+        }
+      })
+    : null
 
 interface Props {
   accessToken: string
@@ -144,6 +158,13 @@ export function GuestRoom({ accessToken, entry, projectTitle, anonymous }: Props
   }
   return (
     <div className="shell" data-view="studio" data-guest>
+      {/* The room everyone else in the call is in. */}
+      <RoomBehind />
+      {GuestStage && (
+        <Suspense fallback={null}>
+          <GuestStage inCall={live} />
+        </Suspense>
+      )}
       <GuestBar live={live} projectTitle={projectTitle} displayName={entry.displayName} />
       {/* Others' raised hands, said to the guest too: every participant hears them (hand-and-sync-announced.md). */}
       <HandSaidLine said={room.handSaid} />

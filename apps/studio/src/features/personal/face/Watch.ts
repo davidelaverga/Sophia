@@ -46,8 +46,9 @@ export default function Watch({ identity, locked, here, onGo }: Watched): null {
   const go = useRef(onGo)
   go.current = onGo
   useEffect(() => {
-    if (looks) setNews(null)
-  }, [looks])
+    // Under the padlock the tab says nothing of it either.
+    if (looks || locked) setNews(null)
+  }, [looks, locked])
   useEffect(() => {
     const last = space?.turns.findLast((turn) => turn.author === 'person')
     if (last?.reply === 'pending') asked.current = last.id

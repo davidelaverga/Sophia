@@ -99,6 +99,8 @@ const EMBED = new Set([
   'app/Mark.tsx',
   'app/Toast.tsx',
   'app/Sheet.tsx',
+  // Home has the palette and the index of keys that every other place has.
+  'app/CommandsHost.tsx',
   // The way in asks of Auth what the Studio's own sign-in does, by the same presses.
   'app/ProviderButtons.tsx',
   'app/PasskeySignIn.tsx',

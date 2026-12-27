@@ -70,7 +70,9 @@ function saysOf(piece: Piece, why: Why, fresh: ReadonlyMap<string, string>): str
   return [state, doer].filter(Boolean).join(', ')
 }
 
-const textOf = (piece: Piece): string => (piece.kind === 'task' && piece.decisionId && piece.asks) || piece.title
+/** A decision by its question; a plan that is only proposed by what it is for: they all ask the same, whether to begin. */
+const textOf = (piece: Piece): string =>
+  (piece.kind === 'task' && piece.decisionId && !piece.proposed && piece.asks) || piece.title
 
 /** The piece that has most of what was said last; what was said before that is asked only where that is about none. */
 function talkedOf(pieces: readonly Piece[], said: readonly string[]): string | null {

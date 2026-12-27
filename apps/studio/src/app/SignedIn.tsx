@@ -10,7 +10,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type ComponentType,
   type ReactNode,
   type RefObject,
 } from 'react'
@@ -32,6 +31,7 @@ import { OpeningPrepares } from './opening-prepares.ts'
 import type { Identity } from './dev-identity.ts'
 import { joinStands, shownView, type Place } from './route.ts'
 import { ATTENTION } from './attention.ts'
+import { fetchWorld, RoomBehind } from './RoomBehind.tsx'
 import { NEXT } from './next.ts'
 import { NATIVE_RESOURCES } from './native-resources.ts'
 import { ProjectResources } from '../features/resources/ProjectResources.tsx'
@@ -56,22 +56,6 @@ const RoomLook =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
     : null
-// The room behind every section (docs/plans/project-map.md, features/map/world): one drawing for the whole signed-in app,
-// only where the build turns the map on. One that can't be fetched is no room: that is said, and each section keeps its
-// own ground.
-const fetchWorld =
-  import.meta.env.VITE_SOPHIA_NEXT === '1' && import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
-    ? async (): Promise<ComponentType | null> => {
-        try {
-          return (await import('../features/map/world/World.tsx')).default
-        } catch {
-          const world = await import('../features/map/world/world.ts').catch(() => null)
-          world?.setWorld('none')
-          return null
-        }
-      }
-    : null
-
 // Her answer in the person's own space is waited for wherever one is, and said to whoever isn't there: only with the space face to face.
 const Watch = fetchWorld
   ? lazy(() => import('../features/personal/face/Watch.ts').catch(() => ({ default: () => null })))
@@ -82,21 +66,6 @@ const Cleared = fetchWorld
   ? lazy(() => import('../features/map/world/Cleared.tsx').catch(() => ({ default: () => null })))
   : null
 
-/** Drawn as soon as it is here. Not a Suspense: React holds what one reveals for 300 ms, and the words wait for this. */
-function Room() {
-  const [World, setWorld] = useState<ComponentType | null>(null)
-  useEffect(() => {
-    let on = true
-    void fetchWorld?.().then((found) => {
-      if (on && found) setWorld(() => found)
-    })
-    return () => {
-      on = false
-    }
-  }, [])
-  return World && <World />
-}
-
 // Its own key: without one this boundary would take the place of the pilot Home's, and while the look's chunk loads
 // React would keep that Home hidden, alive, and show it again on Back with the words it held before they were carried.
 const roomLook = RoomLook && NEXT && (
@@ -104,7 +73,7 @@ const roomLook = RoomLook && NEXT && (
     <Suspense fallback={null}>
       <RoomLook />
     </Suspense>
-    {fetchWorld && <Room />}
+    <RoomBehind />
   </Fragment>
 )
 
@@ -128,7 +97,7 @@ function HomeOrPilot(props: {
   setLock: ReturnType<typeof useLock>[1]
   out: { signOut: () => void }
   actions: Parameters<typeof AccountMenu>[0]['actions']
-  sheets: { up: boolean }
+  sheets: { up: boolean; personal: () => void }
 }) {
   const { project, routing, sheets } = props
   // The look is worn at every place while the pilot is on, not only over a project: Places, Personal and every sheet
@@ -157,8 +126,13 @@ function HomeOrPilot(props: {
 
 /** The pilot's Home in Places' place (HomeOrPilot decides when). */
 function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
-  const { identity, routing, openProject, call, lock, setLock, out, actions } = props
+  const { identity, routing, openProject, call, lock, setLock, out, actions, sheets } = props
   if (!NextHomeMount) return null
+  const onLock = () => setLock({ locked: true, by: 'you' })
+  // On its board the padlock is in the menu, and among the commands: Home shows what is personal too.
+  const own = lock.locked || !Cleared ? actions : { ...actions, lock: onLock }
+  // Their own space is shut: what asks that it's them comes over Home, and it is gone to from there.
+  const onGo = (place: Place) => (place === 'personal' && lock.locked ? sheets.personal() : routing.goTo(place))
   return (
     <Suspense key="pilot-home" fallback={null}>
       {lock.locked && Cleared && <Cleared />}
@@ -166,12 +140,12 @@ function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
         identity={identity}
         openAt={routing.openAt}
         onOpenProject={openProject}
-        onGo={routing.goTo}
+        onGo={onGo}
         onSignIn={out.signOut}
         call={call ? { title: call.title, onReturn: () => routing.open(call.projectId) } : null}
         locked={lock.locked}
-        account={<AccountMenu identity={identity} where="project" actions={actions} />}
-        onLock={() => setLock({ locked: true, by: 'you' })}
+        account={<AccountMenu identity={identity} where="project" actions={own} />}
+        onLock={onLock}
       />
     </Suspense>
   )
@@ -322,7 +296,7 @@ function useProviderReturn(input: {
 }
 
 /** From a project, your data and how privacy works open at home, where the personal space's sheets are. */
-function useSheetsAtHome(leave: () => void): AskedSheets & { up: boolean; data: () => void; privacy: () => void } {
+function useSheetsAtHome(leave: () => void): AskedSheets & { up: boolean } & Record<Opening, () => void> {
   const [opening, setOpening] = useState<Opening | null>(null)
   /** What was asked for has opened, and nothing that came of it is closed yet. */
   const [open, setOpen] = useState(false)
@@ -335,7 +309,8 @@ function useSheetsAtHome(leave: () => void): AskedSheets & { up: boolean; data: 
     setOpen(true)
   }, [])
   const closed = useCallback(() => setOpen(false), [])
-  return { opening, opened, closed, up: opening !== null || open, data: atHome('data'), privacy: atHome('privacy') }
+  const ways = { data: atHome('data'), privacy: atHome('privacy'), personal: atHome('personal') }
+  return { opening, opened, closed, up: opening !== null || open, ...ways }
 }
 
 interface ShellsProps {

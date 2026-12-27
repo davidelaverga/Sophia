@@ -291,6 +291,31 @@
 [data-next] .ht-field .vc-pill.vc-pill:focus-within {
   box-shadow: var(--vn-shadow-board-writes);
 }
+/* To speak instead, beside where it is sent. */
+.ht-mic {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  order: 1;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--hb-soft);
+  cursor: pointer;
+}
+.ht-mic:hover {
+  color: var(--hb-ink);
+}
+.ht-mic[aria-pressed='true'] {
+  background: var(--self-near);
+  color: var(--hb-hers);
+}
+.vc-pill:has(.ht-mic) .vc-send {
+  order: 2;
+}
 [data-next] .ht-field .vc-pill .vc-field.vc-field {
   padding-right: 6px;
   color: var(--hb-ink);

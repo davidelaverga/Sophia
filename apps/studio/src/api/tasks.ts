@@ -97,7 +97,7 @@ export const finishTask = (
   SERVED_TASKS
     ? callApi(
         `/api/v1/projects/${projectId}/tasks/${task.taskId}/done`,
-        { token, key, body: { expectedRevision: task.revision ?? 0 } },
+        { token, key, body: { expectedRevision: task.revision ?? 0 }, outlives: true },
         (v) => shownTask(parseProjectTask(v)),
       )
     : proposed.finishTask(token, projectId, task.taskId, key)

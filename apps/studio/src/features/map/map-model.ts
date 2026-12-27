@@ -49,6 +49,8 @@ export interface TaskPiece extends Placed {
   after?: readonly string[]
   /** One that people gave each other (A39), and no part of a plan. */
   todo?: ProjectTask
+  /** Of a plan nobody has agreed to yet. */
+  proposed?: true
 }
 
 export interface ReportPiece extends Placed {
@@ -122,10 +124,16 @@ const openFor = (d: BoardDecision, viewer: string | null, now: number) =>
   d.state === 'proposed' && viewer !== null && d.decider_id === viewer && Date.parse(d.expires_at) > now
 
 /** What in a task waits on the viewer: a decision of theirs first, else a request of a tool of theirs. */
-function askOf(item: ItemView | undefined, decisions: readonly BoardDecision[], viewer: string | null, now: number) {
-  const decision = decisions.find((d) => d.work_id === item?.work_id && openFor(d, viewer, now))
+function askOf(
+  { id }: PlanItem,
+  view: ItemView | undefined,
+  decisions: readonly BoardDecision[],
+  viewer: string | null,
+  now: number,
+) {
+  const decision = decisions.find((d) => d.work_id === id && openFor(d, viewer, now))
   if (decision) return { asks: decision.question, decisionId: decision.decision_id }
-  const wait = item?.waiting_on.find((w) => w.state === 'pending' && viewer !== null && w.respondent_id === viewer)
+  const wait = view?.waiting_on.find((w) => w.state === 'pending' && viewer !== null && w.respondent_id === viewer)
   return { asks: wait?.detail ?? null, decisionId: null }
 }
 
@@ -160,30 +168,46 @@ function seenOf(view: ItemView | undefined) {
 /** What it waits on, but for this person: that is what it asks of them. */
 const waitOf = ({ waits, theirs }: ReturnType<typeof seenOf>) => ({ waits, ...(theirs && { theirs: true as const }) })
 
-function taskPieces(goal: GoalView | undefined, viewer: string | null, now: number): TaskPiece[] {
-  const observed = new Map(goal?.items.map((i) => [i.work_id, i]))
-  return (goal?.current_plan?.items ?? []).map((item) => {
-    const view = observed.get(item.id)
-    const { asks, decisionId } = askOf(view, goal?.decisions ?? [], viewer, now)
-    const seen = seenOf(view)
-    const { state, doer, said } = seen
-    return {
-      kind: 'task',
-      key: `task:${item.id}`,
-      id: item.id,
-      title: item.purpose,
-      standing: asks ? 'yours' : STANDING[state],
-      state: SAYS[state],
-      note: asks ? 'Waits on you' : [SAYS[state], doer].filter(Boolean).join(' · '),
-      doer,
-      by: handOf(item, view),
-      asks,
-      decisionId,
-      ...(asks ? { waits: null } : waitOf(seen)),
-      said,
-      after: item.blocked_by,
-    }
-  })
+/** One that is only proposed waits for whoever decides on it, and nothing of it has begun. */
+const PROPOSED = { state: 'Proposed', waits: 'Waits for an answer' } as const
+
+type Read = { viewer: string | null; now: number }
+function taskPiece(item: PlanItem, view: ItemView | undefined, goal: GoalView, { viewer, now }: Read): TaskPiece {
+  const { asks, decisionId } = askOf(item, view, goal.decisions, viewer, now)
+  const seen = seenOf(view)
+  const { state, doer, said } = seen
+  return {
+    kind: 'task',
+    key: `task:${item.id}`,
+    id: item.id,
+    title: item.purpose,
+    standing: asks ? 'yours' : STANDING[state],
+    state: SAYS[state],
+    note: asks ? 'Waits on you' : [SAYS[state], doer].filter(Boolean).join(' · '),
+    doer,
+    by: handOf(item, view),
+    asks,
+    decisionId,
+    ...(asks ? { waits: null } : waitOf(seen)),
+    said,
+    after: item.blocked_by,
+  }
+}
+
+/** The plan there is, and then what is proposed: whoever is asked about it finds it where the goal is, and not only on their Home. */
+function taskPieces(goal: GoalView | undefined, read: Read): TaskPiece[] {
+  if (!goal) return []
+  const observed = new Map(goal.items.map((i) => [i.work_id, i]))
+  const planned = (goal.current_plan?.items ?? []).map((item) => taskPiece(item, observed.get(item.id), goal, read))
+  const there = new Set(planned.map((p) => p.id))
+  const proposed = goal.proposed_plans
+    .flatMap((plan) => plan.items)
+    .filter((item) => !there.has(item.id))
+    .map((item): TaskPiece => {
+      const piece = { ...taskPiece(item, undefined, goal, read), proposed: true as const, state: PROPOSED.state }
+      return piece.asks ? piece : { ...piece, standing: 'waiting', note: PROPOSED.waits, waits: PROPOSED.waits }
+    })
+  return [...planned, ...proposed]
 }
 
 const day = (iso: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(iso))
@@ -221,13 +245,10 @@ const makingPiece = (task: NativeTask): MakingPiece => ({
 const byAge = (a: ReportPiece, b: ReportPiece) =>
   (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.id.localeCompare(b.id)
 
-function islandOf(
-  goal: Goal,
-  snapshot: Snapshot,
-  view: GoalView | undefined,
-  at: { viewer: string | null; now: number },
-) {
-  const tasks = taskPieces(view, at.viewer, at.now)
+function islandOf(goal: Goal, snapshot: Snapshot, view: GoalView | undefined, at: Read) {
+  const tasks = taskPieces(view, at)
+  // What is only proposed is no part of how far the goal is.
+  const agreed = tasks.filter((t) => !t.proposed)
   const reports = goalReports(goal.id, snapshot.work, snapshot.artifacts).map(reportPiece).toSorted(byAge)
   const out = new Set(reports.map((r) => r.artifactId))
   const making = snapshot.work
@@ -238,8 +259,8 @@ function islandOf(
     goal,
     title: goal.title,
     outcome: goal.outcome,
-    done: tasks.filter((t) => t.standing === 'done').length,
-    total: tasks.length,
+    done: agreed.filter((t) => t.standing === 'done').length,
+    total: agreed.length,
     tasks,
     results: [...reports, ...making],
   }
