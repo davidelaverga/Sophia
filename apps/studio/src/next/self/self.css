@@ -579,7 +579,7 @@ p:has(> .self-wrong) .self-w:hover {
   width: min(100%, 190px);
   height: 2px;
   border-radius: 1px;
-  background: linear-gradient(90deg, transparent, rgb(var(--feels) / 0.95), transparent) no-repeat 0 0 / 40% 100%;
+  background: var(--self-runs) no-repeat 0 0 / 40% 100%;
   animation: self-runs var(--vn-motion-duration-self-waits) var(--vn-motion-easing-self-breathes) infinite;
 }
 .self-her[data-align='center'][data-works]::before {

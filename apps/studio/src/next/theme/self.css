@@ -31,6 +31,7 @@
   /* Her light on the page, in the colour of what she feels: set there, by the stage (next/self/feels.ts). */
   --feels: 113 91 217;
   --self-glow: radial-gradient(closest-side, rgb(var(--feels) / 0.15), rgb(var(--feels) / 0.055) 44%, transparent);
+  --self-runs: linear-gradient(90deg, transparent, rgb(var(--feels) / 0.95), transparent);
   --self-near: rgb(125 104 236 / 0.1);
   /* Her, where the page has nothing to draw her with. */
   --self-ball: radial-gradient(circle at 42% 34%, #ffffff, #b9a9ff 12%, #6d5bd0 46%, #4331a8);
