@@ -273,36 +273,43 @@ const researchDeliveryFunctions = [
   ],
 ] as const
 
-// 0213 is additive. Only the authenticated Work entry point is a definer or grants API execution.
-// Pin the complete pg_get_functiondef bytes on both PostgreSQL 16 and 17.
+// 0214 retires the archive entry points and pins their digest-only successor.
 const retainedB2Functions = [
   [
-    'sophia.clear_retained_b2_bundle()',
-    '0e0a0d312dbe525445d394f68e3de60268ff19189367b613c5b850062cba7f66',
-    false,
-    'v',
-    'pg_catalog',
-    false,
-  ],
-  [
-    'sophia.enroll_retained_b2(uuid,uuid,uuid,timestamp with time zone,jsonb,jsonb)',
-    '5d3e01bd3574d2ecfe39252d5b063616f4f1f13aeceb9bb3eb75727d63f55daf',
+    'sophia.close_retained_b2_digest(uuid,uuid,uuid)',
+    'ef4724b016d02f76fbaa9de7ccc33cfdf6cc071cdf5e7537ed7d8c858bc5b846',
     false,
     'v',
     'pg_catalog, sophia',
     false,
   ],
   [
-    'sophia.erase_retained_b2()',
-    '4f61503863f4bb3837513f2a9c725333f0448151b2e4a63ff6b6d290c20dcbd6',
+    'sophia.enroll_retained_b2_digest(uuid,uuid,uuid,timestamp with time zone,uuid,text)',
+    'f20bb466dd15635e02423fd4ada51175292006510ed6a55fb20e6598fd41fd28',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.erase_retained_b2_digest()',
+    '2603cc716b9bb3bd8cd4e1fca3fcbd697b1f6191b811639ecd08c72f57fc88b6',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.keep_retained_b2()',
+    '147caad458486f425b94c795ae3a2ac3835c9a4b649813ef067598928d3aa5ad',
     false,
     'v',
     'pg_catalog',
     false,
   ],
   [
-    'sophia.keep_retained_b2()',
-    '12c77416a4ad6cd49fa1a29cb629ef85df5f9f9822b1178fb3cf734bdd0c7cb0',
+    'sophia.keep_retained_b2_digest()',
+    '65ca4d7291cbaafb01aff15366800e7d6abf59ce7d6f770593d851e0b3fc5a1d',
     false,
     'v',
     'pg_catalog',
@@ -317,32 +324,16 @@ const retainedB2Functions = [
     false,
   ],
   [
-    'sophia.purge_retained_b2(uuid,uuid,uuid)',
-    '7f43e226e191f792d3c433bf41bf3a4bac0c39d22ce6ca042268bfa1f5b53b5d',
-    false,
-    'v',
-    'pg_catalog, sophia',
-    false,
-  ],
-  [
-    'sophia.retained_b2_matches(jsonb,jsonb)',
-    '0461e48a3a420924e17b65e2195eebee7533518467f52e96260b24b7b88cec4e',
+    'sophia.retained_b2_digest_matches(uuid,uuid,uuid,uuid,text)',
+    'e74adccee3e189aba299424bcfd6c94d322949648481b71f072eb5e6e91b3ce2',
     false,
     'i',
-    'pg_catalog, sophia',
+    'pg_catalog',
     false,
   ],
   [
-    'sophia.retained_b2_seal(sophia.retained_b2_grants,jsonb,uuid,text)',
-    '89dbb8ae6421756e7933458ecfc458126f4d47ded15ee8b437f74bc63dbab6ab',
-    false,
-    'v',
-    'pg_catalog, sophia',
-    false,
-  ],
-  [
-    'sophia.retained_b2_work(uuid,uuid,text,text,jsonb)',
-    'c2f4b88e5cbe6adf04f31827cb722c17d1e27b47383f14c476cc61dbca92bced',
+    'sophia.retained_b2_digest_work(uuid,uuid,text,text,jsonb)',
+    '0e3e22ec859e9eb964ec13a2a815aab36016815af481e71a7d0c72cdfbc0f5fa',
     true,
     'v',
     'pg_catalog, sophia',
@@ -392,7 +383,7 @@ export async function assertFinchRoutines(prior: Awaited<ReturnType<typeof sophi
     ...retainedB2Functions,
     [RESEARCH_SENDER_TURN_SIGNATURE, RESEARCH_SENDER_TURN_DEFINITION_SHA256, true, 'v', 'pg_catalog, sophia', false],
   ] as const) {
-    assert.equal(expected.has(signature), false, `${signature} must be new in 0209 through 0213`)
+    assert.equal(expected.has(signature), false, `${signature} must be new in 0209 through 0214`)
     expected.set(signature, {
       digest,
       owner,

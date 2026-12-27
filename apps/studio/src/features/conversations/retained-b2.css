@@ -80,3 +80,8 @@
   background: #fff;
   margin-block-start: 0;
 }
+.retained-b2 .b2-packet {
+  max-width: 100%;
+  min-height: 40px;
+  font: inherit;
+}

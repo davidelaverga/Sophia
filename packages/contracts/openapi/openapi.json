@@ -28623,10 +28623,10 @@
         "x-sophia-release-goal": "CF-R71"
       }
     },
-    "/api/v1/projects/{projectId}/explore/retained-b2/{conversationId}": {
+    "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}": {
       "get": {
-        "operationId": "readRetainedB2",
-        "summary": "Read an enrolled archive and current owner receipt in this Work conversation.",
+        "operationId": "readRetainedB2Digest",
+        "summary": "Read retained B2 fingerprints and the current approval receipt.",
         "tags": [
           "conversations"
         ],
@@ -28659,11 +28659,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Read an enrolled archive and current owner receipt in this Work conversation.",
+            "description": "The enrolled B2 digest, expiry, consent attempt status and any approval receipt for this Work conversation.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RetainedB2Review"
+                  "$ref": "#/components/schemas/RetainedB2DigestReview"
                 }
               }
             }
@@ -28709,7 +28709,7 @@
             }
           },
           "422": {
-            "description": "Invalid request or unavailable grant",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -28718,13 +28718,14 @@
               }
             }
           }
-        }
+        },
+        "description": "Read the exact digest and current receipt from the enrolled owner Work scope."
       }
     },
-    "/api/v1/projects/{projectId}/explore/retained-b2/{conversationId}/view": {
+    "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}/view": {
       "post": {
-        "operationId": "viewRetainedB2",
-        "summary": "Read exact retained B2 bytes with a fresh review identifier.",
+        "operationId": "viewRetainedB2Digest",
+        "summary": "Reserve the single digest approval attempt.",
         "tags": [
           "conversations"
         ],
@@ -28760,18 +28761,19 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 160
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[0-9a-f]{64}$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Read exact retained B2 bytes with a fresh review identifier.",
+            "description": "The identifier of the reserved consent attempt for the verified B2 digest.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RetainedB2View"
+                  "$ref": "#/components/schemas/RetainedB2DigestView"
                 }
               }
             }
@@ -28817,7 +28819,7 @@
             }
           },
           "422": {
-            "description": "Invalid request or unavailable grant",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -28832,17 +28834,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RetainedB2ViewRequest"
+                "$ref": "#/components/schemas/RetainedB2DigestViewRequest"
               }
             }
           }
-        }
+        },
+        "description": "Reserve one approval attempt for the locally verified package after explicit owner action."
       }
     },
-    "/api/v1/projects/{projectId}/explore/retained-b2/{conversationId}/seal": {
+    "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}/seal": {
       "post": {
-        "operationId": "sealRetainedB2",
-        "summary": "Approve the reviewed version and seal a manual owner transfer without executing it.",
+        "operationId": "sealRetainedB2Digest",
+        "summary": "Record explicit consent for the exact B2 digest.",
         "tags": [
           "conversations"
         ],
@@ -28878,8 +28881,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 160
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[0-9a-f]{64}$"
             }
           }
         ],
@@ -28889,7 +28893,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RetainedB2Receipt"
+                  "$ref": "#/components/schemas/RetainedB2DigestReceipt"
                 }
               }
             }
@@ -28935,7 +28939,7 @@
             }
           },
           "422": {
-            "description": "Invalid request or unavailable grant",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -28950,119 +28954,12 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RetainedB2SealRequest"
+                "$ref": "#/components/schemas/RetainedB2DigestSealRequest"
               }
             }
           }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/explore/retained-b2/{conversationId}/bundle/{transferId}": {
-      "get": {
-        "operationId": "downloadRetainedB2",
-        "summary": "Read the authorized immutable six-file archive transfer.",
-        "tags": [
-          "conversations"
-        ],
-        "security": [
-          {
-            "supabaseBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-            }
-          },
-          {
-            "in": "path",
-            "name": "conversationId",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-            }
-          },
-          {
-            "in": "path",
-            "name": "transferId",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Read the authorized immutable six-file archive transfer.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RetainedB2Bundle"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sign-in required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Owner scope denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Invalid request or unavailable grant",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
+        },
+        "description": "Seal the same digest and review attempt after explicit consent. This authorizes no Build execution."
       }
     }
   },
@@ -63961,7 +63858,7 @@
           }
         ]
       },
-      "RetainedB2Receipt": {
+      "RetainedB2DigestReceipt": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -63980,108 +63877,53 @@
             "minLength": 1,
             "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
           },
-          "sha256": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[a-f0-9]{64}$"
-          },
           "sealedAt": {
             "type": "string",
             "minLength": 1,
             "format": "date-time"
+          },
+          "packageSha256": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
           }
         },
         "required": [
           "transferId",
           "approvalId",
           "viewId",
-          "sha256",
-          "sealedAt"
+          "sealedAt",
+          "packageSha256"
         ]
       },
-      "RetainedB2Review": {
+      "RetainedB2DigestReview": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "projectId": {
+          "versionId": {
             "type": "string",
             "minLength": 1,
             "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
           },
-          "conversationId": {
+          "packageSha256": {
             "type": "string",
-            "minLength": 1,
-            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-          },
-          "actorId": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
           },
           "expiresAt": {
             "type": "string",
             "minLength": 1,
             "format": "date-time"
           },
-          "grantId": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-          },
-          "versionId": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-          },
-          "manifestSha256": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "sourcePackageSha256": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "entrySha256": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "ownerStatement": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1000
-          },
-          "criterion": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1000
-          },
-          "feedback": {
-            "type": "string",
-            "minLength": 1
-          },
-          "repositoryId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "repository": {
-            "type": "string",
-            "minLength": 1
-          },
-          "ref": {
-            "type": "string",
-            "minLength": 1
-          },
-          "seedCommit": {
-            "type": "string",
-            "minLength": 1
+          "viewed": {
+            "type": "boolean"
           },
           "receipt": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RetainedB2Receipt"
+                "$ref": "#/components/schemas/RetainedB2DigestReceipt"
               },
               {
                 "type": "null"
@@ -64090,52 +63932,35 @@
           }
         },
         "required": [
-          "projectId",
-          "conversationId",
-          "actorId",
-          "expiresAt",
-          "grantId",
           "versionId",
-          "manifestSha256",
-          "sourcePackageSha256",
-          "entrySha256",
-          "ownerStatement",
-          "criterion",
-          "feedback",
-          "repositoryId",
-          "repository",
-          "ref",
-          "seedCommit",
+          "packageSha256",
+          "expiresAt",
+          "viewed",
           "receipt"
         ]
       },
-      "RetainedB2ViewRequest": {
+      "RetainedB2DigestViewRequest": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "grantId": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-          },
           "versionId": {
             "type": "string",
             "minLength": 1,
             "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
           },
-          "manifestSha256": {
+          "packageSha256": {
             "type": "string",
-            "minLength": 1,
-            "pattern": "^[a-f0-9]{64}$"
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
           }
         },
         "required": [
-          "grantId",
           "versionId",
-          "manifestSha256"
+          "packageSha256"
         ]
       },
-      "RetainedB2View": {
+      "RetainedB2DigestView": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -64143,56 +63968,31 @@
             "type": "string",
             "minLength": 1,
             "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-          },
-          "entrySha256": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "html": {
-            "type": "string",
-            "minLength": 1
           }
         },
         "required": [
-          "viewId",
-          "entrySha256",
-          "html"
+          "viewId"
         ]
       },
-      "RetainedB2SealRequest": {
+      "RetainedB2DigestSealRequest": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "grantId": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-          },
           "versionId": {
             "type": "string",
             "minLength": 1,
             "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
           },
-          "manifestSha256": {
+          "packageSha256": {
             "type": "string",
-            "minLength": 1,
-            "pattern": "^[a-f0-9]{64}$"
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
           },
           "viewId": {
             "type": "string",
             "minLength": 1,
             "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-          },
-          "ownerStatement": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1000
-          },
-          "criterion": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1000
           },
           "consent": {
             "type": "boolean",
@@ -64200,62 +64000,10 @@
           }
         },
         "required": [
-          "grantId",
           "versionId",
-          "manifestSha256",
+          "packageSha256",
           "viewId",
-          "ownerStatement",
-          "criterion",
           "consent"
-        ]
-      },
-      "RetainedB2Bundle": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "manifest": {
-            "type": "string",
-            "minLength": 1
-          },
-          "sha256": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "files": {
-            "type": "array",
-            "minItems": 6,
-            "maxItems": 6,
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "sha256": {
-                  "type": "string",
-                  "minLength": 1,
-                  "pattern": "^[a-f0-9]{64}$"
-                },
-                "text": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "required": [
-                "path",
-                "sha256",
-                "text"
-              ]
-            }
-          }
-        },
-        "required": [
-          "manifest",
-          "sha256",
-          "files"
         ]
       }
     }

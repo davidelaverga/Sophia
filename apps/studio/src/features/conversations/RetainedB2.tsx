@@ -1,42 +1,40 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import type { RetainedB2Review, RetainedB2View } from '@sophia/contracts'
-import { currentReview, downloadB2, readB2, sealB2, viewB2, type RetainedWork } from '../../api/retained-b2.ts'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import type { RetainedB2DigestReview } from '@sophia/contracts'
+import { approveB2, currentReview, readB2, type RetainedWork } from '../../api/retained-b2.ts'
 import { saveBlob } from '../artifacts/download.ts'
+import { assembleB2Transfer, samePacket, verifyReviewPacket, type ReviewPacket } from './retained-b2-packet.ts'
 import './retained-b2.css'
 
-interface Intent {
-  grantId: string
-  open: boolean
-  view?: RetainedB2View
-  confirmed?: boolean
-}
-type Saved = RefObject<Intent | null>
-type ReviewProps = { work: RetainedWork; review: RetainedB2Review; refresh: () => void; saved: Saved }
-
-function recordOpen(node: HTMLDetailsElement, saved: Saved, grantId: string) {
-  if (saved.current?.grantId === grantId) saved.current.open = node.open
-  else saved.current = { grantId, open: node.open }
-}
-
-// During focus refresh the signed Work receipt disappears. Keep the review only in this mounted Work.
-// Nothing can render again until a fresh authority read for the same immutable grant.
 export function RetainedB2(props: Omit<RetainedWork, 'current'> & { access: (() => boolean) | undefined }) {
   const { access, ...address } = props
-  const saved = useRef<Intent | null>(null)
-  useLayoutEffect(
-    () => () => {
-      saved.current = null
-    },
-    [props.token, props.actorId, props.projectId, props.conversationId],
+  const [credential, setCredential] = useState({ token: props.token, generation: 0 })
+  const [attemptedFor, setAttemptedFor] = useState('')
+  const scope = JSON.stringify([credential.generation, props.actorId, props.projectId, props.conversationId])
+  if (credential.token !== props.token) {
+    setCredential({ token: props.token, generation: credential.generation + 1 })
+    return null
+  }
+  if (!access) return null
+  return (
+    <CurrentReview
+      key={scope}
+      work={{ ...address, current: access }}
+      attempted={attemptedFor === scope}
+      startAttempt={() => setAttemptedFor(scope)}
+    />
   )
-  return access ? <CurrentReview work={{ ...address, current: access }} saved={saved} /> : null
 }
 
-function CurrentReview({ work, saved }: Pick<ReviewProps, 'work' | 'saved'>) {
+interface AttemptState {
+  attempted: boolean
+  startAttempt: () => void
+}
+
+function CurrentReview({ work, ...attempt }: { work: RetainedWork } & AttemptState) {
   const instance = useId()
   const read = useQuery({
-    queryKey: ['retained-b2', instance, work.actorId, work.projectId, work.conversationId],
+    queryKey: ['retained-b2-digest', instance, work.actorId, work.projectId, work.conversationId],
     queryFn: ({ signal }) => readB2(work, signal),
     gcTime: 0,
     retry: false,
@@ -46,197 +44,152 @@ function CurrentReview({ work, saved }: Pick<ReviewProps, 'work' | 'saved'>) {
   const [expired, expire] = useState('')
   useEffect(() => {
     if (!review) return undefined
-    const deadline = Date.parse(review.expiresAt)
-    const timer = setTimeout(() => expire(review.grantId), Math.min(2147483647, deadline - Date.now()))
+    const delay = Math.min(2147483647, Math.max(0, Date.parse(review.expiresAt) - Date.now()))
+    const timer = setTimeout(() => expire(review.expiresAt), delay)
     return () => clearTimeout(timer)
   }, [review])
-  if (!review || !read.isSuccess || !currentReview(review, work) || expired === review.grantId) return null
+  if (!review || !read.isSuccess || !currentReview(review, work) || expired === review.expiresAt) return null
+  return (
+    <ReviewPanel
+      key={JSON.stringify([review.versionId, review.packageSha256, review.expiresAt])}
+      work={work}
+      review={review}
+      checking={read.isFetching}
+      {...attempt}
+      refresh={() => void read.refetch({ cancelRefetch: false })}
+    />
+  )
+}
+
+type ReviewProps = { work: RetainedWork; review: RetainedB2DigestReview; checking: boolean; refresh: () => void }
+
+function ReviewPanel(props: ReviewProps & AttemptState) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const close = () => setOpen(false)
+    window.addEventListener('pagehide', close)
+    return () => window.removeEventListener('pagehide', close)
+  }, [])
   return (
     <details
       className="retained-b2"
-      key={review.grantId}
-      ref={(node) => {
-        if (node && saved.current?.grantId === review.grantId) node.open = saved.current.open
-      }}
+      open={open}
       onToggle={(event) => {
-        if (event.target === event.currentTarget) recordOpen(event.currentTarget, saved, review.grantId)
+        if (event.target === event.currentTarget) setOpen(event.currentTarget.open)
       }}
     >
-      <summary>{review.receipt ? 'Sealed B2 transfer' : 'Review retained B2'}</summary>
-      <RecordDetails review={review} />
-      {read.isFetching ? (
-        <p role="status">Checking transfer…</p>
-      ) : (
-        <ReviewActions
-          key={review.receipt?.transferId ?? review.grantId}
-          saved={saved}
-          work={work}
-          review={review}
-          refresh={() => void read.refetch()}
-        />
-      )}
+      <summary>{props.review.receipt ? 'Sealed B2 transfer' : 'Review retained B2'}</summary>
+      {open && <ReviewActions {...props} />}
     </details>
   )
 }
 
-function RecordDetails({ review: r }: { review: RetainedB2Review }) {
-  return (
-    <div className="retained-b2-record">
-      <h4>Vessel first · archived B2</h4>
-      <p>{r.feedback}</p>
-      <dl>
-        <dt>Acceptance criterion</dt>
-        <dd>{r.criterion}</dd>
-        <dt>Owner’s reason for this transfer</dt>
-        <dd>{r.ownerStatement}</dd>
-        <dt>Private repository</dt>
-        <dd>
-          {r.repository} · {r.repositoryId}
-        </dd>
-        <dt>Implementation branch</dt>
-        <dd>
-          <code>{r.ref}</code>
-        </dd>
-        <dt>Seed commit</dt>
-        <dd>
-          <code>{r.seedCommit}</code>
-        </dd>
-        <dt>Access expires</dt>
-        <dd>
-          <time dateTime={r.expiresAt}>{new Date(r.expiresAt).toUTCString()}</time>
-        </dd>
-      </dl>
-      <details>
-        <summary>Revision and SHA-256 digests</summary>
-        <dl>
-          <dt>Archived version</dt>
-          <dd>
-            <code>{r.versionId}</code>
-          </dd>
-          <dt>Prototype manifest</dt>
-          <dd>
-            <code>{r.manifestSha256}</code>
-          </dd>
-          <dt>Source package</dt>
-          <dd>
-            <code>{r.sourcePackageSha256}</code>
-          </dd>
-          <dt>HTML entry</dt>
-          <dd>
-            <code>{r.entrySha256}</code>
-          </dd>
-        </dl>
-      </details>
-      <p>
-        Signing creates a fresh approval and transfer for this Work. Build stays off. Checkout edits and local tests
-        require separate approval in signed-in Codex. Subscription only. No paid fallback, push, merge or deployment.
-      </p>
-    </div>
-  )
-}
+type Issue = 'file' | 'download' | null
 
-// A tab marker can only prevent another submission. Only the server can establish a receipt.
-function marker(r: RetainedB2Review) {
-  return ['b2-seal', r.actorId, r.projectId, r.conversationId, r.grantId].join('/')
-}
-function pending(r: RetainedB2Review) {
-  try {
-    return sessionStorage.getItem(marker(r)) !== null
-  } catch {
-    return true
-  }
-}
-
-function useOperation({ work, review }: ReviewProps) {
-  const active = useRef<AbortController | null>(null)
+function useOperation(work: RetainedWork, review: RetainedB2DigestReview) {
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
+  const [issue, setIssue] = useState<Issue>(null)
+  const active = useRef<AbortController | null>(null)
   useLayoutEffect(() => () => active.current?.abort(), [])
-  const run = async (operation: (signal: AbortSignal) => Promise<() => void>) => {
-    if (active.current || !work.current() || !currentReview(review, work)) return
+  const run = async (failure: Issue, operation: (signal: AbortSignal) => Promise<() => void>) => {
+    if (active.current || !currentReview(review, work)) return
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
-    setError(false)
+    setIssue(null)
     try {
       const finish = await operation(controller.signal)
-      if (!controller.signal.aborted && work.current() && currentReview(review, work)) finish()
+      if (!controller.signal.aborted && currentReview(review, work)) finish()
     } catch {
-      if (!controller.signal.aborted) setError(true)
+      if (!controller.signal.aborted) setIssue(failure)
     } finally {
       active.current = null
       if (!controller.signal.aborted) setBusy(false)
     }
   }
-  return { run, busy, error }
+  return { run, busy, issue }
 }
 
-function ReviewActions(props: ReviewProps) {
-  const { work, review, refresh } = props
-  const { run, busy, error } = useOperation(props)
-  const { saved } = props
-  const [view, setView] = useState(() => (saved.current?.grantId === review.grantId ? saved.current.view : undefined))
-  const [confirmed, confirm] = useState(() => saved.current?.grantId === review.grantId && !!saved.current.confirmed)
-  const [sent, setSent] = useState(() => pending(review))
-  const show = () =>
-    void run(async (signal) => {
-      const verified = await viewB2(work, review, signal)
-      return () => {
-        saved.current = { grantId: review.grantId, view: verified, open: true }
-        setView(verified)
-      }
+function usePacketActions({ work, review, checking, refresh, attempted, startAttempt }: ReviewProps & AttemptState) {
+  const [packet, setPacket] = useState<ReviewPacket>()
+  const { run, busy, issue } = useOperation(work, review)
+  const matched = packet && samePacket(packet, work, review) ? packet : undefined
+  const select = (file: File) =>
+    void run('file', async (signal) => {
+      const verified = await verifyReviewPacket(file, work, review, signal)
+      return () => setPacket(verified)
     })
-  const seal = () =>
-    void run(async (signal) => {
-      if (!view || !confirmed || sent || pending(review)) throw new Error('Review required')
-      sessionStorage.setItem(marker(review), view.viewId)
-      setSent(true)
-      await sealB2(work, review, view, signal)
+  const seal = () => {
+    if (checking || !matched || attempted || review.viewed || review.receipt) return
+    void run(null, async (signal) => {
+      startAttempt()
+      await approveB2(work, review, signal)
       return refresh
     })
-  const download = () =>
-    void run(async (signal) => {
-      const bundle = await downloadB2(work, review, signal)
-      return () => saveBlob(new Blob([JSON.stringify(bundle)], { type: 'application/json' }), 'b2-transfer.json')
+  }
+  const download = () => {
+    if (checking || !matched) return
+    void run('download', async () => {
+      const transfer = await assembleB2Transfer(matched, work, review)
+      return () => saveBlob(new Blob([JSON.stringify(transfer)], { type: 'application/json' }), 'b2-transfer.json')
     })
-  if (review.receipt) return <Receipt receipt={review.receipt} busy={busy} error={error} download={download} />
-  if (sent) return <Unconfirmed busy={busy} refresh={refresh} />
+  }
+  return { matched, select, seal, download, busy, issue }
+}
+
+function ReviewActions(props: ReviewProps & AttemptState) {
+  const { review, checking, refresh, attempted } = props
+  const { matched, select, seal, download, busy, issue } = usePacketActions(props)
+  const pending = !review.receipt && (attempted || review.viewed)
   return (
     <div>
-      {!view ? (
-        <button className="pill" type="button" disabled={busy} onClick={show}>
-          Preview B2
-        </button>
-      ) : (
-        <>
-          <VerifiedSource view={view} />
-          <label>
-            <input
-              type="checkbox"
-              checked={confirmed}
-              disabled={busy}
-              onChange={(event) => {
-                if (saved.current) saved.current.confirmed = event.target.checked
-                confirm(event.target.checked)
-              }}
-            />{' '}
-            I reviewed this B2 and confirm the reason and destination.
-          </label>
-          <button type="button" className="pill primary" disabled={!confirmed || busy} onClick={seal}>
-            Approve B2 and seal transfer
-          </button>
-        </>
+      {checking && <p role="status">Checking transfer…</p>}
+      {!checking && pending && <Unconfirmed busy={busy} refresh={refresh} />}
+      {!pending && (
+        <div hidden={checking}>
+          {review.receipt && <Receipt receipt={review.receipt} />}
+          {matched ? (
+            <ConfirmedPacket packet={matched} review={review} busy={busy} seal={seal} download={download} />
+          ) : (
+            <ChoosePacket busy={busy} select={select} />
+          )}
+          {issue === 'file' && <p role="alert">This file could not be verified. Choose the original B2 review file.</p>}
+          {issue === 'download' && <p role="alert">The transfer could not be verified. No file was saved.</p>}
+        </div>
       )}
-      {error && <p role="alert">Couldn’t verify access or save the review. Reload to check the latest state.</p>}
     </div>
+  )
+}
+
+function ChoosePacket({ busy, select }: { busy: boolean; select: (file: File) => void }) {
+  const inputId = useId()
+  return (
+    <>
+      <label htmlFor={inputId}>Choose your private B2 review file</label>
+      <input
+        id={inputId}
+        className="b2-packet"
+        type="file"
+        accept=".json,application/json"
+        disabled={busy}
+        onChange={(event) => {
+          const { files } = event.currentTarget
+          const file = files?.length === 1 ? files.item(0) : null
+          event.currentTarget.value = ''
+          if (file) select(file)
+        }}
+      />
+      <p>Studio checks the file on this device. Keep it to reopen the transfer.</p>
+      {busy && <p role="status">Verifying the review file…</p>}
+    </>
   )
 }
 
 function Unconfirmed({ busy, refresh }: { busy: boolean; refresh: () => void }) {
   return (
-    <div role="status">
-      <p>
-        {busy ? 'Checking the seal…' : 'Not confirmed. Check the original transfer without submitting the seal again.'}
+    <div>
+      <p role="status">
+        {busy ? 'Recording the approval…' : 'Transfer awaiting confirmation. Check the original receipt.'}
       </p>
       <button className="pill" type="button" disabled={busy} onClick={refresh}>
         Check transfer
@@ -245,8 +198,135 @@ function Unconfirmed({ busy, refresh }: { busy: boolean; refresh: () => void }) 
   )
 }
 
-// Inert transcription of the pinned public fixture. Never put its markup in the Studio document.
-function VerifiedSource({ view }: { view: RetainedB2View }) {
+function ConfirmedPacket({
+  packet,
+  review,
+  busy,
+  seal,
+  download,
+}: {
+  packet: ReviewPacket
+  review: RetainedB2DigestReview
+  busy: boolean
+  seal: () => void
+  download: () => void
+}) {
+  const [confirmed, confirm] = useState(false)
+  return (
+    <>
+      <RecordDetails packet={packet} expiresAt={review.expiresAt} />
+      <VerifiedSource file={packet.files['index.html']} />
+      {review.receipt ? (
+        <button type="button" className="pill" disabled={busy} onClick={download}>
+          Download sealed transfer
+        </button>
+      ) : (
+        <>
+          <label>
+            <input
+              type="checkbox"
+              checked={confirmed}
+              disabled={busy}
+              onChange={(event) => confirm(event.target.checked)}
+            />{' '}
+            I reviewed this B2 and confirm the reason and destination.
+          </label>
+          <button
+            type="button"
+            className="pill primary"
+            disabled={!confirmed || busy}
+            onClick={() => confirmed && seal()}
+          >
+            Approve B2 and seal transfer
+          </button>
+        </>
+      )}
+    </>
+  )
+}
+
+function RecordDetails({ packet, expiresAt }: { packet: ReviewPacket; expiresAt: string }) {
+  const { destination, criteria, archiveContext, statement } = packet
+  return (
+    <div className="retained-b2-record">
+      <h4>Archived B2</h4>
+      <dl>
+        <dt>Feedback on viewed B2</dt>
+        <dd>{archiveContext.text}</dd>
+        <dt>Acceptance criteria</dt>
+        {criteria.map((criterion, index) => (
+          <dd key={index}>{criterion}</dd>
+        ))}
+        <dt>Owner’s reason for this transfer</dt>
+        <dd>{statement}</dd>
+        <dt>Private repository</dt>
+        <dd>
+          {destination.repository} · {destination.repositoryId}
+        </dd>
+        <dt>Implementation branch</dt>
+        <dd>
+          <code>{destination.ref}</code>
+        </dd>
+        <dt>Seed commit</dt>
+        <dd>
+          <code>{destination.seedCommit}</code>
+        </dd>
+        <dt>Access expires</dt>
+        <dd>
+          <time dateTime={expiresAt}>{new Date(expiresAt).toUTCString()}</time>
+        </dd>
+      </dl>
+      <RecordDigests packet={packet} />
+      <p>
+        Signing creates a fresh approval and transfer for this Work. Build requires separate approval in signed-in Codex
+        using your subscription.
+      </p>
+    </div>
+  )
+}
+
+function RecordDigests({ packet }: { packet: ReviewPacket }) {
+  const { versionId, manifestSha256, sourcePackageSha256, packageSha256 } = packet
+  return (
+    <details>
+      <summary>Revision and SHA-256 digests</summary>
+      <dl>
+        <dt>Archived version</dt>
+        <dd>
+          <code>{versionId}</code>
+        </dd>
+        <dt>Prototype manifest</dt>
+        <dd>
+          <code>{manifestSha256}</code>
+        </dd>
+        <dt>Source package</dt>
+        <dd>
+          <code>{sourcePackageSha256}</code>
+        </dd>
+        <dt>Review file</dt>
+        <dd>
+          <code>{packageSha256}</code>
+        </dd>
+      </dl>
+    </details>
+  )
+}
+
+// Inert transcription of the published B2 fixture. Other verified files are reviewable as escaped source text.
+const B2_ENTRY_DIGEST = 'e77eb460dc1e132cb48541227f95d477a2849f7ecd76eaa3b9e66a30d4b55016'
+function VerifiedSource({ file }: { file: ReviewPacket['files']['index.html'] }) {
+  return (
+    <>
+      {file.sha256 === B2_ENTRY_DIGEST && <StaticPreview />}
+      <details>
+        <summary>Verified B2 source</summary>
+        <pre tabIndex={0}>{file.text}</pre>
+      </details>
+    </>
+  )
+}
+
+function StaticPreview() {
   return (
     <>
       <p>Static preview · controls are shown for review only.</p>
@@ -276,33 +356,11 @@ function VerifiedSource({ view }: { view: RetainedB2View }) {
           <p>Awaiting chief engineer</p>
         </div>
       </div>
-      <details>
-        <summary>Verified B2 source</summary>
-        <pre tabIndex={0}>{view.html}</pre>
-        <p>Open the saved file offline in isolation.</p>
-        <button
-          type="button"
-          className="pill"
-          onClick={() => saveBlob(new Blob([view.html], { type: 'application/octet-stream' }), 'b2.html')}
-        >
-          Save B2 for offline review
-        </button>
-      </details>
     </>
   )
 }
 
-function Receipt({
-  receipt,
-  busy,
-  error,
-  download,
-}: {
-  receipt: NonNullable<RetainedB2Review['receipt']>
-  busy: boolean
-  error: boolean
-  download: () => void
-}) {
+function Receipt({ receipt }: { receipt: NonNullable<RetainedB2DigestReview['receipt']> }) {
   return (
     <div role="status">
       <p>Sealed on {new Date(receipt.sealedAt).toUTCString()}. Build has not started.</p>
@@ -311,15 +369,11 @@ function Receipt({
         <dd>{receipt.approvalId}</dd>
         <dt>Transfer</dt>
         <dd>{receipt.transferId}</dd>
-        <dt>Manifest SHA-256</dt>
+        <dt>Review file SHA-256</dt>
         <dd>
-          <code>{receipt.sha256}</code>
+          <code>{receipt.packageSha256}</code>
         </dd>
       </dl>
-      <button className="pill" type="button" disabled={busy} onClick={download}>
-        Download sealed transfer
-      </button>
-      {error && <p>Couldn’t verify the transfer. No file was saved.</p>}
     </div>
   )
 }

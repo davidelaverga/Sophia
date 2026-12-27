@@ -1,17 +1,16 @@
 import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
-import type { RetainedB2SealRequest, RetainedB2ViewRequest } from '@sophia/contracts'
+import type { RetainedB2DigestSealRequest, RetainedB2DigestViewRequest } from '@sophia/contracts'
 import {
-  parseRetainedB2Review,
-  parseRetainedB2Receipt,
-  parseRetainedB2View,
-  parseRetainedB2Bundle,
+  parseRetainedB2DigestReceipt,
+  parseRetainedB2DigestReview,
+  parseRetainedB2DigestView,
 } from '@sophia/contracts/validate'
 import { DomainError } from '@sophia/domain'
 import { withActor } from '@sophia/persistence'
-import { idempotencyHeader, UUID_PATTERN } from './schemas.ts'
+import { UUID_PATTERN } from './schemas.ts'
 
-export const retainedB2Path = '/api/v1/projects/:projectId/explore/retained-b2/:conversationId'
+export const retainedB2Path = '/api/v1/projects/:projectId/explore/retained-b2-digest/:conversationId'
 type Scope = { projectId: string; conversationId: string }
 type Headers = { 'idempotency-key': string }
 const uuid = { type: 'string', pattern: UUID_PATTERN }
@@ -21,56 +20,46 @@ const params = {
   properties: { projectId: uuid, conversationId: uuid },
   required: ['projectId', 'conversationId'],
 }
-const transferParams = {
-  ...params,
-  properties: { ...params.properties, transferId: uuid },
-  required: [...params.required, 'transferId'],
+const headers = {
+  type: 'object',
+  properties: { 'idempotency-key': { type: 'string', minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' } },
+  required: ['idempotency-key'],
 }
 const querystring = { type: 'object', properties: {}, additionalProperties: false }
 const schema = (type: string) => ({ params, querystring, response: { 200: { $ref: type + '#' } } })
 
-/** Signed pilot only. No bearer upload, runtime admission, provider capability or checkout access. */
+/** The signed Work scope exchanges digests and approval receipts with Studio. */
 export function retainedB2Routes(app: FastifyInstance, pool: pg.Pool): void {
   async function run<T>(
     { actorId: actor, params: { projectId, conversationId } }: { actorId: string; params: Scope },
-    action: 'read' | 'view' | 'seal' | 'bundle',
+    action: 'read' | 'view' | 'seal',
     parse: (value: unknown) => T,
-    body: object = {},
+    body: RetainedB2DigestSealRequest | RetainedB2DigestViewRequest | Record<string, never> = {},
     key: string | null = null,
   ): Promise<T> {
-    // Even GET takes row locks to serialize reads with grant withdrawal and changes to Work.
+    // The Work and grant locks also order receipt reads against consent, withdrawal and erasure.
     return withActor(pool, actor, 'write', async (client) => {
       const schemaCheck = await client.query<{ installed: boolean }>(`SELECT has_function_privilege(
-    to_regprocedure('sophia.retained_b2_work(uuid,uuid,text,text,jsonb)'), 'EXECUTE') AS installed`)
+    to_regprocedure('sophia.retained_b2_digest_work(uuid,uuid,text,text,jsonb)'), 'EXECUTE') AS installed`)
       if (!schemaCheck.rows[0]?.installed) throw new DomainError('not_found', 'Retained review unavailable')
-      const result = await client.query<{ reply: unknown }>('SELECT sophia.retained_b2_work($1,$2,$3,$4,$5) AS reply', [
-        projectId,
-        conversationId,
-        action,
-        key,
-        body,
-      ])
+      const result = await client.query<{ reply: unknown }>(
+        'SELECT sophia.retained_b2_digest_work($1,$2,$3,$4,$5) AS reply',
+        [projectId, conversationId, action, key, body],
+      )
       return parse(result.rows[0]?.reply)
     })
   }
-  app.get<{ Params: Scope }>(retainedB2Path, { schema: schema('RetainedB2Review') }, (req) =>
-    run(req, 'read', parseRetainedB2Review),
+  app.get<{ Params: Scope }>(retainedB2Path, { schema: schema('RetainedB2DigestReview') }, (req) =>
+    run(req, 'read', parseRetainedB2DigestReview),
   )
-  app.post<{ Params: Scope; Headers: Headers; Body: RetainedB2ViewRequest }>(
+  app.post<{ Params: Scope; Headers: Headers; Body: RetainedB2DigestViewRequest }>(
     retainedB2Path + '/view',
-    { schema: { ...schema('RetainedB2View'), headers: idempotencyHeader, body: { $ref: 'RetainedB2ViewRequest#' } } },
-    (req) => run(req, 'view', parseRetainedB2View, req.body, req.headers['idempotency-key']),
+    { schema: { ...schema('RetainedB2DigestView'), headers, body: { $ref: 'RetainedB2DigestViewRequest#' } } },
+    (req) => run(req, 'view', parseRetainedB2DigestView, req.body, req.headers['idempotency-key']),
   )
-  app.post<{ Params: Scope; Headers: Headers; Body: RetainedB2SealRequest }>(
+  app.post<{ Params: Scope; Headers: Headers; Body: RetainedB2DigestSealRequest }>(
     retainedB2Path + '/seal',
-    {
-      schema: { ...schema('RetainedB2Receipt'), headers: idempotencyHeader, body: { $ref: 'RetainedB2SealRequest#' } },
-    },
-    (req) => run(req, 'seal', parseRetainedB2Receipt, req.body, req.headers['idempotency-key']),
-  )
-  app.get<{ Params: Scope & { transferId: string } }>(
-    retainedB2Path + '/bundle/:transferId',
-    { schema: { ...schema('RetainedB2Bundle'), params: transferParams } },
-    (req) => run(req, 'bundle', parseRetainedB2Bundle, { transferId: req.params.transferId }),
+    { schema: { ...schema('RetainedB2DigestReceipt'), headers, body: { $ref: 'RetainedB2DigestSealRequest#' } } },
+    (req) => run(req, 'seal', parseRetainedB2DigestReceipt, req.body, req.headers['idempotency-key']),
   )
 }
