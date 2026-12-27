@@ -273,6 +273,83 @@ const researchDeliveryFunctions = [
   ],
 ] as const
 
+// 0213 is additive. Only the authenticated Work entry point is a definer or grants API execution.
+// Pin the complete pg_get_functiondef bytes on both PostgreSQL 16 and 17.
+const retainedB2Functions = [
+  [
+    'sophia.clear_retained_b2_bundle()',
+    '0e0a0d312dbe525445d394f68e3de60268ff19189367b613c5b850062cba7f66',
+    false,
+    'v',
+    'pg_catalog',
+    false,
+  ],
+  [
+    'sophia.enroll_retained_b2(uuid,uuid,uuid,timestamp with time zone,jsonb,jsonb)',
+    '5d3e01bd3574d2ecfe39252d5b063616f4f1f13aeceb9bb3eb75727d63f55daf',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.erase_retained_b2()',
+    '4f61503863f4bb3837513f2a9c725333f0448151b2e4a63ff6b6d290c20dcbd6',
+    false,
+    'v',
+    'pg_catalog',
+    false,
+  ],
+  [
+    'sophia.keep_retained_b2()',
+    '12c77416a4ad6cd49fa1a29cb629ef85df5f9f9822b1178fb3cf734bdd0c7cb0',
+    false,
+    'v',
+    'pg_catalog',
+    false,
+  ],
+  [
+    'sophia.lock_retained_b2_work(uuid,uuid,uuid)',
+    '9b8471549350fad3e965eec6a6b237af42f8235ba2f96baf715dcc0c6fc00469',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.purge_retained_b2(uuid,uuid,uuid)',
+    '7f43e226e191f792d3c433bf41bf3a4bac0c39d22ce6ca042268bfa1f5b53b5d',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.retained_b2_matches(jsonb,jsonb)',
+    '0461e48a3a420924e17b65e2195eebee7533518467f52e96260b24b7b88cec4e',
+    false,
+    'i',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.retained_b2_seal(sophia.retained_b2_grants,jsonb,uuid,text)',
+    '89dbb8ae6421756e7933458ecfc458126f4d47ded15ee8b437f74bc63dbab6ab',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.retained_b2_work(uuid,uuid,text,text,jsonb)',
+    'c2f4b88e5cbe6adf04f31827cb722c17d1e27b47383f14c476cc61dbca92bced',
+    true,
+    'v',
+    'pg_catalog, sophia',
+    true,
+  ],
+] as const
+
 type RoutineIdentity = {
   signature: string
   definition: string
@@ -312,9 +389,10 @@ export async function assertFinchRoutines(prior: Awaited<ReturnType<typeof sophi
     ...addedFunctions,
     ...solAddedFunctions,
     ...researchDeliveryFunctions,
+    ...retainedB2Functions,
     [RESEARCH_SENDER_TURN_SIGNATURE, RESEARCH_SENDER_TURN_DEFINITION_SHA256, true, 'v', 'pg_catalog, sophia', false],
   ] as const) {
-    assert.equal(expected.has(signature), false, `${signature} must be new in 0209, 0210, 0211 or 0212`)
+    assert.equal(expected.has(signature), false, `${signature} must be new in 0209 through 0213`)
     expected.set(signature, {
       digest,
       owner,

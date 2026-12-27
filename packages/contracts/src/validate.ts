@@ -78,6 +78,10 @@ import {
   validateNativeStaticDesignPreflight,
   validateNativeStaticDesignReceipt,
   validateNativeInteractiveExploreSession,
+  validateRetainedB2Receipt,
+  validateRetainedB2Review,
+  validateRetainedB2View,
+  validateRetainedB2Bundle,
   validateSourcedExplorePair,
   validateSourcedExploreInput,
   validateSourcedExploreInputReceipt,
@@ -148,6 +152,10 @@ export const parseNativeInteractiveExploreSession = parser(
   'NativeInteractiveExploreSession',
   validateNativeInteractiveExploreSession,
 )
+export const parseRetainedB2Receipt = parser('RetainedB2Receipt', validateRetainedB2Receipt)
+export const parseRetainedB2Review = parser('RetainedB2Review', validateRetainedB2Review)
+export const parseRetainedB2View = parser('RetainedB2View', validateRetainedB2View)
+export const parseRetainedB2Bundle = parser('RetainedB2Bundle', validateRetainedB2Bundle)
 export const parseSourcedExplorePair = parser('SourcedExplorePair', validateSourcedExplorePair)
 export const parseSourcedExploreInput = parser('SourcedExploreInput', validateSourcedExploreInput)
 export const parseSourcedExploreInputReceipt = parser('SourcedExploreInputReceipt', validateSourcedExploreInputReceipt)

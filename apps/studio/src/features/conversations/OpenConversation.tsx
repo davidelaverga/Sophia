@@ -36,6 +36,7 @@ import {
   type ReadPages,
 } from './conversation-list.ts'
 import { KNOWLEDGE_WORK, usesAddressedInput } from '../../app/vision.ts'
+import { RetainedB2 } from './RetainedB2.tsx'
 import { ConversationComposer } from './ConversationComposer.tsx'
 import { HeldConversationRetry, HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { useComposerMentions } from './composer-mentions.tsx'
@@ -84,6 +85,7 @@ interface Props {
   writer: boolean | undefined
   recoverHeld: boolean
   readiness: WorkspaceActionReadinessV1
+  retainedB2?: (() => boolean) | undefined
   mayAskFinch?: (() => boolean) | undefined
   mayRecoverFinch?: (() => boolean) | undefined
   checking: boolean
@@ -316,6 +318,21 @@ function ReadOnlyFooter({
   )
 }
 
+function retainedReview(props: Props, read: ReturnType<typeof useTranscript>, current: boolean) {
+  if (import.meta.env.VITE_SOPHIA_RETAINED_B2 !== '1') return null
+  const allowed =
+    current && read.isFetchedAfterMount && read.isSuccess && settled(read) && visible(read, props.deniedAt)
+  return (
+    <RetainedB2
+      projectId={props.projectId}
+      conversationId={props.conversation.id}
+      token={props.identity.token}
+      actorId={props.me}
+      access={allowed ? props.retainedB2 : undefined}
+    />
+  )
+}
+
 export function OpenConversation(props: Props) {
   const { conversation: c, identity, me, arrived, onArrived } = props
   const { readiness, checking, passageAccessVerified, onCheck, mayAskFinch, mayRecoverFinch } = props
@@ -343,6 +360,7 @@ export function OpenConversation(props: Props) {
           onReply={reply.onReply}
           withdraw={{ projectId: props.projectId, conversationId: c.id, identity, me, moderate: props.moderate }}
         />
+        {retainedReview(props, read, current)}
       </Thread>
       {props.writer === true && visible(read, props.deniedAt) && (
         <ConversationComposer

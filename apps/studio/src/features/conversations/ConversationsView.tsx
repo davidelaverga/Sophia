@@ -34,7 +34,7 @@ import { HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { HeldStartRetry, NewConversation } from './NewConversation.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
 import { pilotConversation, simulatedWork, useCreativeFlowPilot } from '../../app/creative-flow-pilot.ts'
-import { FINCH_WORK_REPLY_READY, isFinchReplyScope, sameFinchWork, workReplyReadiness } from './finch-work-reply.ts'
+import { FINCH_WORK_REPLY_READY, finchDiscovery, sameFinchWork, workReplyReadiness } from './finch-work-reply.ts'
 import { ADDRESSED_CONVERSATION_INPUTS } from '../../app/vision.ts'
 import { WorkPassageQuestion } from './WorkPassageQuestion.tsx'
 import { ContextToggle, OpenConversation } from './OpenConversation.tsx'
@@ -186,6 +186,7 @@ function useReader(projectId: string, identity: Identity, membership: Membership
     ...read,
     me,
     writer,
+    adminWriter: membership?.role === 'admin' && writer === true,
     recoverHeld: canRecoverHeld(membership, capability?.state, read.settled),
     firstNotice: wrote ? null : notice,
     readiness: workReadiness(read.settled, capability?.ask === 'available', capability?.askReason ?? null),
@@ -402,22 +403,29 @@ function heldFinchWork(
   return sameFinchWork(talk.kept.holds[work.conversationId]?.ask.finchReplyScope, work)
 }
 
-function useFinchReplyScope({ shown, projectId, identity, reader, fenced, talk }: MiddleProps) {
+function useFinchReplyScope(props: MiddleProps) {
+  const { shown, projectId, identity, reader, talk } = props
   const reason = reader.capability?.askReason
-  const finchScope = isFinchReplyScope(reason)
   const ready = reason === FINCH_WORK_REPLY_READY
   const work = shown?.id ?? ''
   const recovering = heldFinchWork(talk, { actorId: reader.me, projectId, conversationId: work })
-  // Both actions require signed Work discovery. Only fresh admission requires an available reply.
-  const checking = !fenced && reader.settled && finchScope && (ready || recovering)
+  const { finchScope, review, checking, recover } = finchDiscovery({
+    reason,
+    recovering,
+    active: !props.fenced && reader.settled,
+    reviewEnabled: import.meta.env.VITE_SOPHIA_RETAINED_B2 === '1',
+    adminWriter: reader.adminWriter,
+    selected: !!shown && !props.start.starting,
+  })
   const pilot = useCreativeFlowPilot(identity, projectId, checking, true)
   const authorized = pilotConversation(pilot.grant, projectId, reader.me, work)
   const current = () => pilotConversation(pilot.current(), projectId, reader.me, work)
   return {
     finchScope,
     readiness: workReplyReadiness(reader.readiness, finchScope, authorized && ready),
+    retainedB2: authorized && review ? current : undefined,
     mayAskFinch: authorized && ready ? current : undefined,
-    mayRecoverFinch: recovering ? current : undefined,
+    mayRecoverFinch: recover ? current : undefined,
   }
 }
 
@@ -825,6 +833,7 @@ function Open(props: {
   recoverHeld: boolean
   readiness: WorkspaceActionReadinessV1
   finchScope: boolean
+  retainedB2: (() => boolean) | undefined
   mayAskFinch: (() => boolean) | undefined
   mayRecoverFinch: (() => boolean) | undefined
   checking: boolean
@@ -851,6 +860,7 @@ function Open(props: {
       writer={props.writer}
       recoverHeld={props.recoverHeld}
       {...{ readiness, checking, passageAccessVerified, onCheck }}
+      retainedB2={props.retainedB2}
       mayAskFinch={props.mayAskFinch}
       mayRecoverFinch={props.mayRecoverFinch}
       moderate={props.moderate}
