@@ -27,6 +27,7 @@ import { useProjectRoute } from './useProjectRoute.ts'
 import { LoadFailed } from './LoadFailed.tsx'
 import { NewVersion } from './NewVersion.tsx'
 import { NEXT } from './next.ts'
+import { ownedBy, wordsOnlyOf } from './own-things.ts'
 import { loadSignedIn, warmSignedIn } from './signed-in-load.ts'
 import { leaveFirstGround, WAY, type WayInProps } from './way.ts'
 
@@ -77,6 +78,8 @@ function useDraftsOnlyOfWhoIsIn(state: AuthState): boolean | undefined {
     const drafts = draftsOnlyOf(who)
     // Signed out, here or in another tab: the views' unsent words go too (Codex P1 on #366).
     const views = who === null && forgetViewerDrafts()
+    // And what the pilot keeps of a meeting that was, or of a design (own-things.ts).
+    wordsOnlyOf(who)
     // The tab's composers' words, anyone else's (drafts-survive-reload.md).
     const tab = tabDraftsOnlyOf(who)
     // Run again for the same person (React's strict check), it finds nothing left: what went the first time still went.
@@ -201,6 +204,7 @@ function useOwnPage(state: AuthState, buildReview: boolean) {
 const forgetAllDrafts = (taken: Record<string, string>) => () => {
   forgetDrafts()
   forgetViewerDrafts()
+  wordsOnlyOf(null)
   Object.assign(taken, takeTabDrafts())
 }
 
@@ -371,6 +375,8 @@ function AppBody() {
   const { state, chooseDev, signOut, signOutEverywhere, acceptLink, declineLink } = useAuth()
   const routing = useProjectRoute()
   const signedInAs = state.status === 'signed_in' ? accountOf(state.identity) : null
+  // Before anything of theirs is drawn: what the page has of whoever was in is nobody else's (own-things.ts).
+  ownedBy(signedInAs)
   const queryClient = useAccountCache(signedInAs)
   useRecentOnlyOf(signedInAs)
   useProposalsOnlyOfWhoIsIn(state)

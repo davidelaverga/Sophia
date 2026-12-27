@@ -5,6 +5,7 @@
 import type { ReportSource } from '@sophia/contracts'
 import type { ResearchStep } from '../../api/research-steps.ts'
 import { trailRows, type TrailMode } from '../artifacts/read-trail-view.ts'
+import { safeHref } from '../artifacts/markdown.ts'
 import { hostOf, sourceTitle } from '../artifacts/report-view.ts'
 import type { Point } from './map-layout.ts'
 
@@ -123,7 +124,16 @@ export const citedSources = (sources: readonly ReportSource[], records: Records)
   sources.slice(0, MOST).map((s, nth) => {
     const { record, goal } = recordOf(s.sourceId, records)
     const note = goal ?? (s.url ? hostOf(s.url) : 'From the project')
-    return { id: s.sourceId, state: 'done', title: sourceTitle(s), note, href: s.url, cited: true, record, nth }
+    return {
+      id: s.sourceId,
+      state: 'done',
+      title: sourceTitle(s),
+      note,
+      href: s.url ? safeHref(s.url) : null,
+      cited: true,
+      record,
+      nth,
+    }
   })
 
 /** The same pages with more after them, at the first places that are free. */
@@ -147,8 +157,9 @@ export function lightAt(steps: readonly ResearchStep[], own: ReadonlyMap<string,
 export const ownRead = (steps: readonly ResearchStep[], own: ReadonlyMap<string, string>): ReadonlySet<string> =>
   new Set(steps.flatMap((s) => (s.sourceId && own.has(s.sourceId) ? [own.get(s.sourceId) ?? ''] : [])))
 
-/** What she is at, in a few words, for the line under the sheet. */
-export function workingWords(steps: readonly ResearchStep[], thinking: boolean): string {
+/** What she is at, in a few words, for the line under the sheet; where what she opens isn't told (`told`), only that she is at it. */
+export function workingWords(steps: readonly ResearchStep[], thinking: boolean, told = true): string {
+  if (!told) return 'Researching'
   const now = steps.findLast((s) => s.state === 'under_way')
   if (now?.kind === 'search') return now.query ? `Searching “${now.query}”` : 'Searching the web'
   if (now) return now.title ? `Reading ${now.title}` : `Reading ${now.url ? hostOf(now.url) : 'a page'}`

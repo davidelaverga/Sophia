@@ -5,6 +5,8 @@ import { peopleWords, soonWords } from '../map/day.ts'
 import { doneOf } from '../map/map-model.ts'
 import { SINCE } from './changed.ts'
 import type { Shelved } from '../map/shelf.ts'
+import { farOf } from './far.ts'
+import type { Given } from './tasks-of.ts'
 import { shortName } from '../voice/room-view.ts'
 import { Faces, Far } from './Marks.tsx'
 
@@ -48,6 +50,8 @@ interface ProjectsProps {
   projects: readonly ProjectSummary[]
   /** Their goals, once they are read. */
   shelved: readonly Shelved[]
+  /** What people gave each other in each, by its place in the list. */
+  tasks: readonly Given[]
   now: Date
   /** Whoever is beginning is told what each one is. */
   begun: boolean
@@ -58,16 +62,13 @@ interface ProjectsProps {
   onEnter: Enter
 }
 
-const farOf = ({ islands }: Pick<Shelved, 'islands'>) =>
-  islands.reduce((all, i) => ({ done: all.done + i.done, total: all.total + i.total }), { done: 0, total: 0 })
-
-export function Projects({ projects, shelved, now, begun, changed, live, onEnter }: ProjectsProps) {
+export function Projects({ projects, shelved, tasks, now, begun, changed, live, onEnter }: ProjectsProps) {
   if (projects.length === 0) return null
   return (
     <section className="hb-piece hb-projects" data-moves="projects" aria-label="Your projects">
       <ul>
         {projects.map((project, i) => {
-          const far = farOf(shelved[i] ?? { islands: [] })
+          const far = farOf(shelved[i]?.islands ?? [], tasks[i])
           return (
             <li key={project.projectId}>
               <button

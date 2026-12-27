@@ -52,7 +52,9 @@ describe('what this device keeps of it', () => {
 
   it('is each account’s, and nothing once it is over', () => {
     keep('a', kept('people'), store)
-    assert.deepEqual(readKept('a', store), kept('people'))
+    // What it is called is the list's to say: it isn't left on the device.
+    assert.deepEqual(readKept('a', store), { ...kept('people'), title: '' })
+    assert.ok(![...all.values()].join('').includes('Spring launch'))
     assert.equal(readKept('b', store), null)
     keep('a', null, store)
     assert.equal(all.size, 0)

@@ -65,6 +65,15 @@ describe('what the room knows', () => {
     assert.equal(known[0]?.text, 'Send it, or wait?')
   })
 
+  it('has each proposed plan by what it is for, for they all ask the same', () => {
+    const asks = 'Start this source review?'
+    const two = ['a', 'b'].map((id) => task(id, 'yours', { asks, decisionId: id, proposed: true }))
+    const one = task('c', 'yours', { asks: 'Send it, or wait?', decisionId: 'c' })
+    assert.deepEqual(
+      knownIn(work([...two, one]), QUIET).map((k) => k.text),
+      ['Task a', 'Task b', 'Send it, or wait?'],
+    )
+  })
   it('brings what is talked of before all of it, though nothing else would say it', () => {
     const known = knownIn(ALL, { ...QUIET, said: ['Who will order those panels?', 'Is it waiting?'] })
     assert.deepEqual([known[0]?.key, known[0]?.about], ['task:later', true])

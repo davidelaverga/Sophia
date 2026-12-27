@@ -5,6 +5,7 @@
 import { ConnectionState, RoomEvent, type Participant, type Room } from 'livekit-client'
 import { standingOf } from '../voice/room-view.ts'
 import { isSophia } from '../voice/sophia-channel.ts'
+import { atPace } from '../voice/at-pace.ts'
 import { figureOf, onFigures, seeFigure } from './kept.ts'
 import { readLook, type Look } from './look.ts'
 
@@ -39,6 +40,8 @@ const speaks = (p: Participant) => !isSophia(p) && !['guest', 'unknown'].include
 
 /** Whoever asks is answered no more often than this; and an ask that wasn't taken is asked again, so many times. */
 const PACE = 1000
+/** Someone who changes theirs is drawn again no more often than this. */
+const SEEN = 300
 const AGAIN = { after: 2000, times: 4 }
 
 export function figureSignal(room: Pick<Room, 'on' | 'state' | 'localParticipant'>, publish: Publish): void {
@@ -66,13 +69,15 @@ export function figureSignal(room: Pick<Room, 'on' | 'state' | 'localParticipant
     answered.set(who, now)
     say([who])
   }
+  const seen = atPace(SEEN, seeFigure)
   room.on(RoomEvent.DataReceived, (bytes, who, _kind, topic) => {
     if (topic !== FIGURE_TOPIC || !who || !speaks(who)) return
     const packet = decodeFigure(bytes)
     if (!packet) return
     if ('ask' in packet) answer(who.identity)
-    else seeFigure(who.identity, packet.figure)
+    else seen.take(who.identity, packet.figure)
   })
+  room.on(RoomEvent.ParticipantDisconnected, (who) => seen.forget(who.identity))
   // Whoever comes is told, for a guest can't ask; and is asked, for what they said as they came may have been here before they were.
   room.on(RoomEvent.ParticipantConnected, (who) => {
     if (isSophia(who)) return

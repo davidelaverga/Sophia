@@ -27,8 +27,10 @@ export function readKept(account: string, on = store()): Kept | null {
     const is: unknown = JSON.parse(on?.getItem(KEY + account) ?? 'null')
     if (typeof is !== 'object' || is === null) return null
     const [projectId, title, step] = ['projectId', 'title', 'step'].map((k): unknown => Reflect.get(is, k))
-    if (typeof projectId !== 'string' || typeof title !== 'string') return null
-    return step === 'people' || step === 'meets' ? { projectId, title, step } : null
+    if (typeof projectId !== 'string') return null
+    // What it is called is the list's to say, and stays off the device.
+    const named = typeof title === 'string' ? title : ''
+    return step === 'people' || step === 'meets' ? { projectId, title: named, step } : null
   } catch {
     return null
   }
@@ -36,7 +38,7 @@ export function readKept(account: string, on = store()): Kept | null {
 
 export function keep(account: string, kept: Kept | null, on = store()): void {
   try {
-    if (kept) on?.setItem(KEY + account, JSON.stringify(kept))
+    if (kept) on?.setItem(KEY + account, JSON.stringify({ projectId: kept.projectId, step: kept.step }))
     else on?.removeItem(KEY + account)
   } catch {
     // It lasts as long as the page.
@@ -45,8 +47,8 @@ export function keep(account: string, kept: Kept | null, on = store()): void {
 
 /** Where they are: with nothing yet, at the beginning; with what they made here, at what comes after it. */
 export function beginOf(projects: readonly ProjectSummary[], kept: Kept | null): Begin | null {
-  // Just made, and not in the list that was read before it.
-  if (projects.length === 0) return kept ?? { step: 'project' }
+  // Just made on this page, and not in the list that was read before it.
+  if (projects.length === 0) return kept && kept.title !== '' ? kept : { step: 'project' }
   const project = projects.find((p) => p.projectId === kept?.projectId)
   if (!kept || !project) return null
   return kept.step === 'meets' && project.nextSession ? null : { ...kept, title: project.title }

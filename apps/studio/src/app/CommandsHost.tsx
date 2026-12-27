@@ -23,6 +23,8 @@ export function askCommands(what: Open): void {
 interface Props {
   /** Where the project has Search (`/`): the palette's Enter on nothing matching opens it. */
   onSearch?: (() => void) | undefined
+  /** The tip that names a key is said here too. */
+  tips?: boolean
 }
 
 /** What the page shows now: the root's own mark, which «Follow the system» moves without a choice changing. */
@@ -49,7 +51,7 @@ function useLightCommand() {
   }
 }
 
-export function CommandsHost({ onSearch }: Props) {
+export function CommandsHost({ onSearch, tips = true }: Props) {
   const [open, setOpen] = useState<Open | null>(null)
   const scoped = useContext(ShortcutScope)
   useEffect(() => {
@@ -85,7 +87,7 @@ export function CommandsHost({ onSearch }: Props) {
       {open === 'palette' && <Palette onClose={close} onSearch={onSearch} />}
       {open === 'index' && <ShortcutIndex onClose={close} />}
       {/* The host in scope says them, the keys' first (type-anywhere-tip.md); one out of sight says nothing. */}
-      {scoped && (
+      {scoped && tips && (
         <>
           <KeysTip />
           <TypeTip />

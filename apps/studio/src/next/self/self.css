@@ -393,10 +393,15 @@ p:has(> .self-wrong) .self-w:hover {
 }
 .self .self-said .c3-suggest .field-label {
   color: var(--self-soft);
+  font-family: inherit;
   font-size: var(--self-text-label);
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
+}
+.self:not([data-page], [data-open]) .self-said .c3-suggest {
+  justify-self: center;
+  justify-items: center;
 }
 .self .self-said :is(.acts, .c3-starters) {
   display: flex;
@@ -411,10 +416,12 @@ p:has(> .self-wrong) .self-w:hover {
 .self-choices button,
 .self .self-said :is(.acts button, .c3-starters button, .c3-failed .text-button) {
   width: auto;
-  height: 46px;
-  padding: 0 21px;
+  height: auto;
+  min-height: 46px;
+  padding: 10px 21px;
   border: 0;
   border-radius: 23px;
+  line-height: 1.35;
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self);
   color: var(--hb-ink);
@@ -434,9 +441,16 @@ p:has(> .self-wrong) .self-w:hover {
 .self .c3-starters .c3-go {
   display: none;
 }
-/* When what it is about begins, in the same hand as the rest and in the ink of this hour: today's own is of the page's theme. */
+/* When what it is about begins, in the same hand as the rest and in the ink of this hour: today's own is of the page's theme. It is beside
+   that, or under it where the two don't fit. */
+.self .self-said .c3-starters button {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  column-gap: 10px;
+  text-align: left;
+}
 .places .self .self-said .c3-starters .c3-way-note {
-  margin-left: 10px;
+  margin-left: 0;
   color: var(--self-yours);
   font: inherit;
 }

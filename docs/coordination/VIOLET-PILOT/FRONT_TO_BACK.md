@@ -44,7 +44,7 @@ would rather have; then set its flag. Nothing else has to change on the screen.
 | `POST /api/v1/projects/{id}/makings/{id}/lines` | Change what is asked, before it is made | 14 | the same | the same |
 | `POST /api/v1/projects/{id}/makings/{id}/notes` | Ask for a change at one part, or comment on it | 14 | the same | the same |
 | `POST /api/v1/projects/{id}/makings/{id}/approve` | Approve one version | 14 | the same | the same |
-| `POST /api/v1/projects/{id}/research` | A question asked from the map begins a research | 13 | `api/map-ask.ts` | `VITE_SOPHIA_MAP` |
+| `POST /api/v1/projects/{id}/research` | A question asked from the map begins a research. Without it the question goes to the room's chat, to Sophia, which is served | 13 | `api/map-ask.ts` | `VITE_SOPHIA_MAP_ASK` |
 | `GET /api/v1/projects/{id}/native-tasks/{id}/steps` | Each search and page as she opens it | 12 | `api/research-steps.ts` | `VITE_SOPHIA_LIVE_SOURCES` |
 | `GET /api/v1/projects/{id}/explore/sessions/{id}/versions/{id}/elements` | Where each element of a design is, to pin a comment to it | 1 | `next/studio/elements.ts` | none: without it nothing can be pinned |
 | `POST /api/v1/projects/{id}/explore/sessions/{id}/versions/{id}/pinned-revisions` | A new version from the pinned comments | 3 | `next/studio/source.ts` | none: without it the button says so |
@@ -78,7 +78,7 @@ Each is drawn, works on the fixture page and is off in the app, for nobody is in
 | --- | --- | --- |
 | Talking aloud in Personal | 17 | `next/self/director.ts`: whoever is given to `direct()` tells the page what goes on. With nobody there is no Talk. #683 and #685 are a real one |
 | What she makes for one person | 18 | The same director, and `next/self/things/` for the things themselves |
-| Talking aloud on Home, what she reads there and what she does | 21 | The same director. `looksAt({ piece, item, by })` in `next/self/elsewhere.ts` says which piece of Home she speaks of, and which line |
+| Talking aloud on Home, what she reads there and what she does | 21 | The same director. `looksAt({ piece, item, by })` in `next/self/elsewhere.ts` says which piece of Home she speaks of, and which line. With no director, what is asked of Home in writing, or said and heard on the device, is done by the page itself (`next/home/talk/does.ts`): a task marked or taken back, a project opened, the day shown. Once there is one, it is hers |
 | How a person likes what is made for them | 20 | `taste` in `next/self/store.ts`: while it is null nothing of it is shown |
 | A notice with the page closed | 19 | `features/personal/face`: today only an open page tells |
 | Pointing at a shared screen | 15 | `features/voice/point-signal.ts`: a third topic on the call, nothing in the API |
@@ -98,6 +98,20 @@ Each is drawn, works on the fixture page and is off in the app, for nobody is in
 | The day on Home | 23 | All of the projects' meetings are there. What a person has in a calendar of theirs isn't |
 | Sophia on her way into a call | 24 | `sophia.voice` in the snapshot is `unavailable` until the bridge's first report, so everyone reads that she can't be had, and then she speaks |
 | What a decision asks | 25 | `question` is written for whoever runs it («reads 1 source against 1 criterion»), and Home shows it whole |
+
+## What a deployment turns on
+
+| Flag | Without it |
+| --- | --- |
+| `VITE_SOPHIA_NEXT`, `VITE_SOPHIA_MAP` | There is no pilot. Both, or neither: a `.env` file and the process are read alike |
+| `VITE_SOPHIA_ATTENTION` | Home doesn't read what waits, and can't say that nothing does |
+| `VITE_SOPHIA_TASKS` | The tasks people give each other are nowhere |
+| `VITE_SOPHIA_SEARCH`, `VITE_SOPHIA_MENTIONS`, `VITE_SOPHIA_MESSAGE_ACTS` | A project has no search; nobody can be mentioned; a message can't be corrected or taken back |
+| `VITE_SOPHIA_PREVIEW_ORIGIN` | A design is shown where its preview is allowed to be drawn: that origin has to be in `frame-src` too (`public/vercel.json`) |
+
+`VITE_SOPHIA_MAKINGS`, `VITE_SOPHIA_LIVE_SOURCES` and `VITE_SOPHIA_MAP_ASK` stay off until what they ask for is served.
+
+A guest needs anonymous sign-ins allowed in Auth.
 
 ## To see any of it
 

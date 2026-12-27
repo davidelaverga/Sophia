@@ -23,6 +23,26 @@ furnished otherwise. What the fixture page does there, this does.
 
 They are held by `e2e-next/day-one.spec.ts`. Each was seen failing without its fix.
 
+## What a second walk showed
+
+The app as it is built for production, with its page's policy enforced, on a desk and on a phone, by day and in the evening, with things refused, slow and offline, as an admin, an editor, a viewer, a guest and
+someone with a long name and fourteen projects.
+
+| What was seen | Now |
+| --- | --- |
+| **A guest who asked to come in was never told that they were waiting.** Their knock signs them in, and the page read the link again as theirs and began anew. It is so on `main` too | The visit that has begun goes on (`JoinFlow.tsx`) |
+| A guest was in a room of their own, with no table | They are where everyone else is (`map/GuestStage.tsx`), and aren't offered what would reach nobody: to point |
+| What one account had under way was there for the next in the same tab; a camera asked for in one room was on in another; a task marked as done was lost with the tab | `app/own-things.ts`, `voice/camera-next.ts`, `keepalive` |
+| In the evening, a menu, a sheet or a tip over Home or Personal was dark on dark, or white on white | They are of the evening (`theme/board.css`) |
+| On Home no palette, no index of keys and no padlock | `next/home/HomeCommands.tsx` |
+| A plan that is only proposed was nowhere in the room | It is there, and waits for its answer |
+| A question on the map went to a path that isn't served | To the room's chat, to Sophia |
+| With a report open the foot of a section was under the window; on a phone one goal's name went out of it; a new project's name had 16 px to be written in | Each has its room |
+| Said by voice in the demo, a task marked or a project opened couldn't be asked for in the app | It can, in writing, or aloud where the browser hears on the device (`next/home/talk/does.ts`, `Mic.tsx`) |
+| zod wrote code as it read, against the page's policy | `next/surface/no-eval.ts` |
+
+`e2e-next/day-one.spec.ts` and `e2e-next/home-written.spec.ts` hold them, and the units beside each.
+
 Two more are the backend's: requests 24 and 25 in `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`.
 
 ## Without Docker
@@ -38,4 +58,4 @@ A decision needs what an operator turns on (`set_research_grant`, `set_coordinat
 
 ## Not seen yet
 
-The dsh runtime (Linux only: it needs its container), so no research runs from end to end. A real voice. A real sign-in, and so the way in on the real API. A real phone. A modest graphics card.
+The dsh runtime (Linux only: it needs its container), so no research runs from end to end. A real voice. A sign-in on the real Auth service: the way in was walked with one made up on this machine. A real phone. A modest graphics card.

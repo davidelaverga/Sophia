@@ -10,7 +10,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type ComponentType,
   type ReactNode,
   type RefObject,
 } from 'react'
@@ -32,6 +31,7 @@ import { OpeningPrepares } from './opening-prepares.ts'
 import type { Identity } from './dev-identity.ts'
 import { joinStands, shownView, type Place } from './route.ts'
 import { ATTENTION } from './attention.ts'
+import { fetchWorld, RoomBehind } from './RoomBehind.tsx'
 import { NEXT } from './next.ts'
 import { NATIVE_RESOURCES } from './native-resources.ts'
 import { ProjectResources } from '../features/resources/ProjectResources.tsx'
@@ -56,22 +56,6 @@ const RoomLook =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
     : null
-// The room behind every section (docs/plans/project-map.md, features/map/world): one drawing for the whole signed-in app,
-// only where the build turns the map on. One that can't be fetched is no room: that is said, and each section keeps its
-// own ground.
-const fetchWorld =
-  import.meta.env.VITE_SOPHIA_NEXT === '1' && import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
-    ? async (): Promise<ComponentType | null> => {
-        try {
-          return (await import('../features/map/world/World.tsx')).default
-        } catch {
-          const world = await import('../features/map/world/world.ts').catch(() => null)
-          world?.setWorld('none')
-          return null
-        }
-      }
-    : null
-
 // Her answer in the person's own space is waited for wherever one is, and said to whoever isn't there: only with the space face to face.
 const Watch = fetchWorld
   ? lazy(() => import('../features/personal/face/Watch.ts').catch(() => ({ default: () => null })))
@@ -82,21 +66,6 @@ const Cleared = fetchWorld
   ? lazy(() => import('../features/map/world/Cleared.tsx').catch(() => ({ default: () => null })))
   : null
 
-/** Drawn as soon as it is here. Not a Suspense: React holds what one reveals for 300 ms, and the words wait for this. */
-function Room() {
-  const [World, setWorld] = useState<ComponentType | null>(null)
-  useEffect(() => {
-    let on = true
-    void fetchWorld?.().then((found) => {
-      if (on && found) setWorld(() => found)
-    })
-    return () => {
-      on = false
-    }
-  }, [])
-  return World && <World />
-}
-
 // Its own key: without one this boundary would take the place of the pilot Home's, and while the look's chunk loads
 // React would keep that Home hidden, alive, and show it again on Back with the words it held before they were carried.
 const roomLook = RoomLook && NEXT && (
@@ -104,7 +73,7 @@ const roomLook = RoomLook && NEXT && (
     <Suspense fallback={null}>
       <RoomLook />
     </Suspense>
-    {fetchWorld && <Room />}
+    <RoomBehind />
   </Fragment>
 )
 
@@ -159,6 +128,9 @@ function HomeOrPilot(props: {
 function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
   const { identity, routing, openProject, call, lock, setLock, out, actions } = props
   if (!NextHomeMount) return null
+  const onLock = () => setLock({ locked: true, by: 'you' })
+  // On its board the padlock is in the menu, and among the commands: Home shows what is personal too.
+  const own = lock.locked || !Cleared ? actions : { ...actions, lock: onLock }
   return (
     <Suspense key="pilot-home" fallback={null}>
       {lock.locked && Cleared && <Cleared />}
@@ -170,8 +142,8 @@ function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
         onSignIn={out.signOut}
         call={call ? { title: call.title, onReturn: () => routing.open(call.projectId) } : null}
         locked={lock.locked}
-        account={<AccountMenu identity={identity} where="project" actions={actions} />}
-        onLock={() => setLock({ locked: true, by: 'you' })}
+        account={<AccountMenu identity={identity} where="project" actions={own} />}
+        onLock={onLock}
       />
     </Suspense>
   )

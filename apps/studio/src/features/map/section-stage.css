@@ -394,6 +394,8 @@
   z-index: 4;
   inset: 0;
   align-content: start;
+  /* All of the page, or what is put in it has only as much as its words. */
+  justify-self: stretch;
   width: auto;
   margin: 0;
   padding: calc(var(--topbar) + 84px) var(--ws-side) 0;

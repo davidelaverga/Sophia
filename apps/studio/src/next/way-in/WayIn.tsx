@@ -15,7 +15,7 @@ import { sendMagicLink, verifyEmailCode, type AuthState } from '../../app/auth.t
 import type { WayInProps } from '../../app/way.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { openWay, whereLeft, type At, type Rects } from '../../app/passage.ts'
-import { rememberIfAsked } from '../../app/remembered.ts'
+import { askedAs, remembered, rememberIfAsked } from '../../app/remembered.ts'
 import { isEvening } from '../../app/time-words.ts'
 import { useMedia } from '../../app/useMedia.ts'
 import { useNow } from '../../app/use-now.ts'
@@ -29,7 +29,14 @@ import './way-in.css'
 
 type Props = WayInProps & { ports?: Ports }
 
-const PORTS: Ports = { send: sendMagicLink, verify: verifyEmailCode }
+const PORTS: Ports = {
+  // Whoever asked to be remembered is whoever this goes to (app/remembered.ts).
+  send: (email) => {
+    askedAs(email)
+    return sendMagicLink(email)
+  },
+  verify: verifyEmailCode,
+}
 const REST: Mood = { mode: 'rest', attention: null }
 /** Where her light goes in a place that isn't Home: its own mark. */
 const MARK = '.topbar .umbral, .places-bar .umbral, .vp-brand .umbral, .screen-mark .umbral'
@@ -128,7 +135,10 @@ function usePassage(
 function useRemembers(auth: AuthState) {
   const identity = auth.status === 'signed_in' && auth.identity.role !== 'guest' ? auth.identity : null
   useEffect(() => {
-    if (identity) rememberIfAsked(identity, shortName(identity.name))
+    if (!identity) return
+    // By the name they were kept by: the one they chose is known on their Home (features/home/You.tsx), and an address says another.
+    const was = remembered()
+    rememberIfAsked(identity, was?.account === accountOf(identity) ? was.name : shortName(identity.name))
   }, [identity])
   return identity ? accountOf(identity) : null
 }

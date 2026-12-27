@@ -3,6 +3,7 @@
 // wheel or a drag moves by hand; the field finds things where they stand, or asks Sophia, and her reading happens on the
 // model, by her own light. A prototype behind the map flag (app/map.ts): the Studio's other views are as they were.
 import type { Order } from '../../app/map.ts'
+import { MAP_ASK } from '../../app/map-ask.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { EmptyState, ReadNote } from '@sophia/ui'
 import type { Snapshot } from '@sophia/contracts'
@@ -98,6 +99,8 @@ export interface ProjectMapProps {
   /** Editors and admins ask Sophia and decide; viewers look. */
   canAct: boolean
   admin: boolean
+  /** The question goes to the room's chat, to Sophia: where a research can't be begun from here (app/map-ask.ts). */
+  onAskInRoom: (question: string) => void
 }
 
 export function ProjectMap({ snapshot, ...rest }: ProjectMapProps) {
@@ -651,6 +654,12 @@ const isLeft = ({ at, chart }: OnStage, target: EventTarget) =>
 /** The goal whose pile one has gone down to; with a task of it open, that has the column and its own way out. */
 const nearOf = ({ at, chart }: OnStage): GoalNow | null => (at.spot ? null : (chart.above?.open?.goal ?? null))
 
+/** How a question asked at its foot goes: a research begun from here, or said to her in the room's chat; nobody's who only looks. */
+const asksBy = (
+  { canAct, onAskInRoom }: StageProps,
+  ask: (question: string, goalId: string | null) => Promise<void>,
+) => (!canAct ? undefined : MAP_ASK ? ask : onAskInRoom)
+
 function Stage(props: StageProps) {
   const on = useStage(props)
   const { stage, chart, at, work, press } = on
@@ -703,7 +712,7 @@ function Stage(props: StageProps) {
         identity={props.identity}
       />
       <Under projectId={props.projectId} identity={props.identity} />
-      <Foot {...{ on, asking }} order={props.order} onList={props.onList} onAsk={props.canAct ? ask : undefined} />
+      <Foot {...{ on, asking }} order={props.order} onList={props.onList} onAsk={asksBy(props, ask)} />
       {!(rolls && isPageOpen) && side}
       <Around3 on={on} {...props} />
       <Places stage={stage} on={on} />
@@ -904,7 +913,7 @@ function Turns({ on: { list, turn, islands }, order }: { on: OnStage } & Pick<St
 interface FieldProps {
   on: OnStage
   asking: ReturnType<typeof useAsk>['asking']
-  onAsk: ((question: string, goalId: string | null) => Promise<void>) | undefined
+  onAsk: ((question: string, goalId: string | null) => unknown) | undefined
 }
 
 /** The one field beside the map; a question asked inside a goal is about that goal. */
@@ -918,6 +927,7 @@ function Field({ on, asking, onAsk }: FieldProps) {
       seek={on.seek}
       onOpen={(f) => on.press(f.piece ? { at: 'piece', key: f.key } : { at: 'island', id: f.island.id })}
       onAsk={onAsk ? (question) => void onAsk(question, goal?.id ?? null) : undefined}
+      inRoom={!MAP_ASK}
       about={goal?.title ?? null}
     />
   )

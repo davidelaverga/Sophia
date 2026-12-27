@@ -1,16 +1,18 @@
 // Each room as this person has furnished it (office.ts), kept on this device as their figure is (figure/kept.ts), until the
 // profile and the project have a place for it. Storage may refuse: it then lasts as long as the page.
 import { useSyncExternalStore } from 'react'
+import { goesWithAccount, ofOwner } from '../../../app/own-things.ts'
 import { OWN, readOffice, type Office } from './office.ts'
 
 const KEY = 'sophia.office.v1.'
+const keyOf = (room: string) => `${KEY}${ofOwner()}${room}`
 const known = new Map<string, Office>()
 const told = new Set<() => void>()
 let turn = 0
 
 function stored(room: string): unknown {
   try {
-    return JSON.parse(localStorage.getItem(`${KEY}${room}`) ?? 'null')
+    return JSON.parse(localStorage.getItem(keyOf(room)) ?? 'null')
   } catch {
     return null
   }
@@ -36,8 +38,8 @@ export function keepOffice(room: string, office: Office | null): void {
   known.clear()
   if (office) known.set(room, office)
   try {
-    if (office) localStorage.setItem(`${KEY}${room}`, JSON.stringify(office))
-    else localStorage.removeItem(`${KEY}${room}`)
+    if (office) localStorage.setItem(keyOf(room), JSON.stringify(office))
+    else localStorage.removeItem(keyOf(room))
   } catch {
     // Kept for as long as the page lives.
   }
@@ -45,8 +47,8 @@ export function keepOffice(room: string, office: Office | null): void {
 }
 
 function elsewhere(e: StorageEvent) {
-  if (!e.key?.startsWith(KEY)) return
-  known.delete(e.key.slice(KEY.length))
+  if (!e.key?.startsWith(keyOf(''))) return
+  known.delete(e.key.slice(keyOf('').length))
   tell()
 }
 
@@ -58,6 +60,8 @@ function listen(t: () => void) {
     if (told.size === 0) window.removeEventListener('storage', elsewhere)
   }
 }
+
+goesWithAccount(() => known.clear())
 
 /** Again whenever a room is furnished otherwise; ask `officeOf` for each. */
 export const useOffices = (): number => useSyncExternalStore(listen, () => turn)

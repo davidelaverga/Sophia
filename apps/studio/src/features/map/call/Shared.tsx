@@ -81,7 +81,7 @@ function Screens({ shares, shown, size, common }: Omit<Props, 'stage'> & { commo
     const opened = common.opened && main
     const press = (at: { x: number; y: number }) => {
       if (!main) look(feed)
-      else if (opened) shares.point({ on: feed.identity, ...at })
+      else if (opened) shares.point?.({ on: feed.identity, ...at })
       else lookAt('open')
     }
     return (
@@ -93,7 +93,7 @@ function Screens({ shares, shown, size, common }: Omit<Props, 'stage'> & { commo
         onGone={() => gone(feed)}
         weak={person?.weak === true}
         points={pointsOn(shares.points, shares.people, feed.identity)}
-        onPress={press}
+        onPress={opened && !shares.point ? null : press}
         onShape={main ? onShape : nothing}
       />
     )
@@ -131,7 +131,7 @@ export function Shared({ stage, shares, shown, size }: Props) {
   const { point, people } = shares
   const opened = has && looks === 'open'
   const back = () => {
-    point(null)
+    point?.(null)
     lookAt('near')
   }
   useLeaves(opened, back)

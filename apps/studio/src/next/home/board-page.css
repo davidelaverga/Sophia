@@ -22,6 +22,20 @@
 [data-next] .vh-page[data-board] > .hb[data-shape='half'] {
   margin-top: calc(max(0px, (100svh - 170px) / 2 - 400px));
 }
+/* Put away under the padlock: what says so is where the board was, on the same paper. */
+[data-next].vh-home[data-boards] .vh-notice[data-notice='locked'] {
+  max-width: 520px;
+  margin-top: max(24px, calc(50svh - 240px));
+  padding: 34px 40px 32px;
+  border: 0;
+  border-radius: 32px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-board);
+  color: var(--hb-ink);
+}
+[data-next].vh-home[data-boards] .vh-notice[data-notice='locked'] .vh-button {
+  margin-top: 8px;
+}
 /* From the way in the bar and where one writes come once Home has it. */
 [data-arrives] :is(.vp-places, .vp-account) {
   animation: vh-bar var(--vn-motion-duration-board-goes) var(--vn-motion-easing-settle) backwards;
