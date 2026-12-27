@@ -6,6 +6,7 @@ import { useShortcuts } from '../../app/shortcuts.ts'
 import { Icon } from '@sophia/ui'
 import { Tick } from '../surface/components/Tick.tsx'
 import {
+  asksFor,
   canSend,
   IDLE,
   FIELD_NAME,
@@ -17,7 +18,6 @@ import {
   offersTryAgain,
   overBy,
   overWords,
-  PLACEHOLDER,
   SCOPE_LINE,
   SEND_LABEL,
   statusWords,
@@ -40,6 +40,12 @@ interface Props {
   /** Told how what was sent goes, where that is said elsewhere (talk/HomeTalk.tsx); then it isn't said here too. */
   onGoes?: (goes: Goes) => void
   talks?: boolean
+  /** Told of what was heard, where one can speak instead (talk/Mic.tsx). */
+  mic?: (onHeard: (heard: string) => void) => ReactNode
+  /** What is written may be done where it is, and not sent: whether it was (talk/does.ts). */
+  takes?: (text: string) => boolean
+  /** She can answer here: where she can't nothing is sent, and what is written stays. */
+  can?: boolean
 }
 
 /** The pill before the space's epoch is known: nothing is typed or sent yet, and it says so. */
@@ -106,14 +112,14 @@ interface PillProps {
   phase: Phase
   ready: boolean
   beside: ReactNode
-  /** One is talking with her. */
-  talks: boolean
+  /** What it says while it is empty. */
+  asks: string
   onChange: (text: string) => void
   onSend: () => void
 }
 
 /** The pill itself: the field, named and described, and the send press, which turns while the words go. */
-function Pill({ field, ids, text, phase, ready, beside, talks, onChange, onSend }: PillProps) {
+function Pill({ field, ids, text, phase, ready, beside, asks, onChange, onSend }: PillProps) {
   return (
     <div className="vn-composer vc-pill" data-phase={phase.kind}>
       {beside}
@@ -125,7 +131,7 @@ function Pill({ field, ids, text, phase, ready, beside, talks, onChange, onSend 
         id={`${ids.scope}-field`}
         className="vc-field"
         rows={1}
-        placeholder={talks ? 'Or write' : PLACEHOLDER}
+        placeholder={asks}
         value={text}
         aria-describedby={`${ids.scope} ${ids.status}`}
         // A key pressed with the caret nowhere lands here, as in the Studio's own composers (app/shortcuts.ts).
@@ -179,6 +185,24 @@ function useGoes(
   return onGoes ? { phase: IDLE, out: null } : { phase, out }
 }
 
+interface Ways extends Pick<ReturnType<typeof useComposer>, 'text' | 'change' | 'send'> {
+  can: boolean
+  takes: Props['takes']
+  ready: boolean
+  field: RefObject<HTMLTextAreaElement | null>
+}
+/** What is written is sent, and what is heard is in the field, but where it is done at once where it is asked. */
+const goesBy = ({ text, change, send, ready, can, takes, field }: Ways) => ({
+  onSend: () => {
+    if (ready && takes?.(text.trim())) change('')
+    else if (can) void send()
+  },
+  onHeard: (heard: string) => {
+    if (!takes?.(heard)) change(text ? `${text} ${heard}` : heard)
+    field.current?.focus()
+  },
+})
+
 export function Composer({
   account,
   name,
@@ -189,14 +213,17 @@ export function Composer({
   beside,
   onGoes,
   talks = false,
+  can = true,
+  takes,
+  mic,
 }: Props) {
   const { text, phase, out, change, send } = useComposer({ account, name, token, epoch })
   useEffect(() => onWords?.(text), [text, onWords])
   const field = useRef<HTMLTextAreaElement>(null)
   const scope = useId()
   const status = useId()
-  const ready = canSend({ epoch, text, phase })
-  const onSend = () => void send()
+  const ready = can && canSend({ epoch, text, phase })
+  const { onSend, onHeard } = goesBy({ text, change, send, ready, can, takes, field })
   const seen = useGoes(onGoes, { phase, out, send })
   useShortcuts(NO_KEYS)
   return (
@@ -216,8 +243,8 @@ export function Composer({
         text={text}
         phase={phase}
         ready={ready}
-        beside={beside}
-        talks={talks}
+        beside={[beside, mic?.(onHeard)]}
+        asks={asksFor(can, talks)}
         onChange={change}
         onSend={onSend}
       />

@@ -74,7 +74,7 @@ export function Side(props: Props) {
         <p className="vt-brief">{props.loop.brief}</p>
       </section>
       <section className="vt-card">
-        <CommentsHead kept={props.kept} />
+        <CommentsHead kept={props.kept} mapped={boxes.length > 0} />
         <PinList pins={all} boxes={boxes} labelFor={props.labelFor} />
         <CommentForm
           {...{ boxes, draft: props.draft, noMap: props.noMap, label: names.label }}
@@ -82,7 +82,16 @@ export function Side(props: Props) {
           onPin={props.onPin}
           {...props.comment}
         />
-        <Regenerate label={names.label} result={props.result} count={count} asking={regen.asking} onAsk={props.onAsk} />
+        {/* It is asked for from what is pinned: where nothing can be, there is nothing to press. */}
+        {(boxes.length > 0 || count > 0) && (
+          <Regenerate
+            label={names.label}
+            result={props.result}
+            count={count}
+            asking={regen.asking}
+            onAsk={props.onAsk}
+          />
+        )}
       </section>
       <Tell
         {...{ account: props.account, projectId: props.projectId, inCall: props.inCall }}

@@ -268,6 +268,14 @@ function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void
 export const Ledge = () => (DOCK.said ? <TheLedge of={ROOM} /> : null)
 export const SectionLedge = () => <TheLedge of={SECTION} />
 
+/** What is near is one with it, over so much of the page: as little as there is something to melt. */
+const Melts = (over: { id: string; y: string; height: string }) => (
+  <filter {...over} x="-2%" width="104%" colorInterpolationFilters="sRGB">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="7" />
+    <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11" />
+  </filter>
+)
+
 function TheLedge({ of }: { of: Foot }) {
   const goo = useRef<HTMLDivElement>(null)
   const light = useRef<HTMLDivElement>(null)
@@ -280,12 +288,14 @@ function TheLedge({ of }: { of: Foot }) {
   return (
     <div className="ledge" aria-hidden>
       <svg width="0" height="0">
-        <filter id={melts} x="-2%" y="-10%" width="104%" height="120%" colorInterpolationFilters="sRGB">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="7" />
-          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11" />
-        </filter>
+        <Melts id={melts} y="-10%" height="120%" />
+        <Melts id={`${melts}-high`} y="-120%" height="230%" />
       </svg>
-      <div ref={goo} className="ledge-goo" style={{ filter: `url(#${melts})` }} />
+      <div
+        ref={goo}
+        className="ledge-goo"
+        style={{ ['--melts' as string]: `url(#${melts})`, ['--melts-high' as string]: `url(#${melts}-high)` }}
+      />
       <div ref={light} className="ledge-light" />
     </div>
   )

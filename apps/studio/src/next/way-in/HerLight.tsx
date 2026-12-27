@@ -2,6 +2,7 @@
 // the page showed before anything of this was here, or from where she was as Home went.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { At } from '../../app/passage.ts'
+import { leaveFirstGround } from '../../app/way.ts'
 import type { LightMode } from '../../features/light/engine.ts'
 import { SophiaLight } from '../../features/light/SophiaLight.tsx'
 import { alive, her, inStep, OWN, seed, sheIs } from './her.ts'
@@ -34,7 +35,7 @@ export function HerLight({ from, mood, slot, page }: Props) {
     const off = sheIs(one)
     inStep(el.current)
     // The page's own seed is her from now on.
-    document.documentElement.removeAttribute('data-way')
+    leaveFirstGround()
     one.go(() => {
       const at = slot()
       const to = leans.current

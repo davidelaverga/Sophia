@@ -30,6 +30,7 @@ export function useBegin(
       keep(account, next)
       setKept(next)
       void client.invalidateQueries({ queryKey: ['projects', viewer] })
+      void client.invalidateQueries({ queryKey: ['snapshot'] })
     },
     [account, viewer, client],
   )

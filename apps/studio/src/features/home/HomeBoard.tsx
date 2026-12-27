@@ -87,7 +87,12 @@ function useDay(projects: readonly ProjectSummary[], identity: Identity) {
   const day = useMemo(
     () =>
       dayOf(
-        { projects, islands: shelved.flatMap((s) => s.islands), tasks: given.map(({ tasks }) => tasks) },
+        {
+          projects,
+          islands: shelved.flatMap((s) => s.islands),
+          tasks: given.map(({ tasks }) => tasks),
+          sessions: shelved.map(({ snapshot }) => snapshot?.sessions),
+        },
         tokenSubject(identity.token),
         now,
       ),
@@ -285,7 +290,8 @@ const isFew = ({ listed, fresh, projects }: HomeBoardProps): boolean =>
   listed === 'here' ? projects.length === 0 : listed === 'coming' && fresh
 
 /** The day, without the meeting that comes first already. */
-const restOf = (day: Day, lead: Waits | undefined): Day => (lead?.meets ? { ...day, meets: day.meets.slice(1) } : day)
+const restOf = (day: Day, lead: Waits | undefined): { day: Day; leads: boolean } =>
+  lead?.meets ? { day: { ...day, meets: day.meets.slice(1) }, leads: true } : { day, leads: false }
 
 interface AtRestProps extends Pick<HomeBoardProps, 'given' | 'projects' | 'onTask'> {
   day: Day
@@ -355,7 +361,7 @@ export function HomeBoard(props: HomeBoardProps) {
   const board = useRef<HTMLDivElement>(null)
   const shape = useShape()
   const read = useDay(projects, identity)
-  const { now, day, shelved } = read
+  const { now, day, shelved, given: tasks } = read
   const { changed, briefs } = useChanged(props, read)
   const moment = useMoment(props, day, now)
   const { order, lead } = moment
@@ -384,12 +390,12 @@ export function HomeBoard(props: HomeBoardProps) {
         onEnter={into('joins')}
       />
     ),
-    today: <Today {...{ finishes, now, known, ...meets }} begun={given.begun} day={restOf(day, lead)} />,
+    today: <Today {...{ finishes, now, known, ...meets }} begun={given.begun} {...restOf(day, lead)} />,
     notes: <Notes space={space.is} onNotes={onNotes} />,
     live: live && <Live project={live} onEnter={into('joins')} />,
     projects: (
       <Projects
-        {...{ projects, shelved, now }}
+        {...{ projects, shelved, now, tasks }}
         changed={changed.map(changedWords)}
         live={live?.projectId ?? null}
         begun={given.begun}

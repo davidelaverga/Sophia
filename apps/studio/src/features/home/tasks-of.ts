@@ -19,7 +19,7 @@ async function openOf(token: string, projectId: string, signal: AbortSignal) {
     cursor = next
     if (next === null || tasks.some((t) => t.doneAt !== null)) break
   }
-  return { tasks: onePerTask(read) }
+  return { tasks: onePerTask(read), whole: cursor === null }
 }
 
 /** Under the reports' own lists (artifacts/task-cache.ts), so what is done to a task anywhere is so here. */
@@ -41,13 +41,16 @@ export interface Given {
   tasks: readonly ProjectTask[]
   /** They were read, or couldn't be; so they are where they aren't served. */
   read: boolean
+  /** These are all there are, the done ones too: how many of them are done can be said. */
+  whole: boolean
 }
 const given = (
-  all: readonly { data: { tasks: readonly ProjectTask[] } | undefined; failureCount: number }[],
+  all: readonly { data: { tasks: readonly ProjectTask[]; whole?: boolean } | undefined; failureCount: number }[],
 ): Given[] =>
   all.map(({ data, failureCount }) => ({
     tasks: data?.tasks ?? NONE,
     read: !SERVED_TASKS || data !== undefined || failureCount > 0,
+    whole: data?.whole === true,
   }))
 
 /** Every project's, by its place in the list. */

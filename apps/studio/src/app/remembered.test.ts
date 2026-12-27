@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
-import { askedToRemember, askToRemember, forgetRemembered, remembered, rememberIfAsked, veiled } from './remembered.ts'
+import {
+  askedAs,
+  askedToRemember,
+  askToRemember,
+  forgetRemembered,
+  remembered,
+  rememberIfAsked,
+  veiled,
+} from './remembered.ts'
 
 const kept = new Map<string, string>()
 const store = {
@@ -38,6 +46,32 @@ describe('who this device remembers', () => {
     assert.equal(remembered(store)?.email, 'mara@new.com')
     rememberIfAsked({ name: 'leo@company.com', token: tokenOf('b2') }, 'Leo', store)
     assert.equal(remembered(store)?.name, 'Mara')
+  })
+
+  it('is whoever the link went to, and nobody who comes in as another', () => {
+    const leo = { name: 'leo@company.com', token: tokenOf('b2') }
+    askToRemember(true, store, 0)
+    askedAs(' Mara@Company.com ', store, 1000)
+    rememberIfAsked(leo, 'Leo', store, 2000)
+    assert.equal(remembered(store), null, 'she never came in, and he didn’t ask')
+    rememberIfAsked(mara, 'Mara', store, 3000)
+    assert.equal(remembered(store)?.name, 'Mara')
+    // With nothing asked an address asks for nothing.
+    kept.clear()
+    askedAs('mara@company.com', store, 1000)
+    assert.equal(askedToRemember(store, 1000), false)
+  })
+
+  it('is asked for a while only: ticked and left, or a link that is stale by now', () => {
+    askToRemember(true, store, 0)
+    assert.equal(askedToRemember(store, 9 * 60_000), true)
+    assert.equal(askedToRemember(store, 11 * 60_000), false)
+    askedAs('mara@company.com', store, 60_000)
+    assert.equal(askedToRemember(store, 20 * 3600_000), true)
+    rememberIfAsked(mara, 'Mara', store, 25 * 3600_000)
+    assert.equal(remembered(store), null)
+    kept.set('sophia.remembered.asked.v1', '1')
+    assert.equal(askedToRemember(store, 0), false, 'as it was kept before it had an address')
   })
 
   it('is nobody again as they say it isn’t them, or having thought better of it', () => {

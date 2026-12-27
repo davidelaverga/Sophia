@@ -1,6 +1,7 @@
 // The tasks people gave this person that were finished since the page opened, here or on the board they are on: Home has them in
 // their place as done, for as long as the person is on it (docs/plans/where-it-takes-me.md).
 import { useSyncExternalStore } from 'react'
+import { goesWithAccount } from '../../app/own-things.ts'
 import type { Mine } from '../map/day.ts'
 
 /**
@@ -68,3 +69,7 @@ export function withFinished(mine: readonly Mine[], finished: readonly Finished[
     shown.splice(Math.min(f.at, shown.length), 0, { task: f.task, is: f })
   return shown
 }
+
+goesWithAccount(() => {
+  all = []
+})

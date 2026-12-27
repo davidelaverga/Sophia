@@ -14,7 +14,7 @@ interface Props {
   people: readonly RoomParticipant[]
   points: ReadonlyMap<string, Point>
   /** This person points there: where the picture is large enough to be pressed at a place of it. */
-  onPoint?: (at: Point) => void
+  onPoint?: ((at: Point) => void) | undefined
 }
 
 export function PointsOver({ on, people, points, onPoint }: Props) {

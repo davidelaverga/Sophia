@@ -2,7 +2,9 @@
 // line by line; and what she is asked to do she does by the person's own button, once they said yes. Simulated.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { home, ON, signedIn } from './support.ts'
-import { SIZES } from './self-support.ts'
+import { MORNING, SIZES } from './self-support.ts'
+
+test.use(MORNING)
 
 test.setTimeout(90_000)
 async function open(context: BrowserContext, more = 'self=day', size = { width: 1280, height: 800 }, hour = 11) {

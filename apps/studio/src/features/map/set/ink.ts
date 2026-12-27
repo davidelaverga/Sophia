@@ -17,6 +17,8 @@ export interface Said {
   /** When the next session is; and the same in few words. */
   session: string | null
   soon: string | null
+  /** Only when that is, for where its name would leave no room to say it. */
+  when?: string | null
 }
 
 /** A decision that is answered on the board. */
@@ -247,20 +249,21 @@ function headed(text: string, large: boolean, { w }: Size, bar: boolean, measure
 /** What stands at the other corner: when they meet next, and how much is new. */
 function aside({ said, news, over }: Written, { w }: Size, measure: Measure): Pick<Page, 'words' | 'rows'> {
   const [x, size] = [w - SIDE, 13]
+  const wide = said.bar === false ? w * ALONE.aside : w / 2 - BAR - SIDE
+  const fits = said.soon === null || !said.when || measure(said.soon, size, 500) <= wide
   const all = [
-    { text: said.soon, key: 'soon' },
+    { text: fits ? said.soon : (said.when ?? null), key: 'soon' },
     { text: news, key: NEWS },
   ].filter((one): one is { text: string; key: string } => one.text !== null)
   const lines = all.map(({ text, key }, i): Word => {
-    const wide = said.bar === false ? w * ALONE.aside : w / 2 - BAR - SIDE
     const [line = ''] = lined(text, wide, 1, (t) => measure(t, size, 500))
     const ink = key === NEWS && over === NEWS ? 'ink' : 'soft'
     return { id: `${key} ${line}`, text: line, x, y: 26 + size * STANDS + i * 20, size, weight: 500, ink, from: 'end' }
   })
   const rows = lines.flatMap(({ text, y }, i): Row[] => {
     if (all[i]?.key !== NEWS) return []
-    const wide = measure(text, size, 500)
-    return [{ key: NEWS, x: x - wide - 10, y: y - 17, w: wide + 20, h: 25, kind: 'line', look: lookOf(NEWS, over) }]
+    const long = measure(text, size, 500)
+    return [{ key: NEWS, x: x - long - 10, y: y - 17, w: long + 20, h: 25, kind: 'line', look: lookOf(NEWS, over) }]
   })
   return { words: lines, rows }
 }

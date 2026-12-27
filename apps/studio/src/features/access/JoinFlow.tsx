@@ -71,6 +71,16 @@ function forgetJoinToken(): void {
 /** Only the API's own refusal means the link is bad; a network failure or an outage says nothing about it. */
 const linkRefused = (err: Error) => err instanceof ApiError && err.status < 500
 
+/**
+ * A guest's knock signs them in, and what the page reads is then asked for again as theirs (App.tsx): the visit that has
+ * begun goes on, whatever the link says by now, which may be that it was used.
+ */
+function useVisit(preview: InvitationPreview | undefined): InvitationPreview | null {
+  const visit = useRef<InvitationPreview | null>(null)
+  if (preview?.kind === 'guest' && preview.state === 'open') visit.current ??= preview
+  return visit.current
+}
+
 export function JoinFlow({ auth, onChooseDev, onSignOut, onOpenProject }: Props) {
   const [token] = useState(joinToken)
   const preview = useQuery({
@@ -79,7 +89,10 @@ export function JoinFlow({ auth, onChooseDev, onSignOut, onOpenProject }: Props)
     enabled: !!token,
     retry: false,
   })
+  const visit = useVisit(preview.data)
   if (!token) return <MissingToken auth={auth} />
+  const identity = auth.status === 'signed_in' ? auth.identity : null
+  if (visit) return <GuestJoin preview={visit} token={token} identity={identity} />
   if (preview.isPending) {
     return (
       <Centered title="Opening the room…" busy>
@@ -90,10 +103,7 @@ export function JoinFlow({ auth, onChooseDev, onSignOut, onOpenProject }: Props)
   if (preview.isError && !linkRefused(preview.error)) return <Unreachable onRetry={() => void preview.refetch()} />
   if (preview.isError) return <Closed text="This link does not open a room. Ask for a new one." />
   if (preview.data.state !== 'open') return <Closed text={CLOSED[preview.data.state]} />
-  const identity = auth.status === 'signed_in' ? auth.identity : null
-  return preview.data.kind === 'guest' ? (
-    <GuestJoin preview={preview.data} token={token} identity={identity} />
-  ) : (
+  return (
     <MemberJoin
       preview={preview.data}
       token={token}

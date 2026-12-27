@@ -84,10 +84,10 @@ export function startPersonal(fx: ReadonlySet<string>) {
   const self = which || live || fx.has('self') ? new SelfServer(fx, space(opened)) : null
   if (self && live) void import('./live-self.ts').then((m) => m.startLive(self))
   else if (self) void import('./self-strip.ts').then((m) => (which ? m.startEvening(which, self) : m.startServer(self)))
+  // Nobody has written in it yet (`self=new`), or not since all of it went.
+  const bare = () => ({ ...space(opened), turns: [], notes: [], days: 0 })
   const now = (): PersonalSpace =>
-    epoch === 1
-      ? (self?.space() ?? space(opened))
-      : { ...space(opened), revision: 2, turns: [], notes: [], epoch, days: 0 }
+    epoch === 1 ? (self?.space() ?? (fx.has('self=new') ? bare() : space(opened))) : { ...bare(), revision: 2, epoch }
   const goesOn = (pathname: string, method: string, search: string, init?: RequestInit): Promise<Response> | null => {
     const [, path] = /^\/api\/v1\/personal\/(.+)$/u.exec(pathname) ?? []
     if (!self || !path || epoch > 1) return null

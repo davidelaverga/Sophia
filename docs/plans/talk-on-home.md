@@ -36,6 +36,8 @@ The rule is one: **what the person can see or press there can be asked for; and 
 - **Which one, where they are.** Named more than one, or none, she asks which with the projects first: each is pressed where it is, or named, and none is drawn twice.
 - **She reads what is private aloud only as it is asked for**, by its name. Nothing of it is said to whoever only begins to talk.
 - **It is the same in writing.** The same piece, the same lines, without a voice.
+- **Where nobody tells the talk what goes on, the page does what is plainly asked** (`next/home/talk/asked.ts`, `does.ts`): a task marked by enough of its name, that taken back, a project opened, the day, the notes or the
+  projects shown. All that is written has to ask for that, and name one there is; anything else is sent to her as ever. Where the browser hears on the device one can say it instead (`Mic.tsx`): nothing of the voice leaves it.
 - **Whoever hears doesn't have to look, and whoever looks doesn't have to hear.**
 
 ### How it is told

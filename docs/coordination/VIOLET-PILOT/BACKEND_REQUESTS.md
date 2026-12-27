@@ -4,6 +4,8 @@ Written in VP-08 (Studio loop) for the Design-to-Build mission. **The pilot buil
 the behaviour a person would see once it is served, and what the pilot does today in its place. Everything the pilot
 does in their place is simulated and says so on screen.
 
+What is connected by now, and where in the code each of these is plugged in: [FRONT_TO_BACK.md](FRONT_TO_BACK.md).
+
 What exists today, read at the pilot's branch: feedback on a version is scoped by version, manifest and entry checksum
 and by the view shown (`saveExploreFeedback`, `ManagedExploreFeedbackRequest`); a revision is started from **one**
 saved feedback with a quote, a grant and terms (`startRevision`, `NativeInteractiveRevisionStartRequest`). Nothing
@@ -205,10 +207,6 @@ read below; no API serves it, and the card shows it only where the build sets `V
   much of it was read, or why it brought nothing. When the report is out, which of them it cites.
 - **Today.** The card says «3 of 8 reads · 2 of 5 searches», read every 15 seconds. The sources are listed only once the
   report is published (`GET /api/v1/artifacts/{id}/versions/{id}/sources`).
-- **For a report**, what she reads as she reads it (`{ id, name, leaf }`; `leaf` once a page cites it). That is request 12, with
-  the page added. Its pages can come from the PDF there already is of it.
-- **For a prototype**, what leads from one screen to another (`{ id, from, to, label, x, y, w, h }`): its links, with where
-  each is on the screen. Each screen has its own address on the content origin.
 - **What the records already hold**, read in the migrations and not run: `research_reservations` keeps every search and
   read with its state, its `query` or `target_url` and when it began (0024, 0025), and members may read it;
   `source_provenance` keeps what each brought, by its reservation, with title, address and coverage (0024, 0027); the
@@ -268,67 +266,6 @@ page, the report or the prototype before whoever is in the room. The pilot's fix
   (`{ version, criteria }`), refused with `version_conflict` when another version is there by then; after it the version is one of
   the project's reports, `approved` says which and by whom, and `kept` names the report. `may` says whether this person can
   approve, or who does. `/notes` takes a `kind`: a `change` makes a version, a `comment` only stays.
-- **For a report**, what she reads as she reads it (`{ id, name, leaf }`; `leaf` once a page cites it). That is request 12, with
-  the page added. Its pages can come from the PDF there already is of it.
-- **For a prototype**, what leads from one screen to another (`{ id, from, to, label, x, y, w, h }`): its links, with where
-  each is on the screen. Each screen has its own address on the content origin.
-- **What the records already hold**, read in the migrations and not run: `research_reservations` keeps every search and
-  read with its state, its `query` or `target_url` and when it began (0024, 0025), and members may read it;
-  `source_provenance` keeps what each brought, by its reservation, with title, address and coverage (0024, 0027); the
-  source is written for the whole project and eligible from the start (`put_text_source`, 0012). No migration seems
-  needed.
-- **Needed.** `GET /api/v1/projects/{id}/native-tasks/{id}/steps`, members only, in the order they began:
-  `{ steps: [{ id, kind: 'search' | 'read', state: 'under_way' | 'done' | 'failed', query, url, sourceId, title,
-  coverage, results, originHttpStatus, startedAt }], thinking }`. `thinking` is true while a model call is reserved and
-  no search or read is. Any shape with these facts will do.
-- **How often it is read.** Every 2 seconds while the task runs and the tab is in sight, every 8 after a failure, and
-  once more when it ends; for a task that ended before, only when the person asks. An event in the project's stream when
-  a step begins or ends would take the place of the polling.
-- **Open for the owner.** Whether a search's own words are shown to every member (they are the agent's, drawn from the
-  question every member can already read). A withdrawn source must leave this list as it leaves the report's.
-
-## Asking from the project's map (21 December 2026)
-
-The Studio can draw a project as a map (`docs/plans/project-map.md`). Everything on it is read from what the API serves
-today, except the question asked there and her reading of the project's own records. The pilot's fixture page answers
-both; the ordinary build has no map (`VITE_SOPHIA_MAP`).
-
-### 13. A question that begins a research
-
-- **What the person gets.** They write a question over the map and press Enter. Her research appears where its report
-  will stand, reads the project's own reports in their places, then pages around it, and turns into the report.
-- **Today.** A person's question reaches Sophia in a conversation or in the room, and she decides whether to research.
-  No route begins one from a question alone.
-- **Needed.** `POST /api/v1/projects/{id}/research`, editors and admins, with an `Idempotency-Key`:
-  `{ question, goalId: string | null }` → `{ taskId }`. The task then arrives in the snapshot as any other research, with
-  its `goalId` when it was asked inside a goal. The same key again answers with the same task: the map sends it again
-  after no reply, and says in words why when it is refused.
-- **And in request 12's steps.** When what she reads is a record of the project, `sourceId` and `title` from the moment
-  the read begins, and `sourceId` the same one the report's version carries. That is what tells the map which piece she
-  is on; without it the read is a row in the list and nothing moves on the map.
-- **Open for the owner.** Whether a question typed here spends from the same allowance as one asked in the room, and how
-  many may run at once in a project.
-
-## Made on the board of the room (24 December 2026)
-
-What Sophia makes for a project is made on the board of its room (`docs/plans/made-on-the-board.md`): what was asked is there, and becomes the
-page, the report or the prototype before whoever is in the room. The pilot's fixture page answers it, and the board says
-«Simulated»; the ordinary build has none of it (`VITE_SOPHIA_MAKINGS`).
-
-### 14. What she makes, step by step
-
-- **What the person gets.** Which step it is at, for how long, what it looks like so far, and in the end the thing itself,
-  or where it stopped, why, and what trying again takes. They ask for a change at one part of it, and see who else is
-  looking at which part.
-- **Today.** `NativeTaskDetail.design` has the state, the reason and whether the owner's approval allows another try, and
-  the Studio maps all of that already (`map/make/making.ts`, `fromDesign`). What is missing is below.
-- **Needed.** `GET /api/v1/projects/{id}/makings`, members only: per thing, what was asked as separate lines, its
-  standing and step, `beganAt`, `endedAt` and `heardAt`, its leaves (`{ id, label, picture, text, opens }`: a page has one, a
-  report its pages, a prototype its screens) and how large one is, its parts (`{ id, leaf, label, x, y, w, h, line }`, as
-  fractions of the leaf), and the leaves of every version before. Then `POST …/makings/{id}/start`, `/stop` and
-  `/notes` (`{ place, text }`), editors and admins, with an `Idempotency-Key`. Two more, the same way: `/lines`
-  (`{ line, text }`; `line` null adds one, `text` null takes one out), only while it isn't being made, and `/keep`, after which
-  the version is one of the project's reports and `kept` names it.
 - **For a report**, what she reads as she reads it (`{ id, name, leaf }`; `leaf` once a page cites it). That is request 12, with
   the page added. Its pages can come from the PDF there already is of it.
 - **For a prototype**, what leads from one screen to another (`{ id, from, to, label, x, y, w, h }`): its links, with where
@@ -439,3 +376,49 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
   the service has said so.
 - **Open for the owner.** Whether she may know what is on that person's Home as she is asked about it: what waits on them, their day and their tasks, read as that person, for that talk only. Until that is said she
   doesn't, and nothing on Home says she does. And whether a yes said aloud is enough for what can't be taken back, or it has to be pressed: whoever is in the room can say it.
+
+## Seen by the others, and on every device (26 December 2026)
+
+### 22. A person's figure, and how a room looks to them
+
+- **What the person gets.** They make a figure and sit at the table as it, and everyone in the room sees it, on whatever device either of them is.
+- **Today.** In a call everyone sees everyone's: each page says its own to the others (`features/figure/told.ts`, a packet on its own topic, nothing in the API). It is kept in the browser it was made in
+  (`features/figure/kept.ts`), and so is how they furnished a room (`features/map/set/kept-office.ts`). So on another device one has neither; and on Home, on Map and before joining, the others are their light.
+- **Needed.** With the profile (`GET` and `PUT /api/v1/me/profile`), `figure`: `{ skin, hair, hairColour, top, colour, glasses, beard }` (`Look` in `features/figure/look.ts`: small numbers and a few
+  names, no picture), or null for one's light. And wherever a member's name is given to the others today (the members, who is in the room), their `figure` beside it. How a room looks is five more of
+  the same kind (`Office` in `features/map/set/office.ts`), by room, for that person.
+- **Not asked for.** A picture, or anything measured from a face. A figure is chosen from what there is.
+- **Open for the owner.** Whether a guest has one; whether a room looks the same to everyone, and then who may change it; and that the erasure of an account takes both.
+
+## The day on Home (26 December 2026)
+
+### 23. A person's calendar on their Home
+
+- **What the person gets.** Home says what their day is: what is next, in how long, and the rest of it. Asked for it aloud, Sophia reads that same list (21).
+- **Today, and no longer asked for.** All of each project's meetings are on Home: `sessions` in `GET /api/v1/projects/{id}/snapshot` has them, and Home reads that already. (This request asked for a read of its own for
+  them; there is no need of one.)
+- **Needed.** What isn't a project's: one read of the person's own meetings between two moments, `GET /api/v1/me/sessions?from=&to=` →
+  `{ sessions: [{ id, projectId, projectTitle, title, startsAt, endsAt }] }`. The page asks from now to the end of the day where the person is, for the API doesn't know where that is.
+- **With a calendar of theirs**, the same list with where each is from, and `projectId` null for what is no project's. Those are the person's alone: never in a project, nor shown to anyone in it.
+- **Open for the owner.** Whether what is in a person's calendar is only read as it is asked for, or kept, and for how long; and whether Sophia may speak of it (21).
+
+## Seen on the local stack (26 December 2026)
+
+The pilot was walked on the real API, PostgreSQL, LiveKit and the rehearsing bridge ([on-the-real-stack.md](../../plans/on-the-real-stack.md)). These two are the backend's.
+
+### 24. She is on her way, and not «unavailable»
+
+- **What the person gets.** They let Sophia hear them, and the room says that she is coming until she is there.
+- **Today.** From the moment the exchange is opened until the bridge's first report, `voiceOf` in `packages/persistence/src/exchange.ts` has no fresh presence of that room, and answers `unavailable`, «Sophia’s voice
+  service is not reporting». So the first time in a room, or after 20 s with nobody there, everyone reads **«Sophia’s voice is unavailable»** and then she speaks. It lasts for as long as the bridge takes to join: 0.2 s
+  on an idle machine, 8.6 s on a busy one.
+- **Needed.** While the exchange was opened less than `PRESENCE_FRESH_SECONDS` ago and nothing of it has been reported, `voice: 'connecting'`. The room already has the words for that. After it, `unavailable` as now.
+- **Why not on the page.** The snapshot doesn't say when the exchange was opened, so a page can't tell a bridge that is coming from one that is down, and guessing would leave «joining» up for ever.
+
+### 25. A question said to a person, and not to an operator
+
+- **What the person gets.** On Home, what waits on them is a question they understand at once.
+- **Today.** A source review's decision asks «Start this source review? It reads 1 source against 1 criterion with an allowance of 0.5 USD.» It is stored as it is written, so Home shows it whole, in its largest letters.
+- **Needed.** The question about what the work is for, which the plan has (`purpose`), and what it reads and costs apart, as facts: `question: 'Check what patients expect before we choose a booking tool?'` and
+  `facts: ['Reads 1 source', 'Up to $0.50']`. The pilot has a place for facts under a question already.
+- **Open for the owner.** The words. Whatever they are, they say what is spent before it is.

@@ -24,6 +24,8 @@ export function CancelIt({ session, token, viewer, onCancelled }: Props) {
     setWrong('')
     try {
       await cancelSession(token, session.id)
+      // Its project has all of its meetings, and the list the next one.
+      void client.invalidateQueries({ queryKey: ['snapshot'] })
       await client.invalidateQueries({ queryKey: ['projects', viewer] })
       onCancelled()
     } catch (error: unknown) {

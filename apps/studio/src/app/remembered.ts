@@ -5,8 +5,10 @@ import { accountOf } from './auth-callback.ts'
 import type { Identity } from './dev-identity.ts'
 
 const KEY = 'sophia.remembered.v1'
-/** They asked, and aren't in yet: the email's link may be opened in another tab. */
+/** They asked, and aren't in yet: the email's link may be opened in another tab. It is kept with the address that link went to. */
 const ASKED = 'sophia.remembered.asked.v1'
+/** For so long it is still of whoever asked: a link goes stale in a day, and a provider is back in a moment. */
+const LASTS = { sent: 24 * 3600_000, ticked: 10 * 60_000 }
 
 export interface Remembered {
   account: string
@@ -47,22 +49,54 @@ function tried<T>(what: () => T, otherwise: T): T {
 export const remembered = (on = store()): Remembered | null =>
   tried(() => readRemembered(on?.getItem(KEY) ?? null), null)
 
-export const askedToRemember = (on = store()): boolean => tried(() => on?.getItem(ASKED) === '1', false)
+interface Asked {
+  /** Where the link they asked for went; null until one does, and for whoever comes in without one. */
+  email: string | null
+  at: number
+}
 
-export function askToRemember(asks: boolean, on = store()): void {
+function asked(on: Store | null, now: number): Asked | null {
+  const is: unknown = tried(() => JSON.parse(on?.getItem(ASKED) ?? 'null') as unknown, null)
+  if (typeof is !== 'object' || is === null) return null
+  const [email, at] = ['email', 'at'].map((k): unknown => Reflect.get(is, k))
+  if ((email !== null && !isText(email)) || typeof at !== 'number') return null
+  const age = now - at
+  return age >= 0 && age < (email === null ? LASTS.ticked : LASTS.sent) ? { email, at } : null
+}
+
+const keepAsked = (is: Asked | null, on: Store | null) =>
   tried(() => {
-    if (asks) on?.setItem(ASKED, '1')
+    if (is) on?.setItem(ASKED, JSON.stringify(is))
     else on?.removeItem(ASKED)
   }, undefined)
+
+export const askedToRemember = (on = store(), now = Date.now()): boolean => asked(on, now) !== null
+
+export const askToRemember = (asks: boolean, on = store(), now = Date.now()): void =>
+  keepAsked(asks ? { email: null, at: now } : null, on)
+
+/** The link goes to this address: whoever comes in as another didn't ask for it. */
+export function askedAs(email: string, on = store(), now = Date.now()): void {
+  if (asked(on, now)) keepAsked({ email: email.trim(), at: now }, on)
 }
+
+const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /** Once they are in: whoever asked is kept, and whoever was kept already is kept as they are now. An address is what the
  * email goes to: an account without one is nobody to greet. */
-export function rememberIfAsked(identity: Pick<Identity, 'name' | 'token'>, name: string, on = store()): void {
+export function rememberIfAsked(
+  identity: Pick<Identity, 'name' | 'token'>,
+  name: string,
+  on = store(),
+  now = Date.now(),
+): void {
+  if (!identity.name.includes('@')) return
   const account = accountOf(identity)
   const known = remembered(on)?.account === account
-  if ((!askedToRemember(on) && !known) || !identity.name.includes('@')) return
-  askToRemember(false, on)
+  const ask = asked(on, now)
+  const theirs = ask !== null && (ask.email === null || sameAddress(ask.email, identity.name))
+  if (!theirs && !known) return
+  if (theirs) keepAsked(null, on)
   const is: Remembered = { account, email: identity.name, name }
   tried(() => on?.setItem(KEY, JSON.stringify(is)), undefined)
 }

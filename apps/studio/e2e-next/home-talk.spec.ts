@@ -2,7 +2,9 @@
 // place to the other. What she speaks of is in home-asked.spec.ts. And what she makes while one is on Home is seen to be ready. Simulated.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { home, ON, signedIn } from './support.ts'
-import { SIZES } from './self-support.ts'
+import { MORNING, SIZES } from './self-support.ts'
+
+test.use(MORNING)
 
 test.setTimeout(90_000)
 const at = (more: string, hour = 11) =>

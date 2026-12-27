@@ -54,6 +54,13 @@ export function keepFigure(id: string, look: Look | null): void {
   tellFigures()
 }
 
+/** Someone else's, as they said it in a call (told.ts): known for as long as the page is there, and kept nowhere. */
+export function seeFigure(id: string, look: Look | null): void {
+  if (JSON.stringify(figureOf(id)) === JSON.stringify(look)) return
+  known.set(id, look)
+  tellFigures()
+}
+
 /** Changed in another tab. */
 function elsewhere(e: StorageEvent) {
   if (!e.key?.startsWith(KEY)) return
@@ -69,6 +76,9 @@ function listen(t: () => void) {
     if (told.size === 0) window.removeEventListener('storage', elsewhere)
   }
 }
+
+/** Told whenever a figure is made, changed or put away, or someone's is heard of; until it is called. */
+export const onFigures = listen
 
 /** Draws again whenever a figure is made, changed or put away; ask `figureOf` for each. */
 export const useFigures = (): number => useSyncExternalStore(listen, () => turn)

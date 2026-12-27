@@ -31,8 +31,8 @@ export interface WallProps {
   sees: boolean
   weak: boolean
   points: readonly Pointed[]
-  /** By a press on it, somewhere: as parts of it. */
-  onPress: (at: { x: number; y: number }) => void
+  /** By a press on it, somewhere: as parts of it. Null where a press would do nothing. */
+  onPress: ((at: { x: number; y: number }) => void) | null
   onShape: (shape: number) => void
   acts: { also: readonly { id: string; label: string }[]; onAlso: (id: string) => void; onBack: () => void }
 }
@@ -50,7 +50,7 @@ function Over(is: WallProps) {
   const { feed, opened, points, onPress } = is
   return (
     <>
-      {!(opened && !feed) && <Press label={pressOf(is)} {...{ opened, onPress }} />}
+      {onPress && !(opened && !feed) && <Press label={pressOf(is)} {...{ opened, onPress }} />}
       {points.map((p) => (
         <Hand key={p.who + String(p.mine)} {...p} />
       ))}
@@ -142,7 +142,7 @@ export function OnTheWall(props: WallProps) {
       {!over && !main && (
         <span ref={beside.name} className="wall-name">
           {/* The picture over it is what the keyboard has. */}
-          <button type="button" tabIndex={-1} onClick={() => props.onPress({ x: 0.5, y: 0.5 })}>
+          <button type="button" tabIndex={-1} onClick={() => props.onPress?.({ x: 0.5, y: 0.5 })}>
             {besideSays(props)}
             <span>See it</span>
           </button>

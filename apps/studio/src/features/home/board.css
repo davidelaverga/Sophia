@@ -154,7 +154,7 @@ button.hb-piece:is(:hover, :focus-visible) {
   gap: 0 12px;
   margin: 0;
   padding-left: 16px;
-  color: var(--hb-soft);
+  color: var(--hb-ink);
   font-size: 13px;
 }
 .hb-where strong {
@@ -784,7 +784,7 @@ textarea.hb-field {
   align-items: center;
   gap: 12px;
   margin: 0;
-  color: var(--hb-day-soft);
+  color: var(--hb-day-ink);
   font-size: 13px;
   line-height: 18px;
 }
