@@ -52,7 +52,9 @@ const answers = {
   async look(b, line, signal) { line({ done: await ask.look(b, signal) }) },
   async facts(b, line, signal) { line({ done: await ask.facts(b, signal) }) },
   async visit(b, line) { line({ done: await visit(b.url, (tell) => line({ tell })) }) },
-  async blend(b, line, signal) { line({ done: await ask.blend(b.looks, signal) }) },
+  async blend(b, line, signal) { line({ done: await ask.blend(b, signal) }) },
+  async read(b, line, signal) { line({ done: await ask.read(b, signal) }) },
+  async change(b, line, signal) { line({ done: await make.change(b, signal) }) },
   async plan(b, line, signal) { line({ done: await ask.plan(b, signal) }) },
   /** All screens at once over one connection. One that fails does not stop the others. */
   async screens(b, line, signal) {
@@ -67,7 +69,7 @@ const answers = {
     if (look) writeFileSync(join(dir, 'DESIGN.md'), designFile(look))
     for (const s of screens) if (/^[a-z0-9-]{1,40}$/.test(s.id)) writeFileSync(join(dir, `${s.id}.html`), s.html ? own(s.html) : frame({ look, body: s.body, fonts, at: inside, title: s.title }))
     pictures.forEach((p, i) => writeFileSync(join(dir, `reference-${i + 1}.jpg`), Buffer.from(p.split(',').pop(), 'base64')))
-    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...rest, look, screens: screens.map(({ html, body: _, ...s }) => s), spentUsd: Math.round(spent * 1000) / 1000 }, null, 1))
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...rest, look, screens: screens.map(({ html, body: _, code: __, ...s }) => s), spentUsd: Math.round(spent * 1000) / 1000 }, null, 1))
     line({ done: { name } })
   },
 }

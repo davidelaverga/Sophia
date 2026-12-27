@@ -42,11 +42,19 @@ test('the key goes to the models and never to the page', async () => {
   assert.equal(asked.at(-1).body.store, false)
   assert.ok(!JSON.stringify(r.lines).includes('test-key'))
 })
+test('the list of what she understood and the check go to the cheapest model, and changes never to the one that writes', async () => {
+  const { ROLE, models: known } = await import('../models.mjs')
+  assert.deepEqual([ROLE.read, ROLE.judge, ROLE.facts], ['luna', 'luna', 'luna'])
+  assert.ok(!Object.values(ROLE).includes('astra'), 'Astra only writes screens')
+  await post('read', { wish: 'Exactly three goals, no search field', refs: [] })
+  assert.equal(asked.at(-1).body.model, known.luna)
+  assert.match(JSON.stringify(asked.at(-1).body.input), /Exactly three goals, no search field/)
+})
 test('it stops at the limit', async () => {
   const all = await Promise.all([1, 2, 3, 4].map(() => post('look', { from: 'a picture', pictures: ['AAAA'], colours: [] })))
   const last = all.map((r) => r.lines.at(-1))
   assert.ok(last.some((l) => /limit/.test(l.error ?? '')), 'some are refused')
-  assert.ok(asked.length <= 4, `${asked.length} were asked`)
+  assert.ok(asked.length <= 5, `${asked.length} were asked`)
 })
 test('a run is kept as files that open without the studio', async () => {
   const look = { colours: { ground: '#ffffff', ink: '#111111' }, type: { head: 'Anton', text: 'Inter' } }

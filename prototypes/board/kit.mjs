@@ -163,6 +163,7 @@ const css=document.createElement('style');css.textContent='[data-away]{display:n
 document.head.append(css)
 const all=()=>[...document.querySelectorAll('[data-part]')]
 const name=(el)=>(el.getAttribute('aria-label')||el.placeholder||(el.innerText||'').trim().split('\\n')[0]||el.value||'').replace(/\\s+/g,' ').trim().slice(0,40)
+addEventListener('click',(e)=>{const a=e.target.closest?.('a[href]');if(a&&!/^#./.test(a.getAttribute('href')))e.preventDefault()},true)
 const tell=()=>say({parts:all().map((el)=>({name:el.dataset.part,away:el.hasAttribute('data-away'),controls:[...new Set([...el.querySelectorAll('button,input,select,textarea,a[href],[role=tab],[role=switch]')].map(name).filter(Boolean))].slice(0,14)}))})
 addEventListener('message',(e)=>{const m=e.data||{};
 if(m.vars)for(const[k,v]of Object.entries(m.vars))document.documentElement.style.setProperty(k,v)
@@ -199,6 +200,10 @@ export function clean(text) {
   }
   return t.replace(/<!--[\s\S]*?-->/g, '').replace(/(<(?:input|button|textarea|select)\b[^<>]*?)\sautofocus(?:=(?:"[^"]*"|'[^']*'))?/gi, '$1').trim()
 }
+
+const LOOK_VARS = /(^|[;{"'\s])--(?:ground|surface|shell|on-shell|shell-soft|ink|soft|line|accent|accent-ink|main|on-main|tint|second|good|warn|bad|head|text|mono|base|u|h|row|r|r-s|r-l|lw)\s*:[^;}"']*;?/g
+/** A screen uses the values of the shared look and never sets them, or it would leave the look of the others. */
+export const keepLook = (code) => code.replace(/<style[\s\S]*?<\/style>|\sstyle=(["'])[\s\S]*?\1/gi, (m) => m.replace(LOOK_VARS, '$1'))
 /** What can be shown of a page that is still being written: whole tags only, and never a script. */
 export function draft(text) {
   let t = clean(text).replace(/<script[\s\S]*?(<\/script>|$)/gi, '')

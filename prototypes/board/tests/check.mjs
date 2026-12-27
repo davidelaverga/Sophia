@@ -35,6 +35,8 @@ const planted = {
   'covered#text over text': '<div style="position:relative;height:30px"><p style="position:absolute;top:0">First line of words</p><p style="position:absolute;top:2px">Second line of words</p></div>',
   pale: '<p style="color:#c9c9d2">Hardly there</p>',
   'pale#on a coloured box beside it': '<div style="position:relative;height:40px"><div style="position:absolute;inset:0;background:#ffd84d"></div><p style="position:absolute;color:#fff">White on yellow</p></div>',
+  'pale#on a drawn gradient': '<div style="position:relative;height:60px"><svg width="400" height="60" style="position:absolute;inset:0"><defs><linearGradient id="sun"><stop stop-color="#ffe9a0"/><stop offset="1" stop-color="#ffd84d"/></linearGradient></defs><rect width="400" height="60" fill="url(#sun)"/></svg><p style="position:absolute;margin:0;color:#fff">White on a drawn sun</p></div>',
+  'covered#by a drawing that lets the pointer through': '<div style="position:relative;height:60px"><p style="margin:0">Plan the demo</p><svg width="200" height="60" style="position:absolute;inset:0;pointer-events:none"><circle cx="4" cy="12" r="22" fill="#222"/></svg></div>',
   'pale#faded': '<div style="opacity:.35"><p>Faded words</p></div>',
   outside: '<p style="position:absolute;top:905px">Below the fold</p>',
   'empty part': '<div data-part="Nothing" style="height:0"></div>',
@@ -77,4 +79,18 @@ test('the same number may be written in another way', async () => {
   const r = await ask('<p data-fact="1">08 Jan</p><p data-fact="2">07:45</p><p data-fact="3">5 coats</p><p data-fact="4">38.400 €</p><p data-fact="1 2">by 8 January, 7:45</p>', { facts: given })
   assert.deepEqual(r.faults, [])
   assert.deepEqual(r.facts, [1, 2, 3, 4])
+})
+test('words on a drawn pattern over a light shape are not called pale', async () => {
+  const r = await ask('<div style="position:relative;height:60px"><svg width="400" height="60" style="position:absolute;inset:0"><defs><pattern id="grain" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 4h9" stroke="#b98" stroke-opacity=".3"/></pattern></defs><rect width="400" height="60" fill="#f2c4a4"/><rect width="400" height="60" fill="url(#grain)"/></svg><p style="position:absolute;margin:0;color:#232126">Plan the demo</p></div>')
+  assert.deepEqual(r.faults, [])
+})
+test('a link that leads out of the screen does not empty it', async () => {
+  const html = frame({ look: PLAIN, body: '<a href="./">Home</a><a href="/other">Other</a><button onclick="this.textContent=1">Go</button>', fonts, at })
+  const r = await open(html, { width: 1440, height: 900, fonts: 'data:' }, async (p) => ({ pressed: await p.run(pressing), left: await p.run('document.body.innerText') }))
+  assert.equal(r.pressed.of, 3)
+  assert.match(r.left, /Home/)
+})
+test('readable words are not called pale because of a frame, a faint shadow or a part without a box of its own', async () => {
+  const r = await ask('<div data-part="Board" style="position:absolute;inset:40px;padding:40px;border:10px solid transparent;background:linear-gradient(#f5f0ec,#f3ece8) padding-box,linear-gradient(#8a5a3c,#6b4029) border-box"><p style="color:#5c5861">2 of 5 finished</p></div><div data-part="Goals" style="position:absolute"><p style="position:absolute;left:90px;top:300px;width:200px;color:#232126">Plan the demo</p></div><svg width="600" height="500" style="position:absolute;inset:0;pointer-events:none"><g opacity=".12"><rect width="600" height="500" fill="#000"/></g></svg>')
+  assert.deepEqual(r.faults, [])
 })

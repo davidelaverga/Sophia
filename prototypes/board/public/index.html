@@ -9,11 +9,11 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header class="top"><span class="orb" aria-hidden="true"></span><b>Sophia</b><span class="soft">Design studio, first step</span></header>
+<header class="top"><span class="orb" aria-hidden="true"></span><b>Sophia</b><span class="soft">Design studio</span></header>
 <main>
   <section id="bring" aria-labelledby="bring-title">
     <h1 id="bring-title">Bring what you like</h1>
-    <p class="lead">Sophia looks at it, writes down what makes it special, and builds new screens in that spirit. Names, logos, photos and sentences of what you bring stay out.</p>
+    <p class="lead">Pictures, documents and links. Then say in your own words what to make and what to take from each one. Each has a number, so you can write “the table from 1”.</p>
     <form class="tray" id="tray">
       <label class="address"><span class="icon-slot" data-ui="link"></span><input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a link, or drop a picture or a PDF anywhere on this page" aria-label="Link to a website or an app page"></label>
       <button class="button quiet" type="submit">Open the link</button>
@@ -26,10 +26,11 @@
 
   <section id="want" aria-labelledby="want-title">
     <div class="want-left">
-      <h2 id="want-title">What are the screens for?</h2>
-      <textarea id="wish" rows="2" aria-label="What the screens are for">the main screen of a team workspace app</textarea>
+      <h2 id="want-title">What should Sophia make?</h2>
+      <textarea id="wish" rows="5" aria-label="What Sophia should make, in your own words" placeholder="For example: The goals page of our workspace. Keep the round table and the people around it from 1, take the light from 2, show only three goals, and mark the one that waits for me."></textarea>
       <div class="ideas" id="ideas"></div>
-      <div class="who" id="who" role="group" aria-label="Who writes the screens"></div>
+      <div class="heard" id="heard" aria-live="polite"></div>
+      <div class="who" id="who" role="group" aria-label="A comparison"></div>
       <div class="go"><button class="button big" type="button" id="make">Make the screens</button><p class="soft small" id="ready" role="status"></p></div>
     </div>
     <div class="want-right" id="shared"></div>

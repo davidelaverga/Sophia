@@ -1,7 +1,7 @@
 // Puts the page together: what you bring, what the screens are for, one look for all of them, and the button that starts.
 import { PLAIN, frame, icons } from '/kit.mjs'
-import { bring, bringLink, chosen, onChange, refs, slots } from '/bring.js'
-import { MODEL, onStyle, start, tuned, useLook } from '/screens.js'
+import { bring, bringLink, chosen, follow, numberOf, onChange, refs, slots } from '/bring.js'
+import { onStyle, start, tuned, useLook } from '/screens.js'
 import { $, ask, el, fontAt, fonts, icon, plural, set, useFonts } from '/ui.js'
 
 useFonts('Inter')
@@ -31,16 +31,18 @@ addEventListener('drop', (e) => {
 
 // ---------- one look for all screens ----------
 const OWN = { ...PLAIN, colours: { ...PLAIN.colours, ground: '#f6f4fa', shell: '#ece7f6', accent: '#5546b8', second: '#e39a5b', good: '#2f7d4f', warn: '#9a6200', bad: '#b3362b' }, type: { ...PLAIN.type, head: 'Instrument Sans', text: 'Inter', note: 'calm headings, a little larger than the text' }, shape: { control: 9, panel: 14, line: 1, note: 'gently rounded' }, feel: 'calm, clear and friendly', detail: 'a fine double line under the title of the screen', avoid: ['loud colours', 'boxes inside boxes'] }
-const joined = new Map() // looks that were made one, by what they were made of
+const joined = new Map() // looks that were made one, by what they were made of and what you said about them
 let lead = null
-function looksOf(c) { const all = [...c.looks]; const i = all.findIndex((r) => r.id === lead); if (i > 0) all.unshift(...all.splice(i, 1)); return all }
-const keyOf = (looks) => looks.map((r) => r.id).join('+')
+function looksOf(c) { const all = [...c.looks]; const i = all.findIndex((r) => r.id === (lead ?? heardNow()?.lead)); if (i > 0) all.unshift(...all.splice(i, 1)); return all }
+const keyOf = (looks) => JSON.stringify([looks.map((r) => r.id), heardNow()?.look_note ?? ''])
 const single = (r) => ({ ...r.card.look, feel: r.card.feel })
 async function sharedLook(looks) {
-  if (!looks.length) return OWN
-  if (looks.length === 1) return single(looks[0])
+  const note = heardNow()?.look_note ?? ''
+  if (!looks.length && !note) return OWN
+  if (looks.length === 1 && !note) return single(looks[0])
   const k = keyOf(looks)
-  if (!joined.has(k)) joined.set(k, ask('blend', { looks: looks.map((r) => ({ is: r.card.is, feel: r.card.feel, look: r.card.look })) }).then((b) => ({ ...b.look, feel: b.feel }), (e) => { joined.delete(k); throw e }))
+  const given = looks.length ? looks.map((r) => ({ n: numberOf(r), is: r.card.is, feel: r.card.feel, look: r.card.look })) : [{ is: 'Sophia’s own quiet look', feel: 'calm and clear', look: OWN }]
+  if (!joined.has(k)) joined.set(k, ask('blend', { looks: given, note }).then((b) => ({ ...b.look, feel: b.feel }), (e) => { joined.delete(k); throw e }))
   return joined.get(k)
 }
 const SAMPLE = `<style>.s{height:100%;display:grid;grid-template-columns:31% 1fr}.s nav{background:var(--shell);color:var(--on-shell);padding:var(--s6) var(--s4);display:grid;align-content:start;gap:var(--s1)}.s nav h2{margin:0 var(--s3) var(--s4)}.s .row{min-height:var(--h)}.s nav .row[aria-current]{background:color-mix(in oklab,var(--shell),var(--on-shell) 14%)}.s main{padding:var(--s6) var(--s8);display:grid;align-content:start;gap:var(--s4)}.s main>div{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap}.s .tools{justify-content:space-between}.s li{border-top:var(--lw) solid var(--line);display:flex;align-items:center;gap:var(--s3);min-height:var(--row)}.s li span:nth-child(2){flex:1}</style>
@@ -57,7 +59,8 @@ async function drawShared(looks, layouts) {
   const k = keyOf(looks)
   if (!looks.length && !refs.length) { box.replaceChildren(); shownLook = null; return }
   const words = !looks.length ? 'Nothing you brought gives a look yet, so the screens take Sophia’s own quiet one.' : looks.length === 1 ? `The look comes from ${names[0]}.` : `One look out of ${names.length}. The first one leads.`
-  const title = el('div', { class: 'shared-title' }, el('h3', null, 'The look your screens will share'), el('p', { class: 'small soft' }, words, layouts.length ? ` The first direction follows the layout of ${layouts.map((r) => r.name).join(' and ')}.` : ''),
+  const said = heardNow()?.look_note
+  const title = el('div', { class: 'shared-title' }, el('h3', null, 'The look your screens will share'), el('p', { class: 'small soft' }, words, layouts.length ? ` The first direction follows the layout of ${layouts.map((r) => r.name).join(' and ')}.` : '', said ? ` Your words: ${said}` : ''),
     looks.length > 1 && el('div', { class: 'steps', role: 'group', 'aria-label': 'Which look leads' }, looks.map((r, i) => el('button', { type: 'button', 'aria-pressed': String(i === 0), onclick: () => { lead = r.id; update() } }, `${r.kind === 'link' ? r.name : r.card.is} leads`))))
   if (box.firstChild) box.firstChild.replaceWith(title)
   else box.append(title, sample)
@@ -69,49 +72,94 @@ async function drawShared(looks, layouts) {
   if (s !== shownLook) { shownLook = s; sample.srcdoc = frame({ look: l, body: icons(SAMPLE, set), fonts, at: fontAt, from: location.origin, title: 'Sample' }) }
 }
 
+// ---------- your words, as Sophia understands them ----------
+const wish = $('#wish')
+const reads = new Map()
+const wordsKey = () => JSON.stringify([wish.value.trim(), refs.filter((r) => r.state === 'ready').map((r) => r.id)])
+/** What was understood, if it still belongs to what is written there now. */
+function heardNow() { const h = reads.get(wordsKey()); return h && !h.then ? h : null }
+async function understand() {
+  const k = wordsKey()
+  if (!reads.has(k)) {
+    const about = (r) => (r.kind === 'document' ? r.about : `It feels ${r.card.feel} Its idea: ${r.card.idea ?? ''} Its layout: ${r.card.layout.idea}`)
+    const list = refs.map((r, i) => r.state === 'ready' && { n: i + 1, kind: r.kind, name: r.name, is: r.card?.is ?? r.is, about: about(r), url: r.kind === 'document' ? null : r.thumb }).filter(Boolean)
+    reads.set(k, ask('read', { wish: wish.value.trim(), refs: list }).then((h) => { reads.set(k, { ...h, lead: refs[h.lead - 1]?.id ?? null }); return reads.get(k) }, (e) => { reads.delete(k); throw e }))
+  }
+  const h = await reads.get(k)
+  if (k !== wordsKey()) return null // something was written or brought in the meantime
+  if (!h.followed) { h.followed = true; follow(h.take) }
+  return h
+}
+function drawHeard(state) {
+  const h = heardNow()
+  const box = $('#heard')
+  if (!h) return box.replaceChildren(...(state ? [el('p', { class: 'soft small' }, state)] : []))
+  const line = (a, i) => el('li', null,
+    el('textarea', { rows: 1, 'aria-label': `Instruction ${i + 1}`, value: a.text, onchange: (e) => { const t = e.target.value.trim(); if (t) a.text = t; else h.asks.splice(i, 1); drawHeard(); update(true) } }),
+    a.from > 0 && el('small', { class: 'from', title: `From reference ${a.from}` }, String(a.from)),
+    el('button', { class: 'round', type: 'button', 'aria-label': `Leave out instruction ${i + 1}`, onclick: () => { h.asks.splice(i, 1); drawHeard(); update(true) } }, icon('x')))
+  box.replaceChildren(el('h3', null, 'What I understood'), el('p', { class: 'soft small' }, h.asks.length ? 'Correct a line or take it out. Every screen is checked against this list.' : 'No single instructions, so the three directions are free. Say what you want to see, keep or leave out.'),
+    el('ol', null, h.asks.map(line)), ...h.guess.map((g) => el('p', { class: 'small guess' }, g)),
+    el('button', { class: 'text', type: 'button', onclick: () => { h.asks.push({ text: '', from: 0 }); drawHeard(); $('#heard ol li:last-child textarea').focus() } }, 'Add a line'))
+}
+
 // ---------- three directions, planned while you are still reading ----------
 const plans = new Map()
-const wish = $('#wish')
 const say = (t) => { if ($('#ready').textContent !== t) $('#ready').textContent = t }
-const planKey = (c) => JSON.stringify([wish.value.trim(), keyOf(looksOf(c)), c.layouts.map((r) => r.id), c.facts.map((f) => f.text)])
+const asksOf = () => (heardNow()?.asks ?? []).filter((a) => a.text.trim())
+const ideasOf = (c) => c.ideas.map((r) => ({ n: numberOf(r), is: r.card.is, idea: r.card.idea }))
+const planKey = (c) => JSON.stringify([wish.value.trim(), asksOf(), keyOf(looksOf(c)), c.layouts.map((r) => r.id), c.ideas.map((r) => r.id), c.own, c.facts.map((f) => f.text)])
 async function planned(c) {
   const k = planKey(c)
-  if (!plans.has(k)) plans.set(k, sharedLook(looksOf(c)).then((look) => ask('plan', { wish: wish.value.trim(), look, facts: c.facts, words: c.words, layouts: c.layouts.map((r) => r.card.layout) })).catch((e) => { plans.delete(k); throw e }))
+  if (!plans.has(k)) {
+    const body = { wish: wish.value.trim(), asks: asksOf(), ideas: ideasOf(c), own: c.own, facts: c.facts, words: c.words, layouts: c.layouts.map((r) => r.card.layout) }
+    plans.set(k, sharedLook(looksOf(c)).then((look) => ask('plan', { ...body, look })).catch((e) => { plans.delete(k); throw e }))
+  }
   return plans.get(k)
 }
 let timer = null
 let making = null
 const reading = () => refs.filter((r) => r.state === 'reading').length
 async function prepare() {
-  const c = chosen(wish.value)
-  if (making || !refs.some((r) => r.state === 'ready') || wish.value.trim().length < 8) return
-  say('Planning three directions …')
-  try { const p = await planned(c); if (planKey(chosen(wish.value)) === planKey(c) && !making) say(`Three directions are planned: ${p.directions.map((d) => d.name).join(', ')}.`) } catch (e) { if (!making) say(e.message) }
+  if (making || wish.value.trim().length < 8) return
+  try {
+    if (!heardNow()) { say('Reading your words …'); drawHeard('Reading your words …') }
+    if (!(await understand()) || making || reading()) return
+    drawHeard()
+    const c = chosen(wish.value)
+    drawShared(looksOf(c), c.layouts)
+    say('Planning three directions …')
+    const p = await planned(c)
+    if (planKey(chosen(wish.value)) === planKey(c) && !making) say(`Three directions are planned: ${p.directions.map((d) => d.name).join(', ')}.`)
+  } catch (e) { if (!making) say(e.message) }
 }
-function update() {
+/** Something changed. `quiet` leaves the list of instructions as it is on the screen. */
+function update(quiet) {
   clearTimeout(timer)
   const c = chosen(wish.value)
-  drawShared(looksOf(c), c.layouts)
+  if (heardNow() || !wish.value.trim()) drawShared(looksOf(c), c.layouts)
+  else if (c.looks.length) drawShared(looksOf(c).slice(0, 1), c.layouts) // until the words are read, the first look stands for all
   drawIdeas(c)
-  $('#make').disabled = Boolean(making) || !wish.value.trim() || !writers.size
+  if (quiet !== true) drawHeard()
+  $('#make').disabled = Boolean(making) || !wish.value.trim() || !asksReady()
   if (making) return
   if (reading()) return say(`Still reading ${plural(reading(), 'reference')} …`)
-  say(refs.length ? '' : 'Bring at least one reference first, or start without one.')
-  timer = setTimeout(prepare, 1300)
+  say(!wish.value.trim() ? 'Say what to make. Bringing something first is optional.' : '')
+  timer = setTimeout(prepare, quiet === true ? 900 : 1800)
 }
-onChange(update)
+const asksReady = () => !reading()
+onChange(() => update())
 function drawIdeas(c) {
-  const ideas = [...new Set([...c.docs.map((r) => r.wish), 'the main screen of a team workspace app'].map((w) => w.trim()).filter((w) => w && w.toLowerCase() !== wish.value.trim().toLowerCase()))]
-  $('#ideas').replaceChildren(...ideas.map((w) => el('button', { type: 'button', class: 'idea', onclick: () => { wish.value = w; update(); wish.focus() } }, w === 'the main screen of a team workspace app' ? w : `From your document: ${w}`)))
+  const ideas = wish.value.trim() ? [] : [...new Set(c.docs.map((r) => r.wish.trim()).filter(Boolean))]
+  $('#ideas').replaceChildren(...ideas.map((w) => el('button', { type: 'button', class: 'idea', onclick: () => { wish.value = w; update(); wish.focus() } }, `From your document: ${w}`)))
 }
-wish.addEventListener('input', update)
+wish.addEventListener('input', () => update())
 
 // ---------- who writes ----------
-const writers = new Set(['sol', 'astra'])
-let without = true
+const writers = ['astra'] // only the strongest model writes screens
+let without = false
 function drawWho() {
-  const pick = (words, on, press) => el('button', { type: 'button', class: 'switch', 'aria-pressed': String(on), onclick: () => { press(); drawWho(); update() } }, icon(on ? 'check' : 'plus'), words)
-  $('#who').replaceChildren(...Object.entries(MODEL).map(([k, w]) => pick(w, writers.has(k), () => writers[writers.has(k) ? 'delete' : 'add'](k))), pick('Also once without our instructions', without, () => { without = !without }))
+  $('#who').replaceChildren(el('button', { type: 'button', class: 'switch', 'aria-pressed': String(without), onclick: () => { without = !without; drawWho() } }, icon(without ? 'check' : 'plus'), 'Also once without our instructions, to compare'))
 }
 
 // ---------- making ----------
@@ -127,31 +175,37 @@ $('#make').addEventListener('click', async () => {
   making = new AbortController()
   const { signal } = making
   const asked = performance.now()
-  const c = chosen(wish.value)
   const text = wish.value.trim()
-  update()
+  $('#make').disabled = true
   try {
+    if (!heardNow()) say('Reading your words …')
+    // A document whose look was asked for is looked at first.
+    while (!(await understand()) || reading()) { if (signal.aborted) return; await new Promise((r) => setTimeout(r, 150)) }
+    drawHeard()
+    const c = chosen(wish.value)
+    const asks = asksOf()
     say(plans.has(planKey(c)) ? 'Starting …' : 'Planning three directions …')
     const looks = looksOf(c)
     const [base, plan] = await Promise.all([sharedLook(looks), planned(c)])
     useLook(base)
     const look = tuned(base)
-    const seen = [...new Set([...looks, ...c.layouts])]
-    const jobs = plan.directions.flatMap((direction, i) => [...writers].map((model) => ({ id: `${model}-${i + 1}`, model, direction, fast: model === 'sol' && i === 0 })))
+    const seen = [...new Set([...looks, ...c.layouts, ...c.ideas])]
+    const show = (r) => ({ n: numberOf(r), url: r.thumb, idea: c.ideas.includes(r) })
+    const jobs = plan.directions.flatMap((direction, i) => writers.map((model) => ({ id: `${model}-${i + 1}`, model, direction })))
     const doc = c.docs.find((r) => r.pdf)
-    if (without) for (const model of writers) jobs.push({ id: `${model}-plain`, model, plain: true, takes: takes(c), pictures: seen.flatMap((r) => [r.thumb, r.whole].filter(Boolean)).slice(0, 3), pdf: doc && { name: doc.name, data: doc.pdf } })
+    if (without) for (const model of writers) jobs.push({ id: `${model}-plain`, model, plain: true, takes: asks.length ? '' : takes(c), pictures: seen.slice(0, 3).map(show), pdf: doc && { name: doc.name, data: doc.pdf } })
     say('')
-    const going = start({ asked, plan, jobs, facts: c.facts, colours: seen.flatMap((r) => (r.colours ?? []).map((x) => x.hex)), shared: { wish: text, product: plan.product, device: plan.device, look, facts: c.facts, words: c.words, names: c.names, pictures: looks.slice(0, 3).map((r) => r.thumb) } }, signal)
+    const going = start({ asked, plan, jobs, asks, facts: c.facts, colours: seen.flatMap((r) => (r.colours ?? []).map((x) => x.hex)), shared: { wish: text, asks, ideas: ideasOf(c), own: c.own, seen: seen.slice(0, 4).map((r) => ({ n: numberOf(r), url: r.thumb })), product: plan.product, device: plan.device, look, facts: c.facts, words: c.words, names: c.names, pictures: [...new Set([...c.ideas, ...looks])].slice(0, 3).map(show) } }, signal)
     $('#stop').hidden = false
     $('#screens').scrollIntoView({ behavior: 'smooth', block: 'start' })
     const screens = await going
     // Everything is kept in the folder of this test, so that it can be looked at again later.
-    if (screens.length) await ask('keep', { wish: text, product: plan.product, plan, look, facts: c.facts, brought: refs.filter((r) => r.state === 'ready').map((r) => ({ kind: r.kind, name: r.name, is: r.card?.is ?? r.is, takes: r.takes, card: r.card })), screens, pictures: seen.map((r) => r.thumb) })
+    if (screens.length) await ask('keep', { wish: text, understood: heardNow() ?? null, asks, product: plan.product, plan, look, facts: c.facts, brought: refs.filter((r) => r.state === 'ready').map((r) => ({ kind: r.kind, name: r.name, is: r.card?.is ?? r.is, takes: r.takes, card: r.card })), screens, pictures: seen.map((r) => r.thumb) })
     say('Everything is kept in the folder “runs” of this test.')
   } catch (e) { say(signal.aborted ? 'Stopped.' : e.message) } finally {
     making = null
     $('#stop').hidden = true
-    $('#make').disabled = !wish.value.trim() || !writers.size
+    $('#make').disabled = !wish.value.trim()
   }
 })
 $('#stop').addEventListener('click', () => making?.abort())

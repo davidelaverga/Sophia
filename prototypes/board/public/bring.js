@@ -6,8 +6,9 @@ export const refs = []
 let changed = () => {}
 export const onChange = (f) => { changed = f }
 const cards = $('#cards')
-const TAKES = { picture: ['look', 'layout'], link: ['look', 'layout'], document: ['facts', 'look'] }
-const WORD = { look: 'Look', layout: 'Layout', facts: 'Facts' }
+const TAKES = { picture: ['look', 'layout', 'idea', 'ours'], link: ['look', 'layout', 'idea', 'ours'], document: ['facts', 'look'] }
+const WORD = { look: 'Look', layout: 'Layout', idea: 'Idea', facts: 'Facts', ours: 'It is ours' }
+export const numberOf = (r) => refs.indexOf(r) + 1
 
 // ---------- arriving ----------
 export function bring(files) {
@@ -41,6 +42,16 @@ function drop(r) {
   slots()
   for (const x of refs) if (x.state === 'ready') draw(x)
   changed()
+}
+/** What your words say about each reference. A switch that you pressed yourself stays as it is. */
+export function follow(take) {
+  for (const t of take) {
+    const r = refs[t.n - 1]
+    if (!r || r.touched || r.state !== 'ready') continue
+    const next = Object.fromEntries(TAKES[r.kind].map((k) => [k, Boolean(t[k])]))
+    if (next.look && !r.card) { next.look = false; lookAtPages(r, next); continue }
+    if (JSON.stringify(next) !== JSON.stringify(r.takes)) { r.takes = next; draw(r) }
+  }
 }
 /** What is taken as long as nobody has chosen: the look comes from pictures, the layout from links, the facts from documents. */
 function usual() {
@@ -127,7 +138,8 @@ function takes(r) {
   }, icon(r.takes[what] ? 'check' : 'plus'), WORD[what])))
 }
 /** A document can be a reference for its look too, for example a brand book. It is only looked at when somebody asks for it. */
-async function lookAtPages(r) {
+async function lookAtPages(r, takes) {
+  if (takes) r.takes = { ...takes, look: true }
   r.state = 'reading'
   waiting(r, 'Looking at its pages')
   changed()
@@ -164,8 +176,9 @@ function lookParts(r) {
       el('ul', { class: 'swatches', 'aria-label': 'Colours' }, swatches(look.colours).map(([k, w]) => el('li', { title: `${w}, ${look.colours[k]}`, style: { '--c': look.colours[k] } }, el('span', { class: 'sr' }, `${w} ${look.colours[k]}`)))),
       el('p', { class: 'small' }, el('b', null, look.type.head === look.type.text ? `${look.type.head} throughout` : `${look.type.head} with ${look.type.text}`), ` · ${look.shape.control ? `corners of ${look.shape.control} px` : 'square corners'}`),
       el('p', { class: 'small' }, el('b', null, 'Worth keeping: '), look.detail)),
+    r.card.idea && r.kind !== 'document' && el('div', { class: `part${r.takes.idea ? '' : ' off'}` }, el('p', { class: 'small' }, el('b', null, 'Idea: '), r.card.idea)),
     el('div', { class: `part layout${r.takes.layout ? '' : ' off'}` }, layoutDrawing(layout, r.name), el('p', { class: 'small' }, el('b', null, 'Layout: '), layout.idea)),
-    names.length > 0 && el('p', { class: 'small soft' }, `Stays out: ${names.slice(0, 5).join(', ')}, and every logo, photo and sentence.`),
+    names.length > 0 && !r.takes.ours && el('p', { class: 'small soft' }, `Stays out: ${names.slice(0, 5).join(', ')}, and every logo, photo and sentence.`),
   ]
 }
 function factList(r) {
@@ -201,13 +214,15 @@ export function chosen(wish) {
   const ready = refs.filter((r) => r.state === 'ready')
   const looks = ready.filter((r) => r.card && r.takes.look)
   const layouts = ready.filter((r) => r.card && r.takes.layout)
+  const ideas = ready.filter((r) => r.card && r.takes.idea)
   const docs = ready.filter((r) => r.facts && r.takes.facts)
   // A name that also stands in the person's own document or sentence is theirs, so it may be used.
   const own = same(`${docs.flatMap((r) => r.text).join(' ')} ${wish}`)
   return {
-    looks, layouts, docs,
+    ready, looks, layouts, ideas, docs,
+    own: [...new Set(ready.filter((r) => r.card && r.takes.ours).flatMap((r) => r.card.names))],
     facts: docs.flatMap((r) => r.facts.filter((f) => f.on).map((f) => ({ text: f.text, quote: f.quote, page: f.page, from: r.name }))),
     words: docs.flatMap((r) => r.words),
-    names: [...new Set([...looks, ...layouts].flatMap((r) => r.card.names))].filter((n) => !own.includes(same(n))),
+    names: [...new Set([...looks, ...layouts, ...ideas].filter((r) => !r.takes.ours).flatMap((r) => r.card.names))].filter((n) => !own.includes(same(n))),
   }
 }

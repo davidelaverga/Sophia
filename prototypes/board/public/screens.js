@@ -1,9 +1,10 @@
 // The screens: written word by word in front of you, then checked, looked at and repaired. All of them share one look that can be changed at once.
 import { adopt, contrast, draft, far, frame, icons, rgb, values, vars } from '/kit.mjs'
-import { $, el, fontAt, fonts, icon, lines, plural, set, stage } from '/ui.js'
+import { $, ask, el, fontAt, fonts, icon, lines, plural, set, stage } from '/ui.js'
 
 export const MODEL = { sol: 'GPT-6.2 Sol', astra: 'GPT-6.3 Astra' }
 const cells = new Map()
+const bar = $('#bar') // it moves between the page and the large view
 let run = null
 const seconds = (ms) => `${Math.round(ms / 1000)} s`
 
@@ -52,7 +53,7 @@ function drawBar() {
   corner.addEventListener('pointerdown', () => { before.push(style); sliding = true })
   corner.addEventListener('input', () => { if (!sliding) before.push(style); style = { ...style, corners: Number(corner.value) }; const was = sliding; sliding = true; paint(); sliding = was })
   corner.addEventListener('change', () => { sliding = false; drawBar() })
-  $('#bar').replaceChildren(
+  bar.replaceChildren(
     el('div', { class: 'bar-title' }, el('b', null, 'The look they share'), el('span', { class: 'small soft' }, 'Changes all at once, no model')),
     el('div', { class: 'dabs', role: 'group', 'aria-label': 'Accent' }, el('span', { class: 'small soft' }, 'Accent'), accents().map((c) => el('button', { type: 'button', 'aria-label': `Accent ${c}`, 'aria-pressed': String(t.colours.accent.toLowerCase() === c), style: { '--c': c }, onclick: () => change({ accent: c }) }))),
     el('label', { class: 'range' }, el('span', { class: 'small soft' }, 'Corners'), corner),
@@ -77,6 +78,8 @@ function makeCell(job, plan) {
   return c
 }
 const left = (f) => f.faults.length
+const HOW = { yes: ['check', 'Kept'], partly: ['minus', 'Partly'], no: ['x', 'Missed'] }
+const keptOf = (c) => `${c.kept.filter((k) => k.kept === 'yes').length} of ${plural(c.kept.length, 'instruction')} kept`
 function say(c) {
   const now = performance.now() - run.started
   if (c.state === 'waiting') c.note.textContent = now > 4000 ? `Waiting for its turn, ${seconds(now)}` : 'Starting'
@@ -87,7 +90,9 @@ function say(c) {
   else {
     c.note.textContent = c.wrote ? `Written after ${seconds(c.wrote)}, ready after ${seconds(c.at)}` : `Ready after ${seconds(c.at)}`
     const n = left(c.done.found)
-    c.result.textContent = c.plain ? `Not repaired, ${n ? `${plural(n, 'fault')} found` : 'no fault found'}` : n ? `${plural(n, 'fault')} left` : c.done.seen.repaired ? `${plural(c.done.seen.repaired, 'repair')} made` : 'No fault found'
+    if (c.kept) c.result.replaceChildren(el('b', null, keptOf(c)), n ? `, ${plural(n, 'fault')}` : '')
+    else if (run.asks.length && c.kept === undefined) c.result.textContent = 'Checking your instructions'
+    else c.result.textContent = c.plain ? `Not repaired, ${n ? `${plural(n, 'fault')} found` : 'no fault found'}` : n ? `${plural(n, 'fault')} left` : c.done.seen.repaired ? `${plural(c.done.seen.repaired, 'repair')} made` : 'No fault found'
   }
   c.el.dataset.state = c.state
 }
@@ -100,15 +105,15 @@ function showDrafts() {
 }
 
 /** Writes all screens. Everything is shown as it arrives. */
-export async function start({ shared, jobs, plan, facts, colours, asked }, signal) {
+export async function start({ shared, jobs, plan, asks, facts, colours, asked }, signal) {
   closeLarge()
   cells.clear()
-  run = { started: asked, facts, colours, plan }
+  run = { started: asked, facts, colours, plan, asks, shared }
   $('#screens').hidden = false
   const rows = plan.directions.map((d, i) => [d.name, d.idea, jobs.filter((j) => j.direction === d), i + 1])
   const plain = jobs.filter((j) => j.plain)
-  if (plain.length) rows.push(['Without our instructions', 'The same model, what you brought and your sentence, and nothing else: no card, no direction, no check and no repair.', plain, null])
-  $('#rows').replaceChildren(...rows.map(([name, idea, js, n]) => el('section', { class: `rows${n ? '' : ' plain'}` }, el('header', null, el('h3', null, n && el('span', { class: 'n' }, String(n)), name), el('p', { class: 'soft' }, idea)), el('div', { class: `pair ${plan.device}` }, js.map((j) => makeCell(j, plan).el)))))
+  if (plain.length) rows.push(['Without our instructions', 'The same model, what you brought and your words, and nothing else: no list, no direction and no repair.', plain, null])
+  $('#rows').replaceChildren(...rows.map(([name, idea, js, n]) => el('section', { class: `rows${n ? '' : ' plain'}` }, el('header', null, el('h3', null, n && el('span', { class: 'n' }, String(n)), name), el('p', { class: 'soft' }, idea)), el('div', { class: `pair ${plan.device}${js.length === 1 ? ' single' : ''}` }, js.map((j) => makeCell(j, plan).el)))))
   drawBar()
   const clock = setInterval(() => { for (const c of cells.values()) if (['waiting', 'writing', 'looking'].includes(c.state)) say(c); showDrafts(); how() }, 250)
   how()
@@ -128,14 +133,14 @@ export async function start({ shared, jobs, plan, facts, colours, asked }, signa
         c.open.disabled = false
         say(c)
         c.stage.show(html(c))
-      }
+      } else if ('kept' in l) { c.kept = l.kept; c.why = l.why; say(c); if (large?.cell === c) openLarge(c) }
     }
   } finally {
     clearInterval(clock)
     for (const c of cells.values()) if (['waiting', 'writing', 'looking'].includes(c.state)) { c.state = signal.aborted ? 'stopped' : 'error'; c.error ??= 'The connection broke off.'; say(c) }
     how()
   }
-  return [...cells.values()].filter((c) => c.done).map((c) => ({ id: c.id, title: c.title, model: MODEL[c.model], plain: c.plain, writtenMs: Math.round(c.wrote ?? c.at), readyMs: Math.round(c.at), ...c.done }))
+  return [...cells.values()].filter((c) => c.done).map((c) => ({ id: c.id, title: c.title, model: MODEL[c.model], plain: c.plain, writtenMs: Math.round(c.wrote ?? c.at), readyMs: Math.round(c.at), ...c.done, kept: c.kept ?? null, changes: c.log.map(({ words, did }) => ({ words, did })) }))
 }
 function how() {
   const all = [...cells.values()]
@@ -152,7 +157,7 @@ const dialog = $('#large')
 const order = () => [...cells.values()].filter((c) => c.done)
 function step(by) { const all = order(); const i = all.indexOf(large.cell); openLarge(all[(i + by + all.length) % all.length]) }
 function closeLarge() { if (dialog.open) dialog.close() }
-dialog.addEventListener('close', () => { $('#bar-slot').append($('#bar')); const c = large?.cell; large = null; c?.open.focus() })
+dialog.addEventListener('close', () => { $('#bar-slot').append(bar); const c = large?.cell; large = null; c?.open.focus() })
 dialog.addEventListener('keydown', (e) => { if (large && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1) } })
 
 function openLarge(c) {
@@ -164,6 +169,8 @@ function openLarge(c) {
   const facts = c.plain ? [] : f.facts.map((n) => [n, run.facts[n - 1]]).filter(([, x]) => x).sort((a, b) => a[0] - b[0])
   const line = (x) => el('li', null, el('b', null, x.part ? `${x.part}: ` : ''), x.text && x.kind !== 'another colour' ? `“${x.text}” ` : '', x.what, x.times > 1 ? ` (${x.times} times)` : '')
   const panel = el('aside', null,
+    c.kept && el('section', null, el('h4', null, `Your instructions: ${keptOf(c).replace(/ instructions?/, '')}`), el('ul', { class: 'kept' }, c.kept.map((k) => el('li', { class: k.kept ?? '' }, icon(HOW[k.kept]?.[0] ?? 'circle-help'), el('div', null, el('span', { class: 'sr' }, `${HOW[k.kept]?.[1] ?? 'Not checked'}: `), k.text, el('small', null, k.where)))))),
+    !c.plain && changeForm(c),
     el('section', null, el('h4', null, 'Its parts'), el('p', { class: 'small soft' }, c.plain ? 'Without our instructions the parts of a screen have no names, so nothing can be shown, hidden or changed by name.' : 'Point at one to see it. Press the eye to hide it.'), parts),
     el('section', null, el('h4', null, 'What was found'),
       c.done.seen?.seen && el('p', { class: 'small' }, `Sophia looked at it: ${c.done.seen.seen}`),
@@ -178,11 +185,40 @@ function openLarge(c) {
       el('header', null, el('div', null, el('h3', null, c.title), el('span', { class: 'soft' }, MODEL[c.model])), el('div', { class: 'moves' }, el('button', { class: 'round', type: 'button', 'aria-label': 'The one before', onclick: () => step(-1) }, icon('chevron-left')), el('button', { class: 'round', type: 'button', 'aria-label': 'The next one', onclick: () => step(1) }, icon('chevron-right')), el('button', { class: 'round', type: 'button', 'aria-label': 'Close', onclick: () => dialog.close() }, icon('x')))),
       s.box, el('div', { class: 'large-bar' })),
     panel)
-  $('.large-bar', dialog).append(c.plain ? el('p', { class: 'small soft' }, 'The shared look does not reach this one, because it was written without it.') : $('#bar'))
-  if (c.plain) $('#bar-slot').append($('#bar'))
+  $('.large-bar', dialog).append(c.plain ? el('p', { class: 'small soft' }, 'The shared look does not reach this one, because it was written without it.') : bar)
+  if (c.plain) $('#bar-slot').append(bar)
   if (!dialog.open) dialog.showModal()
   dialog.focus() // so that the arrow keys go on working after every step
   s.show(html(c)).then(() => { for (const name of c.away) s.post({ away: name, on: true }); s.post({ ask: 1 }) })
+}
+/** Another instruction for this one screen. It is changed in place, and every change can be taken back. */
+function changeForm(c) {
+  const words = el('textarea', { rows: 3, 'aria-label': 'What should be different on this screen', placeholder: 'For example: make the table larger and leave out the search', value: c.asking ?? '', oninput: (e) => { c.asking = e.target.value }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit() } } })
+  const note = el('p', { class: 'small soft', role: 'status' }, c.busy ? 'Changing it …' : c.said ?? '')
+  const go = async (e) => {
+    e.preventDefault()
+    const text = words.value.trim()
+    if (!text || c.busy) return
+    c.busy = true
+    note.textContent = 'Changing it …'
+    const t = performance.now()
+    try {
+      const { shared } = run
+      const r = await ask('change', { words: text, asks: run.asks, code: c.done.code, look: tuned(look), device: c.device, facts: shared.facts, names: shared.names, seen: shared.seen })
+      c.said = `${r.did} (${seconds(performance.now() - t)})`
+      if (r.body) {
+        c.log.push({ words: text, did: r.did, before: { done: c.done, kept: c.kept } })
+        c.done = { ...c.done, body: r.body, code: r.code, found: r.found }
+        c.kept = r.kept ?? c.kept
+        c.asking = ''
+        c.stage.show(html(c))
+      }
+    } catch (e) { c.said = e.message } finally { c.busy = false }
+    say(c)
+    if (large?.cell === c) openLarge(c)
+  }
+  const back = () => { const { before } = c.log.pop(); Object.assign(c, before, { said: 'Taken back.' }); c.stage.show(html(c)); say(c); openLarge(c) }
+  return el('section', null, el('h4', null, 'Change this screen'), el('form', { class: 'change', onsubmit: go }, words, el('div', null, el('button', { class: 'button', type: 'submit' }, 'Change it'), c.log.length > 0 && el('button', { class: 'button quiet', type: 'button', onclick: back }, icon('undo-2'), 'Take back'))), note)
 }
 function drawParts(list) {
   const { cell, stage: s, parts } = large

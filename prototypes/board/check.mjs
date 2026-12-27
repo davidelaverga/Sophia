@@ -11,6 +11,8 @@ function measure({ width, height, scrolls, palette, families, names, facts, free
   const sign = (kind, el, what) => { const s = signs.find((x) => x.kind === kind); if (s) s.times++; else signs.push({ kind, part: el ? partOf(el) : null, text: el ? short(el.textContent) : '', what, times: 1 }) }
 
   // Every way to write a colour becomes red, green, blue and opacity.
+  // Drawings often let the pointer through. While words are measured everything can be found at a point.
+  const reach = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '*{pointer-events:auto!important}' }))
   const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
   const seen = new Map()
   const colour = (css) => {
@@ -18,6 +20,24 @@ function measure({ width, height, scrolls, palette, families, names, facts, free
     if (!seen.has(css)) { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = '#000'; ctx.fillStyle = css; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; seen.set(css, [d[0], d[1], d[2], d[3] / 255]) }
     return seen.get(css)
   }
+  // What a drawn shape is filled with: a colour, the colours of a gradient, or a pattern, whose colour nobody can name.
+  const filled = (shape, css) => {
+    if (!css.fill.includes('url(')) return [colour(css.fill)]
+    const from = document.getElementById(css.fill.match(/url\(["']?[^#"')]*#([^"')]+)/)?.[1])
+    let list = from
+    for (let i = 0; i < 4 && list && !list.querySelector('stop'); i++) list = document.getElementById((list.getAttribute('href') ?? list.getAttribute('xlink:href') ?? '').slice(1))
+    if (!list || !/gradient$/i.test(from.tagName)) return null
+    return [...list.querySelectorAll('stop')].map((stop) => { const t = getComputedStyle(stop); const c = colour(t.stopColor); return [c[0], c[1], c[2], c[3] * Number(t.stopOpacity)] })
+  }
+  // Of several backgrounds the first lies on top. When it lets nothing through, only it is behind the words.
+  const front = (images) => {
+    let deep = 0
+    const cut = [...images].findIndex((c) => { if (c === '(') deep++; if (c === ')') deep--; return c === ',' && !deep })
+    const first = cut > 0 ? images.slice(0, cut) : images
+    const stops = first.match(/(rgba?|hsla?|oklab|oklch|color)\([^()]*\)|#[0-9a-f]{3,8}/gi)?.map(colour)
+    return stops?.length && stops.every((c) => c[3] > 0.98) ? first : images
+  }
+  const dense = (el) => { let d = 1; for (let e = el; e; e = e.parentElement) d *= Number(getComputedStyle(e).opacity); return d }
   const over = (top, below) => { const a = top[3]; return [0, 1, 2].map((i) => top[i] * a + below[i] * (1 - a)).concat(1) }
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
   const light = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
@@ -104,9 +124,9 @@ function measure({ width, height, scrolls, palette, families, names, facts, free
       for (const top of document.elementsFromPoint(x, y)) {
         if (top === el || el.contains(top) || top.contains(el)) break
         const s = getComputedStyle(top)
-        const paint = top instanceof SVGGeometryElement ? colour(s.fill)[3] : /^(img|video|canvas)$/i.test(top.tagName) ? 1 : s.backgroundImage !== 'none' ? 0.6 : colour(s.backgroundColor)[3]
+        const paint = top instanceof SVGGeometryElement ? Math.min(...(filled(top, s) ?? [[0, 0, 0, 0]]).map((c) => c[3])) * Number(s.fillOpacity) : /^(img|video|canvas)$/i.test(top.tagName) ? 1 : s.backgroundImage !== 'none' ? 0.6 : colour(s.backgroundColor)[3]
         const words = own(top) && [...top.childNodes].some((n) => { if (n.nodeType !== 3 || !n.textContent.trim()) return false; const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()].some((q) => q.left <= x && q.right >= x && q.top + q.height * 0.22 <= y && q.bottom - q.height * 0.22 >= y) })
-        if (paint * Number(s.opacity) > 0.35 || words) { covered = top; break }
+        if (paint * dense(top) > 0.35 || words) { covered = top; break }
       }
       if (covered) break
     }
@@ -118,16 +138,17 @@ function measure({ width, height, scrolls, palette, families, names, facts, free
     const layers = []
     let base = null
     let unsure = false
+    let pattern = false
     for (const under of document.elementsFromPoint(x, y)) {
       const s = getComputedStyle(under)
-      if (under instanceof SVGElement && !(under instanceof SVGSVGElement)) { if (under !== el && !under.contains(el) && under instanceof SVGGeometryElement) { const f = colour(s.fill); const c = [f[0], f[1], f[2], f[3] * Number(s.fillOpacity) * Number(s.opacity)]; if (c[3] > 0.98) { base = c; break } if (c[3] > 0.02) layers.push(c) } continue }
-      if (s.backgroundImage !== 'none') { const stops = s.backgroundImage.match(/(rgba?|hsla?|oklab|oklch|color)\([^()]*\)|#[0-9a-f]{3,8}/gi)?.map(colour).filter((c) => c[3] > 0.9); if (!stops?.length || /url\(/.test(s.backgroundImage)) { unsure = true; break } const ink = colour(css.color); base = stops.sort((a, b) => ratio(ink, a) - ratio(ink, b))[0]; break }
+      if (under instanceof SVGElement && !(under instanceof SVGSVGElement)) { if (under !== el && !under.contains(el) && under instanceof SVGGeometryElement) { const all = filled(under, s); if (!all) { pattern = true; continue } const ink = colour(css.color); const f = all.sort((a, b) => ratio(ink, a) - ratio(ink, b))[0]; const c = [f[0], f[1], f[2], f[3] * Number(s.fillOpacity) * dense(under)]; if (c[3] > 0.98) { base = c; break } if (c[3] > 0.02) layers.push(c) } continue }
+      if (s.backgroundImage !== 'none') { const stops = front(s.backgroundImage).match(/(rgba?|hsla?|oklab|oklch|color)\([^()]*\)|#[0-9a-f]{3,8}/gi)?.map(colour).filter((c) => c[3] > 0.9); if (!stops?.length || /url\(/.test(s.backgroundImage)) { unsure = true; break } const ink = colour(css.color); base = stops.sort((a, b) => ratio(ink, a) - ratio(ink, b))[0]; break }
       // A cell lies on its row and its table, which are not found at a point by themselves.
       const cell = /^(TD|TH)$/.test(under.tagName) ? [under, under.parentElement, under.parentElement?.parentElement] : [under]
       for (const e of cell) { const c = colour(e && getComputedStyle(e).backgroundColor); if (c[3] > 0.98) { base = c; break } if (c[3] > 0.02) layers.push(c) }
       if (base) break
     }
-    if (unsure) continue
+    if (unsure || (pattern && !base)) continue
     let ground = base ?? [255, 255, 255, 1]
     for (const l of layers.reverse()) ground = over(l, ground)
     let fade = 1
@@ -138,13 +159,15 @@ function measure({ width, height, scrolls, palette, families, names, facts, free
     if (got < need - 0.05) fault('pale', el, `contrast ${got.toFixed(1)}, it needs ${need}`)
   }
 
+  reach.remove()
   if (root.scrollWidth > width + 2 && scrolls !== 'both') fault('too wide', null, `the screen is ${root.scrollWidth} px wide instead of ${width}`)
   const parts = [...document.querySelectorAll('[data-part]')]
   for (const el of parts) {
     const r = el.getBoundingClientRect()
     if (!drawn(el)) continue
-    if (r.width < 8 || r.height < 8) fault('empty part', el, `“${el.dataset.part}” takes no room`)
-    else if (!scrolls && (r.top >= height || r.left >= width || r.right <= 0 || r.bottom <= 0) && !el.parentElement.closest('.scroll')) fault('outside', el, `the part “${el.dataset.part}” lies outside the screen`)
+    const bare = r.width < 8 || r.height < 8
+    if (bare && ![...el.querySelectorAll('*')].some((e) => { const q = e.getBoundingClientRect(); return q.width >= 8 && q.height >= 8 })) fault('empty part', el, `“${el.dataset.part}” takes no room`)
+    else if (!bare && !scrolls && (r.top >= height || r.left >= width || r.right <= 0 || r.bottom <= 0) && !el.parentElement.closest('.scroll')) fault('outside', el, `the part “${el.dataset.part}” lies outside the screen`)
   }
   const controls = [...document.querySelectorAll('button,a[href],input:not([type=hidden]),select,textarea,[role=button],[role=tab],[role=switch]')].filter((el) => drawn(el) && el.getBoundingClientRect().width > 0)
   for (const el of controls) {

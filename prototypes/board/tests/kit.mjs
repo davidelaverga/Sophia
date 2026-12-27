@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { address, isPublic } from '../camera.mjs'
-import { PLAIN, clean, contrast, designFile, draft, frame, iconFor, icons, lookUp, palette, same, values, vars } from '../kit.mjs'
+import { PLAIN, clean, contrast, designFile, draft, frame, iconFor, icons, keepLook, lookUp, palette, same, values, vars } from '../kit.mjs'
 import { mend } from '../models.mjs'
 
 const set = JSON.parse(readFileSync(new URL('../public/icons.json', import.meta.url)))
@@ -66,4 +66,12 @@ test('a kept screen needs nothing from outside', () => {
   assert.doesNotMatch(html, /https?:\/\/(?!www\.w3\.org)/)
   assert.match(html, /default-src 'none'/)
   assert.match(designFile(PLAIN), /^---\nversion: alpha/)
+})
+test('a screen cannot give itself another look', () => {
+  const kept = keepLook('<style>:root{--ground:#c9c4c1;--mine:4px}.a{--accent:red;color:var(--accent)}</style><p style="--ink:#000;margin:0">var(--ink): stays</p><script>const s="--ink:1"</script>')
+  assert.ok(!/--ground:|--accent:red/.test(kept))
+  assert.match(kept, /--mine:4px/)
+  assert.match(kept, /color:var\(--accent\)/)
+  assert.match(kept, /margin:0/)
+  assert.match(kept, /var\(--ink\): stays/)
 })

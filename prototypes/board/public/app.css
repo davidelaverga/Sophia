@@ -148,3 +148,23 @@ summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--viole
   dialog[open] { grid-template-columns: 1fr; overflow: auto; } #bar-slot { position: static; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* your words, as they were understood */
+.cards { counter-reset: ref; }
+.card { counter-increment: ref; position: relative; }
+.card::after { content: counter(ref); position: absolute; left: 12px; top: 12px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--violet); color: #fff; font-weight: 600; font-size: 15px; box-shadow: 0 0 0 2px #fff; }
+.heard { display: grid; gap: 8px; } .heard:empty { display: none; } .heard h3 { font-size: 18px; }
+.heard ol { display: grid; margin: 4px 0; padding: 4px 6px 4px 14px; border-radius: 16px; background: var(--white); box-shadow: var(--lift); list-style: none; }
+.heard li { display: flex; align-items: center; gap: 8px; } .heard li + li { border-top: 1px solid #ece7f5; }
+.heard textarea { flex: 1; min-width: 0; border: 0; padding: 10px 6px; margin: 2px 0; border-radius: 8px; background: none; resize: none; field-sizing: content; font: inherit; font-size: 15px; line-height: 1.4; color: inherit; }
+.heard .from { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--tint); color: #3d3192; font-weight: 600; font-size: 12px; }
+.heard .round { flex: none; } .heard .text { justify-self: start; }
+.guess { padding-left: 14px; }
+.kept { display: grid; gap: 10px; } .kept li { display: flex; gap: 10px; font-size: 14px; line-height: 1.4; } .kept .icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--soft); }
+.kept .yes .icon { color: #1f7a4d; } .kept .no .icon { color: #b3362b; } .kept small { display: block; color: var(--soft); font-size: 12.5px; }
+.change { display: grid; gap: 10px; } .change textarea { width: 100%; border: 1px solid #cfc6e4; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 14px; line-height: 1.4; resize: none; background: var(--white); color: inherit; } .change > div { display: flex; gap: 8px; } .change .button { height: 38px; padding: 0 14px; }
+/* one writer: the directions stand beside each other */
+#rows:has(.pair.single) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px 24px; align-items: end; }
+#rows .pair.single { grid-template-columns: minmax(0, 1fr); } #rows .pair.single.phone { grid-template-columns: minmax(0, 330px); }
+#rows:has(.pair.single) .rows.plain { padding-top: 0; border-top: 0; }
+@media (max-width: 760px) { #rows:has(.pair.single) { grid-template-columns: minmax(0, 1fr); } }
