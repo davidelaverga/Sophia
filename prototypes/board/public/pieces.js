@@ -3,20 +3,24 @@
 import { draft, icons } from '/kit.mjs'
 import { ask, lines, set } from '/ui.js'
 import { FACTS, LOOK, PRODUCT } from '/house.js'
-import { given } from '/brought.js'
+import { given, readable } from '/brought.js'
+import { changeParts } from '/parts.js'
+import * as T from '/tell.js'
 
 export const pieces = []
-export const io = { changed() {}, news() {}, conversation: () => '', note() {} }
-export const at = { focus: null, view: 'room' } // what is looked at, and from where
+export const io = { changed() {}, news() {}, conversation: () => '', note() {}, known() {} }
+export const recent = {} // of each kind, the piece they had in front of them last
+let front = null
+export const at = { view: 'room', get focus() { return front }, set focus(id) { front = id; const p = find(id); if (p) recent[p.kind] = p.key } } // what is looked at, and from where
 export const find = (id) => pieces.find((p) => p.id === id) ?? null
 export const focused = () => find(at.focus)
 export const shown = (p) => p.versions[p.now] ?? null
-export const BUSY = { brief: 'being set up', painting: 'its three directions are being painted', clearing: 'being built', writing: 'being built', looking: 'being checked', explaining: 'being drawn' }
+export const BUSY = { reading: 'its sources are being read first', brief: 'being set up', painting: 'its three directions are being painted', clearing: 'being built', writing: 'being built', looking: 'being checked', explaining: 'being drawn' }
 export const busy = (p) => p.state in BUSY || p.changing.length > 0
 /** Where a piece is, in words that Sophia can use. */
 export function stateOf(p) {
   if (p.state === 'stopped') return `stopped: ${p.why}`
-  const s = p.state === 'pick' ? `three painted directions wait for a choice: ${p.directions.map((d, i) => `${i + 1} ${d.name}`).join(', ')}` : p.state === 'ready' ? (p.kind === 'explain' ? 'an explanation, on the board' : `built and working${p.versions.length > 1 ? `, version ${p.now + 1} of ${p.versions.length}` : ''}`) : BUSY[p.state]
+  const s = p.state === 'pick' ? `three painted directions wait for a choice: ${p.directions.map((d, i) => `${i + 1} ${d.name}`).join(', ')}` : p.state === 'ready' ? (p.kind === 'explain' ? 'an explanation, on the board' : p.kind === 'picture' ? `the picture they chose${p.versions.length > 1 ? `, version ${p.now + 1} of ${p.versions.length}` : ''}` : `built and working${p.versions.length > 1 ? `, version ${p.now + 1} of ${p.versions.length}` : ''}`) : BUSY[p.state]
   return [s, p.changing.length && `being changed: ${p.changing.map((c) => `“${c.words}”`).join(', ')}`, p.kept && 'kept'].filter(Boolean).join('; ')
 }
 let count = 0
@@ -26,7 +30,7 @@ export const since = (p) => seconds(p.from)
 function piece(more) {
   const p = { id: `piece-${++count}`, key: `piece ${count}`, kind: 'page', title: '', words: '', state: 'brief', from: performance.now(), took: 0, lines: [], directions: [], picked: null, places: null, versions: [], now: -1, changing: [], waiting: [], next: [], belongs: null, mark: null, kept: false, seen: false, why: '', draft: null, stop: new AbortController(), ...more }
   pieces.push(p)
-  at.focus = p.id
+  at.focus = p.id // it was just asked for; what is finished later never takes the front by itself
   io.changed()
   return p
 }
@@ -41,23 +45,38 @@ function fail(p, e, where) {
 }
 
 // ---------- a new piece ----------
-/** Sets it up and paints every direction as soon as it is known. Returns once the title is there, so that Sophia can name it. */
-export function make(words, { belongs = null } = {}) {
-  const p = piece({ words, belongs: belongs?.id ?? null })
+/** Reads what bears on a question: what was brought, and the web when that was asked for. Says what was really opened. */
+export async function study(question, { uses = false, web = false, depth, short = false, before = '', signal, tell = () => {} }) {
+  const ids = uses ? (await readable()).map((r) => r.id) : []
+  if (!ids.length && !web) return null
+  const r = await ask('study', { ids, question, conversation: io.conversation(), web, depth, short, before }, { signal, tell })
+  io.note(`Read for “${question.slice(0, 80)}”: ${r.read.map((x) => x.title).join(', ') || 'nothing that helped'} (${Math.round(r.ms / 1000)} s)`)
+  return r
+}
+/** Sets it up and paints every direction as soon as it is known. Returns once the title is there, so that Sophia can name it.
+ * `from` is a painting to go on from, `reads` says what has to be read first. */
+export function make(words, { belongs = null, from = null, reads = null } = {}) {
+  const p = piece({ words, belongs: belongs?.id ?? null, base: from !== null && belongs ? { name: belongs.directions[from].name, picture64: belongs.directions[from].picture64 } : null, reads, ...(reads && { state: 'reading', reading: 'Opening what is needed' }) })
   let named
   const title = new Promise((r) => { named = r })
   p.job = setUp(p, named).catch((e) => fail(p, e, 'while setting it up')).finally(() => named())
   return { p, title }
 }
-const likeOf = (p) => { const b = find(p.belongs); if (!b || b.kind !== 'page') return null; return b.picked !== null ? b.directions[b.picked].picture64 : null }
+const likeOf = (p) => { if (p.base) return p.base.picture64; const b = find(p.belongs); if (!b || b.kind !== 'page') return null; return b.picked !== null ? b.directions[b.picked].picture64 : null }
 async function setUp(p, named) {
   const { signal } = p.stop
   const jobs = []
+  if (p.reads && !p.notes) {
+    const r = await study(p.words, { ...p.reads, signal, tell: (t) => { p.reading = t; io.changed() } })
+    if (r) { Object.assign(p, { notes: r.notes, read: r.read }); io.known(p, r) }
+    become(p, 'brief')
+  }
   const g = given()
   const like = likeOf(p)
-  for await (const l of lines('begin', { words: p.words, conversation: io.conversation(), on: pieces.filter((x) => x !== p && x.title).map((x) => `“${x.title}”, ${stateOf(x)}`), belongs: find(p.belongs)?.title, like, pictures: g.pictures, facts: g.facts, house: g.house ? FACTS : null }, signal)) {
+  for await (const l of lines('begin', { words: p.words, conversation: io.conversation(), on: pieces.filter((x) => x !== p && x.title).map((x) => `“${x.title}”, ${stateOf(x)}`), belongs: find(p.belongs)?.title, from: p.base?.name, notes: p.notes, like, pictures: g.pictures, facts: g.facts, house: g.house ? FACTS : null }, signal)) {
     if (l.error) throw new Error(l.error)
     if (l.title) { p.title = pieces.some((x) => x !== p && x.title === l.title) ? `${l.title} ${pieces.filter((x) => x.title.startsWith(l.title)).length + 1}` : l.title; named() }
+    if (l.makes) { p.kind = l.makes; if (at.focus === p.id) at.focus = p.id }
     if (l.line) p.lines.push(l.line)
     if (l.direction) { p.directions[l.n] = { ...l.direction, picture64: null, error: null }; if (p.state === 'brief') p.state = 'painting'; jobs.push(paintOne(p, l.n, { like })) }
     if (l.next) p.next = l.next
@@ -72,10 +91,16 @@ async function paintOne(p, n, { like = null, change = null } = {}) {
   io.changed()
   try {
     const g = given()
-    const r = await ask('paint', change ? { painting: { page: p.title }, like: d.picture64, change, product: PRODUCT } : { painting: { page: p.title, picture: d.picture, words: d.words }, product: g.house ? PRODUCT : p.title, pictures: g.pictures, like }, { signal: p.stop.signal })
-    if (change) (d.before ??= []).push(d.picture64)
+    if (change) { // only the part that is meant is painted again
+      const before = d.picture64
+      const r = await changeParts(d, change, { mark: d.mark, plain: p.kind === 'picture', product: PRODUCT, page: p.title, conversation: io.conversation(), signal: p.stop.signal, at: (spots) => { d.spots = spots; io.changed() } })
+      ;(d.before ??= []).push(before)
+      d.mark = null
+      return r
+    }
+    const r = await ask('paint', { painting: { page: p.title, picture: d.picture, words: d.words }, product: g.house ? PRODUCT : p.title, plain: p.kind === 'picture', pictures: p.kind === 'picture' ? g.pictures.filter((x) => !x.house) : g.pictures, like }, { signal: p.stop.signal })
     d.picture64 = r.picture
-  } catch (e) { d.error = e.message; if (change) throw e } finally { d.busy = false; io.changed() }
+  } catch (e) { if (change) throw e; d.error = e.message } finally { d.busy = false; d.spots = null; io.changed() }
 }
 async function painted(p, jobs) {
   await Promise.all(jobs)
@@ -84,12 +109,12 @@ async function painted(p, jobs) {
   if (!there.length) throw new Error(p.directions.find((d) => d.error)?.error ?? 'No painting arrived.')
   if (p.state !== 'painting') return // one was picked before all were there
   become(p, 'pick')
-  io.news(p, `The ${there.length === 3 ? 'three' : there.length} painted directions for “${p.title}” are on the board: ${p.directions.map((d, i) => d.picture64 && `${i + 1}, “${d.name}”: ${d.idea}`).filter(Boolean).join(' ')} Nothing is built yet. They choose one, and it is built.`, 'pick')
+  io.news(p, `The ${there.length === 3 ? 'three' : there.length} painted directions for “${p.title}” are on the board: ${p.directions.map((d, i) => d.picture64 && `${i + 1}, “${d.name}”: ${d.idea}`).filter(Boolean).join(' ')} ${p.kind === 'picture' ? 'They can take one, or have something in it changed.' : 'Nothing is built yet. They choose one, and it is built.'}${p.read?.length ? ` Really read for them: ${p.read.map((x) => x.title).join(', ')}.` : ''}`, 'pick')
 }
 /** Three new directions for the same brief, or for what was said about it. */
-export function repaint(p, words) {
+export function repaint(p, words, { reads = null } = {}) {
   p.stop.abort()
-  Object.assign(p, { stop: new AbortController(), words: words ? `${p.words}\nAbout the directions so far (${p.directions.map((d) => d.name).join(', ')}): ${words}. So make three new ones.` : p.words, lines: [], directions: [], next: [], picked: null, state: 'brief', from: performance.now() })
+  Object.assign(p, { stop: new AbortController(), words: words ? `${p.words}\nAbout the directions so far (${p.directions.map((d) => d.name).join(', ')}): ${words}. So make three new ones.` : p.words, lines: [], directions: [], next: [], picked: null, settled: false, last: null, ...(reads && { reads, notes: null, reading: 'Opening what is needed' }), state: reads ? 'reading' : 'brief', from: performance.now() })
   p.job = setUp(p, () => {}).catch((e) => fail(p, e, 'while painting'))
   io.changed()
 }
@@ -99,6 +124,13 @@ export function pick(p, n) {
   const d = p.directions[n]
   if (!d?.picture64) return false
   p.picked = n
+  p.settled = true
+  if (p.kind === 'picture') { // a picture is finished once it is chosen
+    p.versions = [{ picture64: d.picture64, shot: d.picture64, body: '', parts: [], said: 'The picture', faults: 0, kept: null }]
+    p.now = 0
+    become(p, 'ready')
+    return true
+  }
   p.from = performance.now()
   p.places = { [p.title]: d.picture64 }
   p.draft = ''
@@ -108,7 +140,7 @@ export function pick(p, n) {
 }
 async function build(p, d) {
   const g = given()
-  const job = { model: 'astra', wish: p.words, asks: p.lines.map((l) => ({ text: l.text, from: [] })), pages: [p.title], product: g.house ? PRODUCT : p.title, device: 'computer', look: LOOK, facts: g.facts.map((text) => ({ text })), names: [], pictures: [], paintings: [{ page: p.title, painting: d.picture64 }], direction: { name: d.name, idea: d.idea, build: [d.picture], scene: d.picture, state: 'as in the painting', detail: 'as in the painting' } }
+  const job = { model: 'astra', wish: [p.words, p.notes && `What was read for it, to be used unchanged:\n${p.notes}`].filter(Boolean).join('\n\n'), asks: p.lines.map((l) => ({ text: l.text, from: [] })), pages: [p.title], product: g.house ? PRODUCT : p.title, device: 'computer', look: LOOK, facts: g.facts.map((text) => ({ text })), names: [], pictures: [], paintings: [{ page: p.title, painting: d.picture64 }], direction: { name: d.name, idea: d.idea, build: [d.picture], scene: d.picture, state: 'as in the painting', detail: 'as in the painting' } }
   let kept = false
   for await (const l of lines('build', job, p.stop.signal)) {
     if (l.error) throw new Error(l.error)
@@ -141,13 +173,38 @@ export function change(p, words, { painting = null, part = p.mark?.name ?? null 
     const c = { words, painting: n }
     p.changing.push(c)
     p.last = n
-    paintOne(p, n, { change: words }).then(() => io.news(p, `Direction ${n + 1} of “${p.title}”, “${p.directions[n].name}”, is painted again with their change: ${words}. Look at it before you say what is different.`, 'painted'), (e) => { if (!p.stop.signal.aborted) io.news(p, `The change to direction ${n + 1} did not work: ${e.message}`) }).finally(() => { p.changing.splice(p.changing.indexOf(c), 1); io.changed() })
+    paintOne(p, n, { change: words }).then((r) => io.news(p, `Direction ${n + 1} of “${p.title}”, “${p.directions[n].name}”: ${looked(r, words)}`, 'painted'), (e) => { if (!p.stop.signal.aborted) io.news(p, `The change to direction ${n + 1} did not work: ${e.message}`) }).finally(() => { p.changing.splice(p.changing.indexOf(c), 1); io.changed() })
     return 'painting'
+  }
+  if (p.kind === 'picture' && p.versions.length) {
+    const c = { words }
+    p.changing.push(c)
+    const v = shown(p)
+    const d = { picture64: v.picture64, mark: v.mark }
+    v.mark = null
+    p.changedAt = performance.now()
+    changeParts(d, words, { mark: d.mark, plain: true, page: p.title, conversation: io.conversation(), signal: p.stop.signal, at: (spots) => { p.spots = spots; io.changed() } }).then((r) => {
+      p.versions.splice(p.now + 1)
+      p.versions.push({ ...v, picture64: d.picture64, shot: d.picture64, said: r.parts.join(', '), asked: words })
+      p.now = p.versions.length - 1
+      io.news(p, `“${p.title}”: ${looked(r, words)}`, 'painted')
+    }, (e) => { if (!p.stop.signal.aborted) io.news(p, `The change to “${p.title}” did not work: ${e.message}`) }).finally(() => { p.spots = null; p.changing.splice(p.changing.indexOf(c), 1); io.changed() })
+    return 'started'
   }
   p.waiting.push({ words, part })
   if (p.state !== 'ready') return 'waits'
   if (!p.running) waiting(p)
   return 'started'
+}
+const looked = (r, words) => `the change they asked for is painted: ${words}. Only this was painted again: ${r.parts.join(', ')}. ${r.ok === false ? `But a check says it is not right: ${r.problem} Say so honestly and offer another try.` : r.seen ? `Really there now: ${r.seen}` : 'Look at it before you say what is different.'}`
+/** Takes the last change to a painting back. */
+export function unpaint(p) {
+  const n = p.last ?? p.directions.findIndex((d) => d?.before?.length)
+  const d = p.directions[n]
+  if (!d?.before?.length) return null
+  d.picture64 = d.before.pop()
+  io.changed()
+  return n
 }
 async function waiting(p) {
   if (p.running || p.state !== 'ready' || !p.waiting.length) return
@@ -189,26 +246,49 @@ async function waiting(p) {
 export function goTo(p, n) { if (!p.versions[n] || n === p.now) return false; p.now = n; p.mark = null; io.changed(); return true }
 
 // ---------- explanations ----------
-export function explain(words, { about = null, deeper = null } = {}) {
-  const p = piece({ kind: 'explain', words, title: deeper?.title ?? '', state: 'explaining', belongs: about?.id ?? deeper?.from ?? null, draft: '' })
-  p.job = drawn(p, about, deeper).catch((e) => fail(p, e, 'while drawing it'))
+/** A topic on the board. Its sources are read first when it needs them; then the overview is written, and each part when it is asked for. */
+export function explain(words, { about = null, depth = 'everyday', reads = null } = {}) {
+  const p = piece({ kind: 'explain', words, state: 'explaining', belongs: about?.id ?? null, depth, reads, read: [] })
+  p.about = about?.id ?? null
+  written(p, T.open(p, words, depth), words)
   return p
 }
-async function drawn(p, about, deeper) {
-  const g = given()
-  for await (const l of lines('explain', { words: p.words, conversation: io.conversation(), about: about?.title, shot: about && shown(about)?.shot, deeper, facts: g.facts, look: LOOK }, p.stop.signal)) {
-    if (l.error) throw new Error(l.error)
-    if (l.word) { p.draft += l.word; const t = p.draft.match(/<!--\s*\{"title":"([^"]+)"/)?.[1]; if (t && !p.title) p.title = t; p.dirty = true }
-    if (l.done) {
-      const v = l.done
-      p.title = p.title || v.title || 'An explanation'
-      p.versions.push({ body: v.body, code: v.code, shot: v.shot, parts: v.found.parts.map((x) => x.name ?? x), faults: v.found.faults.length, said: 'The explanation' })
-      Object.assign(p, { now: 0, draft: null, says: v.says, told: 0, deeper: v.deeper })
+/** One part of a topic, on the same piece. */
+export function deeper(p, part, { reads = null } = {}) {
+  const id = T.deeper(p, part)
+  if (!id) return false
+  become(p, 'explaining')
+  p.from = performance.now()
+  written(p, id, `${part.title}. ${part.about}`, reads ?? p.reads)
+  return true
+}
+function written(p, id, words, reads = p.reads) {
+  p.job = (async () => {
+    const { signal } = p.stop
+    const tell = (t) => { p.reading = t; T.status(id, t); io.changed() }
+    if (reads) {
+      const r = await study(words, { ...reads, depth: p.depth, before: T.know(p)?.notes, signal, tell })
+      if (r) { p.read = [...p.read, ...r.read.filter((x) => !p.read.some((y) => y.title === x.title))]; T.readFor(id, r.notes, r.read) } else if (reads.uses) p.unread = true
+      p.notes = r?.notes
+      if (r) io.known(p, r)
     }
-  }
-  if (!p.versions.length) throw new Error('The connection broke off.')
-  become(p, 'ready')
-  io.news(p, `The page “${p.title}” that explains it is on the board.`, 'explained')
+    p.reading = null
+    T.status(id, 'Writing the page')
+    const b = find(p.about)
+    const seen = b && (shown(b)?.shot ?? b.directions[b.picked ?? b.last ?? 0]?.picture64)
+    await T.fill(id, words, { depth: p.depth, notes: p.notes, signal, room: b ? `“${b.title}” (${stateOf(b)})${b.lines.length ? `, its brief: ${b.lines.map((l) => l.text).join('; ')}` : ''}` : undefined, picture: seen ? `data:image/jpeg;base64,${seen}` : undefined })
+    p.title ||= 'An explanation'
+    become(p, 'ready')
+    if (at.focus !== p.id) io.news(p, `The explanation “${p.title}” is written and waits on the board.`, 'explained')
+  })().catch((e) => { p.reading = null; T.drop(id); if (T.know(p)?.pages.some((x) => x.code)) { become(p, 'ready'); if (!p.stop.signal.aborted) io.news(p, `This part of “${p.title}” could not be written: ${e.message}`) } else fail(p, e, 'while explaining it') })
+}
+/** A wish about an explanation: the page that is meant is changed in place. */
+export function rewrite(p, words) {
+  const c = { words }
+  p.changing.push(c)
+  p.changedAt = performance.now()
+  io.changed()
+  T.change(p, words, p.stop.signal).catch((e) => { if (!p.stop.signal.aborted) io.news(p, `The change to “${p.title}” did not work, and the page is as it was: ${e.message}`) }).finally(() => { p.changing.splice(p.changing.indexOf(c), 1); io.changed() })
 }
 
 // ---------- everything else ----------
@@ -216,6 +296,7 @@ export function stop(p) {
   p.stop.abort()
   p.stop = new AbortController()
   p.waiting = []
+  if (p.kind === 'explain' && T.know(p)?.pages.some((x) => x.code)) { T.leave(); become(p, 'ready'); return }
   if (p.versions.length) { become(p, 'ready'); return }
   if (p.directions.filter((d) => d?.picture64).length && p.picked !== null) { p.picked = null; p.places = p.draft = null; become(p, 'pick'); return }
   p.failed = 'because you stopped it'
@@ -224,7 +305,7 @@ export function stop(p) {
 }
 export function again(p) {
   Object.assign(p, { why: '', from: performance.now(), stop: new AbortController() })
-  if (p.kind === 'explain') { p.state = 'explaining'; p.draft = ''; p.job = drawn(p, find(p.belongs), null).catch((e) => fail(p, e, 'while drawing it')) } else if (p.picked !== null && p.directions[p.picked]?.picture64) pick(p, p.picked)
+  if (p.kind === 'explain') { p.state = 'explaining'; written(p, T.open(p, p.words, p.depth), p.words) } else if (p.picked !== null && p.directions[p.picked]?.picture64) pick(p, p.picked)
   else repaint(p, '')
   io.changed()
 }
@@ -232,7 +313,7 @@ export function again(p) {
 export const drafted = (p) => icons(draft((p.draft ?? '').replace(/<!--[\s\S]*?-->/, '')), set)
 export const keepable = () => ({
   look: LOOK,
-  screens: pieces.flatMap((p) => p.versions.map((v, i) => ({ id: `${p.id}-${i + 1}`, title: p.title, body: v.body, places: p.kind === 'page' ? p.places : null }))),
-  paintings: pieces.flatMap((p) => p.directions.flatMap((d, i) => (d?.picture64 ? [{ id: `${p.id}-painting-${i + 1}`, picture: d.picture64 }] : []))),
-  pieces: pieces.map(({ id, kind, title, words, lines, directions, picked, versions, now, state, why, kept, belongs }) => ({ id, kind, title, words, lines, directions: directions.map(({ picture64: _, before: __, ...d }) => d), picked, state, why, kept, belongs, now, versions: versions.map(({ said, asked, kept, faults, seen }) => ({ said, asked, kept, faults, seen })) })),
+  screens: pieces.flatMap((p) => p.versions.filter((v) => v.body).map((v, i) => ({ id: `${p.id}-${i + 1}`, title: p.title, body: v.body, places: p.kind === 'page' ? p.places : null }))),
+  paintings: pieces.flatMap((p) => p.directions.flatMap((d, i) => (d?.picture64 ? [{ id: `${p.id}-painting-${i + 1}`, picture: d.picture64 }] : [])).concat(p.versions.flatMap((v, i) => (v.picture64 ? [{ id: `${p.id}-picture-${i + 1}`, picture: v.picture64 }] : [])))),
+  pieces: pieces.map(({ id, kind, title, words, lines, directions, picked, versions, now, state, why, kept, belongs, notes, read }) => ({ id, kind, notes, read, ...(kind === 'explain' && { pages: T.know({ id })?.pages }), title, words, lines, directions: directions.map(({ picture64: _, before: __, laying: ___, ...d }) => d), picked, state, why, kept, belongs, now, versions: versions.map(({ said, asked, kept, faults, seen }) => ({ said, asked, kept, faults, seen })) })),
 })

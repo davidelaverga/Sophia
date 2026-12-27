@@ -35,7 +35,7 @@ test('a list that is still being written gives its complete entries only', () =>
 })
 test('a new piece arrives bit by bit: title, lines, three directions, then what comes next', async () => {
   const r = await post('begin', { words: 'a new home page, fewer cards', conversation: '', on: [], pictures: [], facts: [], house: 'The app' })
-  assert.deepEqual(r.lines.map((l) => Object.keys(l).sort().join()), ['title', ...Array(3).fill('line,n'), ...Array(3).fill('direction,n'), 'next', 'done'])
+  assert.deepEqual(r.lines.map((l) => Object.keys(l).sort().join()), ['title', 'makes', ...Array(3).fill('line,n'), ...Array(3).fill('direction,n'), 'next', 'done'])
   assert.equal(r.lines[0].title, 'Home')
   assert.match(seen.at(-1).t, /fewer cards/)
 })
@@ -68,11 +68,27 @@ test('a change is shown first, and then checked in the words of the person again
   assert.match(judged, /1\. make the title bigger/)
   assert.match(judged, /How it looked before the change/)
 })
-test('an explanation says what belongs to which part, and what could come next', async () => {
-  const e = done(await post('explain', { words: 'how a code works', conversation: '', look: LOOK, facts: [] }))
-  assert.equal(e.title, 'How the code works')
-  assert.deepEqual(e.says.map((s) => s.part), ['Start', 'Way', 'Try'])
-  assert.deepEqual(e.deeper, ['The one-time code', 'Lost devices'])
+test('an explanation arrives word by word, and each part can be looked at', async () => {
+  const { lines } = await post('tell', { question: 'how a code works', conversation: '', page: null, depth: 'everyday' })
+  const text = lines.map((l) => l.word ?? '').join('')
+  assert.match(text, /^root = Col\(\[intro,way,end\]\)/)
+  assert.match(text, /\/\/ NEXT .*"plan"/)
+  assert.equal(done(await post('examine', { part: 'way', statements: 'way = Col([])', picture: 'data:image/jpeg;base64,QUFB', errors: [], question: 'x' })).ok, true)
+})
+test('a document is opened once and read for the question, and only what was opened counts as read', async () => {
+  const file = done(await post('file', { name: 'plan.md', data: Buffer.from('Four boats are in the yard.').toString('base64') }))
+  assert.equal(file.kind, 'document')
+  const r = done(await post('study', { ids: [file.id], question: 'how many boats', conversation: '' }))
+  assert.match(seen.findLast((x) => x.what === 'read').t, /Four boats are in the yard/)
+  assert.deepEqual(r.read.map((x) => x.title), ['plan.md'])
+  assert.ok(!r.notes.includes('[['))
+  assert.match((await post('file', { name: 'film.mp4', data: 'AAAA' })).lines.at(-1).error, /cannot be read/)
+})
+test('a change in a painting is found, and looked at afterwards', async () => {
+  const p = done(await post('place', { picture: 'data:image/jpeg;base64,QUFB', words: 'the title bigger', mark: null, conversation: '' }))
+  assert.equal(p.whole, false)
+  assert.equal(p.changes[0].part, 'the title')
+  assert.equal(done(await post('seen', { picture: 'data:image/jpeg;base64,QUFB', words: 'half of it' })).ok, false)
 })
 test('a call is counted from its start until it ends, and an unknown one may not go on', async () => {
   const { call } = done(await post('voice', { sdp: 'x' }))

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>The board, a test in Luis's room</title>
+<link rel="stylesheet" href="/tell.css">
 <link rel="stylesheet" href="/room.css">
 </head>
 <body data-view="room" data-room="office">
@@ -26,7 +27,7 @@
   <button type="button" id="bring" class="plain"><span data-ui="paperclip"></span><b>Bring something</b></button>
   <div class="seg" role="group" aria-label="How close"><button type="button" data-view="room">Room</button><button type="button" data-view="wall">Closer</button></div>
 </footer>
-<input type="file" id="files" accept="image/*,application/pdf" multiple hidden>
+<input type="file" id="files" accept="image/*,application/pdf,.docx,.pptx,.xlsx,.md,.txt,.csv,.json,.html,.yml,.yaml,.ts,.tsx,.js,.jsx,.mjs,.py,.sql,.css" multiple hidden>
 <audio id="sound" autoplay></audio>
 <div id="painting" role="dialog" aria-modal="true" aria-label="A painting, large" hidden></div>
 <script type="module" src="/room.js"></script>

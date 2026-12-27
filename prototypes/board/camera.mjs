@@ -256,10 +256,28 @@ const MENUS = `(() => [...document.querySelectorAll('header button, nav button, 
   .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 12 && r.top >= 0 && r.bottom < 160 && getComputedStyle(el).visibility !== 'hidden' && (el.tagName === 'SUMMARY' || el.hasAttribute('aria-haspopup') || el.getAttribute('aria-expanded') === 'false') && !/log ?in|sign|search|cart|theme|language/i.test(el.textContent + (el.getAttribute('aria-label') || '')) })
   .slice(0, 2).map((el, i) => { el.setAttribute('data-studio-menu', i); return i }))()`
 
+// The words of a page, and where it leads on the same website.
+const WORDS = `(() => { const seen = new Set([location.href.split('#')[0]]); const links = []
+  for (const a of document.querySelectorAll('a[href]')) { const u = a.href.split('#')[0]; const t = (a.innerText || a.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim(); if (!t || seen.has(u) || a.host !== location.host || !/^https?:/.test(u)) continue; seen.add(u); links.push({ url: u, text: t.slice(0, 80) }); if (links.length > 120) break }
+  return { words: document.body.innerText.replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 40000), links } })()`
+
 const WALL = /just a moment|attention required|access denied|verify (that )?you are|are you a robot|unusual traffic|request blocked|captcha/i
 
 /** A public page as a visitor sees it: the first screen, the whole page, a phone, an open menu, and what it is made of. */
 export const visit = async (typed, tell) => look(await address(typed), async (u) => ['http:', 'https:'].includes(u.protocol) && reachable(u.hostname), tell)
+/** Only the words of a public page. */
+export async function readPage(typed) {
+  const url = await address(typed)
+  const c = await chrome({ allow: async (u) => ['http:', 'https:'].includes(u.protocol) && reachable(u.hostname) })
+  const late = setTimeout(() => c.close(), 25000)
+  try {
+    const p = await c.page()
+    await p.go(url, 15000)
+    await sleep(700)
+    if (p.state.status >= 400) throw new Error(`The website answered with an error (${p.state.status}).`)
+    return await p.run(WORDS)
+  } finally { clearTimeout(late); await c.close() }
+}
 export async function look(url, allow, tell = () => {}) {
   const home = new URL(url)
   const c = await chrome({ allow })
@@ -283,6 +301,7 @@ export async function look(url, allow, tell = () => {}) {
     const height = await p.run(SETTLE, 30000)
     await p.run(UNCOVER)
     const made = await p.run(DIGEST)
+    const { words, links } = await p.run(WORDS)
     if (WALL.test(made.title) || made.text < 20) throw new Error('The website does not let my browser in. A screenshot of it works just as well.')
     const first = await p.shot()
     const whole = height > 1300 ? await p.shot({ clip: { x: 0, y: 0, width: 1440, height: Math.min(height, 6400) }, scale: 0.5, quality: 76 }) : null
@@ -301,7 +320,7 @@ export async function look(url, allow, tell = () => {}) {
     p.state.still = true
     await p.run(UNCOVER)
     const phone = await p.shot({ quality: 72 })
-    return { url: home.href, host: home.hostname.replace(/^www\./, ''), first, whole, menu, phone, made }
+    return { url: home.href, host: home.hostname.replace(/^www\./, ''), first, whole, menu, phone, made, words, links }
   } finally {
     clearTimeout(late)
     await c.close()

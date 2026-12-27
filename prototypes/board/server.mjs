@@ -1,21 +1,24 @@
 // A local test: a board in Luis's room, where Sophia makes pages with you while you talk. Runs on your own computer only.
-//   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4756
+//   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4757
 // Stops spending at LIMIT dollars (4 by default) each time it is started. The key stays in this process.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { basename, dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { findChrome, shut, visit } from './camera.mjs'
+import { findChrome, shut } from './camera.mjs'
+import { deep } from './deep.mjs'
 import { designFile, frame } from './kit.mjs'
 import { maker } from './make.mjs'
 import { studio } from './models.mjs'
+import { photos } from './photos.mjs'
 import { room } from './room.mjs'
+import { sources } from './sources.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const key = process.env.OPENAI_API_KEY
 if (!key) { console.error('Set OPENAI_API_KEY first.'); process.exit(1) }
-const PORT = Number(process.env.PORT ?? 4756)
+const PORT = Number(process.env.PORT ?? 4757)
 const LIMIT = Number(process.env.LIMIT ?? 4)
 if (!(LIMIT > 0 && LIMIT < Infinity)) { console.error(`LIMIT has to be an amount in dollars, such as 1.50. It is “${process.env.LIMIT}”.`); process.exit(1) }
 if (!findChrome()) console.error('Chrome was not found. Links and the check of the screens need it. Set CHROME_PATH if it is in another place.')
@@ -48,6 +51,16 @@ const set = JSON.parse(readFileSync(join(here, 'public/icons.json'), 'utf8'))
 const ask = studio({ key, charge, hold, fonts, note: (t) => console.log(t) })
 const make = maker({ ask, fonts, set, address })
 const at = room(ask.tools)
+const library = sources({ tools: ask.tools, facts: ask.facts })
+/** The same keeping back for the explanations, which are refused at once instead of waiting. */
+const holdNow = (usd) => {
+  if (total() + held + usd > LIMIT) throw new Error('The spending limit is reached. Start again with a higher LIMIT to go on.')
+  held += usd
+  let on = true
+  return () => { if (on) { on = false; held = Math.max(0, held - usd); for (const f of waiting.splice(0)) f() } }
+}
+const tell = deep({ key, charge, hold: holdNow })
+const photo = photos({ core: tell, dir: join(here, 'pictures'), ...(globalThis.findPhotos && { find: globalThis.findPhotos }) })
 const inside = (f) => `data:font/woff2;base64,${readFileSync(join(here, 'fonts', f)).toString('base64')}`
 
 // ---------- what the page can ask for ----------
@@ -59,8 +72,11 @@ async function body(req) {
 }
 const answers = {
   async look(b, line, signal) { line({ done: await ask.look(b, signal) }) },
-  async facts(b, line, signal) { line({ done: await ask.facts(b, signal) }) },
-  async visit(b, line) { line({ done: await visit(b.url, (tell) => line({ tell })) }) },
+  /** Opens what the person brings: a link, or a document. */
+  async link(b, line, signal) { line({ done: await library.link(b.url, (tell) => line({ tell }), signal) }) },
+  async file(b, line, signal) { line({ done: await library.file(b, (tell) => line({ tell }), signal) }) },
+  /** Reads what bears on a question, and says exactly what was opened for it. */
+  async study(b, line, signal) { line({ done: await library.study(b, (tell) => line({ tell }), signal) }) },
   /** A new piece: the title, the lines and the directions arrive one by one. */
   async begin(b, line, signal) { await at.begin(b, line, signal); line({ done: true }) },
   async decide(b, line, signal) { line({ done: await at.decide(b, signal) }) },
@@ -68,13 +84,13 @@ const answers = {
   async paint(b, line, signal) { line({ done: await ask.paint(b, signal) }) },
   /** Builds the chosen painting: clears its place, writes the page on top, checks it and looks at it. */
   async build(b, line, signal) { await make.screen(b, line, signal); line({ end: true }) },
+  async place(b, line, signal) { line({ done: await at.place(b, signal) }) },
+  async seen(b, line, signal) { line({ done: await at.seen(b, signal) }) },
   async change(b, line, signal) { line({ done: await make.change(b, signal, line) }) },
-  /** A page that explains something. It is measured like any other, but nobody judges it. */
-  async explain(b, line, signal) {
-    let whole = ''
-    await at.explain(b, (word) => { whole += word; line({ word }) }, signal)
-    line({ done: await make.finish(whole, { ...b, device: 'computer' }) })
-  },
+  /** A page that explains something, word by word. Each of its parts is looked at before Sophia speaks about it. */
+  async tell(b, line, signal) { await tell.write(b, (word) => line({ word }), signal) },
+  async examine(b, line) { line({ done: await tell.look(b) }) },
+  async photo(b, line) { line({ done: await photo({ query: String(b.query), line: String(b.line), question: String(b.question) }) }) },
   /** The voice runs between the page and OpenAI. The page says every five seconds that it is still there, so that its cost can be counted. */
   async voice(b, line) {
     ;(await hold(0.05))()
@@ -90,7 +106,7 @@ const answers = {
     const name = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
     const dir = join(here, 'runs', name)
     mkdirSync(dir, { recursive: true })
-    const { screens = [], paintings = [], look, ...rest } = b
+    const { screens = [], paintings = [], look, ...rest } = b // the explanations stay in the list as text
     if (look) writeFileSync(join(dir, 'DESIGN.md'), designFile(look))
     for (const s of screens) if (/^[a-z0-9-]{1,40}$/.test(s.id)) writeFileSync(join(dir, `${s.id}.html`), frame({ look, body: s.body, fonts, at: inside, title: s.title, places: s.places }))
     for (const p of paintings) if (/^[a-z0-9-]{1,40}$/.test(p.id)) writeFileSync(join(dir, `${p.id}.jpg`), Buffer.from(p.picture, 'base64'))
@@ -105,7 +121,7 @@ const server = createServer(async (req, res) => {
   if (!hosts.includes(req.headers.host) || !URL.canParse(req.url, address)) return res.writeHead(403).end()
   const path = new URL(req.url, address).pathname
   if (req.method === 'GET') {
-    const file = /^\/fonts\/[\w.-]+\.(woff2|json)$/.test(path) ? join(here, path) : path === '/kit.mjs' ? join(here, 'kit.mjs') : /^\/house\/[\w-]+\.jpg$/.test(path) ? join(here, 'public', path) : join(here, 'public', basename(path) || 'index.html')
+    const file = /^\/fonts\/[\w.-]+\.(woff2|json)$/.test(path) ? join(here, path) : path === '/kit.mjs' ? join(here, 'kit.mjs') : /^\/house\/[\w-]+\.jpg$/.test(path) ? join(here, 'public', path) : /^\/pictures\/[0-9a-f]{16}\.jpg$/.test(path) ? join(here, path) : join(here, 'public', basename(path) || 'index.html')
     if (!existsSync(file) || !TYPE[extname(file)]) return res.writeHead(404).end()
     // The frames of the screens have no address of their own, so fonts are open to every frame. Nothing else is.
     return res.writeHead(200, { 'content-type': TYPE[extname(file)], 'cache-control': path.startsWith('/fonts/') ? 'max-age=3600' : 'no-store', 'x-content-type-options': 'nosniff', ...(path.startsWith('/fonts/') ? { 'access-control-allow-origin': '*' } : { 'content-security-policy': "frame-ancestors 'none'" }) }).end(readFileSync(file))

@@ -56,6 +56,8 @@ function hear(e, on) {
 export function tell(content, id = null, aloud = false) {
   if (line?.readyState === 'open') line.send(JSON.stringify({ type: aloud ? 'session.commentary.append' : 'session.thinking.append', content: content.slice(0, 1600), delegation_id: id }))
 }
+/** Changes how she goes on with what she is saying. */
+export function steer(content) { if (line?.readyState === 'open') line.send(JSON.stringify({ type: 'session.instructions.append', content: content.slice(0, 1600), delegation_id: null })) }
 export function end(on) {
   if (line?.readyState === 'open') line.send(JSON.stringify({ type: 'session.close' }))
   const mine = peer // someone may have joined again by then

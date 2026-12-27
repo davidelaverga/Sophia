@@ -170,7 +170,7 @@ export function studio({ key, charge = () => {}, note = () => {}, hold = async (
     } finally { free() }
   }
   /** One screen, word by word. */
-  async function stream(what, { model, input, word, signal, fast, schema, effort = EFFORT, most = LONGEST }) {
+  async function stream(what, { model, input, word, other, signal, fast, schema, effort = EFFORT, most = LONGEST, ...more }) {
     const times = fast ? 2 : 1 // what the fast lane costs more
     const free = await hold(times * ((most * PRICE[model].out) / 1e6 + (model === models.astra ? 0.12 : 0.04)))
     let u = null
@@ -179,7 +179,7 @@ export function studio({ key, charge = () => {}, note = () => {}, hold = async (
     let heard = 0
     let sent = false
     try {
-      const r = await post({ model, stream: true, ...(fast && { service_tier: 'fast' }), reasoning: { effort }, text: { verbosity: WORDY, ...(schema && { format: { type: 'json_schema', name: 'answer', strict: true, schema } }) }, max_output_tokens: most, input }, signal)
+      const r = await post({ model, stream: true, ...(fast && { service_tier: 'fast' }), reasoning: { effort }, text: { verbosity: WORDY, ...(schema && { format: { type: 'json_schema', name: 'answer', strict: true, schema } }) }, max_output_tokens: most, input, ...more }, signal)
       if (!r.ok) throw new Error(`${what} ${r.status}: ${(await answerOf(r)).error?.message ?? 'refused'}`)
       sent = true
       let buf = ''
@@ -194,6 +194,7 @@ export function studio({ key, charge = () => {}, note = () => {}, hold = async (
           if (e.type === 'response.completed' || e.type === 'response.incomplete') { u = e.response.usage; whole = e.type === 'response.completed'; lane = e.response.service_tier }
           else if (e.type === 'response.failed' || e.type === 'error') throw new Error(`${what}: ${e.response?.error?.message ?? e.message ?? 'failed'}`)
           else if (e.type === 'response.output_text.delta') { heard += e.delta.length; word(e.delta) }
+          else other?.(e)
         }
       }
     } finally {
@@ -235,9 +236,13 @@ export function studio({ key, charge = () => {}, note = () => {}, hold = async (
       text(pdf ? 'Read this document.' : pages ? `Read this document. Its text, page by page:\n\n${pages.map((t, i) => `Page ${i + 1}\n${t}`).join('\n\n').slice(0, 160000)}` : 'Read this document. The pictures show its pages in order, the first one is page 1.'),
     ], obj({ is: str(), about: str(), facts: list(obj({ text: str(), page: { type: 'integer' }, quote: str() })), words: list(str()), wish: str() }), { most: 7000, keep: 0.2, signal }),
     /** A picture of a page before anything is built. `like` is the finished picture of another page of the same direction, so that both show one place. `clean` gives back the place without its interface. */
-    async paint({ painting, product, pictures = [], like, clean, change, device = 'computer' }, signal) {
+    async paint({ painting, product, pictures = [], like, clean, change, only, plain, device = 'computer' }, signal) {
+      const percent = (n) => `${Math.round(n * 100)}%`
       const blob = (url) => new Blob([Buffer.from(url.split(',').pop(), 'base64')], { type: 'image/jpeg' })
       const words = clean ? `Take the whole interface out of this screen: every word, letter, number, button, field, bar, menu, card, label and floating panel. Behind it the place continues naturally, with the same light, shadows and materials. Keep the camera, the room, the furniture, the people, the orb and every other thing exactly where and how they are. A sheet, board, tile, paper or screen that is part of the place stays exactly where it is, but completely blank and smooth. A flat panel, bar or button that only floats on the picture is gone. No text anywhere.`
+        : only ? `Change only ${only.part}, which lies between ${percent(only.x0)} and ${percent(only.x1)} from the left and between ${percent(only.y0)} and ${percent(only.y1)} from the top: ${change} Keep everything else exactly the same, in the same place, with every word spelled as it is.`
+        : plain && change ? `${change} Keep the same scene, composition and framing.`
+        : plain ? `${painting.picture} ${painting.words.length ? `The only words in it, spelled exactly like this: ${painting.words.map((w) => `“${w}”`).join(', ')}.` : 'No words, letters, logos or brand names anywhere.'} One finished picture that fills the whole frame, without a border.${pictures.length || like ? ' The images show the style or the thing to start from.' : ''}`
         : change ? `Change this screen of an app only in this way: ${change}\n\nEverything else stays exactly as it is: the composition, the place, the people, the light, the type, every other word and control. All text stays sharp and correctly spelled. It is still one finished screen, seen straight on, without a border.`
         : [`A finished, shipped screen of the ${device === 'phone' ? 'phone' : 'web'} app ${product}: its ${painting.page} page, seen straight on as a sharp screenshot that fills the whole frame. No browser, no device, no caption and no border around it.`,
           like && 'Image 1 is another page of the same app. This page belongs to the same place, with the same materials, light, people, type and controls, seen at another moment. It is a different page and does not repeat its content.',
