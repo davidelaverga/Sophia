@@ -97,7 +97,7 @@ function HomeOrPilot(props: {
   setLock: ReturnType<typeof useLock>[1]
   out: { signOut: () => void }
   actions: Parameters<typeof AccountMenu>[0]['actions']
-  sheets: { up: boolean }
+  sheets: { up: boolean; personal: () => void }
 }) {
   const { project, routing, sheets } = props
   // The look is worn at every place while the pilot is on, not only over a project: Places, Personal and every sheet
@@ -126,11 +126,13 @@ function HomeOrPilot(props: {
 
 /** The pilot's Home in Places' place (HomeOrPilot decides when). */
 function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
-  const { identity, routing, openProject, call, lock, setLock, out, actions } = props
+  const { identity, routing, openProject, call, lock, setLock, out, actions, sheets } = props
   if (!NextHomeMount) return null
   const onLock = () => setLock({ locked: true, by: 'you' })
   // On its board the padlock is in the menu, and among the commands: Home shows what is personal too.
   const own = lock.locked || !Cleared ? actions : { ...actions, lock: onLock }
+  // Their own space is shut: what asks that it's them comes over Home, and it is gone to from there.
+  const onGo = (place: Place) => (place === 'personal' && lock.locked ? sheets.personal() : routing.goTo(place))
   return (
     <Suspense key="pilot-home" fallback={null}>
       {lock.locked && Cleared && <Cleared />}
@@ -138,7 +140,7 @@ function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
         identity={identity}
         openAt={routing.openAt}
         onOpenProject={openProject}
-        onGo={routing.goTo}
+        onGo={onGo}
         onSignIn={out.signOut}
         call={call ? { title: call.title, onReturn: () => routing.open(call.projectId) } : null}
         locked={lock.locked}
@@ -294,7 +296,7 @@ function useProviderReturn(input: {
 }
 
 /** From a project, your data and how privacy works open at home, where the personal space's sheets are. */
-function useSheetsAtHome(leave: () => void): AskedSheets & { up: boolean; data: () => void; privacy: () => void } {
+function useSheetsAtHome(leave: () => void): AskedSheets & { up: boolean } & Record<Opening, () => void> {
   const [opening, setOpening] = useState<Opening | null>(null)
   /** What was asked for has opened, and nothing that came of it is closed yet. */
   const [open, setOpen] = useState(false)
@@ -307,7 +309,8 @@ function useSheetsAtHome(leave: () => void): AskedSheets & { up: boolean; data: 
     setOpen(true)
   }, [])
   const closed = useCallback(() => setOpen(false), [])
-  return { opening, opened, closed, up: opening !== null || open, data: atHome('data'), privacy: atHome('privacy') }
+  const ways = { data: atHome('data'), privacy: atHome('privacy'), personal: atHome('personal') }
+  return { opening, opened, closed, up: opening !== null || open, ...ways }
 }
 
 interface ShellsProps {
