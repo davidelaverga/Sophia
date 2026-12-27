@@ -104,8 +104,9 @@ const PlaceStage =
       )
     : null
 
-/** A sheet asked for from outside the places (a project's account menu): it opens once the person is home. */
-export type Opening = 'data' | 'privacy'
+/** A sheet asked for from outside the places (a project's account menu, or the pilot's Home): it opens once the person is home. `personal`: the way
+ * into their own space, which asks that it's them first while that is shut. */
+export type Opening = 'data' | 'privacy' | 'personal'
 export interface AskedSheets {
   opening: Opening | null
   opened: () => void
@@ -389,15 +390,18 @@ function usePlaceKeys(props: PlacesProps, layers: Layers, nav: Nav) {
 }
 
 /** A sheet asked for from a project opens here, once; and once none is left open, that is told. */
-function useOpening(props: PlacesProps, layers: Layers) {
+function useOpening(props: PlacesProps, layers: Layers, nav: Nav) {
   const { opening, opened, closed } = props.sheets
   const { setData, setPrivacy } = layers
   const open = layers.data || layers.privacy || layers.unlock !== null
+  const enter = useRef(nav.enter)
+  enter.current = nav.enter
   useEffect(() => (open ? closed : undefined), [open, closed])
   useEffect(() => {
     if (!opening) return
     if (opening === 'data') setData(true)
-    else setPrivacy(true)
+    else if (opening === 'privacy') setPrivacy(true)
+    else enter.current('personal')
     opened()
   }, [opening, opened, setData, setPrivacy])
 }
@@ -826,7 +830,7 @@ export function Places(props: PlacesProps) {
   useArrival(place)
   usePlaceKeys(props, layers, nav)
   useProjectCommands(projects.data?.projects, props.onOpenProject)
-  useOpening(props, layers)
+  useOpening(props, layers, nav)
   useDocumentTitle(sheetsOnly ? null : PLACE_TITLE[place])
   useShutSpace(props, layers.setNotes)
   useUnlockedElsewhere(lock.locked, layers)

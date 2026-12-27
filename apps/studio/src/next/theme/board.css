@@ -174,6 +174,7 @@
 [data-next].vh-home.vh-home[data-boards][data-evening],
 .places.places.places[data-face][data-evening],
 :root .places.places[data-face][data-evening] .places-bar,
+:root .vh-home[data-boards][data-evening] ~ .places[data-only='sheets'],
 :root[data-next-room] body:has(:is(.vh-home[data-boards], .places[data-face])[data-evening]) > :not(#root) {
   color-scheme: dark;
   --text: #f4f1ec;
