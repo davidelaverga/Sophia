@@ -182,7 +182,14 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
             { textQuery: name, pageSize: 1 },
             signal,
           )
-          return one && { lat: one.location.latitude, lng: one.location.longitude, url: one.googleMapsUri ?? '' }
+          return (
+            one && {
+              id: one.id ?? '',
+              lat: one.location.latitude,
+              lng: one.location.longitude,
+              url: one.googleMapsUri ?? '',
+            }
+          )
         }),
       async () => {
         // Its towns are known by their own name, and which of those with that name it is, by what is around it.

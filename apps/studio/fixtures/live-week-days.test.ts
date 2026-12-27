@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { daysAround, firstSeen, hourOf, weekAt } from './live-week-days.ts'
+import { daysAround, firstSeen, hourOf, weekAt, weekOfDay } from './live-week-days.ts'
 
 describe('the days of a calendar', () => {
   it('has today and tomorrow in it, also when the week they mean begins later', () => {
@@ -26,5 +26,19 @@ describe('the days of a calendar', () => {
   it('knows the hour where they are', () => {
     const now = new Date(2026, 11, 26, 22, 30)
     assert.equal(hourOf(now), 22.5)
+  })
+})
+const seen = (today: string, date: string) => {
+  const { days, week } = weekOfDay(today, date)
+  return [days[week.from]?.date, days[week.to]?.date]
+}
+describe('the week around a day away', () => {
+  it('has that day in it, from Monday to Sunday', () => {
+    assert.deepEqual(seen('2026-12-27', '2027-01-03'), ['2026-12-28', '2027-01-03'])
+    assert.deepEqual(seen('2026-12-29', '2027-01-09'), ['2027-01-04', '2027-01-10'])
+  })
+  it('begins today where that is later than Monday', () => {
+    assert.deepEqual(seen('2026-12-30', '2027-01-02'), ['2026-12-30', '2027-01-03'])
+    assert.deepEqual(seen('2027-01-03', '2027-01-03'), ['2027-01-03', '2027-01-03'])
   })
 })

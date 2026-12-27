@@ -140,6 +140,11 @@ test('unsure what is meant, she talks and does nothing', () => {
       place: null,
       on: false,
       about: null,
+      isClose: false,
+      known: false,
+      thing: null,
+      unsure: [],
+      pair: null,
       answer: null,
     },
   )

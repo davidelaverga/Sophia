@@ -54,12 +54,25 @@ function nearestOf(some: readonly Spot[], wants: Wants): Choice {
       : ' I couldn’t find out how long the way takes.'
   return { spot: near, isWhole: false, but: `${wants.needs === 'none' ? '' : lacks}${over}`.trim() }
 }
+/** A place that says itself that snow lies there comes before one where it is only reckoned, as long as that isn't much farther. */
+const FARTHER = 0.75
+function seenSnow(first: Spot, all: readonly Spot[]): Choice {
+  const seen = all.find((s) => s.snow === 'yes' && far(s) <= far(first) + FARTHER)
+  if (seen) return { spot: seen, isWhole: true, but: '' }
+  return {
+    spot: first,
+    isWhole: true,
+    but: 'That there is snow is only reckoned by the forecast: I found no report from there, so look again the day before.',
+  }
+}
 /** The one that has all of it, and is nearest; or else what is missing counts more than how far it is. */
 export function chooses({ spots, wants }: Compared): Choice {
   const reached = spots.filter(({ way }) => way !== null)
   const some = (reached.length > 0 ? reached : spots).toSorted((a, b) => far(a) - far(b))
-  const whole = some.find((s) => isNear(s, wants) && isRight(s, wants) === true)
-  if (whole) return { spot: whole, isWhole: true, but: '' }
+  const all = some.filter((s) => isNear(s, wants) && isRight(s, wants) === true)
+  const [first] = all
+  if (first && wants.needs === 'snow') return seenSnow(first, all)
+  if (first) return { spot: first, isWhole: true, but: '' }
   const right = wants.needs === 'none' ? undefined : some.find((s) => isRight(s, wants) === true)
   const limit = wants.limit === null ? '' : took(wants.limit)
   if (right)
@@ -74,8 +87,9 @@ export function chooses({ spots, wants }: Compared): Choice {
 /** The deeper of what is said and reckoned: where its own page has snow, a model without any isn’t told. */
 function snowOf({ sky, snow }: Spot, needs: Wants['needs']): string[] {
   const depth = sky?.snow?.depth ?? 0
-  if (depth > 0) return [`${String(depth)} cm of snow`]
-  if (snow === 'yes') return ['snow reported']
+  const reckoned = depth > 0 ? [`about ${String(depth)} cm of snow by the forecast`] : []
+  if (snow === 'yes') return ['snow reported from there', ...reckoned]
+  if (depth > 0) return reckoned
   if (needs !== 'snow') return []
   return [sky?.snow ? 'no snow' : 'snow not known']
 }

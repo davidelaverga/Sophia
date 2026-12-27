@@ -44,6 +44,12 @@ export function daysAround(today: string, start: string, many: number): Around {
   const from = apart(first, start)
   return { days: daysFrom(first, until(first, from + many)), week: { from, to: from + many - 1 } }
 }
+/** The week that day is in, from Monday on, or from today where that is later. */
+export function weekOfDay(today: string, date: string): Around {
+  const monday = later(date, -weekday(date))
+  const start = monday < today && today <= date ? today : monday
+  return daysAround(today, start, apart(start, later(monday, 6)) + 1)
+}
 /** It is another week they mean: the days stay the same ones, and go on as far as that. */
 export function weekAt(days: Days, start: string, many: number): Around | null {
   const first = days[0]?.date ?? start

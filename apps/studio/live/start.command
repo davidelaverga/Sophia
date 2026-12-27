@@ -4,7 +4,7 @@ cd "$(dirname "$0")" || exit 1
 command -v node >/dev/null || { echo "Node 22 or later is needed: https://nodejs.org"; exit 1; }
 if [ -z "$OPENAI_API_KEY" ]; then
   if command -v osascript >/dev/null; then
-    OPENAI_API_KEY=$(osascript -e 'text returned of (display dialog "OpenAI key for Sophia. It stays in the running program and is not saved." default answer "" with hidden answer with title "Sophia: letter, weekend and week" buttons {"Cancel", "Start"} default button "Start")') || exit 1
+    OPENAI_API_KEY=$(osascript -e 'text returned of (display dialog "OpenAI key for Sophia. It stays in the running program and is not saved." default answer "" with hidden answer with title "Sophia" buttons {"Cancel", "Start"} default button "Start")') || exit 1
   else
     read -r -s -p "OpenAI key (it is not shown or saved): " OPENAI_API_KEY; echo
   fi
@@ -17,7 +17,7 @@ if [ -z "$RESEND_API_KEY" ] && command -v osascript >/dev/null; then
 fi
 # Real driving times, trains, the hours of the sky and Google's map. Google is asked right away whether it takes the key.
 if [ -z "$GOOGLE_MAPS_API_KEY" ] && command -v osascript >/dev/null; then
-  says="Google Maps key, for real driving times, trains, the weather by the hour and the map. It stays in the running program and is not saved. Without it no train is known, and the way is OpenStreetMap's."
+  says="Google Maps key, for real driving times, trains, the weather by the hour, the map with a route, and photos of places. It stays in the running program and is not saved. Without it no train is known, and the way is OpenStreetMap's."
   for _ in 1 2 3; do
     GOOGLE_MAPS_API_KEY=$(osascript -e 'on run argv' -e 'text returned of (display dialog (item 1 of argv) default answer "" with hidden answer with title "Sophia: trips" buttons {"Without Google", "Use this key"} default button "Use this key" cancel button "Without Google")' -e 'end run' "$says" 2>/dev/null) || { GOOGLE_MAPS_API_KEY=""; break; }
     export GOOGLE_MAPS_API_KEY

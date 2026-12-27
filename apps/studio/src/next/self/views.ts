@@ -418,7 +418,9 @@ function apart(c: Asked, standing: Standing): Laid {
     at.set(says, { x: (c.w - w) / 2, y, o: 1 })
     y += h + after
   }
-  const low = floor - (shows(c.choices) ? c.choices.offsetHeight + before : 60)
+  // With nothing put away, the way to all that was said is under them alone.
+  const said = c.more && shelf === 0 ? OVER - 18 : 0
+  const low = floor - said - (shows(c.choices) ? c.choices.offsetHeight + before : 60)
   const tall = pairs(c, at, { x: pad, y, w: c.w - 2 * pad, h: low - y, gap })
   return {
     orb: { x: c.w / 2, y: top + r, r },

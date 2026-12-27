@@ -1,6 +1,7 @@
 // What the live space (live-self.ts) asks of the server on this computer (live/server.mjs): what was meant, the letter, and the voice.
 import type { Paragraph } from '../src/next/self/things/letter.ts'
 import type { Who } from '../src/next/self/types.ts'
+import type { Facts, WayAsked } from './live-route-rules.ts'
 import type { Words } from './live-words.ts'
 
 export interface Line {
@@ -19,6 +20,11 @@ export type Does =
   | 'keep_idea'
   | 'undo'
   | 'show'
+  | 'beside'
+  | 'photos'
+  | 'route'
+  | 'site'
+  | 'export'
   | 'close'
   | 'stop'
   | 'go_on'
@@ -50,6 +56,57 @@ export interface Decided {
   on: boolean
   /** Which of the things beside them they speak of. */
   about: 'letter' | 'picture' | 'plan' | 'list' | 'all' | 'none' | null
+  /** Which one of all that lies on the table (live-table.ts), and those it could be as well as each other. */
+  thing: string | null
+  unsure: readonly string[]
+  /** Which two they want next to each other. */
+  pair: readonly [string, string] | null
+  /** What they ask stands there already. */
+  known: boolean
+  /** It could be a photo as well as a painting. */
+  isClose: boolean
+}
+/* ── What really is there to look at (live/see.mjs) ── */
+export interface Photo {
+  id: string
+  src: string
+  wide: number
+  tall: number
+  title: string
+  /** Who took it, and how it may be shown. */
+  by: string
+  licence: string
+  licenceUrl: string
+  page: string
+  /** That very thing, or what is around it. */
+  shows: 'it' | 'around'
+  says: string
+}
+export interface Seeing {
+  name: string
+  town: string
+  wish: string
+  /** What Google calls that place; empty where it is none, or without a key. */
+  place: string
+  url: string
+  photos: readonly Photo[]
+}
+export interface WayTold extends WayAsked {
+  does: 'way' | 'stops' | 'unclear'
+  seeks: string
+  ask: string
+  what: string
+  facts: Facts | null
+}
+export interface Stop {
+  name: string
+  town: string
+  what: string
+  source: string
+}
+export interface Page {
+  name: string
+  url: string
 }
 /* ── A plan (live/plan.mjs) ── */
 export interface Trip {
@@ -145,6 +202,8 @@ export interface At {
   lat: number
   lng: number
   url: string
+  /** What Google calls it. */
+  id?: string
 }
 export interface Spot {
   id: string
@@ -261,6 +320,8 @@ export interface Entry {
   /** When the day there begins, as it was planned (live-trip.ts); an hour of theirs counts before it. */
   at?: number | null
   what?: string
+  /** What one does there, with its hours: the day itself is planned by itself, and is told here as it stands there. */
+  steps?: string
   source?: string
   weather?: Found['weather']
 }
@@ -388,6 +449,12 @@ interface Answers {
   ways: Pick<Compared, 'spots' | 'looked'>
   retrip: Retrip
   map: { key: string }
+  embeds: { ok: boolean; why: string }
+  photos: Seeing
+  route: WayTold
+  way: { facts: Facts | null }
+  stops: { stops: readonly Stop[] }
+  site: Page & { found: boolean; isOfficial: boolean }
   calendar: { file: string }
   voice: { sdp: string; call: string }
   goes: { ok: boolean; known: boolean }
@@ -433,6 +500,11 @@ const PATIENCE = {
   week: 20_000,
   spots: 100_000,
   goes: 8000,
+  photos: 40_000,
+  route: 25_000,
+  way: 15_000,
+  stops: 60_000,
+  site: 60_000,
 }
 const isTimed = (what: string): what is keyof typeof PATIENCE => what in PATIENCE
 
@@ -481,7 +553,7 @@ async function inLines<Is>(r: Response, came: (line: object) => void): Promise<I
   return takes(left) as Is
 }
 /** As `ask`, where it takes a while and tells what it is at. */
-export async function asksLong<What extends 'found' | 'replan' | 'look' | 'spots'>(
+export async function asksLong<What extends 'found' | 'replan' | 'look' | 'spots' | 'stops' | 'site'>(
   what: What,
   body: object,
   came: (tell: Tell) => void,
