@@ -16,7 +16,9 @@
     "packages/dsh-bundle/**",
     "apps/execution-host/**",
     "scripts/**/*.mjs",
-    "tests/**"
+    "tests/**",
+    // The live evening's server: a tool on one's own computer that needs a key (apps/studio/live/README.md).
+    "apps/studio/live/**"
   ],
   "rules": {
     "eqeqeq": "error",

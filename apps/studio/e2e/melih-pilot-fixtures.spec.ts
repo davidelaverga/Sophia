@@ -102,6 +102,8 @@ test('synthetic Knowledge · an explicitly selected v2 link reopens and reloads 
 test('synthetic Knowledge · a link to unpublished v2 cannot substitute v1', async ({ page, baseURL }) => {
   const app = appOrigin(baseURL)
   await page.goto(`${app}${knowledgePath}?${MODE}&report=${PILOT_REPORT}&version=${v2.id}`)
+  // As above: the answer's deadline begins once the signed-in Studio is there, not with its loading.
+  await page.getByRole('navigation', { name: 'Project views' }).getByRole('link', { name: 'Knowledge' }).waitFor()
   const unavailable = page.getByRole('complementary', { name: 'Report', exact: true })
   await expect(unavailable.getByRole('alert')).toContainText('This version isn’t available.')
   await expect(unavailable.getByText(v1.passage, { exact: true })).toHaveCount(0)

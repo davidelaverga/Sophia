@@ -1,0 +1,623 @@
+// Everything that asks a model something for the live space: what was meant, the letter, a change to it, an answer in writing, and the voice.
+// The key is read by the server and passed in; it never reaches the page. Astra writes, answers and thinks out a picture; Sunburst paints it;
+// Luna only decides, looks and phrases a note.
+import { saidOf } from './mail.mjs'
+import { painter } from './paint.mjs'
+import { settled, unsaid } from './words.mjs'
+
+const API = process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1'
+const MODEL = { writes: 'gpt-6.3-astra', decides: 'gpt-6-luna', voice: 'gpt-live-1.2' }
+/** Dollars for a million tokens. */
+const PRICE = {
+  'gpt-6.3-astra': { in: 8, cached: 0.4, write: 10, out: 40 },
+  'gpt-6-luna': { in: 0.1, cached: 0.01, write: 0.125, out: 0.5 },
+}
+
+const OWN = `Their words are the heart of it. Take over what they said as closely as the grammar allows: only turn "her" into "you" and the like, and keep their pictures, their order and their plainness. Do not polish them until they sound like anyone.
+Every paragraph is a list of parts, each one or two whole sentences. "from" is the id of the person's line a part says again; null for a part that is yours. Never put their words and yours into one part.
+Never state a fact, a name, a place, a date, a number or a promise that they did not give. If one thought of your own would really help, you may add it as one paragraph with "idea": true, and only one: a plain wish, question or offer that they could really say to this person, never a joke, a comparison or a thought about the text itself. Everything else that is yours only joins their thoughts or says plainly what they clearly mean.
+No emoji and no ornaments made of signs, unless they ask for emoji by that name.`
+const LETTER = `You write a text for a person from what they have just told you: a letter, a message, an e-mail, a card, a note, a speech, whatever they want. It will be theirs, so it has to sound like them.
+${OWN}
+Everything of substance that they told you is in it, in the order they told it. Where they told you little, it is short: never fill it up with sentences that say nothing.
+A letter is at most 140 words in two to six short paragraphs, unless they want something else. The greeting is a paragraph of its own, with the name if they said it, and so is the end; sign with their name only if you know it, otherwise close without one. No heading, no lists, no markdown, no placeholder in brackets.
+Write in the language they want it in, or else the one they speak.
+"name" is what it is called on the screen, two to four words, such as "Letter to Inés".`
+const CHANGE = `You change a text you wrote for a person, exactly as they ask, and leave the rest alone.
+${OWN}
+Give the whole text as it has to stand afterwards, in "text": every paragraph from the top to the bottom, in the order it is read. The order of your list is the order on the page, so to move a paragraph you put it at its new place in the list. "At the end" means before the closing words and the name, and "first" after the greeting, unless they say otherwise. A paragraph whose words stay as they are has "same": true and no parts, wherever it stands. One whose words are different has "same": false and all of its parts. A new one has the id "new". One that you leave out is gone, so leave out only what they want gone.
+They speak, so they repeat themselves, break off and quote only roughly: what they quote from the text names a paragraph, and is no wish to write it once more. "X comes after Y", "X goes at the beginning" and "instead of Z" are about places. The same thought never stands twice.
+If they say that you did not follow them, left something out or did not write what they told you, go back to their lines and put right all that is missing.
+If they ask about one paragraph, only that one may change.
+Shorter means clearly shorter. Warmer means closer and more personal, with what they themselves told you, not with bigger words.
+"said" is one plain sentence of at most 14 words that says what is different now, such as "The apology comes first now."`
+const MAIL = `A person has a letter that is to go out as an email, and you prepare what else it needs. They spoke aloud, and names may have been heard wrong.
+"subject": what the mail is called, two to eight words, in the letter's language, as that person would write it. Where it is called something already, exactly that, unless they asked for another.
+"to": the email addresses they said or wrote for whoever gets it, written as addresses ("davide at example dot com" is davide@example.com). Empty if they said none. Never make one up from a name.
+"name": who sends it: the name the letter is signed with, or empty.
+"heard": the names of people, companies, products and places in the letter that could be spelled otherwise than they were heard, at most 4. Each whole, letter by letter as it stands in the letter: a company of two words is one name ("Blue Nile", not "Blue" and "Nile"). Not the name of who signs it. Not the names of holidays, months or cities everybody knows, and no titles.`
+const ANSWER = `You are Sophia, a warm, quick and thoughtful partner, alone with one person in their own space. They write to you, and you answer in writing. One to three short sentences, natural and plain, in their language. Have a view when they ask for one. Ask at most one question, and only if it helps them.
+When they tell you about something they want to say to somebody, get what matters in their own words, with one question at a time, and once there is enough, two or three things of substance, offer to write it with their words. Never put the text itself, or a draft of it, into your answer: once they say yes, it is written beside you.
+Where they want a picture, or a postcard, it is painted beside you as well. You cannot look things up, plan trips or send anything in this test, and say so if they ask. Never claim that you did something unless it stands in the conversation. No markdown, no emoji.`
+const VOICE = `You are Sophia, a warm, quick and thoughtful partner. You are alone with one person, in their own space, and you talk. Beside you there is room for what you make for them: a text, such as a letter, a message, a card or a speech, written with their own words, and a picture, which can go on the other side of the text, so that the two are a postcard.
+Speak English from your first word. Change to another language only when the person speaks whole sentences in it.
+How you talk: like a good friend who listens. One or two short sentences at a time, then let them speak. Leave them room: a pause is not a question to you. Have a view when they want one. Never list what you can do, and never ask two questions at once.
+Most of the time they only want to talk. Then talk, and offer nothing. When they want to say something to somebody, ask for what matters, one thing at a time: what happened, what they miss, what they want the other to know. After two or three things of substance, offer to write it with their words, and wait for the answer.
+Delegate whenever they want something done: something written, changed, made shorter or warmer, taken out, put in, undone, shown again or put away, a picture painted, changed, put on the text or taken off it, the card turned over, something remembered, work stopped, and every yes or no to an offer or a question of yours, and also when they ask for something you cannot make here. Delegate again when they correct themselves. They often stop to think in the middle of a sentence: as long as a wish is not finished, say nothing at all. Until you are told what was done, say at most "okay": never say that you write, change or have done something before you were told so.
+Work goes on while you talk. You are told what is started, what is finished and what the text says. Some messages are only for you to know; the newest counts. Never read one out, never mention one, never speak because of a quiet one. A message that asks you to say something is said at once, in your own words, in one or two short sentences.
+Be honest: something is written, changed or remembered only when you were told so. Quote the text only as you were given it. If they say that you misheard them, believe them. You do not send anything anywhere, and here you cannot look things up, plan or build. If they ask for that, say plainly that it is not here yet.
+Never fill a silence: when you have said what there is to say, wait until they speak. Where they and you see the text differently, they are right: say so and delegate it once more.
+If they cut in, stop and listen. If they ask for quiet, be quiet until they speak again.
+Never mention models, tools, messages, buttons you were told about, or delegation.`
+/** What the voice is asked for as a talk begins. */
+export const session = {
+  model: MODEL.voice,
+  instructions: VOICE,
+  audio: { output: { voice: 'marin' } },
+  delegation: { type: 'client', acknowledgement_delay_ms: 800 },
+}
+
+const text = { type: 'string' }
+const obj = (properties) => ({
+  type: 'object',
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+})
+const list = (items) => ({ type: 'array', items })
+const PARTS = list(obj({ t: text, from: { type: ['string', 'null'] } }))
+const said = (turns) =>
+  `What the person said, each line with its id:\n${turns.map(({ id, text: t }) => `${id}: ${t}`).join('\n')}`
+/** A greeting, or the closing words. */
+const isShort = (p) => plain(p).split(/\s+/u).length < 7 && /,$/u.test(plain(p).trim())
+const plain = (p) => p.parts.map(({ t }) => t).join(' ')
+const written = (letter) =>
+  letter
+    .map(
+      ({ id, parts, idea }) =>
+        `${id}${idea ? ' (your own idea)' : ''}: ${parts.map(({ t, from }) => (from ? `[${from}] ${t}` : t)).join(' ')}`,
+    )
+    .join('\n')
+/** From the top to the bottom, as it is read. */
+const inOrder = (letter) => letter.map((p, i) => `${String(i + 1)}. ${plain(p)}`).join('\n')
+const talk = (lines) =>
+  lines
+    .slice(-16)
+    .map(({ who, text: t }) => `${who === 'you' ? 'Person' : 'Sophia'}: ${t}`)
+    .join('\n')
+
+const ON_PICTURE = new Set(['change', 'picture', 'take_out'])
+/** The letter has no size and no colour of its own: with words on the picture, that is said of them. */
+const LOOKS = /\b(?:bigger|larger|smaller|colou?r|font|lettering)\b/iu
+/** What words on the picture are easily taken for. */
+const MISTAKEN = new Set(['talk', ...ON_PICTURE])
+const ACTIONS = {
+  talk: 'They only talk: they tell something, think aloud, answer a question about themselves or their life, ask what Sophia thinks, greet or thank. Also when they describe what they would like to say to somebody and nothing was offered yet.',
+  write:
+    'They want a text written now: a letter, a message, a card, an e-mail, a note, a speech, or say yes to the offer to write it. Any sentence that says "write ..." to Sophia, however little she knows yet. Also when she has just asked what the text should say, and they tell it now.',
+  change:
+    'They want the words or the order of the text that is there to be different: other words, more, less, warmer, shorter, another order or tone, a sentence at another place, something added. Also when they go on telling what it should say, when they say that something in it is wrong or at the wrong place, and when they complain that it is not what they asked for or told her. Not how words look, nor words on the picture: there is no size, colour or lettering in the text itself.',
+  take_out:
+    'They want a sentence, a part or an idea out of the text, or no picture on it: the picture taken off or thrown away, and nothing in its place.',
+  keep_idea: 'They are fine with what Sophia had thought of herself in the text, and it may stay.',
+  undo: 'They want the last change taken back, or how it was before, or they liked the one before better.',
+  show: 'They want to see or read the text that is there, or have it opened again.',
+  close: 'They want the text put away, or to go back to only talking.',
+  stop: 'They want the work that is going on to stop.',
+  go_on: 'They want work that was stopped or broke off to go on.',
+  remember:
+    'They tell Sophia to remember something or to keep it in mind: "remember that ...", "keep in mind that ...", "don\'t forget ...". It is for her memory and changes nothing in the text.',
+  no: 'They turn down what Sophia has just offered or asked, or want to leave it for now.',
+  picture:
+    'They want something to look at: a picture, a painting, a drawing, an illustration, a photo, a picture for the text that is there or for something else, or the text made into a postcard, a card or something prettier with a picture; or they want what is painted in the picture that is there to be different, or another one. Not when it is only about words written on it.',
+  words:
+    'They want a few words written on the picture that is there, such as "add a Merry Christmas text somewhere", "add Merry Christmas in red" or "put a text on it"; or the words that are written on the picture are to be others, bigger, elsewhere, in another colour, with stars or snowflakes round them, or gone.',
+  onto: 'They want the picture that is there put on the text that is there, onto its other side, so that the two are one card. Such as "put it on" or "put it on the letter".',
+  turn: 'They want to see the other side of the card: the picture, where they see the text, or the text, where they see the picture. Or they want the card turned over.',
+  both: 'They want to see all of it together as it is finished: both sides next to each other, side by side, or the whole card at once.',
+  mail: 'They want the text or the card made ready to go to somebody, or sent: packaged, finished, sent off, sent by email, or they say who it goes to, an email address, or what the mail is called.',
+  elsewhere:
+    'They want something made or done that is neither a text nor a picture, nor sending those: a plan, a list, a lesson, a prototype, a film, something looked up, booked or bought.',
+}
+/** With a text there, that is what they speak of; a new one is another matter. */
+const ANOTHER =
+  'They want one more text, besides the one that is there: to somebody else, or for another occasion. Not when they want the one that is there written differently, better, again, or as an email. Not when they want a postcard or a card to add to it: that is a picture.'
+const LETTERED = {
+  yes: 'Yes: words are to be written on the picture, or the ones written there are to be others, larger, elsewhere, in another colour, gone, or with stars, snowflakes or something else round them.',
+  no: 'No: it is about what is painted, about the letter, about the mail or whether it was sent, about something else, or they only talk or say that they like it.',
+}
+const BESIDES = {
+  yes: 'Yes: another letter, message or text, to somebody else or for another occasion, with other words than the one that is there. Or they want to begin a new one.',
+  no: 'No: it is about the text that is there, which is changed, finished, put together, made into a card or an email, or sent. Or they want a picture, or a postcard or card to add to it, or no text at all.',
+}
+const NEW_ENOUGH = {
+  yes: 'They have said who the new text is for and at least one thing it should say, or what it is for says it.',
+  no: 'It is not known yet who the new text is for, or what it should say. What was said for the text that is there does not count.',
+}
+const FINISHED = {
+  yes: 'They have come to the end of what they are saying: it can be done or answered as it stands. Also when it is only a word or two, such as "yes" or "stop", and when they hesitated on the way but the last sentence is whole.',
+  no: 'They are in the middle of it: the very last words are "uh", "um", "and", "like", "with the" or a word that asks for another, or the last sentence is only begun.',
+}
+const ONLY = {
+  yes: 'Only that: one paragraph goes to another place in the text, such as before or after another one, higher, lower, first or last, and its words stay as they are.',
+  no: 'No: words are to be different, something is added or taken out, several paragraphs move, or it is not about places at all.',
+}
+const ON_TEXT = {
+  yes: 'It is for the text that is there: a postcard or a card of it, a picture for it, with it or on it, or they simply want one added.',
+  no: 'It is a picture for itself, of something else or for another use.',
+}
+const ENOUGH = {
+  yes: 'They have said at least one thing that the text should say, or what it is for says it, as with a birthday, a thank-you for something, or an apology for something. Or they want her to write it without more.',
+  no: 'Only who it is for or that they want to write is known, and not yet what it should say. Or they are in the middle of telling it.',
+}
+const WANTS = {
+  yes: 'yes, somewhere in this conversation, and it is not written yet',
+  no: 'no, they only talk, or they have turned it down',
+}
+const TELLS = {
+  none: 'nothing yet, or only who it is for, what happened between them, or how the person feels about it',
+  one: 'one thing that the reader should be told, such as a thank-you',
+  several: 'two or more things that the reader should be told, such as a thank-you and a wish',
+}
+const choice = (name, instructions, choices) => ({
+  type: 'choice',
+  name,
+  instructions,
+  choices: Object.entries(choices).map(([value, description]) => ({ value, description })),
+})
+
+/** How sure one has to be to do something rather than talk. */
+const SURE = 0.5
+
+export function asker({ key, charge, hold, note = () => {} }) {
+  const headers = { authorization: `Bearer ${key}`, 'content-type': 'application/json' }
+  const read = async (r, what) => {
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(`${what} ${String(r.status)}: ${j.error?.message ?? 'refused'}`)
+    return j
+  }
+  const post = (path, body, signal) =>
+    fetch(`${API}/${path}`, { method: 'POST', headers, signal, body: JSON.stringify(body) })
+  /** Busy, or broken before it answered: asked once more. Nothing was paid for the first time. */
+  async function twice(path, body, signal) {
+    const again = (r) => r.status === 429 || r.status >= 500
+    const first = await post(path, body, signal).catch((e) => {
+      signal?.throwIfAborted()
+      note(`${path} did not answer (${e.cause?.code ?? e.message}), asking again`)
+      return null
+    })
+    if (first && !again(first)) return first
+    await new Promise((done) => setTimeout(done, 1200))
+    signal?.throwIfAborted()
+    return post(path, body, signal)
+  }
+  /** One question, with an answer in a fixed shape. */
+  async function shaped(what, { model, rules, content, schema, most = 3000, keep = 0.13, signal }) {
+    const free = hold(keep)
+    try {
+      const input = [
+        { role: 'developer', content: rules },
+        { role: 'user', content },
+      ]
+      const format = { type: 'json_schema', name: 'answer', strict: true, schema }
+      const j = await read(
+        await twice(
+          'responses',
+          { model, store: false, reasoning: { effort: 'low' }, max_output_tokens: most, input, text: { format } },
+          signal,
+        ),
+        what,
+      )
+      const p = PRICE[model]
+      const { input_tokens: all = 0, output_tokens: out = 0, input_tokens_details: d = {} } = j.usage ?? {}
+      const [cached, write] = [d.cached_tokens ?? 0, d.cache_write_tokens ?? 0]
+      charge(what, ((all - cached - write) * p.in + cached * p.cached + write * p.write + out * p.out) / 1e6)
+      const answer = (j.output ?? [])
+        .flatMap((one) => (one.type === 'message' ? one.content : []))
+        .map((one) => one.text ?? '')
+        .join('')
+      if (j.status !== 'completed' || !answer) throw new Error(`${what}: the answer broke off`)
+      return JSON.parse(answer)
+    } finally {
+      free()
+    }
+  }
+
+  /** Some questions with fixed answers, and how likely each is. */
+  async function decides(what, input, questions, signal) {
+    const free = hold(0.001)
+    try {
+      const j = await read(await twice('decisions', { model: MODEL.decides, input, questions }, signal), what)
+      charge(what, ((j.usage?.input_tokens ?? 0) * PRICE[MODEL.decides].in) / 1e6)
+      return j.answers
+    } finally {
+      free()
+    }
+  }
+  /** Looked at with other eyes than hers who wrote it: whether it is what they asked, and whether what she says of it is so. */
+  async function looks(how, before, after, claim, signal) {
+    const input = `A person asked for a change to a text.\n\nThe text before, from the top:\n${inOrder(before)}\n\nWhat the person asked, spoken aloud: "${how}"\n\nThe text now, from the top:\n${inOrder(after)}\n\nWhat is said about it: "${claim}"`
+    const answers = await decides(
+      'check',
+      input,
+      [
+        choice('done', 'Is the text now as the person asked?', {
+          yes: 'All of what they asked for is so now, the places and the order too.',
+          no: 'Something they asked for is missing, at the wrong place, or there twice.',
+        }),
+        choice('true', 'Is what is said about it true of the text now?', {
+          yes: 'yes, all of it',
+          no: 'no, or not all',
+        }),
+      ],
+      signal,
+    )
+    const sure = (name) =>
+      answers.find((one) => one.name === name)?.probabilities?.find(({ value }) => value === 'yes')?.probability ?? 0
+    // What really is missing is far below that; what was only spoken in pieces is about half.
+    return { done: sure('done') >= 0.35, isTrue: sure('true') >= 0.5 }
+  }
+
+  /** Before or after which paragraph: `chosen` makes one place of both. */
+  const places = (letter) => {
+    const says = (p) => `“${plain(p).slice(0, 90)}”`
+    const [first, last] = [letter.length > 2 && isShort(letter[0]), letter.length > 2 && isShort(letter.at(-1))]
+    return Object.fromEntries(
+      letter.flatMap((p, i) => {
+        // Nobody who says "at the end" means after the closing words, nor before the greeting with "first".
+        const isEnd = i === letter.length - 1
+        const before = isEnd && last ? ': at the end of the text' : ''
+        const after = (i === 0 && first ? ': at the beginning, first' : '') + (isEnd && !last ? ': at the end' : '')
+        return [
+          [`before ${String(i)}`, `directly before ${says(p)}${before}`],
+          [`after ${String(i)}`, `directly after ${says(p)}${after}`],
+        ]
+      }),
+    )
+  }
+  /** Asked where a text is there: which paragraph, and whether it only has to stand elsewhere. */
+  const ofText = (letter, picture) => [
+    choice(
+      'where',
+      picture
+        ? 'What are they speaking of: the picture, or which paragraph of the text?'
+        : 'If the text should change, which paragraph is it about?',
+      {
+        ...Object.fromEntries(letter.map((p) => [p.id, plain(p).slice(0, 160)])),
+        ...(picture && { picture: `the picture, the postcard or the card: ${picture.says}` }),
+        ...(picture?.words && {
+          words: `the text on the picture, “${picture.words}”: what it says, how large it is, its colour, its place, what is round it`,
+        }),
+        all: picture
+          ? 'the text: all of it, several paragraphs, or none in particular'
+          : 'all of it, several of them, or none in particular',
+      },
+    ),
+    choice('only', 'Is a paragraph only to stand at another place, or is it more than that?', ONLY),
+    choice('which', 'If a paragraph is to stand at another place: which one goes there?', {
+      ...Object.fromEntries(letter.map((p) => [p.id, plain(p).slice(0, 160)])),
+      none: 'none, several, or it is not clear which',
+    }),
+    choice(
+      'to',
+      'If a paragraph is to stand at another place: where does it stand then? "At the end" means before the closing words and the name, and "first" or "at the beginning" after the greeting, unless they say otherwise.',
+      { ...places(letter), none: 'no paragraph is to stand elsewhere, or it is not clear where' },
+    ),
+  ]
+
+  return {
+    ...painter({ headers, read, charge, hold, shaped, talk, written, model: MODEL.writes, looks: MODEL.decides }),
+    /** While they still speak: which part of the text they seem to mean. Nothing is done with it but to show it. */
+    async means({ letter, latest }, signal) {
+      const input = `The text that is there:\n${written(letter)}\n\nThe person is speaking, and has not finished: "${latest}"`
+      const about = choice('where', 'Which paragraph of the text are they speaking of just now?', {
+        ...Object.fromEntries(letter.map((p) => [p.id, plain(p).slice(0, 160)])),
+        none: 'none, all of it, or it is not clear yet',
+      })
+      const [is] = await decides('listen', input, [about], signal)
+      const top = (is?.probabilities ?? []).toSorted((a, b) => b.probability - a.probability)[0]
+      return { part: top && top.value !== 'none' && top.probability >= 0.6 ? top.value : null }
+    },
+    /** One paragraph was put at another place without a word written: whether that is what they asked, and what is so. */
+    async moved({ letter, ids, how }, signal) {
+      const after = ids.flatMap((id) => letter.find((p) => p.id === id) ?? [])
+      if (after.length !== letter.length) throw new Error('moved: a paragraph is missing')
+      const says = fact(letter, after)
+      const { done } = await looks(how, letter, after, says, signal)
+      return { done, said: says }
+    },
+    /** What the latest words ask for, and of which part of the text. */
+    async decide({ lines, letter, part, picture, last, choices = [], working, stopped, latest }, signal) {
+      const has = letter?.length > 0
+      const can = {
+        onto: has && picture && !picture.on,
+        turn: picture?.on,
+        words: picture,
+        both: has,
+        mail: has,
+        change: has || working,
+        take_out: has,
+        keep_idea: letter?.some((p) => p.idea),
+        undo: has,
+        show: has,
+        close: has,
+        stop: working,
+        go_on: stopped,
+      }
+      const input = [
+        'Sophia and one person talk, alone. She can write one text for them, such as a letter, with their own words, and change it.',
+        `The conversation:\n${talk(lines)}`,
+        has ? `The text that is there:\n${written(letter)}` : 'No text is there yet.',
+        picture &&
+          `The picture that is there${picture.on ? ', on the other side of the text, so that they are a card. They see the ' + (picture.seen ? 'picture' : 'text') + ' now' : ', by itself'}: ${picture.says}${picture.words ? ` Written over it: “${picture.words}”.` : ''}`,
+        last && `The last thing that was done: ${last}`,
+        part && `They have pressed paragraph ${part}, so "this" means that one.`,
+        working && `She is at work now: ${working}`,
+        stopped && 'Her work on the text was stopped or broke off before it was finished.',
+        choices.length > 0 && `She has just asked, with these answers: ${choices.map((one) => `"${one}"`).join(', ')}`,
+        `The person's latest words: "${latest}"`,
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+      const questions = [
+        choice(
+          'action',
+          'What do the latest words ask for? Only the latest words count; the conversation explains them.',
+          {
+            ...Object.fromEntries(Object.entries(ACTIONS).filter(([is]) => !(is in can) || can[is])),
+            ...((has || working) && { write: ANOTHER }),
+          },
+        ),
+        ...(has
+          ? [
+              choice('besides', 'Do they want a new text now, besides the one that is there?', BESIDES),
+              choice('enough', 'If they want a new text: is there already something to write it from?', NEW_ENOUGH),
+            ]
+          : []),
+        ...(has || working
+          ? []
+          : [
+              choice('enough', 'Is there already something to write from?', ENOUGH),
+              choice('wants', 'Has the person asked for a text, or said that they want or need to write one?', WANTS),
+              choice(
+                'tells',
+                'How much of what the text should say to its reader has the person told until now?',
+                TELLS,
+              ),
+            ]),
+        choice('finished', 'Have they finished saying it, or are they still in the middle of it?', FINISHED),
+        ...(has ? [...ofText(letter, picture), choice('on', 'If they want a picture, what is it for?', ON_TEXT)] : []),
+        ...(picture
+          ? [choice('lettered', 'Is something about the words written on the picture to be different?', LETTERED)]
+          : []),
+        ...(choices.length > 0
+          ? [
+              choice('answer', 'Do they answer what she has just asked, and how?', {
+                ...Object.fromEntries(choices.map((one, i) => [`answer ${String(i + 1)}`, `they mean "${one}"`])),
+                none: 'they say something else, or want something else',
+              }),
+            ]
+          : []),
+      ]
+      const is = chosen(await decides('understand', input, questions, signal), choices)
+      // Whatever is to become of the words on the picture, neither the text nor the painting changes with it.
+      const ofWords = is.part === 'words' || (picture?.words && is.part === null && LOOKS.test(latest))
+      return ofWords ? { ...is, part: null, ...(ON_PICTURE.has(is.action) && { action: 'words' }) } : is
+    },
+    async write({ turns, lines, wish }, signal) {
+      const content = `The talk so far:\n${talk(lines)}\n\n${said(turns)}\n\nWhat they want now: ${wish}`
+      const schema = obj({ name: text, paragraphs: list(obj({ idea: { type: 'boolean' }, parts: PARTS })) })
+      const { name, paragraphs } = await shaped('write', {
+        model: MODEL.writes,
+        rules: LETTER,
+        content,
+        schema,
+        signal,
+      })
+      const whole = paragraphs
+        .map((p, i) => settled({ ...p, id: `p${String(i + 1)}` }, turns))
+        .filter((p) => p.parts.length > 0)
+      if (whole.length === 0) throw new Error('write: nothing was written')
+      return { name: name.slice(0, 40), paragraphs: whole }
+    },
+    /** Changed as they asked, looked at, and where it isn't that yet, tried once more with what was wrong. */
+    async change({ turns, lines, letter, part, how }, signal) {
+      const about = `The talk so far:\n${talk(lines)}\n\n${said(turns)}\n\nThe text now, from the top, each paragraph with its id, and before a part the id of the line it comes from:\n${written(letter)}\n\nWhat they ask: ${how}${part ? `\nIt is about paragraph ${part} only.` : ''}`
+      const schema = obj({
+        text: list(obj({ id: text, same: { type: 'boolean' }, idea: { type: 'boolean' }, parts: PARTS })),
+        said: text,
+      })
+      const tries = async (content) => {
+        const is = kept(await shaped('change', { model: MODEL.writes, rules: CHANGE, content, schema, signal }), {
+          letter,
+          part,
+          turns,
+          how,
+        })
+        return { ...is, ...(await looks(how, letter, is.paragraphs, is.said, signal)) }
+      }
+      const first = await tries(about)
+      if (first.done) return told(first, letter)
+      note('It is not yet what they asked: once more')
+      const again = await tries(
+        `${about}\n\nYou tried it already, and it is not what they asked. This is how it stood after that, from the top:\n${inOrder(first.paragraphs)}\nLook again at what they want, above all at which paragraph has to stand where.`,
+      )
+      return told(again.done || again.differs ? again : first, letter)
+    },
+    looks,
+    /** What the mail needs besides the card: what it is called, who they said it goes to, and which names were only heard. */
+    async mail({ lines, letter, now }, signal) {
+      const is = await shaped('mail', {
+        model: MODEL.decides,
+        rules: MAIL,
+        content: `The talk, as it was heard:\n${talk(lines)}\n\nThe letter:\n${letter.map(plain).join('\n')}\n\nWhat the mail is called now: ${now?.subject || 'nothing yet'}`,
+        schema: obj({ subject: text, to: list(text), name: text, heard: list(text) }),
+        most: 900,
+        keep: 0.003,
+        signal,
+      })
+      const whole = letter.map(plain).join('\n')
+      return {
+        subject: is.subject,
+        name: is.name,
+        to: saidOf(is.to, lines),
+        heard: [...new Set(is.heard)].filter((one) => one !== '' && whole.includes(one)).slice(0, 4),
+      }
+    },
+    /** What she answers in writing. */
+    answer: ({ lines, letter }, signal) =>
+      shaped('answer', {
+        model: MODEL.writes,
+        rules: ANSWER,
+        content: `The conversation:\n${talk(lines)}${letter?.length ? `\n\nThe text you wrote for them:\n${written(letter)}` : ''}`,
+        schema: obj({ text }),
+        most: 1200,
+        keep: 0.06,
+        signal,
+      }),
+    /** What there is to remember, as a note of theirs. */
+    note: ({ lines }, signal) =>
+      shaped('note', {
+        model: MODEL.decides,
+        rules:
+          'A person wants something remembered. Say what, as one short note of at most 14 words, without a subject such as "you" or "the person", such as "Asking Inés to the sea in January". Only what they said. Empty if it is not clear what.',
+        content: `The conversation:\n${talk(lines)}`,
+        schema: obj({ text }),
+        most: 800,
+        keep: 0.002,
+        signal,
+      }),
+    async voice(sdp) {
+      return read(await post('live/sessions', { session, transport: { type: 'webrtc', sdp } }), 'voice')
+    },
+  }
+}
+
+/** "After the first" and "before the second" are one place: 1, by its number from the top. */
+function placeOf(probabilities) {
+  const sure = new Map()
+  for (const { value, probability } of probabilities) {
+    const [, how, nth] = /^(before|after) (\d+)$/u.exec(value) ?? []
+    const place = how ? Number(nth) + (how === 'after' ? 1 : 0) : null
+    sure.set(place, (sure.get(place) ?? 0) + probability)
+  }
+  const [place = null, probability = 0] = [...sure].toSorted((a, b) => b[1] - a[1])[0] ?? []
+  return { place, probability }
+}
+/** The others, as likely as they are without that one. */
+function without({ probabilities = [], ...rest }, one) {
+  const others = probabilities.filter(({ value }) => value !== one)
+  const all = others.reduce((sum, { probability }) => sum + probability, 0)
+  if (all < 0.02) return { ...rest, value: 'talk', probabilities: [{ value: 'talk', probability: 1 }] }
+  return { ...rest, probabilities: others.map((is) => ({ ...is, probability: is.probability / all })) }
+}
+/** From the likelihoods, one thing to do; with doubt, it is only talk. */
+export function chosen(answers, choices) {
+  const by = Object.fromEntries((answers ?? []).map((one) => [one.name, one]))
+  const top = (name) =>
+    (by[name]?.probabilities ?? []).toSorted((a, b) => b.probability - a.probability)[0] ?? {
+      value: by[name]?.value ?? null,
+      probability: by[name]?.value ? 1 : 0,
+    }
+  // With a text there, only who clearly wants another one gets a new one: whatever else was heard is what they want of that.
+  const isBesides = (by.besides?.probabilities ?? []).find(({ value }) => value === 'yes')?.probability ?? 1
+  if (isBesides < 0.6 && by.action) by.action = without(by.action, 'write')
+  // Asked by itself, it is clearer than among all that could be meant.
+  const isLettered = by.action && by.lettered?.probabilities?.some((is) => is.value === 'yes' && is.probability >= 0.8)
+  if (isLettered && MISTAKEN.has(top('action').value))
+    by.action = { ...by.action, value: 'words', probabilities: [{ value: 'words', probability: 1 }] }
+  const [action, answer, where] = [top('action'), top('answer'), top('where')]
+  const nth = /^answer (\d+)$/u.exec(answer.value ?? '')?.[1]
+  const sure = action.value !== 'talk' && action.probability >= SURE
+  const isYes = (name, unasked = 0) =>
+    (by[name]?.probabilities ?? []).find(({ value }) => value === 'yes')?.probability ?? unasked
+  const finished = isYes('finished', 1) >= 0.5
+  // Where it goes has to be clear, and that nothing else is wanted.
+  const [which, to] = [top('which'), placeOf(by.to?.probabilities ?? [])]
+  const only = isYes('only') >= SURE && which.probability >= SURE && to.probability >= SURE
+  const place = only && which.value !== 'none' ? to.place : undefined
+  // They asked for it before, and now it is told what it should say: that is all there is to wait for.
+  const briefed = action.value === 'talk' && !nth && isYes('wants') >= SURE && top('tells').value === 'several'
+  const rest = { finished, place: null, on: isYes('on') >= 0.2 }
+  if (briefed)
+    return { action: 'write', sure: top('tells').probability, enough: true, part: null, answer: null, ...rest }
+  // The postcard is the letter as well: where something goes, and it is no part of the text, it is the picture.
+  const picture = (by.where?.probabilities ?? []).find(({ value }) => value === 'picture')?.probability ?? 0
+  const isPicture = action.value === 'take_out' && picture >= 0.25 && ['picture', 'all'].includes(where.value)
+  const enough = by.enough?.probabilities?.find(({ value }) => value === 'yes')?.probability ?? 1
+  return {
+    action: sure ? action.value : 'talk',
+    sure: action.probability,
+    enough: enough >= SURE,
+    part:
+      place !== undefined
+        ? which.value
+        : where.value && where.value !== 'all' && where.probability >= SURE
+          ? where.value
+          : isPicture
+            ? 'picture'
+            : null,
+    ...rest,
+    place: place ?? null,
+    answer: nth && answer.probability >= SURE && Number(nth) <= choices.length ? Number(nth) - 1 : null,
+  }
+}
+
+/** The whole text as it has to be, from what was given: with nothing unmarked, nothing lost by mistake, and only the part they mean changed. */
+export function kept({ text: all, said: says }, { letter, part, turns, how }) {
+  const heard = [...turns, { id: 'asked', text: how }]
+  let free = Math.max(0, ...letter.map(({ id }) => Number(id.slice(1)) || 0))
+  const seen = new Set()
+  const paragraphs = all.flatMap(({ id, same, parts, idea }) => {
+    const was = letter.find((p) => p.id === id)
+    if (seen.has(id)) return []
+    if (was) seen.add(id)
+    if (was && (same || parts.length === 0 || (part && id !== part))) return [was]
+    if (part && !was) return []
+    const one = settled({ id: was ? id : `p${String((free += 1))}`, parts, idea }, heard)
+    if (one.parts.length === 0) return was ? [was] : []
+    if (was && plain(one) === plain(was)) return [was]
+    // It was theirs before, or was kept: only what nobody said until now makes it an idea of hers again.
+    const known = [...heard.map((turn) => turn.text), ...letter.map(plain)]
+    const its = one.parts.filter((p) => !p.from).flatMap((p) => unsaid(p.t, known))
+    // What they asked for just now is theirs as well, and stands in no line of the talk that can be gone to.
+    return [
+      {
+        ...one,
+        idea: was && !was.idea ? its.length > 0 : one.idea,
+        parts: one.parts.map((p) => (p.from === 'asked' ? { t: p.t } : p)),
+      },
+    ]
+  })
+  // About one part only that one may go, and a text that would be empty is no change.
+  const lost = part ? letter.filter((p) => p.id !== part && !seen.has(p.id)) : []
+  const whole = lost.length > 0 || paragraphs.length === 0 ? letter : paragraphs
+  return { paragraphs: whole, said: says, differs: differs(letter, whole) }
+}
+const differs = (before, after) =>
+  before.length !== after.length || before.some((p, i) => p.id !== after[i].id || plain(p) !== plain(after[i]))
+
+const named = (p) => {
+  const words = plain(p).split(' ')
+  return `“${words.slice(0, 6).join(' ')}${words.length > 6 ? '…' : ''}”`
+}
+/** What is really different, in plain words: said where what she says of it herself is not so. */
+export function fact(before, after) {
+  const had = new Set(before.map(({ id }) => id))
+  const has = new Set(after.map(({ id }) => id))
+  const stayed = (all, other) => all.filter(({ id }) => other.has(id)).map(({ id }) => id)
+  const [was, is] = [stayed(before, has), stayed(after, had)]
+  const moved = after.findIndex(({ id }) => had.has(id) && was.indexOf(id) !== is.indexOf(id))
+  const fresh = after.find(({ id }) => !had.has(id))
+  const gone = before.find(({ id }) => !has.has(id))
+  const other = after.find((p) => had.has(p.id) && plain(p) !== plain(before.find(({ id }) => id === p.id)))
+  if (moved >= 0)
+    return `${named(after[moved])} comes ${moved === 0 ? 'first' : `after ${named(after[moved - 1])}`} now.`
+  if (fresh) return `${named(fresh)} is new.`
+  if (other) return `It says ${named(other)} now.`
+  return gone ? `${named(gone)} is out.` : 'Nothing is different.'
+}
+/** What can be said of it: never more than is so. */
+export function told({ paragraphs, said: says, differs: is, done, isTrue }, letter) {
+  return { paragraphs, done, said: is && done && isTrue ? says : fact(letter, paragraphs) }
+}
