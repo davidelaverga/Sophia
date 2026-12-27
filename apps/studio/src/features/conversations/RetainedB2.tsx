@@ -1,7 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { RetainedB2DigestReview } from '@sophia/contracts'
-import { approveB2, currentReview, readB2, type RetainedWork } from '../../api/retained-b2.ts'
+import {
+  approveB2,
+  currentReview,
+  readB2,
+  readB2ForDownload,
+  sameB2Approval,
+  type RetainedWork,
+} from '../../api/retained-b2.ts'
 import { saveBlob } from '../artifacts/download.ts'
 import { assembleB2Transfer, samePacket, verifyReviewPacket, type ReviewPacket } from './retained-b2-packet.ts'
 import './retained-b2.css'
@@ -112,6 +119,10 @@ function useOperation(work: RetainedWork, review: RetainedB2DigestReview) {
 
 function usePacketActions({ work, review, checking, refresh, attempted, startAttempt }: ReviewProps & AttemptState) {
   const [packet, setPacket] = useState<ReviewPacket>()
+  const latestReview = useRef(review)
+  useLayoutEffect(() => {
+    latestReview.current = review
+  }, [review])
   const { run, busy, issue } = useOperation(work, review)
   const matched = packet && samePacket(packet, work, review) ? packet : undefined
   const select = (file: File) =>
@@ -129,9 +140,13 @@ function usePacketActions({ work, review, checking, refresh, attempted, startAtt
   }
   const download = () => {
     if (checking || !matched) return
-    void run('download', async () => {
-      const transfer = await assembleB2Transfer(matched, work, review)
-      return () => saveBlob(new Blob([JSON.stringify(transfer)], { type: 'application/json' }), 'b2-transfer.json')
+    void run('download', async (signal) => {
+      const fresh = await readB2ForDownload(work, review, signal)
+      const transfer = await assembleB2Transfer(matched, work, fresh)
+      return () => {
+        if (!sameB2Approval(fresh, latestReview.current)) throw new Error('B2 approval changed.')
+        saveBlob(new Blob([JSON.stringify(transfer)], { type: 'application/json' }), 'b2-transfer.json')
+      }
     })
   }
   return { matched, select, seal, download, busy, issue }
@@ -222,14 +237,14 @@ function ConfirmedPacket({
         </button>
       ) : (
         <>
-          <label>
+          <label className="b2-consent">
             <input
               type="checkbox"
               checked={confirmed}
               disabled={busy}
               onChange={(event) => confirm(event.target.checked)}
-            />{' '}
-            I reviewed this B2 and confirm the reason and destination.
+            />
+            <span>I reviewed this B2 and confirm the reason and destination.</span>
           </label>
           <button
             type="button"

@@ -1,4 +1,5 @@
 import type {
+  RetainedB2DigestReceipt,
   RetainedB2DigestReview,
   RetainedB2DigestSealRequest,
   RetainedB2DigestViewRequest,
@@ -83,6 +84,36 @@ export async function readB2(work: RetainedWork, signal: AbortSignal) {
   const review = parseRetainedB2DigestReview(await request(work, '', signal))
   requireMatch(currentReview(review, work))
   return review
+}
+
+function sameReceipt(expected: RetainedB2DigestReceipt, fresh: RetainedB2DigestReceipt) {
+  return (
+    expected.transferId === fresh.transferId &&
+    expected.approvalId === fresh.approvalId &&
+    expected.viewId === fresh.viewId &&
+    expected.sealedAt === fresh.sealedAt &&
+    expected.packageSha256 === fresh.packageSha256
+  )
+}
+
+export function sameB2Approval(expected: RetainedB2DigestReview, fresh: RetainedB2DigestReview) {
+  return (
+    expected.viewed &&
+    fresh.viewed &&
+    expected.versionId === fresh.versionId &&
+    expected.packageSha256 === fresh.packageSha256 &&
+    expected.expiresAt === fresh.expiresAt &&
+    expected.receipt !== null &&
+    fresh.receipt !== null &&
+    sameReceipt(expected.receipt, fresh.receipt)
+  )
+}
+
+export async function readB2ForDownload(work: RetainedWork, review: RetainedB2DigestReview, signal: AbortSignal) {
+  requireMatch(review.viewed && review.receipt !== null && currentReview(review, work))
+  const fresh = await readB2(work, signal)
+  requireMatch(sameB2Approval(review, fresh))
+  return fresh
 }
 
 // Preview stays on the device. Only explicit approval starts the signed view then seal sequence.

@@ -12,6 +12,8 @@ The original signed Work screen uses the existing retained B2 flag and pilot per
 
 File selection and preview send no requests. One deliberate confirmation creates a signed view and then seals it if the view reply was received and the Work remains current. The signed API receives the pinned version and package digest, consent, and signed operation identifiers. The one-use view fences subsequent attempts. After a lost acknowledgement the screen reads the original signed receipt. Reload before approval permits selecting the file again. Reload after approval requires selecting the same file before reassembling the transfer.
 
+Each download checks the original receipt through a fresh signed GET before assembling the local transfer. It stops if the reviewed grant is closed, no longer available, expired or changed. Work and approval still have to match when Studio saves the file.
+
 The local transfer has the five unchanged archived payloads and a fresh Build brief referencing the new approval, transfer, signed view, whole packet digest, exact Work, reviewed destination and original B2 provenance. The download includes an independently computed file inventory and local manifest digest. That local digest is separate from the signed server receipt, which binds the selected package digest. Execution, checkout edits, local tests and any repository write require their own owner authorization.
 
 ## Verification

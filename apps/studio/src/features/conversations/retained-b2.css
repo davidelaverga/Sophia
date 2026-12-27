@@ -27,6 +27,21 @@
   display: block;
   padding-block: 12px;
 }
+.retained-b2 .b2-consent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding-block: 8px;
+  cursor: pointer;
+}
+.retained-b2 .b2-consent input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+}
 .retained-b2 pre {
   max-height: 34vh;
   padding: 12px;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import type { RetainedB2DigestReview } from '@sophia/contracts'
-import { approveB2, currentReview, readB2 } from './retained-b2.ts'
+import { approveB2, currentReview, readB2, readB2ForDownload } from './retained-b2.ts'
 
 const scope = { projectId: randomUUID(), actorId: randomUUID(), conversationId: randomUUID() }
 const work = { ...scope, token: 'fixture', current: () => true }
@@ -92,4 +92,60 @@ test('an unconfirmed view or stale identity between view and seal stops before t
   current = true
   await assert.rejects(approveB2(newWork, review, signal), /lost view/)
   assert.equal(network.mock.callCount(), 2)
+})
+
+test('each export reads the exact signed Work receipt without a body or idempotency key', async (t) => {
+  const sealed = { ...review, viewed: true, receipt }
+  const route = `/api/v1/projects/${scope.projectId}/explore/retained-b2-digest/${scope.conversationId}`
+  const network = t.mock.method(globalThis, 'fetch', (url: string, init: RequestInit) => {
+    assert.equal(new URL(url, 'http://localhost').pathname, route)
+    assert.equal(init.method ?? 'GET', 'GET')
+    assert.equal(init.cache, 'no-store')
+    assert.equal(init.body, undefined)
+    const headers = new Headers(init.headers)
+    assert.equal(headers.get('Authorization'), 'Bearer fixture')
+    assert.equal(headers.has('Idempotency-Key'), false)
+    return Promise.resolve(reply(sealed))
+  })
+  assert.deepEqual(await readB2ForDownload(work, sealed, signal), sealed)
+  assert.deepEqual(await readB2ForDownload(work, sealed, signal), sealed)
+  assert.equal(network.mock.callCount(), 2)
+
+  for (const status of [403, 422, 503]) {
+    network.mock.mockImplementation(() => Promise.resolve(new Response(null, { status })))
+    await assert.rejects(readB2ForDownload(work, sealed, signal))
+  }
+  network.mock.mockImplementation(() => Promise.reject(new Error('unavailable')))
+  await assert.rejects(readB2ForDownload(work, sealed, signal))
+  assert.equal(network.mock.callCount(), 6)
+})
+
+test('export refuses a changed seal, digest, version, expiry, consent or current Work', async (t) => {
+  const sealed = { ...review, viewed: true, receipt }
+  let current = true
+  const exactWork = { ...work, current: () => current }
+  const network = t.mock.method(globalThis, 'fetch', () => Promise.resolve(reply(sealed)))
+  const changedDigest = 'b'.repeat(64)
+  for (const changed of [
+    { ...sealed, receipt: null },
+    { ...sealed, viewed: false },
+    { ...sealed, versionId: randomUUID() },
+    { ...sealed, packageSha256: changedDigest, receipt: { ...receipt, packageSha256: changedDigest } },
+    { ...sealed, expiresAt: new Date(0).toISOString() },
+    { ...sealed, expiresAt: new Date(Date.parse(sealed.expiresAt) + 60_000).toISOString() },
+    { ...sealed, receipt: { ...receipt, approvalId: randomUUID() } },
+    { ...sealed, receipt: { ...receipt, transferId: randomUUID() } },
+    { ...sealed, receipt: { ...receipt, viewId: randomUUID() } },
+    { ...sealed, receipt: { ...receipt, sealedAt: new Date(Date.parse(receipt.sealedAt) + 1000).toISOString() } },
+  ]) {
+    network.mock.mockImplementation(() => Promise.resolve(reply(changed)))
+    await assert.rejects(readB2ForDownload(exactWork, sealed, signal))
+  }
+  network.mock.mockImplementation(() => {
+    current = false
+    return Promise.resolve(reply(sealed))
+  })
+  await assert.rejects(readB2ForDownload(exactWork, sealed, signal))
+  await assert.rejects(readB2ForDownload(exactWork, sealed, signal))
+  assert.equal(network.mock.callCount(), 11)
 })
