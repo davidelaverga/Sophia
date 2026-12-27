@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="top"><span class="orb" aria-hidden="true"></span><b>Sophia</b><span class="soft">Design studio, first step</span></header>
+<main>
+  <section id="bring" aria-labelledby="bring-title">
+    <h1 id="bring-title">Bring what you like</h1>
+    <p class="lead">Sophia looks at it, writes down what makes it special, and builds new screens in that spirit. Names, logos, photos and sentences of what you bring stay out.</p>
+    <form class="tray" id="tray">
+      <label class="address"><span class="icon-slot" data-ui="link"></span><input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a link, or drop a picture or a PDF anywhere on this page" aria-label="Link to a website or an app page"></label>
+      <button class="button quiet" type="submit">Open the link</button>
+      <button class="button" type="button" id="choose"><span class="icon-slot" data-ui="plus"></span>Choose files</button>
+      <input id="files" type="file" multiple accept="image/*,application/pdf" hidden>
+    </form>
+    <div class="cards" id="cards"></div>
+    <p class="soft small">Pictures and documents are sent to OpenAI to be read. Links are opened on this computer in a clean browser without your sign-ins, and pictures of the page are sent too.</p>
+  </section>
+
+  <section id="want" aria-labelledby="want-title">
+    <div class="want-left">
+      <h2 id="want-title">What are the screens for?</h2>
+      <textarea id="wish" rows="2" aria-label="What the screens are for">the main screen of a team workspace app</textarea>
+      <div class="ideas" id="ideas"></div>
+      <div class="who" id="who" role="group" aria-label="Who writes the screens"></div>
+      <div class="go"><button class="button big" type="button" id="make">Make the screens</button><p class="soft small" id="ready" role="status"></p></div>
+    </div>
+    <div class="want-right" id="shared"></div>
+  </section>
+
+  <section id="screens" aria-labelledby="screens-title" hidden>
+    <div class="head"><div><h2 id="screens-title">Your screens</h2><p class="soft" id="how" role="status"></p></div><button class="button quiet" type="button" id="stop" hidden>Stop</button></div>
+    <div id="bar-slot"><div class="bar" id="bar" role="group" aria-label="The look that all screens share"></div></div>
+    <div id="rows"></div>
+  </section>
+</main>
+<dialog id="large" aria-label="One screen, large" tabindex="-1"></dialog>
+<div class="drop" id="drop" hidden><p>Let go to bring it</p></div>
+</body>
+</html>
