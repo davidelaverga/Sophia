@@ -1,0 +1,564 @@
+<style>
+*{box-sizing:border-box}
+:root{--ink:#2b2836;--violet:#7c5cff;--deep:#593bc6;--green:#187456;--amber:#90600a;--red:#b33645;--muted:#696573;--paper:#f6f5f0}
+body{margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font:16px/1.4 "Studio Sans",Arial,sans-serif}
+button,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px;background:#f1eff7;color:var(--ink);padding:12px 15px;font-weight:600;transition:background .15s,transform .15s}
+button:hover:not(:disabled){background:#e9e3ff}
+button:active:not(:disabled){transform:scale(.98)}
+button:focus-visible,input:focus-visible{outline:3px solid #9d83ff;outline-offset:4px}
+button:disabled{cursor:default}
+canvas#world{position:fixed;inset:0;width:100%;height:100%;display:block}
+#mast{position:fixed;top:27px;left:34px;pointer-events:none;max-width:calc(100% - 380px)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,2.55vw,40px);letter-spacing:-1.2px;line-height:1.14;font-weight:750}
+#mast p{color:var(--muted);margin-top:8px}
+#clock{position:fixed;right:365px;top:32px;display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;background:white;padding:10px 16px;border-radius:16px;box-shadow:0 4px 18px #32265309;pointer-events:none}
+#clock i,.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e8ac3e;flex:none}
+#clock b{font-size:19px}
+.card{background:#fff;border-radius:18px;box-shadow:0 9px 32px #3025450b,0 2px 5px #30254504}
+#lesson{position:fixed;right:22px;top:26px;width:300px;padding:23px;max-height:calc(100vh - 52px);overflow:auto}
+.eyebrow{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:650;color:var(--deep);margin-bottom:16px}
+.spark{width:27px;height:27px;display:inline-grid;place-items:center;border-radius:50%;background:#eee9ff;color:var(--deep);font-size:19px}
+h2{font-size:23px;line-height:1.22;letter-spacing:-.55px;margin-bottom:13px}
+#lesson p{margin:11px 0;color:#534e60}
+#lesson strong{color:var(--ink)}
+.answers{display:grid;gap:9px;margin-top:19px}
+.answer{display:flex;gap:11px;align-items:center;text-align:left;width:100%;background:#f5f3fa;font-weight:500;line-height:1.35;padding:13px}
+.letter{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:white;font-weight:650;color:var(--deep);flex:none}
+.link{background:transparent;color:var(--deep);font-size:15px;padding:11px 5px}
+#lesson .link{display:block;margin:10px auto 0}
+.primary{background:var(--violet);color:#fff;text-shadow:0 1px 2px #3a1690;font-weight:700}
+.primary:hover:not(:disabled){background:#6845ed}
+#lesson .primary{width:100%;margin-top:13px}
+#lesson .note{padding:14px;background:#f5f2ff;border-radius:13px;margin-top:16px}
+#lesson .note p{margin:5px 0 0}
+#lesson .success{background:#eaf7ef;color:var(--green)}
+#lesson .failure{background:#fff0ed;color:var(--red)}
+#lesson .success p,#lesson .failure p{color:inherit}
+#lesson .small{font-size:15px;color:var(--muted)}
+#lesson .line{height:1px;background:#eeebf2;margin:20px 0}
+#lesson .event{display:flex;justify-content:space-between;gap:10px;margin:10px 0;font-variant-numeric:tabular-nums}
+#lesson .event b{white-space:nowrap}
+#lesson .event.active{color:var(--deep)}
+#lesson .event.done{color:var(--green)}
+#lesson .event.caught{color:var(--red)}
+#help{position:fixed;left:32px;bottom:231px;max-width:calc(100% - 395px);display:flex;align-items:center;gap:10px;color:#615b70;pointer-events:none;font-size:15px}
+#help span:first-child{display:grid;place-items:center;background:#e9e5f3;border-radius:50%;width:23px;height:23px;color:var(--deep);font-weight:700;flex:none}
+#labels{position:fixed;inset:0;pointer-events:none}
+.tag{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center;font-size:17px;font-weight:700;letter-spacing:-.3px}
+.tag small{display:block;font-size:14px;font-weight:500;letter-spacing:0;color:var(--muted);margin-top:2px}
+.tag.sophia{color:var(--deep)}
+#bubble{position:absolute;transform:translate(-50%,-100%);background:white;box-shadow:0 5px 15px #28213512;border-radius:14px;padding:8px 13px;font-weight:650;white-space:nowrap;font-size:15px}
+#bubble:after{content:"";position:absolute;bottom:-6px;left:45%;border:7px solid transparent;border-top-color:white;border-bottom:0}
+#dock{position:fixed;left:24px;right:342px;bottom:20px}
+#timeline{height:105px;position:relative;margin-bottom:10px;padding:0 16px}
+#timeline svg{width:100%;height:105px;overflow:visible;display:block}
+#controls{display:grid;grid-template-columns:minmax(150px,1fr) minmax(150px,1fr) minmax(220px,1.35fr) auto;align-items:center;gap:21px;padding:17px 20px;min-height:105px}
+.control{min-width:0}
+.control label,.control .caption{font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:nowrap;margin-bottom:11px}
+output{font-weight:700;color:var(--deep);font-variant-numeric:tabular-nums}
+input[type=range]{display:block;width:100%;height:23px;margin:0;accent-color:var(--violet);cursor:pointer}
+input:disabled{cursor:default}
+#controls.quiet .control{opacity:.72}
+#controls.quiet .actions{opacity:.6}
+.segment{display:flex;background:#f1eff6;padding:4px;border-radius:12px}
+.segment button{padding:8px 6px;font-size:14px;flex:1;white-space:nowrap;background:transparent;border-radius:9px}
+.segment button[aria-pressed=true]{background:white;color:var(--deep);box-shadow:0 2px 6px #2d205013}
+.actions{display:flex;align-items:center;gap:8px}
+#run{min-width:86px;padding:13px 17px;white-space:nowrap}
+#reset{font-size:14px;padding:12px 9px;background:transparent;color:var(--deep);white-space:nowrap}
+#reset:hover:not(:disabled){background:#f1eeff}
+@media(max-width:1350px){
+#controls{gap:14px;padding:16px}
+.control label,.control .caption{font-size:14px}
+#run{min-width:73px;padding:13px}
+#reset{padding:12px 5px}
+.actions{gap:3px}
+}
+@media(max-height:800px){
+#mast{top:22px}
+#lesson{top:20px;padding:21px}
+#help{bottom:231px}
+#clock{top:24px}
+}
+</style>
+<canvas id="world" aria-label="A person speaks to Sophia, who sends commands through a permission gate to a computer."></canvas>
+<header id="mast">
+  <h1>Can “stop” catch the email?</h1>
+  <p>Sophia is sending a message and a file to the team.</p>
+</header>
+<div id="clock"><i></i><b id="time">0.0 s</b></div>
+<div id="labels">
+  <div class="tag" id="personLabel">You<small>Speaking</small></div>
+  <div class="tag sophia" id="sophiaLabel">Sophia<small>Listening &amp; acting</small></div>
+  <div class="tag" id="gateLabel">Send gate<small>Open</small></div>
+  <div class="tag" id="computerLabel">Computer<small>Ready</small></div>
+  <div id="bubble" hidden></div>
+</div>
+<div id="help"><span>i</span><span id="explain">Try pressing a part to see what it does.</span></div>
+<aside id="lesson" class="card" aria-live="polite"></aside>
+<section id="dock">
+  <div id="timeline" aria-label="Time line showing command arrival times, when you say stop and when Sophia hears it">
+    <svg id="times" role="img"></svg>
+  </div>
+  <div id="controls" class="card">
+    <div class="control">
+      <label for="say">Say stop at <output id="sayOut">4.2 s</output></label>
+      <input id="say" type="range" min=".5" max="6" step=".1" value="4.2">
+    </div>
+    <div class="control">
+      <label for="delay">Time to be heard <output id="delayOut">0.6 s</output></label>
+      <input id="delay" type="range" min=".1" max="1.5" step=".1" value=".6">
+    </div>
+    <div class="control">
+      <div class="caption">Before sending</div>
+      <div class="segment">
+        <button id="direct" aria-pressed="true">Just send</button>
+        <button id="ask" aria-pressed="false">Ask me first</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="run">▶ Run</button>
+      <button id="reset">Start again</button>
+    </div>
+  </div>
+</section>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const T=S3.THREE;
+const commands=["Open mail","Write text","Attach file","Send"];
+const question="You say “stop” at 4.2 seconds. What will happen?";
+const answers=["The email goes out.","The file is attached, but the email stays put.","Sophia stops before attaching the file."];
+const controls=[
+ {name:"Say stop at",kind:"value",min:.5,max:6,step:.1,unit:"s",does:"Choose when you start saying stop."},
+ {name:"Time to be heard",kind:"value",min:.1,max:1.5,step:.1,unit:"s",does:"Choose how long Sophia takes to hear and understand stop."},
+ {name:"Before sending",kind:"choice",options:["Just send","Ask me first"],does:"Send immediately or wait for your yes. In this exercise you only say stop."},
+ {name:"Run",kind:"do",does:"Run the four commands and your stop from the beginning."},
+ {name:"Start again",kind:"do",does:"Clear the computer and rewind, keeping your choices."}
+];
+const initial=()=>({say:42,delay:6,ask:false,now:0,phase:"ready",stage:"question",guess:-1,info:""});
+let v=initial();
+const fmt=n=>(n/10).toFixed(1)+" s";
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const descriptions={
+ person:"Your voice streams to Sophia as you speak, including the word “stop”.",
+ sound:"The moving sound bars carry your words to Sophia without waiting for a whole sentence.",
+ sophia:"Sophia listens while sending one small command every second.",
+ track:"Each command travels for 0.6 seconds before the computer acts on it.",
+ gate:"With Ask me first, this gate holds Send until you say yes; earlier commands still pass.",
+ computer:"The computer does each command as it arrives, and stop cannot undo it.",
+ packet:"This is one instruction on its way to the computer."
+};
+function derive(a){
+ const heard=a.say+a.delay, now=a.now, isRun=a.phase==="running", end=heard+7;
+ const stopped=now>=heard, said=now>=a.say;
+ const tasks=commands.map((name,i)=>{
+  const start=10+i*10,arrival=start+6,blocked=i===3&&a.ask;
+  const wouldDo=arrival<heard&&!blocked;
+  const done=wouldDo&&now>=arrival;
+  const caught=stopped&&!done;
+  const launched=start<heard&&now>=start;
+  const held=blocked&&launched&&now>=arrival&&!stopped;
+  const flying=launched&&!done&&!held&&!stopped;
+  const progress=clamp((Math.min(now,heard)-start)/6,0,1);
+  const status=done?"Done":caught?(launched?"Caught":"Not started"):held?"Waiting for yes":flying?"Travelling":"Waiting";
+  return {name,start,arrival,done,caught,launched,held,flying,progress,status,blocked,wouldDo};
+ });
+ const doneCount=tasks.filter(q=>q.done).length;
+ const finalCount=tasks.filter(q=>q.wouldDo).length;
+ const correct=finalCount===4?0:finalCount===3?1:2;
+ const shown=tasks.find(q=>q.flying||q.held||(q.launched&&q.caught));
+ const gateClosed=a.ask&&now>=39&&heard>40;
+ const success=doneCount===3&&a.phase==="finished";
+ const screen=["Desktop","Mail open","Text written","File attached","Sent"][doneCount];
+ const waiting=tasks[3].held;
+ const clockColor=a.phase==="finished"?"#278464":isRun?"#7c5cff":"#e4aa39";
+ let reason="";
+ if(doneCount===4)reason="Send happened at 4.6 s, before Sophia heard stop at "+fmt(heard)+".";
+ else if(doneCount<3)reason="Sophia heard stop at "+fmt(heard)+", before the file could be attached at 3.6 s.";
+ else if(a.ask&&heard>46)reason="The gate held Send while it waited for your yes. Stop cancelled it.";
+ else reason="The file arrived at 3.6 s. Sophia heard stop at "+fmt(heard)+", in time to catch Send.";
+ const bubble=stopped?"Stop heard":said?"“Stop!”":waiting?"Waiting for yes":isRun&&now<15?"“Email the team…”":"";
+ const speech=said&&!stopped?clamp((now-a.say)/a.delay,0,1):0;
+ const state={
+  "Say stop at":a.say/10,"Time to be heard":a.delay/10,"Before sending":a.ask?"Ask me first":"Just send",
+  "Time":Math.round(now*100)/1000,"Run":a.phase,"Stop heard at":heard/10,
+  "Stop spoken":said,"Stop heard":stopped,"Mail open":doneCount>=1,"Text written":doneCount>=2,
+  "File attached":doneCount>=3,"Email sent":doneCount===4,"Waiting for permission":waiting,
+  "Send gate":a.ask?(gateClosed?"Closed":"Armed"):"Open",
+  "Computer":screen,"Goal reached":success,"Round":a.stage,
+  "Guess":a.guess<0?"":answers[a.guess],"In transit":shown&&shown.flying?shown.name:""
+ };
+ tasks.forEach(q=>{state[q.name]=q.status;state[q.name+" arrival time"]=q.arrival/10});
+ return {...a,heard,end,isRun,stopped,said,tasks,doneCount,finalCount,correct,shown,gateClosed,success,screen,waiting,clockColor,reason,bubble,speech,state,
+  locked:a.stage==="question"||a.stage==="watching"||a.stage==="result",
+  infoText:descriptions[a.info]||"Try pressing a part to see what it does."};
+}
+let current=derive(v);
+const canvas=$("world");
+const W=innerWidth,H=innerHeight;
+const scale=Math.min((W-382)/11.7,(H-345)/5.05);
+const tx=170/scale, ty=1.1-(H/2-(H-155)/2)/(.954*scale);
+let ready=false;
+const st=S3.open(canvas,{size:H/scale,cameras:{hero:{position:[tx,ty+5.1,16],target:[tx,ty,0],zoom:1}},each(dt,t){
+ if(!ready)return;
+ placeLabels();
+}});
+const add=p=>st.add(p);
+function press(part,key){st.press(part,()=>{v={...v,info:key};render()});return part}
+function group(){
+ const group=new T.Group();
+ const part={group};
+ st.add(part);
+ return part;
+}
+function mesh(parent,geo,col,x,y,z,rough=.66){
+ const mat=new T.MeshStandardMaterial({color:col,roughness:rough});
+ const m=new T.Mesh(geo,mat);
+ m.position.set(x,y,z);
+ m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function box(parent,w,h,d,col,x,y,z){return mesh(parent,new T.BoxGeometry(w,h,d),col,x,y,z)}
+function cyl(parent,rt,rb,h,col,x,y,z){return mesh(parent,new T.CylinderGeometry(rt,rb,h,64),col,x,y,z)}
+const bases=group();
+const base=bases.group;
+function plinth(x,r,color){
+ cyl(base,r,r+.025,.16,color,x,-.02,0);
+ cyl(base,r-.06,r-.04,.055,0xffffff,x,.084,0);
+}
+plinth(-4.75,.91,0xd7d1e8);
+plinth(-1.82,.95,0xd0c3f9);
+const person=press(add(S3.person({at:[-4.75,.115,0],turn:.65,color:"blue",skin:"#c58a68",hair:"ink"})),"person");
+const sophia=press(add(S3.orb({at:[-1.82,1.3,0],r:.63})),"sophia");
+const rings=group();
+for(let i=0;i<2;i++){
+ const ring=mesh(rings.group,new T.TorusGeometry(.65+i*.12,.022,10,68),i?0xc9baf9:0x9e82f7,-1.82,.24+i*.11,0);
+ ring.rotation.x=Math.PI/2;
+}
+const wave=press(add(S3.wave({bars:11,color:"violet",h:.61,at:[-3.33,1.38,0]})),"sound");
+const soundPath=add(S3.track({points:[[-4.36,1.54,.1],[-3.34,1.54,.1],[-2.28,1.45,.1]],r:.016,color:"lilac",opacity:.42}));
+const stopWord=add(S3.packet({text:"Stop",color:"amber",w:.72,h:.4}));
+const path=press(add(S3.track({points:[[-1.22,1.13,0],[-.42,1.13,0],[.55,1.13,0],[1.42,1.13,0],[2.26,1.13,0]],r:.047,color:"lilac",opacity:1})),"track");
+const arrows=group();
+for(let i=0;i<4;i++){
+ const x=-.83+i*.83;
+ const a=mesh(arrows.group,new T.ConeGeometry(.104,.19,16),0x9b84e8,x,1.13,0);
+ a.rotation.z=-Math.PI/2;
+}
+press(arrows,"track");
+const gateBase=press(add(S3.floor({text:"",w:1.13,d:1.75,color:"cream",at:[1.02,0,0]})),"gate");
+const gate=press(add(S3.gate({w:1.38,h:1.79,color:"green",at:[1.02,.11,0]})),"gate");
+const packet=press(add(S3.packet({text:"Open mail",color:"violet",w:1.43,h:.47})),"packet");
+const laptop=group(),lg=laptop.group;
+lg.position.set(3.84,0,0);
+box(lg,3.63,.14,2.02,0x9995a8,0,.10,.08);
+box(lg,3.58,.06,1.98,0xd4d1df,0,.20,.08);
+box(lg,3.53,2.43,.16,0x3c374f,0,1.41,-.68);
+box(lg,3.44,2.31,.045,0x292538,0,1.415,-.586);
+for(let r=0;r<4;r++)for(let j=0;j<13;j++){
+ box(lg,.204,.038,.137,0x777288,(j-6)*.239,.25,-.32+r*.18);
+}
+box(lg,1.1,.025,.4,0xb3afc2,0,.244,.72);
+box(lg,.75,.025,.07,0x645c79,0,.19,1.09);
+press(laptop,"computer");
+function roundRect(c,x,y,w,h,r,color){
+ c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=color;c.fill();
+}
+function drawMail(c,w,h){
+ const d=current;
+ c.save();c.scale(w/660,h/420);
+ c.fillStyle="#f7f6fc";c.fillRect(0,0,660,420);
+ function text(s,x,y,size=29,color="#2b2836",weight=500){
+  c.fillStyle=color;c.font=weight+" "+size+"px 'Studio Sans', Arial, sans-serif";c.textBaseline="middle";c.fillText(s,x,y);
+ }
+ function envelope(x,y,s,col){
+  roundRect(c,x,y,s,s*.68,8,col);
+  c.strokeStyle="white";c.lineWidth=5;c.beginPath();c.moveTo(x+5,y+6);c.lineTo(x+s/2,y+s*.39);c.lineTo(x+s-5,y+6);c.stroke();
+ }
+ if(!d.doneCount){
+  c.fillStyle="#eae6f8";c.fillRect(0,0,660,420);
+  roundRect(c,253,99,154,145,32,"#ffffff");
+  envelope(280,135,100,"#7c5cff");
+  text("Mail",301,283,32,"#56478a",650);
+  roundRect(c,200,367,260,35,17,"#d9d2f0");
+  ["#8267da","#779cae","#e3a945","#8fb7a3"].forEach((col,i)=>roundRect(c,251+i*46,373,24,23,5,col));
+ }else{
+  c.fillStyle="#fff";c.fillRect(0,0,660,420);
+  c.fillStyle=d.doneCount===4?"#e4f5ec":"#eee9ff";c.fillRect(0,0,660,74);
+  envelope(24,22,45,d.doneCount===4?"#218460":"#7753e4");
+  text(d.doneCount===4?"Sent":"New message",89,39,32,d.doneCount===4?"#187456":"#4b368f",700);
+  text("To",25,113,25,"#777180");
+  text("Team",97,113,29,"#393345",600);
+  c.fillStyle="#e7e4ee";c.fillRect(25,144,610,2);
+  if(d.doneCount>=2){
+   text("Hi team,",28,186,29);
+   text("Here’s the file for today.",28,228,29);
+  }else{
+   c.fillStyle="#8674dd";c.fillRect(30,170,3,32);
+  }
+  if(d.doneCount>=3){
+   roundRect(c,25,267,253,56,13,"#eeeaf9");
+   c.strokeStyle="#7659c9";c.lineWidth=4;c.beginPath();c.moveTo(45,282);c.lineTo(45,302);c.quadraticCurveTo(45,316,60,311);c.lineTo(67,306);c.lineTo(67,281);c.stroke();
+   text("Notes.pdf",85,296,27,"#56418d",600);
+  }
+  if(d.doneCount===4){
+   roundRect(c,25,350,605,50,12,"#e6f5ec");
+   text("✓  Delivered to the team",43,375,27,"#187456",650);
+  }else{
+   const held=d.waiting;
+   roundRect(c,held?293:479,349,held?340:154,51,12,held?"#fff0ce":"#7253cb");
+   text(held?"Waiting for your yes":"Send",held?311:520,376,27,held?"#835308":"white",650);
+  }
+ }
+ c.restore();
+}
+const screen=press(add(S3.screen({w:3.32,h:2.13,at:[3.84,1.42,-.55],draw:drawMail})),"computer");
+const anchors={};
+function anchor(id,x,y,z){
+ const p=group();p.group.position.set(x,y,z);anchors[id]=p;return p;
+}
+anchor("personLabel",-4.75,-.46,.52);
+anchor("sophiaLabel",-1.82,-.46,.52);
+anchor("gateLabel",1.02,-.46,.52);
+anchor("computerLabel",3.84,-.46,.52);
+anchor("personTalk",-4.75,2.38,0);
+anchor("sophiaTalk",-1.82,2.28,0);
+anchor("gateTalk",1.02,2.35,0);
+function position(el,p){
+ const q=st.where(p);
+ el.style.left=q.x+"px";el.style.top=q.y+"px";
+}
+function placeLabels(){
+ for(const id of ["personLabel","sophiaLabel","gateLabel","computerLabel"])position($(id),anchors[id]);
+ if(current.bubble)position($("bubble"),anchors[current.stopped?"sophiaTalk":current.said?"personTalk":current.waiting?"gateTalk":"personTalk"]);
+}
+let lastScreen="",lastPacket="",lastGate="",lastLesson="",lastTimeline="";
+function drawScene(d){
+ const t=d.now/10;
+ sophia.set(d.isRun&&!d.stopped?.56+.27*Math.sin(t*8):.22);
+ wave.set(d.stopped?.08:d.isRun?.78:.37,t);
+ stopWord.show(d.said&&!d.stopped);
+ if(d.said&&!d.stopped)stopWord.ride(soundPath,d.speech);
+ const gkey=[d.gateClosed,d.ask].join();
+ if(lastGate!==gkey){
+  gate.set(d.gateClosed?0:1);
+  gate.paint(d.gateClosed?"amber":d.ask?"blue":"green");
+  lastGate=gkey;
+ }
+ const q=d.shown;
+ packet.show(!!q);
+ if(q){
+  const key=q.name+q.status;
+  if(key!==lastPacket){
+   packet.write(q.caught?"×  "+q.name:q.name);
+   packet.paint(q.caught?"red":q.held?"amber":"violet");
+   lastPacket=key;
+  }
+  const u=q.blocked?Math.min(.53,q.progress):q.progress;
+  packet.ride(path,u);
+  const pt=path.at(u);
+  const fall=q.caught?clamp((d.now-d.heard)/4,0,1):0;
+  packet.group.position.set(pt[0],pt[1]+.23-.69*fall,pt[2]+.23+.22*fall);
+  packet.group.rotation.z=-.38*fall;
+ }
+ const sk=d.doneCount+":"+d.waiting;
+ if(lastScreen!==sk){lastScreen=sk;screen.redraw()}
+ $("personLabel").querySelector("small").textContent=d.said?"Said stop":d.isRun?"Speaking":"Ready to speak";
+ $("sophiaLabel").querySelector("small").textContent=d.stopped?"Stopped":d.isRun?"Listening & acting":"Listening";
+ $("gateLabel").querySelector("small").textContent=d.gateClosed?(d.stopped?"Send blocked":"Needs your yes"):d.ask?"Will ask first":"Open";
+ $("computerLabel").querySelector("small").textContent=d.screen;
+ $("bubble").hidden=!d.bubble;
+ $("bubble").textContent=d.bubble;
+ $("bubble").style.color=d.stopped?"#593bc6":d.said||d.waiting?"#895509":"#2b2836";
+ placeLabels();
+}
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function timeline(d){
+ const svg=$("times"),w=svg.clientWidth||850;
+ const key=[w,d.say,d.delay,d.ask,d.now,d.phase].join(",");
+ if(lastTimeline===key)return;
+ lastTimeline=key;
+ const x=n=>25+(w-50)*n/80;
+ const y=57;
+ let s="";
+ const line=(a,b,c,e,col,width=1,dash="")=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${e}" stroke="${col}" stroke-width="${width}" stroke-linecap="round" ${dash?'stroke-dasharray="'+dash+'"':""}/>`;
+ const label=(tx,ty,str,col,size=14,anchor="middle",weight=500)=>`<text x="${tx}" y="${ty}" text-anchor="${anchor}" fill="${col}" font-family="Studio Sans,Arial,sans-serif" font-size="${size}" font-weight="${weight}">${esc(str)}</text>`;
+ s+=line(x(0),y,x(80),y,"#d9d5e0",3);
+ if(d.now>0)s+=line(x(0),y,x(d.now),y,"#7c5cff",3);
+ for(let i=0;i<=8;i++){
+  s+=line(x(i*10),y-4,x(i*10),y+4,"#b6afc5",1.4);
+ }
+ s+=label(x(0),80,"0 s","#716b7c",13);
+ s+=label(x(80),80,"8 s","#716b7c",13);
+ for(const q of d.tasks){
+  const px=x(q.arrival),col=q.done?"#187456":q.caught?"#a23a48":q.held?"#895509":"#585365";
+  const fill=q.done?"#268562":q.caught?"#b94a57":q.held?"#d89d29":"#aaa1ba";
+  s+=`<circle cx="${px}" cy="${y}" r="6.4" fill="${fill}" stroke="#f6f5f0" stroke-width="2"/>`;
+  if(q.caught)s+=line(px-2.2,y-2.2,px+2.2,y+2.2,"white",1.4)+line(px-2.2,y+2.2,px+2.2,y-2.2,"white",1.4);
+  if(q.done)s+=`<path d="M${px-3},57 l2,2 l4,-4" stroke="white" stroke-width="1.6" fill="none"/>`;
+  s+=label(px,80,q.name,col,14,"middle",600);
+  s+=label(px,98,fmt(q.arrival),col,13);
+ }
+ const a=x(d.say),b=x(d.heard);
+ s+=line(a,23,a,51,"#b57c18",1.7,"3 3");
+ s+=line(b,43,b,51,"#7355cd",1.7);
+ s+=`<path d="M${a-5},47 h10 l-5,7z" fill="#b57c18"/><path d="M${b-5},47 h10 l-5,7z" fill="#7355cd"/>`;
+ const ax=clamp(a,74,w-74),bx=clamp(b,81,w-81);
+ s+=label(ax,18,"Say stop · "+fmt(d.say),"#885909",15,"middle",650);
+ s+=label(bx,39,"Heard · "+fmt(d.heard),"#593bc6",15,"middle",650);
+ if(d.phase!=="ready"){
+  const cx=x(d.now);
+  s+=`<circle cx="${cx}" cy="57" r="9" fill="none" stroke="#7656ed" stroke-width="2.5"/>`;
+ }
+ svg.setAttribute("viewBox",`0 0 ${w} 105`);
+ svg.innerHTML=s;
+}
+function lesson(d){
+ const key=[d.stage,d.guess,d.phase,d.said,d.stopped,d.doneCount,d.tasks.map(q=>q.status).join(),d.say,d.delay,d.ask].join("|");
+ if(lastLesson===key)return;
+ lastLesson=key;
+ const intro=(s)=>`<div class="eyebrow"><span class="spark">✦</span>${s}</div>`;
+ const skip=`<button class="link" data-skip>Just show me →</button>`;
+ let h="";
+ if(d.stage==="question"){
+  h=intro("Make a prediction")+`<h2>${question}</h2>
+   <p>It takes <strong>${fmt(d.delay)}</strong> for Sophia to hear you. She can send without asking first.</p>
+   <div class="answers">${answers.map((a,i)=>`<button class="answer" data-answer="${i}"><span class="letter">${i+1}</span><span>${a}</span></button>`).join("")}</div>${skip}`;
+ }else if(d.stage==="watching"){
+  h=intro("Watch what happens")+`<h2>${d.stopped?"Sophia heard stop.":d.said?"You said “stop”.":"Follow the commands."}</h2>
+   <p>${d.guess<0?"Watch the computer as each command arrives.":"Your guess: <strong>"+answers[d.guess]+"</strong>"}</p>
+   <div class="line"></div>`+
+   d.tasks.map(q=>`<div class="event ${q.done?"done":q.caught?"caught":q.flying?"active":""}"><span>${q.name}</span><b>${q.done?"✓ Done":q.flying?"On its way":q.caught?"Stopped":fmt(q.arrival)}</b></div>`).join("")+
+   `<div class="note"><strong>${d.stopped?"Stop heard":d.said?"Sound is travelling":"Sophia is listening"}</strong><p>${d.said?"You spoke at "+fmt(d.say)+". Sophia "+(d.stopped?"heard":"will hear")+" it at "+fmt(d.heard)+".":"She acts one step at a time, even while you talk."}</p></div>`;
+ }else if(d.stage==="result"){
+  const right=d.guess===d.correct;
+  let response=d.guess<0?"Here’s what happened.":right?"You got it right.":d.guess===1?"You expected a draft.":d.guess===2?"You expected the file to be left out.":"You expected it to send.";
+  let why=d.guess===1&&!right?"Saying stop isn’t the same as being heard. ":d.guess===2&&!right?"The file was already attached at 3.6 s. ":"";
+  h=intro("What happened")+`<h2>${response}</h2><p><strong>${answers[d.correct]}</strong></p><p>${why}${d.reason}</p>
+   <div class="note"><div class="event"><span>You said stop</span><b>${fmt(d.say)}</b></div><div class="event"><span>Send arrived</span><b>${fmt(d.tasks[3].arrival)}</b></div><div class="event"><span>Stop was heard</span><b>${fmt(d.heard)}</b></div></div>
+   <p>Stop can catch a command on its way. It can’t take back one the computer has already done.</p>
+   <button class="primary" data-explore>Try it yourself →</button>`;
+ }else{
+  h=intro("Your turn")+`<h2>Keep it as a draft.</h2>
+   <p>Get the text written and the file attached, but <strong>don’t send the email.</strong></p>`;
+  if(d.phase==="finished"){
+   h+=`<div class="note ${d.success?"success":"failure"}"><strong>${d.success?"✓ You did it!":"Not yet."}</strong><p>${d.reason}</p></div>`;
+  }else if(d.isRun){
+   h+=`<div class="note"><strong>${d.stopped?"Stop heard":d.waiting?"Waiting for your yes":d.said?"Stop is on its way":"Now running"}</strong><p>${d.screen}${d.doneCount===4?". It can’t be taken back.":"."}</p></div>`;
+  }else{
+   h+=`<div class="note"><strong>More than one way</strong><p>Try a different time, or change what happens before Send.</p></div>`;
+  }
+  h+=`<div class="line"></div>
+   <div class="event ${d.doneCount>=2?"done":""}"><span>Text written</span><b>${d.doneCount>=2?"✓ Yes":"Not yet"}</b></div>
+   <div class="event ${d.doneCount>=3?"done":""}"><span>File attached</span><b>${d.doneCount>=3?"✓ Yes":"Not yet"}</b></div>
+   <div class="event ${d.doneCount===4?"caught":d.success?"done":""}"><span>Email sent</span><b>${d.doneCount===4?"Yes":"No"}</b></div>
+   <p class="small">${d.ask?"Ask me first means Send waits for your yes. In this run you say stop instead.":"A command starts each second and takes 0.6 s to reach the computer."}</p>`;
+  if(d.success)h+=`<p class="small">Can you do it another way?</p>`;
+  h+=`<button class="link" data-replay>Return to the question</button>`;
+ }
+ $("lesson").innerHTML=h;
+}
+function render(){
+ current=derive(v);
+ const d=current;
+ $("say").value=d.say/10;$("delay").value=d.delay/10;
+ $("sayOut").textContent=fmt(d.say);$("delayOut").textContent=fmt(d.delay);
+ $("direct").setAttribute("aria-pressed",String(!d.ask));
+ $("ask").setAttribute("aria-pressed",String(d.ask));
+ $("time").textContent=fmt(Math.floor(d.now+.00001));
+ $("clock").querySelector("i").style.background=d.clockColor;
+ $("controls").classList.toggle("quiet",d.locked);
+ ["say","delay","direct","ask","run","reset"].forEach(id=>$(id).disabled=d.locked);
+ $("run").textContent=d.isRun?"↻ Run":"▶ Run";
+ $("explain").textContent=d.infoText;
+ drawScene(d);timeline(d);lesson(d);
+}
+let ticket=0,resolveRun=null;
+function interrupt(){
+ ticket++;
+ if(resolveRun){const r=resolveRun;resolveRun=null;r()}
+}
+function run(){
+ interrupt();
+ const id=ticket;
+ v={...v,now:0,phase:"running",info:""};
+ render();
+ return new Promise(resolve=>{
+  resolveRun=resolve;
+  const start=performance.now();
+  function frame(t){
+   if(id!==ticket)return;
+   const end=v.say+v.delay+7;
+   const now=Math.min(end,(t-start)/100);
+   v={...v,now:Math.max(0,now)};
+   if(now>=end){
+    v={...v,phase:"finished",stage:v.stage==="watching"?"result":v.stage};
+    render();
+    resolveRun=null;resolve();
+   }else{
+    render();requestAnimationFrame(frame);
+   }
+  }
+  requestAnimationFrame(frame);
+ });
+}
+function explore(){
+ interrupt();
+ v={...v,stage:"explore",now:0,phase:"ready",info:""};
+ render();
+}
+async function perform(name,value){
+ const ctl=controls.find(c=>c.name===name);
+ if(!ctl)throw new Error("Unknown control: "+name);
+ if(ctl.kind==="choice"&&!ctl.options.includes(value))throw new Error("Choose Just send or Ask me first.");
+ if(ctl.kind==="value"&&!Number.isFinite(Number(value)))throw new Error("Choose a time in seconds.");
+ if(v.stage!=="explore")explore();
+ if(name==="Run")return run();
+ interrupt();
+ v={...v,now:0,phase:"ready",info:""};
+ if(name==="Say stop at")v.say=clamp(Math.round(Number(value)*10),5,60);
+ if(name==="Time to be heard")v.delay=clamp(Math.round(Number(value)*10),1,15);
+ if(name==="Before sending")v.ask=value==="Ask me first";
+ render();
+ await new Promise(r=>requestAnimationFrame(()=>r()));
+}
+async function answer(text){
+ const i=answers.indexOf(text);
+ if(i<0)throw new Error("Select one of the three answers.");
+ if(v.stage!=="question")return;
+ v={...initial(),stage:"watching",guess:i};
+ return run();
+}
+async function skip(){
+ if(v.stage==="question"){
+  v={...initial(),stage:"watching",guess:-1};
+  await run();
+  if(v.stage==="result"&&v.guess===-1){
+   v={...v,stage:"explore"};
+   render();
+  }
+ }else if(v.stage!=="explore")explore();
+}
+window.model={controls,state:()=>({...derive(v).state}),do:perform};
+window.round={question,answers:[...answers],stage:()=>v.stage,answer,skip};
+$("say").addEventListener("input",e=>perform("Say stop at",e.target.value));
+$("delay").addEventListener("input",e=>perform("Time to be heard",e.target.value));
+$("direct").onclick=()=>perform("Before sending","Just send");
+$("ask").onclick=()=>perform("Before sending","Ask me first");
+$("run").onclick=()=>perform("Run");
+$("reset").onclick=()=>perform("Start again");
+$("lesson").addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.hasAttribute("data-answer"))answer(answers[Number(b.dataset.answer)]);
+ else if(b.hasAttribute("data-skip"))skip();
+ else if(b.hasAttribute("data-explore"))explore();
+ else if(b.hasAttribute("data-replay")){interrupt();v=initial();render()}
+});
+window.addEventListener("resize",()=>{lastTimeline="";render()});
+ready=true;
+render();
+})();
+</script>

@@ -1,0 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+const font = readFileSync('/home/user/three/fonts/geist-latin-wght-normal.woff2').toString('base64')
+const [, , from, to] = process.argv
+const kit = readFileSync('kit3d.js', 'utf8').split('</script').join('<\\/script')
+writeFileSync(to, `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1280"><title>Can “stop” catch the email?</title><meta name="claude:search" content="A small interactive 3D lesson about a voice agent that works on a computer. You guess whether saying stop still prevents an email from being sent, run the case, see why, then solve a new case with sliders and a permission gate. A simplified model with example times."><style>@font-face{font-family:"Studio Sans";src:url(data:font/woff2;base64,${font});font-weight:100 900}html,body{margin:0;height:100%;overflow:hidden;background:#f6f5f0;font-family:"Studio Sans",system-ui,sans-serif}</style></head><body><script>${kit}</script>${readFileSync(from, 'utf8')}</body></html>`)

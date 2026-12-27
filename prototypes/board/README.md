@@ -1,14 +1,28 @@
-# Learn without breaks
+# The board: learn, design and try, in one project
 
-A local test in Luis's room: talk, look things up, learn a subject part by part, try a part yourself in 3D, design, try a prototype and prepare it for building, in one conversation and one project. It runs only on this computer.
-The room, the people and the project in it are simulated. The pictures of the room are drawn after Luis's videos, which are still in progress.
+> A prototype, kept here so that it is not lost. It is not wired into the product, nothing imports it, and it is outside the repository's formatting and lint gate. This is the last version, of 26 December 2026. The versions before it are the commits of this folder.
+
+A test page for your own computer: talk, look things up, learn a subject part by part, try a part yourself in 3D, design, try a prototype and prepare it for building, in one conversation and one project.
+The room, the people and the project in it are simulated.
 
 ## Start
-1. Double-click `start.command`. If the Mac refuses, run `bash start.command` in the Terminal.
-2. Type the OpenAI key in the hidden window. It stays in the running program and is not saved.
-3. Chrome opens http://localhost:4761. Press **Talk with Sophia** and allow the microphone.
 
-Node 22 or later and Google Chrome are needed. Spending stops at $4. For another limit: `LIMIT=2 bash start.command`.
+You need Node 22 or later, Google Chrome, a microphone and an OpenAI key. The page is built once first. The work of others in it is fetched and not kept here. The clones and the two folders lie outside this repository:
+
+```sh
+git clone https://github.com/thesysdev/open-intelligent-ui <oui>
+(cd <oui> && git checkout 068982d && npm ci && npm install --no-save modern-screenshot@4.7.0)
+git clone https://github.com/Aaryan1524/Visualize <visualize> && git -C <visualize> checkout 3acbc7f
+mkdir <three> && npm install --prefix <three> three@0.187.0
+
+node parts.mjs <empty folder> && node build-fonts.mjs <the same folder>        # fonts and icons
+REPO=<oui> node build.mjs                                                      # explanations
+REPO=<oui> VISUALIZE=<visualize> TOOLS=<three> node build3d.mjs                # lessons in 3D
+```
+
+Then `OPENAI_API_KEY=... node server.mjs`, open http://localhost:4761 and press **Talk with Sophia**. On a Mac, `start.command` asks for the key in a hidden window. The key stays in the running program and is not saved. Spending stops at $4; for another limit: `LIMIT=2`.
+
+**Pictures that are not here.** The first versions used pictures of the app as it looks today, from videos of work in progress. They are not public. The two rooms in `public/house/` are plain drawings in their place. Whoever has the pictures puts them there as `app-home.jpg`, `app-signin.jpg` and `app-map.jpg`, and new designs follow them; without them Sophia has only the description in `public/house.js`.
 
 ## Try it
 Talk as you would with a colleague, in any order. Nothing has to be pressed first. For example:
@@ -69,7 +83,7 @@ Links, documents, pictures and code go into **Bring something**, into the line a
 - Private repositories and pages behind a sign-in cannot be opened. Attach the files instead.
 
 ## Check
-`npm` is not needed. `OPENAI_API_KEY=x node --test tests/*.mjs` runs all tests with stand-in models and costs nothing.
+Once it is built, `OPENAI_API_KEY=x node --test tests/*.mjs` runs all 132 tests with stand-in models and costs nothing. Set `CHROME_PATH` if Chrome is in another place than usual.
 
 ## Built with
-Explanations use Open Intelligent UI by Thesys (MIT, see `LICENSE-open-intelligent-ui`), React (MIT) and modern-screenshot (MIT). `public/tell.js` and `public/tell.css` are built from `src/` with `build.mjs`, which needs a copy of that repository; the ready files are included. The 3D parts are built on the stage of Visualize by Aaryan (MIT, see `LICENSE-visualize`) and three.js (MIT, see `LICENSE-three`), with `build3d.mjs`.
+Explanations use Open Intelligent UI by Thesys (MIT, see `LICENSE-open-intelligent-ui`), React (MIT) and modern-screenshot (MIT). `public/tell.js` and `public/tell.css` are built from `src/` with `build.mjs`. The 3D parts are built on the stage of Visualize by Aaryan (MIT, see `LICENSE-visualize`) and three.js (MIT, see `LICENSE-three`), with `build3d.mjs`. The fonts come from Fontsource (each with its own open licence, copied into `licences/`), the icons from Lucide (ISC).

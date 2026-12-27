@@ -1,0 +1,12 @@
+const { chromium } = require('playwright')
+;(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+  const p = await b.newPage({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1 })
+  p.on('pageerror', (e) => console.log('ERR', String(e.stack).slice(0, 400)))
+  await p.goto('file://' + process.argv[2]); await p.waitForTimeout(1500)
+  await p.screenshot({ path: '/tmp/turn-0.jpg', type: 'jpeg', quality: 80 })
+  await p.evaluate(() => { window.round.skip() }); await p.waitForTimeout(2200)
+  await p.mouse.move(420, 200); await p.mouse.down(); await p.mouse.move(560, 270, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(1000)
+  await p.screenshot({ path: '/tmp/turn-1.jpg', type: 'jpeg', quality: 80 })
+  await b.close()
+})()

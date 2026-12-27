@@ -1,0 +1,11 @@
+# Built from src/ and a clone of Open Intelligent UI (see README.md).
+/explain-with-sophia/page.js
+/explain-with-sophia/page.css
+/explain-with-sophia/repo-prompt.txt
+/one-room/page.js
+/one-room/page.css
+/one-room/repo-prompt.txt
+# What a run leaves behind: recorded words, pictures and costs.
+sessions/
+pictures/
+*.log

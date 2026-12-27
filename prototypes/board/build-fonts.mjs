@@ -1,5 +1,5 @@
 // Copies the fonts and icons out of the unpacked npm packages into this folder, and writes the list of them.
-//   node build-fonts.mjs <folder with the unpacked packages>
+//   node build-fonts.mjs <folder with the unpacked packages, from parts.mjs>
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 const from = process.argv[2]
@@ -34,6 +34,4 @@ for (const [, all, now] of readFileSync(join(from, 'lucide', 'iconsAndAliases.mj
 }
 writeFileSync(join(here, 'public', 'icons.json'), JSON.stringify(drawn))
 copyFileSync(join(from, 'lucide-static', 'LICENSE'), join(here, 'licences', 'icons-lucide.txt'))
-for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) copyFileSync(join(from, 'pdfjs-dist', f), join(here, 'public', f))
-copyFileSync(join(from, 'pdfjs-dist', 'LICENSE'), join(here, 'licences', 'pdfjs.txt'))
 console.log(Object.keys(list).length, 'families,', Object.keys(icons).length, 'icons', missing.length ? `without a description: ${missing.join(', ')}` : '')

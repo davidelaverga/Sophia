@@ -6,7 +6,8 @@ const refs = []
 export const io = { changed() {}, arrived() {} }
 const house = { on: true, pictures: [] }
 const load = async (src) => (await picture(src, 1280)).url
-const loading = Promise.all(TODAY.map(async ([f, name]) => ({ house: true, name, url: await load(`/house/${f}.jpg`) }))).then((p) => { house.pictures = p })
+// The pictures of the app are not in the public repository. Without them the work has only its description.
+const loading = Promise.all(TODAY.map(async ([f, name]) => ({ house: true, name, url: await load(`/house/${f}.jpg`).catch(() => null) }))).then((p) => { house.pictures = p.filter(({ url }) => url) })
 /** What a new piece is made with. What the person brought comes first. */
 export function given() {
   const ready = refs.filter((r) => r.state === 'ready' && r.on)
@@ -68,7 +69,7 @@ function draw() {
   fill($('#tray'),
     el('header', null, el('b', null, asked ? 'Bring it here' : 'What Sophia works with'), el('button', { type: 'button', class: 'round', 'aria-label': 'Close', onclick: () => { $('#tray').hidden = true } }, icon('x'))),
     asked && el('p', { class: 'asked' }, asked),
-    el('ul', null, refs.map(row), el('li', { class: house.on ? '' : 'off' }, el('img', { src: '/house/app-home.jpg', alt: '' }), el('div', null, el('b', null, 'The app as it looks today'), el('small', null, 'From Luis’s videos, still in progress')), el('button', { type: 'button', class: 'pill', 'aria-pressed': String(house.on), onclick: () => { house.on = !house.on; draw(); io.changed() } }, house.on ? 'In use' : 'Left out'))),
+    el('ul', null, refs.map(row), el('li', { class: house.on ? '' : 'off' }, house.pictures.length ? el('img', { src: house.pictures[0].url, alt: '' }) : el('span', { class: 'no-picture' }, icon('image')), el('div', null, el('b', null, 'The app as it looks today'), el('small', null, house.pictures.length ? 'From Luis’s videos, still in progress' : 'Described in words, without pictures')), el('button', { type: 'button', class: 'pill', 'aria-pressed': String(house.on), onclick: () => { house.on = !house.on; draw(); io.changed() } }, house.on ? 'In use' : 'Left out'))),
     el('form', { onsubmit: (e) => { e.preventDefault(); if (link.value.trim()) bringLink(link.value.trim()) } }, el('button', { type: 'button', class: 'pill', onclick: () => $('#files').click() }, 'Attach a file'), link, el('button', { type: 'submit', class: 'pill dark' }, 'Bring it')),
     el('p', null, 'A website, a public GitHub repository, a document or a picture. Sophia reads it before she answers. You can also drop or paste things anywhere.'))
 }
