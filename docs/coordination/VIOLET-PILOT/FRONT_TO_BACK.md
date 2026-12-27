@@ -96,6 +96,8 @@ Each is drawn, works on the fixture page and is off in the app, for nobody is in
 | What | Request | Today |
 | --- | --- | --- |
 | The day on Home | 23 | `nextSession` of each project in `GET /api/v1/projects`: one meeting for each, so a project's second meeting today isn't there |
+| Sophia on her way into a call | 24 | `sophia.voice` in the snapshot is `unavailable` until the bridge's first report, so everyone reads that she can't be had, and then she speaks |
+| What a decision asks | 25 | `question` is written for whoever runs it («reads 1 source against 1 criterion»), and Home shows it whole |
 
 ## To see any of it
 
