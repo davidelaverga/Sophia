@@ -70,7 +70,9 @@ function saysOf(piece: Piece, why: Why, fresh: ReadonlyMap<string, string>): str
   return [state, doer].filter(Boolean).join(', ')
 }
 
-const textOf = (piece: Piece): string => (piece.kind === 'task' && piece.decisionId && piece.asks) || piece.title
+/** A decision by its question; a plan that is only proposed by what it is for: they all ask the same, whether to begin. */
+const textOf = (piece: Piece): string =>
+  (piece.kind === 'task' && piece.decisionId && !piece.proposed && piece.asks) || piece.title
 
 /** The piece that has most of what was said last; what was said before that is asked only where that is about none. */
 function talkedOf(pieces: readonly Piece[], said: readonly string[]): string | null {
@@ -99,14 +101,11 @@ export function knownIn(islands: readonly Island[], { doing, fresh, said, decide
   const pieces = islands.flatMap((i) => [...i.tasks, ...i.results])
   const done = new Set(doing.filter((d) => d.standing === 'done').map((d) => d.key))
   const talked = talkedOf(pieces, said)
-  // Two that ask the same, word for word, are told apart by what each is for.
-  const asks = pieces.map(textOf)
-  const alike = new Set(asks.filter((text, i) => asks.indexOf(text) !== i))
   const all = pieces.map((piece): Known => {
     const why = whyOf(piece, done, fresh)
     return {
       key: piece.key,
-      text: alike.has(textOf(piece)) ? piece.title : textOf(piece),
+      text: textOf(piece),
       says: saysOf(piece, why, fresh),
       why,
       about: piece.key === talked,

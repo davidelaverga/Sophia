@@ -543,6 +543,10 @@
   }
 }
 
+:root[data-next-room][data-theme] .shell[data-guest] .panel-toggles {
+  min-width: 2px;
+  min-height: 36px;
+}
 /* Who comes in is welcomed over the foot of the room, at its end: what the board says, and what a panel has, are read meanwhile. On a phone the
    foot has all of the window, and the wall over it is free. */
 @media (min-width: 761px) {

@@ -40,6 +40,8 @@ interface Props {
   /** Told how what was sent goes, where that is said elsewhere (talk/HomeTalk.tsx); then it isn't said here too. */
   onGoes?: (goes: Goes) => void
   talks?: boolean
+  /** What is written may be done where it is, and not sent: whether it was (talk/does.ts). */
+  takes?: (text: string) => boolean
   /** She can answer here: where she can't nothing is sent, and what is written stays. */
   can?: boolean
 }
@@ -192,6 +194,7 @@ export function Composer({
   onGoes,
   talks = false,
   can = true,
+  takes,
 }: Props) {
   const { text, phase, out, change, send } = useComposer({ account, name, token, epoch })
   useEffect(() => onWords?.(text), [text, onWords])
@@ -200,7 +203,8 @@ export function Composer({
   const status = useId()
   const ready = can && canSend({ epoch, text, phase })
   const onSend = () => {
-    if (can) void send()
+    if (ready && takes?.(text.trim())) change('')
+    else if (can) void send()
   }
   const seen = useGoes(onGoes, { phase, out, send })
   useShortcuts(NO_KEYS)

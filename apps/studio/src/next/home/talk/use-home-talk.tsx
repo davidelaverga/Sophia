@@ -16,6 +16,7 @@ import { Composer, ComposerHeld } from '../Composer.tsx'
 import { IDLE, type Phase } from '../composer-view.ts'
 import { HomeTalk } from './HomeTalk.tsx'
 import { lastTurn } from './lines.ts'
+import { takes } from './does.ts'
 import { Made, useMade } from './Makes.tsx'
 import { toField, useInvites, useWritesToHer } from './use-calls.ts'
 import { Talk } from './Voice.tsx'
@@ -58,7 +59,7 @@ function useField({ identity, epoch, failed, again, onWords, onPersonal }: Args,
   return (
     <Composer
       key={account}
-      {...{ account, epoch, onWords, onGoes, talks, can }}
+      {...{ account, epoch, onWords, onGoes, talks, can, takes }}
       name={identity.name}
       token={identity.token}
       onOpenPersonal={onPersonal}

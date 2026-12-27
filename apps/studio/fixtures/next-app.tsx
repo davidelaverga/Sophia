@@ -42,6 +42,7 @@ import { joinedListed, startKnows } from './next-knows.ts'
 import { startNew } from './next-new.ts'
 import { startMake } from './next-make.ts'
 import { startStays } from './next-stays.ts'
+import { serveJoin } from './next-door.ts'
 import { onTheWay, opensIn, startWay } from './next-way.ts'
 
 arriving()
@@ -498,6 +499,7 @@ const servePilot = (
   init: RequestInit | undefined,
   passOn: () => Promise<Response>,
 ) =>
+  serveJoin(pathname, init) ??
   serveMake(pathname, method, init) ??
   serveStays(pathname, search, method, init) ??
   serveKnows(pathname, search, method, init) ??
