@@ -1572,3 +1572,30 @@ button.hb-next {
     transition: none;
   }
 }
+
+/* ── A panel is open: the page is beside it (makes-way.ts), and says nothing meanwhile. What is known by sight stays: whose it is,
+   her light, who is there, the day it is, and how far each project is. What is written comes again once there is no panel over it. ── */
+.hb-piece > :not(.hb-initial, .hb-figure, .hb-faces, .hb-date, .umbral, ul),
+.hb-date > :not(b),
+.hb-piece li > * > :not(svg),
+.hb-piece > ul > li > button:not(:has(> svg)),
+.hb-waits > .hb-more,
+.hb-invites {
+  transition: opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-panel-back);
+}
+.hb[data-quiet]
+  :is(
+    .hb-piece > :not(.hb-initial, .hb-figure, .hb-faces, .hb-date, .umbral, ul),
+    .hb-date > :not(b),
+    .hb-piece li > * > :not(svg),
+    .hb-piece > ul > li > button:not(:has(> svg)),
+    .hb-waits > .hb-more,
+    .hb-invites
+  ) {
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-press) linear;
+}
+.hb[data-quiet] {
+  pointer-events: none;
+}

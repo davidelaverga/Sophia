@@ -52,7 +52,13 @@ export function Sheet(props: Props) {
       onBack={surface.back}
       // Left open in a project that is kept out of sight for its call, it is out of sight with it.
       away={surface.grows && !inSight}
-      under={surface.grows && <div ref={surface.paper} className="panel-paper" aria-hidden />}
+      under={
+        surface.grows && (
+          <svg ref={surface.paper} className="panel-paper" aria-hidden>
+            <path />
+          </svg>
+        )
+      }
       top={
         <>
           <SheetCall />

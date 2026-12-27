@@ -41,6 +41,7 @@ import { SIGN_OUT_FAILED } from './sign-out.ts'
 import { Toast, useToast, type ShowToast } from './Toast.tsx'
 import type { useProjectRoute } from './useProjectRoute.ts'
 import { useMyProfile } from './useMyProfile.ts'
+import { grows } from './panel/worn.ts'
 import { ownName } from './person-name.ts'
 
 // The Violet pilot's Home (docs/missions/2026-12-16-violet-pilot, VP-06): its own chunk, asked for only where the build
@@ -109,6 +110,7 @@ function HomeOrPilot(props: {
       <>
         {roomLook}
         <Lands />
+        {grows() && sheets.up && props.children}
       </>
     )
   const { call } = props
@@ -295,14 +297,15 @@ function useProviderReturn(input: {
   })
 }
 
-/** From a project, your data and how privacy works open at home, where the personal space's sheets are. */
+/** From a project, your data and how privacy works open at home, where the personal space's sheets are; in a panel, where one is. */
 function useSheetsAtHome(leave: () => void): AskedSheets & { up: boolean } & Record<Opening, () => void> {
   const [opening, setOpening] = useState<Opening | null>(null)
   /** What was asked for has opened, and nothing that came of it is closed yet. */
   const [open, setOpen] = useState(false)
   const atHome = (sheet: Opening) => () => {
     setOpening(sheet)
-    leave()
+    // A panel is over wherever one is, and one goes back from it to there: only a sheet needs its own place under it.
+    if (sheet === 'personal' || !grows()) leave()
   }
   const opened = useCallback(() => {
     setOpening(null)
@@ -495,7 +498,7 @@ function SignedIn(props: SignedInProps) {
       />
       <HomeOrPilot {...{ project, identity, routing, openProject, call, lock, setLock, out, actions, sheets }}>
         <Places
-          sheetsOnly={onPilot(route.place)}
+          sheetsOnly={project !== null || onPilot(route.place)}
           place={route.place}
           identity={identity}
           lock={lock}

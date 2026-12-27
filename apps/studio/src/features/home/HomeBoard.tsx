@@ -26,6 +26,7 @@ import { Calm } from './Calm.tsx'
 import { Meeting } from './Meeting.tsx'
 import { columnsOf, meetsAs, ranked, standing, type Has, type Piece, type Shape } from './moment.ts'
 import { Her } from './Her.tsx'
+import { makesWay } from './makes-way.ts'
 import { goIn, useDepth, useMoves } from './moves.ts'
 import { Live, Projects } from './Rooms.tsx'
 import { Notes, Space } from './Space.tsx'
@@ -343,6 +344,7 @@ function useLively(
   useDepth(board)
   useAbout(board, topics, projects)
   useLooks(board, looks)
+  useEffect(() => (board.current ? makesWay(board.current) : undefined), [board])
   return useFollows(board, lead?.id)
 }
 

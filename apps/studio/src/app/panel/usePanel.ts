@@ -1,15 +1,15 @@
 // A sheet's surface, where the pilot's look is on (docs/plans/panels-grow.md): `paper` is what grows; `back`, where it took over from another
 // panel that is come back to. And a menu's, which is the first page of what its rows open: it hangs where its control says.
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { Surface } from './surface.ts'
-import { goesBack, isReturn, taken, wayBack } from './way-back.ts'
+import { paperIn, Surface } from './surface.ts'
+import { goesBack, taken, wayBack } from './way-back.ts'
 import { grows } from './worn.ts'
 
 const EDGE = 8
 
 export interface Panel {
   grows: boolean
-  paper: RefObject<HTMLDivElement | null>
+  paper: RefObject<SVGSVGElement | null>
   back: (() => void) | undefined
 }
 
@@ -26,13 +26,13 @@ export function usePanel(
 ): Panel {
   const [on] = useState(grows)
   const [before] = useState(() => (on ? wayBack() : null))
-  const paper = useRef<HTMLDivElement>(null)
+  const paper = useRef<SVGSVGElement>(null)
   const home = useRef(returnTo)
   useLayoutEffect(() => {
     if (!on || !panel.current || !paper.current) return undefined
     taken()
     const surface = new Surface(panel.current, paper.current, openerOf(home.current))
-    panel.current.dataset['way'] = surface.continues ? (isReturn() ? 'back' : 'on') : 'out'
+    panel.current.dataset['way'] = surface.way
     return () => surface.leave()
   }, [on, panel])
   const back = before
@@ -53,12 +53,10 @@ export function useMenuPanel(mark: RefObject<HTMLElement | null>, opener: RefObj
     // Beside a name near the window's edge, it moves in as far as it has to.
     const over = menu.getBoundingClientRect().right - (window.innerWidth - EDGE)
     if (over > 0) menu.style.marginLeft = `${-over}px`
-    const paper = document.createElement('div')
-    paper.className = 'panel-paper'
-    paper.setAttribute('aria-hidden', 'true')
+    const paper = paperIn()
     menu.before(paper)
     const surface = new Surface(menu, paper, opener.current, true)
-    menu.dataset['way'] = surface.continues ? 'back' : 'out'
+    menu.dataset['way'] = surface.way
     return () => {
       surface.leave()
       paper.remove()

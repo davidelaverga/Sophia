@@ -369,7 +369,10 @@ function AccountButton(props: {
       aria-label="Account"
       onClick={props.onToggle}
     >
-      <Avatar identity={props.identity} />
+      {/* The same light the menu and Settings are about: it goes there, and comes back (panel/travels.ts). */}
+      <span className="account-light" data-travels="me">
+        <Avatar identity={props.identity} />
+      </span>
       <Tip label="Account" side="bottom" align="end" />
     </button>
   )

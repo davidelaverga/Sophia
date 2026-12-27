@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 import { exportPersonalSpace, getEarlierPersonalTurns, getPersonalSpace, getPersonalTurns } from '../../api/personal.ts'
 import { clock } from '../../app/time-words.ts'
-import { exportText, factsSaid } from './data-view.ts'
+import { erasureSaid, exportText, factsSaid } from './data-view.ts'
 
 /** A moment as the copy writes it: its day in full and its time. */
 const FULL = (iso: string) =>
@@ -322,5 +322,14 @@ describe('what is kept, in a sentence', () => {
     )
     assert.equal(factsSaid({ days: 3, notes: 0, carried: 2 }), '3 days with Sophia, and 2 carried to work. No notes.')
     assert.equal(factsSaid({ days: 3, notes: 4, carried: 2 }), '3 days with Sophia, 4 notes and 2 carried to work.')
+  })
+})
+
+describe('how much of the word that deletes it is written', () => {
+  it('goes with it letter by letter, and with no other word', () => {
+    assert.equal(erasureSaid(''), 0)
+    assert.equal(erasureSaid('del'), 0.5)
+    assert.equal(erasureSaid(' Delete '), 1)
+    for (const other of ['dex', 'x', 'deleted']) assert.equal(erasureSaid(other), 0)
   })
 })

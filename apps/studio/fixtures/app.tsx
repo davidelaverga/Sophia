@@ -30,6 +30,7 @@ import { attentionAnswer } from './attention-data.ts'
 import { membership, type RoomAsked } from './data.ts'
 import { personId, setSophia, sophiaAsked } from './fake-people.ts'
 import type { Written } from './next-lively.ts'
+import { OFFERED } from './invitations-data.ts'
 import { dropStream, installFixtureApi, MENTIONED_IN, publish, unexpected } from './fixture-api.ts'
 import { SOPHIAS_DESCRIPTION, TITLE } from './report-data.ts'
 import { SOURCE_REVIEW } from './source-review-data.ts'
@@ -307,7 +308,11 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
       receipts: new Map(),
     },
     missionPlus: conversationMission(),
-    ...(sessionStorage.getItem('fixture.next.demo') === '1' && demoFloor()),
+    ...(sessionStorage.getItem('fixture.next.demo') === '1' && {
+      ...demoFloor(),
+      // What is made in Invite is kept as the API keeps it: the demo's has no dead end.
+      invitations: { kept: [], made: 0, offered: OFFERED },
+    }),
   }
   demoStays(project)
   installFixtureApi(project)

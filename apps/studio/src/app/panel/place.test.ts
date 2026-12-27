@@ -28,10 +28,12 @@ describe('where a panel is', () => {
   it('begins where a row wider than it begins', () => {
     assert.equal(placeOf({ w: 440, h: 400 }, { x: 60, y: 200, w: 900, h: 60 }, DESK).x, 60)
   })
-  it('comes up from the foot of a phone, whatever was pressed', () => {
+  it('is at the foot of a phone, whatever was pressed', () => {
     const is = placeOf({ w: 374, h: 500 }, { x: 330, y: 6, w: 36, h: 36 }, HAND)
     assert.deepEqual([is.x, is.y + is.h], [8, 836])
-    assert.equal(beginsAt(is, { x: 330, y: 6, w: 36, h: 36, r: 18 }, HAND).y, HAND.h)
+    // Out of what was pressed all the same; and from under the foot where nothing was.
+    assert.equal(beginsAt(is, { x: 330, y: 6, w: 36, h: 36, r: 18 }, HAND).y, 6)
+    assert.equal(beginsAt(is, null, HAND).y, HAND.h)
   })
   it('begins as what was pressed, and near its place with nothing pressed', () => {
     const [to, from] = [placeOf({ w: 400, h: 300 }, null, DESK), { x: 1214, y: 10, w: 28, h: 28, r: 14 }]

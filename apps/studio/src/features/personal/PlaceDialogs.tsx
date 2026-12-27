@@ -15,6 +15,10 @@ import {
   unlockWithProvider,
   type UnlockWays,
 } from '../../app/reauth.ts'
+import type { Identity } from '../../app/dev-identity.ts'
+import { PrivacyShown } from '../../app/panel/PrivacyShown.tsx'
+import { Me } from '../../app/panel/Someone.tsx'
+import { grows } from '../../app/panel/worn.ts'
 import { Sheet } from '../../app/Sheet.tsx'
 import type { Checked } from '../../app/unlock-check.ts'
 import { placeLanding, placesAccount } from './focus.ts'
@@ -41,17 +45,21 @@ const WAYS_MS = 20_000
  */
 const KNOWN_WAYS = new Map<string, UnlockWays>()
 
-export function PrivacySheet({ onClose }: { onClose: () => void }) {
+export function PrivacySheet({ identity, onClose }: { identity?: Identity | null; onClose: () => void }) {
   return (
     <Sheet id="c-privacy-h" title="How privacy works" onClose={onClose} returnTo={placesAccount}>
-      <ul className="privacy-rules">
-        {PRIVACY_RULES.map((rule) => (
-          <li key={rule.lead}>
-            <strong>{rule.lead}</strong>
-            {rule.rest}
-          </li>
-        ))}
-      </ul>
+      {grows() ? (
+        <PrivacyShown rules={PRIVACY_RULES} me={identity && <Me identity={identity} size={38} />} />
+      ) : (
+        <ul className="privacy-rules">
+          {PRIVACY_RULES.map((rule) => (
+            <li key={rule.lead}>
+              <strong>{rule.lead}</strong>
+              {rule.rest}
+            </li>
+          ))}
+        </ul>
+      )}
     </Sheet>
   )
 }
@@ -374,6 +382,8 @@ interface DialogLayers {
 export function PlaceDialogs(props: {
   layers: DialogLayers
   me: string | null
+  /** Who is told in the picture of how it works, where there is one. */
+  identity?: Identity | null
   inCall: boolean
   lockedBy: LockedBy | null
   onUnlocked: () => void
@@ -389,7 +399,7 @@ export function PlaceDialogs(props: {
           onClose={() => layers.setUnlock(null)}
         />
       )}
-      {layers.privacy && <PrivacySheet onClose={() => layers.setPrivacy(false)} />}
+      {layers.privacy && <PrivacySheet identity={props.identity ?? null} onClose={() => layers.setPrivacy(false)} />}
     </>
   )
 }

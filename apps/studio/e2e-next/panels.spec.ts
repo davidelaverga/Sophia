@@ -8,6 +8,8 @@ type Box = [x: number, y: number, w: number, h: number]
 declare global {
   interface Window {
     panelSeen?: Box[]
+    offPaper?: string[]
+    titleSeen?: number[]
   }
 }
 
@@ -47,7 +49,7 @@ async function moves(page: Page, press: () => Promise<void>) {
     const seen: Box[] = []
     window.panelSeen = seen
     const look = () => {
-      const paper = document.querySelector<HTMLElement>('.panel-paper:not([hidden])')
+      const paper = document.querySelector('.panel-paper > path')
       const box = paper?.getBoundingClientRect()
       if (box) seen.push([box.x, box.y, box.width, box.height])
       if (seen.length < 400) requestAnimationFrame(look)
@@ -134,10 +136,189 @@ test('panels · with less motion it is there at once, and nothing moves', async 
   const seen = await moves(page, async () => {
     await account(page).click()
     await row(page, 'Settings').click()
+    await expect(panel(page, 'Settings')).toBeVisible()
     await page.keyboard.press('Escape')
   })
-  expect(seen).toEqual([])
+  // The menu and the page, each only where it stands.
+  expect(new Set(seen.map(([, , w]) => Math.round(w)))).toEqual(new Set([292, 420]))
   await expect(account(page)).toBeFocused()
+  await nothingLeft(page)
+})
+
+/** What can be read of the page, outside whatever panel is over it. */
+const wordsBehind = (page: Page) =>
+  page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate sends only this function to the page
+    const seen = (el: Element, words: Node) => {
+      const range = document.createRange()
+      range.selectNodeContents(words)
+      const { right, bottom, left, top } = range.getBoundingClientRect()
+      if (right <= 0 || bottom <= 0 || left >= window.innerWidth || top >= window.innerHeight) return false
+      let there = 1
+      for (let up: Element | null = el; up; up = up.parentElement) {
+        // Only to be heard: a box of a pixel.
+        if (up.clientWidth === 1 && up.clientHeight === 1) return false
+        there *= Number(getComputedStyle(up).opacity)
+      }
+      return there > 0.05 && el.checkVisibility({ visibilityProperty: true })
+    }
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    const read: string[] = []
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      const [el, words] = [node.parentElement, node.nodeValue?.trim()]
+      if (el && words && !el.closest('.sheet, .menu, .sr-only, script, style') && seen(el, node)) read.push(words)
+    }
+    return read
+  })
+/** The name of the app, the day it is and an initial are known by sight. */
+const bySight = (words: string) => words === 'Sophia' || words.length <= 2
+
+for (const [place, where] of [
+  ['Home', '/'],
+  ['one’s own space', '/personal'],
+  ['the room', `/p/${P}/studio`],
+  ['Goals', `/p/${P}/goals`],
+  ['Tasks', `/p/${P}/work`],
+  ['Knowledge', `/p/${P}/knowledge`],
+] as const) {
+  test(`panels · in ${place} the page makes way: there is one thing to read, and all of it is back after`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await at(page, where)
+    await expect.poll(async () => (await wordsBehind(page)).length).toBeGreaterThan(8)
+    await page.waitForTimeout(600)
+    const before = await wordsBehind(page)
+    await account(page).click()
+    await row(page, 'Settings').click()
+    await expect(panel(page, 'Settings')).toBeVisible()
+    await expect.poll(async () => (await wordsBehind(page)).filter((w) => !bySight(w))).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect.poll(async () => (await wordsBehind(page)).length).toBeGreaterThanOrEqual(before.length - 1)
+  })
+}
+
+test('panels · Home steps aside, each piece of it, and is where it was after', async ({ page }) => {
+  await at(page, '/')
+  const pieces = () =>
+    page.locator('.hb [data-moves]').evaluateAll((all) =>
+      all.map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return [x, y, width, height].map(Math.round)
+      }),
+    )
+  await page.waitForTimeout(1500)
+  await page.mouse.move(640, 400)
+  await page.waitForTimeout(600)
+  const before = await pieces()
+  await account(page).click()
+  await row(page, 'Settings').click()
+  await isWhole(page, 'Settings')
+  await page.waitForTimeout(900)
+  const box = await panel(page, 'Settings').boundingBox()
+  const under = (await pieces()).filter(([x = 0, , w = 0]) => x + w > (box?.x ?? 0))
+  expect(under).toEqual([])
+  await page.keyboard.press('Escape')
+  await page.mouse.move(640, 400)
+  await expect.poll(pieces, { timeout: 4000 }).toEqual(before)
+  expect(await page.locator('.hb [data-moves][style*="scale"]').count()).toBe(0)
+})
+
+test('panels · what one pressed becomes the title: it sets out from its row', async ({ page }) => {
+  await at(page, '/')
+  await account(page).click()
+  await expect(page.getByRole('menu', { name: 'Account' })).not.toHaveAttribute('data-moves')
+  const from = await row(page, 'Settings').boundingBox()
+  await page.evaluate(() => {
+    const seen: number[] = []
+    window.titleSeen = seen
+    const look = () => {
+      const title = document.querySelector('.sheet:not(.panel-words) .sheet-head h2')
+      if (title) seen.push(title.getBoundingClientRect().y)
+      if (seen.length < 60) requestAnimationFrame(look)
+    }
+    look()
+  })
+  await row(page, 'Settings').click()
+  await page.waitForTimeout(900)
+  const all = await page.evaluate(() => window.titleSeen ?? [])
+  expect(Math.abs((all.at(0) ?? 0) - (from?.y ?? 0))).toBeLessThan(30)
+  expect(all.at(-1)).toBeLessThan(40)
+})
+
+test('panels · as it goes nothing is read off its paper', async ({ page }) => {
+  await at(page, '/')
+  await account(page).click()
+  await row(page, 'Settings').click()
+  await isWhole(page, 'Settings')
+  await page.evaluate(() => {
+    const off: string[] = []
+    window.offPaper = off
+    let frames = 0
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate sends only this function to the page
+    const there = (el: Element) => {
+      let is = 1
+      for (let up: Element | null = el; up && !up.matches('.panel-goes'); up = up.parentElement)
+        is *= Number(getComputedStyle(up).opacity)
+      return is > 0.3
+    }
+    // They are cut by the paper's own edge, and gone long before that is.
+    const look = () => {
+      const words = [...document.querySelectorAll('.panel-goes .panel-words *')].filter(
+        (el) => el.children.length === 0,
+      )
+      const paper = document.querySelector('.panel-goes .panel-paper > path')
+      if (!paper || frames > 12)
+        for (const el of words) if (el.textContent.trim().length > 1 && there(el)) off.push(el.textContent)
+      if ((frames += 1) < 60) requestAnimationFrame(look)
+    }
+    look()
+  })
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(1100)
+  expect(await page.evaluate(() => window.offPaper)).toEqual([])
+  await nothingLeft(page)
+})
+
+test('panels · from a project one’s own pages are over the room, and go back to Settings', async ({ page }) => {
+  await at(page, `/p/${P}/studio`)
+  for (const [press, title] of [
+    ['How privacy works', 'How privacy works'],
+    ['Your data', 'Your data'],
+  ] as const) {
+    await account(page).click()
+    await row(page, 'Settings').click()
+    await panel(page, 'Settings').getByRole('button', { name: press }).click()
+    await expect(panel(page, title)).toBeVisible()
+    expect(new URL(page.url()).pathname).toBe(`/p/${P}/studio`)
+    await panel(page, title).getByRole('button', { name: 'Back', exact: true }).click()
+    await expect(panel(page, 'Settings').getByRole('button', { name: press })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+})
+
+test('panels · a key goes down as it is pressed, and what would be deleted is seen going', async ({ page }) => {
+  await at(page, '/')
+  await page.keyboard.press('Control+/')
+  await expect(panel(page, 'Keyboard shortcuts')).toBeVisible()
+  await page.keyboard.down('Control')
+  await expect(page.locator('.panel-keys kbd[data-down]').first()).toHaveText('Ctrl')
+  await page.keyboard.up('Control')
+  await expect(page.locator('.panel-keys kbd[data-down]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await account(page).click()
+  await row(page, 'Your personal data').click()
+  const all = await page.locator('.kept-pile i:not([data-none])').count()
+  expect(all).toBeGreaterThan(1)
+  await page.getByRole('button', { name: 'Delete all personal data' }).click()
+  await page.keyboard.type('del')
+  await expect(page.locator('.kept-pile i[data-goes]')).toHaveCount(Math.ceil(all / 2))
+  await page.keyboard.type('x')
+  await expect(page.locator('.kept-pile i[data-goes]')).toHaveCount(0)
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('ete')
+  await expect(page.locator('.kept-pile i[data-goes]')).toHaveCount(all)
 })
 
 test('panels · what one asks before leaving a project is one question, in place', async ({ page }) => {

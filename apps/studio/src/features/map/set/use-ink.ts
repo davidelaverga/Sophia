@@ -1,6 +1,7 @@
 // Writes the board of the room for as long as it is shown (ink.ts, inking.ts), and takes it from what it said to what it says
 // next: a line that stays goes to its new place, and what is pressed or pointed at is so at once.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useQuiet } from '../../../app/panel/takes.ts'
 import { roomNow, useWorld } from '../world/world.ts'
 import { between, moves, pageOf, type Page, type Size, type Written } from './ink.ts'
 import { drawn, measureBy, type Inks, type Looks } from './inking.ts'
@@ -89,6 +90,8 @@ function along({ was, to, began, takes }: Goes, write: (is: Page, there: boolean
   return () => cancelAnimationFrame(frame)
 }
 
+/** With a panel over the page the board says nothing: one thing is read at a time (app/panel/takes.ts). */
+const BLANK: Page = { words: [], marks: [], rows: [] }
 const NONE: Looks = new Map()
 /** The pictures that are named in what it tells, as each is read; one that can't be is left out. */
 function useLooks(tells: string): Looks {
@@ -125,6 +128,7 @@ export function useInk(
   // What something she makes says of itself is in `tells`: the page of it is worked out when it is written.
   const said = `${JSON.stringify(written)}${tells}`
   const looks = useLooks(written.made ? tells : '')
+  const quiet = useQuiet()
   const latest = useRef(written)
   const last = useRef<{ page: Page; size: Size } | null>(null)
   const goes = useRef<Goes | null>(null)
@@ -140,13 +144,14 @@ export function useInk(
     if (!el || !shows || !measuring) return undefined
     const inks = inksOf(el)
     const bar = el.getBoundingClientRect().top
-    const next = pageOf(latest.current, size, measureBy(measuring, inks))
+    const whole = pageOf(latest.current, size, measureBy(measuring, inks))
+    const next = quiet ? BLANK : whole
     const fine = Math.min(FINE.by * Math.max(1, devicePixelRatio), FINE.most / size.w)
     const write = (is: Page, by: number) => {
       last.current = { page: is, size }
       roomNow()?.scene.writes(drawn(is, size, by, inks, looks), bar)
     }
-    setPage(next)
+    setPage(whole)
     const way = wayTo(goes.current, last.current?.size === size ? last.current.page : null, next)
     goes.current = way
     if (!way) {
@@ -157,7 +162,7 @@ export function useInk(
       if (there) goes.current = null
       write(is, there ? fine : fine * FINE.moving)
     })
-  }, [stage, said, size, shows, looks])
+  }, [stage, said, size, shows, looks, quiet])
   useLayoutEffect(() => {
     const el = stage.current
     el?.toggleAttribute('data-inked', shows && reads)
