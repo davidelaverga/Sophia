@@ -3,11 +3,12 @@
 // working and when it failed, every link can be copied by hand, and what cuts someone off asks first.
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Invitation, InvitationCreate, LobbyEntry } from '@sophia/contracts'
-import { ConfirmButton, SwapLabel, Tabs } from '@sophia/ui'
+import { ConfirmButton, Segmented, SwapLabel, Tabs } from '@sophia/ui'
 import { createInvitation, reissueInvitation, revokeInvitation } from '../../api/access.ts'
 import { ApiError } from '../../api/client.ts'
 import { useAdmission, type AdmissionState } from '../../api/useAdmission.ts'
 import { Sheet } from '../../app/Sheet.tsx'
+import { grows } from '../../app/panel/worn.ts'
 import { useFocusKept } from '../../app/useFocusKept.ts'
 import { paramIn, showParam } from '../../app/address-param.ts'
 import { useOnBackForward } from '../../app/useOnBackForward.ts'
@@ -28,7 +29,7 @@ import { AdmissionNote } from './AdmissionNote.tsx'
 import { CalendarTab } from './CalendarTab.tsx'
 import { FromYourProjects } from './FromYourProjects.tsx'
 import { InProject } from './InProject.tsx'
-import { QrCode } from './QrCode.tsx'
+import { QrCode, QrWithHer } from './QrCode.tsx'
 import { useAddressField } from './useAddressField.tsx'
 import { useInvitations, useLobbyDecision, useRefreshInvitations, type SheetContext } from './useAccess.ts'
 import { useNow } from '../../app/use-now.ts'
@@ -38,6 +39,13 @@ const TABS: ReadonlyArray<[Tab, string]> = [
   ['guests', 'Guests'],
   ['members', 'Members'],
   ['calendar', 'Calendar'],
+]
+
+/** In the panel each says what the people it brings are brought to. */
+const PANEL_TABS: ReadonlyArray<[Tab, string]> = [
+  ['guests', 'To the call'],
+  ['members', 'To the project'],
+  ['calendar', 'A time'],
 ]
 
 const isOpen = (i: Invitation, now: number) => !i.revokedAt && Date.parse(i.expiresAt) > now && i.uses < i.maxUses
@@ -97,7 +105,7 @@ function SheetTabs({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
     <Tabs
       label="Invite"
       className="sheet-tabs"
-      items={TABS.map(([t, label]) => ({ id: t, label, controls: `invite-panel-${t}` }))}
+      items={(grows() ? PANEL_TABS : TABS).map(([t, label]) => ({ id: t, label, controls: `invite-panel-${t}` }))}
       value={tab}
       onChange={onTab}
       idFor={(t) => `invite-tab-${t}`}
@@ -141,12 +149,13 @@ function useAction(refresh: () => void) {
  * says so in the words Your data uses, and hands the link over in a field, focused and selected, to copy by hand: a
  * member's invitation link is on screen nowhere else (chat-pace.md).
  */
-function CopyButton({ text, quiet = false }: { text: string; quiet?: boolean }) {
+function CopyButton({ text, quiet = false, leads = false }: { text: string; quiet?: boolean; leads?: boolean }) {
   const { state, refused, copy } = useCopy(() => text)
+  const words = leads ? 'Copy the link' : 'Copy link'
   return (
     <>
-      <button type="button" className={quiet ? 'ghost' : 'pill'} onClick={copy}>
-        <SwapLabel value={state === 'copied' ? 'done' : 'copy'} labels={{ copy: 'Copy link', done: 'Copied' }} />
+      <button type="button" className={quiet ? 'ghost' : leads ? 'pill primary' : 'pill'} onClick={copy}>
+        <SwapLabel value={state === 'copied' ? 'done' : 'copy'} labels={{ copy: words, done: 'Copied' }} />
       </button>
       {refused !== null && <ByHand link={refused} />}
     </>
@@ -175,14 +184,18 @@ function GuestsTab({ context }: { context: SheetContext }) {
   const invitations = query.data?.invitations ?? []
   const emailed = invitations.filter((i) => i.kind === 'guest' && !!i.email)
   const now = useNow()
+  const link = roomLink(invitations, now)
   return (
     <section className="sheet-tab-body" aria-label="Guests">
-      <p className="sheet-lead">
-        A link to the room. Guests say their name and wait in the lobby until someone here lets them in. They reach the
-        call only, never the project.
-      </p>
-      <RoomLinkSlot context={context} loading={query.isPending} link={roomLink(invitations, now)} onChange={refresh} />
+      {!grows() && (
+        <p className="sheet-lead">
+          A link to the room. Guests say their name and wait in the lobby until someone here lets them in. They reach
+          the call only, never the project.
+        </p>
+      )}
+      <RoomLinkSlot context={context} loading={query.isPending} link={link} onChange={refresh} />
       <EmailGuest context={context} invitations={emailed} onSent={refresh} />
+      {grows() && link && <LinkControls token={context.identity.token} link={link} onChange={refresh} />}
       {emailed.length > 0 && (
         <div className="sheet-form">
           <p className="field-label">Guests invited by email</p>
@@ -243,17 +256,41 @@ function CreateRoomLink({ context, onChange }: { context: SheetContext; onChange
   )
 }
 
-function RoomLink({ token, link, onChange }: { token: string; link: Invitation; onChange: () => void }) {
-  const action = useAction(onChange)
+interface LinkProps {
+  token: string
+  link: Invitation
+  onChange: () => void
+}
+
+function RoomLink(props: LinkProps) {
+  const { url } = props.link
+  if (grows())
+    return (
+      <div className="panel-link">
+        <QrWithHer value={url} label="QR code of the room link" />
+        <CopyButton text={url} leads />
+        <p className="panel-says">Guests say their name and wait until someone lets them in.</p>
+      </div>
+    )
   return (
     <div className="room-link">
-      <QrCode value={link.url} label="QR code of the room link" />
-      <p className="link-text" title={link.url}>
-        {link.url}
+      <QrCode value={url} label="QR code of the room link" />
+      <p className="link-text" title={url}>
+        {url}
       </p>
+      <LinkControls {...props} copies />
+    </div>
+  )
+}
+
+/** For how long and how many it is good, and the two ways to end it. */
+function LinkControls({ token, link, onChange, copies = false }: LinkProps & { copies?: boolean }) {
+  const action = useAction(onChange)
+  return (
+    <>
       <p className="link-limits">{linkLimits(link, Date.now())}</p>
       <div className="control-row">
-        <CopyButton text={link.url} />
+        {copies && <CopyButton text={link.url} />}
         <ConfirmButton
           label="Replace link"
           warning="The current link and its QR code stop working."
@@ -278,7 +315,7 @@ function RoomLink({ token, link, onChange }: { token: string; link: Invitation; 
           {action.error}
         </p>
       )}
-    </div>
+    </>
   )
 }
 
@@ -397,7 +434,7 @@ function EmailGuest({ context, invitations, onSent }: FormProps) {
   }
   return (
     <form className="sheet-form" noValidate onSubmit={(e) => void submit(e)}>
-      <label htmlFor="guest-email" className="field-label">
+      <label htmlFor="guest-email" className={grows() ? 'sr-only' : 'field-label'}>
         Send a guest their own link
       </label>
       <div className="field">
@@ -405,10 +442,14 @@ function EmailGuest({ context, invitations, onSent }: FormProps) {
           {...address.input}
           type="email"
           required
-          placeholder="name@company.com"
+          placeholder={grows() ? 'Or send it to an email' : 'name@company.com'}
           readOnly={create.state.status === 'unknown'}
         />
-        <button type="submit" className="pill" disabled={create.state.status === 'sending' || !email.trim()}>
+        <button
+          type="submit"
+          className={grows() ? 'pill primary' : 'pill'}
+          disabled={create.state.status === 'sending' || !email.trim()}
+        >
           {admissionLabel(create.state.status, 'Send', 'Sending…')}
         </button>
       </div>
@@ -455,7 +496,7 @@ function MembersTab({ context, onGuests }: { context: SheetContext; onGuests: ()
       <section className="sheet-tab-body">
         <p className="sheet-lead">Only project admins can add members. You can still invite guests to the call.</p>
         <button type="button" className="pill" onClick={onGuests}>
-          Go to Guests
+          {grows() ? 'Invite to the call' : 'Go to Guests'}
         </button>
         <InProject context={context} />
       </section>
@@ -464,11 +505,14 @@ function MembersTab({ context, onGuests }: { context: SheetContext; onGuests: ()
   const members = (query.data?.invitations ?? []).filter((i) => i.kind === 'member')
   return (
     <section className="sheet-tab-body" aria-label="Members">
-      <p className="sheet-lead">
-        A member works in the project with you. The invitation is bound to one email: only that person can accept it.
-      </p>
-      <FromYourProjects context={context} onSent={refresh} said={role[0]} />
+      {!grows() && (
+        <p className="sheet-lead">
+          A member works in the project with you. The invitation is bound to one email: only that person can accept it.
+        </p>
+      )}
+      {!grows() && <FromYourProjects context={context} onSent={refresh} said={role[0]} />}
       <MemberForm context={context} invitations={members} onSent={refresh} role={role} />
+      {grows() && <FromYourProjects context={context} onSent={refresh} said={role[0]} />}
       <InvitationList invitations={members} token={context.identity.token} onChange={refresh} />
       <InProject context={context} />
     </section>
@@ -476,6 +520,34 @@ function MembersTab({ context, onGuests }: { context: SheetContext; onGuests: ()
 }
 
 type MemberRole = 'editor' | 'viewer'
+const MEMBER_ROLES: readonly { id: MemberRole; label: string }[] = [
+  { id: 'editor', label: 'Editor' },
+  { id: 'viewer', label: 'Viewer' },
+]
+
+interface PickProps {
+  role: MemberRole
+  setRole: (role: MemberRole) => void
+  /** Whether what was sent is known: until it is, it is sent as it was. */
+  waits: boolean
+}
+
+const RoleInField = ({ role, setRole, waits }: PickProps) => (
+  <select
+    aria-label="Role"
+    value={role}
+    disabled={waits}
+    onChange={(e) => setRole(e.target.value === 'viewer' ? 'viewer' : 'editor')}
+  >
+    <option value="editor">Editor</option>
+    <option value="viewer">Viewer</option>
+  </select>
+)
+
+/** In the panel, both at once under the field. */
+const RoleUnder = ({ role, setRole, waits }: PickProps) => (
+  <Segmented role="group" label="Role" items={MEMBER_ROLES} value={role} onChange={(next) => !waits && setRole(next)} />
+)
 
 function MemberForm({
   context,
@@ -498,6 +570,19 @@ function MemberForm({
   // Sent, the field empties and Send waits for the next address: the focus goes back to the field (focus-kept.md).
   const box = useRef<HTMLFormElement>(null)
   useFocusKept(box)
+  const pick = { role, setRole, waits: create.state.status === 'unknown' }
+  // Sending, it waits keeping the focus (aria-disabled); empty, there is nothing to send (disabled).
+  const send = (
+    <button
+      type="submit"
+      className="pill primary"
+      data-focus-slot="next"
+      disabled={!email.trim()}
+      aria-disabled={sending || undefined}
+    >
+      {admissionLabel(create.state.status, grows() ? 'Send' : 'Send invitation', 'Sending…')}
+    </button>
+  )
   return (
     <form ref={box} className="sheet-form" noValidate onSubmit={(e) => void submit(e)}>
       <div className="field">
@@ -512,28 +597,13 @@ function MemberForm({
           placeholder="name@company.com"
           readOnly={create.state.status === 'unknown'}
         />
-        <select
-          aria-label="Role"
-          value={role}
-          disabled={create.state.status === 'unknown'}
-          onChange={(e) => setRole(e.target.value === 'viewer' ? 'viewer' : 'editor')}
-        >
-          <option value="editor">Editor</option>
-          <option value="viewer">Viewer</option>
-        </select>
+        {!grows() && <RoleInField {...pick} />}
+        {grows() && send}
       </div>
       {address.error}
+      {grows() && <RoleUnder {...pick} />}
       <p className="role-note">{ROLE_NOTE[role]}</p>
-      {/* Sending, it waits keeping the focus (aria-disabled); empty, there is nothing to send (disabled). */}
-      <button
-        type="submit"
-        className="pill primary"
-        data-focus-slot="next"
-        disabled={!email.trim()}
-        aria-disabled={sending || undefined}
-      >
-        {admissionLabel(create.state.status, 'Send invitation', 'Sending…')}
-      </button>
+      {!grows() && send}
       <SentNote state={create.state} invitations={invitations} onRetry={() => void create.retry().then(onSent)} />
     </form>
   )

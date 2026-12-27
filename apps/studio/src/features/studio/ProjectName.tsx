@@ -6,10 +6,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Membership } from '@sophia/contracts'
-import { Button, Icon, Menu, MenuItem, usePopover } from '@sophia/ui'
+import { Button, Icon, Menu, MenuItem, type Popover, usePopover } from '@sophia/ui'
 import { ApiError, leaveProject, renameProject } from '../../api/client.ts'
 import { browserTabs } from '../voice/call-tabs.ts'
 import type { Identity } from '../../app/dev-identity.ts'
+import { MenuPanel } from '../../app/panel/MenuPanel.tsx'
+import { grows } from '../../app/panel/worn.ts'
 import { Sheet } from '../../app/Sheet.tsx'
 import { membershipKey } from '../access/useAccess.ts'
 import { lengthOf } from '../personal/characters.ts'
@@ -34,7 +36,7 @@ type SheetProps = Pick<Props, 'title' | 'projectId' | 'identity'> & { onClose: (
 const TITLE_MOST = 180
 
 /** Where the only admin goes before leaving (member-roles.md). */
-const LAST_ADMIN_HINT = 'Make another member an admin in Invite › Members first.'
+const lastAdminHint = () => `Make another member an admin in Invite › ${grows() ? 'To the project' : 'Members'} first.`
 
 const failure = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback)
 
@@ -71,7 +73,7 @@ function RenameSheet({ title, projectId, identity, onClose }: SheetProps) {
           void save()
         }}
       >
-        <label className="field-label" htmlFor="rename-project">
+        <label className={grows() ? 'sr-only' : 'field-label'} htmlFor="rename-project">
           Project name
         </label>
         {/* One place in the form for the field and its limit: nothing is added between them while nothing is said. */}
@@ -100,6 +102,7 @@ function LeaveSheet({ title, projectId, identity, onClose, onLeft }: SheetProps 
   const [state, setState] = useState<{ sending: boolean; failed: string | null }>({ sending: false, failed: null })
   const cancel = useRef<HTMLButtonElement>(null)
   const client = useQueryClient()
+  const asks = grows()
   useEffect(() => cancel.current?.focus(), [])
   const leave = async () => {
     setState({ sending: true, failed: null })
@@ -112,7 +115,7 @@ function LeaveSheet({ title, projectId, identity, onClose, onLeft }: SheetProps 
       browserTabs.leaving(projectId, false)
       const lastAdmin = err instanceof ApiError && err.code === 'invalid_state'
       const said = failure(err, 'Couldn’t leave the project. Try again.')
-      setState({ sending: false, failed: lastAdmin ? `${said}. ${LAST_ADMIN_HINT}` : said })
+      setState({ sending: false, failed: lastAdmin ? `${said}. ${lastAdminHint()}` : said })
       return
     }
     onClose()
@@ -122,19 +125,25 @@ function LeaveSheet({ title, projectId, identity, onClose, onLeft }: SheetProps 
     await client.invalidateQueries({ queryKey: ['projects', identity.name] })
   }
   return (
-    <Sheet id="leave-project-title" title="Leave project" onClose={onClose}>
+    <Sheet
+      id="leave-project-title"
+      title={asks ? `Leave “${title}”?` : 'Leave project'}
+      onClose={onClose}
+      className={asks ? 'panel-asks' : ''}
+    >
       <div className="sheet-form">
         <p className="leave-note">
-          You’ll leave «{title}» and its room, and it leaves your list. To come back, someone sends you a new
-          invitation.
+          {asks
+            ? 'You lose its room, and it leaves your list. To come back, someone has to invite you.'
+            : `You’ll leave «${title}» and its room, and it leaves your list. To come back, someone sends you a new invitation.`}
         </p>
         {state.failed && <p role="alert">{state.failed}</p>}
         <div className="rename-acts">
           <Button ref={cancel} kind="ghost" onClick={onClose}>
-            Cancel
+            {asks ? 'Stay' : 'Cancel'}
           </Button>
           <Button kind="danger" disabled={state.sending} onClick={() => void leave()}>
-            {state.sending ? 'Leaving…' : 'Leave project'}
+            {state.sending ? 'Leaving…' : asks ? 'Leave' : 'Leave project'}
           </Button>
         </div>
       </div>
@@ -143,6 +152,32 @@ function LeaveSheet({ title, projectId, identity, onClose, onLeft }: SheetProps 
 }
 
 type Chosen = 'rename' | 'leave' | 'activity' | 'archive'
+
+/** What may be done with the project, by whom. */
+function ProjectRows(props: {
+  menu: Popover
+  admin: boolean
+  archivable: boolean
+  choose: (is: Chosen) => () => void
+}) {
+  const { menu, admin, archivable, choose } = props
+  const pages = grows()
+  const row = (is: Chosen, today: string, page: string) => (
+    <MenuItem onClick={choose(is)}>
+      {pages ? <span>{page}</span> : today}
+      {pages && <Icon name="forward" />}
+    </MenuItem>
+  )
+  return (
+    <Menu popover={menu} label="Project" side="bottom" align="start" className={pages ? 'panel-menu project-menu' : ''}>
+      {pages && <MenuPanel opener={menu.opener} />}
+      {admin && row('rename', 'Rename…', 'Rename')}
+      {admin && row('activity', 'Activity', 'Activity')}
+      {admin && archivable && row('archive', 'Archive project…', 'Archive')}
+      {row('leave', 'Leave project…', 'Leave project')}
+    </Menu>
+  )
+}
 
 export function ProjectName(props: Props) {
   const [open, setOpen] = useState(false)
@@ -175,14 +210,7 @@ export function ProjectName(props: Props) {
         <span className="project-name-text">{props.title}</span>
         <Icon name="chevron" />
       </button>
-      {open && (
-        <Menu popover={menu} label="Project" side="bottom" align="start">
-          {props.role === 'admin' && <MenuItem onClick={choose('rename')}>Rename…</MenuItem>}
-          {props.role === 'admin' && <MenuItem onClick={choose('activity')}>Activity</MenuItem>}
-          {props.role === 'admin' && archivable && <MenuItem onClick={choose('archive')}>Archive project…</MenuItem>}
-          <MenuItem onClick={choose('leave')}>Leave project…</MenuItem>
-        </Menu>
-      )}
+      {open && <ProjectRows menu={menu} admin={props.role === 'admin'} archivable={archivable} choose={choose} />}
       {sheet === 'rename' && createPortal(<RenameSheet {...shared} />, document.body)}
       {sheet === 'activity' &&
         createPortal(

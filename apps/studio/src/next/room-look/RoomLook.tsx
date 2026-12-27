@@ -5,6 +5,8 @@ import '../theme/violet.css'
 import './room-look.css'
 import '../theme/board.css'
 import './face.css'
+import '../theme/panel.css'
+import './panel.css'
 
 export default function RoomLook(): null {
   useLayoutEffect(() => wearRoomLook(), [])

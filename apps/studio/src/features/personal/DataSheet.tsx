@@ -11,6 +11,7 @@ import {
   type SpaceRead,
 } from '../../api/personal.ts'
 import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
+import { grows } from '../../app/panel/worn.ts'
 import { Sheet } from '../../app/Sheet.tsx'
 import type { ShowToast } from '../../app/Toast.tsx'
 import { useMounted } from '../../app/useMounted.ts'
@@ -23,7 +24,7 @@ import {
   eraseAfterWrites,
   forgetAnswered,
 } from './copy.ts'
-import { confirmsErasure, DATA, exportText, factsOf, factWords } from './data-view.ts'
+import { confirmsErasure, DATA, exportText, factsOf, factsSaid, factWords } from './data-view.ts'
 import { focusSoon } from './focus.ts'
 import { erasureRefused, NOTICE } from './notice-view.ts'
 import { ReadNotes, type Read } from './ReadNotes.tsx'
@@ -73,9 +74,30 @@ function Facts({ space }: { space: SpaceRead | undefined }) {
   )
 }
 
+/** The same in a line, as one says it: what there is none of comes last, together. */
+function FactsSaid({ space }: { space: SpaceRead | undefined }) {
+  if (!space) return null
+  return <p className="panel-lead">{factsSaid(factsOf(space))}</p>
+}
+
 function Erase({ onErase }: { onErase: () => Promise<void> }) {
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
+  // In the panel what it does is said first, and the word to type comes once it is asked for.
+  const [asked, setAsked] = useState(() => !grows())
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (asked && grows()) field.current?.focus()
+  }, [asked])
+  if (!asked)
+    return (
+      <>
+        <p className="panel-before">{DATA.eraseSays}</p>
+        <button className="pill danger" type="button" onClick={() => setAsked(true)}>
+          {DATA.erase}
+        </button>
+      </>
+    )
   return (
     <div className="danger-zone">
       <strong>{DATA.erase}</strong>
@@ -92,7 +114,7 @@ function Erase({ onErase }: { onErase: () => Promise<void> }) {
           void onErase().finally(() => setBusy(false))
         }}
       >
-        <input id="c-del" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <input id="c-del" ref={field} autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
         <button
           className="pill danger"
           type="submit"
@@ -134,7 +156,7 @@ function DataBody({ space, read, locked, onUnlock, onCopy, copying, erasing, onE
   return (
     <>
       <ReadNotes reads={[read]} />
-      <Facts space={space} />
+      {grows() ? <FactsSaid space={space} /> : <Facts space={space} />}
       <button
         id="c-data-copy"
         className="pill"

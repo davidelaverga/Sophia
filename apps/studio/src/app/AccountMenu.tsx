@@ -3,9 +3,9 @@
 // (profile-editor.md), "Your data" and how privacy works, passkeys, and signing out. From a project the first two open at home, where the
 // personal space's own sheets are. Locally the dev identity is chosen in its head. It is the kit's menu, and closes
 // like any popover (usePopover): Escape returns to the avatar, a press anywhere else closes it.
-import { lazy, Suspense, useState, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Menu, MenuHead, MenuItem, MenuSep, Tip, usePopover } from '@sophia/ui'
+import { Menu, MenuHead, MenuItem, MenuSep, type Popover, Tip, usePopover } from '@sophia/ui'
 import { authMode, passkeysOffered } from './auth.ts'
 import { accountOf } from './auth-callback.ts'
 import { Avatar } from './Avatar.tsx'
@@ -14,6 +14,10 @@ import { askCommands } from './CommandsHost.tsx'
 import { PasskeySheet } from './PasskeySheet.tsx'
 import { ProfileSheet } from './ProfileSheet.tsx'
 import { NEXT } from './next.ts'
+import { AccountPages } from './panel/AccountPages.tsx'
+import { type SettingsPage, SettingsPanel } from './panel/SettingsPanel.tsx'
+import { comesBack } from './panel/way-back.ts'
+import { grows } from './panel/worn.ts'
 import { keyLabel, onMac } from './shortcuts.ts'
 import { signedInWith } from './profile.ts'
 import { type Theme, useTheme } from './theme.ts'
@@ -138,12 +142,22 @@ const FigureSheet =
     ? lazy(() => import('../features/figure/FigureSheet.tsx').then((m) => ({ default: m.FigureSheet })))
     : null
 
-function AccountSheet(props: {
+interface SheetsProps {
   which: Exclude<SheetName, null>
   identity: Identity
   actions: AccountActions
   onSheet: (sheet: SheetName) => void
-}) {
+  /** The menu, open again: Settings goes back to it. */
+  onMenu: () => void
+}
+
+/** «Your name», only for the account it was opened for, keyed by it (Codex P1 on #388). */
+function NameSheet({ which, identity, onClose }: { which: string; identity: Identity; onClose: () => void }) {
+  const account = which.slice('name:'.length)
+  return account === accountOf(identity) ? <ProfileSheet key={account} identity={identity} onClose={onClose} /> : null
+}
+
+function AccountSheet(props: SheetsProps) {
   const { which, actions, onSheet } = props
   // The sheet Settings handed over to: closed, it gives Settings back, at the press that opened it (CONTRIBUTING.md, one
   // sheet at a time; Codex P2 on #398). It lasts while a sheet is open, so one the menu opens has none.
@@ -153,15 +167,10 @@ function AccountSheet(props: {
     setHanded(to)
     onSheet(to)
   }
-  // «Your name», only for the account it was opened for, keyed by it (Codex P1 on #388).
-  if (which.startsWith('name:')) {
-    const account = which.slice('name:'.length)
-    return account === accountOf(props.identity) ? (
-      <ProfileSheet key={account} identity={props.identity} onClose={close} />
-    ) : null
-  }
+  if (which.startsWith('name:')) return <NameSheet which={which} identity={props.identity} onClose={close} />
   // Put away with every sheet (Open on the recap, for a report), it gives nothing back: Settings would cover the report.
-  const closeHanded = handed === which ? () => onSheet(closingEveryDialog() ? null : 'settings') : close
+  // A page of the panel has its own Back, so closing it closes the panel.
+  const closeHanded = handed === which && !grows() ? () => onSheet(closingEveryDialog() ? null : 'settings') : close
   if (which === 'figure')
     return (
       FigureSheet && (
@@ -172,6 +181,7 @@ function AccountSheet(props: {
     )
   if (which === 'passkeys') return <PasskeySheet onClose={closeHanded} />
   if (which === 'feedback') return <FeedbackSheet onClose={closeHanded} />
+  if (grows()) return <SettingsPages {...props} />
   const leaveFor = (run: () => void) => () => {
     close()
     run()
@@ -191,13 +201,100 @@ function AccountSheet(props: {
   )
 }
 
+/** The page one comes back to Settings from, so the focus goes to what opened it. Outside React: Settings itself went. */
+let cameFrom: SettingsPage | null = null
+
+/** Settings in the panel: each of its pages is a page of the panel, and gives it back. */
+function SettingsPages({ identity, actions, onSheet, onMenu }: SheetsProps) {
+  const [from] = useState(() => cameFrom)
+  useEffect(() => {
+    cameFrom = null
+  }, [])
+  const pages: Record<SettingsPage, () => void> = {
+    name: () => onSheet(`name:${accountOf(identity)}`),
+    passkeys: () => onSheet('passkeys'),
+    feedback: () => onSheet('feedback'),
+    data: actions.data,
+    privacy: actions.privacy,
+    keys: () => askCommands('index'),
+  }
+  const close = () => onSheet(null)
+  return (
+    <SettingsPanel
+      identity={identity}
+      from={from}
+      onPage={(page) => {
+        close()
+        comesBack(() => {
+          cameFrom = page
+          comesBack(onMenu)
+          onSheet('settings')
+        })
+        pages[page]()
+      }}
+      onSignOutEverywhere={() => {
+        close()
+        actions.signOutEverywhere()
+      }}
+      onClose={close}
+    />
+  )
+}
+
+type Pick = (run: () => void) => () => void
+
+/** Today's menu: every row at once, under who one is. */
+function TodayRows(props: {
+  identity: Identity
+  where: Where
+  actions: AccountActions
+  pick: Pick
+  menu: Popover
+  onSheet: (sheet: SheetName) => void
+}) {
+  const { identity, where, actions, pick, menu, onSheet: setSheet } = props
+  const mine = useMyProfile(identity)
+  const tip = DATA_TIP[where]
+  return (
+    <Menu popover={menu} label="Account" className="account-menu">
+      <Head
+        identity={identity}
+        name={mine.profile?.displayName ?? identity.displayName ?? null}
+        onChoose={actions.chooseDev}
+      />
+      {mine.offered && <MenuItem onClick={pick(() => setSheet(`name:${accountOf(identity)}`))}>Your name</MenuItem>}
+      {FigureSheet && <MenuItem onClick={pick(() => setSheet('figure'))}>Your figure</MenuItem>}
+      <MenuItem className="has-tip" onClick={pick(actions.data)}>
+        {DATA_LABEL[where]}
+        <Tip label={tip.label} {...(tip.keys ? { keys: tip.keys } : {})} side="bottom" align="end" />
+      </MenuItem>
+      <Privacy {...{ actions, pick }} />
+      <Appearance />
+      <MenuItem onClick={pick(() => setSheet('settings'))}>Settings…</MenuItem>
+      <MenuSep />
+      <MenuItem
+        detail={<span className="menu-key">{keyLabel('mod+/', onMac)}</span>}
+        onClick={pick(() => askCommands('index'))}
+      >
+        Keyboard shortcuts
+      </MenuItem>
+      {/* Only where it goes somewhere: a Studio with no crash service offers no dead end (crash-feedback.md). */}
+      {reportsOn() && <MenuItem onClick={pick(() => setSheet('feedback'))}>Send feedback</MenuItem>}
+      <MenuSep />
+      {passkeysOffered && authMode !== 'dev' && (
+        <MenuItem onClick={pick(() => setSheet('passkeys'))}>Passkeys</MenuItem>
+      )}
+      <MenuItem onClick={pick(actions.signOut)}>Sign out</MenuItem>
+    </Menu>
+  )
+}
+
 export function AccountMenu({ identity, where, actions }: Props) {
   const [open, setOpen] = useState(false)
   // One sheet at a time (Settings hands over to Passkeys or feedback). «Your name» carries the account it was opened for:
   // another account coming in (another tab) closes it, so nothing typed for one is ever saved for the next (Codex P1
   // on #388).
   const [sheet, setSheet] = useState<SheetName>(null)
-  const mine = useMyProfile(identity)
   const shown = useShownIdentity(identity)
   const menu = usePopover(open, () => setOpen(false))
   // The item goes with the menu: its button takes the focus first, so a sheet the item opens gives it back there.
@@ -206,46 +303,41 @@ export function AccountMenu({ identity, where, actions }: Props) {
     setOpen(false)
     run()
   }
-  const tip = DATA_TIP[where]
   return (
     <div ref={menu.wrap} className="account">
       <AccountButton identity={shown} opener={menu.opener} open={open} onToggle={() => setOpen(!open)} />
-      {open && (
-        <Menu popover={menu} label="Account" className="account-menu">
-          <Head
+      {open &&
+        (grows() ? (
+          <AccountPages
             identity={identity}
-            name={mine.profile?.displayName ?? identity.displayName ?? null}
-            onChoose={actions.chooseDev}
-          />
-          {mine.offered && <MenuItem onClick={pick(() => setSheet(`name:${accountOf(identity)}`))}>Your name</MenuItem>}
-          {FigureSheet && <MenuItem onClick={pick(() => setSheet('figure'))}>Your figure</MenuItem>}
-          <MenuItem className="has-tip" onClick={pick(actions.data)}>
-            {DATA_LABEL[where]}
-            <Tip label={tip.label} {...(tip.keys ? { keys: tip.keys } : {})} side="bottom" align="end" />
-          </MenuItem>
-          <Privacy {...{ actions, pick }} />
-          <Appearance />
-          <MenuItem onClick={pick(() => setSheet('settings'))}>Settings…</MenuItem>
-          <MenuSep />
-          <MenuItem
-            detail={<span className="menu-key">{keyLabel('mod+/', onMac)}</span>}
-            onClick={pick(() => askCommands('index'))}
+            popover={menu}
+            data={DATA_LABEL[where]}
+            onBack={() => setOpen(true)}
+            rows={{
+              settings: pick(() => setSheet('settings')),
+              figure: FigureSheet && pick(() => setSheet('figure')),
+              data: pick(actions.data),
+              privacy: pick(actions.privacy),
+              lock: actions.lock && pick(actions.lock),
+              keys: pick(() => askCommands('index')),
+              signOut: pick(actions.signOut),
+            }}
           >
-            Keyboard shortcuts
-          </MenuItem>
-          {/* Only where it goes somewhere: a Studio with no crash service offers no dead end (crash-feedback.md). */}
-          {reportsOn() && <MenuItem onClick={pick(() => setSheet('feedback'))}>Send feedback</MenuItem>}
-          <MenuSep />
-          {passkeysOffered && authMode !== 'dev' && (
-            <MenuItem onClick={pick(() => setSheet('passkeys'))}>Passkeys</MenuItem>
-          )}
-          <MenuItem onClick={pick(actions.signOut)}>Sign out</MenuItem>
-        </Menu>
-      )}
+            {authMode === 'dev' && <DevChoice identity={identity} onChoose={actions.chooseDev} />}
+          </AccountPages>
+        ) : (
+          <TodayRows {...{ identity, where, actions, pick, menu }} onSheet={setSheet} />
+        ))}
       {/* The sheets go over the page, not inside the bar, whose blur would hold a fixed sheet within its own box. */}
       {sheet &&
         createPortal(
-          <AccountSheet which={sheet} identity={identity} actions={actions} onSheet={setSheet} />,
+          <AccountSheet
+            which={sheet}
+            identity={identity}
+            actions={actions}
+            onSheet={setSheet}
+            onMenu={() => setOpen(true)}
+          />,
           document.body,
         )}
     </div>
@@ -253,7 +345,7 @@ export function AccountMenu({ identity, where, actions }: Props) {
 }
 
 /** How privacy works; and the padlock, where it is asked for from here. */
-const Privacy = ({ actions, pick }: { actions: AccountActions; pick: (run: () => void) => () => void }) => (
+const Privacy = ({ actions, pick }: { actions: AccountActions; pick: Pick }) => (
   <>
     <MenuItem onClick={pick(actions.privacy)}>How privacy works</MenuItem>
     {actions.lock && <MenuItem onClick={pick(actions.lock)}>Lock your space</MenuItem>}
