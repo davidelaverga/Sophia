@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 import { exportPersonalSpace, getEarlierPersonalTurns, getPersonalSpace, getPersonalTurns } from '../../api/personal.ts'
 import { clock } from '../../app/time-words.ts'
-import { exportText } from './data-view.ts'
+import { exportText, factsSaid } from './data-view.ts'
 
 /** A moment as the copy writes it: its day in full and its time. */
 const FULL = (iso: string) =>
@@ -303,5 +303,24 @@ describe('a controlled space’s copy keeps every control state and phase exactl
         `${state}/${String(phase)}\n${text}`,
       )
     }
+  })
+})
+
+describe('what is kept, in a sentence', () => {
+  it('says what there is, and then what there is none of', () => {
+    assert.equal(
+      factsSaid({ days: 0, notes: 0, carried: 0 }),
+      'No conversations yet. No notes, and nothing carried to work.',
+    )
+    assert.equal(
+      factsSaid({ days: 1, notes: 0, carried: 0 }),
+      '1 day with Sophia. No notes, and nothing carried to work.',
+    )
+    assert.equal(
+      factsSaid({ days: 3, notes: 1, carried: 0 }),
+      '3 days with Sophia, and 1 note. Nothing carried to work.',
+    )
+    assert.equal(factsSaid({ days: 3, notes: 0, carried: 2 }), '3 days with Sophia, and 2 carried to work. No notes.')
+    assert.equal(factsSaid({ days: 3, notes: 4, carried: 2 }), '3 days with Sophia, 4 notes and 2 carried to work.')
   })
 })
