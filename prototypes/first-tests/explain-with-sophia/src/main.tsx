@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import '@/lib/components/theme.css'
 import '@/lib/components/components.css'
 import { calling, end, post, start, talking, tell } from './call'
-import { closure, missing, partsOf, patch, reader, split, type Step } from './tale'
+import { closure, controlsOf, missing, partsOf, patch, reader, split, type Step } from './tale'
 import { Page, about, library, portrait, shot, type State } from './view'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -13,7 +13,7 @@ const check = reader(library.toJSONSchema())
 
 // ---- what is known
 type Look = { state: 'looking' | 'ready' | 'faulty'; problem?: string }
-type Explained = { id: number; question: string; title: string; code: string; writing: boolean; vars: State; start?: State; sources: { url: string; title: string }[] }
+type Explained = { id: number; question: string; title: string; code: string; writing: boolean; vars: State; start?: State; sources: { url: string; title: string }[]; notes?: string }
 let page: Explained = { id: 0, question: '', title: '', code: '', writing: false, vars: {}, sources: [] }
 const kept: Explained[] = [] // everything explained so far; the last one is `page`
 let looks = new Map<string, Look>()
@@ -82,7 +82,7 @@ function element(part: string): HTMLElement | null {
 }
 
 // ---- writing a page, or changing the one on screen
-async function write(question: string, change: boolean) {
+async function write(question: string, change: boolean, how: { depth: string; sources: boolean }) {
   // A change waits for the page it belongs to. A new subject stops the writing, and what is there stays.
   const about = page
   if (change) {
@@ -132,7 +132,7 @@ async function write(question: string, change: boolean) {
     for (const n of whole) if (!known.has(n) && (!change || bare(closure(base, n)) !== bare(closure(page.code, n)))) { known.add(n); looks.set(n, { state: 'looking' }); examine(n, mine, got.steps.filter((x) => x.part === n)) }
   }
   walk()
-  const r = await fetch('/api/write', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: stop.signal, body: JSON.stringify({ question, conversation: spoken(), page: base || null }) })
+  const r = await fetch('/api/write', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: stop.signal, body: JSON.stringify({ question, conversation: spoken(), page: base || null, depth: how.depth, sources: how.sources, notes: change ? page.notes : undefined }) })
   if (!r.ok || !r.body) throw new Error((await r.json()).error)
   const dec = new TextDecoder()
   let buf = ''
@@ -148,8 +148,9 @@ async function write(question: string, change: boolean) {
         status = `Reading ${e.reading}`
         if (!page.code) changed()
         if (!talking()) $('said').textContent = `I am reading up on it: ${e.reading}`
-        else if (!told) { told = true; tell('Say now, in one sentence: you are reading the sources first, so it takes a moment longer.', null, true) }
+        else if (!told) { told = true; tell('Say now, in two or three sentences: you are looking it up first, what exactly you look for, and why that matters for their question. State no facts yet.', null, true) }
       }
+      if (e.notes) { here.notes = e.notes; status = 'Writing the page'; changed(); note('The sources are read', { ms: e.ms, text: e.notes }) }
       if (e.sources) { here.sources = [...here.sources, ...e.sources.filter((x: { url: string }) => !here.sources.some((y) => y.url === x.url))].slice(0, 8); changed() }
       if (e.word) { text += e.word; if (e.word.includes('\n')) take(false) }
     }
@@ -254,6 +255,7 @@ const spoken = () => lines.slice(-14).map((l) => `${l.who}: ${l.text.trim()}`).j
 const personal = () => lines.filter((l) => l.who === 'Person').map((l) => l.text).join('\n')
 let decidedOn: string | null = null
 let writing: Promise<unknown> = Promise.resolve()
+let heardUpTo = 0 // the words before this were acted on
 let turn: Promise<unknown> = Promise.resolve()
 /** One request at a time, so each knows what the one before it started. */
 function handle(id: string | null) {
@@ -263,36 +265,45 @@ function handle(id: string | null) {
   return mine.catch((e) => { if ((e as Error).name === 'AbortError') return; note(`Something failed: ${(e as Error).message}`); $('said').textContent = `That did not work. ${(e as Error).message}`; tell(`That did not work: ${(e as Error).message}`, id, true) })
 }
 async function act(id: string | null) {
+  const from = lines.slice(heardUpTo).filter((l) => l.who === 'Person')
+  const latest = from.map((l) => l.text.trim()).join(' ')
   const words = personal()
-  if (id && decidedOn === words) { note('The same request came twice; the second was ignored'); return tell('This is already being worked on.', id) }
+  if (id && (decidedOn === words || !latest)) { note('The same request came twice; the second was ignored'); return tell('This is already being worked on.', id) }
   decidedOn = words
-  let d: { name: string; args: any; ms?: number }
-  if (!page.code && !page.writing) d = { name: 'explain', args: { question: lines.findLast((l) => l.who === 'Person')?.text.trim() ?? '' } }
-  else {
-    d = await post('/api/decide', { conversation: spoken(), page: page.code, earlier: kept.slice(0, -1).map((e) => ({ number: e.id, title: e.title || e.question })), state: page.vars, handled: handled.slice(-6), view: eye.toDataURL('image/jpeg', 0.8) })
-    note(`Decided: ${d.name.replaceAll('_', ' ')}`, { ms: d.ms, args: d.args })
-  }
-  handled.push(`${d.name} ${JSON.stringify(d.args)}`.slice(0, 300))
+  const upTo = lines.length
+  const busy = page.writing ? `“${page.title || page.question}” is being written, and parts of it are not on screen yet` : said < steps.length ? 'the explanation is on screen and Sophia is talking through it' : 'nothing is being written; the explanation was talked through'
+  const d = await post('/api/decide', { conversation: spoken(), latest, page: page.code, title: page.title, earlier: kept.slice(0, -1).map((e) => ({ number: e.id, title: e.title || e.question })), controls: controlsOf(page.code, page.vars), handled: handled.slice(-4), status: page.id ? busy : '' })
+  note(`Decided: ${d.name.replaceAll('_', ' ')}`, { ms: d.ms, args: { depth: d.depth, sources: d.sources, sure: d.sure } })
+  // Words that ask for nothing yet stay, so the next request is read together with them.
+  if (d.name === 'nothing') return tell('Nothing was asked yet. If the person broke off, wait. Otherwise answer in a few words.', id)
+  heardUpTo = upTo
+  handled.push(`${d.name.replaceAll('_', ' ')}: ${latest}`.slice(0, 200))
   if (d.name === 'explain' || d.name === 'change_page') {
     paused = false
     const change = d.name === 'change_page'
     tell(change ? 'The change has started, it is not on the page yet; it may first wait until the page is finished. Your lines follow; do not say the change is there before a line speaks of it.' : 'The page is being written. Wait for your lines, do not explain yet.', id)
     if (!talking()) $('said').textContent = 'One moment, I am putting it on the page.'
-    const job = write(change ? d.args.wish : d.args.question, change)
+    const job = write(latest, change, d)
     const target = page
     writing = job.catch(() => {})
     job.catch((e) => { if (e.name === 'AbortError') return; target.writing = false; changed(); note(`Writing failed: ${e.message}`); $('said').textContent = `That did not work. ${e.message}`; tell(`The page could not be written: ${e.message}`, id, true) })
-  } else if (d.name === 'move_controls') {
-    move(Object.fromEntries(d.args.set.map((x: { name: string; value: unknown }) => [x.name, x.value])))
-    if (talking()) tell(`The control has moved. Say now: ${d.args.say}`, id, true)
-    else $('said').textContent = d.args.say
+  } else if (d.name === 'move_control') {
+    move(d.set)
+    note('Moved a control', { args: d.set })
+    if (talking()) tell('The control has moved. Look at the page and say in one or two sentences what is seen now and why.', id, true)
+    else $('said').textContent = 'There, have a look.'
   } else if (d.name === 'go_back') {
-    const e = kept.find((x) => x.id === d.args.number)
+    const e = kept.find((x) => x.id === d.back)
     if (e) { paused = 'asked'; show(e.id) }
     tell(e ? `“${e.title || e.question}” is on screen again. Answer what was asked about it.` : 'That explanation does not exist.', id, true)
+  } else if (d.name === 'walk_through') {
+    paused = false
+    tell('Your lines follow from the start.', id)
+    if (!page.writing) { said = 0; walk() }
   } else if (d.name === 'go_on') { paused = false; tell('Going on. Your next line follows.', id) }
   else if (d.name === 'pause') { paused = 'asked'; tell('Paused. Say nothing more until the person speaks.', id) }
-  else tell(d.args.fact ? `Answer yourself. Know this: ${d.args.fact}` : 'Answer yourself; nothing on the page changes.', id, true)
+  else if (d.name === 'still_coming') tell('That is still being written and not on the page yet. Say so in one sentence.', id, true)
+  else tell(`Answer yourself, as fully as the question needs; nothing on the page changes.${page.notes ? ` What was read for this page: ${page.notes.slice(0, 1400)}` : ''}`, id, true)
 }
 function ask(text: string) {
   lines.push({ who: 'Person', text, end: 0, at: now() })

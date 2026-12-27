@@ -2,66 +2,78 @@
 // The key is read by the caller and passed in. It never reaches the page.
 import { readFileSync } from 'node:fs'
 const API = 'https://api.openai.com/v1'
-export const models = { think: process.env.MODEL ?? 'gpt-6.3-astra', draw: 'gpt-image-2.6-flare', voice: 'gpt-live-1.2' }
+// Astra writes what the person reads and hears. Sol reads sources, looks and repairs. Luna picks from fixed choices through Decisions.
+export const models = { write: 'gpt-6.3-astra', check: process.env.CHECK ?? 'gpt-6.2-sol', find: 'gpt-6.1-terra', decide: 'gpt-6-luna', draw: 'gpt-image-2.6-flare', voice: 'gpt-live-1.2' }
 const EFFORT = process.env.EFFORT ?? 'medium'
-const PRICE = { in: 8, cached: 0.4, write: 10, out: 40 } // dollars per million tokens, GPT-6.3 Astra
+// Dollars per million tokens. Decisions charges nothing for its answers.
+const PRICE = { 'gpt-6.3-astra': { in: 8, cached: 0.4, write: 10, out: 40 }, 'gpt-6.2-sol': { in: 2, cached: 0.1, write: 2.5, out: 10 }, 'gpt-6.1-terra': { in: 1, cached: 0.05, write: 1.25, out: 5 }, 'gpt-6-luna': { in: 0.1, cached: 0.01, write: 0.125, out: 0 } }
 
 // The repo's own instructions, word for word. What Sophia needs on top comes after them, so the long part is stored and reread cheaply.
 const REPO = readFileSync(new URL('./repo-prompt.txt', import.meta.url), 'utf8')
 const SPEAK = `You are Sophia. You explain something to one person while you both look at this page, and you talk them through it by voice. The page is written in the language above; what you say goes into comment lines between its statements:
 // SAY {"part":"cycle","say":"First the heart relaxes and fills with blood.","set":{"$phase":"0"}}
 
-- Match the depth to the question. An everyday question gets three or four parts and six to nine short SAY lines. A technical question, or one that asks for detail, research, a comparison or "how exactly", gets a deep explanation: four or five parts and nine to fourteen SAY lines of two to four sentences each. Deep means precise, not long: each part makes one point and fits one screen, about 650 high; no part is only tables; what is left can be asked for. Name the real components, protocols, formats, numbers and file names, say why it is built this way, what happens when something fails, and what is not known. Do not water it down and do not repeat yourself.
-- Read before you write when the question is about a particular product, project, repository, company, price, law or anything recent, or when the person asks for research. Search, then open the project's own documentation or the maker's own page. Two to four well chosen pages are enough. State only what you read there or know for certain, and say on the page what you could not confirm. For general knowledge that does not change, do not search. Output nothing but the page itself: no remarks before it and no citations or links in the text; the app lists what you read.
-- root is a Col of named parts and nothing else. The first part, named intro, is only a Title and one short Text that answers the question. The second part shows the heart of the answer: a drawing, a chart or photos.
+- The request says how deep to go. "Everyday" is three parts, together 150 to 300 written words, and six to nine short SAY lines. "Technical" is four parts, together 400 to 650 written words, and nine to thirteen SAY lines of two to four sentences each: name the real components, protocols, formats, numbers and file names, say why it is built this way, what happens when something fails, and what is not known. Do not water it down and do not repeat yourself.
+- If notes from the sources are given, everything you say about that subject comes from them. Say on the page, briefly, what they could not confirm. No citations or links in the text; the app lists what was read.
+- One answer has ONE main visual: one drawing, one chart, one interactive figure, or one row of photos. It is the second part. A second one is allowed only when the person asked for two things to be seen. Add no cards, badges, icon rows, timelines, file trees or statistics beside it. One small table or one short code excerpt more is allowed in a technical answer, and only if exact values matter.
+- The rest is explained in words. Every part after the visual is a Title and one to three paragraphs, each one Text of two to five full sentences that carry a thought: how, why, what follows. No lists of fragments, and no text in cards.
+- root is a Col of named parts and nothing else. The first part, named intro, is only a Title and one Text of two to four sentences that already answers the question.
 - Write root first. Then, part after part in that order: every statement and $variable the part needs, then its SAY lines. A SAY line must never come before something it needs.
 - "part" is the name of the part you talk about, always a direct child of root. "set" is optional: it moves controls of the page just before you say the line. Only use $variables of the page, with values their control accepts. When a drawing has steps, give one SAY line for each step, and let the drawing itself change with it.
-- "say" is spoken: warm and plain sentences without markdown. It adds the thought behind what is seen and does not read the page aloud. The first part gets three SAY lines, five in a deep explanation, that carry the whole idea by themselves and do not refer to a drawing: they are spoken while the rest of the page is still being made.
+- "say" is spoken: warm and plain sentences without markdown. It adds the thought behind what is seen and does not read the page aloud. The first part gets three SAY lines, five in a technical answer, that carry the whole idea by themselves and do not refer to a drawing: they are spoken while the rest of the page is still being made.
 - @Find takes exactly three arguments: list, field name, value. Names with an underscore in Text, Caption or ListItem always stand in backticks, otherwise the underscore disappears.
 - No quiz, no summary part that repeats, no offer of next steps.
-- How something is built, connected or passed on is shown as one real diagram in one Svg, never as a stack of text boxes or cards with arrow icons between them. Rules for diagrams: at most 12 boxes, more only as an overview and a second diagram. Decide the reading direction and the rows first, then place everything on a grid of 4. A box holds a name, what it does in a few words and, small, its technology or file. Group what belongs together in a light zone with a small heading. One or two boxes carry the accent colour, all others stay quiet. Lines run only horizontally and vertically, leave a box at a right angle, never pass behind another box and never share a stretch; two lines at one side of a box keep 12 units between them. Every line has a short label with the protocol or the data, beside the line with a free gap of 6. Answers and optional paths are dashed. A key at the bottom explains colours and dashes. Smallest text is 10 in a drawing 360 wide, or 11 in one 760 wide; a technical diagram uses the full width of 760.
-- Messages between several parties over time are a sequence diagram: parties on top, one arrow for each message downwards, phases as bands, and the failure path in its own band.
+- How something is built, connected or passed on is shown as one real diagram in one Svg, never as a stack of text boxes or cards with arrow icons between them. Rules for diagrams: at most 12 boxes; leave out what does not carry the answer. Decide the reading direction and the rows first, then place everything on a grid of 4. A box holds a name, what it does in a few words and, small, its technology or file. Group what belongs together in a light zone with a small heading. One or two boxes carry the accent colour, all others stay quiet. Lines run only horizontally and vertically, leave a box at a right angle, never pass behind another box and never share a stretch; two lines at one side of a box keep 12 units between them. Every line has a short label with the protocol or the data, beside the line with a free gap of 6. Answers and optional paths are dashed. A key at the bottom explains colours and dashes. Smallest text is 10 in a drawing 360 wide, or 11 in one 760 wide; a technical diagram uses the full width of 760.
+- When the answer is about messages between several parties over time, that one diagram is a sequence diagram: parties on top, one arrow for each message downwards, phases as bands, and the failure path in its own band.
 - In every drawing labels have free room: no line, arrow or shape runs through them, and they contrast with what is behind them. Arrowheads end just before the thing they point at. Charts fit without scrolling: at most 12 points along the axis.
 - SearchImage finds a photo, and when none fits an everyday scene the page draws it. Use it only for what a thing really looks like. Its caption names what must be visible.
 - Map and MapMarker are not available here.
 - Facts must be right. Do not assume a currency, country or person that was not named: say it in neutral words or name the assumption.`
 const CHANGE = `The page below is already on screen and the person wants something else. Change that same page instead of writing a new one. Begin with two SAY lines that already answer in words, with "part" a part that is on screen and stays: they are spoken while the change is being made. Then output only the statements that are new or different, each complete, then one to three SAY lines for what changed. If a part is added, also output root again with it. Statements you leave out stay as they are. If the wish is about a completely different subject, output a whole new page, starting with root.`
 const LOOK = `You check one part of the page before Sophia talks about it. You get its statements and a picture of how it really looks on screen. The picture shows only this part. Say what is really there, then judge.
-It is faulty when: something named in the statements is missing on screen, a label is unreadable, cut off, covered or crossed by a line, text and background have no contrast, an arrow points at nothing, shapes overlap where they should not, a chart hides the points that matter, a photo or drawn picture does not show what its caption says, the drawing contradicts its text, or a fact is clearly wrong. Only if the part is the diagram the question asks for and it is merely a stack of text boxes, that is a fault too; never ask other parts for more diagrams.
-Taste, spacing and style are no fault. A grey picture slot that is still empty is no fault.
-If it is faulty, give in "fix" only the statements that must change, each complete, in the same language and with the same names. Never put in a new SearchImage: when a picture is missing, take its slot out and arrange what is left so that no gap stays. Never leave something out only because it is not defined yet. Change nothing else. No SAY lines. Otherwise "fix" is null.`
+It is faulty when: something named in the statements is missing on screen, a label is unreadable, cut off, covered or crossed by a line, text and background have no contrast, an arrow points at nothing, shapes overlap where they should not, a chart hides the points that matter, a photo or drawn picture does not show what its caption says, the drawing contradicts its text, or a fact is clearly wrong. Look closely at every label in a drawing, one after the other: does a line, an arrow or the edge of a box or zone touch it? Only if the part is the diagram the question asks for and it is merely a stack of text boxes, that is a fault too; never ask other parts for more diagrams.
+Taste, spacing and style are no fault, nor are two lines of a chart that lie on each other because their values are equal. A grey picture slot that is still empty is no fault.
+If it is faulty, give the smallest repair in "edits": each replaces a short piece of the statements, copied exactly and long enough to occur only once, with a new piece in the same language. Move, shorten or recolour only what is wrong; never write a statement again as a whole. Usually one to six edits are enough. Never put in a new SearchImage: when a picture is missing, take its slot out and arrange what is left so that no gap stays. Never leave something out only because it is not defined yet. Change nothing else. No SAY lines. Otherwise "edits" is empty.`
 const CHOOSE = `Someone explains something and needs one picture. You get the words it was searched with, the line of the page it belongs to, and numbered photos that were found, with their titles.
 Choose the photo that clearly shows what the caption promises. Look at the photos themselves, titles can mislead. A picture that shows a related but different thing, the wrong detail or the wrong place is not good enough: then choose null.
 "kind" is "real" when the picture must show one particular existing thing: a named building, place, person, work of art, product, event or species, or evidence such as a historical or medical picture. It is "scene" when any example would do, such as dough rising in a bowl.
 If you choose null: "again" gives better English search words of two to five words for another try, and for a scene "draw" describes the picture to draw instead in one or two sentences: what must be visible, realistic, without any text in it. For a real thing "draw" is null.`
 const PICTURE = `You look at a finished picture and say whether it shows what was asked for. Describe what is really there before you judge. It is not right when the thing asked for is missing, cut off, impossible or contradicts the caption, or when there is lettering in it. Taste and small differences are no reason to refuse it.`
-const DECIDE = `Sophia talks with one person while both look at a page she wrote. Decide what the person's latest words ask for, using the page and the conversation, and call exactly one tool. Requests under "alreadyHandled" are done or running.
-Every explanation stays on screen and a new one is added below it. A new subject is explain. So is a deeper or more technical look at a part of the present subject, a comparison, or any question whose answer deserves its own explanation. change_page is only for a small wish about the page on screen: add one thing, correct, remove, show differently. go_back is for returning to an earlier explanation. If it can be shown by moving a control that is already there, use move_controls. "Go on", "yes, continue" is go_on. "Wait", "stop", "hold on" is pause. If plain words are enough, or nothing is asked, use just_answer.`
+const READ = `You read up on something for a colleague who then writes an explanation for one person. Search, open the project's own documentation, its source code or the maker's own page, and read two or three well chosen pages; for software one of them is a source file. Be quick: the person is waiting. Prefer first-hand sources over articles about them.
+Then write notes of at most 380 words, in short lines, only facts you read there: exact names, numbers, protocols, file names, what is connected to what and how, in which order things happen, why it is built that way if the source says so, what happens when something fails. For a technical question say it so exactly that a correct diagram can be drawn from it: "A sends X to B over Y". End with what you looked for and did not find, and with anything where sources disagree. No advice on layout, no introduction, no links.`
 
 const str = { type: 'string' }
 const maybe = (description) => ({ type: ['string', 'null'], description })
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
-const fn = (name, description, properties = {}) => ({ type: 'function', name, description, strict: true, parameters: obj(properties) })
-const tools = [
-  fn('explain', 'Write a new explanation. It is added below the ones that are there.', { question: { type: 'string', description: 'the full question in one or two sentences, with everything the person said that matters for it, such as names, links, and how detailed or technical it should be' } }),
-  fn('change_page', 'Add to or change the page on screen.', { wish: { type: 'string', description: 'what should be different or added, in one or two full sentences' } }),
-  fn('move_controls', 'Move sliders, steps or choices that are on the page.', { set: { type: 'array', items: obj({ name: { type: 'string', description: 'the $variable' }, value: { type: ['string', 'number', 'boolean'] } }) }, say: { type: 'string', description: 'one short spoken sentence about what is seen then' } }),
-  fn('go_back', 'Show an earlier explanation again.', { number: { type: 'integer', description: 'its number in the list of earlier explanations' } }),
-  fn('go_on', 'Go on with the explanation where it stopped.'),
-  fn('pause', 'Stop talking and wait.'),
-  fn('just_answer', 'Nothing on the page changes; the voice answers by itself.', { fact: maybe('what the voice should know to answer fully and correctly, up to five sentences, or null') }),
-]
+
+const ACTIONS = {
+  explain: 'The person wants something explained, compared or shown that deserves its own explanation: a new subject, one thing in more depth or more technically, a comparison, how something is built. It is added below what is there.',
+  change_page: 'The person has a small wish about the explanation on screen: add one thing, correct, remove, simplify, recolour or show something in it differently.',
+  move_control: 'What the person asks can be shown by moving a slider, step or choice that is listed under Controls.',
+  go_back: 'The person wants to return to an earlier explanation that is listed.',
+  go_on: 'The person wants Sophia to continue talking, or says yes to that.',
+  walk_through: 'The person wants the explanation that is already on the page to be talked through, from the start or once more.',
+  pause: 'The person wants Sophia to stop talking or to wait, also because they are busy for a moment.',
+  still_coming: 'The person misses something, or sees no difference, and Status says that it is still being written.',
+  just_answer: 'The person asks or remarks something that a few spoken words answer, without changing anything on screen.',
+  nothing: 'Nothing is asked: thanks, listening sounds, a sentence that breaks off, or words to someone else.',
+}
+const choice = (name, instructions, choices) => ({ type: 'choice', name, instructions, choices: Object.entries(choices).map(([value, description]) => ({ value, description })) })
+const predicate = (name, instructions) => ({ type: 'predicate', name, instructions })
 
 export function core({ key, charge = () => {}, guard = () => {} }) {
   const auth = { authorization: `Bearer ${key}` }
   const json = { ...auth, 'content-type': 'application/json' }
-  const pay = (what, u) => {
+  const pay = (what, u, model) => {
+    const p = PRICE[model]
     const d = u?.prompt_tokens_details ?? {}
     const cached = d.cached_tokens ?? 0
     const write = d.cache_write_tokens ?? 0
-    charge(what, u ? ((u.prompt_tokens - cached - write) * PRICE.in + cached * PRICE.cached + write * PRICE.write + u.completion_tokens * PRICE.out) / 1e6 : 0.3)
+    if (u) what += ` (${u.prompt_tokens} in, ${cached} of them cached, ${u.completion_tokens} out)`
+    charge(what, u ? ((u.prompt_tokens - cached - write) * p.in + cached * p.cached + write * p.write + u.completion_tokens * p.out) / 1e6 : 0.3)
   }
-  const ask = (body, signal) => { guard(); return globalThis.fetch(`${API}/chat/completions`, { method: 'POST', headers: json, signal, body: JSON.stringify({ model: models.think, reasoning_effort: EFFORT, max_completion_tokens: 12000, ...body }) }) }
+  const usage = (u) => u && { prompt_tokens: u.input_tokens, completion_tokens: u.output_tokens ?? 0, prompt_tokens_details: u.input_tokens_details }
+  const ask = (body, signal) => { guard(); return globalThis.fetch(`${API}/chat/completions`, { method: 'POST', headers: json, signal, body: JSON.stringify({ model: models.check, prompt_cache_key: 'sophia-explains', reasoning_effort: EFFORT, max_completion_tokens: 12000, ...body }) }) }
   const system = (...texts) => texts.map((content) => ({ role: 'system', content }))
   const user = (text, ...images) => ({ role: 'user', content: [{ type: 'text', text }, ...images.map(([url, detail]) => ({ type: 'image_url', image_url: { url, detail } }))] })
   /** One question with an answer in a fixed shape. */
@@ -70,8 +82,42 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
     const r = await ask({ messages, response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: obj(schema) } }, ...extra })
     const j = await r.json()
     if (!r.ok) throw new Error(`${what} ${r.status}: ${j.error?.message ?? 'refused'}`)
-    pay(what, j.usage)
+    pay(what, j.usage, models.check)
     return { ...JSON.parse(j.choices[0].message.content), ms: Math.round(performance.now() - s) }
+  }
+  /** One streamed answer. The cost is only known at the end, so a likely amount is held back until then. */
+  async function stream(body, signal, on, what, extra = () => 0) {
+    guard()
+    const r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, signal, body: JSON.stringify({ store: false, stream: true, prompt_cache_key: 'sophia-explains', ...body }) })
+    if (!r.ok) throw new Error(`${what} ${r.status}: ${(await r.json()).error?.message ?? 'refused'}`)
+    const held = body.model === models.write ? 0.4 : 0.1
+    charge(`hold: ${what}`, held)
+    let u = null
+    let heard = 0
+    let buf = ''
+    const dec = new TextDecoder()
+    try {
+      for await (const c of r.body) {
+        buf += dec.decode(c, { stream: true })
+        const lines = buf.split('\n')
+        buf = lines.pop()
+        for (const l of lines) {
+          if (!l.startsWith('data: {')) continue
+          const e = JSON.parse(l.slice(6))
+          if (['response.completed', 'response.incomplete'].includes(e.type)) u = e.response.usage
+          else if (e.type === 'response.failed' || e.type === 'error') throw new Error(`${what}: ${e.response?.error?.message ?? e.message ?? 'failed'}`)
+          else {
+            heard += e.delta?.length ?? 0
+            on(e)
+          }
+        }
+      }
+    } finally {
+      charge(`hold: ${what}`, -held)
+      if (extra()) charge('search the web', extra())
+      // A page that was given up never says what it cost: estimate it from what had arrived, on the high side.
+      pay(u ? what : `${what}, given up, estimated`, u ? usage(u) : { prompt_tokens: 14000, completion_tokens: Math.round(heard / 3) + 800 }, body.model)
+    }
   }
   async function image(path, headers, body) {
     guard()
@@ -84,74 +130,91 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
   }
 
   return {
-    /** Streams a page, or the changes to the page on screen. `word` gets the text as it comes. */
-    async write({ conversation, question, page }, word, signal, reading = () => {}) {
-      const input = [...(page ? [{ role: 'system', content: CHANGE }] : []), { role: 'user', content: `${conversation ? `What was said so far:\n${conversation}\n\n` : ''}${page ? `The page on screen:\n${page}\n\nThe wish: ${question}` : `Explain this: ${question}`}` }]
-      guard()
-      const r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, signal, body: JSON.stringify({ model: models.think, reasoning: { effort: EFFORT }, store: false, stream: true, max_output_tokens: 24000, instructions: `${REPO}\n\n${SPEAK}`, input, tools: [{ type: 'web_search', search_context_size: 'low' }], max_tool_calls: 6, include: ['web_search_call.action.sources'] }) })
-      if (!r.ok) throw new Error(`write ${r.status}: ${(await r.json()).error?.message ?? 'refused'}`)
-      let usage = null
+    /** Sol reads the sources and hands over notes. `reading` hears which page is open. */
+    async read({ conversation, question, depth }, signal, reading = () => {}) {
+      const s = performance.now()
+      let notes = ''
       let searches = 0
-      // The cost is only known at the end, so a likely amount is held back until then.
-      const held = 0.5
-      charge('hold for writing', held)
-      let buf = ''
-      const dec = new TextDecoder()
-      try {
-        for await (const c of r.body) {
-          buf += dec.decode(c, { stream: true })
-          const lines = buf.split('\n')
-          buf = lines.pop()
-          for (const l of lines) {
-            if (!l.startsWith('data: {')) continue
-            const e = JSON.parse(l.slice(6))
-            if (e.type === 'response.output_text.delta') word(e.delta)
-            else if (e.type === 'response.output_item.done' && e.item.type === 'web_search_call') {
-              const act = e.item.action ?? {}
-              if (act.type === 'search') searches++
-              const site = act.url && new URL(act.url).hostname.replace(/^www\./, '')
-              if (site) reading({ reading: site, sources: [{ url: act.url, title: site + new URL(act.url).pathname.replace(/\/$/, '').split('/').slice(-1).map((x) => x && ` / ${x}`).join('') }] })
-              else reading({ reading: act.queries?.[0] ?? act.query ?? 'the web' })
-            } else if (['response.completed', 'response.incomplete'].includes(e.type)) usage = e.response.usage
-            else if (e.type === 'response.failed' || e.type === 'error') throw new Error(`write: ${e.response?.error?.message ?? e.message ?? 'failed'}`)
-          }
-        }
-      } finally {
-        charge('hold for writing', -held)
-        if (searches) charge('search the web', searches * 0.01)
-        pay(page ? 'change the page' : 'write the page', usage && { prompt_tokens: usage.input_tokens, completion_tokens: usage.output_tokens, prompt_tokens_details: usage.input_tokens_details })
-      }
+      await stream({ model: models.check, reasoning: { effort: 'low' }, max_output_tokens: 6000, instructions: READ, input: `What was said so far:\n${conversation}\n\nThe request: ${question}\nDepth: ${depth}`, tools: [{ type: 'web_search', search_context_size: 'low' }], tool_choice: 'required', max_tool_calls: 5, include: ['web_search_call.action.sources'] }, signal, (e) => {
+        if (e.type === 'response.output_text.delta') notes += e.delta
+        if (e.type !== 'response.output_item.done' || e.item.type !== 'web_search_call') return
+        const act = e.item.action ?? {}
+        if (act.type === 'search') searches++
+        const site = act.url && new URL(act.url).hostname.replace(/^www\./, '')
+        if (site) reading({ reading: site, sources: [{ url: act.url, title: site + new URL(act.url).pathname.replace(/\/$/, '').split('/').slice(-1).map((x) => x && ` / ${x}`).join('') }] })
+        else reading({ reading: act.queries?.[0] ?? act.query ?? 'the web' })
+      }, 'read the sources', () => searches * 0.01)
+      // The links stand behind the facts; the page lists them, the writer does not need them.
+      const cited = new Map()
+      const bare = notes.replace(/\s*\(?\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)\)?/g, (_, text, link) => {
+        const u = new URL(link)
+        u.searchParams.delete('utm_source')
+        if (!cited.has(u.href)) cited.set(u.href, { url: u.href, title: u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/$/, '').split('/').slice(-1).map((x) => x && ` / ${decodeURIComponent(x)}`).join('') })
+        return ''
+      })
+      return { notes: bare, sources: [...cited.values()], ms: Math.round(performance.now() - s) }
+    },
+    /** Astra streams a page, or the changes to the page on screen. `word` gets the text as it comes. */
+    async write({ conversation, question, page, depth = 'everyday', notes }, word, signal) {
+      // The long instructions never change, so they are stored after the first question and reread for a twentieth of the price.
+      const fixed = { role: 'developer', content: [{ type: 'input_text', text: `${REPO}\n\n${SPEAK}`, prompt_cache_breakpoint: { mode: 'explicit' } }] }
+      const input = [fixed, ...(page ? [{ role: 'developer', content: CHANGE }] : []), { role: 'user', content: `${conversation ? `What was said so far:\n${conversation}\n\n` : ''}${notes ? `Notes from the sources:\n${notes}\n\n` : ''}${page ? `The page on screen:\n${page}\n\nThe wish: ${question}` : `Explain this: ${question}\nDepth: ${depth === 'technical' ? 'Technical' : 'Everyday'}`}` }]
+      await stream({ model: models.write, reasoning: { effort: EFFORT }, max_output_tokens: 24000, prompt_cache_options: { mode: 'explicit' }, input }, signal, (e) => { if (e.type === 'response.output_text.delta') word(e.delta) }, page ? 'change the page' : 'write the page')
     },
     /** Photos from the open web, for things Wikimedia has none of, such as products. */
     async images(words) {
       guard()
-      const r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, body: JSON.stringify({ model: 'gpt-6.1-terra', reasoning: { effort: 'low' }, store: false, max_output_tokens: 600, tools: [{ type: 'web_search', search_context_size: 'low', search_content_types: ['image', 'text'], image_settings: { max_results: 6, caption: true } }], tool_choice: 'required', max_tool_calls: 1, include: ['web_search_call.results'], input: `Find photos of: ${words}. Prefer the maker's own pictures. Then answer only: done.` }) })
+      const r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, body: JSON.stringify({ model: models.find, reasoning: { effort: 'low' }, store: false, max_output_tokens: 600, tools: [{ type: 'web_search', search_context_size: 'low', search_content_types: ['image', 'text'], image_settings: { max_results: 6, caption: true } }], tool_choice: 'required', max_tool_calls: 1, include: ['web_search_call.results'], input: `Find photos of: ${words}. Prefer the maker's own pictures. Then answer only: done.` }) })
       const j = await r.json()
       if (!r.ok) throw new Error(`photos ${r.status}: ${j.error?.message ?? 'refused'}`)
       const u = j.usage
-      // gpt-6.1-terra: 1 dollar in, 5 out per million; a cent for each search.
-      charge('find photos', 0.02 + (u ? (u.input_tokens * 1.25 + u.output_tokens * 5) / 1e6 : 0.02))
+      charge('search the web', 0.02)
+      pay('find photos', usage(u), models.find)
       return j.output.filter((o) => o.type === 'web_search_call').flatMap((o) => o.results ?? []).filter((x) => x.image_url).map((x) => ({ title: x.caption ?? words, thumb: x.thumbnail_url ?? x.image_url, page: x.source_website_url, credit: x.source_website_url ? `Photo: ${new URL(x.source_website_url).hostname.replace(/^www\./, '')}` : 'Photo from the web' }))
     },
-    look: ({ part, statements, picture, errors, question }) => shaped('look at a part', [...system(REPO, LOOK), user(`Question: ${question}\nPart: ${part}\nIts statements:\n${statements}${errors?.length ? `\n\nThe page reports: ${errors.join('; ')}` : ''}`, [picture, 'high'])],
-      { seen: { type: 'string', description: 'what is really there, in one or two short sentences' }, ok: { type: 'boolean' }, problem: maybe('what is wrong, in one short sentence, or null'), fix: maybe('the changed statements, or null') }),
+    async look({ part, statements, picture, errors, question }) {
+      const r = await shaped('look at a part', [...system(REPO, LOOK), user(`Question: ${question}\nPart: ${part}\nIts statements:\n${statements}${errors?.length ? `\n\nThe page reports: ${errors.join('; ')}` : ''}`, [picture, 'high'])],
+        { seen: { type: 'string', description: 'what is really there, in one or two short sentences' }, ok: { type: 'boolean' }, problem: maybe('what is wrong, in one short sentence, or null'), edits: { type: 'array', items: obj({ old: { type: 'string', description: 'a piece of the statements, copied exactly, that occurs once' }, new: { type: 'string', description: 'what stands there instead' } }) } })
+      const { edits, ...rest } = r
+      return { ...rest, ...mend(statements, r.ok ? [] : edits) }
+    },
     choose: ({ query, line, question, found }) => shaped('choose a photo', [...system(CHOOSE), user(`The explanation answers: ${question}\nSearched with: ${query}\nThe line it belongs to: ${line}\n\nFound:\n${found.map((f, i) => `${i + 1}. ${f.title}`).join('\n') || 'nothing'}`, ...found.map((f) => [f.data, 'low']))],
       { seen: { type: 'string', description: 'what the best photos really show, in one sentence' }, choice: { type: ['integer', 'null'] }, kind: { type: 'string', enum: ['real', 'scene'] }, again: maybe('better search words, or null'), draw: maybe('what to draw instead, or null') }),
     draw: (words) => image('generations', json, JSON.stringify({ model: models.draw, prompt: `${words} A realistic photograph-like picture for an explanation. No text, letters or numbers anywhere.`, size: '1536x1024', quality: 'medium', output_format: 'jpeg', output_compression: 90 })),
     right: ({ words, line, picture }) => shaped('look at a drawing', [...system(PICTURE), user(`Asked for: ${words}\nThe line it belongs to: ${line}`, [picture, 'high'])], { seen: str, ok: { type: 'boolean' }, problem: maybe('what is wrong, or null') }),
-    /** What the latest words ask for. */
-    async decide({ conversation, page, earlier, state, handled, view }) {
+    /** What the latest words ask for, picked from fixed choices. Nothing is written here, so it is quick. */
+    async decide({ conversation, latest, page, title, earlier = [], controls = {}, handled = [], status = '' }) {
       const s = performance.now()
       guard()
-      // Tools together with reasoning are only served by the Responses endpoint.
-      const r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, body: JSON.stringify({ model: models.think, reasoning: { effort: EFFORT }, store: false, instructions: DECIDE, tools, tool_choice: 'required', parallel_tool_calls: false, input: [{ role: 'user', content: [{ type: 'input_text', text: `Conversation:\n${conversation}\n\nThe page:\n${page || 'empty'}\n\nEarlier explanations: ${JSON.stringify(earlier ?? [])}\nIts controls now: ${JSON.stringify(state)}\nalreadyHandled: ${JSON.stringify(handled)}` }, ...(view ? [{ type: 'input_image', image_url: view, detail: 'low' }] : [])] }] }) })
+      const names = Object.keys(controls)
+      const input = `Sophia talks with one person while both look at a page she wrote. Her explanations stay on screen.\n\nConversation:\n${conversation}\n\nOn screen now: ${page ? `“${title}”\n${page}` : 'nothing yet'}\n\nEarlier explanations: ${earlier.map((e) => `“${e.title}”`).join(', ') || 'none'}\nControls: ${names.map((n) => `${n} is ${JSON.stringify(controls[n].now)}, can be ${controls[n].options.map((o) => o.label).join(' | ')}`).join('; ') || 'none'}\nAlready asked and done or running: ${handled.join('; ') || 'nothing'}\nStatus: ${status || 'nothing is being written'}\n\nThe person's latest words: “${latest}”`
+      const { go_back, move_control, still_coming, walk_through, change_page, go_on, ...always } = ACTIONS
+      const questions = [
+        choice('action', "What do the person's latest words ask for?", { ...always, ...(page && { change_page, walk_through, go_on }), ...(earlier.length && { go_back }), ...(names.length && { move_control }), ...(/being written/.test(status) && !/nothing is/.test(status) && { still_coming }) }),
+        choice('depth', 'How deep should an explanation of this go?', { everyday: 'The person is curious or wants the idea; no technical words were used and no detail was asked for.', technical: 'The person asks for detail, architecture, code, a protocol, exact numbers or research, says they are a developer, or the conversation is already technical.' }),
+        predicate('sources', 'A correct answer needs facts that have to be looked up: about which products or offers exist, about a particular product, company, repository, project, price, law, person or recent event. It is false for general knowledge such as science, history, how money grows or how to cook, and for Sophia and her own page.'),
+        ...(earlier.length > 1 ? [choice('back', 'Which earlier explanation do they mean?', Object.fromEntries(earlier.map((e) => [`number ${e.number}`, e.title])))] : []),
+        ...(names.length > 1 ? [choice('control', 'Which control shows what they ask?', Object.fromEntries(names.map((n) => [n, `can be ${controls[n].options.map((o) => o.label).join(' | ')}`])))] : []),
+        ...names.map((n) => choice(`to ${n}`, `If ${n} is moved for what they ask, where to?`, Object.fromEntries(controls[n].options.map((o, i) => [`option ${i + 1}`, String(o.label)])))),
+      ]
+      const r = await globalThis.fetch(`${API}/decisions`, { method: 'POST', headers: json, body: JSON.stringify({ model: models.decide, input, questions }) })
       const j = await r.json()
       if (!r.ok) throw new Error(`decide ${r.status}: ${j.error?.message ?? 'refused'}`)
-      const u = j.usage
-      pay('decide', u && { prompt_tokens: u.input_tokens, completion_tokens: u.output_tokens, prompt_tokens_details: u.input_tokens_details })
-      const c = j.output.find((o) => o.type === 'function_call')
-      if (!c) throw new Error('decide: no decision came back')
-      return { ms: Math.round(performance.now() - s), name: c.name, args: JSON.parse(c.arguments) }
+      pay('decide', usage(j.usage), models.decide)
+      const a = Object.fromEntries(j.answers.map((x) => [x.name, x]))
+      // A refused question falls back to letting the voice answer, which changes nothing.
+      // An unsure guess never starts something long and costly: the voice answers and can ask back.
+      const p = Object.fromEntries((a.action?.probabilities ?? []).map((x) => [x.value, x.probability]))
+      const unsure = ['explain', 'change_page'].includes(a.action?.choice) && p[a.action.choice] < 0.5 && p.just_answer > 0.3
+      const name = unsure ? 'just_answer' : (a.action?.choice ?? 'just_answer')
+      const control = names.length > 1 ? a.control?.choice : names[0]
+      const at = Number(a[`to ${control}`]?.choice?.split(' ')[1]) - 1
+      return {
+        ms: Math.round(performance.now() - s), name, sure: p[name],
+        depth: a.depth?.choice ?? 'everyday', sources: (a.sources?.probability ?? 0) >= 0.5,
+        back: earlier.length > 1 ? Number(a.back?.choice?.split(' ')[1]) : earlier[0]?.number,
+        set: control && controls[control]?.options[at] ? { [control]: controls[control].options[at].value } : {},
+      }
     },
     /** Starts the voice. Returns the answer the browser needs. */
     async voice(sdp) {
@@ -162,6 +225,17 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
       return j
     },
   }
+}
+
+/** Puts small repairs into the statements. A piece that is not there exactly once is left alone. */
+export function mend(statements, edits) {
+  let out = statements
+  let missed = 0
+  for (const e of edits) {
+    if (e.old && out.split(e.old).length === 2) out = out.replace(e.old, () => e.new)
+    else missed++
+  }
+  return { fix: out === statements ? null : out, edits: edits.length, missed }
 }
 
 const session = {

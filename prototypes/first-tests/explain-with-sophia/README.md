@@ -11,7 +11,7 @@ You need Node 22 or later, Chrome, a microphone, and an OpenAI key. Nothing has 
 3. Run `node server.mjs`.
 4. Open http://localhost:4752 in Chrome and press **Start talking**.
 
-Spending stops at $6 each time it is started. For another limit, run `LIMIT=1 node server.mjs`. The running total shows in the terminal.
+Spending stops at $5 each time it is started. For another limit, run `LIMIT=1 node server.mjs`. The running total shows in the terminal.
 
 ## Things to try
 
@@ -33,17 +33,28 @@ You can type instead of talking.
 
 When a call ends, the words, the times and the page are saved in `sessions/` in this folder. The sound is not saved. Photos and drawings are kept in `pictures/`.
 
-## New in the second version
+## Which model does what
+
+| Job | Model |
+|---|---|
+| Writes the page and Sophia's lines | GPT-6.3 Astra |
+| Reads the sources, looks at each part, repairs it, judges photos | GPT-6.2 Sol |
+| Finds photos on the web | GPT-6.1 Terra |
+| Works out what the person wants | GPT-6 Luna through OpenAI's Decisions |
+| Speaks and listens | GPT-Live 1.2 |
+| Draws everyday scenes | GPT Image 2.6 Flare |
+
+## How it answers
 
 - Every explanation stays. A new subject is added below, small wishes change the one they belong to, and the list on the left goes back to any of them.
-- For products, projects and recent things Sophia first reads two to four pages and lists them under the explanation.
-- Technical questions get a deep explanation with one real diagram, drawn after rules taken from [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT).
+- One main visual for each answer; the rest is explained in words. Technical questions go deeper than everyday ones.
+- For products, projects and recent things the sources are read first and listed under the explanation. The diagram rules follow [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT).
 - Photos that Wikimedia does not have are searched on the open web, looked at in the same way and shown with their source.
-- A part is only checked once everything it uses has been written, and a change waits until the page is finished.
+- A part is only checked once everything it uses has been written, and a repair changes only the wrong pieces.
 
 ## Tested so far
 
-With the real model and typed words: the Omi architecture question, twice; the earlier six questions with the first version. The photo search found real product photos, but choosing and showing them was not tried. With a stand-in: pausing, interrupting, going on, a change while she writes, several explanations, going back. Not tested yet: this version with the real voice.
+With the real models and typed words: the Omi architecture, moon, savings, heart, violin and sky questions, with follow-ups and a change. Understanding what is wanted: 55 written requests, ten of them from a real call. With a stand-in: pausing, interrupting, going on, a change while she writes, several explanations, going back. Not tested yet: this version with the real voice, and showing photos from the web.
 
 ## Built from
 

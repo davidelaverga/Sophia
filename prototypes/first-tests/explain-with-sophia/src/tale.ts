@@ -81,4 +81,23 @@ export function missing(code: string, part: string): boolean {
   return go(part)
 }
 
+type Option = { value: unknown; label: string }
+/** The controls of a page with the places they can be moved to. */
+export function controlsOf(code: string, vars: Record<string, unknown>): Record<string, { now: unknown; options: Option[] }> {
+  const out: Record<string, { now: unknown; options: Option[] }> = {}
+  const add = (name: string, options: Option[]) => { if (options.length > 1) out[name] = { now: vars[name] ?? code.match(new RegExp(`^\\${name}\\s*=\\s*"?([^"\\n]*)`, 'm'))?.[1], options: options.slice(0, 40) } }
+  for (const m of code.matchAll(/\b(?:Select|SegmentedControl|RadioGroup)\(\s*(\$\w+)\s*,\s*(\[[^\]]*\])/g)) {
+    try {
+      const list = JSON.parse(m[2]!.replace(/([{,]\s*)(\w+)\s*:/g, '$1"$2":')) as (string | { value: string; label: string })[]
+      add(m[1]!, list.map((o) => (typeof o === 'string' ? { value: o, label: o } : { value: o.value, label: o.label })))
+    } catch { /* options made by a formula are left to the page */ }
+  }
+  for (const m of code.matchAll(/\bSlider\(\s*(\$\w+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)(?:\s*,\s*([\d.]+))?/g)) {
+    const [from, to, step] = [Number(m[2]), Number(m[3]), Number(m[4] ?? 1)]
+    const n = Math.min(39, Math.round((to - from) / step))
+    add(m[1]!, Array.from({ length: n + 1 }, (_, i) => { const v = Number((from + Math.round(((to - from) / step) * (i / n)) * step).toFixed(6)); return { value: v, label: String(v) } }))
+  }
+  return out
+}
+
 export const patch = (code: string, change: string) => (code ? mergeStatements(code, change) : change)
