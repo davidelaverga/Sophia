@@ -434,6 +434,9 @@ function picture(): { says: string; words: string | null; on: boolean; seen: boo
   if (!is || is.versions.length === 0) return null
   return { says: is.painted, words: is.words?.text ?? null, on: letter?.picture === is, seen: letter?.faces ?? false }
 }
+/** Something to take or to leave: a plain yes is enough for it. */
+const isOffer = ([first, other, ...more]: readonly Act[]): boolean =>
+  more.length === 0 && first !== undefined && !first.quiet && other?.quiet === true
 function decides(latest: string): Promise<Decided> {
   const { choices, part } = now()
   const working = workNow()
@@ -450,7 +453,7 @@ function decides(latest: string): Promise<Decided> {
     picture: picture(),
     last: lastDone(),
     choices: choices.map(({ label }) => label),
-    isOffer: choices.length === 2 && !choices[0]?.quiet && choices[1]?.quiet === true,
+    isOffer: isOffer(choices),
     working,
     stopped: (isUnfinished() || isStopped() || isPlanning()) && !working,
     latest,
