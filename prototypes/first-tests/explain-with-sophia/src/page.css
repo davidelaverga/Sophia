@@ -1,0 +1,52 @@
+:root { --violet: #5546b8; --halo: #6d5bd0; --soft: #575168; --text: #1d1b22; color-scheme: light; }
+*, *::before, *::after { box-sizing: border-box; border: 0 solid; margin: 0; padding: 0; }
+h1, h2, h3, h4 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; }
+img, svg, canvas { display: block; max-width: 100%; }
+button, input { font: inherit; color: inherit; background: none; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+body { height: 100vh; color: var(--text); background: linear-gradient(160deg, #f3f0f9 45%, #e9e3f4); font: 400 15px/22px Inter, system-ui, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 20px 24px; display: grid; gap: 14px; }
+header { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
+h1 { font-size: 22px; line-height: 28px; font-weight: 600; }
+header p { color: var(--soft); max-width: 76ch; }
+#talk { background: var(--text); color: #fbf8f3; border-radius: 999px; min-height: 44px; padding: 10px 22px; font-weight: 600; }
+#talk:disabled { opacity: .5; }
+#talk:focus-visible, #type :focus-visible, #stage:focus-visible { outline: 2px solid var(--halo); outline-offset: 2px; }
+
+#stage { height: calc(100vh - 250px); min-height: 340px; overflow-y: auto; background: #fff; border-radius: 22px; box-shadow: 0 18px 48px #3c286e26; }
+.view { background: #fff; padding: 28px; max-width: 816px; margin: 0 auto; }
+.empty { color: var(--soft); text-align: center; padding: 120px 0; }
+.aside { position: fixed; left: -4000px; top: 0; }
+.pose + .pose { margin-top: 28px; }
+.which { font-size: 12px; color: #777; }
+/* Status colours a drawing can use on white and on tints: the repo's "info" is plain black and hides labels. */
+.view [data-theme], .view { --iui-info: #1f62c9; --iui-info-soft: #e6effc; --iui-range-thumb: #5546b8; --openui-font-body: Inter, system-ui, sans-serif; }
+.slot { width: 100%; min-width: 0; }
+.slot .iui-image { max-height: 420px; }
+.slot figcaption { font-size: 11px; line-height: 16px; color: #6b6776; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot figcaption a { text-decoration: none; }
+.slot figcaption a:hover { text-decoration: underline; }
+.soon { position: relative; font-size: 12px; color: #6b6776; text-align: center; padding: 8px; }
+
+.bar { background: #ffffffe6; border-radius: 22px; padding: 14px 20px; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 320px); gap: 18px; align-items: center; box-shadow: 0 12px 36px #3c286e1a; min-height: 96px; }
+#orb { width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 46% 48%, #cec3ff 0, #947af2 42%, #6a56d4 74%, #5546b8 100%); box-shadow: 0 0 0 1px #ded6ff, 0 8px 22px -8px #5546b880; }
+#orb[data-live] { animation: breathe 2.6s ease-in-out infinite alternate; }
+@keyframes breathe { to { box-shadow: 0 0 0 6px #ded6ff99, 0 10px 34px -4px #6d5bd0a6; } }
+#heard { font-size: 13px; color: var(--soft); }
+#said { font-size: 17px; line-height: 25px; color: var(--violet); }
+#type { display: flex; gap: 8px; }
+#type input { flex: 1; min-width: 0; border: 1px solid #1d1b2240; border-radius: 999px; padding: 9px 18px; background: #fff; }
+#type button { border: 1px solid #1d1b2240; border-radius: 999px; padding: 8px 18px; }
+details { color: var(--soft); font-size: 14px; }
+summary { cursor: pointer; min-height: 28px; }
+#log { padding-left: 24px; }
+#mirror canvas { max-width: 720px; width: 100%; border-radius: 12px; margin-top: 8px; }
+@media (max-width: 760px) {
+  main { padding: 14px; }
+  header, .bar { grid-template-columns: minmax(0, 1fr); }
+  .view { padding: 18px; }
+  #orb { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }

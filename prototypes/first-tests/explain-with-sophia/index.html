@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sophia explains</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Sophia explains</h1>
+      <p>A test on your computer. Ask about anything. She writes a page, checks each part, and talks you through it. Interrupt her whenever you like.</p>
+    </div>
+    <button id="talk">Start talking</button>
+  </header>
+  <section id="stage" aria-label="The explanation" tabindex="0"><div id="view" class="view"></div></section>
+  <section class="bar">
+    <span id="orb" aria-hidden="true"></span>
+    <div>
+      <p id="heard"></p>
+      <p id="said" aria-live="polite">Press Start talking and ask, or type your question.</p>
+    </div>
+    <form id="type"><input id="words" aria-label="Type instead of talking" placeholder="Or type here" autocomplete="off"><button>Send</button></form>
+  </section>
+  <details id="sees"><summary>What Sophia sees</summary><div id="mirror"></div></details>
+  <details><summary>What happened, and when</summary><ol id="log"></ol></details>
+  <audio id="sound" autoplay></audio>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>
