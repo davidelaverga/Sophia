@@ -105,6 +105,18 @@ describe('what was written down', () => {
     assert.equal(settledBrief({ ...out, things: [{ ...lunch, from: 13 }] }).size, 'only')
     assert.equal(settledBrief({ ...out, things: [{ ...lunch, isHome: true }] }).size, 'only')
   })
+  it('has everything they said, also what was listed and then left out', () => {
+    const told = [
+      { words: 'half an hour before', means: 'there by', hour: 18.5 },
+      { words: 'we stay over', means: 'stays', hour: null },
+      { words: 'back on Sunday at ten', means: 'leave for home', hour: 10 },
+    ]
+    const is = settledBrief({ ...said, arriveBy: null, told })
+    assert.deepEqual([is.arriveBy, is.nights, is.homeFrom, is.backBy, 'told' in is], [18.5, 'one', 10, null, false])
+    assert.equal(settledBrief({ ...said, homeFrom: 11, told }).homeFrom, 11)
+    assert.equal(settledBrief({ ...said, nights: 'one', homeFrom: 34 }).homeFrom, 10)
+    assert.equal(settledBrief({ ...said, nights: 'none', homeFrom: 25 }).homeFrom, 25)
+  })
   it('takes what else is on that day only where they said nothing themselves', () => {
     const trip = { between: { from: 9, to: 17 }, from: 'Milan' }
     const is = settledBrief({ ...said, leave: null, home: '' }, trip)

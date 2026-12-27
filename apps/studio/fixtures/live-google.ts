@@ -348,16 +348,16 @@ function addsToGoogle(plan: LivePlan): void {
     .then(async (token) => {
       hers('write', 'is putting it into your Google Calendar')
       const done: string[] = []
-      const not: string[] = []
+      const [out, not]: [string[], string[]] = [[], []]
       // One after another, for Google takes only so many at once.
       for (const one of change.puts) {
         const isIn = await goesIn(token, one).catch(() => false)
         ;(isIn ? done : not).push(one.summary)
       }
-      for (const { id, name } of change.outs) if (!(await goesOut(token, id).catch(() => false))) not.push(name)
-      note(`Google Calendar: ${done.length > 0 ? done.join(', ') : 'nothing new'}${wasThere ? ', changed there' : ''}`)
+      for (const { id, name } of change.outs) ((await goesOut(token, id).catch(() => false)) ? out : not).push(name)
+      note(`Google Calendar: ${[...done, ...out.map((name) => `${name} taken out`)].join(', ') || 'nothing changed'}`)
       rest()
-      tellsDone({ done, not, wasThere })
+      tellsDone({ done, out, not, wasThere })
     })
     .catch(isNotDone)
 }
@@ -368,15 +368,15 @@ function isThereAlready(): void {
     'It’s all in your Google Calendar already.',
   )
 }
-function tellsDone({ done, not, wasThere }: { done: string[]; not: string[]; wasThere: boolean }): void {
-  const names = [...new Set(done)].join(', ')
-  const missing = [...new Set(not)].join(', ')
+const once = (names: readonly string[]): string => [...new Set(names)].join(', ')
+function tellsDone(of: { done: string[]; out: string[]; not: string[]; wasThere: boolean }): void {
+  const { wasThere } = of
+  const [names, gone, missing] = [once(of.done), once(of.out), once(of.not)]
   const is = wasThere ? 'is changed in' : 'stands in'
   saysIt(
     [
-      names === ''
-        ? 'Nothing new was put into their Google Calendar.'
-        : `This ${is} their Google Calendar now, and Google confirmed it: ${names}.`,
+      names !== '' && `This ${is} their Google Calendar now, and Google confirmed it: ${names}.`,
+      gone !== '' && `This is taken out of their Google Calendar, and Google confirmed it: ${gone}.`,
       missing !== '' && `Google did not take this: ${missing}. Say that too, and that they can press again.`,
       'Say so in one short sentence.',
     ]
@@ -385,7 +385,7 @@ function tellsDone({ done, not, wasThere }: { done: string[]; not: string[]; was
     [
       names !== '' && `It’s in your Google Calendar: ${names}.`,
       missing !== '' && `Google didn’t take: ${missing}. You can press again.`,
-      names + missing === '' && 'It’s taken out of your Google Calendar.',
+      gone !== '' && `It’s taken out of your Google Calendar: ${gone}.`,
     ]
       .filter(Boolean)
       .join(' '),
