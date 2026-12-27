@@ -33,7 +33,7 @@ const CHANGE = `Somebody has a day away before them: places that were compared, 
 "limit": the way may take only so long, or longer than before. "limit" is the hours one way, "not so far" without a number is three quarters of what it is now.
 "choose": they want one of the places that were compared. "id" is that one, also when they say "the second one", "the nearest" or "the one with the most snow".
 "by": they want to travel by car or by train instead. "by".
-"times": they want to set off, be there or be home at another hour, stop on the way, stay the night or drive home that night, or it begins at another hour than was thought. Only for the day as a whole, not for another train.
+"times": they want to set off, be there or be home at another hour, stop on the way, choose, change or drop the place where they stop, stay the night or drive home that night, or it begins at another hour than was thought. Only for the day as a whole, not for another train.
 "search": none of the places is right, or they want another kind of place, another region or a town that is not among them. "where": what to look for, in their words.
 "week": it is about another day for it, or about something else in their days, such as a meeting.
 "only": they want nothing else planned than what they go there for, or the other way round, now they do want something to do there.

@@ -41,11 +41,14 @@ export function endsOf(card: LiveTrip): { home: string; there: string } {
     there: chosen ? full(chosen.name, chosen.town) : card.whole.found.place || trip.where,
   }
 }
+/** Where they stop on that way, as a map finds it. */
+export const stopsOf = (card: LiveTrip, way: 'there' | 'back'): string[] =>
+  (card.compared?.wants.breaks ?? []).flatMap((b) => (b.way === way && b.at ? [full(b.place, b.at.town)] : []))
 /** The way there, as the trip has it. */
 export function wayOfTrip(card: LiveTrip): WayAsked {
   const { home, there } = endsOf(card)
   const by = card.compared?.wants.by ?? (card.trip.by === 'train' ? 'train' : 'car')
-  return { ...EMPTY, from: home, to: there, by }
+  return { ...EMPTY, from: home, to: there, by, stops: by === 'car' ? stopsOf(card, 'there') : [] }
 }
 /** What a part of that day is called on a map; null where it is at no place of its own. */
 export function placeOfStep(card: LiveTrip, { place }: PlanBlock): string | null {

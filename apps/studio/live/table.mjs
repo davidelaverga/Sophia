@@ -11,6 +11,7 @@ const KIND = {
   plan: 'the plan: its days, a part of it, the train, what to do there',
   route: 'the route on the map: the way there and back',
   photos: 'the real photos of a place',
+  options: 'options that were found, next to each other, to choose one of them',
   links: 'the pages that were found, with their addresses',
   list: 'the list: an entry on it',
   mail: 'the finished card, with the mail it goes out with',
@@ -48,9 +49,13 @@ export const ACTIONS = {
   beside:
     'They want two different things from the table next to each other, or want one of them put next to what is open, such as the trip and the week.',
   photos:
-    'They want to see what something that really exists looks like: a place, a restaurant, a hotel, a town, a trail, a dish. Such as "show me some pictures of the place", "what does it look like there?", or that they want an idea of it before they go.',
+    'They want to see what something that really exists looks like, or be shown it: a place, the restaurant, a hotel, a town, a trail, a dish. Such as "show me some pictures of the place", "what does it look like there?", or that they want an idea of it before they go.',
   route:
     'They want to look at a way from one place to another: the route, the itinerary or the directions opened on the map, the map larger, how to get somewhere, another way without the motorway or tolls, where to stop on the way, or how that same way would be by car, by train or on foot. Not when the day itself is to be planned with a train or other hours.',
+  compare:
+    'They want to choose between several of a kind and see them: some restaurants, hotels, towns, beaches, products or ideas found and put next to each other with photos and facts, such as “show me a few places for dinner there”, “what are the options for lunch?”, “I need a new bag, what could I buy for fifty euros?” or “compare these three”. Also when they want others than those that lie there. Not for one answer to one question, and not for a stop on the way: that is the route.',
+  choose:
+    'They take one of the options that lie next to each other, by its name, its number or what is said of it: “the second one”, “let’s take the one by the sea”, “we stop at Area Conero Ovest”, “put that one in the plan”.',
   site: 'They want the page of something opened, or its address: a website, a link, a menu, a booking page, or the source something is from.',
   enter:
     'They want what was planned here, such as the trip, put into the calendar or their week as it is: “add it to the calendar”, “put it directly on the calendar”, “put it in my calendar”, “I confirm it, add it to my week”. Not when they tell something new for their week, or want something in it moved, nor when they mean something that was only found or spoken of and is not in the trip yet, such as an event: that goes into the plan first.',
@@ -65,6 +70,7 @@ export const canOf = (table, plan) => ({
   // With nothing there yet it is what they were just talking of.
   enter: Boolean(plan) || table.length === 0,
   beside: table.length > 1,
+  choose: table.some(({ choices }) => choices?.length > 0),
   export: Boolean(plan),
   to_google: Boolean(plan),
 })
@@ -87,8 +93,18 @@ const choice = (name, instructions, choices) => ({
 })
 const pairsOf = (table) =>
   table.slice(-6).flatMap((a, i, all) => all.slice(i + 1).map((b) => [`${a.id} + ${b.id}`, [a, b]]))
+/** Those that were found last. */
+const choicesOf = (table) => table.findLast(({ choices }) => choices?.length > 0)?.choices ?? []
 export const questionsOf = (table) => [
   choice('look', 'If they want to see something: what would serve them now?', LOOK),
+  ...(choicesOf(table).length > 0
+    ? [
+        choice('option', 'Do the latest words take one of these options, that it shall be this one? Which?', {
+          ...Object.fromEntries(choicesOf(table).map(({ id, says }) => [id, says])),
+          none: 'None: they only ask about one or speak of it, want others, want something about it to be different, or it is not clear which one.',
+        }),
+      ]
+    : []),
   ...(table.length > 0
     ? [
         choice(
@@ -153,6 +169,16 @@ export function meantOf(by, table) {
     about: first?.value === 'several' ? 'all' : first?.value === 'none' ? 'none' : (ABOUT[kind] ?? null),
     aboutSure: first?.probability ?? 0,
   }
+}
+/** The one they take. Said while it is clear which, it is that, whatever else it sounded like. */
+const TAKES = new Set(['choose', 'replan', 'enter', 'route', 'look_up', 'talk'])
+export function takes(by) {
+  const [first] = byLikely(by.option)
+  const heard = byLikely(by.action)[0]
+  if (!first || (first.value === 'none' && first.probability >= 0.5)) return { option: null, isTaken: false }
+  const isChosen = heard?.value === 'choose'
+  const isTaken = isChosen || (TAKES.has(heard?.value) && first.probability >= 0.55)
+  return { option: isTaken && first.probability >= (isChosen ? 0.45 : 0.55) ? first.value : null, isTaken }
 }
 /** To look at something changes nothing: there it is enough that it is the likeliest, and that they don't only talk. */
 const HARMLESS = new Set([...Object.keys(ACTIONS), 'turn', 'both'])

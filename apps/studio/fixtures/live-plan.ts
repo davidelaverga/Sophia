@@ -22,6 +22,7 @@ import { later } from './live-later.ts'
 import { newsOf, shortly } from './live-news.ts'
 import { tellsOf } from './live-carry.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
+import { chosenSoFar } from './live-options.ts'
 import { lines } from './live-lines.ts'
 import { LivePlan } from './live-plan-card.ts'
 import { changedBy, changesTrip, makesTrip, opensTrip, takesTrain, trainAsked } from './live-trip.ts'
@@ -138,7 +139,7 @@ async function knows(mine: Job, a: Going): Promise<Trip | null> {
   const asked = { lines: lines(), memory: memory(), asked: mine.asked }
   // Both are read from the same talk: what it is, and what they want of it.
   const [{ trip, missing }, wants] = await waits(a, (signal) =>
-    Promise.all([ask('trip', asked, signal), ask('brief', { trip: {}, lines: lines() }, signal)]),
+    Promise.all([ask('trip', asked, signal), ask('brief', { trip: {}, lines: lines(), chose: chosenSoFar() }, signal)]),
   )
   if (trip.kind === 'week') {
     job = null

@@ -23,13 +23,21 @@ const SHOWN: readonly (readonly [string, Readonly<Record<string, string | boolea
   ['gmp-place-opening-hours', {}],
   ['gmp-place-attribution', { 'light-scheme-color': 'gray', 'dark-scheme-color': 'white' }],
 ]
+/** As small as it has to be next to others. */
+const SMALL: typeof SHOWN = [
+  ['gmp-place-media', {}],
+  ['gmp-place-rating', {}],
+  ['gmp-place-price', {}],
+  ['gmp-place-attribution', { 'light-scheme-color': 'gray', 'dark-scheme-color': 'white' }],
+]
 const LOADS = 9000
-function placeCard(id: string): { el: HTMLElement; ok: Promise<boolean> } {
-  const el = document.createElement('gmp-place-details')
+export function placeCard(id: string, isSmall = false): { el: HTMLElement; ok: Promise<boolean> } {
+  const el = document.createElement(isSmall ? 'gmp-place-details-compact' : 'gmp-place-details')
+  if (isSmall) el.setAttribute('orientation', 'vertical')
   const request = document.createElement('gmp-place-details-place-request')
   request.setAttribute('place', id)
   const shows = document.createElement('gmp-place-content-config')
-  for (const [name, has] of SHOWN) {
+  for (const [name, has] of isSmall ? SMALL : SHOWN) {
     const one = document.createElement(name)
     for (const [is, value] of Object.entries(has)) one.setAttribute(is, value === true ? '' : String(value))
     shows.append(one)

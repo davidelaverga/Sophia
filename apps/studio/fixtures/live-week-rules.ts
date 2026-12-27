@@ -37,8 +37,9 @@ const part = (e: Entry, id: string, at: Put, is: Part['is']): Part => ({ id, ent
 /** «e2-also1»: the next thing they go there for. */
 const ALSO = 'also'
 /** What a part of a day away is called by itself: the dinner, and the party after it. */
-export const thingOf = ({ things = [] }: Entry, id: string): string | null =>
-  things[Number(bare(id).split(`-${ALSO}`)[1] ?? 0)]?.name ?? null
+export const thingAt = ({ things = [] }: Entry, id: string): NonNullable<Entry['things']>[number] | null =>
+  things[Number(bare(id).split(`-${ALSO}`)[1] ?? 0)] ?? null
+export const thingOf = (e: Entry, id: string): string | null => thingAt(e, id)?.name ?? null
 
 /* ── What has its time ── */
 /** Each day of it, and where it was put by itself. */

@@ -18,6 +18,8 @@ export interface Lives {
   muted: boolean
   /** How many things went well that she had a hand in. */
   glad: number
+  /** How much runs just now, whatever else she does: nothing, a thought, or work. */
+  works: number
 }
 export interface Stands {
   x: number
@@ -28,7 +30,7 @@ export interface Stands {
 const MOVES: Readonly<Record<Mode, Partial<Mood>>> = {
   rest: {},
   listen: { listen: 1 },
-  think: { think: 1 },
+  think: { think: 1, work: 0.7 },
   speak: { speak: 1 },
   write: { work: 1 },
   check: { work: 1, think: 0.5 },
@@ -41,6 +43,9 @@ const MOVES: Readonly<Record<Mode, Partial<Mood>>> = {
 /** As large as she is seen: out of reach she is far, and tried again she comes nearer for a moment. */
 const FAR = 0.56
 const NEARER = 0.7
+/** By what is said she is large enough; by a card she is small. */
+const SMALL = 34
+const AT_WORK = 0.32
 const TRIES = 700
 /** Something got to her: her light takes it in. */
 const TAKES = 620
@@ -81,6 +86,12 @@ export class Presence {
     if (live.glad > this.live.glad) this.well = performance.now()
     this.live = live
     Object.assign(this.light.wants, { listen: 0, think: 0, speak: 0, work: 0, pale: 0 }, MOVES[live.mode])
+    // It is seen also while either of them speaks: what runs doesn't wait for that.
+    this.light.wants.work = Math.max(this.light.wants.work, live.works)
+  }
+  /** At work she is a little larger, where she is small. */
+  largerAt(r: number): number {
+    return r * (1 + AT_WORK * this.light.atWork * Math.min(1, Math.max(0, (SMALL - r) / 12)))
   }
   /** Something got to her: her light takes it in. */
   takes(): void {

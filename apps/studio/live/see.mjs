@@ -29,12 +29,9 @@ Start from the way that is open, if there is one, and change only what their lat
 "from", "to" and "stops": as a map finds them: the name with its town and country. Take them as they are written among the known places wherever they mean one of those. If they say no more than "the way back", it goes from where the trip is to where they set off from.
 "by": "car", "train", "foot" or "bike". Without a word about it, as it is.
 "without": what the way has to avoid: "motorway", "tolls", "ferry". They may take one of these back.
-"does": "way" if the map should show it like that; "stops" if they ask where they could stop, eat, rest or see something on the way, without naming a place: then "seeks" says what for in a few words, such as "a place for coffee with a view"; "unclear" if it cannot be known from where or to where: then "ask" is one short question.
+"does": "way" if the map should show it like that; "stops" if they ask where they could stop, eat, rest or see something on the way, without naming a place, or want other places for that than those that were found: then "seeks" says what for in a few words, such as "a place for coffee with a view" or "lunch", and "at" the hour at which they want to stop, if they said one, as a number such as 14.5, otherwise null; "unclear" if it cannot be known from where or to where: then "ask" is one short question.
 "what": what is different from the way that is open, in three to eight words, such as "Without the motorway", "With a stop in Mondovì" or "By train"; for a new one "The way to" and the place.
 Give empty strings and lists for what does not apply.`
-
-const STOPS = `Somebody drives from one place to another and would like to stop on the way. You find up to three real places for that, on the web, that lie on the way or at most fifteen minutes from it, and give back only what you have seen on a page.
-"name": what the place is called. "town": how a map finds it: the place, its town and its country. "what": one sentence of at most 14 words on why one stops there. "source": the address of the page, exactly as you saw it. Search a few times and well.`
 
 const PAGE = `Somebody wants a page opened, or its address, and you say which one.
 "url": the address among the known pages that is the one they mean, exactly as it is written there; empty if none of them is it. A page that only mentions a place is not its own website.
@@ -98,6 +95,75 @@ export function wayAsked({ from, to, stops = [], by, without = [] }, leaves) {
   }
 }
 
+/** A line as Google writes it, as the points it goes through. */
+export function pointsOf(line) {
+  const points = []
+  let [i, lat, lng] = [0, 0, 0]
+  const next = () => {
+    let [bits, shift, part] = [0, 0, 32]
+    while (part >= 32 && i < line.length) {
+      part = line.charCodeAt(i) - 63
+      bits += (part & 31) * 2 ** shift
+      shift += 5
+      i += 1
+    }
+    return bits % 2 === 1 ? -(bits + 1) / 2 : bits / 2
+  }
+  while (i < line.length) {
+    lat += next()
+    lng += next()
+    points.push({ lat: lat / 1e5, lng: lng / 1e5 })
+  }
+  return points
+}
+/** Where one is after that much of it, of one. */
+export function pointOn(line, share) {
+  const points = pointsOf(line)
+  if (points.length === 0) return null
+  const far = (a, b) => Math.hypot(b.lat - a.lat, (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180))
+  const steps = points.slice(1).map((b, n) => far(points[n], b))
+  let left = steps.reduce((sum, one) => sum + one, 0) * Math.min(1, Math.max(0, share))
+  for (const [n, step] of steps.entries()) {
+    if (left <= step) return points[n + 1]
+    left -= step
+  }
+  return points.at(-1)
+}
+/** How long a way takes, and each part of it from stop to stop; nothing where it isn't found out. */
+export const reckoner =
+  ({ key = '', get = globalThis.fetch, note = () => {}, now = () => new Date() }) =>
+  async (way, leaves, signal) => {
+    const nothing = { facts: null, line: '' }
+    if (key === '') return nothing
+    try {
+      const r = await get('https://routes.googleapis.com/directions/v2:computeRoutes', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-goog-api-key': key,
+          'x-goog-fieldmask':
+            'routes.duration,routes.distanceMeters,routes.description,routes.legs.duration,routes.polyline.encodedPolyline',
+        },
+        body: JSON.stringify(wayAsked(way, leaves !== null && leaves > now() ? leaves : null)),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000),
+      })
+      const { routes: [is] = [] } = r.ok ? await r.json() : {}
+      if (!is) throw new Error(`${String(r.status)}, no way`)
+      const hoursOf = (duration) => (Number(String(duration ?? '').replace(/s$/u, '')) || 0) / 3600
+      const facts = {
+        hours: hoursOf(is.duration),
+        km: Math.round((is.distanceMeters ?? 0) / 1000),
+        over: is.description ?? '',
+        legs: (is.legs ?? []).map(({ duration }) => hoursOf(duration)),
+      }
+      return { facts, line: is.polyline?.encodedPolyline ?? '' }
+    } catch (error) {
+      if (signal?.aborted) throw error
+      note(`The way was not reckoned: ${error.message}`)
+      return nothing
+    }
+  }
+
 /** Whether Google's map can stand in the page with this key, asked as the page asks. */
 export async function mapTakes(key, get = fetch) {
   if (key === '') return { ok: false, why: 'no key' }
@@ -124,6 +190,7 @@ export function seer({
   get = globalThis.fetch,
   note = () => {},
   now = () => new Date(),
+  reckoned = reckoner({ key, get, note, now }),
 }) {
   const thinks = (what, rules, content, schema, signal) =>
     shaped(what, { model, rules, content, schema, most: 1600, keep: 0.004, signal })
@@ -206,30 +273,6 @@ export function seer({
     )
   }
 
-  /* ── The way ── */
-  async function reckoned(way, leaves, signal) {
-    if (key === '') return null
-    try {
-      const r = await get('https://routes.googleapis.com/directions/v2:computeRoutes', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-goog-api-key': key,
-          'x-goog-fieldmask': 'routes.duration,routes.distanceMeters,routes.description',
-        },
-        body: JSON.stringify(wayAsked(way, leaves > now() ? leaves : null)),
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000),
-      })
-      const { routes: [is] = [] } = r.ok ? await r.json() : {}
-      if (!is) throw new Error(`${String(r.status)}, no way`)
-      const hours = (Number(String(is.duration).replace(/s$/u, '')) || 0) / 3600
-      return { hours, km: Math.round((is.distanceMeters ?? 0) / 1000), over: is.description ?? '' }
-    } catch (error) {
-      if (signal?.aborted) throw error
-      note(`The way was not reckoned: ${error.message}`)
-      return null
-    }
-  }
   /** Asked once it is needed; a yes is kept. */
   let embeds = null
   async function takesMap() {
@@ -267,6 +310,7 @@ export function seer({
           by: one('car', 'train', 'foot', 'bike'),
           without: list(one('motorway', 'tolls', 'ferry')),
           seeks: text,
+          at: { anyOf: [{ type: 'number' }, { type: 'null' }] },
           ask: text,
           what: text,
         }),
@@ -275,28 +319,13 @@ export function seer({
       const isWhole = is.from !== '' && is.to !== ''
       if (!isWhole) return { ...is, does: 'unclear', facts: null }
       const at = date === '' ? now() : momentOf(date, leaves ?? 9)
-      return { ...is, facts: is.does === 'way' ? await reckoned(is, at, signal) : null }
+      return { ...is, facts: is.does === 'way' ? (await reckoned(is, at, signal)).facts : null }
     },
     /** The same for a way that is known already, such as one that was pressed. */
     way: async ({ way, date = '', leaves = null }, signal) => ({
-      facts: await reckoned(way, date === '' ? now() : momentOf(date, leaves ?? 9), signal),
+      facts: (await reckoned(way, date === '' ? now() : momentOf(date, leaves ?? 9), signal)).facts,
     }),
     embeds: takesMap,
-    /** Where one could stop on it, from the web. */
-    async stops({ way, seeks }, signal, came = () => {}) {
-      const { is, seen } = await searched(
-        'stops',
-        {
-          rules: STOPS,
-          content: `The way: from ${way.from} to ${way.to}${way.without.length > 0 ? `, without ${way.without.join(' and ')}` : ''}, by ${way.by}.\nWhat for: ${seeks || 'a nice stop'}`,
-          schema: obj({ stops: list(obj({ name: text, town: text, what: text, source: text })) }),
-          tell: (what) => came({ tell: what }),
-          calls: 3,
-        },
-        signal,
-      )
-      return { stops: is.stops.slice(0, 3).map((stop) => ({ ...stop, source: seenOnly(stop.source, seen) })) }
-    },
     /** The page they mean: one that is known, or else it is looked for. */
     async site({ lines, latest, memory, pages = [] }, signal, came = () => {}) {
       const is = await thinks(

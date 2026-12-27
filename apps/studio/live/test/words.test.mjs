@@ -144,6 +144,7 @@ test('unsure what is meant, she talks and does nothing', () => {
       known: false,
       thing: null,
       unsure: [],
+      option: null,
       pair: null,
       answer: null,
     },

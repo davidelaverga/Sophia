@@ -79,6 +79,7 @@ const answers = {
   list: ask.list,
   carry: ask.carry,
   look: ask.look,
+  promised: ask.promised,
   weather: ask.weather,
   week: ask.week,
   brief: ask.brief,
@@ -89,6 +90,8 @@ const answers = {
   route: ask.route,
   way: ask.way,
   stops: ask.stops,
+  options: ask.options,
+  settles: ask.settles,
   site: ask.site,
   /** The map itself is drawn in the page, by Google's own script, which needs the key there. It goes to this page alone. */
   map: () => ({ key: maps }),

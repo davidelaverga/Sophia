@@ -6,7 +6,8 @@ import { make, saveFile } from '../src/next/self/things/thing.ts'
 import { clock, dayName, fits, type Block, type Fits, type Refused } from '../src/next/self/things/weekend-plan.ts'
 import { Weekend, type BlockContent, type Spot, type WeekendContent } from '../src/next/self/things/weekend.ts'
 import type { Space, Who } from '../src/next/self/types.ts'
-import { ask, whyOf, type PlanBlock, type Planned, type Trip } from './live-ask.ts'
+import { ask, whyOf, type OnWay, type PlanBlock, type Planned, type Trip } from './live-ask.ts'
+import { planWithLegs, stopCalled } from './live-legs.ts'
 
 const TINT: Partial<Record<PlanBlock['look'], 'mint' | 'cream'>> = { out: 'mint', see: 'cream' }
 const TOLD = 'Tell me when it really goes, and I’ll plan around it.'
@@ -181,7 +182,7 @@ export class LivePlan extends Weekend {
   }
   /** As it goes out of here: in a mail, a letter or a file. */
   get given(): Planned {
-    return this.whole
+    return planWithLegs(this.whole)
   }
   /** What else there is to say of it. */
   protected besides(): readonly (Node | string)[] {
@@ -249,6 +250,30 @@ export class LivePlan extends Weekend {
     // Too low for two lines: its name and its hour are in one.
     for (const { id, len } of this.blocks) this.blockEl(id)?.toggleAttribute('data-short', len < 1.5)
     for (const { id, len, from, sure } of this.blocks) if (len < 1.5 && sure) this.says(id, clock(from))
+    const stops = new Map((this.is as Planned | undefined)?.blocks.map((b) => [b.id, b.stops ?? []]))
+    for (const b of this.blocks) this.putsStops(b, stops.get(b.id) ?? [])
+  }
+  /** Where a way is drawn as long as it takes, its stops are in it. */
+  protected get drawsStops(): boolean {
+    return true
+  }
+  /** A stop stands within its way, at its hour. */
+  private putsStops({ id, from, len }: Readonly<Block>, stops: readonly OnWay[]): void {
+    const el = this.blockEl(id)
+    if (!el || !this.drawsStops) return
+    for (const one of el.querySelectorAll('.live-stop')) one.remove()
+    for (const s of stops) {
+      const at = clock(from + s.after)
+      const is = make(
+        'span',
+        { class: 'live-stop', title: `${at} ${stopCalled(s)}` },
+        make('i', {}, at),
+        ` ${stopCalled(s)}`,
+      )
+      is.style.top = `${String((s.after / len) * 100)}%`
+      is.style.height = `${String((s.len / len) * 100)}%`
+      el.append(is)
+    }
   }
   /** In a talk she nearly always speaks: that alone keeps nobody's hand off it. */
   protected override get mayMove(): boolean {

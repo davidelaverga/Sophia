@@ -1,6 +1,7 @@
 // What stands in somebody's Google Calendar as their week has it, and a plan as Google takes it. Only what is needed is read (a name and its
 // hours), and what is Google's is theirs: here it is only looked at. Pure.
 import type { Entry, PlanBlock, Planned } from './live-ask.ts'
+import { legsOf } from './live-legs.ts'
 import { entryOf } from './live-week-rules.ts'
 
 /** As much of an event as is asked for. */
@@ -120,14 +121,18 @@ export interface GInsert {
   start: { dateTime: string; timeZone: string } | { date: string }
   end: { dateTime: string; timeZone: string } | { date: string }
 }
-/** Which part it is, whichever id a new plan gives it. */
+/** Which part it is, whichever id a new plan gives it; a stop on the way is one of its own, between two drives. */
 function partsOf(blocks: readonly PlanBlock[]): { part: string; b: PlanBlock }[] {
   const many = new Map<string, number>()
-  return blocks.map((b) => {
-    if (b.kind === 'thing') return { part: b.id, b }
-    const n = (many.get(`${b.id.split('-')[0] ?? ''}${b.kind}`) ?? 0) + 1
-    many.set(`${b.id.split('-')[0] ?? ''}${b.kind}`, n)
-    return { part: b.id.includes('-') ? b.id : `${b.kind}${String(n)}`, b }
+  const partOf = (b: PlanBlock): string => {
+    if (b.kind === 'thing') return b.id
+    const key = `${b.id.split('-')[0] ?? ''}${b.kind}`
+    many.set(key, (many.get(key) ?? 0) + 1)
+    return b.id.includes('-') ? b.id : `${b.kind}${String(many.get(key))}`
+  }
+  return blocks.flatMap((whole) => {
+    const part = partOf(whole)
+    return legsOf(whole).map(({ leg, b }) => ({ part: leg === '' ? part : `${part}-${leg}`, b }))
   })
 }
 /** What would go there: everything with a time but what is free, and nothing that is Google's already. */

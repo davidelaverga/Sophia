@@ -7,7 +7,7 @@ import { now, set, type Act } from '../src/next/self/store.ts'
 import { doing, isGoing, pause, stops, type Going } from './self-act.ts'
 import { ask, asksLong, whyOf, type Decided } from './live-ask.ts'
 import './live.css'
-import { forgets, freeBy, later } from './live-later.ts'
+import { forgets, freeBy, isAwaited, later } from './live-later.ts'
 import * as said from './live-lines.ts'
 import {
   changes,
@@ -45,6 +45,7 @@ import { listNow, undoesList, wantsList } from './live-list.ts'
 import { isMailOpen, readiesMail, showsBoth } from './live-mail.ts'
 import { listWords, memory, watches } from './live-memory.ts'
 import { hostOf, keepsPage, offersPage, wantsPage } from './live-pages.ts'
+import { LiveOptions, optionsGo, takesOption, wantsOptions } from './live-options.ts'
 import { wantsPhotos } from './live-photos.ts'
 import { LivePlan } from './live-plan-card.ts'
 import { movedByHand } from './live-carry.ts'
@@ -74,6 +75,8 @@ import { Checklist } from '../src/next/self/things/list.ts'
 import * as voice from './live-voice.ts'
 import { wantsInWeek } from './live-trip.ts'
 import { wantsWeather } from './live-weather.ts'
+import { promiseIn } from './live-word.ts'
+import { isAtWork, worksSaid } from './live-work.ts'
 import type { Thing } from '../src/next/self/types.ts'
 import type { SelfServer } from './next-self.ts'
 
@@ -333,6 +336,8 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
   },
   photos: (_part, latest, { isClose }) => wantsPhotos(latest, memory, isClose),
   route: (_part, latest) => wantsRoute(latest, memory),
+  compare: (_part, latest) => wantsOptions(latest, memory),
+  choose: (_part, _latest, { option }) => takesOption(option),
   site: (_part, latest) => wantsPage(latest, memory),
   beside: (_part, _latest, is) => putsTwo(is),
   plan: (_part, latest) => {
@@ -581,6 +586,60 @@ function does(is: Decided, latest: string): boolean {
   return true
 }
 
+/* ── What she says she will do is done ── */
+/** The last words for which nothing was begun, until she has answered them. */
+let left: string | null = null
+const BY_HERSELF: Omit<Decided, 'action' | 'thing'> = {
+  sure: 1,
+  enough: true,
+  part: null,
+  answer: null,
+  finished: true,
+  place: null,
+  on: false,
+  about: null,
+  unsure: [],
+  option: null,
+  pair: null,
+  known: false,
+  isClose: false,
+}
+const askedOf = (promise: string): string => `(Sophia has just said: “${promise}” Do that for them now.)`
+const isIdle = (): boolean => !isGoing() && !isAtWork() && !isAwaited()
+/** She said it by herself, and nobody is at it: it is begun after all, or she takes it back. Nobody waits for nothing. */
+function keepsHerWord(): void {
+  const promise = promiseIn(said.lastOf('sophia').slice(-260))
+  if (left === null || promise === null || !voice.isTalking() || !isIdle()) return
+  left = null
+  const open = now().open
+  ask('promised', { lines: said.lines(), memory: memory(), promise }).then(
+    ({ does: what }) => {
+      if (what === 'nothing' || !isIdle()) return
+      if (what === 'takes_back') return takesBack(promise)
+      note(`She said “${promise}”, so it is begun`)
+      DOES[what](null, askedOf(promise), { ...BY_HERSELF, thing: open, action: what })
+    },
+    () => takesBack(promise),
+  )
+}
+function takesBack(promise: string): void {
+  note(`She said “${promise}”, and nothing was begun`, 'no')
+  tells(
+    'says',
+    `You said: “${promise}” But nothing was begun, and nobody is at it. Take it back honestly in one short sentence, and ask what exactly they would like you to do.`,
+  )
+}
+/** She always knows whether something is running: told as it begins and as it ends, and never read out. */
+function followsWorks(): void {
+  let last = ''
+  window.setInterval(() => {
+    const is = worksSaid()
+    if (is === last || !voice.isTalking() || !joined) return
+    if (last !== '' || isAtWork()) voice.tells('knows', is)
+    last = is
+  }, 700)
+}
+
 /* ── Said aloud ── */
 const QUIET = 1500
 let lastWord = 0
@@ -596,11 +655,12 @@ function leftToSay(id: string | null, why: string | null): void {
   const from = isKnown
     ? ` The answer stands beside you: say it from there, as it is written, and whether it was looked up or is a forecast.\n\n${memory()}`
     : ''
+  left = why === null ? said.lastOf('you') : null
   if (id !== null)
     tells(
       'says',
       why === null
-        ? `Nothing has to be done for that. Answer what they said yourself, briefly.${from}`
+        ? `Nothing was begun for that, and nothing will be: do not say that you will check, look up, add or change anything. ${worksSaid()} Answer what they said yourself, briefly.${from}`
         : `You could not do that. The reason: ${why} Say so in one sentence.`,
     )
 }
@@ -733,7 +793,10 @@ const hearing: voice.Hears = {
   sounds: (on) => {
     speaking = on
     if (on) said.sounds()
-    else offered()
+    else {
+      offered()
+      keepsHerWord()
+    }
     seems()
   },
   weak: (on) => {
@@ -944,6 +1007,19 @@ function takes(text: string): () => void {
   }
 }
 
+/** What one could say next to what is open. */
+function hintsBeside(open: string, part: string | null): string[] {
+  if (open === letterNow()?.id)
+    return part
+      ? ['Make it shorter', 'Make it warmer', 'Take it out']
+      : ['Make it shorter', pictureNow() ? 'Another picture for it' : 'Make it a postcard', 'Undo that']
+  if (open === planNow()?.id) return ['Make Sunday calmer', 'Something for the rain', 'A list of what to pack']
+  const thing = thingAt(open)
+  if (thing instanceof LiveRoute) return ['Without the motorway', 'Where could we stop?', 'Back to the trip']
+  if (thing instanceof LiveTrip) return ['What does it look like there?', 'Open the route', 'Show me my week']
+  return thing instanceof LiveOptions && thing.chosen === null ? ['Take the first one', 'Show me others'] : []
+}
+
 const HOW = {
   shorter: 'Make this part shorter.',
   warmer: 'Make this part warmer.',
@@ -965,15 +1041,7 @@ const live: Director = {
   loud: voice.loudness,
   hints: () => {
     const { open, part } = now()
-    if (open !== null && open === letterNow()?.id)
-      return part
-        ? ['Make it shorter', 'Make it warmer', 'Take it out']
-        : ['Make it shorter', pictureNow() ? 'Another picture for it' : 'Make it a postcard', 'Undo that']
-    const thing = thingAt(open)
-    if (thing instanceof LiveRoute) return ['Without the motorway', 'Where could we stop?', 'Back to the trip']
-    if (thing instanceof LiveTrip) return ['What does it look like there?', 'Open the route', 'Show me my week']
-    if (open !== null && open === planNow()?.id)
-      return ['Make Sunday calmer', 'Something for the rain', 'A list of what to pack']
+    if (open !== null) return hintsBeside(open, part)
     return said.lines().length === 0
       ? ['I want to write to someone, and I don’t know how to begin', 'Plan a weekend by the sea for two']
       : ['Write it, with my words']
@@ -1011,6 +1079,11 @@ export function startLive(server: SelfServer): void {
   freeBy(() => workNow() === null && !isUnfinished())
   hearsPresses()
   remembersBy(memory)
+  optionsGo((says) => {
+    if (!planNow()) return false
+    changesPlan(says)
+    return true
+  })
   watches((thing, what, all) => {
     if (voice.isTalking())
       voice.tells('knows', `They changed something by hand: ${what}. This is how it stands now.\n${all}`)
@@ -1019,6 +1092,7 @@ export function startLive(server: SelfServer): void {
     if (thing instanceof LiveWeek) goesLooking(thing)
   })
   void readiesGoogle()
+  followsWorks()
   followsTable((says) => {
     if (voice.isTalking()) voice.tells('knows', says)
   })

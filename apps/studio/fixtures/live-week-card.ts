@@ -6,12 +6,14 @@ import type { Block, Fits, Move, Refused } from '../src/next/self/things/weekend
 import type { WeekendContent } from '../src/next/self/things/weekend.ts'
 import type { Space } from '../src/next/self/types.ts'
 import type { LiveTrip } from './live-trip-card.ts'
-import type { AllDay, Entry, Part, PlanBlock, Planned, Put, Room, Trip, WeekIs, WeekState } from './live-ask.ts'
+import type { AllDay, Entry, OnWay, Part, PlanBlock, Planned, Put, Room, Trip, WeekIs, WeekState } from './live-ask.ts'
 import { isGoogles } from './live-google-rules.ts'
+import { withLegs } from './live-legs.ts'
+import { stopsSaid } from './live-news.ts'
 import { after, link, LivePlan } from './live-plan-card.ts'
 import { dateOf, firstSeen, hourOf, type Around } from './live-week-days.ts'
 import { Frame } from './live-week-frame.ts'
-import { beside, clock, EMPTY, entryOf, laid, moved, NIGHT, thingOf, type Span } from './live-week-rules.ts'
+import { beside, clock, EMPTY, entryOf, laid, moved, NIGHT, thingAt, thingOf, type Span } from './live-week-rules.ts'
 
 const NONE: WeekIs = { parts: [], open: [], allDay: [] }
 const NO_WEATHER = { says: '', isForecast: false, source: '' }
@@ -42,6 +44,51 @@ function stateOf(e: Entry, { id, is }: Part, { put }: WeekState): PlanBlock['sta
     ? 'said'
     : 'own'
 }
+
+/** What is done there: each thing with its own place and the page it is from, a whole day out with what it is made of. */
+function outingOf(e: Entry, id: string): Pick<PlanBlock, 'note' | 'source' | 'by'> {
+  const its = thingAt(e, id)
+  return { note: its?.place ?? noteOf(e), source: its?.source || (e.source ?? ''), by: 'none' }
+}
+/** One part of an entry as the frame draws it: a way with its stops, or what is done there. */
+function blockOf(e: Entry, p: Part, state: WeekState): PlanBlock {
+  const way = p.is === 'there' || p.is === 'back' ? p.is : null
+  return {
+    id: p.id,
+    name: nameOf(e, p),
+    note: '',
+    kind: way ?? 'thing',
+    by: e.by === 'unknown' ? 'none' : e.by,
+    look: e.look,
+    day: p.day,
+    from: p.from,
+    len: p.len,
+    place: null,
+    state: stateOf(e, p, state),
+    open: null,
+    source: '',
+    ...(p.is === 'outing' && outingOf(e, p.id)),
+    ...(way && { stops: e.stops?.[way] ?? [] }),
+  }
+}
+/** « On the way there: Lunch at Area Conero Ovest from 14:15 to 15:00.» */
+const onIt = (at: Part | undefined, stops: readonly OnWay[] = [], to = 'there'): string =>
+  at
+    ? stopsSaid({ from: at.from, stops })
+        .map((one) => ` On the way ${to}: ${one}.`)
+        .join('')
+    : ''
+const stopsIn = ({ stops }: Entry, there: Part | undefined, back: Part | undefined): string =>
+  `${onIt(there, stops?.there)}${onIt(back, stops?.back, 'home')}`
+/** What goes on round something else in it is said as the one it is. */
+function timeOf(e: Entry, { id, from, len }: Part, parts: readonly Part[]): string {
+  const isCut = parts.some((p) => p.id.startsWith(`${id}~`))
+  return isCut && e.from !== null
+    ? `${clock(e.from)} to ${clock(e.from + e.len)}`
+    : `${clock(from)} to ${clock(from + len)}${after({ from })}`
+}
+const thenIn = (e: Entry, p: Part): string =>
+  `, then ${nameOf(e, p)}, ${clock(p.from)} to ${clock(p.from + p.len)}${after(p)}`
 
 export class LiveWeek extends LivePlan {
   private readonly frame: Frame
@@ -122,7 +169,7 @@ export class LiveWeek extends LivePlan {
     return {
       ...is,
       days: its.flatMap((i) => days[i] ?? []),
-      blocks: blocks.map((b) => ({ ...b, day: its.indexOf(b.day) })),
+      blocks: withLegs(blocks.map((b) => ({ ...b, day: its.indexOf(b.day) }))),
     }
   }
   protected override dayInWords(i: number, hasAny: boolean): string | null {
@@ -171,24 +218,7 @@ export class LiveWeek extends LivePlan {
     const blocks = [...is.allDay.map(partOf), ...is.parts].flatMap((p): PlanBlock[] => {
       const e = state.entries.find(({ id }) => id === p.entry)
       if (!e) return []
-      return [
-        {
-          id: p.id,
-          name: nameOf(e, p),
-          note: p.is === 'outing' ? noteOf(e) : '',
-          kind: p.is === 'there' || p.is === 'back' ? p.is : 'thing',
-          by: e.by === 'unknown' || p.is === 'outing' ? 'none' : e.by,
-          look: e.look,
-          day: p.day,
-          from: p.from,
-          len: p.len,
-          place: null,
-          state: stateOf(e, p, state),
-          open: null,
-          source: p.is === 'outing' ? (e.source ?? '') : '',
-          ...(none.has(p.id) && { allDay: true }),
-        },
-      ]
+      return [{ ...blockOf(e, p, state), ...(none.has(p.id) && { allDay: true }) }]
     })
     const out = state.entries.find(({ weather }) => weather !== undefined && weather.says !== '')
     const on = is.parts.find((p) => p.entry === out?.id)?.day
@@ -294,21 +324,18 @@ export class LiveWeek extends LivePlan {
         const [main, others] = [true, false].map((isFirst) =>
           parts.filter((p) => p.entry === e.id && p.is === 'outing' && p.id.startsWith(`${e.id}-main`) === isFirst),
         )
-        const times = Map.groupBy([...its, ...(main ?? [])], ({ id, from, len }) => {
-          const isCut = parts.some((p) => p.id.startsWith(`${id}~`))
-          return isCut && e.from !== null
-            ? `${clock(e.from)} to ${clock(e.from + e.len)}`
-            : `${clock(from)} to ${clock(from + len)}${after({ from })}`
-        })
+        const times = Map.groupBy([...its, ...(main ?? [])], (p) => timeOf(e, p, parts))
         if (times.size === 0) return []
         const on = [...times].map(([time, some]) => `${this.daysSaid(some.map(({ day }) => day))}, ${time}`)
         const ways = parts.filter((p) => p.entry === e.id && (p.is === 'there' || p.is === 'back'))
         const [there, back] = [ways.find((p) => p.is === 'there'), ways.find((p) => p.is === 'back')]
-        const then = (others ?? []).map(
-          (p) => `, then ${nameOf(e, p)}, ${clock(p.from)} to ${clock(p.from + p.len)}${after(p)}`,
-        )
         const name = thingOf(e, `${e.id}-main`) ?? e.name
-        return [[e.id, `${name}: ${on.join('; ')}${then.join('')}${this.waysSaid(there, back, e.early)}.`]]
+        return [
+          [
+            e.id,
+            `${name}: ${on.join('; ')}${(others ?? []).map((p) => thenIn(e, p)).join('')}${this.waysSaid(there, back, e.early)}.${stopsIn(e, there, back)}`,
+          ],
+        ]
       }),
     )
   }

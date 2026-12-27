@@ -53,6 +53,16 @@ export interface Live {
   doubt: number | null
   put: number | null
 }
+/** Something that runs, whoever speaks meanwhile: what it is, and what of it she is at. */
+export interface Work {
+  key: string
+  says: string
+  step: string
+  /** When it began, on the page's clock. */
+  since: number
+  /** She only takes in what was said: seen in her light, and not told. */
+  isThought: boolean
+}
 export interface Done {
   what: string
   how: 'ok' | 'no' | 'stop'
@@ -63,6 +73,8 @@ export interface Self {
   whose: string | null
   /** Null while the talk itself says it (now.ts). */
   her: HerIs | null
+  /** All that runs just now; what stands by her name is one of it, if she is at one. */
+  works: readonly Work[]
   choices: readonly Act[]
   live: readonly Live[]
   /** How the person likes things; null where that isn't kept. */
@@ -104,6 +116,7 @@ export interface Self {
 const NEW: Self = {
   whose: null,
   her: null,
+  works: [],
   choices: [],
   live: [],
   fixing: null,
@@ -129,6 +142,9 @@ const NEW: Self = {
   did: [],
   turn: 0,
 }
+/** How much runs, for her light: a thought is less than work. */
+export const workOf = ({ works }: Pick<Self, 'works'>): number =>
+  works.length === 0 ? 0 : works.every(({ isThought }) => isThought) ? 0.6 : 1
 let self: Self = NEW
 const told = new Set<() => void>()
 

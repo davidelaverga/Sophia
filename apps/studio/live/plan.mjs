@@ -114,7 +114,7 @@ const CARRY = `A person has a letter to somebody, and beside it a plan, which ha
 "how": what has to be changed in the letter, as an instruction in one sentence. Empty if nothing.
 "ask": the question to the person, at most 18 words, such as "The letter still says Friday. Shall I change it to Saturday?" Empty if nothing.`
 
-const LOOK = `A person asks something in a talk, and you find it out on the web. Answer in one to three short spoken sentences, with the one thing they want to know first. Only what you found on a page. If you did not find it, or the pages do not agree, say that. No addresses and no markdown in the answer.
+const LOOK = `A person asks something in a talk, and you find it out on the web. Answer in one to three short spoken sentences, with the one thing they want to know first. Only what you found on a page. If you did not find it, or the pages do not agree, say that. What they said of it holds: an hour, a day, a price, a place. Something "after midnight" begins at 0:00 or later, and what begins at 23:00 is not it: go on looking, and if there is only that, say first that it is not what they asked for. If it is an event, say when it begins and ends and what the place is called. No addresses and no markdown in the answer.
 "source": the address of the page it is mostly from, exactly as you saw it; empty if you found nothing.
 "found": whether you found it.`
 
@@ -314,6 +314,16 @@ export function planner({ shaped, searched, talk, models, waysOf, note = () => {
         `${about({ trip: { ...trip, where: found.place || trip.where, isPlace: true }, days: found.days })}\n\n${foundLines(found, found.days)}\n\nThe conversation:\n${talk(lines)}`,
         { found, days: found.days, lines, signal },
       )
+    },
+    /** The same day with other ways, such as one with a stop: reckoned without a model, and with what can't be so any more. */
+    settles({ plan, found }) {
+      const { title, why, days, blocks } = plan
+      const its = blocks.map((b) => ({ ...b, said: b.state === 'said' }))
+      const is = settledPlan({ title, why, blocks: its }, { found, days, was: plan })
+      return {
+        plan: { ...is, but: days.length > 1 ? '' : conflictOf(found.compared?.wants, is.blocks) },
+        wrong: faults(is),
+      }
     },
     /** What they want different, understood; done here only where it takes more than a move. */
     async moves({ plan, latest, lines, pressed }, signal) {

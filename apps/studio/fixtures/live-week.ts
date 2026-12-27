@@ -19,6 +19,7 @@ import {
 } from './live-ask.ts'
 import { aboutOf, asksOf, opens as openFor } from './live-brief.ts'
 import { tellsOf } from './live-carry.ts'
+import { withLegs } from './live-legs.ts'
 import { later } from './live-later.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
@@ -623,6 +624,11 @@ const hoursIn = (plan: LiveWeek, e: Entry, { wants }: Compared): Pick<Wants, 'le
 const byOf = (e: Entry, { wants }: Compared): 'car' | 'train' => (e.by === 'car' || e.by === 'train' ? e.by : wants.by)
 const firstOf = ([first]: readonly PlanBlock[]): number => first?.from ?? 10
 type Hours = Pick<Entry, 'at' | 'len' | 'drive' | 'back' | 'backAt' | 'early' | 'things' | 'homeAfter'>
+const stopsIn = ({ blocks }: Planned): Pick<Entry, 'stops'> => {
+  const of = (way: 'there' | 'back') => blocks.find(({ kind }) => kind === way)?.stops ?? []
+  const stops = { there: of('there'), back: of('back') }
+  return stops.there.length + stops.back.length > 0 ? { stops } : {}
+}
 /** Who goes for one thing has it at its own hour, and the next one at its own: being there early is no part of the dinner. */
 function hoursOfEach({ blocks }: Planned): Hours | null {
   const [there, back] = [blocks.find(({ kind }) => kind === 'there'), blocks.findLast(({ kind }) => kind === 'back')]
@@ -635,7 +641,7 @@ function hoursOfEach({ blocks }: Planned): Hours | null {
     len: first.len,
     drive: there?.len ?? null,
     early: there ? Math.max(0, first.from - there.from - there.len) : 0,
-    things: its.map(({ name, from, len }) => ({ name, after: from - first.from, len })),
+    things: its.map((b) => ({ name: b.name, after: b.from - first.from, len: b.len, place: b.note, source: b.source })),
     back: back?.len ?? null,
     backAt: isNextDay ? back.from : null,
     ...(back && !isNextDay && { homeAfter: back.from - first.from }),
@@ -655,7 +661,7 @@ function hoursThere({ blocks }: Planned, len: number): Hours {
 }
 /** What one does there and when, as the day has it: it is planned in one place, and told in both. */
 const stepsOf = ({ blocks }: Planned): string =>
-  blocks
+  withLegs(blocks)
     .filter(({ kind }) => kind === 'thing')
     .map(({ from, name }) => `${clock(from)} ${name}`)
     .join(', ')
@@ -671,10 +677,11 @@ const whatFor = (e: Entry, { whole, compared }: LiveTrip): Hours & Pick<Entry, '
 function fromTrip(e: Entry, card: LiveTrip): Entry {
   const { whole, chosen, compared } = card
   // Of another way of planning it, nothing is left.
-  const { early: _early, things: _things, homeAfter: _home, ...was } = e
+  const { early: _early, things: _things, homeAfter: _home, stops: _stops, ...was } = e
   return {
     ...was,
     ...whatFor(e, card),
+    ...stopsIn(whole),
     what: chosen?.what ?? '',
     steps: stepsOf(whole),
     source: chosen?.source ?? '',

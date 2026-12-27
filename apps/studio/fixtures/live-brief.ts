@@ -11,6 +11,14 @@ const isLate = ({ things, arriveBy, homeFrom }: Wants): boolean =>
   Math.max(arriveBy ?? 0, homeFrom ?? 0, ...things.map(hourOf)) >= EVENING
 const hasNoHours = ({ things, arriveBy, leave, backBy, homeFrom }: Wants): boolean =>
   [arriveBy, leave, backBy, homeFrom, ...things.map(({ from }) => from)].every((one) => one === null)
+/** They go home that night, and nobody has said when: neither the hour itself nor how long they stay. */
+export const isHomeGuessed = (wants: Wants): boolean =>
+  wants.size === 'only' &&
+  wants.nights === 'none' &&
+  wants.homeFrom === null &&
+  wants.backBy === null &&
+  wants.things.at(-1)?.len === null &&
+  isLate(wants)
 /** What would change the plan and isn't known: at most two at a time, each asked once, and none who leaves all of it to her. */
 export function opens(wants: Wants, asked: readonly Missing[] = []): Missing[] {
   if (wants.free) return []
@@ -39,7 +47,7 @@ const QUESTION: Readonly<Record<Missing, { about: string; asks: string }>> = {
   hour: { about: 'when they have to be there', asks: 'when do you have to be there' },
   night: {
     about: 'whether they go home that night or stay over, and when they go home',
-    asks: 'do you drive home that night, or stay over',
+    asks: 'do you drive home that night, and when, or stay over',
   },
   times: {
     about: 'when they want to set off, and be home again',
@@ -47,7 +55,7 @@ const QUESTION: Readonly<Record<Missing, { about: string; asks: string }>> = {
   },
 }
 export const aboutOf = (some: readonly Missing[]): string => some.map((one) => QUESTION[one].about).join('; and ')
-/** Both in one sentence: «When do you have to be there, and do you drive home that night, or stay over?» */
+/** Both in one sentence: «When do you have to be there, and do you drive home that night, and when, or stay over?» */
 export function asksOf(some: readonly Missing[], by?: Wants['by']): string {
   const all = some.map((one) => QUESTION[one].asks).join(', and ')
   const said = by === 'train' ? all.replace('drive home', 'go home') : all
@@ -55,16 +63,17 @@ export function asksOf(some: readonly Missing[], by?: Wants['by']): string {
 }
 
 /* ── What she understood, for them to see and to put right ── */
+const hasWords = (one: string): boolean => one !== ''
 const minutes = (hours: number): string => {
   const all = Math.round(hours * 60)
   if (all < 60) return `${String(all)}-minute`
   return all % 60 === 0 ? `${String(all / 60)}-hour` : `${(all / 60).toFixed(1)}-hour`
 }
-const breakOf = ({ len, way, name }: Break): string => {
-  const what = /^(?:break|stop|pause)$/iu.test(name) ? 'stop' : `stop (${name.toLowerCase()})`
-  return `a ${minutes(len)} ${what} on the way ${way === 'back' ? 'home' : 'there'}`
+const breakOf = ({ len, way, name, place }: Break): string => {
+  const isPlain = /^(?:break|stop|pause)$/iu.test(name)
+  const what = [isPlain ? '' : name.toLowerCase(), place === '' ? '' : `at ${place}`].filter(hasWords).join(' ')
+  return `a ${minutes(len)} stop${what === '' ? '' : ` (${what})`} on the way ${way === 'back' ? 'home' : 'there'}`
 }
-const hasWords = (one: string): boolean => one !== ''
 function homeOf(wants: Wants): string[] {
   const { nights, homeFrom, backBy } = wants
   const isNight = nights === 'one'
@@ -90,12 +99,14 @@ export function understood(wants: Wants): string[] {
   ].filter(hasWords)
 }
 /** What nobody has said, and the plan leaves open. */
-export function leftOpen({ size, nights, homeFrom, backBy, things, arriveBy }: Wants): string[] {
+export function leftOpen(wants: Wants): string[] {
+  const { size, nights, homeFrom, backBy, things, arriveBy } = wants
   const isNight = size === 'only' && homeFrom === null && backBy === null
   const [first] = things
   return [
     isNight && nights === 'unknown' ? 'when you go home' : '',
     isNight && nights === 'one' ? 'when you go home the next day' : '',
+    isHomeGuessed(wants) ? 'when you go home: the hour is only my guess' : '',
     size === 'only' && first?.from === null && arriveBy === null
       ? `the hour: ${clock(first.usual)} is only my guess`
       : '',
@@ -104,8 +115,33 @@ export function leftOpen({ size, nights, homeFrom, backBy, things, arriveBy }: W
 const bones = ({ size, arriveBy, leave, isExact, nights, homeFrom, backBy, breaks, things, by, limit }: Wants) =>
   JSON.stringify([
     [size, arriveBy, leave, isExact, nights, homeFrom, backBy, by, limit],
-    breaks.map(({ len, way }) => [len, way]),
+    breaks.map(({ len, way, place }) => [len, way, place.toLowerCase()]),
     things.map(({ from, len }) => [from, len]),
   ])
+/** Only the stops on the way are different. */
+export const isSameButStops = (a: Wants, b: Wants): boolean =>
+  isSameBrief({ ...a, breaks: [] }, { ...b, breaks: [] }) && !isSameBrief(a, b)
 /** Whether something of it is different, apart from how it is called. */
 export const isSameBrief = (a: Wants, b: Wants): boolean => bones(a) === bones(b)
+
+/* ── A stop on the way ── */
+const MEALS = /\b(?:lunch|dinner|supper|breakfast|brunch|coffee)\b/iu
+/** The place they chose for a stop: it is where they have the break they spoke of, or in place of another that was found for the same. */
+export function withStop(
+  wants: Wants,
+  { place, seeks, way }: { place: string; seeks: string; way: Break['way'] },
+  isInstead: (one: string, other: string) => boolean = () => false,
+): Wants {
+  const meal = MEALS.exec(seeks)?.[0].toLowerCase()
+  const called = meal === undefined ? 'Stop' : `${meal.charAt(0).toUpperCase()}${meal.slice(1)}`
+  const isFor = (b: Break) => b.way === way && (b.place === '' || b.place === place || isInstead(b.place, place))
+  const at = wants.breaks.findIndex(isFor)
+  const was = wants.breaks[at]
+  if (!was) {
+    const len = meal === undefined || meal === 'coffee' ? 0.5 : 0.75
+    return { ...wants, breaks: [...wants.breaks, { name: called, len, way, place }] }
+  }
+  const isPlain = /^(?:break|stop|pause|rest)$/iu.test(was.name)
+  const one: Break = { name: isPlain && meal !== undefined ? called : was.name, len: was.len, way, place }
+  return { ...wants, breaks: wants.breaks.map((b, i) => (i === at ? one : b)) }
+}

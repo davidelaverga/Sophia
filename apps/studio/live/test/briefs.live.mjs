@@ -6,7 +6,7 @@ import { settledBrief } from '../brief.mjs'
 const you = (text) => ({ who: 'you', text })
 const her = (text) => ({ who: 'sophia', text })
 const ada = 'On Saturday evening we have dinner at Ada’s in Ancona at seven. We drive there from Genoa.'
-const NIGHT = her('When do you have to be there, and do you drive home that night, or stay over?')
+const NIGHT = her('When do you have to be there, and do you drive home that night, and when, or stay over?')
 const first = (is) => is.things[0] ?? {}
 const talks = [
   [
@@ -127,6 +127,25 @@ const talks = [
     [you(ada), you('On Monday I work from nine to six, and on Tuesday I have a meeting at ten.')],
     { size: 'only', thing: (is) => is.things.length === 1, leave: null },
   ],
+  [
+    [
+      you(ada),
+      you('Can we have lunch somewhere on the way?'),
+      her('For lunch there are Area Esino Est and Area Conero Ovest.'),
+    ],
+    { breaks: (is) => is.breaks.every(({ place }) => place === '') },
+  ],
+  [
+    [
+      you(ada),
+      her('I found a party in Ancona for later, on the Piazza Roma, from half past midnight until two.'),
+      you('Nice, put it in the plan.'),
+    ],
+    {
+      thing: (is) => is.things.length === 2 && is.things[1].from === 24.5 && /Piazza Roma/u.test(is.things[1].place),
+    },
+  ],
+  [[you(ada), NIGHT, you('We drive home at eleven.')], { nights: 'none', homeFrom: 23 }],
 ]
 /** What only Sophia has said, as she tells them the plan, is no word of theirs. */
 const DINNER = { name: 'Dinner at Ada’s', from: 19, usual: 19, len: null, usualLen: 3, isHome: true }
@@ -158,6 +177,22 @@ talks.push(
     ],
     { nights: 'none', thing: (is) => first(is).from === 19 && is.things[1]?.from === 24.5 && is.things[1].len === 3.5 },
     before,
+  ]),
+  // It was taken on the page, where it is known which one that is: what is told of it afterwards leaves it as it is.
+  ...Array.from({ length: 4 }, () => [
+    [
+      you(ada),
+      you('We want a stop of 45 minutes on the way, and be there at half past six.'),
+      her('For lunch there are Area Esino Est, Area Conero Ovest and Trattoria da Leo. Which one do you like?'),
+      you('The second one, please.'),
+      her('Area Conero Ovest it is: you are there at 13:15, and still get to Ada’s at 18:30.'),
+      you('Great. And can we be there a quarter of an hour earlier?'),
+    ],
+    {
+      arriveBy: 18.25,
+      breaks: (is) => is.breaks.length === 1 && is.breaks[0].len === 0.75 && is.breaks[0].place === 'Area Conero Ovest',
+    },
+    { ...before, breaks: [{ name: 'Lunch', len: 0.75, way: 'there', place: 'Area Conero Ovest' }] },
   ]),
   [
     [you(ada), told, you('Ada says the dinner is at eight now.')],

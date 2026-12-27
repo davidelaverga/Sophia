@@ -73,6 +73,16 @@ export function keepsPage(page: Kept): LivePages {
   return is
 }
 
+const wordsOf = (name: string): string[] => name.toLowerCase().match(/\p{L}{4,}/gu) ?? []
+/** The page that tells of something, by what it is called and where it is; empty where none of them does. */
+export function pageOf(name: string, place: string): string {
+  const pages = now().things.find((one) => one instanceof LivePages)?.pages ?? []
+  const tells = (words: readonly string[]) =>
+    words.length === 0
+      ? undefined
+      : pages.find((page) => words.every((word) => `${page.name} ${page.says}`.toLowerCase().includes(word)))
+  return (tells(wordsOf(place)) ?? tells(wordsOf(name)))?.url ?? ''
+}
 /** Where a browser lets nothing be opened but by a press, a word aloud isn't one. */
 const isPressed = (): boolean => navigator.userActivation.isActive
 export function offersPage(page: Page): void {

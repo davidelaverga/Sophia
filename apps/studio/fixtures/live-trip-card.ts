@@ -17,6 +17,8 @@ import type {
   Way,
 } from './live-ask.ts'
 import { leftOpen, understood } from './live-brief.ts'
+import { legsOf } from './live-legs.ts'
+import { stopsSaid } from './live-news.ts'
 import { LivePlan, link, openOn } from './live-plan-card.ts'
 import { draw, TripMap, type Mark } from './live-trip-map.ts'
 import { chooses, comparedInWords, factsOf, isNear, took } from './live-trip-rules.ts'
@@ -142,7 +144,7 @@ export class LiveTrip extends LivePlan {
   private readonly sky = make('div', { class: 'live-trip-sky' })
   private readonly spots = make('ol', { class: 'live-trip-spots', 'aria-label': 'Places compared' })
   private readonly steps = make('ol', { class: 'live-trip-steps', 'aria-label': 'The day, step by step' })
-  private readonly each = new Map<string, HTMLElement>()
+  private readonly each = new Map<string, HTMLElement[]>()
   private readonly presses: Presses
   /** Told whenever there is another version of it: their week goes along. */
   follows: (() => void) | null = null
@@ -204,7 +206,7 @@ export class LiveTrip extends LivePlan {
     this.fillsPlace(spot, looked)
     this.comparesIn(compared)
     this.each.clear()
-    this.steps.replaceChildren(...blocks.map((b) => this.stepIn(b)))
+    this.steps.replaceChildren(...blocks.flatMap((b) => legsOf(b).map((one) => this.stepIn(one.b, b))))
     this.place()
   }
   private comparesIn(compared: Compared | undefined): void {
@@ -326,17 +328,19 @@ export class LiveTrip extends LivePlan {
     const news = one.news === '' ? [] : [make('p', { title: one.news }, link(one.newsSource), ` ${one.news}`)]
     return make('li', { 'data-far': isFar }, press, ...news)
   }
-  private stepIn(b: PlanBlock): HTMLElement {
+  /** One after another: a way with a stop in it is a drive, the stop, and the drive on. */
+  private stepIn(b: PlanBlock, whole: PlanBlock): HTMLElement {
     const place = this.is.found.places.find(({ id }) => id === b.place)
     const hours = openOn(b)
     const sure = [STATE[b.state], hours].filter(Boolean).join(', ')
     const its = b.source === '' ? [] : [link(b.source)]
     const isWay = b.kind === 'there' || b.kind === 'back'
     const dayAfter = b.from >= 30 ? 'next day, ' : b.from >= 24 ? 'in the night, ' : ''
-    const says = sentences(b.note, place?.what, isWay ? `You arrive at ${clock(b.from + b.len)}` : '')
+    const gets = b.from + b.len === whole.from + whole.len ? `You arrive at ${clock(b.from + b.len)}` : ''
+    const says = sentences(b.note, place?.what, isWay ? gets : '')
     const step = make(
       'li',
-      { 'data-b': b.id, 'data-kind': b.kind, tabindex: 0 },
+      { 'data-b': whole.id, 'data-kind': b.kind, ...(b.id !== whole.id && { 'data-leg': b.id }), tabindex: 0 },
       make('span', { class: 'live-trip-when' }, clock(b.from), make('small', {}, `${dayAfter}${took(b.len)}`)),
       make(
         'div',
@@ -346,18 +350,23 @@ export class LiveTrip extends LivePlan {
         make('small', {}, sure, sure !== '' && its.length > 0 ? ' · ' : '', ...its),
       ),
     )
-    this.each.set(b.id, step)
+    const all = this.each.get(whole.id) ?? []
+    this.each.set(whole.id, [...all, step])
     return step
   }
 
   /* ── As a plan has it ── */
+  /** Here a stop is a step of its own. */
+  protected override get drawsStops(): boolean {
+    return false
+  }
   override blockEl(id: string): HTMLElement | null {
-    return (this.each as LiveTrip['each'] | undefined)?.get(id) ?? null
+    return (this.each as LiveTrip['each'] | undefined)?.get(id)?.[0] ?? null
   }
   override place(): void {
     super.place()
-    for (const [id, el] of (this.each as LiveTrip['each'] | undefined) ?? [])
-      el.toggleAttribute('data-on', this.has(id))
+    for (const [id, all] of (this.each as LiveTrip['each'] | undefined) ?? [])
+      for (const el of all) el.toggleAttribute('data-on', this.has(id))
   }
   protected override weatherSaid(): readonly (Node | string)[] {
     return this.is.found.sky ? [] : super.weatherSaid()
@@ -397,6 +406,11 @@ export class LiveTrip extends LivePlan {
       compared && compared.spots.length > 1
         ? `Places that were compared:\n${comparedInWords(compared, spot?.id ?? '')}`
         : ''
-    return [super.inWords, facts, skySaid(found.sky ?? null, compared?.looked ?? ''), others].filter(Boolean).join('\n')
+    const stops = this.whole.blocks.flatMap((b) =>
+      stopsSaid(b).map((one) => `On the way ${b.kind === 'back' ? 'home' : 'there'}, as part of it: ${one}.`),
+    )
+    return [super.inWords, ...stops, facts, skySaid(found.sky ?? null, compared?.looked ?? ''), others]
+      .filter(Boolean)
+      .join('\n')
   }
 }

@@ -33,13 +33,19 @@ const ASKED = [
   'replan',
   'decide',
   'route',
+  'stops',
+  'options',
+  'way',
+  'settles',
+  'promised',
   'look',
   'weather',
 ]
 
 /**
- * Holds a talk. Each turn is `{ her, says, waits, pause, presses, so }`: what Sophia says before it, the words, how long at most the work
- * behind it may take, how long nobody says anything then, which buttons are pressed then, and what has to be so afterwards, each by its name. Gives back how much of that wasn't.
+ * Holds a talk. Each turn is `{ her, says, soon, waits, pause, presses, so }`: what Sophia says before it, the words (none where only she
+ * speaks), after how long it goes on without waiting for the work behind it, how long at most that may take, how long nobody says anything then,
+ * which buttons are pressed then, and what has to be so afterwards, each by its name. Gives back how much of that wasn't.
  */
 export async function talks(turns, { before = async () => {}, pictures = null } = {}) {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
@@ -84,8 +90,11 @@ export async function talks(turns, { before = async () => {}, pictures = null } 
     const choices = await page.locator('.self-choices button').allInnerTexts()
     const cards = await page.locator('[data-shown] .live-plan-google, [data-shown] .live-plan-notes').allInnerTexts()
     console.log('       there:', JSON.stringify([choices, cards.map((one) => short(one, 500)).filter(Boolean)]))
+    const options = await page.locator('[data-shown] .live-options-all > li[data-o]').allInnerTexts()
+    for (const one of options) console.log('       next to each other:', short(one, 260))
+    const isAtWork = await page.locator('[data-works]').count()
     if (pictures) await page.screenshot({ path: join(pictures, `${n}.png`) })
-    return { told: sent.join('\n'), choices, cards: cards.join('\n') }
+    return { told: sent.join('\n'), choices, cards: cards.join('\n'), options, isAtWork: isAtWork > 0 }
   }
   try {
     await page.goto(HOME)
@@ -96,15 +105,18 @@ export async function talks(turns, { before = async () => {}, pictures = null } 
       .first()
       .waitFor()
     await page.waitForTimeout(1000)
-    for (const [i, { her = '', says, waits = 0, pause = 0, presses = [], so = {} }] of turns.entries()) {
+    for (const [i, { her = '', says = '', soon = 0, waits = 0, pause = 0, presses = [], so = {} }] of turns.entries()) {
       if (her !== '') {
         tells('<<', her)
         await page.evaluate((words) => globalThis.V.says(words), her)
         await page.waitForTimeout(600)
       }
-      tells('>>', says)
-      await page.evaluate((words) => globalThis.V.hears(words, true), says)
-      await rests(90_000)
+      if (says !== '') {
+        tells('>>', says)
+        await page.evaluate((words) => globalThis.V.hears(words, true), says)
+      }
+      if (soon > 0) await page.waitForTimeout(soon)
+      else await rests(90_000)
       if (waits > 0) await rests(waits)
       if (pause > 0) await page.waitForTimeout(pause)
       let seen = await looks(`${String(i + 1)}`)

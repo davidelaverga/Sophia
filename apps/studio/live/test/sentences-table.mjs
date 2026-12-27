@@ -68,6 +68,31 @@ const trip = {
     her('I found Prato Nevoso. The day is planned beside you.'),
   ],
 }
+/** Three places to stop at on the way, next to each other. */
+const stops = {
+  ...trip,
+  open: 'options',
+  last: 'by Sophia: 3 to choose from',
+  table: [
+    ...on(null, 'week', 'trip', 'route'),
+    {
+      id: 'options-1',
+      kind: 'options',
+      name: 'Lunch, on the way',
+      says: 'Next to each other: Area Esino Est, Area Conero Ovest, Trattoria da Leo',
+      isOpen: true,
+      choices: [
+        { id: 'o1', says: '1. Area Esino Est: a rest area with a self-service restaurant and a bar' },
+        { id: 'o2', says: '2. Area Conero Ovest: a rest area with grilled food and a view of the hills' },
+        { id: 'o3', says: '3. Trattoria da Leo: a family trattoria with a vegetarian menu, ten minutes from the way' },
+      ],
+    },
+  ],
+  lines: [
+    you('Can you find a place for lunch on the way?'),
+    her('Here are three: two rest areas, and a trattoria ten minutes away. Which one do you like?'),
+  ],
+}
 /** An evening far away for one thing, and a party that was only found until now. */
 const EVENING = `Thursday 31: 12:00 to 18:30 Drive to Ancona, 19:00 to 22:00 Dinner at Ada’s
 The way home isn’t planned yet.
@@ -292,4 +317,45 @@ export const atTheTable = [
   [route, 'How long does it take?', ['talk', 'route']],
   [route, 'And the way back?', ['route']],
   [route, 'What if we walk the last bit?', ['route', 'talk']],
+  [
+    {
+      ...trip,
+      choices: ['22:00 is fine'],
+      lines: [...trip.lines, her('I have you set off for home at 22:00, which is only my guess. Is that right?')],
+    },
+    'No, at eleven.',
+    ['replan'],
+  ],
+  [
+    {
+      ...trip,
+      choices: ['22:00 is fine'],
+      lines: [...trip.lines, her('I have you set off for home at 22:00, which is only my guess. Is that right?')],
+    },
+    'Yes, that’s right.',
+    ['22:00 is fine'],
+  ],
+  // Several of a kind next to each other: to find them, and to take one.
+  [trip, 'Can you show me two or three places for dinner there, next to each other?', ['compare']],
+  [trip, 'What are the options for lunch up there?', ['compare']],
+  [trip, 'I need warm gloves for that. What could I buy for thirty euros?', ['compare']],
+  [none, 'We want to go to the sea in May. Show me a few towns so that we can choose.', ['compare']],
+  [none, 'Which headphones would you recommend for running? Let me compare some.', ['compare']],
+  [route, 'Where could we have lunch on the way?', ['route', 'compare']],
+  [{ ...route, working: 'is looking for a stop on the way' }, 'Are you doing something?', ['talk']],
+  [{ ...route, working: 'is looking for a stop on the way' }, 'Did you find anything yet?', ['talk']],
+  [{ ...route, working: 'is looking for a stop on the way' }, 'Stop looking, we eat at home.', ['stop']],
+  [stops, 'The second one', ['choose'], undefined, { option: 'o2' }],
+  [stops, 'Let’s stop at Area Conero Ovest', ['choose'], undefined, { option: 'o2' }],
+  [stops, 'The first one sounds good, put it in the plan', ['choose', 'replan'], undefined, { option: 'o1' }],
+  [stops, 'I’d like the one with the vegetarian menu', ['choose'], undefined, { option: 'o3' }],
+  [stops, 'Which of them is the cheapest?', ['talk']],
+  [stops, 'Do you have any others?', ['compare', 'route']],
+  [stops, 'Show me others', ['compare', 'route']],
+  [stops, 'Take the first one', ['choose'], undefined, { option: 'o1' }],
+  [stops, 'None of them. We eat at home before we leave.', ['no', 'replan', 'talk'], undefined, { option: null }],
+  [stops, 'Okay, let’s have the lunch at the trattoria then', ['choose', 'replan'], undefined, { option: 'o3' }],
+  [stops, 'Is there a playground at the first one?', ['look_up', 'talk'], undefined, { option: null }],
+  [stops, 'Back to the trip', ['show'], undefined, { thing: 'trip-1' }],
+  [stops, 'Add it to my calendar', ['enter']],
 ]

@@ -9,6 +9,7 @@ import { make } from '../src/next/self/things/thing.ts'
 import type { Thing } from '../src/next/self/types.ts'
 import { offersLater, offersToo } from './live-google.ts'
 import { letterNow, saysIt } from './live-letter.ts'
+import { LiveOptions } from './live-options.ts'
 import { LivePages } from './live-pages.ts'
 import { LivePhotos } from './live-photos.ts'
 import { pictureNow } from './live-picture.ts'
@@ -21,13 +22,16 @@ import { LiveTrip } from './live-trip-card.ts'
 import { LiveWeek } from './live-week-card.ts'
 import { entersWeek, weekOfTrip, weekWith } from './live-week.ts'
 
-export type Kind = 'text' | 'picture' | 'week' | 'trip' | 'plan' | 'route' | 'photos' | 'links' | 'list' | 'mail'
+export type Kind =
+  'text' | 'picture' | 'week' | 'trip' | 'plan' | 'route' | 'photos' | 'options' | 'links' | 'list' | 'mail'
 export interface On {
   id: string
   kind: Kind
   name: string
   says: string
   isOpen: boolean
+  /** What there is to choose from in it. */
+  choices?: readonly { id: string; says: string }[]
 }
 /** The picture where it is a side of the card, the way of a trip and the week around it that nobody opened yet: no things by themselves. */
 const PICTURE = 'picture-side'
@@ -54,6 +58,13 @@ function foundLies(thing: Thing): Lies | null {
   const { name } = thing
   if (thing instanceof LiveRoute) return { kind: 'route', name, says: wayInWords(thing.way) }
   if (thing instanceof LivePhotos) return { kind: 'photos', name, says: thing.whole.town }
+  if (thing instanceof LiveOptions)
+    return {
+      kind: 'options',
+      name,
+      says: thing.options.options.map((o) => o.name).join(', '),
+      choices: thing.choices,
+    }
   if (thing instanceof LivePages) return { kind: 'links', name, says: thing.pages.map((one) => one.name).join(', ') }
   return null
 }
@@ -122,12 +133,14 @@ export function called({ kind, name }: Pick<On, 'kind' | 'name'>): string {
     plan: 'the plan',
     route: 'the route',
     photos: 'the photos',
+    options: 'the options',
     links: 'the pages',
     list: 'the list',
     mail: 'the finished card',
   }
   const lower = `${name.charAt(0).toLowerCase()}${name.slice(1)}`
   if (kind === 'trip') return `the day “${name}”`
+  if (kind === 'options') return `the options for “${name}”`
   return kind === 'photos' || kind === 'route' ? lower : plain[kind]
 }
 

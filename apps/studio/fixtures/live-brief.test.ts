@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { PlanBlock, Planned, Wants } from './live-ask.ts'
-import { asksOf, isSameBrief, leftOpen, opens, understood } from './live-brief.ts'
+import {
+  asksOf,
+  isHomeGuessed,
+  isSameBrief,
+  isSameButStops,
+  leftOpen,
+  opens,
+  understood,
+  withStop,
+} from './live-brief.ts'
 import { newsOf, waySaid } from './live-news.ts'
 
-const dinner = { name: 'Dinner at Ada’s', from: 19, usual: 20, len: null, usualLen: 3, isHome: true }
+const dinner = { name: 'Dinner at Ada’s', from: 19, usual: 20, len: null, usualLen: 3, isHome: true, place: '' }
 const wants = (is: Partial<Wants> = {}): Wants => ({
   what: 'Dinner at Ada’s',
   size: 'only',
@@ -37,7 +46,10 @@ describe('what she asks before she plans a day away', () => {
   it('is the hour as well where nobody said it, both in one question', () => {
     const open = opens(wants({ things: [{ ...dinner, from: null }] }))
     assert.deepEqual(open, ['hour', 'night'])
-    assert.equal(asksOf(open), 'When do you have to be there, and do you drive home that night, or stay over?')
+    assert.equal(
+      asksOf(open),
+      'When do you have to be there, and do you drive home that night, and when, or stay over?',
+    )
   })
   it('is no night for something at noon', () => {
     assert.deepEqual(opens(wants({ things: [{ ...dinner, from: 13 }] })), [])
@@ -57,7 +69,7 @@ describe('what she understood', () => {
   const said = wants({
     arriveBy: 18.5,
     leave: 12,
-    breaks: [{ name: 'Break', len: 0.75, way: 'there' }],
+    breaks: [{ name: 'Break', len: 0.75, way: 'there', place: '' }],
   })
   it('stands there in their words, with their hours', () => {
     assert.deepEqual(understood(said), [
@@ -108,7 +120,7 @@ const planned = (is: Wants, ...blocks: PlanBlock[]): Planned => ({
 const there = block({ id: 'b1', name: 'Drive to Ancona', kind: 'there', from: 12.75, len: 5.75 })
 const eats = block({ id: 'b2', name: 'Dinner at Ada’s', kind: 'thing', from: 19, len: 3 })
 const home = block({ id: 'b3', name: 'Way home', kind: 'back', from: 22, len: 5 })
-const stop = [{ name: 'Break', len: 0.75, way: 'there' as const }]
+const stop = [{ name: 'Break', len: 0.75, way: 'there' as const, place: '' }]
 
 describe('what she says of a finished plan', () => {
   it('is what stands in it, with the stop, and what isn’t planned', () => {
@@ -133,5 +145,70 @@ describe('what she says of a finished plan', () => {
     assert.deepEqual(newsOf(was, was), [])
     const is = planned(wants(), { ...there, from: 13, len: 5 }, eats)
     assert.deepEqual(newsOf(was, is), ['You leave at 13:00 now, and are there at 18:00.', 'The way home is out.'])
+  })
+})
+
+describe('a stop they chose on the way', () => {
+  const drive = { ...there, from: 12, len: 6.5 }
+  const lunch = { name: 'Lunch', place: 'Area Esino Est', after: 1.5, len: 0.75, source: '' }
+  const other = { ...lunch, place: 'Area Conero Ovest', after: 2 }
+  it('is told with its hours, and that they get there as before', () => {
+    const was = planned(wants(), there, eats)
+    const is = planned(wants(), { ...drive, stops: [lunch] }, eats)
+    assert.deepEqual(newsOf(was, is), [
+      'On the way there: Lunch at Area Esino Est from 13:30 to 14:15.',
+      'You leave at 12:00 now, and still get there at 18:30.',
+    ])
+    assert.match(waySaid(is), /^You leave at 12:00, with Lunch at Area Esino Est from 13:30 to 14:15, and are there/u)
+  })
+  it('makes way for another one, and goes again', () => {
+    const was = planned(wants(), { ...drive, stops: [lunch] }, eats)
+    assert.deepEqual(newsOf(was, planned(wants(), { ...drive, stops: [other] }, eats)), [
+      'On the way there: Lunch at Area Conero Ovest from 14:00 to 14:45.',
+      'The stop at Area Esino Est is out.',
+      'You still get there at 18:30.',
+    ])
+    assert.deepEqual(newsOf(was, planned(wants(), there, eats)), [
+      'The stop at Area Esino Est is out.',
+      'You leave at 12:45 now, and still get there at 18:30.',
+    ])
+  })
+  it('has no hour as long as that could not be reckoned, and that is said', () => {
+    const is = wants({ breaks: [{ name: 'Lunch', len: 0.75, way: 'there', place: 'Area Esino Est' }] })
+    assert.match(
+      newsOf(planned(wants(), there), planned(is, there))[0] ?? '',
+      /noted as your stop, but .* no hour yet/u,
+    )
+  })
+  it('is the break they spoke of, or in place of the one that was found for the same', () => {
+    const plain = wants({ breaks: stop })
+    const taken = withStop(plain, { place: 'Area Esino Est', seeks: 'lunch', way: 'there' })
+    assert.deepEqual(taken.breaks, [{ name: 'Lunch', len: 0.75, way: 'there', place: 'Area Esino Est' }])
+    const again = withStop(taken, { place: 'Area Conero Ovest', seeks: 'lunch', way: 'there' }, () => true)
+    assert.deepEqual(
+      again.breaks.map(({ place }) => place),
+      ['Area Conero Ovest'],
+    )
+    const both = withStop(taken, { place: 'Bologna', seeks: '', way: 'there' })
+    assert.deepEqual(
+      both.breaks.map(({ name, place, len }) => [name, place, len]),
+      [
+        ['Lunch', 'Area Esino Est', 0.75],
+        ['Stop', 'Bologna', 0.5],
+      ],
+    )
+    assert.equal(isSameButStops(plain, taken), true)
+    assert.equal(isSameButStops(plain, { ...taken, arriveBy: 18 }), false)
+    assert.equal(isSameButStops(plain, plain), false)
+  })
+})
+
+describe('when they go home the same night', () => {
+  it('is a guess as long as nobody said it, nor how long they stay', () => {
+    assert.equal(isHomeGuessed(wants({ nights: 'none' })), true)
+    assert.equal(isHomeGuessed(wants({ nights: 'none', homeFrom: 23 })), false)
+    assert.equal(isHomeGuessed(wants({ nights: 'none', things: [{ ...dinner, len: 4 }] })), false)
+    assert.equal(isHomeGuessed(wants()), false)
+    assert.deepEqual(leftOpen(wants({ nights: 'none' })), ['when you go home: the hour is only my guess'])
   })
 })

@@ -1,6 +1,6 @@
 // The rules of a plan, without a model: what can't be is found here (two things at once, a place that is closed, something before one has
 // got there), what is certain of each part is marked, and it is written as a calendar file. Pure.
-import { breaksOn, isTooLate, staysOver } from './brief.mjs'
+import { breaksOn, isTooLate, lenOf, staysOver, stopsOn } from './brief.mjs'
 
 const quarter = (hour) => Math.round(hour * 4) / 4
 export const clock = (hour) => {
@@ -79,7 +79,8 @@ function asLooked(b, ways, wants) {
   if (ways.by === 'car') {
     // A break they want on the way belongs to it.
     const breaks = breaksOn(wants, b.kind)
-    const len = Math.max(0.25, Math.ceil(ways.hours * 4 - 0.01) / 4) + breaks
+    const len = lenOf(wants, ways.hours, b.kind)
+    const stops = stopsOn(wants, b.kind)
     const isExact = b.kind === 'there' && wants?.isExact && wants.leave !== null && !isTooLate(wants, len)
     // Who gets there at ten gets there at ten, and sets off earlier; who said when they leave gets there when that takes them.
     return {
@@ -87,7 +88,8 @@ function asLooked(b, ways, wants) {
       ...from,
       len,
       from: isExact ? wants.leave : b.kind === 'there' ? b.from + b.len - len : b.from,
-      note: `${String(ways.km)} km${breaks > 0 ? `, with a ${String(Math.round(breaks * 60))}-minute stop` : ''}`,
+      ...(stops.length > 0 && { stops }),
+      note: `${String(wants?.breaks?.findLast((o) => o.way === b.kind && o.at)?.at.km ?? ways.km)} km${breaks > 0 ? `, with a ${String(Math.round(breaks * 60))}-minute stop` : ''}`,
     }
   }
   const some = ways.trains[b.kind]
@@ -163,7 +165,7 @@ export function settledPlan({ title, why, blocks }, { found, days, was, said = '
               until: h.until < h.from ? h.until + 24 : h.until,
             }))
           : null,
-        source: place?.source ?? '',
+        source: place?.source ?? b.source ?? '',
         train: b.train ?? null,
       }
     })
@@ -265,12 +267,16 @@ const STATE = {
   checked: '',
   own: '',
 }
+const stopLines = ({ from, stops = [] }) =>
+  stops
+    .map((s) => `, with ${s.name} at ${s.place} from ${clock(from + s.after)} to ${clock(from + s.after + s.len)}`)
+    .join('')
 /** A day after another, each part with its id, for whoever plans on. */
 export function asLines({ days, blocks }) {
   return days
     .map(({ name }, i) => {
       const its = blocks.filter((b) => b.day === i)
-      return `Day ${String(i)}, ${name}:\n${its.map((b) => `  ${b.id}: ${b.from >= 30 ? 'the next day, ' : ''}${clock(b.from)} to ${clock(b.from + b.len)} ${b.name}${b.kind === 'thing' ? '' : ` [${b.kind}${b.by && b.by !== 'none' ? `, ${b.by}` : ''}]`}${b.place ? ` (${b.place})` : ''}${STATE[b.state] ?? ''}`).join('\n') || '  nothing'}`
+      return `Day ${String(i)}, ${name}:\n${its.map((b) => `  ${b.id}: ${b.from >= 30 ? 'the next day, ' : ''}${clock(b.from)} to ${clock(b.from + b.len)} ${b.name}${b.kind === 'thing' ? '' : ` [${b.kind}${b.by && b.by !== 'none' ? `, ${b.by}` : ''}]`}${b.place ? ` (${b.place})` : ''}${stopLines(b)}${STATE[b.state] ?? ''}`).join('\n') || '  nothing'}`
     })
     .join('\n')
 }
