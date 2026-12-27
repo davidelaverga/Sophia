@@ -1,6 +1,6 @@
 // The people in the room, gathered around Sophia's light (docs/plans/table-figures.md): each as the figure they made, or as
-// the light with their initial the room always had. Where nobody has one, or they don't all fit (gather.ts), it is the
-// room's own way of having them (Presences.tsx). What is said of someone is the same in both.
+// the light with their initial the room always had. With no table and nobody who has one, or where they don't all fit (gather.ts),
+// it is the room's own way of having them (Presences.tsx). What is said of someone is the same in both.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Icon } from '@sophia/ui'
 import { DOCK } from '../voice/dock-words.ts'
@@ -439,8 +439,9 @@ function useSeats({ stage, people, figure }: Pick<Props, 'stage' | 'people' | 'f
   // The table has so many seats: whoever is heard has one, and never this person's.
   const { here, more } = useSeated(people, set !== null)
   const sides = useSides(here)
-  const drawn = room !== null && here.some((p) => hasFigure(figure(p)))
-  const seats = drawn ? ((set && seated(sides, set, room)) ?? gather(sides, room)) : null
+  // The table is for everyone, whoever has made a figure and whoever is their light; with no table it takes one who has.
+  const atIt = room && set && seated(sides, set, room)
+  const seats = atIt ?? (room && here.some((p) => hasFigure(figure(p))) ? gather(sides, room) : null)
   return { room, set, here, more, sides, seats }
 }
 

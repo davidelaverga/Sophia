@@ -434,6 +434,12 @@ p:has(> .self-wrong) .self-w:hover {
 .self .c3-starters .c3-go {
   display: none;
 }
+/* When what it is about begins, in the same hand as the rest and in the ink of this hour: today's own is of the page's theme. */
+.places .self .self-said .c3-starters .c3-way-note {
+  margin-left: 10px;
+  color: var(--self-yours);
+  font: inherit;
+}
 
 /* Sophia, by her name: what goes on in one short sentence, and the rest for whoever asks. */
 .self-her {
