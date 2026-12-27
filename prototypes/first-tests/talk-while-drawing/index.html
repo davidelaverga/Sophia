@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Talk with Sophia while she draws</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main class="page">
+  <header>
+    <div class="title">
+      <h1>Talk with Sophia while she draws</h1>
+      <p>A test page on your computer. The voice, the pictures and the changes are real. The time-off page is made up.</p>
+    </div>
+    <button id="talk" class="solid">Start talking</button>
+  </header>
+  <section class="frame live-frame" aria-label="The page you work on">
+    <p class="doing" id="doing" role="status" hidden></p>
+    <div class="page-on" id="stage"></div>
+  </section>
+  <section class="bar live-bar">
+    <p class="heard" id="heard"></p>
+    <span class="orb" id="orb" aria-hidden="true"></span>
+    <p class="spoken" id="said" aria-live="polite">Press Start talking, and ask for a picture for this page.</p>
+    <form id="type"><input id="words" aria-label="Type instead of talking" placeholder="Or type here" autocomplete="off"><button>Send</button></form>
+  </section>
+  <details><summary>What happened, and when</summary><ol id="log"></ol></details>
+  <audio id="sound" autoplay></audio>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>
