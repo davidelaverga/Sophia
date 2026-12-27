@@ -3,10 +3,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { OFF, ON, PROJECT, home, signedIn } from './support.ts'
 
 const root = (page: Page) => page.locator('html')
-const join = (page: Page) => page.getByRole('button', { name: 'Join the call' }).first()
+const join = (page: Page) => page.getByRole('button', { name: /^Join the (call|room)/ }).first()
 const keeps = (page: Page, theme: string) => page.evaluate((t) => localStorage.setItem('sophia.theme', t), theme)
 const INK = 'rgb(29, 27, 34)'
-const FIELD = 'rgb(243, 240, 249)'
+const CLEAR = 'rgba(0, 0, 0, 0)'
 
 test.describe('the room in the pilot’s light', () => {
   test('a person who keeps the dark room sees the field in a project, and stays on it at Home: one ground', async ({
@@ -18,7 +18,9 @@ test.describe('the room in the pilot’s light', () => {
     await expect(join(page)).toBeVisible()
     await expect(root(page)).toHaveAttribute('data-next-room', '')
     await expect(root(page)).toHaveAttribute('data-theme', 'light')
-    await expect(page.locator('body')).toHaveCSS('background-color', FIELD)
+    // The ground is drawn under all of the page: the page itself has none (docs/plans/one-canvas.md).
+    await expect(root(page)).toHaveAttribute('data-world', '')
+    await expect(page.locator('body')).toHaveCSS('background-color', CLEAR)
     // The primary press is ink, as on Home; the bar it sits in is a pill.
     await expect(join(page)).toHaveCSS('background-color', INK)
     await expect(page.locator('.dock')).toHaveCSS('border-radius', '999px')
@@ -68,17 +70,20 @@ test.describe('the room in the pilot’s light', () => {
   })
 })
 
-test('another view of the project keeps its bar: only the room lets the field through it', async ({ context }) => {
+test('every view of the project lets the one ground through its bar', async ({ context }) => {
   const page = await signedIn(context, ON)
   await page.goto(`${ON}/p/${PROJECT}/studio?work=lost&fx=`)
   await expect(join(page)).toBeVisible()
   const bar = page.locator('header.topbar')
-  await expect(bar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(bar).toHaveCSS('background-color', CLEAR)
   await join(page).hover()
   await expect(join(page)).not.toHaveCSS('background-color', INK)
-  await page.getByRole('link', { name: 'Tasks', exact: true }).click()
+  await page
+    .getByRole('link', { name: /^Tasks/ })
+    .first()
+    .click()
   await expect(page.locator('.shell')).not.toHaveAttribute('data-view', 'studio')
-  await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(bar).toHaveCSS('background-color', CLEAR)
   await expect(root(page)).toHaveAttribute('data-next-room', '')
 })
 
@@ -89,9 +94,11 @@ test('the places outside a project stand on the field, with the Home’s row of 
   await keeps(page, 'dark')
   await page.goto(`${ON}/work?work=lost&fx=`)
   await expect(root(page)).toHaveAttribute('data-next-room', '')
-  await expect(page.locator('.places')).toHaveCSS('background-color', FIELD)
+  // The ground is the place's own, drawn under all of the page: the row and what is on it have none (docs/plans/one-canvas.md).
+  await expect(root(page)).toHaveAttribute('data-world', '')
+  await expect(page.locator('.places')).toHaveCSS('background-color', CLEAR)
   // The three places are named as on Home: no boxed switch, the one you are in on a wash.
-  await expect(page.locator('.places-switch')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(page.locator('.places-switch')).toHaveCSS('background-color', CLEAR)
   await expect(page.locator('.places .pill').first()).toHaveCSS('border-radius', '999px')
   // The appearance is the look's here, so the control that would choose one is not offered.
   await page.getByRole('button', { name: 'Account' }).click()

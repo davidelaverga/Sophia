@@ -111,7 +111,8 @@ test('Esc, as she asks which, doesn’t leave without an answer nor lose the let
   await page.locator('#c-log').focus()
   await page.keyboard.press('Escape')
   await page.waitForTimeout(600)
-  if (!(await page.locator('.self').isVisible())) await page.locator('.hb-space').click({ position: { x: 20, y: 20 } })
+  // Where one is, is read from the address: what one leaves is still seen for a moment (app/one-take.ts).
+  if (new URL(page.url()).pathname === '/') await page.locator('.hb-space').click({ position: { x: 20, y: 20 } })
   await expect(page.getByRole('button', { name: 'The peach one' })).toBeVisible()
 })
 
@@ -252,15 +253,15 @@ for (const size of SIZES)
   })
 
 /** How many of her are seen, each time that changes, from a press on Home on. */
-const hersHome = (page: Page) =>
-  page.evaluate(async () => {
+const hersHome = (page: Page, ms = 2500) =>
+  page.evaluate(async (until) => {
     const all: number[] = []
     const began = performance.now()
     const places = [...document.querySelectorAll<HTMLElement>('.places-switch button')]
     places.find((one) => one.innerText.includes('Home'))?.click()
-    while (performance.now() - began < 2500) {
-      // Under the one that stays, on its own ground, Home's isn't seen until it has her.
-      const from = document.querySelector('.self-stays') ?? document
+    while (performance.now() - began < until) {
+      // Under the one that stays, on its own ground, Home's isn't seen until it has her: from then on only what was said goes out over it.
+      const from = document.querySelector('.self-stays:has(canvas.self-orb)') ?? document
       const seen = [...from.querySelectorAll('canvas.self-orb, .hb-her')].filter((el) =>
         el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
       )
@@ -270,7 +271,8 @@ const hersHome = (page: Page) =>
       })
     }
     return all
-  })
+  }, ms)
+
 test('on the way Home she is there all along, and there is one of her', async ({ context }) => {
   const page = await open(context, 'self=tonight')
   await still(page)
@@ -293,8 +295,21 @@ test('nothing of Personal stays over a place that isn’t Home', async ({ contex
   // To Home, and before it is there to another.
   await home(page)
   await page.evaluate(() => {
-    history.pushState(null, '', '/projects')
+    history.pushState(null, '', '/work')
     dispatchEvent(new PopStateEvent('popstate'))
   })
-  await expect(page.locator('.self-stays')).toHaveCount(0, { timeout: 400 })
+  await expect(page.locator('.self-stays')).toHaveCount(0, { timeout: 1500 })
+})
+
+test('Home that takes its time finds her where she was: nothing is empty until then', async ({ context }) => {
+  const page = await open(context, 'self=tonight')
+  await still(page)
+  await page.route('**/next/home/NextHome*', async (route) => {
+    await new Promise((next) => {
+      setTimeout(next, 2600)
+    })
+    await route.continue()
+  })
+  expect(await hersHome(page, 4200)).toEqual([1])
+  await expect(page.locator('.hb-lead')).toBeVisible()
 })

@@ -463,6 +463,8 @@ function aside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid 
   }
 }
 
+/** From where she begins to under the lights round her, beside a card. */
+const ROUND_HER = 70
 /** Something is open: it has the middle, she and what is said stand at its left, and what one can do with it at its right. */
 function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid {
   const { open } = c
@@ -482,7 +484,8 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
   rolls(c.margin, isLow(c) ? floor - y : null)
   sets(c.her, 'left', `${String(col - 74)}px`)
   c.choices.style.width = `${String(col)}px`
-  let down = from + Math.max(52, c.her.offsetHeight + 18)
+  // Under the lights that go round her, which are seen as far as this.
+  let down = from + Math.max(ROUND_HER, c.her.offsetHeight + 18)
   const says = saysOf(c, now)
   const whole = says.map((item) => measure(item.el, col, item.who === 'sophia' && !item.long ? 'middle' : 'small'))
   const asks = shows(c.choices) ? c.choices.offsetHeight + 16 : 0

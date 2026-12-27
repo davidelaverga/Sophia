@@ -13,14 +13,17 @@ export const googleSaid = (): string =>
     : 'Google is not connected in this talk: hours on the way are only approximate, from OpenStreetMap; the weather is Open-Meteo’s; there are no trains, no detours in minutes and no pictures of places. If they ask for any of it or for Google, say plainly that Google isn’t connected, and that “Connect Google” is a press away in the corner of the page. Never look for it elsewhere instead.'
 
 const CONNECTS = 'Connect Google'
-const WHY = 'Google isn’t connected. Times are approximate, and there are no pictures of places.'
+const IS = 'Google isn’t connected.'
+/** Read out in any case, and seen where there is room for it. */
+const SO = ' Times are approximate, and there are no pictures of places.'
+const WHY = `${IS}${SO}`
 /** `told` hears of it as it changes. */
 export async function followsGoogle(told: (says: string) => void): Promise<void> {
   const { key } = await ask('map', {})
   isThere = key !== ''
   if (isThere) return
   note('Google isn’t connected', 'no')
-  const says = make('p', { role: 'status' }, WHY)
+  const says = make('p', { role: 'status' }, IS, make('span', {}, SO))
   const press = make('button', { type: 'button' }, CONNECTS)
   const el = make('div', { class: 'live-connected' }, says, press)
   press.addEventListener('click', () => {

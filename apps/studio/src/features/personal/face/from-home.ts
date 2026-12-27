@@ -66,6 +66,8 @@ let her: { rect: DOMRect; at: number } | null = null
 let stays: { copy: HTMLElement; watch: ReturnType<typeof setInterval> } | null = null
 const OUT = 240
 const LOOKS = 60
+/** Home may still be asked for, on a slow line or a slow computer: until it has her she isn't put out, and for no longer than this. */
+const WAITS = 5000
 function endsStay(): void {
   if (!stays) return
   clearInterval(stays.watch)
@@ -102,10 +104,10 @@ function staysOn(draws: () => void): void {
   document.body.append(copy)
   for (const one of copy.querySelectorAll('.self > :not(.self-orb, .self-glow, .self-tint)'))
     one.animate([{ opacity: 0 }], { duration: OUT, easing: 'ease-out', fill: 'forwards' })
-  // No longer than Home may take, nor over any other place one went to meanwhile.
+  // Not over any other place one went to meanwhile.
   const began = performance.now()
   const watch = setInterval(() => {
-    if (window.location.pathname !== '/' || performance.now() - began > FRESH) endsStay()
+    if (window.location.pathname !== '/' || performance.now() - began > WAITS) endsStay()
   }, LOOKS)
   stays = { copy, watch }
 }
@@ -121,7 +123,8 @@ function fromRoom(): DOMRect | null {
   return at && new DOMRect(at.x - at.size / 2, at.y - at.size / 2, at.size, at.size)
 }
 export function herFromFace(light: HTMLElement): void {
-  const was = (her && performance.now() - her.at < FRESH ? her.rect : null) ?? fromRoom()
+  const isFromThere = stays !== null || (her !== null && performance.now() - her.at < FRESH)
+  const was = (isFromThere ? her?.rect : null) ?? fromRoom()
   her = null
   // From here on she is there.
   givesWay()
