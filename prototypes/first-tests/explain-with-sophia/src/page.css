@@ -21,6 +21,15 @@ header p { color: var(--soft); max-width: 76ch; }
 #list ol { list-style: none; display: grid; gap: 4px; }
 #list button { text-align: left; width: 100%; padding: 9px 12px; border-radius: 12px; font-size: 14px; line-height: 19px; color: var(--soft); }
 #list button:hover { background: #ffffff80; }
+#list .part button { padding-left: 26px; }
+#list .later button { opacity: .62; }
+.offer { margin-top: 26px; padding-top: 20px; border-top: 1px solid #1d1b2214; display: grid; gap: 12px; }
+.offer .deeper { justify-self: start; text-align: left; background: #f1eefb; border-radius: 16px; padding: 12px 18px; display: grid; gap: 2px; }
+.offer .deeper b { color: var(--violet); font-weight: 600; }
+.offer .deeper span, .offer p { font-size: 14px; color: var(--soft); }
+.offer p button { padding: 6px 12px; margin: 2px 2px 2px 4px; border-radius: 999px; border: 1px solid #1d1b2226; min-height: 34px; }
+.offer .deeper:hover { background: #e7e1f8; } .offer p button:hover { background: #f6f4fc; }
+.offer button:focus-visible, #list button:focus-visible { outline: 2px solid var(--halo); outline-offset: 2px; }
 #list button[aria-current] { background: #fff; color: var(--text); font-weight: 600; }
 .view { background: #fff; padding: 28px; }
 .entry { max-width: 860px; margin: 0 auto 28px; background: #fff; border-radius: 22px; padding: 22px 28px 26px; box-shadow: 0 8px 28px #3c286e14; scroll-margin-top: 4px; }

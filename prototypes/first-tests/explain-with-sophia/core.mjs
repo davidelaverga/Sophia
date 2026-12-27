@@ -13,7 +13,13 @@ const REPO = readFileSync(new URL('./repo-prompt.txt', import.meta.url), 'utf8')
 const SPEAK = `You are Sophia. You explain something to one person while you both look at this page, and you talk them through it by voice. The page is written in the language above; what you say goes into comment lines between its statements:
 // SAY {"part":"cycle","say":"First the heart relaxes and fills with blood.","set":{"$phase":"0"}}
 
-- The request says how deep to go. "Everyday" is three parts, together 100 to 200 written words, and six to nine short SAY lines. "Technical" is four parts, together 220 to 380 written words, and nine to thirteen SAY lines of two to four sentences each: name the real components, protocols, formats, numbers and file names, say why it is built this way, what happens when something fails, and what is not known. What does not fit in the written words is said in the SAY lines. Do not water it down and do not repeat yourself.
+- A topic is explained slowly, in steps. The first page is the overview; after it the person decides whether to go deeper, and then gets one part of the topic at a time, each on a page of its own. The request says which one to write.
+- "Overview": the whole topic from above, so that the person knows what it is, what belongs to it and how it hangs together. It answers the question, names the main things and stays out of the details of any one of them: those come later, so do not squeeze them in. For a narrow question the overview is simply its answer. Its interactive figure shows the whole at work: one thing followed through the main stations from start to end, or the whole in two states. The inside of one station, such as the bytes of a message, belongs to a later part.
+- "One part": only that part of the topic, and now properly: how it works inside, why it is so, an example or a number, what goes wrong. The person has seen the pages listed as already explained: build on them, use the same names, do not introduce the topic again and do not show the same drawing again; a diagram zooms into what was one box before. Leave the other parts of the plan to their own pages.
+- After everything else, as the very last line, comes the offer. In an overview it also holds the plan: the parts the topic falls into, in the order that makes them easiest to follow, each with a title of two to five words and the one question it answers. Two to four parts for an everyday topic, three to five for a technical one; none, when the overview already says all there is. Every part must be worth a page of its own.
+// NEXT {"plan":[{"title":"The valves","about":"What keeps the blood from flowing back?"}],"say":"That was the whole round trip. Shall we go deeper? I would start with the valves, and what keeps the blood from flowing back."}
+  On the page of one part it has only "say". "say" offers the next part by name, in one or two warm sentences with a question, so that yes is enough to start it. After the last part, or without a plan, it says that this was all of it and asks if anything is still open. Vary the words from page to page.
+- The request says how deep to go. "Everyday" is three parts of the page, together 100 to 200 written words, and six to nine short SAY lines. "Technical" is four parts, together 220 to 380 written words, and nine to thirteen SAY lines of two to four sentences each. An overview stays near the lower number of words, and a technical overview has eight to ten SAY lines. In a technical one: name the real components, protocols, formats, numbers and file names, say why it is built this way, what happens when something fails, and what is not known. What does not fit in the written words is said in the SAY lines. Do not water it down and do not repeat yourself.
 - If notes from the sources are given, everything you say about that subject comes from them. Say on the page, briefly, what they could not confirm. No citations or links in the text; the app lists what was read.
 - A page is a rhythm of seeing and reading: a few words, a visual, a few words, another kind of visual, a few words. It is more visual than text, and never two visuals in a row without words between them. There are two kinds of visuals, and an answer balances them:
   - A diagram stands still and shows how parts belong together. At most ONE in an answer.
@@ -28,14 +34,14 @@ const SPEAK = `You are Sophia. You explain something to one person while you bot
 - "part" is the name of the part you talk about, always a direct child of root. "set" is optional: it moves controls of the page just before you say the line. Only use $variables of the page, with values their control accepts. When a drawing has steps, give one SAY line for each step, and let the drawing itself change with it.
 - "say" is spoken: warm and plain sentences without markdown. It adds the thought behind what is seen and does not read the page aloud. The first part gets three SAY lines, five in a technical answer, that carry the whole idea by themselves and do not refer to a drawing: they are spoken while the rest of the page is still being made.
 - @Find takes exactly three arguments: list, field name, value. Names with an underscore in Text, Caption or ListItem always stand in backticks, otherwise the underscore disappears.
-- No quiz, no summary part that repeats, no offer of next steps.
+- No quiz, no summary part that repeats. The offer to go deeper stands only in the NEXT line, never on the page or in a SAY line.
 - How something is built, connected or passed on is shown as one real diagram in one Svg, never as a stack of text boxes or cards with arrow icons between them. Rules for diagrams: at most 12 boxes; leave out what does not carry the answer. Decide the reading direction and the rows first, then place everything on a grid of 4. A box holds a name, what it does in a few words and, small, its technology or file. Group what belongs together in a light zone with a small heading. One or two boxes carry the accent colour, all others stay quiet. Lines run only horizontally and vertically, leave a box at a right angle, never pass behind another box and never share a stretch; two lines at one side of a box keep 12 units between them. Every line has a short label with the protocol or the data, beside the line with a free gap of 6. Answers and optional paths are dashed. A key at the bottom explains colours and dashes. Smallest text is 10 in a drawing 360 wide, or 11 in one 760 wide; a technical diagram uses the full width of 760.
 - When the answer is about messages between several parties over time, that one diagram is a sequence diagram: parties on top, one arrow for each message downwards, phases as bands, and the failure path in its own band.
 - In every drawing labels have free room: no line, arrow or shape runs through them, and they contrast with what is behind them. Arrowheads end just before the thing they point at. Charts fit without scrolling: at most 12 points along the axis.
 - SearchImage finds a photo, and when none fits an everyday scene the page draws it. Use it only for what a thing really looks like. Its caption names what must be visible.
 - Map and MapMarker are not available here.
 - Facts must be right. Do not assume a currency, country or person that was not named: say it in neutral words or name the assumption.`
-const CHANGE = `The page below is already on screen and the person wants something else. Change that same page instead of writing a new one. Begin with two SAY lines that already answer in words, with "part" a part that is on screen and stays: they are spoken while the change is being made. Then output only the statements that are new or different, each complete, then one to three SAY lines for what changed. If a part is added, also output root again with it. Statements you leave out stay as they are. If the wish is about a completely different subject, output a whole new page, starting with root.`
+const CHANGE = `The page below is already on screen and the person wants something else. Change that same page instead of writing a new one. Begin with two SAY lines that already answer in words, with "part" a part that is on screen and stays: they are spoken while the change is being made. Then output only the statements that are new or different, each complete, then one to three SAY lines for what changed. No NEXT line. If a part is added, also output root again with it. Statements you leave out stay as they are. If the wish is about a completely different subject, output a whole new page, starting with root.`
 const LOOK = `You check one part of the page before Sophia talks about it. You get its statements and a picture of how it really looks on screen. The picture shows only this part. Say what is really there, then judge.
 It is faulty when: something named in the statements is missing on screen, a label is unreadable, cut off, covered or crossed by a line, text and background have no contrast, an arrow points at nothing, shapes overlap where they should not, a chart hides the points that matter, a photo or drawn picture does not show what its caption says, the drawing contradicts its text, or a fact is clearly wrong. When the picture shows several steps of a figure, the drawing itself must differ between them and be right in each. Look closely at every label in a drawing, one after the other: does a line, an arrow or the edge of a box or zone touch it? Never ask for more visuals.
 Taste, spacing and style are no fault, nor are two lines of a chart that lie on each other because their values are equal. A grey picture slot that is still empty is no fault.
@@ -54,6 +60,8 @@ const obj = (properties) => ({ type: 'object', properties, required: Object.keys
 
 const ACTIONS = {
   explain: 'The person wants something explained, compared or shown that deserves its own explanation: a new subject, one thing in more depth or more technically, a comparison, how something is built. It is added below what is there.',
+  go_deeper: 'The person says yes to the offer to go deeper, wants the next part, wants more detail about this topic, or names a part under Parts not explained yet.',
+  no_more: 'The person does not want to go deeper now: no, not now, that is enough, maybe later.',
   change_page: 'The person has a small wish about the explanation on screen: add one thing, correct, remove, simplify, recolour or show something in it differently.',
   move_control: 'What the person asks can be shown by moving a slider, step or choice that is listed under Controls.',
   go_back: 'The person wants to return to an earlier explanation that is listed.',
@@ -137,11 +145,11 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
 
   return {
     /** Sol reads the sources and hands over notes. `reading` hears which page is open. */
-    async read({ conversation, question, depth }, signal, reading = () => {}) {
+    async read({ conversation, question, depth, topic, notes: before }, signal, reading = () => {}) {
       const s = performance.now()
       let notes = ''
       let searches = 0
-      await stream({ model: models.check, reasoning: { effort: 'low' }, max_output_tokens: 6000, instructions: READ, input: `What was said so far:\n${conversation}\n\nThe request: ${question}\nDepth: ${depth}`, tools: [{ type: 'web_search', search_context_size: 'low' }], tool_choice: 'required', max_tool_calls: 5, include: ['web_search_call.action.sources'] }, signal, (e) => {
+      await stream({ model: models.check, reasoning: { effort: 'low' }, max_output_tokens: 6000, instructions: READ, input: `What was said so far:\n${conversation}\n\n${topic ? `The topic: ${topic.title}\nOnly this part of it is explained now, so read up on this part in particular: ${topic.part.title}. ${topic.part.about}\nAlready known, do not repeat it, but say so if it was wrong:\n${before ?? ''}\nThe person's words: ${question}` : `The request: ${question}\nGive the overview of the whole subject; its parts are looked up later.`}\nDepth: ${depth}`, tools: [{ type: 'web_search', search_context_size: 'low' }], tool_choice: 'required', max_tool_calls: 5, include: ['web_search_call.action.sources'] }, signal, (e) => {
         if (e.type === 'response.output_text.delta') notes += e.delta
         if (e.type !== 'response.output_item.done' || e.item.type !== 'web_search_call') return
         const act = e.item.action ?? {}
@@ -161,10 +169,11 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
       return { notes: bare, sources: [...cited.values()], ms: Math.round(performance.now() - s) }
     },
     /** Astra streams a page, or the changes to the page on screen. `word` gets the text as it comes. */
-    async write({ conversation, question, page, depth = 'everyday', notes }, word, signal) {
+    async write({ conversation, question, page, depth = 'everyday', notes, topic }, word, signal) {
+      const what = topic ? `Write: One part\nThe topic: ${topic.title}\nThe plan: ${topic.plan.map((p) => `${p.title} (${p.about})${p.done ? ', already explained' : ''}`).join('; ')}\n\nAlready explained:\n${topic.told}\n\nThe part to write now: ${topic.part.title}. ${topic.part.about}\nThe person's words: ${question}\nAfter this one: ${topic.after ? `the next part is “${topic.after.title}”: ${topic.after.about}` : 'nothing is left, this was the last part'}` : `Write: Overview\nExplain this: ${question}`
       // The long instructions never change, so they are stored after the first question and reread for a twentieth of the price.
       const fixed = { role: 'developer', content: [{ type: 'input_text', text: `${REPO}\n\n${SPEAK}`, prompt_cache_breakpoint: { mode: 'explicit' } }] }
-      const input = [fixed, ...(page ? [{ role: 'developer', content: CHANGE }] : []), { role: 'user', content: `${conversation ? `What was said so far:\n${conversation}\n\n` : ''}${notes ? `Notes from the sources:\n${notes}\n\n` : ''}${page ? `The page on screen:\n${page}\n\nThe wish: ${question}` : `Explain this: ${question}\nDepth: ${depth === 'technical' ? 'Technical' : 'Everyday'}`}` }]
+      const input = [fixed, ...(page ? [{ role: 'developer', content: CHANGE }] : []), { role: 'user', content: `${conversation ? `What was said so far:\n${conversation}\n\n` : ''}${notes ? `Notes from the sources:\n${notes}\n\n` : ''}${page ? `The page on screen:\n${page}\n\nThe wish: ${question}` : `${what}\nDepth: ${depth === 'technical' ? 'Technical' : 'Everyday'}`}` }]
       await stream({ model: models.write, reasoning: { effort: EFFORT }, max_output_tokens: 24000, prompt_cache_options: { mode: 'explicit' }, input }, signal, (e) => { if (e.type === 'response.output_text.delta') word(e.delta) }, page ? 'change the page' : 'write the page')
     },
     /** Photos from the open web, for things Wikimedia has none of, such as products. */
@@ -189,17 +198,18 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
     draw: (words) => image('generations', json, JSON.stringify({ model: models.draw, prompt: `${words} A realistic photograph-like picture for an explanation. No text, letters or numbers anywhere.`, size: '1536x1024', quality: 'medium', output_format: 'jpeg', output_compression: 90 })),
     right: ({ words, line, picture }) => shaped('look at a drawing', [...system(PICTURE), user(`Asked for: ${words}\nThe line it belongs to: ${line}`, [picture, 'high'])], { seen: str, ok: { type: 'boolean' }, problem: maybe('what is wrong, or null') }),
     /** What the latest words ask for, picked from fixed choices. Nothing is written here, so it is quick. */
-    async decide({ conversation, latest, page, title, earlier = [], controls = {}, handled = [], status = '' }) {
+    async decide({ conversation, latest, page, title, earlier = [], controls = {}, handled = [], status = '', left = [], offered = false }) {
       const s = performance.now()
       guard()
       const names = Object.keys(controls)
-      const input = `Sophia talks with one person while both look at a page she wrote. Her explanations stay on screen.\n\nConversation:\n${conversation}\n\nOn screen now: ${page ? `“${title}”\n${page}` : 'nothing yet'}\n\nEarlier explanations: ${earlier.map((e) => `“${e.title}”`).join(', ') || 'none'}\nControls: ${names.map((n) => `${n} is ${JSON.stringify(controls[n].now)}, can be ${controls[n].options.map((o) => o.label).join(' | ')}`).join('; ') || 'none'}\nAlready asked and done or running: ${handled.join('; ') || 'nothing'}\nStatus: ${status || 'nothing is being written'}\n\nThe person's latest words: “${latest}”`
-      const { go_back, move_control, still_coming, walk_through, change_page, go_on, ...always } = ACTIONS
+      const input = `Sophia talks with one person while both look at a page she wrote. Her explanations stay on screen.\n\nConversation:\n${conversation}\n\nOn screen now: ${page ? `“${title}”\n${page}` : 'nothing yet'}\n\nEarlier explanations: ${earlier.map((e) => `“${e.title}”`).join(', ') || 'none'}\nControls: ${names.map((n) => `${n} is ${JSON.stringify(controls[n].now)}, can be ${controls[n].options.map((o) => o.label).join(' | ')}`).join('; ') || 'none'}${left.length ? `\nParts not explained yet: ${left.map((p) => `“${p.title}” (${p.about})`).join(', ')}` : ''}${offered ? `\nSophia has just offered to go deeper, next with “${left[0].title}”, and waits for an answer.` : ''}\nAlready asked and done or running: ${handled.join('; ') || 'nothing'}\nStatus: ${status || 'nothing is being written'}\n\nThe person's latest words: “${latest}”`
+      const { go_back, move_control, still_coming, walk_through, change_page, go_on, go_deeper, no_more, ...always } = ACTIONS
       const questions = [
-        choice('action', "What do the person's latest words ask for?", { ...always, ...(page && { change_page, walk_through, go_on }), ...(earlier.length && { go_back }), ...(names.length && { move_control }), ...(/being written/.test(status) && !/nothing is/.test(status) && { still_coming }) }),
+        choice('action', "What do the person's latest words ask for?", { ...always, ...(left.length && { explain: 'The person wants something explained, compared or shown that belongs to none of the Parts not explained yet: another subject, a comparison. It is added below what is there.' }), ...(page && { change_page, walk_through }), ...(page && !offered && { go_on }), ...(left.length && { go_deeper }), ...(offered && { no_more }), ...(earlier.length && { go_back }), ...(names.length && { move_control }), ...(/being written/.test(status) && !/nothing is/.test(status) && { still_coming }) }),
         choice('depth', 'How deep should an explanation of this go?', { everyday: 'The person is curious or wants the idea; no technical words were used and no detail was asked for.', technical: 'The person asks for detail, architecture, code, a protocol, exact numbers or research, says they are a developer, or the conversation is already technical.' }),
         predicate('sources', 'A correct answer needs facts that have to be looked up: about which products or offers exist, about a particular product, company, repository, project, price, law, person or recent event. It is false for general knowledge such as science, history, how money grows or how to cook, and for Sophia and her own page.'),
         ...(earlier.length > 1 ? [choice('back', 'Which earlier explanation do they mean?', Object.fromEntries(earlier.map((e) => [`number ${e.number}`, e.title])))] : []),
+        ...(left.length ? [choice('part', 'If they want to go deeper, which part comes now?', { ...Object.fromEntries(left.map((p, i) => [`part ${i + 1}`, `${p.title}: ${p.about}${i ? '' : ' This is the next one, also when they only say yes or ask for more.'}`])), other: 'They name something else within this topic that none of these parts answers.' })] : []),
         ...(names.length > 1 ? [choice('control', 'Which control shows what they ask?', Object.fromEntries(names.map((n) => [n, `can be ${controls[n].options.map((o) => o.label).join(' | ')}`])))] : []),
         ...names.map((n) => choice(`to ${n}`, `If ${n} is moved for what they ask, where to?`, Object.fromEntries(controls[n].options.map((o, i) => [`option ${i + 1}`, String(o.label)])))),
       ]
@@ -211,13 +221,16 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
       // A refused question falls back to letting the voice answer, which changes nothing.
       // An unsure guess never starts something long and costly: the voice answers and can ask back.
       const p = Object.fromEntries((a.action?.probabilities ?? []).map((x) => [x.value, x.probability]))
-      const unsure = ['explain', 'change_page'].includes(a.action?.choice) && p[a.action.choice] < 0.5 && p.just_answer > 0.3
-      const name = unsure ? 'just_answer' : (a.action?.choice ?? 'just_answer')
+      const unsure = ['explain', 'change_page', 'go_deeper'].includes(a.action?.choice) && p[a.action.choice] < 0.5 && p.just_answer > 0.3
+      // Asked about a part of the plan in their own words: the choice of the part is the surer sign.
+      const named = left.length && a.part?.choice !== 'other' && a.part?.probabilities?.find((x) => x.value === a.part.choice)?.probability > 0.6
+      const name = a.action?.choice === 'explain' && named ? 'go_deeper' : unsure ? 'just_answer' : (a.action?.choice ?? 'just_answer')
       const control = names.length > 1 ? a.control?.choice : names[0]
       const at = Number(a[`to ${control}`]?.choice?.split(' ')[1]) - 1
       return {
         ms: Math.round(performance.now() - s), name, sure: p[name],
         depth: a.depth?.choice ?? 'everyday', sources: (a.sources?.probability ?? 0) >= 0.5,
+        part: a.part?.choice === 'other' ? null : (Number(a.part?.choice?.split(' ')[1]) - 1 || 0),
         back: earlier.length > 1 ? Number(a.back?.choice?.split(' ')[1]) : earlier[0]?.number,
         set: control && controls[control]?.options[at] ? { [control]: controls[control].options[at].value } : {},
       }
@@ -251,7 +264,7 @@ When the person asks you to explain something, asks for something to be shown, o
 A line comes as "Say now: …". Say all of it in your own natural words, with every name, number and technical detail, at the length it has. Then stop and wait for the next line. Never go ahead of your lines and never repeat one.
 Speak only about what you were told is on the page or what you see on it now. Never say that something is there, ready, fixed or changed before you were told so. If the person says something is wrong or missing, believe them, look again, say plainly what you see, and delegate.
 If the person interrupts, stop and answer, as fully as the question needs. A technical question deserves a real answer with details, not one sentence. Delegate whenever seeing something would help. Also delegate when they ask you to go on, wait or go back.
-When you are told that the explanation is finished, ask in one short sentence whether it is clear, and wait. Never fill silence. Do not mention lines, tools, models, video or delegation.`,
+A topic comes in steps: first an overview, then one part at a time. After each you get a line that offers the next part. Say it as a real question and wait. Delegate whatever they answer: yes, no, or another part. Never offer it earlier, and never start the next part yourself. If they ask something small first, answer it and come back to the offer. Never fill silence. Do not mention lines, tools, models, video or delegation.`,
   audio: { output: { voice: 'marin' } },
   delegation: { type: 'client', acknowledgement_delay_ms: 600 },
 }

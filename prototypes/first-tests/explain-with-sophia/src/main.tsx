@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import '@/lib/components/theme.css'
 import '@/lib/components/components.css'
 import { calling, end, post, start, talking, tell } from './call'
-import { closure, controlsOf, missing, partsOf, patch, reader, split, type Step } from './tale'
+import { closure, controlsOf, missing, partsOf, patch, reader, split, type Next, type Part, type Step } from './tale'
 import { Page, about, library, portrait, shot, type State } from './view'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -13,9 +13,15 @@ const check = reader(library.toJSONSchema())
 
 // ---- what is known
 type Look = { state: 'looking' | 'ready' | 'faulty'; problem?: string }
-type Explained = { id: number; question: string; title: string; code: string; writing: boolean; vars: State; start?: State; sources: { url: string; title: string }[]; notes?: string }
-let page: Explained = { id: 0, question: '', title: '', code: '', writing: false, vars: {}, sources: [] }
-const kept: Explained[] = [] // everything explained so far; the last one is `page`
+type Explained = { id: number; question: string; title: string; code: string; writing: boolean; vars: State; start?: State; sources: { url: string; title: string }[]; notes?: string; topic: Topic; part?: Part; next?: Next; words?: string }
+/** A topic: its overview, the parts it falls into, and which of them were explained. */
+type Topic = { title: string; plan: (Part & { page?: number })[]; depth: string; sources: boolean; }
+const fresh = (): Topic => ({ title: '', plan: [], depth: 'everyday', sources: false })
+let topic = fresh() // the one that is talked about
+let count = 0
+const left = (t: Topic) => t.plan.filter((p) => !p.page)
+let page: Explained = { id: 0, question: '', title: '', code: '', writing: false, vars: {}, sources: [], topic: fresh() }
+const kept: Explained[] = [] // everything explained so far, topic by topic; `page` is the newest
 let looks = new Map<string, Look>()
 let steps: Step[] = [] // the lines of this page
 let fixes: string[] = [] // repairs, laid over what is still being written
@@ -47,14 +53,38 @@ function Stage() {
       <p className="asked">{e.question}</p>
       {e.code ? <div className="shown"><Page question={e.question} code={e.code} writing={e.writing} start={e.start} onState={(s) => { e.vars = s }} ask={(t) => ask(t)} /></div> : <p className="empty">{status}</p>}
       {e.sources.length > 0 && <p className="sources">Read for this: {e.sources.map((s, i) => <span key={s.url}>{i > 0 && ' · '}<a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a></span>)}</p>}
+      {!page.writing && e.code && e === kept.findLast((x) => x.topic === e.topic) && <Offer topic={e.topic} />}
     </section>
   ))
+}
+/** What comes next in this topic. The first button is what Sophia offers; the others are there for whoever wants another order. */
+function Offer({ topic }: { topic: Topic }) {
+  const [first, ...rest] = left(topic)
+  if (!first) return null
+  return (
+    <div className="offer">
+      <button className="deeper" onClick={() => press(first, topic)}><b>Go deeper: {first.title}</b><span>{first.about}</span></button>
+      {rest.length > 0 && <p>Or first: {rest.map((p) => <button key={p.title} title={p.about} onClick={() => press(p, topic)}>{p.title}</button>)}</p>}
+    </div>
+  )
+}
+function press(part: Part, of: Topic) {
+  if (page.writing) return
+  topic = of
+  heard(`Go deeper: ${part.title}`)
+  if (talking()) tell(`The person pressed “Go deeper: ${part.title}”. The page is being written. Wait for your lines.`)
+  heardUpTo = lines.length
+  handled.push(`go deeper: ${part.title}`)
+  deeper(part, `Go deeper: ${part.title}`)
 }
 let status = 'Writing the page'
 let inView = 0 // the explanation in the middle of the screen
 function List() {
   useSyncExternalStore((f) => { seen.add(f); return () => seen.delete(f) }, () => version)
-  return <ol>{kept.map((e) => <li key={e.id}><button onClick={() => show(e.id)} aria-current={e.id === inView || undefined}>{e.title || e.question}</button></li>)}</ol>
+  return <ol>{kept.flatMap((e, i) => [
+    <li key={e.id} className={e.part && 'part'}><button onClick={() => show(e.id)} aria-current={e.id === inView || undefined}>{e.part?.title ?? (e.title || e.question)}</button></li>,
+    ...(!page.writing && e.topic === topic && kept[i + 1]?.topic !== topic ? left(topic).map((p) => <li key={p.title} className="part later"><button onClick={() => press(p, topic)} title={`Not explained yet: ${p.about}`}>{p.title}</button></li>) : []),
+  ])}</ol>
 }
 /** Moves only the explanations, never the window around them. */
 function reveal(e: HTMLElement | null) {
@@ -83,7 +113,7 @@ function element(part: string): HTMLElement | null {
 }
 
 // ---- writing a page, or changing the one on screen
-async function write(question: string, change: boolean, how: { depth: string; sources: boolean }) {
+async function write(question: string, change: boolean, how: { depth: string; sources: boolean }, part?: Part) {
   // A change waits for the page it belongs to. A new subject stops the writing, and what is there stays.
   const about = page
   if (change) {
@@ -99,8 +129,11 @@ async function write(question: string, change: boolean, how: { depth: string; so
   const s = performance.now()
   if (!change) {
     page.writing = false
-    page = { id: page.id + 1, question, title: '', code: '', writing: true, vars: {}, sources: [] }
-    kept.push(page)
+    if (!part) topic = { ...fresh(), depth: how.depth, sources: how.sources }
+    const before = kept.findLastIndex((e) => e.topic === topic)
+    page = { id: ++count, question: part?.about ?? question, title: '', code: '', writing: true, vars: {}, sources: [], topic, part, notes: part && kept.find((e) => e.topic === topic)?.notes }
+    offered = false
+    kept.splice(before < 0 ? kept.length : before + 1, 0, page)
     looks = new Map()
     status = 'Writing the page'
     changed()
@@ -117,6 +150,8 @@ async function write(question: string, change: boolean, how: { depth: string; so
   let first = false
   let told = false
   const known = new Set<string>()
+  // A part is explained on its own page, on top of what was said before.
+  const context = !change && part && { title: here.topic.title, plan: here.topic.plan.map((p) => ({ ...p, done: Boolean(p.page) })), told: kept.filter((e) => e !== here && e.topic === here.topic).map((e) => `“${e.title}”\n${e.words ?? ''}`).join('\n\n'), part, after: left(here.topic).find((p) => p !== part) ?? null }
   const take = (done: boolean) => {
     if (page !== here) return
     const got = split(text, done)
@@ -134,7 +169,7 @@ async function write(question: string, change: boolean, how: { depth: string; so
     for (const n of whole) if (!known.has(n) && (!change || bare(closure(base, n)) !== bare(closure(page.code, n)))) { known.add(n); looks.set(n, { state: 'looking' }); examine(n, mine, got.steps.filter((x) => x.part === n)) }
   }
   walk()
-  const r = await fetch('/api/write', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: stop.signal, body: JSON.stringify({ question, conversation: spoken(), page: base || null, depth: how.depth, sources: how.sources, notes: change ? page.notes : undefined }) })
+  const r = await fetch('/api/write', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: stop.signal, body: JSON.stringify({ question, conversation: spoken(), page: base || null, depth: how.depth, sources: how.sources, notes: page.notes, topic: context || undefined }) })
   if (!r.ok || !r.body) throw new Error((await r.json()).error)
   const dec = new TextDecoder()
   let buf = ''
@@ -159,6 +194,14 @@ async function write(question: string, change: boolean, how: { depth: string; so
   }
   here.writing = false
   take(true)
+  const end = split(text, true)
+  if (!change) {
+    here.next = end.next ?? undefined
+    here.words = [...end.code.matchAll(/\bText\("((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).concat(end.steps.map((x) => x.say)).join(' ').slice(0, 3500)
+    if (!part) Object.assign(here.topic, { title: here.title, plan: end.next?.plan ?? [] })
+    else { const mine = here.topic.plan.find((p) => p === part); if (mine) mine.page = here.id }
+    changed()
+  }
   note(change ? 'The change is written' : 'The whole page is written', { ms: Math.round(performance.now() - s), text })
 }
 
@@ -201,6 +244,7 @@ async function examine(part: string, id: number, its: Step[]) {
 // ---- talking through it, one line at a time
 let said = 0
 let paused: false | 'asked' | 'interrupted' = false
+let offered = false // Sophia asked whether to go deeper and waits for the answer
 let cut = false // the person spoke in the middle of a line
 let lastSound = -1e9 // when anyone was last heard
 let deciding = 0
@@ -232,7 +276,14 @@ async function walk() {
     if (!on()) return
     if (cut) { cut = false; said--; note('That line was interrupted, it comes again') }
   }
-  if (on()) { note('The explanation is finished'); if (talking()) tell('Say now: that was the explanation, and ask in one short sentence whether it is clear.', null, true) }
+  if (!on()) return
+  note('The explanation is finished')
+  // The offer comes once for each page, after the last line.
+  const say = page.next?.say ?? 'That is on the page now. Is it clear?'
+  if (page.next && left(page.topic).length) offered = true
+  page.next = undefined
+  note(`Sophia offers: ${say}`)
+  await speak(say, on)
 }
 async function speak(text: string, on: () => boolean) {
   cut = false
@@ -274,8 +325,8 @@ async function act(id: string | null) {
   decidedOn = words
   const upTo = lines.length
   const busy = page.writing ? `“${page.title || page.question}” is being written, and parts of it are not on screen yet` : said < steps.length ? 'the explanation is on screen and Sophia is talking through it' : 'nothing is being written; the explanation was talked through'
-  const d = await post('/api/decide', { conversation: spoken(), latest, page: page.code, title: page.title, earlier: kept.slice(0, -1).map((e) => ({ number: e.id, title: e.title || e.question })), controls: controlsOf(page.code, page.vars), handled: handled.slice(-4), status: page.id ? busy : '' })
-  note(`Decided: ${d.name.replaceAll('_', ' ')}`, { ms: d.ms, args: { depth: d.depth, sources: d.sources, sure: d.sure } })
+  const d = await post('/api/decide', { conversation: spoken(), latest, page: page.code, title: page.title, earlier: kept.filter((e) => e !== page).map((e) => ({ number: e.id, title: e.title || e.question })), controls: controlsOf(page.code, page.vars), handled: handled.slice(-4), status: page.id ? busy : '', left: page.writing ? [] : left(topic).map(({ title, about }) => ({ title, about })), offered })
+  note(`Decided: ${d.name.replaceAll('_', ' ')}`, { ms: d.ms, args: { depth: d.depth, sources: d.sources, sure: d.sure, part: d.part } })
   // Words that ask for nothing yet stay, so the next request is read together with them.
   if (d.name === 'nothing') return tell('Nothing was asked yet. If the person broke off, wait. Otherwise answer in a few words.', id)
   heardUpTo = upTo
@@ -284,11 +335,16 @@ async function act(id: string | null) {
     paused = false
     const change = d.name === 'change_page'
     tell(change ? 'The change has started, it is not on the page yet; it may first wait until the page is finished. Your lines follow; do not say the change is there before a line speaks of it.' : 'The page is being written. Wait for your lines, do not explain yet.', id)
-    if (!talking()) $('said').textContent = 'One moment, I am putting it on the page.'
-    const job = write(latest, change, d)
-    const target = page
-    writing = job.catch(() => {})
-    job.catch((e) => { if (e.name === 'AbortError') return; target.writing = false; changed(); note(`Writing failed: ${e.message}`); $('said').textContent = `That did not work. ${e.message}`; tell(`The page could not be written: ${e.message}`, id, true) })
+    launch(latest, change, d)
+  } else if (d.name === 'go_deeper') {
+    tell('The next part is being written. Say in a few words that you go into it, then wait for your lines.', id)
+    // Something they name that is not in the plan becomes a part of its own.
+    deeper((d.part === null ? null : left(topic)[d.part]) ?? { title: latest.slice(0, 60), about: latest }, latest)
+  } else if (d.name === 'no_more') {
+    offered = false
+    paused = 'asked'
+    tell('They do not want to go deeper now. Say in a few warm words that this is fine and that the other parts stay in the list. Do not offer again.', id, true)
+    if (!talking()) $('said').textContent = 'That is fine. The other parts stay in the list.'
   } else if (d.name === 'move_control') {
     move(d.set)
     note('Moved a control', { args: d.set })
@@ -296,7 +352,7 @@ async function act(id: string | null) {
     else $('said').textContent = 'There, have a look.'
   } else if (d.name === 'go_back') {
     const e = kept.find((x) => x.id === d.back)
-    if (e) { paused = 'asked'; show(e.id) }
+    if (e) { paused = 'asked'; topic = e.topic; offered = false; changed(); show(e.id) }
     tell(e ? `“${e.title || e.question}” is on screen again. Answer what was asked about it.` : 'That explanation does not exist.', id, true)
   } else if (d.name === 'walk_through') {
     paused = false
@@ -305,12 +361,28 @@ async function act(id: string | null) {
   } else if (d.name === 'go_on') { paused = false; tell('Going on. Your next line follows.', id) }
   else if (d.name === 'pause') { paused = 'asked'; tell('Paused. Say nothing more until the person speaks.', id) }
   else if (d.name === 'still_coming') tell('That is still being written and not on the page yet. Say so in one sentence.', id, true)
-  else tell(`Answer yourself, as fully as the question needs; nothing on the page changes.${page.notes ? ` What was read for this page: ${page.notes.slice(0, 1400)}` : ''}`, id, true)
+  else tell(`Answer yourself, as fully as the question needs; nothing on the page changes.${offered ? ` Then come back to your offer in a few words: ${left(topic)[0]?.title}.` : ''}${page.notes ? ` What was read for this page: ${page.notes.slice(0, 1400)}` : ''}`, id, true)
 }
-function ask(text: string) {
+function launch(words: string, change: boolean, how: { depth: string; sources: boolean }, part?: Part) {
+  if (!talking()) $('said').textContent = 'One moment, I am putting it on the page.'
+  const job = write(words, change, how, part)
+  const target = page
+  writing = job.catch(() => {})
+  job.catch((e) => { if (e.name === 'AbortError') return; target.writing = false; changed(); note(`Writing failed: ${e.message}`); $('said').textContent = `That did not work. ${e.message}`; tell(`The page could not be written: ${e.message}`, null, true) })
+}
+/** One part of the topic, with the depth of its overview; what was looked up for the overview is looked up for the part too. */
+function deeper(part: Part, words: string) {
+  if (page.writing) return
+  paused = false
+  launch(words, false, topic, part)
+}
+function heard(text: string) {
   lines.push({ who: 'Person', text, end: 0, at: now() })
   $('heard').textContent = `You: “${text}”`
   note(`You typed: ${text}`)
+}
+function ask(text: string) {
+  heard(text)
   if (talking()) tell(`The person pressed or typed: ${text}`)
   handle(null)
 }
@@ -357,7 +429,8 @@ const on = {
   words(who: 'Person' | 'Sophia', e: { delta: string; start_ms: number; end_ms: number }) {
     lastSound = performance.now()
     const last = lines.at(-1)
-    if (last?.who === who && e.start_ms - last.end < 1500) Object.assign(last, { text: last.text + e.delta, end: e.end_ms })
+    // Words after a request that was already acted on are a line of their own, or they would never be read.
+    if (last?.who === who && lines.length > heardUpTo && e.start_ms - last.end < 1500) Object.assign(last, { text: last.text + e.delta, end: e.end_ms })
     else lines.push({ who, text: e.delta, end: e.end_ms, at: now() })
     // “Mhm” and “okay” are listening, not interrupting.
     if (who === 'Person' && !paused && said > 0 && !/^\W*((m+h*m*|uh-?huh|a+h+|o+h+|yes|yeah|ok|okay|right|sure|wow|nice|cool|sì|ja|genau)\W*)+$/i.test(lines.at(-1)!.text)) { paused = 'interrupted'; note('Interrupted') }
@@ -399,4 +472,4 @@ $('type').onsubmit = (e) => {
   w.value = ''
   if (text) ask(text)
 }
-Object.assign(window, { explained: { get page() { return page }, kept, on, get steps() { return steps }, get said() { return said }, get looks() { return [...looks] }, get paused() { return paused }, notes, shots, lines } })
+Object.assign(window, { explained: { get page() { return page }, kept, on, get steps() { return steps }, get said() { return said }, get looks() { return [...looks] }, get paused() { return paused }, get offered() { return offered }, notes, shots, lines } })

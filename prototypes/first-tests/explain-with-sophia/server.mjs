@@ -1,6 +1,6 @@
 // A local test page: Sophia explains something by voice while the page writes itself. Runs on your own computer only.
 //   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4752
-// Stops spending at LIMIT dollars (4.5 by default) each time it is started. The key stays in this process.
+// Stops spending at LIMIT dollars (2.8 by default) each time it is started. The key stays in this process.
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -15,7 +15,7 @@ if (!key) {
   process.exit(1)
 }
 const PORT = Number(process.env.PORT ?? 4752)
-const LIMIT = Number(process.env.LIMIT ?? 4.5)
+const LIMIT = Number(process.env.LIMIT ?? 2.8)
 const VOICE_PER_MINUTE = 0.07 // with video
 let spent = 0
 let callFrom = null
@@ -54,7 +54,7 @@ async function answer(path, b, res) {
     try {
       if (b.sources) {
         const { notes, sources, ms } = await c.read(b, stop.signal, line)
-        b.notes = notes
+        b.notes = [b.notes && `Read before, for the overview:\n${b.notes}`, notes].filter(Boolean).join('\n\n')
         line({ notes, sources, ms })
       }
       await c.write(b, (word) => line({ word }), stop.signal)

@@ -13,12 +13,13 @@ steps = Card([SegmentedControl($phase, [{value: "0", label: "A"}, {value: "1", l
 // SAY {"part":"steps","say":"Line four.","set":{"$phase":"1"}}
 end = Text("The end.")
 // SAY {"part":"end","say":"Line five."}
+// NEXT {"plan":[{"title":"Inside","about":"How does it work inside?"}],"say":"Shall we look inside?"}
 `
 const calls = []
 await p.route('**/api/**', async (r) => {
   const u = new URL(r.request().url()).pathname; const body = r.request().postDataJSON(); calls.push(u)
   if (u === '/api/voice') return r.fulfill({ json: { sdp: 'm=video 9' } })
-  if (u === '/api/decide') return r.fulfill({ json: { name: /wait/.test(body.latest) ? 'pause' : /go on/.test(body.latest) ? 'go_on' : 'explain', set: {}, depth: 'everyday', sources: false, ms: 5 } })
+  if (u === '/api/decide') return r.fulfill({ json: { name: /wait/.test(body.latest) ? 'pause' : /go on/.test(body.latest) ? 'go_on' : /what does/.test(body.latest) ? 'just_answer' : /yes/.test(body.latest) ? 'go_deeper' : 'explain', set: {}, part: 0, depth: 'everyday', sources: false, ms: 5 } })
   if (u === '/api/write') return r.fulfill({ body: CODE.split('\n').map((l) => JSON.stringify({ word: l + '\n' })).join('\n') + '\n' + JSON.stringify({ done: true }) + '\n', contentType: 'application/x-ndjson' })
   return r.fulfill({ json: { ok: true, seen: '', problem: null, fix: null, ms: 1 } })
 })
@@ -45,7 +46,11 @@ await until('Line two'); await p.waitForTimeout(200); await p.evaluate(() => hea
 await until('Line three'); await p.waitForTimeout(500); await p.evaluate(() => hear('input', 'wait, wait a second')); await p.evaluate(() => handOver())
 await p.waitForTimeout(6000); const held = await p.evaluate(() => sent.filter((e) => e.content?.includes('Line')).length)
 await p.evaluate(() => { hear('input', 'go on please'); handOver() })
-await until('that was the explanation')
+await until('Shall we look inside?'); await p.waitForTimeout(1500)
+await p.evaluate(() => { hear('input', 'what does it mean'); handOver() }); await until('come back to your offer'); await p.evaluate(() => hear('output', 'It means this. Shall we look inside?')); await p.waitForTimeout(1200)
+const before = await p.evaluate(() => sent.length)
+await p.evaluate(() => { hear('input', 'yes'); handOver() }); await p.waitForFunction((n) => sent.slice(n).some((e) => e.content === 'Say now: Line one.'), before, { timeout: 12000 }).catch(async () => console.log('NO SECOND PAGE', await p.evaluate(() => explained.notes.slice(-8).map((n) => n.what))))
+console.log('second page:', await p.evaluate(() => explained.kept.map((e) => e.part?.title ?? 'overview')))
 console.log('lines while paused:', held)
 console.log((await p.evaluate(() => sent.map((e) => `${e.type.split('.')[1]}: ${e.content}`))).join('\n'))
 console.log('--'); console.log((await p.evaluate(() => explained.notes.map((n) => `${(n.t / 1000).toFixed(1)} ${n.what}`))).join('\n')); console.log(calls.join(' '))

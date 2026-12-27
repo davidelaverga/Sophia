@@ -2,14 +2,27 @@
 import { createParser, mergeStatements, type LibraryJSONSchema } from '@openuidev/lang-core'
 
 export type Step = { part: string; say: string; set: Record<string, unknown> }
+export type Part = { title: string; about: string }
+/** How a page ends: what Sophia offers, and after an overview the parts of the topic. */
+export type Next = { say: string; plan: Part[] }
 
 /** Splits what the model wrote so far into whole statements and lines to say. A half-written last line is left for later. */
-export function split(text: string, done: boolean): { code: string; steps: Step[] } {
+export function split(text: string, done: boolean): { code: string; steps: Step[]; next: Next | null } {
   const lines = text.split('\n').filter((l) => !l.trim().startsWith('```'))
   if (!done) lines.pop()
   const steps: Step[] = []
   const code: string[] = []
+  let next: Next | null = null
   for (const l of lines) {
+    const end = l.trim().match(/^\/\/\s*NEXT\s+(\{.*\})$/)
+    if (end) {
+      try {
+        const n = JSON.parse(end[1]!)
+        const plan = (Array.isArray(n.plan) ? n.plan : []).filter((p: Part) => typeof p?.title === 'string' && typeof p.about === 'string').slice(0, 5).map((p: Part) => ({ title: p.title, about: p.about }))
+        if (typeof n.say === 'string') next = { say: n.say, plan }
+      } catch { /* without an offer she only asks whether it is clear */ }
+      continue
+    }
     const at = l.trim().match(/^\/\/\s*SAY\s+(\{.*\})$/)
     // The language finds with three arguments; a fourth, such as "==", would empty the part.
     if (!at) { code.push(l.replace(/(@Find\(\s*\$?\w+\s*,\s*"\w+"\s*,)\s*"=="\s*,/g, '$1')); continue }
@@ -18,7 +31,7 @@ export function split(text: string, done: boolean): { code: string; steps: Step[
       if (typeof s.say === 'string' && typeof s.part === 'string') steps.push({ part: s.part, say: s.say, set: s.set && typeof s.set === 'object' ? s.set : {} })
     } catch { /* a line that cannot be read is not said */ }
   }
-  return { code: code.join('\n'), steps }
+  return { code: code.join('\n'), steps, next }
 }
 
 /** The names root lists, in order. */
