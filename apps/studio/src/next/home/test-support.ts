@@ -49,7 +49,7 @@ export const FIVE: NeedFacts[] = [
   need({
     id: 'guest:g1',
     kind: 'guest',
-    title: 'Mara Quinn is in the lobby',
+    title: 'Mara Quinn',
     at: at(-3),
     ref: ref('lobby_entry', 'g1'),
   }),
@@ -63,7 +63,7 @@ export const FIVE: NeedFacts[] = [
   need({
     id: 'reply:t9',
     kind: 'reply',
-    title: 'Sophia replied about the launch date',
+    title: 'The launch date depends on two answers',
     projectId: null,
     projectTitle: null,
     ref: ref('personal_turn', 't9'),

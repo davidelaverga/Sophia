@@ -5,6 +5,7 @@
 import { useId, useRef, useState } from 'react'
 import { Tip } from '@sophia/ui'
 import { ago } from '../../app/time-words.ts'
+import { WAY } from '../../app/way.ts'
 import type { Connection } from './useProjectFeed.ts'
 
 /** The project feed, not the call: "Live" read as a call in progress, so it says whether the view is current. */
@@ -56,7 +57,18 @@ function useAskedAt() {
   }
 }
 
-export function ConnectionPill({ connection, checkedAt }: Props) {
+/** On the pilot it is seen only while it isn't up to date; that it is again is still heard. */
+export function ConnectionPill(props: Props) {
+  if (WAY && props.connection === 'live')
+    return (
+      <span className="sr-only" role="status">
+        {CONNECTION.live}
+      </span>
+    )
+  return <Pill {...props} />
+}
+
+function Pill({ connection, checkedAt }: Props) {
   const { askedAt, handlers } = useAskedAt()
   const id = useId()
   const word = CONNECTION[connection]

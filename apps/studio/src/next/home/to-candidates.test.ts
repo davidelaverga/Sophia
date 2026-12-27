@@ -113,8 +113,11 @@ describe('toCandidates', () => {
     assert.equal(text(six), 'Mara, Ines and 4 more are in the Finch room.')
     assert.deepEqual(six.people, { names: ['Mara', 'Ines', 'Sam', 'Noor'], more: 2 })
     assert.equal(six.sentence.find((p) => p.strong)?.text, 'Finch')
-    assert.equal(say([]).people, undefined)
-    assert.equal(text(say([])), 'Someone is in the Finch room.')
+    // Someone with no name to say; and nobody, which is what a room that was looked into and is empty says.
+    assert.equal(say(['']).people, undefined)
+    assert.equal(text(say([''])), 'Someone is in the Finch room.')
+    for (const sophia of [true, false])
+      assert.deepEqual(build([], [project({ room: { people: [], sophia } })]).candidates, [])
     assert.deepEqual(say(['', 'Mara']).people, { names: ['Mara'], more: 0 })
   })
 

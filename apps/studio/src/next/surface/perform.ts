@@ -22,12 +22,13 @@ export type ActionHandler<C extends SurfaceCandidate> = (input: ActionInput, can
 /** The caller's handlers. An action with none is refused in words where it was asked. */
 export type ActionHandlers<C extends SurfaceCandidate> = Partial<Record<ActionName, ActionHandler<C>>>
 
-/** One value for each of the eleven action names, made by `make`. */
+/** One value for each of the twelve action names, made by `make`. */
 export const byAction = <T>(make: (action: ActionName) => T): Record<ActionName, T> => ({
   openFocus: make('openFocus'),
   closeFocus: make('closeFocus'),
   openRecord: make('openRecord'),
   markSeen: make('markSeen'),
+  letIn: make('letIn'),
   joinRoom: make('joinRoom'),
   openApproval: make('openApproval'),
   approveVersion: make('approveVersion'),

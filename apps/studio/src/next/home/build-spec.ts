@@ -92,7 +92,9 @@ function focusBody(c: Candidate, prefix: string, aside: string | null): Built {
 
 /**
  * Up to two tiles and two pills, in the order the candidate gives them (pills: the primary last, as the design draws).
- * `whole` is the larger view; a pill card itself shows its one primary press and no tiles.
+ * `whole` is the larger view, which holds every press. A card itself shows its one primary press: a second press
+ * beside it on a narrow card broke its label over three lines, and the card's whole face already opens the larger
+ * view where that press stands. A pill card shows no tiles either.
  */
 function parts(c: Candidate, prefix: string, whole: boolean) {
   const elements: Record<string, SurfaceElement> = {}
@@ -111,7 +113,7 @@ function parts(c: Candidate, prefix: string, whole: boolean) {
     return id
   })
   const offered = c.actions.slice(0, LIMITS.pills)
-  const shown = slim && offered.some((a) => a.primary) ? offered.filter((a) => a.primary).slice(0, 1) : offered
+  const shown = !whole && offered.some((a) => a.primary) ? offered.filter((a) => a.primary).slice(0, 1) : offered
   const pills = shown
     .toSorted((a, b) => Number(a.primary) - Number(b.primary))
     .map((a, i) => {

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Icon, Tip, type IconName } from '@sophia/ui'
 import { Sheet } from '../../app/Sheet.tsx'
 import { canChooseOutput, chosenDevices, KIND_WORD, type DeviceKind } from './device-preference.ts'
+import { DOCK } from './dock-words.ts'
 import { micOnJoin, rememberMic } from './mic-preference.ts'
 import { DeviceChoice, useDevices, type List } from './DeviceMenu.tsx'
 import { STALE_PART } from './part-gone.ts'
@@ -168,7 +169,7 @@ export function DeviceCheck({ list, onChoose, onJoin, onClose }: Props) {
             </Button>
           ) : (
             <Button kind="primary" onClick={() => onJoin(media)}>
-              Join the room
+              {DOCK.join(null)}
             </Button>
           )}
         </div>

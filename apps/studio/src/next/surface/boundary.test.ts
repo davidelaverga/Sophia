@@ -51,11 +51,11 @@ describe('the import boundary of the surface', () => {
     assert.ok(all.some((s) => s.path.startsWith('surface/') && s.imports.some(isJsonRender)))
   })
 
-  it('imports zod nowhere but surface/catalog.ts', () => {
+  it('imports zod nowhere but surface/catalog.ts, and where it is told to write no code', () => {
     const own = sources()
       .filter((s) => s.imports.some(isZod))
       .map((s) => s.path)
-    assert.deepEqual(own, ['surface/catalog.ts'])
+    assert.deepEqual(own.toSorted(), ['surface/catalog.ts', 'surface/no-eval.ts'])
   })
 
   it('imports @json-render/* nowhere outside surface/', () => {

@@ -3,6 +3,7 @@
 // draw. Said, with the page again one press away, never a blank screen.
 import { Component, type ReactNode } from 'react'
 import { reportCrash } from './crash-report.ts'
+import { Lands } from './passage.ts'
 import { Centered } from './SignIn.tsx'
 
 export class LoadFailed extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -21,6 +22,7 @@ export class LoadFailed extends Component<{ children: ReactNode }, { failed: boo
     if (!this.state.failed) return this.props.children
     return (
       <Centered title="Sophia couldn’t finish opening">
+        <Lands />
         <p>Something didn’t load or draw as it should. Loading the page again often fixes it.</p>
         <button type="button" className="pill primary" onClick={() => window.location.reload()}>
           Load again

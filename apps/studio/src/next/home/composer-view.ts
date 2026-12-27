@@ -6,8 +6,11 @@ import type { Unsent } from '../../features/personal/write-words.ts'
 /** The accessible name of the field. */
 export const FIELD_NAME = 'Message Sophia'
 /** Who sees what is written here, said beside the field and named by it (I-2). */
-export const SCOPE_LINE = 'private to you'
+export const SCOPE_LINE = 'Only you and Sophia see this'
 export const PLACEHOLDER = 'Ask Sophia'
+/** As the person's own space says it (features/personal/PersonalComposer.tsx). */
+export const CANT = 'Sophia can’t answer here yet'
+export const asksFor = (can: boolean, talks: boolean): string => (!can ? CANT : talks ? 'Or write' : PLACEHOLDER)
 export const SEND_LABEL = 'Send'
 export const SENDING = 'Sending…'
 export const SENT = 'Sent. Sophia’s answer is in Personal.'

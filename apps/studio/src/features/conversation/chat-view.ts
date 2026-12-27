@@ -2,6 +2,7 @@
 // line says. React only renders them.
 import type { SophiaPresence } from '@sophia/contracts'
 import type { ChatNotice, ChatReply } from '@sophia/contracts/room-chat'
+import { FLOOR } from '../voice/floor-words.ts'
 import type { CaptionTurn } from './captions.ts'
 
 /**
@@ -229,7 +230,7 @@ export function chatLine(presence: SophiaPresence, at: ChatMoment): string | nul
   if (presence.voice === 'unavailable') return 'Sophia is unavailable right now.'
   if (presence.voice === 'recovering') return 'Reconnecting to Sophia…'
   if (presence.voice !== 'ready') return 'Sophia is joining…'
-  if (!at.mine) return 'Take the floor to message Sophia.'
+  if (!at.mine) return FLOOR.toWrite
   return at.textMode ? 'Typing to Sophia' : null
 }
 

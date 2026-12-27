@@ -20,7 +20,7 @@ import {
 describe('the composer’s words', () => {
   it('names the field and says who sees what is written', () => {
     assert.equal(FIELD_NAME, 'Message Sophia')
-    assert.equal(SCOPE_LINE, 'private to you')
+    assert.equal(SCOPE_LINE, 'Only you and Sophia see this')
   })
 
   it('says something for every phase but rest, and a failure keeps the text in words', () => {

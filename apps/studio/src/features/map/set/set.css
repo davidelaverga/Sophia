@@ -1,0 +1,137 @@
+/* The Studio in its set, seen from higher (use-set.ts): the table is what is in the middle of a phone, with its people and
+   the project on it, so what is said lies on the floor before it. */
+.room-stage[data-set='tall'] > .sophia-line {
+  top: var(--set-under);
+}
+.room-stage[data-set='tall'] > .stage-body {
+  top: calc(var(--set-under) + 56px);
+}
+.room-stage[data-set='tall'] > .stage-body:has(.stage-made) {
+  top: calc(var(--set-under) + max(56px, var(--line-h, 0px) + 12px));
+}
+/* What is said comes once the room is there, not over what is still on its way to the table. */
+.room-stage[data-set]:not([data-live]) > .sophia-line {
+  animation: set-says var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) var(--vn-motion-duration-map-turn)
+    backwards;
+}
+@keyframes set-says {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-stage[data-set] > .sophia-line {
+    animation: none;
+  }
+}
+
+/* The eye (look.ts): what the page has in the room is where that look has it. */
+.room-stage[data-set] > .light {
+  translate: var(--her-x, 0) var(--her-y, 0);
+  scale: var(--her-k, 1);
+  transform-origin: 0 0;
+}
+/* How the room is, and what she says of it, is written on the board behind her: on nothing else, and as large from
+   anywhere. */
+.room-stage[data-set='wide'] > .sophia-line {
+  top: var(--said-y, 27%);
+  left: var(--said-x, 50%);
+  width: min(30rem, 42cqw);
+  /* A little under its middle: the lens bar is over it. */
+  translate: 0 -36%;
+}
+.room-stage[data-set='wide'] > .sophia-line .line-text {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.room-stage[data-set] > .sophia-line .line-note {
+  color: var(--text-2);
+  font-size: var(--type-body);
+}
+.room-stage[data-set='tall'] > .sophia-line {
+  translate: var(--her-x, 0) var(--her-y, 0);
+  scale: var(--her-k, 1);
+  transform-origin: -50cqw calc(var(--set-under) * -1);
+}
+.room-stage[data-set='tall'] > .sophia-line > * {
+  scale: calc(1 / var(--her-k, 1));
+  transform-origin: 50% 0;
+}
+/* With no design to build on, that is said on paper before the table, and not over who sits at it. */
+.room-stage[data-set='wide'] .vt-empty {
+  position: absolute;
+  top: auto;
+  bottom: 8px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--gutter));
+  margin: 0;
+  padding: 8px 14px 9px;
+  border-radius: var(--r-3);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--type-body);
+  translate: -50% 0;
+}
+/* What people say, over whatever is on the table: on paper, as all that is read there. */
+.room-stage[data-set] .stage-caption {
+  padding: 5px 12px 6px;
+  border-radius: var(--r-3);
+  background: var(--surface-raised);
+}
+/* A name comes once who it is of is there. */
+.room-stage[data-set] .gathered .who {
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.room-stage[data-coming] .gathered .who {
+  opacity: 0;
+  transition: none;
+}
+.room-stage[data-her-away] > .light,
+.room-stage[data-set='wide'][data-said-away] > .sophia-line,
+.room-stage[data-set='tall'][data-her-away] > .sophia-line {
+  visibility: hidden;
+}
+.room-stage[data-set][data-live] {
+  cursor: grab;
+  touch-action: none;
+}
+.room-stage[data-set][data-turning] {
+  cursor: grabbing;
+  user-select: none;
+}
+.room-stage[data-set='wide'] .lens-bar {
+  /* On the board, and not across its frame. */
+  translate: var(--bar-x, 0) var(--bar-y, 18px);
+}
+.set-back {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  z-index: 3;
+  translate: -50% 0;
+}
+/* On a wide stage the way back is at its upper corner, and before nothing in the room. */
+.room-stage[data-set='wide'] .set-back {
+  top: 14px;
+  left: var(--gutter);
+  translate: none;
+}
+/* The lens bar is on the board as one sees it from one's seat: gone from there, it waits at the seat, or for the keyboard. */
+.room-stage[data-set='wide'] .stage-top {
+  transition: opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+.room-stage[data-set='wide'][data-moved] .stage-top:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}

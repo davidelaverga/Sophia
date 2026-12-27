@@ -1,12 +1,14 @@
 // The call as a pill in a bar, wherever its room is out of sight: the places' bar, or the head of another project
 // (call-stays-across-projects.md). Back to the room, the call's switches and Leave, the same as the mini dock's. What
 // this person sends shows here with its off switch: nothing sends out of sight.
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Tip } from '@sophia/ui'
 import { useCommands } from '../../app/useCommands.ts'
 import { noteRole } from './call-end.ts'
 import { callCommands } from './call-commands.ts'
 import { CallSwitches, type Sending } from './CallSwitches.tsx'
+import { DOCK } from './dock-words.ts'
+import { haveSlot } from './pill-slot.ts'
 import { LookingIndicator } from './SophiaControls.tsx'
 
 export interface InCall {
@@ -52,6 +54,15 @@ export function CallPill({ call }: { call: InCall }) {
   )
 }
 
+/** On the pilot it is at the foot of the page, wherever one goes, as it is in every section of the project it is of. */
+export function CallFoot({ call }: { call: InCall }) {
+  return (
+    <div className="call-foot">
+      <CallPill call={call} />
+    </div>
+  )
+}
+
 /**
  * The pill goes when the call ends, however it ends (Leave, another tab taking the call, a lost connection): a focus
  * inside it goes to its bar's mark, which stays, never to the page (where the next letter would be a place's key).
@@ -62,7 +73,10 @@ export function CallPill({ call }: { call: InCall }) {
 function useFocusAfterCall(pill: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     const el = pill.current
-    const bar = el?.closest('.topbar') ?? el?.closest('.shell')?.querySelector('.topbar')
+    const bar =
+      el?.closest('.topbar') ??
+      el?.closest('.shell')?.querySelector('.topbar') ??
+      document.querySelector('.vp-top, .topbar')
     return () => {
       if (!el?.contains(document.activeElement)) return
       requestAnimationFrame(() => {
@@ -93,6 +107,21 @@ export function CallPillSwitches({ call }: { call: InCall }) {
   )
 }
 
+/** On the pilot what goes on in the call is told here too, by the project that has it (pill-slot.ts). */
+function GoesOn({ onReturn }: Pick<InCall, 'onReturn'>) {
+  const [el, setEl] = useState<HTMLSpanElement | null>(null)
+  const open = useRef(onReturn)
+  useEffect(() => {
+    open.current = onReturn
+  })
+  useEffect(() => {
+    if (!el) return undefined
+    haveSlot({ el, open: () => open.current() })
+    return () => haveSlot(null)
+  }, [el])
+  return <span ref={setEl} className="room-pill-now" />
+}
+
 function PillSwitches({ call }: { call: InCall }) {
   const pill = useRef<HTMLDivElement>(null)
   useFocusAfterCall(pill)
@@ -111,12 +140,14 @@ function PillSwitches({ call }: { call: InCall }) {
         In {call.title}
         <Tip label="Open the room" side="bottom" />
       </button>
+      {DOCK.said && <GoesOn onReturn={call.onReturn} />}
       <CallSwitches
         sending={call.sending}
         controls={controls}
         textMode={{ on: call.textMode, onVoice: call.onVoice }}
         keys
-        side="bottom"
+        said={DOCK.said}
+        side={DOCK.said ? 'top' : 'bottom'}
       />
     </div>
   )

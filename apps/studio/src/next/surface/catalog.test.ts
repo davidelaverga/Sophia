@@ -24,8 +24,8 @@ describe('the catalog', () => {
     assert.deepEqual([...catalog.componentNames].toSorted(), [...TWELVE].toSorted())
   })
 
-  it('has exactly the eleven actions, the same as actions.ts', () => {
-    assert.equal(catalog.actionNames.length, 11)
+  it('has exactly the twelve actions, the same as actions.ts', () => {
+    assert.equal(catalog.actionNames.length, 12)
     assert.deepEqual([...catalog.actionNames].toSorted(), [...ACTION_NAMES].toSorted())
   })
 

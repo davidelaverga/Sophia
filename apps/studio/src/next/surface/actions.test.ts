@@ -5,7 +5,7 @@ import { ACTION_NAMES, ACTIONS, actionInput, isActionName, resolveAction, resolv
 const candidates = [{ id: 'approval-wanted:7f3a0c1e' }, { id: 'reply:5d21c8a0' }]
 
 describe('the action vocabulary', () => {
-  it('has the eleven names of the contract, each with words and a record flag', () => {
+  it('has the twelve names of the contract, each with words and a record flag', () => {
     assert.deepEqual(
       [...ACTION_NAMES],
       [
@@ -13,6 +13,7 @@ describe('the action vocabulary', () => {
         'closeFocus',
         'openRecord',
         'markSeen',
+        'letIn',
         'joinRoom',
         'openApproval',
         'approveVersion',
@@ -26,19 +27,19 @@ describe('the action vocabulary', () => {
       assert.ok(ACTIONS[name].words.length > 10, name)
       assert.equal(typeof ACTIONS[name].changesRecord, 'boolean')
     }
-    assert.equal(Object.keys(ACTIONS).length, 11)
+    assert.equal(Object.keys(ACTIONS).length, 12)
   })
 
   it('marks the writes and the one action not served in this pilot', () => {
     const writes = ACTION_NAMES.filter((n) => ACTIONS[n].changesRecord)
-    assert.deepEqual(writes, ['markSeen', 'approveVersion', 'sendToBuild', 'pinComment', 'tryAgain'])
+    assert.deepEqual(writes, ['markSeen', 'letIn', 'approveVersion', 'sendToBuild', 'pinComment', 'tryAgain'])
     assert.deepEqual(
       ACTION_NAMES.filter((n) => !ACTIONS[n].served),
       ['regenerate'],
     )
   })
 
-  it('knows a name only when it is one of the eleven', () => {
+  it('knows a name only when it is one of the twelve', () => {
     assert.equal(isActionName('markSeen'), true)
     for (const other of ['', 'MarkSeen', 'setState', 'constructor', 'toString', 7, null, undefined, {}]) {
       assert.equal(isActionName(other), false, typeof other)

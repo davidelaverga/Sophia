@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { deskOrder, dropOn, isArranged, keepDesk, readDesk, swapped } from './desk.ts'
+import { deskOrder, isArranged, keepDesk, keepSpots, readDesk, readSpots, swapped } from './desk.ts'
 
 const cards = (...ids: string[]) => ids.map((id) => ({ id }))
 const ids = (list: readonly { id: string }[]) => list.map((c) => c.id).join(' ')
@@ -50,12 +50,27 @@ test('the arrangement is kept by account, as ids only, and an unreadable one is 
   assert.deepEqual(readDesk(storage, 'mara'), ['a'])
 })
 
-test('a dragged card is dropped on the card under the pointer, never on itself', () => {
-  const boxes = [
-    { id: 'a', left: 0, top: 0, right: 100, bottom: 100 },
-    { id: 'b', left: 120, top: 0, right: 220, bottom: 100 },
-  ]
-  assert.equal(dropOn(boxes, 'a', 150, 50), 'b')
-  assert.equal(dropOn(boxes, 'a', 50, 50), null)
-  assert.equal(dropOn(boxes, 'a', 110, 50), null)
+test('where a card was left is kept by account while it is in front, and nothing else is read as a place', () => {
+  const kept = new Map<string, string>()
+  const storage = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  }
+  assert.deepEqual(keepSpots(storage, 'mara', { a: { x: 0.2, y: 0.4 }, gone: { x: 1, y: 1 } }, ['a', 'b']), {
+    a: { x: 0.2, y: 0.4 },
+  })
+  assert.deepEqual(readSpots(storage, 'mara'), { a: { x: 0.2, y: 0.4 } })
+  assert.deepEqual(readSpots(storage, 'someone-else'), {})
+  keepSpots(storage, 'mara', {}, [])
+  assert.equal(kept.size, 0)
+  const key = 'sophia.next.desk.spots.v1.mara'
+  for (const [text, spots] of [
+    ['{not json', {}],
+    ['null', {}],
+    ['{"a":{"x":4,"y":0},"b":{"x":0.5},"c":{"x":0.5,"y":0.5}}', { c: { x: 0.5, y: 0.5 } }],
+  ] as const) {
+    kept.set(key, text)
+    assert.deepEqual(readSpots(storage, 'mara'), spots)
+  }
 })

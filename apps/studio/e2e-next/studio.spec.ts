@@ -338,7 +338,7 @@ test('the simulated parts say so on screen, and the room keeps its way in', asyn
   const page = await open(context)
   await expect(loop(page).getByText('Simulated', { exact: true })).toBeVisible()
   await expect(loop(page)).toContainText('comes from a recorded map')
-  await expect(page.getByRole('button', { name: 'Join the room' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Join the call' }).first()).toBeVisible()
   await page.getByRole('tab', { name: 'Converse' }).click()
   await expect(loop(page)).toHaveCount(0)
   // Two lenses are offered and two are drawn: Explore is not in the bar at all, hidden or otherwise.

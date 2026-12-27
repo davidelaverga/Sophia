@@ -102,10 +102,12 @@ test.describe('the account menu on the pilot Home (C)', () => {
     await expect.poll(() => tokenKept(page)).toBe(false)
   })
 
-  test('Lock now shows the locked notice, and no needs request is made while it is locked', async ({ context }) => {
+  test('Lock Personal shows the locked notice, and no needs request is made while it is locked', async ({
+    context,
+  }) => {
     const page = await open(context)
     await page.clock.install()
-    await home(page).getByRole('button', { name: 'Lock now' }).click()
+    await home(page).getByRole('button', { name: 'Lock Personal' }).click()
     await expect(home(page).locator('[data-notice="locked"]')).toBeVisible()
     await expect(cards(page)).toHaveCount(0)
     const before = (await listed(page)).requests.filter((r) => r.url.includes('/me/needs')).length
@@ -134,7 +136,7 @@ test.describe('a live call (D)', () => {
   }) => {
     const page = await signedIn(context, ON)
     await page.goto(`${ON}/p/${PROJECT}/studio?work=lost&fx=`)
-    await page.getByRole('button', { name: 'Join the room' }).first().click()
+    await page.getByRole('button', { name: 'Join the call' }).first().click()
     await expect(page.getByRole('button', { name: 'Microphone' })).toBeVisible({ timeout: 10_000 })
     // Home, inside the app (a page load would end the call): the pilot's, with the call still going.
     await page.getByRole('button', { name: 'Home', exact: true }).click()

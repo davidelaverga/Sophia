@@ -19,6 +19,13 @@ export interface CardRuntime {
   readonly origin: DOMRect | null
   /** The card arrived since the last read: it says so, until the next read. */
   readonly fresh: boolean
+  /** What is left of its time, 1 to 0, for a card that has a deadline: its mark is drawn inside it. */
+  readonly left: number | null
+  /**
+   * What the host draws on the card itself: the thing it is about, seen and not said (hidden from a screen reader; the
+   * sentence says it). Never a spec's.
+   */
+  readonly art: ReactNode
   /**
    * What the host itself puts in the card's larger view, above its presses: its own hand-written parts, drawn from the
    * record (a decision's choices). Never a spec's: a spec cannot write into it.
@@ -34,6 +41,8 @@ const NOTHING: CardRuntime = {
   close: () => undefined,
   origin: null,
   fresh: false,
+  left: null,
+  art: null,
   more: null,
 }
 

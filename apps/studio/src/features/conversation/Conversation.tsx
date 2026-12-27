@@ -10,6 +10,8 @@ import { listReplies, type DiscussionReply } from '../../api/vision.ts'
 import { VISION } from '../../app/vision.ts'
 import { MESSAGE_ACTS } from '../../app/message-acts.ts'
 import { snapshotKey } from '../studio/useProjectFeed.ts'
+import { Someone } from '../../app/panel/Someone.tsx'
+import { grows } from '../../app/panel/worn.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import type { ProjectRoom } from '../voice/useProjectRoom.ts'
 import { captionText, type CaptionTurn } from './captions.ts'
@@ -511,6 +513,7 @@ function Contribution(
       {day && <span className="chat-day">{day}</span>}
       {away?.id === entry.id && <AwayDivider words={away.words} />}
       {answers && <Quote answers={answers} here={here.has(answers.id)} me={me} names={names} />}
+      <Whose entry={entry} names={names} says={!goes} />
       <span className={goes ? 'contribution-author sr-only' : 'contribution-author'}>{author}</span>
       <At at={new Date(entry.createdAt)} className="contribution-at" />
       {acts && <EditedMark entry={entry} />}
@@ -551,6 +554,14 @@ function layoutOf(
   const { said: days, turns: turnDays } = slotDays(said, slots, atOf, now)
   const goes = goesOnBefore(items, days, apart, (i) => (slots.before[i]?.length ?? 0) > 0)
   return { days, turnDays, goes, slots }
+}
+
+/** Whoever said it, seen beside it, where what is beside the page is a paper of its own (app/panel/useBeside.ts). */
+function Whose(props: { entry: DiscussionEntry; names: ReadonlyMap<string, string>; says: boolean }) {
+  const { actorId, authorName } = props.entry
+  if (!props.says || !grows()) return null
+  const name = props.names.get(actorId) ?? authorName ?? ''
+  return <Someone id={actorId} shown={{ name, displayName: name }} size={32} />
 }
 
 /** Reply to a message (A20), named for its author. */

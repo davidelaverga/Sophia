@@ -108,6 +108,7 @@ function writesFor(erasures: number): PersonalWrites {
     here: () => true,
     sending: null,
     busy: false,
+    stop: () => undefined,
     welcoming: false,
     erasures,
     readAgain: () => void writes.push('readAgain'),

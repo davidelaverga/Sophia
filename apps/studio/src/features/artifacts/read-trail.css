@@ -1,0 +1,249 @@
+/* The research card's trail (ReadTrail.tsx, docs/plans/research-live-sources.md): one row a search or a page, on a line
+   that grows as she goes. Theme tokens only, so it wears whatever look the page has. Motion is for what happens (a row
+   that comes, a page that is read, the fold); only the ring of what is under way turns. Keyframes carry `rt-`. */
+.trail {
+  display: grid;
+  gap: 8px;
+  container-type: inline-size;
+}
+
+/* The one line it folds into. */
+.trail-fold {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  min-height: 28px;
+  margin-inline: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  color: var(--text-2);
+  font: var(--type-small) / var(--lh-small) var(--sans);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease),
+    color var(--motion-fast) var(--ease);
+}
+.trail-fold:hover {
+  background: rgb(var(--halo-rgb) / 0.08);
+  color: var(--text);
+}
+.trail-fold svg {
+  width: 14px;
+  height: 14px;
+  rotate: -90deg;
+  transition: rotate var(--motion-base) var(--ease);
+}
+.trail-fold[aria-expanded='true'] svg {
+  rotate: 0deg;
+}
+
+/* The rows fold by their own height, so what is under them closes up with them. */
+.trail-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--motion-slow) var(--ease),
+    opacity var(--motion-base) var(--ease);
+}
+.trail-body[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.trail-body > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.trail-rows {
+  display: grid;
+  /* What a row adds stays within reach of its title on a wide card. */
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trail-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 32px;
+  border-radius: var(--r-2);
+  transition: opacity var(--motion-slow) var(--ease);
+}
+/* The line from one row's mark down to the next one's, whatever the height of the row. */
+.trail-row:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  bottom: -8px;
+  left: 7.5px;
+  width: 1px;
+  background: var(--line-2);
+  transform-origin: top;
+}
+
+/* Its mark: a ring that turns while it is under way, a full dot once it is in, a hollow one where nothing came. */
+.trail-mark {
+  justify-self: center;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-2);
+  transition:
+    background-color var(--motion-slow) var(--ease),
+    scale var(--motion-slow) var(--ease);
+}
+.trail-row[data-state='done'] .trail-mark {
+  background: var(--halo);
+}
+.trail-row:is([data-state='failed'], [data-state='unfinished']) .trail-mark {
+  border: 1.5px solid var(--text-2);
+  background: none;
+}
+.trail-row[data-state='under_way'] .trail-mark {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--halo);
+  border-right-color: transparent;
+  background: none;
+  animation: rt-turn var(--motion-sweep) linear infinite;
+}
+
+.trail-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trail-title a {
+  color: inherit;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
+.trail-title a:hover {
+  text-decoration-color: currentColor;
+}
+.trail-row:not([data-state='done']) .trail-title {
+  color: var(--text-2);
+}
+.trail-meta {
+  color: var(--text-2);
+  font: var(--type-small) / var(--lh-small) var(--sans);
+  white-space: nowrap;
+}
+
+/* What the report cites stays in full ink; the rest steps back, still readable. */
+.trail-row[data-cited='true'] .trail-mark {
+  scale: 1.3;
+}
+.trail-row[data-cited='false'] .trail-title {
+  color: var(--text-2);
+}
+.trail-row[data-cited='false'] .trail-mark {
+  background: var(--text-2);
+}
+
+.trail-note {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: var(--type-small);
+}
+
+/* A row that comes while the card is open: its line is drawn down to it, then it is there. */
+.trail-row[data-fresh] {
+  animation: rt-come var(--motion-slow) var(--ease) backwards;
+}
+.trail-row:has(+ .trail-row[data-fresh])::before {
+  animation: rt-draw var(--motion-medium) var(--ease) backwards;
+}
+/* A page that is in: its words replace «Reading …», and the row is lit once. */
+.trail-row[data-fresh][data-state='done'] .trail-title {
+  animation: rt-words var(--motion-slow) var(--ease) backwards;
+}
+.trail-row[data-fresh][data-state='done']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(var(--halo-rgb) / 0.12);
+  opacity: 0;
+  pointer-events: none;
+  animation: rt-lit var(--motion-sweep) var(--ease);
+}
+@keyframes rt-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes rt-come {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes rt-draw {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes rt-words {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@keyframes rt-lit {
+  from {
+    opacity: 1;
+  }
+}
+
+/* Narrow (a phone, a side sheet): what a row adds goes under its title. */
+@container (max-width: 420px) {
+  .trail-row {
+    grid-template-columns: 16px minmax(0, 1fr);
+    padding-block: 5px;
+  }
+  .trail-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .trail-meta {
+    grid-column: 2;
+    white-space: normal;
+  }
+  .trail-meta:empty {
+    display: none;
+  }
+  .trail-row:has(.trail-meta:not(:empty)) .trail-mark {
+    align-self: start;
+    margin-top: 7px;
+  }
+}
+
+/* With reduced motion everything is simply there: the ring stands open, and still says «under way» in words. */
+@media (prefers-reduced-motion: reduce) {
+  .trail-body,
+  .trail-fold svg,
+  .trail-mark,
+  .trail-row {
+    transition: none;
+  }
+  .trail-row[data-state='under_way'] .trail-mark,
+  .trail-row[data-fresh],
+  .trail-row:has(+ .trail-row[data-fresh])::before,
+  .trail-row[data-fresh][data-state='done'] .trail-title,
+  .trail-row[data-fresh][data-state='done']::after {
+    animation: none;
+  }
+}

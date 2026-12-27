@@ -8,6 +8,7 @@
 // Anyone else reads who decides and the choices, as words, not buttons.
 import { Avatar } from '../../../app/Avatar.tsx'
 import { expiry, type Resource } from '../../resources/resource.ts'
+import { ANSWER_SAID } from './answer-said.ts'
 import { answerKey, operationFor, sendAnswer, useAnswer, type Disposition } from './answers.ts'
 import { actionable, type BoardDecision } from './plan.ts'
 
@@ -26,15 +27,6 @@ export interface DecisionAnswer {
 }
 
 export type Decide = (answer: DecisionAnswer) => Promise<Disposition>
-
-const SAID: Record<Disposition | 'sending', (decider: string) => string> = {
-  sending: () => 'Sending your choice…',
-  recorded: () => 'Your choice is recorded. The plan is updating.',
-  conflict: () => 'This decision changed. Nothing was chosen; review the current choices.',
-  denied: (decider) => `Only ${decider} can decide this.`,
-  expired: () => 'This decision expired. Nothing was chosen.',
-  unknown: () => 'Checking whether your choice was recorded. Do not choose again yet.',
-}
 
 /** A decision decided, as the service committed it: the choice, and whether the plan has taken it in yet. */
 function decidedSaid(decision: BoardDecision, name: string, mine: boolean): string | null {
@@ -127,7 +119,7 @@ function useDecisionView(props: Props) {
   const mine = !!onDecide && viewerId === decision.decider_id && actionable(decision, now)
   const decided = decidedSaid(decision, name, viewerId === decision.decider_id)
   const { state } = chosen.answer
-  const said = decided ?? (state ? SAID[state](name) : null)
+  const said = decided ?? (state ? ANSWER_SAID[state](name) : null)
   return { ...chosen, decider, name, mine, decided, said, saidState: decided ? 'decided' : (state ?? undefined) }
 }
 

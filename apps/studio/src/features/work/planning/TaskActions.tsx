@@ -15,7 +15,11 @@ interface Props {
   row: PlanRow
   /** The board's commands, kept by scope; absent, none is offered. */
   acts?: Acts | undefined
+  /** The keys that press them where this is shown, which their tips name; none, none. */
+  keys?: typeof IN_SHEET | null
 }
+
+const IN_SHEET = { hold: 'H', stop: 'S' }
 
 /** What the sheet has to say about acting on a task: its target, what it offers, why not, and what was sent. */
 function actionsOf(row: PlanRow, acts: Acts) {
@@ -38,7 +42,7 @@ const Notes = ({ notes, className }: { notes: readonly string[]; className: stri
     </p>
   ))
 
-export function TaskActions({ row, acts }: Props) {
+export function TaskActions({ row, acts, keys = IN_SHEET }: Props) {
   if (!acts) return null
   const { target, offer, sent, reasons, unaddressed } = actionsOf(row, acts)
   const commands = target && (offer.length > 0 || sent) ? target : null
@@ -54,7 +58,7 @@ export function TaskActions({ row, acts }: Props) {
           target={commands}
           offer={offer}
           acts={acts}
-          keys={{ hold: 'H', stop: 'S' }}
+          keys={keys}
           observed={observedOf(row.view?.lifecycle)}
         />
       )}

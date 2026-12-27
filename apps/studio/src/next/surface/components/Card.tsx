@@ -20,7 +20,7 @@ export interface CardProps {
 }
 
 export function Card({ candidateId, weight, lead, body, evidence, actions, onOpen }: CardProps) {
-  const { state, fresh } = useRuntime()
+  const { state, fresh, art } = useRuntime()
   const bodyId = useId()
   return (
     <UiCard
@@ -38,6 +38,11 @@ export function Card({ candidateId, weight, lead, body, evidence, actions, onOpe
         </button>
       )}
       {fresh && <span className="vs-new">{NEW_WORDS}</span>}
+      {art !== null && art !== undefined && (
+        <div className="vs-art" aria-hidden>
+          {art}
+        </div>
+      )}
       <div id={bodyId} className="vs-body">
         {body}
       </div>

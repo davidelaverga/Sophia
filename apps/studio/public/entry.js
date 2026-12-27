@@ -2,7 +2,24 @@
 // (the email's link or a provider: ?code=, as src/app/auth-callback.ts reads it) marks the page before its first paint,
 // so the opening is there from the first frame. A plain script of the page's own origin (the CSP admits no inline one),
 // read before the body is drawn. Every other load shows only Sophia's void until its screen is ready.
-if (new URLSearchParams(location.search).has('code') && !location.pathname.startsWith('/join')) {
+// Where this browser keeps the Violet pilot on (src/app/next.ts keeps it as `sophia.next`) in a build that has its way in
+// (`data-way-in` on the root, vite.config.ts), that is its own opening (docs/plans/one-moment.md): Home's ground, by day or in the
+// evening, and the seed of her light, from the first frame until the app has her. A place that isn't Home has the day's.
+const pilot = (() => {
+  try {
+    const asked = new URLSearchParams(location.search).get('next')
+    const on = asked === 'on' || localStorage.getItem('sophia.next') === 'on'
+    return document.documentElement.dataset.wayIn === '1' && asked !== 'off' && on
+  } catch {
+    return false
+  }
+})()
+if (pilot && !/^\/(join|terms|privacy|build-review)(\/|$)/i.test(location.pathname)) {
+  const hour = new Date().getHours()
+  const evening = location.pathname === '/' && (hour >= 19 || hour < 6)
+  document.documentElement.dataset.way = evening ? 'evening' : 'day'
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', evening ? '#1b1d22' : '#f4f5f7')
+} else if (new URLSearchParams(location.search).has('code') && !location.pathname.startsWith('/join')) {
   document.documentElement.dataset.entering = ''
 }
 // The theme chosen on this browser (src/app/theme.ts keeps it as `sophia.theme`), on the root before the first paint,

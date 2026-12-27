@@ -253,7 +253,7 @@ interface Props {
   offer: readonly Offer[]
   acts: Acts
   /** The keys that press Hold (or Resume) and Stop where they are bound (a task's sheet: H, S), shown in their tips. */
-  keys?: { hold: string; stop: string } | undefined
+  keys?: { hold: string; stop: string } | null | undefined
   /** What the work's view observes of its control, apart from what was sent here (work-control.ts). */
   observed?: Observed | undefined
 }

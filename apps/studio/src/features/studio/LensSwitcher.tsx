@@ -4,12 +4,16 @@
 // inside the button, hidden until hover, would reserve room on one side and push the label off its center.
 import { Segmented } from '@sophia/ui'
 import { VISION } from '../../app/vision.ts'
+import { WAY } from '../../app/way.ts'
 import { lensesShown, type Lens } from './viewer-state.ts'
 
 /** The lenses the bar draws: the ones offered (all of them under the vision flag; Converse and Build in the pilot). */
 const LENSES = lensesShown(VISION)
 
-export const LENS_LABEL: Record<Lens, string> = { converse: 'Converse', explore: 'Explore', build: 'Build' }
+/** On the pilot what each shows: nobody who was asked knew what to converse or to build would do. */
+export const LENS_LABEL: Record<Lens, string> = WAY
+  ? { converse: 'Room', explore: 'Explore', build: 'Design' }
+  : { converse: 'Converse', explore: 'Explore', build: 'Build' }
 
 interface Props {
   lens: Lens

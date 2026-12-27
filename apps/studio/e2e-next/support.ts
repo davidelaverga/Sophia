@@ -79,7 +79,7 @@ export interface Listed {
   reads: string[]
   seen: string[]
   /** Every request the app made (the fixture API answers in the page, so the browser's network does not show them). */
-  requests: { method: string; url: string; body: string }[]
+  requests: { method: string; url: string; body: string; key: string | null }[]
 }
 
 const emptyList = (): Listed => ({ mode: 'ok', sent: [], delivered: [], reads: [], seen: [], requests: [] })

@@ -46,6 +46,8 @@ export function questionBeside(decision: BoardDecision, candidate: Candidate): s
 }
 
 export const CHOICE_LABEL = 'Your choice'
+/** While they are read, for a screen reader: they are seen as the places they will have. */
+export const CHOICES_COMING = 'Getting your choices'
 
 /** What is said under the choices, in the Work view's words. A denial names no one here: Home has no names to give. */
 export const DECISION_SAID: Record<Disposition | 'sending', string> = {

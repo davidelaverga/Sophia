@@ -4,7 +4,7 @@ import { ApiError } from '../../api/client.ts'
 import { atOf, whereOf, withoutResources } from '../../api/needs.ts'
 import { routePath } from '../../app/route.ts'
 import { perform } from '../surface/perform.ts'
-import { destinationOf, handlersFor, NOT_ON_HOME } from './handlers.ts'
+import { destinationOf, handlersFor, LET_IN_WORDS, NOT_AT_THE_DOOR, NOT_ON_HOME } from './handlers.ts'
 import type { Destination, HomeDeps } from './handlers.ts'
 import { FINCH, FIVE, need as makeNeed, NOW, project } from './test-support.ts'
 import type { NeedFacts } from './to-candidates.ts'
@@ -134,6 +134,64 @@ describe('markSeen', () => {
 
 /** Whether a result offers the same press again. */
 const offersAgain = (result: Awaited<ReturnType<typeof press>>): boolean => !result.ok && Boolean(result.again)
+
+/** A door that records the entries it was asked to let in, and answers as `answer` says. */
+const door = (answer: (n: number) => Promise<void> = () => Promise.resolve()) => {
+  const asked: string[] = []
+  const letIn = (entryId: string) => answer(asked.push(entryId))
+  return { asked, letIn }
+}
+
+describe('letIn answers the door where the card stands', () => {
+  it('lets the guest in by their lobby entry, says so, and the card goes; nothing is opened', async () => {
+    const { asked, letIn } = door()
+    const { made, seen, left } = deps({ letIn })
+    const c = byKind('guest')
+    assert.deepEqual(await press(made, c, 'letIn'), { ok: true, words: LET_IN_WORDS, leaves: true })
+    assert.deepEqual(asked, ['g1'])
+    assert.deepEqual(left, [c.id])
+    assert.deepEqual(seen, [])
+  })
+
+  it('with no door to answer from here, goes to the room, where the door is', async () => {
+    const { made, seen, left } = deps()
+    const result = await press(made, byKind('guest'), 'letIn')
+    assert.equal(result.ok, true)
+    assert.equal(seen.length, 1)
+    assert.equal(seen[0]?.kind === 'project' && seen[0].view, 'studio')
+    assert.deepEqual(left, [])
+  })
+
+  it('on an unknown outcome offers the press again, for the same entry, and the card stays until it is known', async () => {
+    const lost = new ApiError(0, 'outcome_unknown', 'No reply', 'never')
+    const { asked, letIn } = door((n) => (n === 1 ? Promise.reject(lost) : Promise.resolve()))
+    const { made, left } = deps({ letIn })
+    const c = byKind('guest')
+    assert.deepEqual(await press(made, c, 'letIn'), { ok: false, words: UNKNOWN_OUTCOME, again: true })
+    assert.deepEqual(left, [])
+    assert.equal((await press(made, c, 'letIn')).ok, true)
+    assert.deepEqual(asked, ['g1', 'g1'])
+  })
+
+  it('says a refusal as a refusal, and offers it again only where the service says it may be asked again', async () => {
+    const refusing = (retry: ApiError['retry']) =>
+      deps({ letIn: () => Promise.reject(new ApiError(403, 'forbidden', 'Not permitted', retry)) })
+    const never = await press(refusing('never').made, byKind('guest'), 'letIn')
+    assert.equal(never.ok, false)
+    assert.notEqual(never.words, UNKNOWN_OUTCOME)
+    assert.equal(offersAgain(never), false)
+    assert.equal(offersAgain(await press(refusing('safe_read').made, byKind('guest'), 'letIn')), true)
+  })
+
+  it('lets in only a guest at a door, and no one once the need is gone', async () => {
+    const { asked, letIn } = door()
+    const { made } = deps({ letIn })
+    assert.deepEqual(await press(made, byKind('decision'), 'letIn'), { ok: false, words: NOT_AT_THE_DOOR })
+    const gone = deps({ letIn, needs: () => [] })
+    assert.equal((await press(gone.made, byKind('guest'), 'letIn')).ok, false)
+    assert.deepEqual(asked, [])
+  })
+})
 
 describe('markSeen offers the press again only where it can change the answer', () => {
   const refusedAs = async (retry: ApiError['retry']) => {

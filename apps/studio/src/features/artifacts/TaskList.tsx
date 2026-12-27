@@ -11,6 +11,7 @@ import { ApiError } from '../../api/client.ts'
 import { finishTask, listReportTasks, SERVED_TASKS, setTaskOwner, TASKABLE } from '../../api/tasks.ts'
 import { useAdmission } from '../../api/useAdmission.ts'
 import type { ProjectTask } from '../../api/vision.ts'
+import { WAY } from '../../app/way.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useMembership } from '../access/useAccess.ts'
 import { useMemberNames } from '../conversation/MentionPicker.tsx'
@@ -116,10 +117,15 @@ export function TasksPending({ failed, onRetry }: { failed: boolean; onRetry: ()
   )
 }
 
+/** What each press is called. On the pilot «Done» was read as closing the panel, and «Release» as nothing at all. */
+const ACTS = WAY
+  ? { done: 'Mark as done', claim: 'Take it', release: 'Give it back' }
+  : { done: 'Done', claim: 'Claim', release: 'Release' }
+
 /** Done's words: on its way, after no reply, or to press. */
 const doneLabel = (sending: boolean, lost: boolean) => {
   if (sending) return 'Marking done…'
-  return lost ? 'Try again' : 'Done'
+  return lost ? 'Try again' : ACTS.done
 }
 
 /** A task as a press saw it: which, and at which revision. */
@@ -196,7 +202,7 @@ export function TaskRow({ task, me, projectId, identity, artifactId, onStale }: 
     <li className="task-row" id={`todo-${task.taskId}`} tabIndex={-1} data-done={task.doneBy !== null || undefined}>
       <span className="task-text">{task.text}</span>
       <span className="task-meta">
-        {`For ${ownerWords(task, me.actorId, SERVED_TASKS)}${versionWords(task)} · `}
+        {`For ${ownerWords(task, me.actorId, SERVED_TASKS)}${versionWords(task)}${fromWords(task) === null ? '' : ' · '}`}
         <From task={task} href={hrefOf(task, artifactId)} />
       </span>
       <span className="task-said" role="status">
@@ -253,12 +259,12 @@ function TaskOwner({ task, me, projectId, identity, onStale }: OwnerProps) {
     <span className="task-owner">
       {task.owner !== me.actorId && (
         <button type="button" className="text-button" aria-disabled={busy} onClick={() => void assign(me.actorId)}>
-          Claim
+          {ACTS.claim}
         </button>
       )}
       {task.owner !== null && (
         <button type="button" className="text-button" aria-disabled={busy} onClick={() => void assign(null)}>
-          Release
+          {ACTS.release}
         </button>
       )}
       {members.known && (

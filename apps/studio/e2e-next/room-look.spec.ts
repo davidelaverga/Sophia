@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { OFF, ON, PROJECT, home, signedIn } from './support.ts'
 
 const root = (page: Page) => page.locator('html')
-const join = (page: Page) => page.getByRole('button', { name: 'Join the room' }).first()
+const join = (page: Page) => page.getByRole('button', { name: 'Join the call' }).first()
 const keeps = (page: Page, theme: string) => page.evaluate((t) => localStorage.setItem('sophia.theme', t), theme)
 const INK = 'rgb(29, 27, 34)'
 const FIELD = 'rgb(243, 240, 249)'

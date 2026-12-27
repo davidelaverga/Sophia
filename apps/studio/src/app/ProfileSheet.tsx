@@ -22,6 +22,7 @@ import {
   saveWords,
   type ReadTrouble,
 } from './profile-view.ts'
+import { grows } from './panel/worn.ts'
 import { Sheet } from './Sheet.tsx'
 import { SlowNote } from './SignIn.tsx'
 import { profileKey, useMyProfile } from './useMyProfile.ts'
@@ -190,7 +191,7 @@ function NameForm({ edit, base, onClose }: { edit: Edit; base: Base; onClose: ()
         edit.send()
       }}
     >
-      <label className="field-label" htmlFor="profile-name">
+      <label className={grows() ? 'sr-only' : 'field-label'} htmlFor="profile-name">
         Name
       </label>
       <p className="role-note" id="profile-name-note">

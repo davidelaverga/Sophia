@@ -1,0 +1,633 @@
+/* The things Sophia makes with someone in their own space (thing.ts and those beside it), each as what it is: a letter one writes in, a
+   weekend one moves about, a picture with its hour, a list that is ticked. Their values are theme/self.css's and theme/board.css's.
+   Where each of them stands, and how large, is the stage's (../stage.ts): `data-mini` is one that is put away behind the field. */
+
+/* They are paper, and what is on them is set as on paper: not as the rest of the page is (app/theme.css). */
+.self-thing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: auto;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  border-radius: 26px;
+  background:
+    radial-gradient(circle 260px at var(--ox, -300px) var(--oy, -300px), var(--self-lit), transparent),
+    var(--of, var(--hb-paper));
+  box-shadow: var(--vn-shadow-self-up);
+  color: var(--hb-ink);
+  color-scheme: var(--self-scheme);
+  font-family: var(--sans);
+  font-weight: 400;
+  font-size: var(--self-text-read);
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-rendering: auto;
+  will-change: transform;
+  transition: box-shadow var(--vn-motion-duration-self-lifts);
+}
+.self-made * {
+  margin: 0;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-wrap: wrap;
+}
+.self-made :is(button, input) {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+.self-made :focus-visible {
+  outline: 2px solid var(--hb-hers);
+  outline-offset: 2px;
+}
+/* The app rings its own fields besides. */
+.self-made input:focus-visible {
+  box-shadow: none;
+}
+.self-thing[data-mini] {
+  overflow: hidden;
+  min-height: var(--least, 0);
+  border-radius: var(--r, 74px);
+  box-shadow: var(--vn-shadow-self-away);
+  cursor: pointer;
+}
+.self-thing[data-mini] > * {
+  pointer-events: none;
+}
+/* An earlier version of it is looked at. */
+.self-made[data-old] .self-in {
+  opacity: 0.82;
+}
+.self-made h2 {
+  color: inherit;
+  font-size: var(--self-text-title);
+  font-weight: var(--self-strong);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* The paper the person likes (taste.ts): a wash of it, nearly none at its top and a little at its foot, for what is on it is what is read. */
+.self-thing[data-paper] {
+  --self-top: var(--hb-paper);
+  --self-low: var(--hb-paper);
+  background:
+    radial-gradient(circle 260px at var(--ox, -300px) var(--oy, -300px), var(--self-lit), transparent),
+    linear-gradient(var(--self-top), var(--self-low));
+  transition:
+    --self-top var(--vn-motion-duration-self-dyes) var(--vn-motion-easing-self-breathes),
+    --self-low var(--vn-motion-duration-self-dyes) var(--vn-motion-easing-self-breathes),
+    --self-day var(--vn-motion-duration-self-dyes) var(--vn-motion-easing-self-breathes),
+    box-shadow var(--vn-motion-duration-self-lifts),
+    color var(--vn-motion-duration-self-inks) var(--vn-motion-duration-self-half);
+}
+.self-thing[data-paper='peach'] {
+  --self-top: var(--self-peach-top);
+  --self-low: var(--self-peach-low);
+}
+.self-thing[data-paper='mint'] {
+  --self-top: var(--self-mint-top);
+  --self-low: var(--self-mint-low);
+}
+.self-thing[data-paper='sky'] {
+  --self-top: var(--self-sky-top);
+  --self-low: var(--self-sky-low);
+}
+.self-thing[data-paper='night'] {
+  --self-top: var(--self-night-top);
+  --self-low: var(--self-night);
+}
+:is(.self-tab, .self-thing)[data-paper='night'] {
+  --self-soft: var(--self-night-soft);
+  color: var(--self-night-ink);
+}
+.self-tab[data-paper='peach'] {
+  --of: var(--self-peach-low);
+}
+.self-tab[data-paper='mint'] {
+  --of: var(--self-mint-low);
+}
+.self-tab[data-paper='sky'] {
+  --of: var(--self-sky-low);
+}
+:is(.self-tab, .self-dot)[data-paper='night'] {
+  --of: var(--self-night);
+}
+.self-dot[data-paper='white'] {
+  --of: var(--self-blank);
+}
+.self-dot[data-paper='peach'] {
+  --of: var(--self-peach-dot);
+}
+.self-dot[data-paper='mint'] {
+  --of: var(--self-mint-dot);
+}
+.self-dot[data-paper='sky'] {
+  --of: var(--self-sky-dot);
+}
+/* The letters of a book are for what is read: what is small, or a figure, stays in the plain ones. */
+.self-thing[data-letters='book'] {
+  font-family: var(--self-book);
+}
+.self-thing[data-letters='book'] :is(small, em, h3, button, .self-when, .self-sub, .self-quiet, .self-from) {
+  font-family: var(--sans);
+}
+.self-letter[data-letters='book'] .self-in {
+  font-size: var(--self-text-letter);
+}
+.self-thing[data-paper='night'] {
+  --self-day: color-mix(in srgb, var(--self-night) 88%, var(--self-night-ink));
+  --self-yours: var(--self-night-yours);
+}
+.self-thing[data-paper='night'] {
+  --vn-shadow-self-chosen: var(--vn-shadow-self-chosen-night);
+}
+.self-thing[data-paper='night'] .self-ways button:not(.self-dot) {
+  background: var(--self-day);
+  color: inherit;
+}
+.self-thing[data-paper='night'] .self-ways button[aria-pressed='true']:not(.self-dot) {
+  background: var(--self-night-ink);
+  color: var(--self-night);
+}
+.self-block[data-kind='free'].self-block[data-kind='free'] {
+  transition:
+    opacity var(--vn-motion-duration-self-lifts),
+    scale var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-arrives),
+    color var(--vn-motion-duration-self-inks) var(--vn-motion-duration-self-half);
+}
+.self-weekend[data-letters='book'] .self-block {
+  line-height: 1.22;
+}
+/* One of the ways it is shown, to choose from: it is pressed whole, and what is in it isn't. */
+.self-sample {
+  cursor: pointer;
+}
+.self-sample > * {
+  pointer-events: none;
+}
+
+/* A word is there before it is seen. */
+.self-w {
+  display: inline-block;
+  max-width: 100%;
+  opacity: 0;
+  translate: 0 0.36em;
+  transition:
+    opacity var(--vn-motion-duration-self-word),
+    translate var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-word);
+}
+/* Written from the right, or both ways at once: one line, in its own order. */
+[data-runs] .self-w {
+  display: inline;
+}
+.self-w.on {
+  opacity: 1;
+  translate: 0;
+}
+@keyframes self-comes {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.94;
+  }
+}
+
+/* The letter. */
+.self-letter .self-in {
+  position: relative;
+  z-index: 2;
+  padding: 46px 54px 42px;
+  font-size: var(--self-text-letter);
+  line-height: 1.62;
+}
+.self-letter p {
+  margin: 0 -12px 9px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  transition: background var(--vn-motion-duration-self-press);
+}
+.self-letter p[contenteditable='plaintext-only'] {
+  cursor: text;
+}
+.self-letter p[contenteditable='plaintext-only']:hover {
+  background: var(--hb-press);
+}
+.self-letter p:focus {
+  outline: none;
+  background: var(--self-writes);
+}
+/* What the person said themselves, once she says it is marked. */
+.self-letter .self-yours {
+  background: linear-gradient(var(--self-mark), var(--self-mark)) no-repeat 0 88% / 0% 34%;
+  transition: background-size var(--vn-motion-duration-self-marks) var(--vn-motion-easing-self-goes);
+}
+.self-letter[data-made] .self-yours {
+  background-size: 100% 34%;
+}
+/* What was only her idea. */
+.self-letter[data-idea] p[data-idea]::after {
+  content: 'Sophia’s idea. You didn’t say this';
+  display: block;
+  width: max-content;
+  margin-top: 6px;
+  color: var(--hb-hers);
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
+  line-height: 1.4;
+  animation: self-comes var(--vn-motion-duration-self-comes) backwards;
+}
+.self-letter p[data-idea] {
+  background: var(--self-idea);
+}
+.self-letter:not([data-idea]) p[data-idea] {
+  background: none;
+}
+.self-letter[data-made] .self-changing .self-yours {
+  background: none;
+}
+/* A word put in before another: lit until it was read. */
+.self-new {
+  border-radius: 4px;
+  transition:
+    opacity var(--vn-motion-duration-self-word),
+    translate var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-word),
+    background var(--vn-motion-duration-self-settles) var(--vn-motion-duration-self-read),
+    box-shadow var(--vn-motion-duration-self-settles) var(--vn-motion-duration-self-read);
+}
+.self-new.on {
+  background: var(--self-new);
+  box-shadow: var(--vn-shadow-self-new);
+}
+/* The picture is over it, and can be let go. */
+.self-letter[data-takes] p[contenteditable] {
+  background: none !important;
+}
+.self-letter[data-takes] {
+  box-shadow: var(--vn-shadow-self-takes);
+}
+/* The person's lines, loose, until each goes to its place in the letter. */
+.self-quotes {
+  position: absolute;
+  z-index: 3;
+  inset: 56px 54px auto;
+  display: grid;
+  gap: 16px;
+  color: var(--self-yours);
+  font-size: var(--self-text-letter);
+  line-height: 1.5;
+  pointer-events: none;
+}
+.self-quotes span {
+  opacity: 0;
+  translate: 0 10px;
+  transition:
+    opacity var(--vn-motion-duration-self-quote),
+    translate var(--vn-motion-duration-self-comes),
+    transform var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-goes);
+}
+.self-quotes span.on {
+  opacity: 1;
+  translate: 0;
+}
+/* What went, and what is new. */
+.self-letter del {
+  color: var(--self-yours);
+  text-decoration-thickness: 1.5px;
+  opacity: 0.85;
+}
+.self-letter ins {
+  border-radius: 4px;
+  background: var(--self-came);
+  box-shadow: var(--vn-shadow-self-came);
+  text-decoration: none;
+}
+
+/* A card with two sides: the picture on one, the letter on the other. It is turned as one turns one. */
+.self-letter.self-two {
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  perspective: 1700px;
+}
+.self-letter.self-two[data-mini] {
+  overflow: hidden;
+  box-shadow: none;
+}
+.self-flip {
+  position: relative;
+  transform-style: preserve-3d;
+}
+.self-side {
+  border-radius: 26px;
+  backface-visibility: hidden;
+  background:
+    radial-gradient(circle 260px at var(--ox, -300px) var(--oy, -300px), var(--self-lit), transparent), var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-up);
+}
+.self-front {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: rotateY(180deg);
+  cursor: grab;
+  touch-action: pan-y;
+}
+.self-letter.self-two[data-mini] .self-side {
+  border-radius: var(--r, 74px);
+}
+
+/* The weekend. */
+.self-weekend .self-in {
+  position: relative;
+  z-index: 2;
+  padding: 30px 32px 32px;
+}
+.self-weekend .self-sub {
+  transition: color var(--vn-motion-duration-self-inks) var(--vn-motion-duration-self-half);
+  margin: 3px 0 18px;
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+}
+.self-days {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.self-day {
+  border-radius: 16px;
+}
+.self-day h3 {
+  height: 30px;
+  color: inherit;
+  font-size: var(--self-text-label);
+  font-weight: var(--self-strong);
+}
+.self-day::after {
+  content: '';
+  display: block;
+  height: calc(100% - 30px);
+  border-radius: 16px;
+  background: var(--self-day);
+}
+.self-blocks {
+  position: absolute;
+  inset: 30px 0 0;
+  touch-action: none;
+}
+.self-blocks :is(.self-block, .self-ghost) {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  overflow: hidden;
+  margin: 0 4px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  font-size: var(--self-text-note);
+  line-height: 1.28;
+  text-align: left;
+}
+.self-blocks .self-block:not([data-kind='free']) {
+  --self-soft: var(--self-block-soft);
+  color: var(--self-block-ink);
+}
+.self-blocks .self-block {
+  opacity: 0;
+  scale: 0.8;
+  background: var(--self-peach);
+  cursor: grab;
+  transition:
+    opacity var(--vn-motion-duration-self-lifts),
+    scale var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-arrives),
+    top var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-word),
+    left var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-word),
+    background var(--vn-motion-duration-self-word),
+    box-shadow var(--vn-motion-duration-self-press);
+}
+.self-blocks .self-block[data-on] {
+  opacity: 1;
+  scale: 1;
+}
+.self-block strong {
+  font-weight: var(--self-strong);
+}
+/* With no room for all of it, what is said besides goes, and not half of it. */
+.self-block[data-short] em {
+  display: none;
+}
+.self-block :is(.self-when, em) {
+  font-size: var(--self-text-note);
+  font-style: normal;
+  opacity: 0.8;
+}
+.self-blocks .self-block[data-tint='mint'] {
+  background: var(--self-mint);
+}
+.self-blocks .self-block[data-tint='cream'] {
+  background: var(--self-note);
+  box-shadow: var(--vn-shadow-self-edge);
+}
+.self-blocks .self-block[data-kind='train'] {
+  background: var(--self-train);
+  color: var(--self-train-ink);
+}
+/* Its hour wasn't looked up: that is seen on it, and said. */
+.self-blocks .self-block[data-kind='train'][data-unsure] {
+  background: var(--hb-paper);
+  color: var(--hb-ink);
+  box-shadow: var(--vn-shadow-self-unsure);
+}
+.self-blocks .self-block[data-unsure] .self-when {
+  color: var(--hb-stop);
+  font-weight: var(--self-strong);
+  opacity: 1;
+}
+/* What is free is the room that is left, and not one more thing on it. */
+.self-blocks .self-block[data-kind='free'] {
+  align-items: center;
+  justify-content: center;
+  background: none;
+  color: var(--self-soft);
+  cursor: default;
+}
+.self-block[data-kind='free'] .self-when {
+  display: none;
+}
+.self-blocks .self-block:not([data-kind='free']):hover {
+  box-shadow: var(--vn-shadow-self);
+}
+/* It can't be there: seen before it is let go. */
+.self-blocks .self-block[data-no][data-no] {
+  background: var(--hb-paper);
+  color: var(--hb-stop);
+  box-shadow: var(--vn-shadow-self-no);
+}
+.self-blocks .self-block[data-held] {
+  z-index: 5;
+  scale: 1.04;
+  box-shadow: var(--vn-shadow-self-up);
+  cursor: grabbing;
+  transition:
+    scale var(--vn-motion-duration-self-word),
+    box-shadow var(--vn-motion-duration-self-press);
+}
+.self-blocks .self-ghost {
+  color: var(--self-yours);
+  box-shadow: var(--vn-shadow-self-ghost);
+  font-size: var(--self-text-note);
+  text-decoration: line-through;
+}
+
+/* The picture, and its hour. */
+.self-made.self-sea {
+  line-height: 0;
+}
+.self-made canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  touch-action: none;
+  cursor: ew-resize;
+}
+.self-front canvas {
+  flex: 1;
+  min-height: 0;
+  object-fit: cover;
+  cursor: inherit;
+}
+.self-hours {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 15px 24px 17px;
+  line-height: 1.4;
+}
+.self-hour {
+  flex: none;
+  min-width: 118px;
+  font-weight: var(--self-strong);
+  font-variant-numeric: tabular-nums;
+}
+.self-hours input {
+  flex: 1;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  accent-color: var(--hb-ink);
+}
+.self-sea:not([data-made]) > .self-hours {
+  opacity: 0;
+}
+.self-front .self-hours {
+  background: var(--hb-paper);
+  cursor: default;
+}
+
+/* The list. */
+.self-list,
+.self-tab[data-of='flat'] {
+  --of: var(--self-note);
+}
+.self-list .self-in {
+  position: relative;
+  z-index: 2;
+  padding: 32px 34px 28px;
+}
+.self-list ul {
+  margin: 14px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.self-list li button {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 9px 8px;
+  border-radius: 12px;
+  font-size: var(--self-text-read);
+  text-align: left;
+}
+.self-list li button:hover {
+  background: var(--self-row);
+}
+.self-list i {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.55;
+  transition: all var(--vn-motion-duration-self-word) var(--vn-motion-easing-self-ticks);
+}
+.self-list [data-done] i {
+  border-color: var(--self-done);
+  background: var(--self-done) var(--self-tick) no-repeat center / 14px;
+  opacity: 1;
+}
+.self-list [data-done] button {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.self-list li[data-fresh] {
+  animation: self-comes var(--vn-motion-duration-self-added) var(--vn-motion-easing-self-added);
+}
+/* One writes on the note itself: it has no field of its own. */
+.self-thing.self-list input {
+  width: 100%;
+  height: 42px;
+  padding: 0 2px 0 35px;
+  outline: none;
+  font-size: var(--self-text-read);
+}
+.self-thing.self-list input::placeholder {
+  color: var(--self-soft);
+  opacity: 1;
+}
+
+@media (max-width: 719px) {
+  .self-letter .self-in {
+    padding: 24px 24px 20px;
+    font-size: var(--self-text-read);
+    line-height: 1.55;
+  }
+  .self-quotes {
+    inset: 28px 24px auto;
+    font-size: var(--self-text-read);
+  }
+  .self-weekend .self-in {
+    padding: 20px 14px;
+  }
+  .self-days {
+    gap: 8px;
+  }
+  .self-blocks :is(.self-block, .self-ghost) {
+    padding: 5px 7px;
+    font-size: var(--self-text-tiny);
+  }
+  .self-block .self-when {
+    font-size: var(--self-text-tiny);
+  }
+  .self-block em {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .self-made,
+  .self-made *,
+  .self-made *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

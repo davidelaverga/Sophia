@@ -1,0 +1,356 @@
+/* What is shared with everyone, on the wall of the room (OnTheWall.tsx). It is laid out in its own pixels, 1280 across, and its transform puts it
+   on the wall: what is written on it is `--k` times larger, so it is as large as on the page. */
+.wall {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  margin: 0;
+  color: var(--text);
+  transform-origin: 0 0;
+  --k: 1;
+}
+.wall:not([data-hung]) {
+  visibility: hidden;
+}
+/* Opened it is over whoever sits before it. */
+.wall[data-opened] {
+  z-index: 5;
+}
+.wall::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-wall);
+}
+.wall > .video {
+  background: none;
+}
+.wall > :is(.video, .wall-last) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  object-fit: contain;
+}
+/* Her light is on it while she sees it, and only then: from her side, and round the whole of it. */
+.wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: var(--vn-shadow-wall-lit);
+  box-shadow: var(--vn-shadow-wall-seen);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+}
+.wall[data-sees]::after {
+  opacity: 1;
+}
+/* A picture that may be an older one isn't as bright as what is so now. */
+.wall > :is(.video, .wall-last) {
+  transition: opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+}
+.wall[data-weak] > :is(.video, .wall-last) {
+  opacity: 0.55;
+}
+.wall-waits {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: calc(14px * var(--k));
+  font-weight: 500;
+  color: var(--text-2);
+  animation: wall-waits var(--vn-motion-duration-map-breath) var(--vn-motion-easing-settle) infinite alternate;
+}
+@keyframes wall-waits {
+  to {
+    opacity: 0.45;
+  }
+}
+.wall-press {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  cursor: zoom-in;
+}
+.wall[data-opened] > .wall-press {
+  cursor: crosshair;
+}
+.wall-press:focus-visible {
+  outline: calc(3px * var(--k)) solid var(--vn-color-board-hers);
+  outline-offset: calc(3px * var(--k));
+}
+
+/* Who points where: the tip of an arrow is there, and their name under it, off what they point at. */
+.wall-point {
+  position: absolute;
+  z-index: 1;
+  width: 0;
+  height: 0;
+  scale: var(--k);
+  pointer-events: none;
+  animation: wall-points var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+.wall-point > svg {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  overflow: visible;
+  fill: var(--vn-color-board-yours);
+  stroke: var(--vn-color-board-on);
+  stroke-linejoin: round;
+  stroke-width: 2px;
+}
+.wall-point > b {
+  position: absolute;
+  top: 17px;
+  left: 12px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--vn-color-board-yours);
+  color: var(--vn-color-board-on);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 24px;
+  white-space: nowrap;
+}
+/* On its way nothing is said on it. */
+.wall[data-flying] .wall-point {
+  opacity: 0;
+}
+.wall-point[data-left] > b {
+  right: 0;
+  left: auto;
+}
+.wall-point[data-mine] > svg {
+  fill: var(--vn-color-board-hers);
+}
+.wall-point[data-mine] > b {
+  background: var(--vn-color-board-hers);
+}
+@keyframes wall-points {
+  from {
+    opacity: 0;
+    scale: calc(var(--k) * 2.2);
+  }
+}
+/* Where one's own hand would: it goes with that, and is there only while it is over the picture. */
+.wall-hand {
+  opacity: 0;
+  animation: none;
+}
+.wall-press:hover + .wall-hand[data-at] {
+  opacity: 1;
+}
+/* Who points sees that they do, and no longer how to. */
+:is(.wall, .wall-over):has(> .wall-point[data-mine]) > .wall-hand.wall-hand {
+  opacity: 0;
+}
+.wall-hand > b {
+  top: 14px;
+  left: 14px;
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+/* The same over a picture of it in another window (PointsOver.tsx). */
+.wall-over {
+  position: absolute;
+  inset: 0;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  --k: 0.86;
+}
+
+/* A page shown to everyone (voice/PresentedReport.tsx). */
+.wall-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 22px;
+}
+.wall-page > * {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  margin: 0;
+  border: 0;
+}
+
+/* What is said of it is on the page itself, and goes with it (hang.ts): under it whose it is, and at its upper corner what there is to press. */
+:is(.wall-name, .wall-acts) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  width: 0;
+  height: 0;
+}
+.wall-name > button {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 24px;
+  white-space: nowrap;
+  cursor: pointer;
+  translate: -50% 0;
+}
+.wall-name > button > span {
+  margin-left: 7px;
+  color: var(--vn-color-violet-text);
+}
+.wall-acts > span {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 6px;
+}
+.wall-acts :is(.pill, .round) {
+  flex: none;
+  height: 36px;
+  border-color: transparent;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-map-bar);
+  color: var(--text);
+  white-space: nowrap;
+}
+.wall:fullscreen {
+  --k: 1 !important;
+}
+.wall:fullscreen .wall-hand {
+  display: none;
+}
+/* What the board says beside it is on the page too (OfShown.tsx): with a board that is read, only to be heard and for the keyboard. */
+.shown-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 600px) {
+  /* On a phone it is under the board, with whoever is in the call, who isn't in sight from there. */
+  .shown-said {
+    bottom: calc(var(--floor) + var(--dock-h, 48px) + var(--corner-h, 48px) + 32px);
+    left: 50%;
+    z-index: 3;
+    display: grid;
+    gap: 4px;
+    box-sizing: border-box;
+    width: min(420px, calc(100% - 28px));
+    height: auto;
+    padding: 14px 12px 12px;
+    border-radius: 24px;
+    background: var(--surface-raised);
+    box-shadow: var(--vn-shadow-map-bar);
+    color: var(--text);
+    clip-path: none;
+    translate: -50% 0;
+  }
+  .room-stage:has(> .shown-said) > .sophia-line {
+    display: none;
+  }
+  .shown-said :is(h2, p) {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+  }
+  .shown-said p {
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .shown-people {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin: 0;
+    padding: 10px 0 6px;
+    list-style: none;
+  }
+  .shown-people li {
+    display: grid;
+    gap: 5px;
+    justify-items: center;
+    width: 50px;
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .shown-people .now-face {
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    font-size: 15px;
+  }
+  .shown-said button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .shown-said em {
+    color: var(--text-2);
+    font-style: normal;
+    font-weight: 400;
+  }
+  .shown-said .shown-first {
+    background: var(--vn-pill-primary);
+    color: var(--vn-color-ink-on-ink);
+  }
+  /* Opened it has all of the window, over the foot too. */
+  .wall[data-opened],
+  .wall[data-opened] ~ .wall-acts {
+    z-index: 40;
+  }
+  .room-stage:has(> .wall[data-opened]) {
+    z-index: 30;
+  }
+  .wall[data-opened]::before {
+    border-radius: 0;
+    box-shadow: var(--vn-shadow-wall-whole);
+  }
+  .wall[data-opened] > :is(.video, .wall-last) {
+    border-radius: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall-waits,
+  .wall-point {
+    animation: none;
+  }
+}

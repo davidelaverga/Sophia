@@ -2,7 +2,6 @@
 // with Sophia's light at rest above the words.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Field } from '@sophia/ui'
-import { WRITE_TIMEOUT_MS } from '../api/timeouts.ts'
 import type { LightMode } from '../features/light/engine.ts'
 import type { Point } from '../features/light/motion.ts'
 import { SophiaLight } from '../features/light/SophiaLight.tsx'
@@ -17,9 +16,10 @@ import { ProviderButtons } from './ProviderButtons.tsx'
 import { SLOW_NOTE, useSlow } from './useSlow.ts'
 import { Mark } from './Mark.tsx'
 import { mailHome, NOT_AN_ADDRESS, plausibleEmail } from './mail-home.ts'
-import { CODE_NOT_CONFIRMED, EMAIL_NOT_CONFIRMED, FIRST_EMAIL_NOT_CONFIRMED, waitAfter } from './auth-words.ts'
+import { CODE_NOT_CONFIRMED, FIRST_EMAIL_NOT_CONFIRMED } from './auth-words.ts'
 import { SENT_HOW, SENT_TO } from './auth-words.ts'
 import { endsWithin } from './deadline.ts'
+import { AUTH_LIMIT_MS, sendInTime, useSendAgain } from './send-again.ts'
 
 /** Auth served by the local Supabase stack: sign-in emails land in Mailpit, not a real inbox. */
 const LOCAL_AUTH = /^http:\/\/(127\.0\.0\.1|localhost):54321/.test(import.meta.env.VITE_SUPABASE_URL ?? '')
@@ -383,23 +383,6 @@ export function EmailSignIn({ notice, ended, send = sendMagicLink, verify }: Ema
   )
 }
 
-/** How long a new email waits before it can be asked for again, in seconds: hosted Supabase Auth's own window per
- * address. Asked sooner, it answers how long is left, and the countdown takes that. */
-const RESEND_AFTER = 60
-
-/**
- * How long an email or a code may take before it is said not confirmed: Supabase's calls have no limit of their own,
- * and each is a write, which the Studio gives 90 s (CONTRIBUTING, «No wait is endless»; docs/plans/signin-limits.md).
- */
-const AUTH_LIMIT_MS = WRITE_TIMEOUT_MS
-
-/**
- * A sign-in email that ends: sent, refused, or not confirmed once a write's time has passed, said in `words` (a first
- * one, with no code field yet, says what still works if it arrives).
- */
-export const sendInTime = (sending: Promise<void>, words = EMAIL_NOT_CONFIRMED) =>
-  endsWithin(sending, AUTH_LIMIT_MS, words)
-
 /**
  * Send again, once the wait has passed: it counts down, sends, and says so. While it waits or sends it can't be
  * pressed (aria-disabled, so the focus stays on it). A refusal is said as one, in the screen's error colour, and waits
@@ -407,38 +390,7 @@ export const sendInTime = (sending: Promise<void>, words = EMAIL_NOT_CONFIRMED) 
  * a write's 90 s as not confirmed, and waits the window too, since the email may still arrive.
  */
 function SendAgain({ email, send }: { email: string; send: (email: string) => Promise<void> }) {
-  // Counted from when it may be asked again, not by subtracting ticks: a throttled background tab still reads true.
-  const [until, setUntil] = useState(() => Date.now() + RESEND_AFTER * 1000)
-  const [now, setNow] = useState(() => Date.now())
-  const [sending, setSending] = useState(false)
-  const [said, setSaid] = useState<{ text: string; failed: boolean }>({ text: '', failed: false })
-  // A long send says so once it has lasted, as every long wait in the Studio does.
-  const slow = useSlow(sending)
-  const left = Math.max(0, Math.ceil((until - now) / 1000))
-  useEffect(() => {
-    const tick = left > 0 ? setInterval(() => setNow(Date.now()), 1000) : undefined
-    return () => clearInterval(tick)
-  }, [left])
-  const waitFor = (seconds: number) => {
-    setNow(Date.now())
-    setUntil(Date.now() + seconds * 1000)
-  }
-  const waiting = left > 0 || sending
-  const again = async () => {
-    if (waiting) return
-    setSending(true)
-    setSaid({ text: 'Sending…', failed: false })
-    try {
-      await sendInTime(send(email))
-      setSaid({ text: 'Sent again. Only the newest link and code work.', failed: false })
-      waitFor(RESEND_AFTER)
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Could not send it again.'
-      setSaid({ text: message, failed: true })
-      waitFor(message === EMAIL_NOT_CONFIRMED ? RESEND_AFTER : waitAfter(message, RESEND_AFTER))
-    }
-    setSending(false)
-  }
+  const { left, waiting, said, slow, again } = useSendAgain(email, send)
   return (
     <p className="send-again">
       <button type="button" className="text-button" aria-disabled={waiting || undefined} onClick={() => void again()}>

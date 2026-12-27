@@ -1,0 +1,172 @@
+/* Who is at the door (LobbyPanel.tsx), where a project's sections live in the one room. The corner it has elsewhere is taken
+   here: by the canvas's field, and on a section's page by its way back to the map. So it is one line in their row, beside
+   them, in the field's own material, and covers nothing. With several waiting it is the list it always was, from that row
+   down. In the Studio, whose corner is free, it stays there. */
+.shell.shell:is(:has(> main.mapped), :has(.ws-as)) > .lobby {
+  /* What stands at the end of the row, and how far a report open beside the page pushes it. */
+  --taken: calc(16px + 268px);
+  --beside: 0px;
+  top: calc(var(--topbar) + 10px + var(--dock-notes-h, 0px));
+  right: calc(var(--beside) + var(--taken) + 12px);
+  padding: 12px 14px 8px 16px;
+  border-radius: 22px;
+  background: var(--vn-color-card-lead, var(--glass));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--vn-shadow-map-field);
+  transition: right var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+}
+.shell.shell:has(> .report-pane[data-size='side']) > .lobby {
+  --beside: var(--report-w);
+}
+/* The field is wider while it is used, and beside what is open. */
+.shell.shell:has(
+    > main.mapped .map-field:is(:focus-within, [data-open]),
+    > main.mapped .map[data-at='piece']:not([data-page])
+  )
+  > .lobby {
+  --taken: calc(16px + 384px);
+}
+/* «As a map», in the page's corner. */
+.shell.shell.shell:has(.ws-as) > .lobby {
+  --taken: calc(var(--ws-side, 24px) + 100px);
+  top: calc(var(--topbar) + 18px + var(--dock-notes-h, 0px));
+}
+
+/* One person: all of it on a line. What is said besides (the offer to be told, a decline taken back) goes under it. */
+.shell.shell:is(:has(> main.mapped), :has(.ws-as)) > .lobby:has(li):not(:has(li + li)) {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--gutter));
+  min-height: 44px;
+  padding: 5px 7px 5px 18px;
+}
+.shell.shell:is(:has(> main.mapped), :has(.ws-as)) > .lobby:has(li):not(:has(li + li)) {
+  & > :not(.lobby-head, ul) {
+    grid-column: 1 / -1;
+    width: 0;
+    min-width: 100%;
+    margin: 0;
+    padding: 0 0 6px;
+    border: 0;
+    text-align: left;
+  }
+  & > .lobby-said:empty {
+    padding: 0;
+  }
+  /* The person first, whatever is said about them after. */
+  & > .lobby-head,
+  & > ul {
+    order: -1;
+  }
+  .lobby-title {
+    padding: 0;
+  }
+  li {
+    padding: 0;
+  }
+  .lobby-who {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-right: 6px;
+  }
+  .lobby-name {
+    max-width: 180px;
+  }
+  .lobby-actions .pill {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 15px;
+  }
+}
+
+/* A decline that can be taken back, on a line too. */
+@media (min-width: 761px) {
+  .shell.shell:is(:has(> main.mapped), :has(.ws-as)) > .lobby:not(:has(li)) {
+    display: grid;
+    align-items: center;
+    width: max-content;
+    max-width: calc(100% - 2 * var(--gutter));
+    min-height: 44px;
+    padding: 5px 20px;
+  }
+  .shell.shell:is(:has(> main.mapped), :has(.ws-as)) > .lobby:not(:has(li)) .lobby-undo {
+    padding: 0;
+  }
+}
+
+/* No room in the row: over the canvas it stands at the foot, above «As a list», and on a phone above the field. */
+@media (max-width: 1000px) {
+  .shell.shell.shell.shell:has(> main.mapped) > .lobby {
+    top: auto;
+    right: auto;
+    bottom: 68px;
+    left: var(--ws-side, 24px);
+  }
+}
+@media (max-width: 720px) {
+  .shell.shell.shell.shell:has(> main.mapped) > .lobby {
+    right: 12px;
+    bottom: 130px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+  /* The field is gone while a piece is open, and its page leaves this much of the foot free (use-flights.ts). */
+  .shell.shell.shell.shell:has(> main.mapped .map[data-page]) > .lobby {
+    bottom: 82px;
+  }
+  /* What is open beside its piece has the foot; its canvas, no name at the top. */
+  .shell.shell.shell.shell:has(> main.mapped .map[data-at='piece']:not([data-page])) > .lobby {
+    top: calc(var(--topbar) + 10px);
+    bottom: auto;
+  }
+  /* Who is in the room is over who is at the door; over a page there is no place for both. */
+  .shell.shell:has(> .lobby) .map-people {
+    bottom: 216px;
+  }
+  .shell.shell:has(> .lobby) .map[data-page] .map-people {
+    display: none;
+  }
+  /* What is written goes out before it gets under it, as it does before the field (map.css). */
+  .shell.shell:has(> .lobby) .map .lands {
+    mask-image: linear-gradient(to top, transparent 206px, var(--ink) 236px);
+  }
+}
+/* A page on a phone has every corner taken: it makes room for the door, which stays in sight as the page goes by. */
+@media (max-width: 760px) {
+  .shell.shell.shell.shell:has(.ws-as) > .lobby {
+    position: sticky;
+    right: auto;
+    left: auto;
+    width: auto;
+    max-width: none;
+    margin: 8px 12px 0;
+  }
+  .shell.shell:has(.ws-as):has(> .lobby) .ws-as {
+    top: calc(var(--topbar) + 98px);
+  }
+}
+/* A hand's width holds the person and the answers whole, and what it is about over them. */
+@media (max-width: 760px) {
+  .shell.shell:is(:has(> main.mapped), :has(.ws-as)) > .lobby:has(li):not(:has(li + li)) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+    padding: 8px 8px 8px 16px;
+  }
+}
+/* A report covers a phone's page: the door is under its head, as it is over any other (artifacts.css). */
+@media (max-width: 760px) {
+  .shell.shell.shell.shell:has(> .report-pane:not([hidden])) > .lobby.lobby {
+    position: fixed;
+    top: calc(var(--topbar) + var(--dock-notes-h, 0px) + var(--report-top-h, 0px) + 8px);
+    right: var(--gutter);
+    bottom: auto;
+    left: var(--gutter);
+    margin: 0;
+  }
+}

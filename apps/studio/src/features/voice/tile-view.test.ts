@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { arrivalOrder, peopleTiles, tilesFor } from './tile-view.ts'
+import { arrivalOrder, facesIn, GALLERY_TILES, gridFor, MOST_FACES, peopleTiles, tilesFor } from './tile-view.ts'
 
 const person = (identity: string, over: { speaking?: boolean; local?: boolean } = {}) => ({
   identity,
@@ -78,5 +78,30 @@ describe('the tiles people get (Codex P2 on #380)', () => {
     assert.equal(peopleTiles(false, true), 7)
     assert.equal(peopleTiles(true, false), 4)
     assert.equal(peopleTiles(true, true), 3)
+  })
+})
+
+describe('how the faces lie', () => {
+  const [DESK, SMALL, PHONE] = [
+    { w: 1352, h: 700 },
+    { w: 1200, h: 540 },
+    { w: 362, h: 560 },
+  ]
+  it('has all of them in the room there is, each as large as they can be', () => {
+    for (const room of [DESK, SMALL, PHONE])
+      for (let count = 1; count <= 25; count += 1) {
+        const { cols, rows, wide } = gridFor(count, room)
+        assert.ok(cols * rows >= count && (cols - 1) * rows < count + rows, String(count))
+        assert.ok(cols * wide + (cols - 1) * 10 <= room.w + 1 && rows * (wide / 1.6) + (rows - 1) * 10 <= room.h + 1)
+      }
+  })
+  it('has two across on a phone', () => {
+    assert.equal(gridFor(6, PHONE).cols, 2)
+    assert.equal(gridFor(8, PHONE).cols, 2)
+  })
+  it('has as many faces as are still seen, and never fewer than before', () => {
+    assert.ok(facesIn(DESK) >= 19, String(facesIn(DESK)))
+    assert.ok(facesIn(PHONE) >= GALLERY_TILES)
+    assert.equal(facesIn({ w: 9000, h: 9000 }), MOST_FACES)
   })
 })

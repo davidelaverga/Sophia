@@ -7,6 +7,7 @@ import { KeysTip, TypeTip } from './KeysTip.tsx'
 import { Palette } from './Palette.tsx'
 import { ShortcutScope, useShortcuts } from './shortcuts.ts'
 import { ShortcutIndex } from './ShortcutIndex.tsx'
+import { grows } from './panel/worn.ts'
 import { setTheme } from './theme.ts'
 import { useCommands } from './useCommands.ts'
 
@@ -23,6 +24,8 @@ export function askCommands(what: Open): void {
 interface Props {
   /** Where the project has Search (`/`): the palette's Enter on nothing matching opens it. */
   onSearch?: (() => void) | undefined
+  /** The tip that names a key is said here too. */
+  tips?: boolean
 }
 
 /** What the page shows now: the root's own mark, which «Follow the system» moves without a choice changing. */
@@ -39,7 +42,10 @@ const onRoot = (tell: () => void) => {
  */
 function useLightCommand() {
   const light = useSyncExternalStore(onRoot, lightShown, () => false)
-  return {
+  // Where the pilot's look is on there is one appearance, its own: a command for another would do nothing.
+  const one = useSyncExternalStore(onRoot, grows, () => false)
+  if (one) return []
+  const command = {
     id: 'theme',
     words: light ? 'Switch to the dark room' : 'Switch to the light page',
     also: ['theme', 'dark', 'light', 'mode'],
@@ -47,9 +53,10 @@ function useLightCommand() {
     key: 'mod+shift+l',
     run: () => setTheme(lightShown() ? 'dark' : 'light'),
   }
+  return [command]
 }
 
-export function CommandsHost({ onSearch }: Props) {
+export function CommandsHost({ onSearch, tips = true }: Props) {
   const [open, setOpen] = useState<Open | null>(null)
   const scoped = useContext(ShortcutScope)
   useEffect(() => {
@@ -61,6 +68,7 @@ export function CommandsHost({ onSearch }: Props) {
   }, [scoped])
   const palette = () => setOpen('palette')
   const index = () => setOpen('index')
+  const light = useLightCommand()
   useCommands([
     { id: 'commands', words: 'Commands', group: 'do', key: 'mod+k', run: palette },
     {
@@ -71,7 +79,7 @@ export function CommandsHost({ onSearch }: Props) {
       also: ['keys', 'help', 'hotkeys'],
       run: index,
     },
-    useLightCommand(),
+    ...light,
   ])
   // The same index on ?, where it can be typed as a key: not listed twice.
   useShortcuts({ '?': index })
@@ -85,7 +93,7 @@ export function CommandsHost({ onSearch }: Props) {
       {open === 'palette' && <Palette onClose={close} onSearch={onSearch} />}
       {open === 'index' && <ShortcutIndex onClose={close} />}
       {/* The host in scope says them, the keys' first (type-anywhere-tip.md); one out of sight says nothing. */}
-      {scoped && (
+      {scoped && tips && (
         <>
           <KeysTip />
           <TypeTip />

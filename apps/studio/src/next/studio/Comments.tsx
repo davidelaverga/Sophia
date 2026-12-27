@@ -173,13 +173,12 @@ export function Regenerate({ count, label, asking, onAsk, result }: AskProps) {
   )
 }
 
-export function CommentsHead({ kept }: { kept: boolean }) {
+/** `mapped`: where each comment is pinned comes from a recorded map. Without one nothing is simulated: nothing can be pinned, and that is said. */
+export function CommentsHead({ kept, mapped }: { kept: boolean; mapped: boolean }) {
   return (
     <>
-      <h2 className="vt-head">
-        Comments <span className="vt-tag">{SIMULATED}</span>
-      </h2>
-      <p className="vt-note">{ELEMENTS_NOTE}</p>
+      <h2 className="vt-head">Comments {mapped && <span className="vt-tag">{SIMULATED}</span>}</h2>
+      {mapped && <p className="vt-note">{ELEMENTS_NOTE}</p>}
       {!kept && (
         <p className="vt-note" role="status">
           {NOT_KEPT}

@@ -26,6 +26,7 @@ export const shownTask = (t: ServedTask): ProjectTask => ({
   ownerName: t.ownerName,
   from: fromOf(t.origin),
   by: t.createdBy,
+  byName: t.createdByName,
   at: t.createdAt,
   doneBy: t.doneBy,
   doneAt: t.doneAt,
@@ -96,7 +97,7 @@ export const finishTask = (
   SERVED_TASKS
     ? callApi(
         `/api/v1/projects/${projectId}/tasks/${task.taskId}/done`,
-        { token, key, body: { expectedRevision: task.revision ?? 0 } },
+        { token, key, body: { expectedRevision: task.revision ?? 0 }, outlives: true },
         (v) => shownTask(parseProjectTask(v)),
       )
     : proposed.finishTask(token, projectId, task.taskId, key)

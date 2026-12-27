@@ -13,6 +13,7 @@ import { keptAfter, nextExpiry, undoable, type Declined } from './lobby-undo.ts'
 import { useLobbyDecision } from './useAccess.ts'
 import { lasted } from '../../app/time-words.ts'
 import { useNow } from '../../app/use-now.ts'
+import { WAY } from '../../app/way.ts'
 import { initialOf } from '../../app/profile.ts'
 import { useKnockAlert } from './useKnockAlert.ts'
 
@@ -135,6 +136,16 @@ interface HeadProps {
   onAdmitAll: () => void
 }
 
+/** On the pilot what they want is said: «at the door» of what was asked by everyone. */
+const atTheDoor = (count: number): string =>
+  WAY
+    ? count === 1
+      ? 'Wants to join the call'
+      : `${String(count)} want to join the call`
+    : count === 1
+      ? 'At the door'
+      : `${String(count)} at the door`
+
 function LobbyHead({ names, count, canDecide, busy, onDeclineAll, onAdmitAll }: HeadProps) {
   // Where the focus goes when a press it held goes (the notify offer).
   const title = useRef<HTMLParagraphElement>(null)
@@ -143,7 +154,7 @@ function LobbyHead({ names, count, canDecide, busy, onDeclineAll, onAdmitAll }: 
     <>
       <div className="lobby-head">
         <p ref={title} className="lobby-title" role="status" tabIndex={-1}>
-          {count === 1 ? 'At the door' : `${String(count)} at the door`}
+          {atTheDoor(count)}
           {/* The rows name them to the eye; the status, heard alone, names who waits too. */}
           {names && <span className="sr-only">: {names}</span>}
         </p>

@@ -187,6 +187,57 @@
         "$value": "#ffffff33",
         "$description": "A person's chip on the picture."
       }
+    },
+    "piece": {
+      "$description": "What each thing on Home is made of: a slab of the project's model, held up. A tool's request is a screen, a guest is a door with light behind it, someone's words are paper.",
+      "edge": {
+        "$value": "#cfc7e6",
+        "$description": "The side of a white slab, under its face."
+      },
+      "screen": {
+        "$value": "#211e2b",
+        "$description": "A tool's screen. White is 16.2:1 on it."
+      },
+      "screenHigh": {
+        "$value": "#322d42",
+        "$description": "The screen where the light meets it."
+      },
+      "screenInk": {
+        "$value": "#fbf8f3"
+      },
+      "screenInkSoft": {
+        "$value": "#bdb5d1",
+        "$description": "Meta on the screen: 8.3:1 on screen, 6.6:1 on screenHigh."
+      },
+      "screenWait": {
+        "$value": "#ffc78a",
+        "$description": "What waits on this person, said on the screen: 10.7:1."
+      },
+      "screenLine": {
+        "$value": "#ffffff14"
+      },
+      "light": {
+        "$value": "#fff1dc",
+        "$description": "The light behind a door."
+      },
+      "lightDeep": {
+        "$value": "#f6b978"
+      },
+      "leaf": {
+        "$value": "#e8e1f5",
+        "$description": "The door's leaf, and its side in the shade."
+      },
+      "leafShade": {
+        "$value": "#c9bde6"
+      },
+      "paper": {
+        "$value": "#fffaf3",
+        "$description": "Someone's own words. ink.secondary is 7.2:1 on it."
+      },
+      "guide": {
+        "$value": "#6d5bd05c",
+        "$description": "A line that says where something goes."
+      }
     }
   },
   "radius": {
@@ -338,6 +389,157 @@
           "spread": "0px"
         }
       ]
+    },
+    "piece": {
+      "$description": "A slab held up over the model: its side, and the shade it throws far under it.",
+      "$value": [
+        {
+          "color": "#cfc7e6",
+          "offsetX": "0px",
+          "offsetY": "2px",
+          "blur": "0px",
+          "spread": "0px"
+        },
+        {
+          "color": "#b7abd9",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "0px",
+          "spread": "0px"
+        },
+        {
+          "color": "#3c286e1f",
+          "offsetX": "0px",
+          "offsetY": "18px",
+          "blur": "34px",
+          "spread": "-10px"
+        },
+        {
+          "color": "#3c286e14",
+          "offsetX": "0px",
+          "offsetY": "44px",
+          "blur": "70px",
+          "spread": "-18px"
+        }
+      ]
+    },
+    "pieceLift": {
+      "$description": "The slab a person looks at or carries: higher, and its shade further off.",
+      "$value": [
+        {
+          "color": "#cfc7e6",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "0px",
+          "spread": "0px"
+        },
+        {
+          "color": "#b7abd9",
+          "offsetX": "0px",
+          "offsetY": "5px",
+          "blur": "0px",
+          "spread": "0px"
+        },
+        {
+          "color": "#3c286e29",
+          "offsetX": "0px",
+          "offsetY": "34px",
+          "blur": "54px",
+          "spread": "-14px"
+        },
+        {
+          "color": "#3c286e1a",
+          "offsetX": "0px",
+          "offsetY": "70px",
+          "blur": "96px",
+          "spread": "-24px"
+        }
+      ]
+    },
+    "pieceScreen": {
+      "$description": "The same slab, of a tool’s screen.",
+      "$value": [
+        {
+          "color": "#15121d",
+          "offsetX": "0px",
+          "offsetY": "2px",
+          "blur": "0px",
+          "spread": "0px"
+        },
+        {
+          "color": "#0d0b13",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "0px",
+          "spread": "0px"
+        },
+        {
+          "color": "#3c286e33",
+          "offsetX": "0px",
+          "offsetY": "20px",
+          "blur": "38px",
+          "spread": "-12px"
+        },
+        {
+          "color": "#3c286e1a",
+          "offsetX": "0px",
+          "offsetY": "46px",
+          "blur": "72px",
+          "spread": "-18px"
+        }
+      ]
+    },
+    "pieceViolet": {
+      "$description": "The same slab, of Sophia’s own light.",
+      "$value": [
+        {
+          "color": "#4636a3",
+          "offsetX": "0px",
+          "offsetY": "2px",
+          "blur": "0px",
+          "spread": "0px"
+        },
+        {
+          "color": "#372a86",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "0px",
+          "spread": "0px"
+        },
+        {
+          "color": "#5546b852",
+          "offsetX": "0px",
+          "offsetY": "20px",
+          "blur": "38px",
+          "spread": "-12px"
+        },
+        {
+          "color": "#5546b82e",
+          "offsetX": "0px",
+          "offsetY": "46px",
+          "blur": "72px",
+          "spread": "-18px"
+        }
+      ]
+    },
+    "pieceKey": {
+      "$description": "A key on a slab: something that will be pressed when the slab is larger.",
+      "$value": [
+        {
+          "color": "#cfc7e6",
+          "offsetX": "0px",
+          "offsetY": "1.5px",
+          "blur": "0px",
+          "spread": "0px"
+        },
+        {
+          "color": "#3c286e1a",
+          "offsetX": "0px",
+          "offsetY": "5px",
+          "blur": "10px",
+          "spread": "-4px"
+        }
+      ]
     }
   },
   "blur": {
@@ -423,6 +625,10 @@
       "focus": {
         "$value": "320ms"
       },
+      "piece": {
+        "$value": "560ms",
+        "$description": "A slab that changes shape: larger in the middle, or into the pill that says what a press came to."
+      },
       "reduced": {
         "$value": "120ms"
       },
@@ -451,6 +657,10 @@
       "$type": "cubicBezier",
       "settle": {
         "$value": [0.2, 0.8, 0.2, 1]
+      },
+      "spring": {
+        "$value": [0.3, 1.32, 0.5, 1],
+        "$description": "Past its place by a little and back: something with weight that is let go."
       },
       "orbBreathe": {
         "$value": [0.42, 0, 0.58, 1],

@@ -8,6 +8,7 @@ import type { Identity } from './dev-identity.ts'
 import { WARM_AT_MOST_MS } from './entry-progress.ts'
 import { open, reach, showing } from './entry.ts'
 import { nextFrames, wait } from './useOpening.ts'
+import { WAY } from './way.ts'
 import { likeliest, warmCode, warmProjects } from './warm.ts'
 
 /** Home's own first reads, for this person: their space and their projects (usePersonal.ts). */
@@ -35,7 +36,7 @@ export function OpeningPrepares({ identity }: { identity: Identity }): null {
   const reading = useIsFetching({ predicate: homeRead(identity.name) })
   const started = useRef(false)
   useEffect(() => {
-    if (reading > 0 || started.current || !showing()) return undefined
+    if (reading > 0 || started.current || !(WAY || showing())) return undefined
     return nextFrames(() => {
       started.current = true
       void prepare(client, identity)

@@ -3,17 +3,18 @@
 // there too. Nothing shows until the board is read, and nothing at all when the viewer is not its decider or it can no
 // longer be answered: the card's own press still opens the record.
 import { Button } from '@sophia/ui'
-import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { WorkDecisionAnswer } from '@sophia/contracts'
 import { answerKey, operationFor, sendAnswer, useAnswer } from '../../features/work/planning/answers.ts'
-import type { Disposition } from '../../features/work/planning/answers.ts'
-import type { BoardDecision, BoardView } from '../../features/work/planning/board-view.ts'
+import type { BoardDecision } from '../../features/work/planning/board-view.ts'
+import { useSlow } from '../../app/useSlow.ts'
 import { Tick } from '../surface/components/Tick.tsx'
 import type { Candidate } from './candidates.ts'
 import {
   answersHere,
   CHOICE_LABEL,
+  CHOICES_COMING,
   DECISION_SAID,
   decisionIdOf,
   decisionOn,
@@ -21,22 +22,22 @@ import {
   questionBeside,
   standsChosen,
 } from './decision-view.ts'
-
-export interface DecisionDeps {
-  /** Who is signed in (the token's subject), and the account's name in the query cache. */
-  viewerId: string | null
-  name: string
-  readBoard: (projectId: string, signal: AbortSignal) => Promise<BoardView>
-  /** Sends one answer and reads its receipt; a reply that never came is `unknown`. */
-  answer: (projectId: string, body: WorkDecisionAnswer) => Promise<Disposition>
-}
+import { Lines } from './Lines.tsx'
+import { AS_PRESS, parts, waysOf } from './thing-view.ts'
+import { useNeedBoard } from './use-need-board.ts'
+import type { DecisionDeps } from './use-need-board.ts'
 
 interface Props {
   candidate: Candidate
   deps: DecisionDeps
   now: number
   /** Told once the service has recorded the choice, so the card can say so and go. */
-  onRecorded: (candidateId: string) => void
+  onRecorded: (candidateId: string, choice: string) => void
+  /** What comes of an answer, said before one is given; and the way to what it is about. */
+  means?: string
+  about?: ReactNode
+  /** What there is in its place while it isn't read, and where it can't be answered here. */
+  otherwise?: ReactNode
 }
 
 /** Tells `onRecorded` once, when the answer first stands recorded. */
@@ -108,31 +109,29 @@ function useChanged(decisionId: string | null, conflicted: boolean, reread: () =
 /** The decision a card is about, as its project's board has it now, and the way to read that board again. */
 function useBoardDecision(candidate: Candidate, deps: DecisionDeps) {
   const projectId = candidate.ref.projectId
-  const board = useQuery({
-    queryKey: ['next-decision-board', projectId, deps.name],
-    queryFn: ({ signal }) => deps.readBoard(projectId ?? '', signal),
-    enabled: projectId !== null,
-  })
+  const board = useNeedBoard(projectId, deps)
   const found = board.data ? decisionOn(board.data, decisionIdOf(candidate)) : null
   const key = answerKey(found?.decision_id ?? '', found?.revision ?? 0, deps.viewerId)
-  return { found, id: found?.decision_id ?? null, key, projectId: projectId ?? '', reread: board.refetch }
+  const coming = projectId !== null && board.isPending && board.failureCount === 0
+  return { found, id: found?.decision_id ?? null, key, projectId: projectId ?? '', reread: board.refetch, coming }
 }
 
 /** That decision with its answer; no decision when it is not shown here. */
 function useDecision(candidate: Candidate, deps: DecisionDeps, now: number) {
-  const { found, id, key, projectId, reread } = useBoardDecision(candidate, deps)
+  const { found, id, key, projectId, reread, coming } = useBoardDecision(candidate, deps)
   const answer = useAnswer(key) ?? null
   const changed = useChanged(id, answer?.state === 'conflict', reread)
   const answerable = found !== null && answersHere(found, deps.viewerId, now)
   // Once an answer is out or in, or one was refused because the decision changed, what was shown stays to be read even
   // if the board no longer offers its choices here: they are then closed.
   const shown = answer !== null || changed || answerable
-  return { decision: shown ? found : null, projectId, answer, changed, answerable }
+  return { decision: shown ? found : null, projectId, answer, changed, answerable, coming }
 }
 
 interface ShownProps {
   decision: BoardDecision
   answer: Answered
+  means: string | undefined
   /** The decision's whole question, when the card's sentence does not carry it (questionBeside). */
   question: string | null
   /** An answer to an earlier revision of it was refused because it had changed. */
@@ -142,26 +141,45 @@ interface ShownProps {
   onChoose: (choice: string) => void
 }
 
+/** Its choices, each at the end of its way where every one is said whole on a line (thing-view.ts). */
+function Choices({ decision, answer, answerable, pressed, onChoose }: ShownProps & { pressed: string | null }) {
+  const offered = answer !== null || answerable
+  const labels = decision.choices.map((c) => c.label)
+  const forks = parts(labels)
+  const { ways, h } = waysOf(labels, AS_PRESS, labels.length)
+  return (
+    <div className="vd-choices" role="group" aria-label={CHOICE_LABEL} data-forks={forks || undefined}>
+      {forks && <Lines {...{ ways, h }} chosen={decision.choices.findIndex((c) => c.key === pressed)} />}
+      {decision.choices.map((c) => (
+        <Choice
+          key={c.key}
+          label={c.label}
+          chosen={pressed === c.key}
+          going={answer?.state === 'sending' && pressed === c.key}
+          open={offered && operationFor(answer, c.key, () => 'try') !== null}
+          onChoose={() => onChoose(c.key)}
+        />
+      ))}
+    </div>
+  )
+}
+
+const Before = ({ question, means }: Pick<ShownProps, 'question' | 'means'>) => (
+  <>
+    {question && <p className="vd-question">{question}</p>}
+    {means && <p className="hb-teach">{means}</p>}
+  </>
+)
+
 /** The question when the card does not say it whole, the choices and, under them, what the answer came to. */
-function Shown({ decision, answer, question, changed, answerable, onChoose }: ShownProps) {
+function Shown(props: ShownProps) {
+  const { decision, answer, question, changed, means } = props
   const state = answer?.state ?? (changed ? 'conflict' : null)
   const pressed = answer !== null && state !== null && standsChosen(state) ? answer.chosen : null
-  const offered = answer !== null || answerable
   return (
     <div className="vd" data-decision={decision.decision_id} data-revision={decision.revision}>
-      {question && <p className="vd-question">{question}</p>}
-      <div className="vd-choices" role="group" aria-label={CHOICE_LABEL}>
-        {decision.choices.map((c) => (
-          <Choice
-            key={c.key}
-            label={c.label}
-            chosen={pressed === c.key}
-            going={state === 'sending' && pressed === c.key}
-            open={offered && operationFor(answer, c.key, () => 'try') !== null}
-            onChoose={() => onChoose(c.key)}
-          />
-        ))}
-      </div>
+      <Before question={question} means={state === null ? means : undefined} />
+      <Choices {...props} pressed={pressed} />
       <p className="vs-result vd-said" role="status" aria-live="polite" data-phase={state ? phaseOf(state) : 'idle'}>
         {state === 'recorded' && <Tick />}
         {state ? DECISION_SAID[state] : ''}
@@ -170,18 +188,34 @@ function Shown({ decision, answer, question, changed, answerable, onChoose }: Sh
   )
 }
 
-export function DecisionChoices({ candidate, deps, now, onRecorded }: Props) {
-  const { decision, projectId, answer, changed, answerable } = useDecision(candidate, deps, now)
-  useRecorded(answer?.state === 'recorded', () => onRecorded(candidate.id))
-  if (!decision) return null
+/** For as long as this its choices are waited for, before what there is without them is offered. */
+const WAITS = 2400
+/** Where its choices will be: nothing else is offered there first, to be taken away as they come. */
+const Coming = () => (
+  <div className="hb-coming" role="status" aria-label={CHOICES_COMING}>
+    <i />
+    <i />
+  </div>
+)
+
+export function DecisionChoices({ candidate, deps, now, onRecorded, means, about, otherwise = null }: Props) {
+  const { decision, projectId, answer, changed, answerable, coming } = useDecision(candidate, deps, now)
+  const late = useSlow(coming, WAITS)
+  const chose = decision?.choices.find((c) => c.key === answer?.chosen)?.label ?? ''
+  useRecorded(answer?.state === 'recorded', () => onRecorded(candidate.id, chose))
+  if (!decision) return coming && !late && otherwise !== null ? <Coming /> : otherwise
   return (
-    <Shown
-      decision={decision}
-      answer={answer}
-      question={questionBeside(decision, candidate)}
-      changed={changed}
-      answerable={answerable}
-      onChoose={(choice) => send(decision, projectId, answer, choice, deps)}
-    />
+    <>
+      <Shown
+        decision={decision}
+        answer={answer}
+        {...{ means }}
+        question={questionBeside(decision, candidate)}
+        changed={changed}
+        answerable={answerable}
+        onChoose={(choice) => send(decision, projectId, answer, choice, deps)}
+      />
+      {answer === null && about}
+    </>
   )
 }

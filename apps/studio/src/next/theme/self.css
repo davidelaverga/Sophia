@@ -1,0 +1,176 @@
+/* What the things Sophia makes with someone in their own space (next/self/things/things.css) take their values from, by day and in the
+   evening. Paper, ink and what is hers are the board's (board.css); here is what they have of their own: her light on them, the marks on
+   a letter, what the pieces of a weekend are on, and how each of them moves. */
+/* A paper goes from one colour to another little by little, all of it at once: at its top, at its foot, and what is laid on it. */
+@property --self-top {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --self-low {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --self-day {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f5f4f8;
+}
+
+:is(.places[data-face], .vh-home[data-boards]) {
+  --self-scheme: light;
+  --self-soft: var(--hb-soft);
+  --self-yours: #8f4714;
+  --self-line: rgb(30 28 44 / 0.1);
+  /* The person's own voice, as it is heard. */
+  --self-voice: #d9762c;
+  --self-heard: rgb(217 118 44 / 0.22);
+  /* Her light, on what she is by. */
+  --self-lit: rgb(var(--feels) / 0.16);
+  /* Her light on the page, in the colour of what she feels: set there, by the stage (next/self/feels.ts). */
+  --feels: 113 91 217;
+  --self-glow: radial-gradient(closest-side, rgb(var(--feels) / 0.15), rgb(var(--feels) / 0.055) 44%, transparent);
+  --self-near: rgb(125 104 236 / 0.1);
+  /* Her, where the page has nothing to draw her with. */
+  --self-ball: radial-gradient(circle at 42% 34%, #ffffff, #b9a9ff 12%, #6d5bd0 46%, #4331a8);
+  /* What the person said is marked as with a pen; what is hers, with her light. */
+  --self-mark: rgb(236 150 84 / 0.26);
+  --self-idea: rgb(125 104 236 / 0.08);
+  --self-writes: rgb(125 104 236 / 0.12);
+  --self-new: rgb(125 104 236 / 0.22);
+  --self-came: rgb(125 104 236 / 0.2);
+  /* A day of the weekend, and what is on it. */
+  /* A little of the ink over its paper, and so of its colour. */
+  --self-day: rgb(23 22 28 / 0.028);
+  --self-peach: #f8e4d7;
+  --self-mint: #dcebe2;
+  --self-note: #fff6dc;
+  /* The papers one may like things on, and the letters of a book. */
+  /* Each at its top, nearly the page's own, and at its foot; and as it is shown to be chosen, where it has to be told from the rest. */
+  --self-peach-top: #fffbf8;
+  --self-peach-low: #fcf1e9;
+  --self-peach-dot: #f6d9c7;
+  --self-mint-top: #fbfefc;
+  --self-mint-low: #eef6f1;
+  --self-mint-dot: #cde4d6;
+  --self-sky-top: #fbfcff;
+  --self-sky-low: #edf3fb;
+  --self-sky-dot: #cbdcf5;
+  --self-night-top: #2e2c39;
+  --self-night: #24222e;
+  --self-night-ink: #f4f1fb;
+  --self-night-soft: #b8b3c9;
+  --self-night-yours: #f0a468;
+  --self-blank: #ffffff;
+  --self-block-ink: #17161c;
+  --self-block-soft: #5d5966;
+  --self-book: ui-serif, Charter, 'Iowan Old Style', Georgia, Cambria, serif;
+  --self-train: #1b1a20;
+  --self-train-ink: #fbfafc;
+  /* The list is on a note. */
+  --self-row: rgb(120 90 20 / 0.08);
+  --self-done: var(--hb-ink);
+  --self-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7.4 5.8 10 11 4.2' fill='none' stroke='%23fff6dc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --vn-shadow-self: 0 1px 2px rgb(30 28 44 / 0.05), 0 14px 34px -10px rgb(30 28 44 / 0.16);
+  --vn-shadow-self-up: 0 2px 4px rgb(30 28 44 / 0.06), 0 28px 60px -16px rgb(30 28 44 / 0.28);
+  /* Behind the field it stands on the page's own edge. */
+  --vn-shadow-self-away: 0 0 0 1px var(--self-line), 0 -30px 120px -20px rgb(30 28 44 / 0.2);
+  --vn-shadow-self-takes: 0 0 0 4px rgb(125 104 236 / 0.5), var(--vn-shadow-self-up);
+  /* The field, with what didn't get there. */
+  --vn-shadow-self-back: 0 0 0 2px var(--self-yours), var(--vn-shadow-self-up);
+  /* The field, while it is written in. */
+  --vn-shadow-self-field: 0 0 0 2px var(--hb-hers), var(--vn-shadow-self-up);
+  --vn-shadow-self-new: 0 0 0 3px var(--self-new);
+  --vn-shadow-self-came: 0 0 0 2px var(--self-came);
+  /* A word that is asked about, or was put right, as marked with a pen. */
+  --vn-shadow-self-word: 0 0 0 4px var(--self-mark);
+  /* The one that is chosen, of several colours. */
+  --vn-shadow-self-chosen: 0 0 0 3px var(--hb-paper), 0 0 0 5px var(--hb-ink);
+  --vn-shadow-self-chosen-night: 0 0 0 3px var(--self-night), 0 0 0 5px var(--self-night-ink);
+  --vn-shadow-self-edge: inset 0 0 0 1px var(--self-line);
+  --vn-shadow-self-unsure: inset 0 0 0 2px var(--hb-stop);
+  --vn-shadow-self-no: inset 0 0 0 2px var(--hb-stop), var(--vn-shadow-self-up);
+  --vn-shadow-self-ghost: inset 0 0 0 1.5px var(--self-yours);
+  --vn-motion-duration-self-press: 200ms;
+  --vn-motion-duration-self-lifts: 250ms;
+  --vn-motion-duration-self-word: 300ms;
+  --vn-motion-duration-self-quote: 350ms;
+  --vn-motion-duration-self-flies: 450ms;
+  --vn-motion-duration-self-comes: 500ms;
+  --vn-motion-duration-self-added: 600ms;
+  --vn-motion-duration-self-marks: 900ms;
+  /* What was put in stays lit until it was read, and then it is one more word. */
+  --vn-motion-duration-self-settles: 1000ms;
+  --vn-motion-duration-self-read: 2400ms;
+  /* What goes on, for as long as it does. */
+  /* Six sizes and three weights, each a step from the next: what is by the way, what is pressed, what is read, a letter, a title; and what she says large,
+     by the window. */
+  --self-text-tiny: 12px;
+  --self-text-note: 13px;
+  --self-text-label: 15px;
+  --self-text-read: 17px;
+  --self-text-letter: 20px;
+  --self-text-title: 24px;
+  --self-strong: 600;
+  --vn-motion-duration-self-dyes: 1500ms;
+  /* What is written turns halfway, where it is read as well on the one as on the other. */
+  --vn-motion-duration-self-inks: 180ms;
+  --vn-motion-duration-self-half: 600ms;
+  --vn-motion-duration-self-waits: 1500ms;
+  --vn-motion-easing-self-breathes: ease-in-out;
+  --vn-motion-easing-self-word: cubic-bezier(0.2, 1.2, 0.4, 1);
+  --vn-motion-easing-self-added: cubic-bezier(0.2, 1.3, 0.4, 1);
+  --vn-motion-easing-self-arrives: cubic-bezier(0.2, 1.4, 0.4, 1);
+  --vn-motion-easing-self-ticks: cubic-bezier(0.2, 1.6, 0.4, 1);
+  --vn-motion-easing-self-goes: cubic-bezier(0.3, 0.7, 0.2, 1);
+  --vn-motion-easing-self-press: cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+:is(.places[data-face], .vh-home[data-boards])[data-evening] {
+  --self-scheme: dark;
+  --self-soft: #b3aeab;
+  --self-yours: #f0a468;
+  --self-line: rgb(255 255 255 / 0.12);
+  --self-voice: #f0a468;
+  --self-heard: rgb(240 164 104 / 0.26);
+  --self-lit: rgb(var(--feels) / 0.28);
+  --self-glow: radial-gradient(closest-side, rgb(var(--feels) / 0.2), rgb(var(--feels) / 0.07) 44%, transparent);
+  --self-near: rgb(150 130 255 / 0.18);
+  --self-mark: rgb(240 164 104 / 0.3);
+  --self-idea: rgb(150 130 255 / 0.08);
+  --self-writes: rgb(150 130 255 / 0.12);
+  --self-new: rgb(150 130 255 / 0.22);
+  --self-came: rgb(150 130 255 / 0.2);
+  --self-day: rgb(255 255 255 / 0.06);
+  --self-peach: #4a3a32;
+  --self-mint: #2e4038;
+  --self-note: #3a352a;
+  --self-peach-top: #2b2928;
+  --self-peach-low: #352e2a;
+  --self-peach-dot: #6b5040;
+  --self-mint-top: #272b2a;
+  --self-mint-low: #28322d;
+  --self-mint-dot: #3f5f50;
+  --self-sky-top: #272a2f;
+  --self-sky-low: #28303a;
+  --self-sky-dot: #42587a;
+  --self-night-top: #17161f;
+  --self-night: #12111a;
+  --self-blank: #26272c;
+  --self-block-ink: #f4f1ec;
+  --self-block-soft: #b3aeab;
+  --self-train: #f4f1ec;
+  --self-train-ink: #1c1b1f;
+  --self-done: #8b8069;
+  --vn-shadow-self: 0 1px 2px rgb(10 9 14 / 0.3), 0 16px 34px -12px rgb(10 9 14 / 0.5);
+  --vn-shadow-self-up: 0 2px 4px rgb(10 9 14 / 0.3), 0 30px 60px -16px rgb(10 9 14 / 0.66);
+  --vn-shadow-self-takes: 0 0 0 4px rgb(150 130 255 / 0.5), var(--vn-shadow-self-up);
+}
+
+/* What comes first on Home is on light paper in the evening too (board.css): what is said on it is in the colours of the day. */
+.vh-home[data-boards][data-evening] .hb-lead {
+  --self-soft: var(--hb-soft);
+  --self-yours: #8f4714;
+  --self-line: rgb(30 28 44 / 0.1);
+}

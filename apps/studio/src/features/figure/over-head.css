@@ -1,0 +1,225 @@
+/* Over someone's head at the table (OverHead.tsx): each comes out of them and is gone. */
+.over-head {
+  position: absolute;
+  top: calc(var(--size) * 0.03);
+  left: 50%;
+  z-index: 3;
+  width: 0;
+  height: 0;
+}
+.over-emoji {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}
+.over-emoji-is,
+.over-hand {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  font-size: calc(var(--size) * 0.23);
+  line-height: 1;
+  translate: -50% 0;
+}
+.over-emoji-is {
+  animation: over-pop var(--motion-breath) var(--ease) both;
+}
+@keyframes over-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(70%) scale(0.2) rotate(-18deg);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(-22%) scale(1.18) rotate(7deg);
+  }
+  20% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(-12%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70%) scale(0.9);
+  }
+}
+.over-hand {
+  transform-origin: 50% 100%;
+  animation: over-hand var(--motion-pulse) var(--ease-in-out) infinite alternate;
+}
+@keyframes over-hand {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+/* The jump's bits go up from the head and lie on the table. */
+.over-emoji > i {
+  position: absolute;
+  width: 6px;
+  height: 9px;
+  border-radius: 1.5px;
+  background: var(--halo-text);
+  animation: over-falls var(--motion-breath) var(--ease-in-out) both;
+  animation-delay: calc(var(--late) * var(--motion-fast));
+}
+.over-emoji > i[data-of='1'] {
+  background: rgb(var(--warm-rgb));
+}
+.over-emoji > i[data-of='2'] {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(var(--halo-rgb) / 0.55);
+}
+.over-emoji > i[data-of='3'] {
+  background: var(--surface-raised);
+}
+@keyframes over-falls {
+  0% {
+    opacity: 0;
+    transform: translate(0, 20px) scale(0.3);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(calc(var(--to-x) * 0.5), var(--up)) rotate(calc(var(--turn) * 0.3));
+  }
+  58%,
+  80% {
+    opacity: 1;
+    transform: translate(var(--to-x), calc(var(--size) * 0.92)) rotate(var(--turn)) scaleY(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--to-x), calc(var(--size) * 0.92)) rotate(var(--turn)) scaleY(0.55);
+  }
+}
+.over-emoji > b {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  font-size: calc(var(--size) * 0.1);
+  font-weight: 400;
+  line-height: 1;
+  animation: over-floats var(--motion-breath) var(--ease) both;
+}
+.over-emoji > b::before {
+  content: '❤️';
+}
+.over-emoji > b[data-of='0'] {
+  --to-x: -38px;
+}
+.over-emoji > b[data-of='1'] {
+  --to-x: 34px;
+  animation-delay: var(--motion-fast);
+}
+.over-emoji > b[data-of='2'] {
+  --to-x: -12px;
+  animation-delay: var(--motion-slow);
+}
+@keyframes over-floats {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.3);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--to-x)), -64px) scale(1);
+  }
+}
+
+/* What they wrote: paper, as everything written in the room is. */
+.over-note {
+  position: absolute;
+  bottom: var(--up);
+  left: var(--aside);
+  width: 208px;
+  display: flex;
+  justify-content: center;
+  translate: -50% 0;
+  /* Read as large from anywhere, as a name is (gathered.css). */
+  scale: calc(1 / var(--go-k, 1));
+  transform-origin: 50% 100%;
+}
+.over-note-is {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  padding: 7px 11px 8px;
+  border-radius: var(--r-3);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 17px;
+  text-align: left;
+  text-wrap: pretty;
+  box-shadow: var(--elev-turn);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  transform-origin: calc(50% - var(--aside)) calc(100% + var(--up));
+  animation: over-says var(--motion-slow) var(--ease) both;
+}
+/* From the note to who wrote it. */
+.over-note::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - var(--aside));
+  width: 1.5px;
+  height: max(5px, calc(var(--up) - var(--under) - 3px));
+  background: linear-gradient(var(--surface-raised), rgb(var(--sheen-rgb) / 0.35));
+  animation: over-says var(--motion-slow) var(--ease) both;
+}
+@keyframes over-says {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.over-note[data-asks] > .over-note-is {
+  outline: 1px solid rgb(var(--warm-rgb) / 0.4);
+  outline-offset: -1px;
+}
+/* For Sophia, it goes to her light once it was read. */
+.over-note[data-to='sophia'] > .over-note-is {
+  animation:
+    over-says var(--motion-slow) var(--ease) both,
+    over-to-her var(--motion-flourish) var(--ease-in-out) var(--note-reads, 3s) forwards;
+}
+.over-note[data-to='sophia']::after {
+  animation: over-gone var(--motion-base) var(--ease) var(--note-reads, 3s) forwards;
+}
+@keyframes over-to-her {
+  to {
+    opacity: 0;
+    transform: translate(var(--her-x, 0), var(--her-y, 0)) scale(0.08);
+  }
+}
+@keyframes over-gone {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .over-emoji-is,
+  .over-hand,
+  .over-note-is,
+  .over-note::after {
+    animation: none !important;
+  }
+  .over-emoji > :is(i, b) {
+    display: none;
+  }
+}
+/* Over the heads already: the corner's own list and its line of the last message are only said, not seen. */
+.room-stage:has(> .gathered > [data-table]) :is(.reactions, .chat-peek-line) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}

@@ -1,40 +1,12 @@
-import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Identity } from '../../app/dev-identity.ts'
-import { getMission, setNoteConsent } from '../../api/mission.ts'
-import { missionKey } from '../mission/mission-view.ts'
+import { WAY } from '../../app/way.ts'
+import { useNoteConsent } from '../mission/use-note-consent.ts'
+import { STAYS } from '../voice/stays.ts'
 
-function useContinuity({
-  projectId,
-  identity,
-  cursor,
-}: {
-  projectId: string
-  identity: Identity
-  cursor: string | undefined
-}) {
-  const cache = useQueryClient()
-  const mission = useQuery({
-    queryKey: [...missionKey(projectId), identity.name, cursor],
-    queryFn: () => getMission(identity.token, projectId),
-  })
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const choose = async (consent: 'accepted' | 'declined') => {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      await setNoteConsent(identity.token, projectId, consent)
-    } catch {
-      setError('Not confirmed: check the brief before trying again.')
-    } finally {
-      await cache.invalidateQueries({ queryKey: missionKey(projectId) })
-      setBusy(false)
-    }
-  }
-  return { mission, busy, error, choose }
-}
+/** On the pilot it is asked in the words the room asks it in (voice/HearMe.tsx). */
+const ASKS = WAY
+  ? { asks: `${STAYS.asks} Everyone in this project can read them.`, yes: 'Take notes', no: 'No notes' }
+  : { asks: 'Keep notes from your turns? Members can read them.', yes: 'Allow', no: 'No thanks' }
 
 interface Props {
   projectId: string
@@ -50,31 +22,31 @@ interface Props {
  * the bar, so the answer is already known when the bar appears and nothing pops in after it.
  */
 export function ContinuityChoice({ withBar, ...props }: Props) {
-  const { mission, busy, error, choose } = useContinuity(props)
+  const { mission, busy, failed, choose } = useNoteConsent(props)
   const policy = mission.data?.notePolicy
   if (!withBar || !policy || policy.capture === 'off' || policy.consent !== 'unset') return null
   return (
     <div className="continuity-choice">
-      <p>Keep notes from your turns? Members can read them.</p>
+      <p>{ASKS.asks}</p>
       <button
         type="button"
         className="pill"
-        aria-label="Allow: shared notes from my turns"
+        aria-label={`${ASKS.yes}: shared notes from my turns`}
         disabled={busy}
         onClick={() => void choose('accepted')}
       >
-        Allow
+        {ASKS.yes}
       </button>
       <button
         type="button"
         className="text-button"
-        aria-label="No thanks: keep no notes from my turns"
+        aria-label={`${ASKS.no}: keep no notes from my turns`}
         disabled={busy}
         onClick={() => void choose('declined')}
       >
-        No thanks
+        {ASKS.no}
       </button>
-      {error && <p role="status">{error}</p>}
+      {failed && <p role="status">Not confirmed: check the brief before trying again.</p>}
     </div>
   )
 }

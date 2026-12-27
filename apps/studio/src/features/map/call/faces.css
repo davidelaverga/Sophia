@@ -1,0 +1,188 @@
+/* The call as faces (voice/VideoStage.tsx, on the pilot): on paper, with nothing of the room behind it, and each as large as there is room for. */
+:root[data-world] .vw canvas {
+  transition: opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+}
+:root:has(.room-stage[data-faces]) .vw canvas {
+  opacity: 0;
+}
+:root:has(.room-stage[data-faces]) .vw {
+  background: var(--vn-faces-ground);
+}
+.room-stage[data-faces] :is(.gallery, .present) {
+  top: 56px;
+  bottom: calc(var(--floor) + var(--dock-h, 48px) + 22px);
+}
+.room-stage[data-faces] .gallery {
+  gap: 10px;
+}
+.room-stage[data-faces] .gallery .tile {
+  width: min(
+    calc((100cqw - (var(--cols) - 1) * 10px) / var(--cols)),
+    calc((100cqh - (var(--rows) - 1) * 10px) / var(--rows) * 1.6)
+  );
+}
+.room-stage[data-faces] .present {
+  gap: 12px;
+}
+.room-stage[data-faces] .tile {
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-seat-soft);
+}
+/* Who is heard, or asks for a turn, is told by an edge that is over their picture. */
+.room-stage[data-faces] .tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 3px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+/* What someone wears is behind them too, lighter: two without a camera aren't told apart by their names alone. */
+.room-stage[data-faces] .tile > .face {
+  --behind: color-mix(in srgb, var(--wears) 38%, color-mix(in srgb, var(--text) 11%, var(--surface-raised)));
+  background: var(--behind);
+  outline: 100vmax solid var(--behind);
+}
+.room-stage[data-faces] .tile[data-speaking] {
+  box-shadow: var(--vn-shadow-seat-soft);
+}
+.room-stage[data-faces] .tile[data-speaking]::after {
+  border-color: var(--vn-color-violet-text);
+}
+.room-stage[data-faces] .tile[data-hand]::after {
+  border-color: var(--vn-color-warm-you, var(--warm));
+}
+.room-stage[data-faces] .tile > * {
+  z-index: 0;
+}
+.room-stage[data-faces] .tile > :is(.tile-name, .tile-pin, .tile-hand) {
+  z-index: 1;
+}
+.room-stage[data-faces] .tile-name {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--surface-raised);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--text);
+  font-size: 13px;
+  --text: var(--vn-color-ink-primary);
+  --text-2: var(--vn-color-ink-secondary);
+}
+.room-stage[data-faces] .sophia-tile {
+  background: color-mix(in srgb, var(--vn-color-violet-text) 9%, var(--surface-raised));
+}
+/* Her light is over her own tile, which is only where she is. */
+.room-stage.room-stage[data-faces] > .light {
+  z-index: 3;
+  scale: none;
+  translate: none;
+  pointer-events: none;
+}
+.room-stage[data-faces] .screen-main {
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-map-panel);
+}
+.room-stage[data-faces] .screen-main > .video {
+  border-radius: inherit;
+  background: none;
+}
+/* Who shows it is over it, and before nothing of it. */
+@media (min-width: 600.02px) {
+  .room-stage[data-faces] .screen-main {
+    overflow: visible;
+  }
+  .room-stage.room-stage[data-faces] .screen-main figcaption {
+    bottom: calc(100% + 9px);
+    left: 0;
+    padding-inline: 4px;
+    background: none;
+    box-shadow: none;
+  }
+}
+.room-stage[data-faces] .screen-main figcaption {
+  gap: 6px 14px;
+  min-height: 28px;
+  padding: 2px 12px;
+  border-radius: 9px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-map-bar);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--vn-color-ink-primary);
+  font-size: 13px;
+  font-weight: 500;
+  --text: var(--vn-color-ink-primary);
+  --text-2: var(--vn-color-ink-secondary);
+}
+.room-stage[data-faces] .screen-main figcaption em {
+  color: var(--vn-color-ink-secondary);
+  font-style: normal;
+  font-weight: 400;
+}
+/* What is seen of someone on their way back to their seat. */
+.faces-ghost {
+  position: fixed;
+  z-index: 8;
+  overflow: hidden;
+  border-radius: 20px;
+  pointer-events: none;
+}
+.faces-ghost > canvas {
+  position: absolute;
+  bottom: -19%;
+  left: 50%;
+  height: 134%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+}
+.faces-ghost[data-film] > canvas {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  translate: none;
+}
+.room-stage[data-faces] .tile-pin {
+  width: 32px;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: var(--surface-raised);
+}
+.room-stage[data-faces] > .her-name {
+  width: max-content;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .room-stage[data-faces] :is(.gallery, .present) {
+    top: 70px;
+    bottom: calc(var(--floor) + var(--dock-h, 48px) + var(--corner-h, 48px) + 30px);
+  }
+  /* A shared screen is over the faces, as tall as it is, and they have the rest. */
+  .room-stage[data-faces] .present {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .room-stage[data-faces] .screen-main {
+    aspect-ratio: 16 / 10.6;
+  }
+  .room-stage[data-faces] .screen-main > .video {
+    object-position: 50% 0;
+  }
+  .room-stage[data-faces] .tile-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: auto;
+  }
+  .room-stage[data-faces] .tile-name {
+    height: 22px;
+    font-size: 12px;
+  }
+}

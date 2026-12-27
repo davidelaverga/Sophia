@@ -31,6 +31,7 @@ export type IconName =
   | 'home'
   | 'forward'
   | 'back'
+  | 'edit'
   | 'reply'
   | 'stop'
   | 'search'
@@ -38,6 +39,8 @@ export type IconName =
   | 'floor'
   | 'sophia'
   | 'sophiaOff'
+  | 'ear'
+  | 'earOff'
   | 'eye'
   | 'eyeOff'
   | 'speaker'
@@ -54,6 +57,12 @@ export type IconName =
   | 'panel'
 
 const slash = <path d="M4 4l16 16" />
+const ear = (
+  <>
+    <path d="M7 9.2a5.6 5.6 0 0 1 11.2 0c0 4.7-4.7 5.1-4.7 9.1a2.9 2.9 0 0 1-5.6.9" />
+    <path d="M10.1 9.6a2.5 2.5 0 0 1 5 0c0 1.9-2.3 2-2.3 3.9" />
+  </>
+)
 const mic = (
   <>
     <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -178,6 +187,7 @@ const PATHS: Record<IconName, ReactNode> = {
   home: <path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z" />,
   forward: <path d="M9.5 6.5 15 12l-5.5 5.5" />,
   back: <path d="M14.5 6.5 9 12l5.5 5.5" />,
+  edit: <path d="m14.6 6 3.4 3.4L8.6 18.8l-4 .6.6-4z" />,
   reply: <path d="M10 6 5 11l5 5M5 11h9a5 5 0 0 1 5 5v2" />,
   stop: <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" />,
   search: (
@@ -206,6 +216,13 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   // Sophia's light: a point that shines.
+  ear,
+  earOff: (
+    <>
+      {ear}
+      {slash}
+    </>
+  ),
   sophia: (
     <>
       <circle cx="12" cy="12" r="3.5" fill="currentColor" />

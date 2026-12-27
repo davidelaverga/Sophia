@@ -38,6 +38,7 @@ function quoting(lead: string, quote: string, tail = ''): Parts {
 }
 
 export const NOTHING = 'Something is waiting for you.'
+const LETS = ['Let ', ' into the call?'] as const
 
 /** The sentence for a need: a fixed template per kind over its typed fields. */
 export function sentenceFor(need: NeedFacts): Parts {
@@ -54,25 +55,34 @@ export function sentenceFor(need: NeedFacts): Parts {
         { text: cutText(need.detail?.trim() || 'You were mentioned', SENTENCE_MAX - 1), strong: true },
         { text: '.' },
       ]
+    // The service gives a guest's name alone, and the first words of what Sophia wrote.
     case 'guest':
+      return [
+        { text: LETS[0] },
+        { text: cutText(title, SENTENCE_MAX - LETS.join('').length), strong: true },
+        { text: LETS[1] },
+      ]
     case 'reply':
-      return [{ text: cutText(title, SENTENCE_MAX) }]
+      return quoting('Sophia replied: ', title)
     default:
       return quoting('Something is waiting: ', title)
   }
 }
 
 /** Where a need's expiry stands, in the words of today's Home ("expires in 20 min", "expired"). */
-function expiryState(at: number, now: number): NonNullable<Candidate['state']> {
+function expiryState(at: number, now: number, kind: NeedFacts['kind']): NonNullable<Candidate['state']> {
   const left = at - now
   if (left <= 0) return { tone: 'stop', words: 'Expired' }
-  return { tone: left <= HOUR ? 'stop' : 'wait', words: `Expires ${untilWords(at, now)}` }
+  const tone = left <= HOUR ? 'stop' : 'wait'
+  // What is asked of them says so, and in how long: with no answer by then nothing is chosen.
+  if (kind === 'decision') return { tone, words: `Answer ${untilWords(at, now).replace(/^in (?!a )/u, 'within ')}` }
+  return { tone, words: `Expires ${untilWords(at, now)}` }
 }
 
 /** The state beside the scope: the deadline when there is one, a guest's wait, else that it waits on the person. */
 export function stateFor(need: NeedFacts, now: number): Candidate['state'] {
   const at = need.expiresAt === null ? Number.NaN : Date.parse(need.expiresAt)
-  if (!Number.isNaN(at)) return expiryState(at, now)
+  if (!Number.isNaN(at)) return expiryState(at, now, need.kind)
   if (need.kind === 'guest') {
     const waited = guestWaited(need.at, now)
     if (waited !== null) return { tone: 'wait', words: waited }
@@ -80,12 +90,34 @@ export function stateFor(need: NeedFacts, now: number): Candidate['state'] {
   return need.kind === 'reply' || need.kind === 'mention' ? null : { tone: 'wait', words: 'Waiting on you' }
 }
 
-/** What a press can do: the need's own word (today's NEED_WORDS), and for a reply, Mark seen. Plain: Open only. */
+/** The press that opens a permission's task: the Resources sheet's own words for it. */
+export const OPEN_IN_TASKS = 'Open in Tasks'
+const PILL_MAX = 40
+
+/** "Open Onboarding pilot": the press that goes to the project's room, where its door stands. */
+const openProject = (need: NeedFacts): string => {
+  const title = need.projectTitle?.trim() ?? ''
+  return title === '' ? 'Open' : cutText(`Open ${title}`, PILL_MAX)
+}
+
+/**
+ * What a press can do: the need's own word (today's NEED_WORDS), and for a reply, Mark seen. Plain: Open only.
+ *
+ * Two kinds say what their press does here, not today's word. A permission is answered in the tool that asked: the
+ * Studio only shows it, on the task that waits for it, so its press says where it goes and «Allow or refuse» is not
+ * offered. A guest is let in where the card stands (`letIn`, handlers.ts); the door's other answers are in the room,
+ * one press away.
+ */
 export function actionsFor(need: NeedFacts): Candidate['actions'] {
   switch (need.kind) {
-    case 'decision':
     case 'permission':
+      return [{ name: 'openRecord', label: OPEN_IN_TASKS, primary: true }]
     case 'guest':
+      return [
+        { name: 'openRecord', label: openProject(need), primary: false },
+        { name: 'letIn', label: NEED_WORDS.guest, primary: true },
+      ]
+    case 'decision':
     case 'mention':
       return [{ name: 'openRecord', label: NEED_WORDS[need.kind], primary: true }]
     case 'reply':

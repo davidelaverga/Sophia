@@ -2,7 +2,7 @@
 // unit-tested; livekit-room.ts reads the reason from LiveKit and useProjectRoom shows the note.
 
 import { STALE_PART } from './part-gone.ts'
-import { HOST_STOPPED_SCREEN } from './room-view.ts'
+import { HOST_STOPPED_CAMERA, HOST_STOPPED_SCREEN } from './room-view.ts'
 
 /**
  * - dropped: the connection was lost (a network failure, the server going away).
@@ -114,6 +114,7 @@ const POLITE = new Set([
   REJOINED,
   STALE_PART,
   HOST_STOPPED_SCREEN,
+  HOST_STOPPED_CAMERA,
 ])
 
 /** How the dock says its note: the connection's lines politely, as Personal's line; a failure, at once. */

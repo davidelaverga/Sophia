@@ -16,6 +16,8 @@ import {
 } from './route.ts'
 import { NATIVE_RESOURCES } from './native-resources.ts'
 
+/** Every view but the map, a prototype that only its own flag shows (app/map.ts). */
+const SERVED = VIEWS.filter((v) => v !== 'map')
 const P = '6f1f3a52-4b8e-4c62-9d7e-0a1b2c3d4e5f'
 const project = (view: string) => ({ projectId: P, view, place: 'work' })
 
@@ -140,15 +142,20 @@ describe('the native resources read flag (INC01-DES-002)', () => {
   })
 
   it('never comes with the vision flag, nor turns it on: under vision every view shows as before', () => {
-    assert.deepEqual(viewsShown(true, true, false, false), VIEWS)
-    assert.deepEqual(viewsShown(true), VIEWS)
+    assert.deepEqual(viewsShown(true, true, false, false), SERVED)
+    assert.deepEqual(viewsShown(true), SERVED)
   })
 })
 
 describe('viewsShown (docs/plans/served-views.md)', () => {
+  it('never shows the map without its own flag, whatever else is on', () => {
+    assert.ok(VIEWS.includes('map'))
+    assert.ok(!viewsShown(true, true, true, true).includes('map'))
+  })
+
   it('shows only the served views without the vision flag, and all of them under it', () => {
     assert.deepEqual(viewsShown(false), ['studio', 'goals', 'work', 'knowledge'])
-    assert.deepEqual(viewsShown(true), VIEWS)
+    assert.deepEqual(viewsShown(true), SERVED)
   })
 
   it('opens the Studio for an address to a view not shown', () => {
@@ -168,8 +175,8 @@ describe('viewsShown (docs/plans/served-views.md)', () => {
   it('adds only Updates under the attention flag without the vision flag (A34)', () => {
     assert.deepEqual(viewsShown(false, false, false), ['studio', 'goals', 'work', 'knowledge'])
     assert.deepEqual(viewsShown(false, false, true), ['studio', 'goals', 'work', 'knowledge', 'updates'])
-    assert.deepEqual(viewsShown(true, false, true), VIEWS)
-    assert.deepEqual(viewsShown(true, false, false), VIEWS)
+    assert.deepEqual(viewsShown(true, false, true), SERVED)
+    assert.deepEqual(viewsShown(true, false, false), SERVED)
     assert.equal(shownView('updates', false, false, true), 'updates')
     assert.equal(shownView('conversations', false, false, true), 'studio')
     assert.equal(shownView('resources', false, false, true), 'studio')

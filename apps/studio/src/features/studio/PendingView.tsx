@@ -3,7 +3,7 @@
 // elsewhere, it leads there. Knowledge has its Reports (SMC-M03); its Sources and Decisions come with S1-08.
 import type { View } from '../../app/route.ts'
 
-type PendingViewName = Extract<View, 'conversations' | 'updates' | 'resources'>
+export type PendingViewName = Extract<View, 'conversations' | 'updates' | 'resources'>
 
 interface Pending {
   title: string

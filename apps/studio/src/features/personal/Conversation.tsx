@@ -298,7 +298,7 @@ function Ways({ ways, label, onStart }: { ways: readonly Way[]; label: string; o
   )
 }
 
-interface RowProps {
+export interface RowProps {
   row: Row
   turns: readonly ShownTurn[]
   noteAt: string | null
@@ -448,7 +448,7 @@ function Failed({ turnId, actions }: { turnId: string; actions: ConversationActi
   )
 }
 
-function RowView({ row, turns, noteAt, setNoteAt, onDays, actions }: RowProps) {
+export function RowView({ row, turns, noteAt, setNoteAt, onDays, actions }: RowProps) {
   if (row.kind === 'turn') {
     return <TurnWithForm row={row} turns={turns} noteAt={noteAt} setNoteAt={setNoteAt} actions={actions} />
   }

@@ -6,6 +6,10 @@ import { Tick } from './Tick.tsx'
 import { isLeaving } from '../press-state.ts'
 import type { PressState } from '../press-state.ts'
 
+/** The presses that are answered on the card itself; any other leaves for the record. */
+const HERE: readonly string[] = ['letIn', 'markSeen']
+const actOf = (state: PressState) => (state.phase !== 'idle' && HERE.includes(state.action) ? state.action : undefined)
+
 /** What the card says about its last press: sending, what happened, or the refusal, in words. */
 export function resultWords(state: PressState): string {
   if (state.phase === 'sending') return SENDING_WORDS
@@ -23,6 +27,7 @@ export function Result({ state }: { state: PressState }) {
       role="status"
       aria-live="polite"
       data-phase={state.phase}
+      data-act={actOf(state)}
       data-leaves={isLeaving(state) || undefined}
     >
       {state.phase === 'done' && <Tick />}

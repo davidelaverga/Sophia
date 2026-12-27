@@ -4,6 +4,7 @@
 // the pilot has not redrawn, so the strip says when the screen in view is one of those, and offers the way back.
 // Fixture only: nothing of it is in the app, and it is not on the page without `demo=1`.
 import { PROJECT } from './data.ts'
+import { RESEARCH_TASK } from './next-research.ts'
 import { SESSION } from './next-studio-data.ts'
 
 interface Scene {
@@ -22,70 +23,85 @@ const STUDIO = `/p/${PROJECT}/studio`
 const SCENES: readonly Scene[] = [
   {
     title: 'Home at rest',
-    fx: '',
-    press: 'Move the pointer over a card, a data tile, “Enter the room” and your avatar.',
-    watch: 'Each one answers before it is pressed. Outlines are soft; none is black.',
+    fx: 'map',
+    press:
+      'Move the pointer over a card, then over the project under it. Press a piece of it, or carry a card anywhere.',
+    watch: 'A card lets a thread down to the piece it is about, and says which. A press opens the map right there.',
   },
   {
     title: 'A decision, answered where it is shown',
-    fx: 'decide=slow',
-    press: 'Open “A decision is waiting” and choose one of the two.',
+    fx: 'map,decide=slow',
+    press: 'Open the decision, “Should the checklist go…”, and choose one of its two ways.',
     watch: 'Your choice turns to ink, says it is sending, then that it was recorded. No trip to the project.',
   },
   {
     title: 'A decision that changed meanwhile',
-    fx: 'decide=conflict',
+    fx: 'map,decide=conflict',
     press: 'Open “A decision is waiting” and choose one.',
     watch:
       'It says why nothing was chosen, and shows the decision as it is now: its whole question, no choice pressed.',
   },
   {
     title: 'A press and its result',
-    fx: 'seen=slow',
+    fx: 'map,seen=slow',
     press: 'Press “Mark seen” on Sophia’s reply.',
     watch: 'The pill works, a tick is drawn, the card leaves and the others glide into its place.',
   },
   {
     title: 'A refusal, with a way back',
-    fx: 'seen=fail',
+    fx: 'map,seen=fail',
     press: 'Press “Mark seen”, then “Try again”.',
     watch: 'The card says why, and the pill you pressed is the retry. The second press goes through.',
   },
   {
     title: 'A message to Sophia',
-    fx: 'send=slow',
+    fx: 'map,send=slow',
     press: 'Type in “Ask Sophia” and send it.',
     watch: 'Your words stay in view while they are sent; then it says where the answer will be.',
   },
   {
     title: 'A message that is refused',
-    fx: 'send=refuse',
+    fx: 'map,send=refuse',
     press: 'Type in “Ask Sophia” and send it.',
     watch: 'It says nothing was sent, keeps your words, and offers to try again.',
   },
   {
     title: 'Something arrives while you look',
-    fx: 'arrive',
+    fx: 'map,arrive',
     press: 'Wait about 15 seconds.',
     watch: 'A mention arrives wearing “new”, and a line above the cards says what changed.',
   },
   {
     title: 'Past their deadline',
-    fx: 'expired',
+    fx: 'map,expired',
     press: 'Open “Everything waiting”, press “Let it go” on one, then “Undo”.',
     watch: 'The row folds away, and can be brought back for six seconds.',
   },
   {
     title: 'While it reads',
-    fx: 'slow',
+    fx: 'map,slow',
     press: 'Only watch: the read takes eight seconds.',
     watch: 'The cards’ shapes hold their places, and “Stop waiting” is offered.',
   },
   {
     title: 'Nothing waits',
-    fx: 'empty',
+    fx: 'map,empty',
     press: 'Only look.',
     watch: 'It says what will show up here, in place of an empty page.',
+  },
+  {
+    title: 'Her sources, as she reads them',
+    fx: 'sources',
+    path: `/p/${PROJECT}/work#task-${RESEARCH_TASK}`,
+    press: 'Only watch for about 25 seconds, then press the line it folds into.',
+    watch: 'Each search and page is a row: under way, then what it brought. At the end it says which ones are cited.',
+  },
+  {
+    title: 'When what she reads can’t be loaded',
+    fx: 'sources=fail',
+    path: `/p/${PROJECT}/work#task-${RESEARCH_TASK}`,
+    press: 'Press “Try again” now, and once more after 12 seconds.',
+    watch: 'It says she is still at work and what is missing. The research itself never stops.',
   },
   {
     title: 'The Studio loop',
@@ -93,6 +109,29 @@ const SCENES: readonly Scene[] = [
     path: `${STUDIO}?lens=build&loop=${SESSION}`,
     press: 'Look around: B1 and B2, the approval, the comments.',
     watch: 'The pilot’s other screen. Only the softer outlines reach it; the rest is as it was.',
+  },
+  {
+    title: 'The project as a map',
+    fx: 'map',
+    path: `/p/${PROJECT}/map`,
+    press: 'Go into a goal, open a report, come out with Esc. Scroll to go closer, drag to move.',
+    watch:
+      'Each goal is built as it gets done: solid is done, violet is under way, an outline is still to do, amber waits on you.',
+  },
+  {
+    title: 'Back at the map, some days later',
+    fx: 'map,map=away',
+    path: `/p/${PROJECT}/map`,
+    press: 'Watch for ten seconds. Then “Show me again” at the top, or go into a goal.',
+    watch: 'The model is as you left it. Sophia’s light goes to each thing that changed, and it happens under it.',
+  },
+  {
+    title: 'A question, asked on the map',
+    fx: 'map',
+    path: `/p/${PROJECT}/map`,
+    press: 'Type “Why did two teams leave in week three?” below, press Enter, and watch for half a minute.',
+    watch:
+      'She goes to your own reports where they stand, then to pages. What she cites stays, joined to what she made.',
   },
 ]
 
@@ -104,8 +143,9 @@ const LET_GO = [
   'sophia.viewer.',
   'sophia.next.build.',
   'sophia.next.desk.',
+  'sophia.map.stood.',
 ]
-const ELSEWHERE = 'This screen is today’s Studio: the pilot has not redrawn it.'
+const ELSEWHERE = 'You are in another section of the same room. The bar takes you to any other.'
 const MOVED = 'You moved on from this scene, to another of the pilot’s screens.'
 
 const STYLE = `
@@ -128,8 +168,12 @@ const STYLE = `
 .tour button[data-main]:hover:not(:disabled) { background: #7d6be0; }
 .tour[data-away] { background: #3a2c12; }
 .tour[data-away] .tour-count, .tour[data-away] .tour-say b { color: #f0c36a; }
+html body .places { top: 58px; } html body .shell > .lobby { margin-top: 58px; } @media (max-width: 1000px) { html body .shell:has(> main.mapped) > .lobby { margin-top: 0; } } html body .shell[data-view='studio'] { height: calc(100dvh - 58px); min-height: 0; } html body :is(.studio, .room-stage) { height: calc(100dvh - 58px - var(--topbar)); } html body .page.mapped { --map-h: calc(100dvh - 58px); } html body .shell:has(> .page.mapped) { min-height: calc(100dvh - 58px); }
+@media (min-width: 761px) {
+  html body .ws[data-section='goals'] .ws-stage { top: 58px; height: calc(100dvh - 58px - var(--topbar)); }
+}
 html body main[data-next].vh-home, html body [data-next] .vh-page { min-height: calc(100vh - 58px); }
-@media (max-width: 760px) { .tour { flex-wrap: wrap; gap: 8px; } .tour-at { max-width: none; } }
+@media (max-width: 760px) { .tour { gap: 8px; } .tour-at { flex: 1; min-width: 0; } .tour-say { display: none; } }
 `
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] => {
@@ -194,7 +238,19 @@ function placeOf(scene: Scene): 'here' | 'moved' | 'elsewhere' {
 }
 
 /** Draws the strip for the scene and keeps its words true to the screen in view. */
+/** `clean=1`: nothing of the fixture is on the page, for showing it to people; kept for the tab as the rest is. */
+const CLEAN = 'fixture.next.clean'
+function isClean(): boolean {
+  if (new URLSearchParams(location.search).get('clean') === '1') sessionStorage.setItem(CLEAN, '1')
+  if (sessionStorage.getItem(CLEAN) !== '1') return false
+  const style = document.createElement('style')
+  style.textContent = '.vp-places > :last-child:not([data-place]), [data-simulated] { display: none !important }'
+  document.head.append(style)
+  return true
+}
+
 export function startTour(): void {
+  if (isClean()) return
   const index = sceneAt()
   const scene = SCENES[index]
   if (!scene) return

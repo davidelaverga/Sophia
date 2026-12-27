@@ -4,9 +4,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { RoomSession, SessionCreate } from '@sophia/contracts'
-import { ConfirmButton } from '@sophia/ui'
+import { ConfirmButton, Segmented } from '@sophia/ui'
 import { cancelSession, scheduleSession } from '../../api/access.ts'
 import { useAdmission, type AdmissionState } from '../../api/useAdmission.ts'
+import { grows } from '../../app/panel/worn.ts'
+import { slotsFrom } from '../../app/soon.ts'
 import { snapshotKey } from '../studio/useProjectFeed.ts'
 import {
   admissionLabel,
@@ -20,6 +22,7 @@ import {
 } from './access-view.ts'
 import { AdmissionNote } from './AdmissionNote.tsx'
 import { canInvite, type SheetContext } from './useAccess.ts'
+import { clock } from '../../app/time-words.ts'
 import { useNow } from '../../app/use-now.ts'
 
 const DURATIONS = [30, 45, 60, 90] as const
@@ -42,6 +45,18 @@ function nextSlot(): { date: string; time: string } {
   return formSlot(d)
 }
 
+/** What it begins with: in the panel, the first of the times it offers. */
+function firstSlot(): { date: string; time: string } {
+  const [first] = grows() ? slotsFrom(new Date(), zone(), '', 1) : []
+  return first ? slotOf(first.session) : nextSlot()
+}
+
+/** A time that is offered, in the form's fields: the same hour as its own words say. */
+function slotOf({ startsAt }: Pick<SessionCreate, 'startsAt'>): { date: string; time: string } {
+  const from = new Date(startsAt)
+  return { ...formSlot(from), time: clock(from) }
+}
+
 export function CalendarTab({ context }: { context: SheetContext }) {
   const queryClient = useQueryClient()
   const refresh = () =>
@@ -49,10 +64,14 @@ export function CalendarTab({ context }: { context: SheetContext }) {
   const editable = canInvite(context.membership)
   return (
     <section className="sheet-tab-body" aria-label="Calendar">
-      <p className="sheet-lead">
-        When the room meets, in your time ({zoneName()}). Everyone in the room sees what’s next; invitations don’t
-        include sessions yet.
-      </p>
+      {grows() ? (
+        <p className="sheet-lead">Everyone in the project sees it on their day.</p>
+      ) : (
+        <p className="sheet-lead">
+          When the room meets, in your time ({zoneName()}). Everyone in the room sees what’s next; invitations don’t
+          include sessions yet.
+        </p>
+      )}
       {editable ? (
         <SessionForm context={context} onScheduled={refresh} />
       ) : (
@@ -71,7 +90,7 @@ interface SessionFields {
 }
 
 function SessionForm({ context, onScheduled }: { context: SheetContext; onScheduled: () => void }) {
-  const [form, setForm] = useState<SessionFields>(() => ({ title: 'Room session', ...nextSlot(), minutes: 60 }))
+  const [form, setForm] = useState<SessionFields>(() => ({ title: 'Room session', ...firstSlot(), minutes: 60 }))
   const schedule = useAdmission<SessionCreate, RoomSession>((key, body) =>
     scheduleSession(context.identity.token, context.projectId, key, body),
   )
@@ -102,7 +121,7 @@ function SessionForm({ context, onScheduled }: { context: SheetContext; onSchedu
         readOnly={frozen}
         onChange={(e) => set({ title: e.target.value })}
       />
-      <WhenFields form={form} set={set} frozen={frozen} said={planned !== null} />
+      <When form={form} set={set} frozen={frozen} said={planned !== null} />
       {planned && <WhenSaid planned={planned} />}
       <button type="submit" className="pill primary" disabled={schedule.state.status === 'sending'}>
         {admissionLabel(schedule.state.status, 'Schedule the session', 'Scheduling…')}
@@ -139,6 +158,54 @@ function WhenSaid({ planned }: { planned: Pick<RoomSession, 'startsAt' | 'endsAt
   )
 }
 
+const LENGTHS = DURATIONS.map((m) => ({ id: String(m), label: `${String(m)} min` }))
+
+/** In the panel the times people usually meet at come first, a press each, and any other is asked for. */
+function When(props: WhenProps) {
+  const { form, set, frozen } = props
+  const [slots] = useState(() =>
+    slotsFrom(new Date(), zone(), '').map(({ label, session }) => ({ label, ...slotOf(session) })),
+  )
+  const [chosen, setChosen] = useState<string | null>(slots[0]?.label ?? null)
+  if (!grows()) return <WhenFields {...props} />
+  const other = chosen === null
+  // Once it is on the calendar the form goes on to what is after it, and none of them is that.
+  const isIt = ({ label, date, time }: (typeof slots)[number]) =>
+    chosen === label && date === form.date && time === form.time
+  return (
+    <>
+      <div className="panel-times" role="group" aria-label="When">
+        {slots.map((slot) => (
+          <button
+            key={slot.label}
+            type="button"
+            className="pill"
+            aria-pressed={isIt(slot)}
+            disabled={frozen}
+            onClick={() => {
+              setChosen(slot.label)
+              set({ date: slot.date, time: slot.time })
+            }}
+          >
+            {slot.label}
+          </button>
+        ))}
+        <button type="button" className="pill" aria-pressed={other} disabled={frozen} onClick={() => setChosen(null)}>
+          Another time
+        </button>
+      </div>
+      {other && <WhenFields {...props} />}
+      <Segmented
+        role="group"
+        label="Length"
+        items={LENGTHS}
+        value={String(form.minutes)}
+        onChange={(minutes) => !frozen && set({ minutes: Number(minutes) })}
+      />
+    </>
+  )
+}
+
 function WhenFields({ form, set, frozen, said }: WhenProps) {
   const describedBy = said ? WHEN_SAID : undefined
   return (
@@ -161,18 +228,20 @@ function WhenFields({ form, set, frozen, said }: WhenProps) {
         disabled={frozen}
         onChange={(e) => set({ time: e.target.value })}
       />
-      <select
-        aria-label="Length"
-        value={form.minutes}
-        disabled={frozen}
-        onChange={(e) => set({ minutes: Number(e.target.value) })}
-      >
-        {DURATIONS.map((m) => (
-          <option key={m} value={m}>
-            {m} min
-          </option>
-        ))}
-      </select>
+      {!grows() && (
+        <select
+          aria-label="Length"
+          value={form.minutes}
+          disabled={frozen}
+          onChange={(e) => set({ minutes: Number(e.target.value) })}
+        >
+          {DURATIONS.map((m) => (
+            <option key={m} value={m}>
+              {m} min
+            </option>
+          ))}
+        </select>
+      )}
     </div>
   )
 }

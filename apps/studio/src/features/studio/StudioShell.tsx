@@ -11,6 +11,8 @@ import { Button } from '@sophia/ui'
 import type { Snapshot } from '@sophia/contracts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { ExploreResultAddress } from '../../app/route.ts'
+import { WAY } from '../../app/way.ts'
+import { MAKINGS } from '../../app/makings.ts'
 import { VISION } from '../../app/vision.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useCommands } from '../../app/useCommands.ts'
@@ -331,9 +333,13 @@ const PANEL_KEY = { chat: 'c', people: 'p', brief: 'b' } as const
 /** The lenses this Studio offers; one is no choice, so then no bar, no palette row and no key (prod-honesty.md). */
 const LENSES_SHOWN = lensesShown(VISION)
 const CHOOSES = LENSES_SHOWN.length > 1
+/** On the pilot the other one is a design that is open here (VP-08): with none it only said so, and there is only the room. Where what she makes is
+ * on the board of that (map/make/) it is seen, asked to be otherwise and approved there. */
+const choosesHere = (design: ExploreResultAddress | null | undefined): boolean =>
+  CHOOSES && (!WAY || VISION || (!!design && !MAKINGS) || new URLSearchParams(window.location.search).has('loop'))
 
 /** The room's own keys, as commands: a lens by its number, Chat and the brief by their letters, said by their state. */
-function useShellKeys(setLens: (lens: Lens) => void, panel: RoomPanel) {
+function useShellKeys(setLens: (lens: Lens) => void, panel: RoomPanel, chooses: boolean) {
   const toggle = (which: 'chat' | 'people' | 'brief', words: string) => ({
     id: which,
     words: `${panel.panel === which ? 'Close' : 'Open'} the ${words}`,
@@ -342,7 +348,7 @@ function useShellKeys(setLens: (lens: Lens) => void, panel: RoomPanel) {
     also: PANEL_ALSO[which],
     run: () => panel.toggle(which),
   })
-  const lenses = CHOOSES ? LENSES_SHOWN : []
+  const lenses = chooses ? LENSES_SHOWN : []
   useCommands([
     ...lenses.map((l, i) => ({
       id: `lens-${l}`,
@@ -392,6 +398,19 @@ function roomMessageAccess(
   }
 }
 
+/** The lens that is on, and the bar that changes it with its keys, where there is a choice. */
+function useLenses(
+  kept: Lens,
+  setLens: (lens: Lens) => void,
+  panel: RoomPanel,
+  design: ExploreResultAddress | null | undefined,
+) {
+  const chooses = choosesHere(design)
+  const lens = chooses ? kept : 'converse'
+  useShellKeys(setLens, panel, chooses)
+  return { lens, bar: chooses ? <LensSwitcher lens={lens} onChange={setLens} /> : null }
+}
+
 export function StudioShell(props: Props) {
   const { projectId, identity, room, snapshot, panel, looking, captions: held, made, catchUp = null } = props
   const background = props.background ?? false
@@ -402,7 +421,7 @@ export function StudioShell(props: Props) {
   const { data: membership, isSuccess: memberReady } = useMembership(projectId, identity.name, identity.token)
   const me = membership?.actorId ?? ''
   const names = useKnownNames(room)
-  useShellKeys(setLens, panel)
+  const lenses = useLenses(state.lens, setLens, panel, props.exploreResult)
   const { call, note } = panelCallOf(room, looking, panel.panel, props.elsewhere)
   const explore = useStudioExplore({ ...props, owns, membership, call })
   const native = useRoomNativePreview({ projectId, identity, me }, owns, membership?.role, panel, explore.authority)
@@ -421,8 +440,8 @@ export function StudioShell(props: Props) {
         snapshot={snapshot}
         projectId={projectId}
         identity={identity}
-        lensBar={CHOOSES ? <LensSwitcher lens={state.lens} onChange={setLens} /> : null}
-        lensBody={<LensBody lens={state.lens} made={under} tabs={CHOOSES} />}
+        lensBar={lenses.bar}
+        lensBody={<LensBody lens={lenses.lens} made={under} tabs={lenses.bar !== null} />}
         captions={captions}
         presented={present.presented}
         showing={showing}

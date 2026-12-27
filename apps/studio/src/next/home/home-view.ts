@@ -59,6 +59,8 @@ export const EMPTY_LINE = needsLabel(0)
 export const LIST_VIEW = 'List view'
 /** Shown once the person has moved a card: their arrangement is given back for Sophia's. */
 export const SOPHIAS_ORDER = 'Back to Sophia’s order'
+/** Said to a screen reader once a card was moved by the keyboard: where it stands now. */
+export const movedWords = (to: number, of: number): string => `Moved to place ${String(to)} of ${String(of)}.`
 export const CARD_VIEW = 'Card view'
 export const NEW_MARK = 'new'
 export const LET_GO = 'Let it go'
@@ -116,8 +118,8 @@ export function tallyProblems(was: ProblemTally, problems: readonly { code: stri
   return problems.length === 0 ? was : { times: was.times + 1, codes }
 }
 
-/** "3 things need you", for the live region. */
-export const countWords = (view: HomeView): string => needsLabel(listOf(view).length)
+/** "3 things need you", for the live region. `more`: what waits and is none of these (asked.ts). */
+export const countWords = (view: HomeView, more = 0): string => needsLabel(listOf(view).length + more)
 
 export const droppedWords = (count: number): string =>
   count === 1

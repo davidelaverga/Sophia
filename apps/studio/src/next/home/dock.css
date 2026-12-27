@@ -64,7 +64,15 @@
   background: var(--vn-color-card-tile);
   color: var(--vn-color-ink-primary);
 }
-[data-next] .vp-link:active {
+/* Where one is: said, not pressed. */
+[data-next] .vp-link[aria-current] {
+  display: inline-flex;
+  align-items: center;
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-primary);
+  cursor: default;
+}
+[data-next] .vp-link:not([aria-current]):active {
   background: var(--vn-color-mark-work);
 }
 /* The account mark answers too: a warm wash behind the initial under the pointer or the focus, deeper while its menu
@@ -172,7 +180,7 @@
   flex-direction: column;
   gap: 6px;
   width: 100%;
-  max-width: 520px;
+  min-width: 0;
 }
 [data-next] .vc-scope {
   margin: 0 0 0 18px;
@@ -184,8 +192,15 @@
 [data-next] .vc-pill {
   box-sizing: border-box;
 }
+/* White paper like the cards, held by a thin violet line rather than an ink one. */
 [data-next] .vc-pill {
+  max-width: none;
+  min-height: 48px;
   padding: 4px 4px 4px 18px;
+  border-color: color-mix(in srgb, var(--vn-color-violet-halo) 34%, transparent);
+  background: var(--vn-color-card-lead);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 [data-next] .vc-field {
   flex: 1;
@@ -226,9 +241,8 @@
   cursor: pointer;
 }
 [data-next] .vc-send:disabled {
-  background: transparent;
+  background: var(--vn-color-card-tile);
   color: var(--vn-color-ink-secondary);
-  border: 1px solid var(--vs-edge, var(--vn-color-ink-secondary));
   cursor: default;
 }
 [data-next] .vc-held {
@@ -244,8 +258,8 @@
   box-shadow: none;
   outline: none;
 }
-/* The pill answers the pointer and the caret: its edge darkens under the pointer and it lifts a little with the caret
-   in it, so where the words will go is seen before a word is typed. */
+/* The pill answers the pointer and the caret: its line comes forward under the pointer and it lifts a little with the
+   caret in it, so where the words will go is seen before a word is typed. */
 [data-next] .vc-pill {
   transition:
     border-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
@@ -253,7 +267,7 @@
     background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
 }
 [data-next] .vc-pill:hover {
-  border-color: var(--vn-color-ink-primary);
+  border-color: var(--vn-color-violet-halo);
 }
 [data-next] .vc-pill:focus-within {
   border-color: transparent;
@@ -403,7 +417,7 @@
 /* The page fills the screen and the dock stays at its foot, above the safe area, whatever the content. */
 [data-next] .vh-page {
   box-sizing: border-box;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 [data-next].vh-home {
   position: relative;
@@ -421,26 +435,127 @@
   bottom: 0;
   z-index: 4;
   margin-top: auto;
-  padding: 28px 0 calc(12px + env(safe-area-inset-bottom));
+  padding: 4px 0 calc(16px + env(safe-area-inset-bottom));
 }
-/* Its ground runs the whole width of the field and fades in, so it has no edge: cards pass under a mist, not a band. */
-[data-next] .vh-footer::before {
+/* Only where the page goes on under it (a list, more cards than the window holds) does the dock need a ground: the
+   page's own, across the whole window, coming in over a few pixels. */
+[data-next] .vh-page:has(.vh-waiting, .vh-notice) .vh-footer::before {
   content: '';
   position: absolute;
-  inset: 0 auto 0 50%;
+  inset: -20px auto 0 50%;
   z-index: -1;
   width: 100vw;
   translate: -50% 0;
-  background: var(--vn-color-atmosphere-veil);
-  backdrop-filter: blur(var(--vn-blur-behind-focus));
-  mask-image: linear-gradient(to bottom, transparent, var(--vn-color-ink-primary) 44px);
+  background: linear-gradient(to bottom, transparent, var(--vn-color-atmosphere-deep) 28px);
   pointer-events: none;
 }
+/* The foot of the page is nearly bare: what a person says to Sophia in the middle, and in the corners, as words, the way
+   to the map and the way into the room. The composer comes last in the document and in the walk of the keyboard. */
 [data-next] .vc-dock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+  align-items: end;
+}
+[data-next] .vc-dock .vc-door,
+[data-next] .vc-dock .vr {
+  min-width: 0;
+}
+[data-next] .vc-dock :is(.vr-enter, .vr-toggle, .vt-see),
+[data-next] .vc-dock .vr-toggle:hover {
+  min-height: 46px;
+  overflow: hidden;
+  padding-inline: 14px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+[data-next] .vc-dock .vr-toggle {
+  min-width: 46px;
+}
+[data-next] .vc-dock :is(.vr-enter, .vr-toggle):is(:hover, :focus-visible) {
+  background: var(--vn-color-card-wash);
+}
+/* Whose ears it has stands inside the pill, at its end, where the words would go. */
+[data-next] .vc-dock > .vc {
+  position: relative;
+}
+[data-next] .vc-dock .vc-head {
+  position: absolute;
+  right: 56px;
+  bottom: 0;
+  z-index: 1;
+  align-items: center;
+  height: 48px;
+  max-width: calc(100% - 76px);
+  pointer-events: none;
+}
+[data-next] .vc-dock .vc-pill .vc-field {
+  padding-right: 92px;
+}
+@media (min-width: 761px) {
+  [data-next] .vc-dock {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 440px) minmax(0, 1fr);
+    grid-template-areas: '. say room';
+    gap: 16px;
+  }
+  [data-next] .vc-dock > .vc-door {
+    grid-area: 1 / 1;
+    justify-self: start;
+    margin-left: -14px;
+  }
+  [data-next] .vc-dock > .vc {
+    grid-area: say;
+  }
+  [data-next] .vc-dock > .vr {
+    grid-area: room;
+    justify-self: end;
+    align-items: flex-end;
+    margin-right: -14px;
+  }
+  [data-next] .vc-dock .vr-menu-wrap {
+    right: 0;
+  }
 }
 
 @media (max-width: 760px) {
+  /* The two ways out share one line over what a person says; a long name of a project gives way. */
+  [data-next] .vc-dock {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px;
+  }
+  [data-next] .vc-dock > .vc {
+    grid-column: 1 / -1;
+  }
+  [data-next] .vc-dock :is(.vr-enter, .vt-see) {
+    padding-inline: 4px;
+    font-size: var(--vn-type-meta-size);
+  }
+  [data-next] .vc-dock > .vr {
+    justify-self: end;
+    max-width: 100%;
+  }
+  [data-next] .vc-dock .vr-pills {
+    gap: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+  [data-next] .vc-dock .vr-toggle {
+    min-width: 44px;
+    padding-inline: 8px;
+  }
+  [data-next] .vc-dock .vr-enter {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-next] .vc-dock > .vr:first-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
   /* On a phone the bar is two rows: her mark and the account, then the places under them. */
   [data-next] .vp-top {
     justify-content: space-between;
@@ -449,6 +564,10 @@
     order: 2;
     flex: 0 0 100%;
     justify-content: center;
+  }
+  /* There is room for the ways out of here, and it is plain where one is. */
+  [data-next] .vp-link[aria-current] {
+    display: none;
   }
   [data-next] .vr-menu-wrap {
     left: 50%;

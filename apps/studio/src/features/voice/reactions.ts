@@ -48,6 +48,8 @@ export const shownAfter = <T>(shown: readonly T[], next: T): T[] => [...shown, n
 /** A reaction on screen: who sent it (this person's own says «You»), and what. */
 export interface Reaction {
   id: string
+  /** Who, as the call knows them; null, this person. */
+  by: string | null
   name: string
   emoji: ReactionEmoji
   local: boolean

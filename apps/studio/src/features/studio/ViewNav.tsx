@@ -11,6 +11,7 @@ import { waitingOnYou } from '../work/goals-glance.ts'
 
 export const VIEW_LABEL: Record<View, string> = {
   studio: 'Studio',
+  map: 'Map',
   conversations: 'Conversations',
   goals: 'Goals',
   work: 'Tasks',

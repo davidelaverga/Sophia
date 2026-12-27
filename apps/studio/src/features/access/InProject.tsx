@@ -3,7 +3,7 @@
 // a project keeps an admin, and a refusal is said on the row while the select shows the role that stands. A change whose
 // reply was lost is read again, and the row says whether it landed (docs/plans/save-reply-lost.md).
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { Membership, ProjectMember, ProjectMembers } from '@sophia/contracts'
 import { ConfirmButton } from '@sophia/ui'
 import { changeMemberRole, getProjectMembers, removeMember } from '../../api/client.ts'
@@ -11,6 +11,9 @@ import { replyLost } from '../../api/reply-lost.ts'
 import { useMembers } from '../work/GoalTargets.tsx'
 import { membershipKey, type SheetContext } from './useAccess.ts'
 import { removalKeys } from './removal-keys.ts'
+import { type Option, PanelChoice } from '../../app/panel/Choice.tsx'
+import { Someone } from '../../app/panel/Someone.tsx'
+import { grows } from '../../app/panel/worn.ts'
 import { memberName } from '../../app/person-name.ts'
 import { afterSave, SAVED_MS, savedGone, savedNote, type RowNote } from './role-notes.ts'
 
@@ -19,7 +22,35 @@ type Role = ProjectMember['role']
 const ROLE_WORD: Record<Role, string> = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' }
 const isRole = (value: string): value is Role => value === 'admin' || value === 'editor' || value === 'viewer'
 
-function RoleSelect(props: { member: ProjectMember; label: string; onChange: (role: Role) => void; busy: boolean }) {
+/** What each may do, in a line, where one is chosen. */
+const ROLES: readonly Option<Role>[] = [
+  { id: 'admin', label: ROLE_WORD.admin, says: 'Everything, and who is in it' },
+  { id: 'editor', label: ROLE_WORD.editor, says: 'Works on goals and tasks' },
+  { id: 'viewer', label: ROLE_WORD.viewer, says: 'Sees what is there' },
+]
+
+interface RoleProps {
+  member: ProjectMember
+  label: string
+  onChange: (role: Role) => void
+  busy: boolean
+  /** In the panel, what takes them out is where their role is. */
+  children?: ReactNode
+}
+
+function RoleSelect(props: RoleProps) {
+  if (grows())
+    return (
+      <PanelChoice
+        label={props.label}
+        options={ROLES}
+        value={props.member.role}
+        busy={props.busy}
+        onChange={props.onChange}
+      >
+        {props.children}
+      </PanelChoice>
+    )
   return (
     <div className="field in-project-role">
       {/* While its change is on its way it waits, keeping the focus (aria-disabled): a disabled select drops it. */}
@@ -216,8 +247,18 @@ export function InProject({ context }: { context: SheetContext }) {
           const mine = m.actorId === me
           const name = memberName(m.name)
           const note = rows.notes.get(m.actorId)
+          const takesOut = admin && !mine && (
+            <ConfirmButton
+              label="Remove"
+              warning="They leave the project and its call. A new invitation brings them back."
+              confirm="Remove from project"
+              disabled={rows.busy.has(m.actorId)}
+              onConfirm={remove(m)}
+            />
+          )
           return (
             <li key={m.actorId}>
+              {grows() && <Someone id={m.actorId} shown={{ name, displayName: name }} size={34} />}
               <span className="in-project-name">{mine ? `${name} · you` : name}</span>
               {admin ? (
                 <RoleSelect
@@ -225,19 +266,13 @@ export function InProject({ context }: { context: SheetContext }) {
                   label={mine ? 'Your role' : `Role of ${name}`}
                   busy={rows.busy.has(m.actorId)}
                   onChange={change(m)}
-                />
+                >
+                  {takesOut}
+                </RoleSelect>
               ) : (
                 <span className="in-project-role-words">{ROLE_WORD[m.role]}</span>
               )}
-              {admin && !mine && (
-                <ConfirmButton
-                  label="Remove"
-                  warning="They leave the project and its call. A new invitation brings them back."
-                  confirm="Remove from project"
-                  disabled={rows.busy.has(m.actorId)}
-                  onConfirm={remove(m)}
-                />
-              )}
+              {!grows() && takesOut}
               {note && (!note.savedRole || note.savedRole === m.role) && <RowSaid note={note} />}
             </li>
           )

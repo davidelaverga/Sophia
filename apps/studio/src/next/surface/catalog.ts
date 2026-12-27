@@ -1,5 +1,6 @@
 // The surface catalog: the twelve components a spec may use (contract 04 section 2), as json-render's catalog so that
-// @json-render/react can build a registry from it later. This is the one file in the pilot that imports zod.
+// @json-render/react can build a registry from it later. This is the one file in the pilot that reads by zod.
+export { READS } from './no-eval.ts'
 import { defineCatalog } from '@json-render/core'
 import { schema } from '@json-render/react/schema'
 import { z } from 'zod'
@@ -187,6 +188,7 @@ export const catalog = defineCatalog(schema, {
     closeFocus: act('closeFocus'),
     openRecord: act('openRecord'),
     markSeen: act('markSeen'),
+    letIn: act('letIn'),
     joinRoom: act('joinRoom'),
     openApproval: act('openApproval'),
     approveVersion: act('approveVersion'),

@@ -33,6 +33,16 @@ export function useMyProfile(identity: Identity, enabled = true) {
 }
 
 /**
+ * What the signed-in person is called where they are spoken to (the pilot's Home): the name they saved, their provider's, or what
+ * their address begins with where there is no other. Null while that is found out: nobody is greeted by one name and then another.
+ */
+export function useMyName(identity: Identity): string | null {
+  const { profile, trouble } = useMyProfile(identity)
+  const own = ownName(profile?.displayName, identity)
+  return own ?? (profile || trouble ? identity.name : null)
+}
+
+/**
  * The signed-in person as the Studio shows them (one-truth.md): the name they saved over their provider's, so
  * Home, Personal and their avatar say what the account menu says, the moment it is saved (the same query). For words
  * and faces only: `name` stays the key of every cache and view state.
