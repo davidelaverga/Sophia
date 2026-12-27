@@ -148,7 +148,7 @@ function RecoveryActions(props: Scope) {
       )}
       <Waiting waiting={disabled} words="Checking signed B2…" />
       {issue === 'file' && <p role="alert">This file could not be verified. Choose the original B2 review file.</p>}
-      {issue === 'download' && <p role="alert">Download unconfirmed. Check Downloads before resuming in this tab.</p>}
+      {issue === 'download' && <p role="alert">Not confirmed. Check Downloads before resuming in this tab.</p>}
       {issue === 'verify' && <p role="alert">This file does not match the signed B2 transfer.</p>}
     </div>
   )
