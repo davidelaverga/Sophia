@@ -400,3 +400,25 @@ she made, for `apps/studio/src/next/self/director.ts` has nobody in it.
   `{ sessions: [{ id, projectId, projectTitle, title, startsAt, endsAt }] }`. The page asks from now to the end of the day where the person is, for the API doesn't know where that is.
 - **With a calendar of theirs**, the same list with where each is from, and `projectId` null for what is no project's. Those are the person's alone: never in a project, nor shown to anyone in it.
 - **Open for the owner.** Whether what is in a person's calendar is only read as it is asked for, or kept, and for how long; and whether Sophia may speak of it (21).
+- **While that one is on**, the page can't tell whether another comes after it, so Home says nothing of it (it said «No meetings planned», and two were).
+
+## Seen on the local stack (26 December 2026)
+
+The pilot was walked on the real API, PostgreSQL, LiveKit and the rehearsing bridge ([on-the-real-stack.md](../../plans/on-the-real-stack.md)). These two are the backend's.
+
+### 24. She is on her way, and not «unavailable»
+
+- **What the person gets.** They let Sophia hear them, and the room says that she is coming until she is there.
+- **Today.** From the moment the exchange is opened until the bridge's first report, `voiceOf` in `packages/persistence/src/exchange.ts` has no fresh presence of that room, and answers `unavailable`, «Sophia’s voice
+  service is not reporting». So the first time in a room, or after 20 s with nobody there, everyone reads **«Sophia’s voice is unavailable»** and then she speaks. It lasts for as long as the bridge takes to join: 0.2 s
+  on an idle machine, 8.6 s on a busy one.
+- **Needed.** While the exchange was opened less than `PRESENCE_FRESH_SECONDS` ago and nothing of it has been reported, `voice: 'connecting'`. The room already has the words for that. After it, `unavailable` as now.
+- **Why not on the page.** The snapshot doesn't say when the exchange was opened, so a page can't tell a bridge that is coming from one that is down, and guessing would leave «joining» up for ever.
+
+### 25. A question said to a person, and not to an operator
+
+- **What the person gets.** On Home, what waits on them is a question they understand at once.
+- **Today.** A source review's decision asks «Start this source review? It reads 1 source against 1 criterion with an allowance of 0.5 USD.» It is stored as it is written, so Home shows it whole, in its largest letters.
+- **Needed.** The question about what the work is for, which the plan has (`purpose`), and what it reads and costs apart, as facts: `question: 'Check what patients expect before we choose a booking tool?'` and
+  `facts: ['Reads 1 source', 'Up to $0.50']`. The pilot has a place for facts under a question already.
+- **Open for the owner.** The words. Whatever they are, they say what is spent before it is.
