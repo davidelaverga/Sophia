@@ -2,6 +2,7 @@
 // as a hand is (hand-signal.ts), and kept by the sender the SFU authenticated, so nobody points for another. It is a place on the picture and
 // never what is there. It goes by itself after a while, when they say so, and when they leave; what is lost on the way is gone with it.
 import { RoomEvent, type Participant, type Room } from 'livekit-client'
+import { atPace } from './at-pace.ts'
 import { standingOf } from './room-view.ts'
 import { isSophia } from './sophia-channel.ts'
 
@@ -39,7 +40,7 @@ export function decodePoint(bytes: Uint8Array): Point | null | undefined {
 
 /** For so long one points, in milliseconds. */
 export const POINTS_FOR = 9000
-/** A hand that goes over the picture says where it is no more often than this. */
+/** A hand that goes over the picture says where it is no more often than this; and anyone's is taken no more often than half of it. */
 const EACH = 120
 
 /** Only a member's token can say anything to the room; a guest's, Sophia's or nobody's isn't heard. */
@@ -84,12 +85,16 @@ export function pointSignal(
     last = performance.now()
     publish(encodePoint(point)).catch(() => undefined)
   }
+  const taken = atPace(EACH / 2, keep)
   room.on(RoomEvent.DataReceived, (bytes, who, _kind, topic) => {
     if (topic !== POINT_TOPIC || !who || !speaks(who)) return
     const point = decodePoint(bytes)
-    if (point !== undefined) keep(who.identity, point)
+    if (point !== undefined) taken.take(who.identity, point)
   })
-  room.on(RoomEvent.ParticipantDisconnected, (who) => keep(who.identity, null))
+  room.on(RoomEvent.ParticipantDisconnected, (who) => {
+    taken.forget(who.identity)
+    keep(who.identity, null)
+  })
   room.on(RoomEvent.Disconnected, () => {
     clearTimeout(next)
     for (const who of all.keys()) keep(who, null)

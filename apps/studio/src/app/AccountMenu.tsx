@@ -31,6 +31,8 @@ export interface AccountActions {
   signOut: () => void
   /** Every device the account is on: Settings asks first. */
   signOutEverywhere: () => void
+  /** Shuts the personal padlock, where what is personal is on screen and has no padlock of its own beside it (the pilot's Home). */
+  lock?: () => void
 }
 
 /** Where the menu is: in the places D opens your data; in a project it takes you home first. */
@@ -221,7 +223,7 @@ export function AccountMenu({ identity, where, actions }: Props) {
             {DATA_LABEL[where]}
             <Tip label={tip.label} {...(tip.keys ? { keys: tip.keys } : {})} side="bottom" align="end" />
           </MenuItem>
-          <MenuItem onClick={pick(actions.privacy)}>How privacy works</MenuItem>
+          <Privacy {...{ actions, pick }} />
           <Appearance />
           <MenuItem onClick={pick(() => setSheet('settings'))}>Settings…</MenuItem>
           <MenuSep />
@@ -249,6 +251,14 @@ export function AccountMenu({ identity, where, actions }: Props) {
     </div>
   )
 }
+
+/** How privacy works; and the padlock, where it is asked for from here. */
+const Privacy = ({ actions, pick }: { actions: AccountActions; pick: (run: () => void) => () => void }) => (
+  <>
+    <MenuItem onClick={pick(actions.privacy)}>How privacy works</MenuItem>
+    {actions.lock && <MenuItem onClick={pick(actions.lock)}>Lock your space</MenuItem>}
+  </>
+)
 
 /** The account's button: its avatar, opening and closing the menu. */
 function AccountButton(props: {

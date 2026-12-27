@@ -99,11 +99,14 @@ export function knownIn(islands: readonly Island[], { doing, fresh, said, decide
   const pieces = islands.flatMap((i) => [...i.tasks, ...i.results])
   const done = new Set(doing.filter((d) => d.standing === 'done').map((d) => d.key))
   const talked = talkedOf(pieces, said)
+  // Two that ask the same, word for word, are told apart by what each is for.
+  const asks = pieces.map(textOf)
+  const alike = new Set(asks.filter((text, i) => asks.indexOf(text) !== i))
   const all = pieces.map((piece): Known => {
     const why = whyOf(piece, done, fresh)
     return {
       key: piece.key,
-      text: textOf(piece),
+      text: alike.has(textOf(piece)) ? piece.title : textOf(piece),
       says: saysOf(piece, why, fresh),
       why,
       about: piece.key === talked,

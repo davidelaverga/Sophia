@@ -138,7 +138,7 @@ export function useWork({ snapshot, chart, chosen, records, projectId, identity,
     [data, sources, records, phase, task],
   )
   const now = atIt
-    ? { light: lightAt(data.steps, records.key), says: workingWords(data.steps, data.thinking) }
+    ? { light: lightAt(data.steps, records.key), says: workingWords(data.steps, data.thinking, LIVE_SOURCES) }
     : { light: null, says: null }
   // Over, and with nothing looked at, the map is left as it is.
   const drawn = phase !== 'over' || chosen !== null ? { sheet, pages, own, keeping: task !== undefined } : NOTHING

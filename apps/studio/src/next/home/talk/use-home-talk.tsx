@@ -52,12 +52,13 @@ export interface HomeTalks {
 /** Where one writes to her, or talks: it is with her, and only while she is there. */
 function useField({ identity, epoch, failed, again, onWords, onPersonal }: Args, onGoes: (goes: Goes) => void) {
   const { talks } = useSelf()
+  const can = useSpaceGlance(identity).is?.companion !== 'unavailable'
   if (epoch === undefined) return <ComposerHeld failed={failed} onRetry={again} />
   const account = accountOf(identity)
   return (
     <Composer
       key={account}
-      {...{ account, epoch, onWords, onGoes, talks }}
+      {...{ account, epoch, onWords, onGoes, talks, can }}
       name={identity.name}
       token={identity.token}
       onOpenPersonal={onPersonal}
@@ -109,8 +110,9 @@ export function useHomeTalk(args: Args): HomeTalks {
   const { phase, going, send } = goes
   const given = { identity, epoch, phase, going, evening, written: typed !== '', field, onSend: send, onPersonal }
   const onBoard = useOnBoard(since !== null, turns)
-  const hint = useInvites(since !== null)
-  const label = directorNow() ? 'Talk or write to Sophia' : 'Write to Sophia'
+  const aloud = directorNow() !== null
+  const hint = useInvites(since !== null, aloud)
+  const label = aloud ? 'Talk or write to Sophia' : 'Write to Sophia'
   return {
     foot: since && <HomeTalk since={since} {...given} />,
     onBoard: { ...onBoard, her: { label, hint, press } },

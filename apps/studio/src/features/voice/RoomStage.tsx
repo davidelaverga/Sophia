@@ -89,6 +89,19 @@ function soonNote(snapshot: Snapshot | undefined, now: number): string | null {
   const next = nextSession(snapshot?.sessions ?? [], now)
   return next ? `${next.title} ${countdown(next, now)}` : null
 }
+/** Only when, where its name would leave no room for that. */
+function whenNote(snapshot: Snapshot | undefined, now: number): string | null {
+  const next = nextSession(snapshot?.sessions ?? [], now)
+  const says = next ? countdown(next, now) : ''
+  return says ? says.charAt(0).toUpperCase() + says.slice(1) : null
+}
+const sharesOf = (room: ProjectRoom, snapshot: Snapshot | undefined) => ({
+  feeds: room.feeds,
+  points: room.points,
+  point: pointsFor(room) ?? null,
+  onStop: () => void room.setScreenShare(false),
+  looking: snapshot?.room.sophia.looking,
+})
 
 /**
  * Measured whenever the layout can have moved: the stage resized, or who is where changed (`layout`
@@ -303,7 +316,12 @@ function OnVideo({
       ? (feed: VideoFeed) => ({
           caption: <parts.ScreenSays {...{ feed, looking }} people={room.participants} />,
           over: (
-            <parts.PointsOver on={feed.identity} people={room.participants} points={room.points} onPoint={room.point} />
+            <parts.PointsOver
+              on={feed.identity}
+              people={room.participants}
+              points={room.points}
+              onPoint={pointsFor(room)}
+            />
           ),
         })
       : undefined
@@ -457,6 +475,7 @@ function OnTheBoard(props: Props & RoomParts) {
     note: line.note,
     session,
     soon: soonNote(snapshot, now),
+    when: whenNote(snapshot, now),
     rests,
     bar: props.lensBar !== null,
   }
@@ -471,12 +490,8 @@ function OnTheBoard(props: Props & RoomParts) {
             project={snapshot && identity.role !== 'guest' ? { projectId, identity, snapshot } : null}
             call={inCall(room) ? { people, since: room.liveSince ?? 0 } : null}
             shares={{
+              ...sharesOf(room, snapshot),
               people,
-              feeds: room.feeds,
-              points: room.points,
-              point: room.point,
-              onStop: () => void room.setScreenShare(false),
-              looking: snapshot?.room.sophia.looking,
               report: props.presented,
             }}
           />
@@ -487,6 +502,9 @@ function OnTheBoard(props: Props & RoomParts) {
     </>
   )
 }
+/** A guest's token carries media only (livekit.ts): where they point would be seen by nobody but them, so it isn't offered. */
+const pointsFor = (room: ProjectRoom) =>
+  room.participants.some((p) => p.local && p.standing === 'guest') ? undefined : room.point
 const joins = (room: ProjectRoom) =>
   room.ready && (room.status === 'idle' || room.status === 'failed') && !partGone(room)
 

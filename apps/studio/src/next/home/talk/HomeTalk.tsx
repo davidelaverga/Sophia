@@ -179,7 +179,8 @@ function useSaid({ identity, since, phase, going, written, onSend, onPersonal }:
   const [sent, setSent] = useState<number | null>(null)
   if ((phase.kind === 'sending') !== (sent !== null)) setSent(phase.kind === 'sending' ? Date.now() : null)
   const at = useNow(turns.at(-1)?.author === 'person' || sent !== null ? SECOND : MINUTE)
-  const goes = { turns, phase, sending: sent, online: useOnline(), written, at }
+  const can = space?.companion !== 'unavailable'
+  const goes = { turns, phase, can, sending: sent, online: useOnline(), written, at }
   const open: Act = { label: 'Open Personal', run: onPersonal }
   const send: Act = { label: 'Send it again', run: onSend }
   const her = self.her ?? saysOf({ ...goes, open, send })

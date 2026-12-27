@@ -639,6 +639,18 @@ describe('a project with one goal', () => {
     }
   })
 
+  it('has its name whole on a phone, however little there is of it to stand in the middle', () => {
+    const few = [island('a', [task('a1', 'yours')], [report('r', null)])]
+    for (const clear of [false, true]) {
+      const chart = arranged('goals', few, asked({ narrow: true, clear, room: true }))
+      const view = { ...HAND, ...(chart.look && { pose: chart.look.pose }) }
+      const c = aimAt({ land: null, spot: null, with: [], found: null }, chart, view)
+      const { x = 0, y = 0, w = 0 } = chart.lands[0]?.name ?? {}
+      const at = onStageAll(c, view, [{ left: x, right: x + w, top: y, bottom: y + 1 }])
+      assert.ok(at.left >= -1 && at.right <= HAND.w + 1, `${String(clear)}: ${String(at.left)} to ${String(at.right)}`)
+    }
+  })
+
   it('is seen from nearer than one with many, and in the middle of the window', () => {
     const many = ['a', 'b', 'c', 'd', 'e'].map((id) => island(id, [task(`${id}1`, 'done'), task(`${id}2`, 'moving')]))
     for (const order of ['map', 'goals'] as const) {

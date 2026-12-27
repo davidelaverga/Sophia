@@ -2,6 +2,7 @@
 // a figure, there is one meeting and no more, it is late, and the way in may never come. Simulated.
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
+import { lowContrast } from '../e2e/contrast.ts'
 import { home, ON, PROJECT, signedIn } from './support.ts'
 import { MORNING } from './self-support.ts'
 
@@ -111,4 +112,39 @@ test('in the evening, when the meeting one can get ready for begins is read', as
   expect(size).toBeGreaterThanOrEqual(14)
   // On what is dark by then: its ink is of the hour, and not of the page's theme.
   expect(light).toBeGreaterThan(150)
+})
+
+// Home and one's own space are dark in the evening: so is all that is opened over them, and it is read.
+test('in the evening the menu, the keys, the palette and one’s privacy are read as the page is', async ({ page }) => {
+  await page.goto(`${ON}/?demo=1&clean=1&fx=map,map=many,map=at-21,shown=off`)
+  await expect(home(page)).toHaveAttribute('data-evening', '')
+  await page.locator('.account-btn').click()
+  expect(await lowContrast(page, '.account-menu')).toEqual([])
+  await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).click()
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+  expect(await lowContrast(page, '.sheet')).toEqual([])
+  await page.keyboard.press('Escape')
+  await page.goto(`${ON}/personal?demo=1&clean=1&fx=map,map=many,map=at-21,shown=off`)
+  await page.locator('.chip-private').click()
+  expect(await lowContrast(page, '.chip-pop')).toEqual([])
+})
+
+test('from Home one finds a project by its name, and shuts what is only theirs', async ({ page }) => {
+  await page.goto(`${ON}/?demo=1&clean=1&fx=map,map=many,shown=off`)
+  await expect(home(page).locator('.hb')).toBeVisible({ timeout: 20_000 })
+  await page.keyboard.press('ControlOrMeta+k')
+  const palette = page.getByRole('dialog', { name: 'Commands' })
+  await palette.getByRole('combobox').fill('lock')
+  await page.keyboard.press('Enter')
+  await expect(home(page).locator('[data-notice="locked"]')).toBeVisible()
+  await expect(home(page).locator('.hb')).toHaveCount(0)
+})
+
+test('what a new project is called has room to be written', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${ON}/work?${DEMO}`)
+  await page.getByRole('button', { name: 'New project' }).click({ timeout: 20_000 })
+  const field = page.locator('.c3-newproj input')
+  await expect(field).toBeVisible()
+  await expect.poll(async () => (await field.boundingBox())?.width ?? 0).toBeGreaterThan(180)
 })

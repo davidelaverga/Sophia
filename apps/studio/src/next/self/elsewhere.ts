@@ -1,5 +1,6 @@
 // A talk with Sophia that goes on where the person goes: it is seen on Home as it is in their own space (home/talk/HomeTalk.tsx). She hears
 // nobody who can't see that she does: where the talk isn't shown soon after it was carried there, it ends.
+import { goesWithAccount } from '../../app/own-things.ts'
 import type { Mode } from './store.ts'
 import { useSyncExternalStore } from 'react'
 import { directorNow } from './director.ts'
@@ -81,3 +82,9 @@ const BY_WORDS: ReadonlySet<Mode> = new Set(['rest', 'stuck', 'offline', 'stoppe
 export const isAt = (is: Looks | null, mode: Mode): boolean => is?.by === true && !BY_WORDS.has(mode)
 export const useLooks = (): Looks | null => useSyncExternalStore(watch, () => looks)
 export const looksNow = (): Looks | null => looks
+
+goesWithAccount(() => {
+  clearTimeout(waits)
+  since = null
+  looks = null
+})

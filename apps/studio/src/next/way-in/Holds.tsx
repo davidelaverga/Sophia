@@ -153,7 +153,8 @@ export function Holds({
   if (step === 'address') return <Address {...{ address, who, notice, keeps, onKeeps }} onWays={() => onAt('ways')} />
   if (step === 'works') return <Works onBack={onBack} onAgain={onAgain} />
   if (step === 'ways') return <Ways passkey={passkey} wrong={address.trouble?.words ?? null} onMine={onBack} />
-  if (step === 'sent') return <Sent {...ports} email={address.email} onOther={onBack} />
+  if (step === 'sent')
+    return <Sent {...ports} email={address.email} known={who?.email === address.email} onOther={onBack} />
   if (auth.status === 'link_offer')
     return <Offer account={auth.account} slow={auth.slow ?? false} {...{ onAccept, onDecline }} />
   return step === 'opening' && said ? <Opens words={opening(auth.status, home)} /> : null

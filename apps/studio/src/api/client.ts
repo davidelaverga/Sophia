@@ -319,6 +319,8 @@ function postIdempotent<T>(
 }
 
 interface CallInit {
+  /** It is sent as the page is left too, and the browser sees it through. */
+  outlives?: boolean
   /** A gated command must still have its original authority before renewing or resending after a 401. */
   mayRenew?: () => boolean
   /** Null for a public call (an invitation preview). */
@@ -401,6 +403,7 @@ export function callApi<T>(path: `/api/${string}`, init: CallInit, parse: (value
             ...init.headers,
           },
           ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+          ...(init.outlives && { keepalive: true }),
           signal,
         },
         init.mayRenew,

@@ -1,5 +1,6 @@
 // What someone came from their Home for (docs/plans/where-it-takes-me.md): Home says it as it goes, and the project has it before
 // all the rest it knows. It is so until they are on their Home again, whatever they look at meanwhile; a reload forgets it.
+import { goesWithAccount } from './own-things.ts'
 import { clock, dayLabel } from './time-words.ts'
 
 /** Where a line of it is opened. */
@@ -87,3 +88,9 @@ export function takeNotesAsked(): boolean {
   asked = false
   return was
 }
+
+goesWithAccount(() => {
+  settled = []
+  came = null
+  asked = false
+})

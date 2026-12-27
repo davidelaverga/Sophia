@@ -6,6 +6,7 @@ import { useShortcuts } from '../../app/shortcuts.ts'
 import { Icon } from '@sophia/ui'
 import { Tick } from '../surface/components/Tick.tsx'
 import {
+  asksFor,
   canSend,
   IDLE,
   FIELD_NAME,
@@ -17,7 +18,6 @@ import {
   offersTryAgain,
   overBy,
   overWords,
-  PLACEHOLDER,
   SCOPE_LINE,
   SEND_LABEL,
   statusWords,
@@ -40,6 +40,8 @@ interface Props {
   /** Told how what was sent goes, where that is said elsewhere (talk/HomeTalk.tsx); then it isn't said here too. */
   onGoes?: (goes: Goes) => void
   talks?: boolean
+  /** She can answer here: where she can't nothing is sent, and what is written stays. */
+  can?: boolean
 }
 
 /** The pill before the space's epoch is known: nothing is typed or sent yet, and it says so. */
@@ -106,14 +108,14 @@ interface PillProps {
   phase: Phase
   ready: boolean
   beside: ReactNode
-  /** One is talking with her. */
-  talks: boolean
+  /** What it says while it is empty. */
+  asks: string
   onChange: (text: string) => void
   onSend: () => void
 }
 
 /** The pill itself: the field, named and described, and the send press, which turns while the words go. */
-function Pill({ field, ids, text, phase, ready, beside, talks, onChange, onSend }: PillProps) {
+function Pill({ field, ids, text, phase, ready, beside, asks, onChange, onSend }: PillProps) {
   return (
     <div className="vn-composer vc-pill" data-phase={phase.kind}>
       {beside}
@@ -125,7 +127,7 @@ function Pill({ field, ids, text, phase, ready, beside, talks, onChange, onSend 
         id={`${ids.scope}-field`}
         className="vc-field"
         rows={1}
-        placeholder={talks ? 'Or write' : PLACEHOLDER}
+        placeholder={asks}
         value={text}
         aria-describedby={`${ids.scope} ${ids.status}`}
         // A key pressed with the caret nowhere lands here, as in the Studio's own composers (app/shortcuts.ts).
@@ -189,14 +191,17 @@ export function Composer({
   beside,
   onGoes,
   talks = false,
+  can = true,
 }: Props) {
   const { text, phase, out, change, send } = useComposer({ account, name, token, epoch })
   useEffect(() => onWords?.(text), [text, onWords])
   const field = useRef<HTMLTextAreaElement>(null)
   const scope = useId()
   const status = useId()
-  const ready = canSend({ epoch, text, phase })
-  const onSend = () => void send()
+  const ready = can && canSend({ epoch, text, phase })
+  const onSend = () => {
+    if (can) void send()
+  }
   const seen = useGoes(onGoes, { phase, out, send })
   useShortcuts(NO_KEYS)
   return (
@@ -217,7 +222,7 @@ export function Composer({
         phase={phase}
         ready={ready}
         beside={beside}
-        talks={talks}
+        asks={asksFor(can, talks)}
         onChange={change}
         onSend={onSend}
       />

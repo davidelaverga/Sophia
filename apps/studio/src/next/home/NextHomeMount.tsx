@@ -12,6 +12,9 @@ import { listNeeds, markNeedSeen } from '../../api/needs.ts'
 import { listProjects } from '../../api/personal.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
+import { isEvening } from '../../app/time-words.ts'
+import { useNow } from '../../app/use-now.ts'
+import { useMyName } from '../../app/useMyProfile.ts'
 import { shortName } from '../../features/voice/room-view.ts'
 import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
 import { lockedBy, type Lock } from '../../features/personal/lock.ts'
@@ -23,6 +26,7 @@ import { leaveNext } from '../../app/next.ts'
 import type { Place, View } from '../../app/route.ts'
 import type { Given, HomeBoardProps } from '../../features/home/HomeBoard.tsx'
 import type { Mine } from '../../features/map/day.ts'
+import { HomeCommands } from './HomeCommands.tsx'
 import { HomeBuild } from '../build/HomeBuild.tsx'
 import { Composer, ComposerHeld } from './Composer.tsx'
 import { HOME_NAME } from './home-view.ts'
@@ -150,8 +154,16 @@ function Places({ onGo, account, inCall, onLock }: Top) {
 
 function Locked({ lock, onGo, account, call }: Pick<NextHomeMountProps, 'lock' | 'onGo' | 'account' | 'call'>) {
   const words = hiddenWords(lockedBy(lock))
+  // On the ground Home has, by day and in the evening: only what is on it is put away.
+  const evening = isEvening(new Date(useNow(60_000)))
   return (
-    <main data-next className="vh-home" aria-label={HOME_NAME}>
+    <main
+      data-next
+      className="vh-home"
+      data-boards={ONE_ROOM ? '' : undefined}
+      data-evening={evening ? '' : undefined}
+      aria-label={HOME_NAME}
+    >
       <div className="vh-page">
         {/* The places stay where they are on every other screen: at the top, not under the notice. */}
         <div className="vh-top">
@@ -358,11 +370,11 @@ function useFirst(
   listed: boolean,
   onMade: (session: RoomSession) => void,
 ) {
-  const account = accountOf(identity)
+  const [account, own] = [accountOf(identity), useMyName(identity)]
   const { begin, begun, ...on } = useBegin(account, identity.name, projects, listed)
   const [fresh] = useState(() => neverHere(account))
   const start = begin && (
-    <BeginStep {...{ begin, onMade, ...on }} token={identity.token} name={shortName(identity.name)} />
+    <BeginStep {...{ begin, onMade, ...on }} token={identity.token} name={shortName(own ?? identity.name)} />
   )
   return { start, begun, fresh }
 }
@@ -461,6 +473,7 @@ function Open(props: NextHomeMountProps) {
   const opens = state.kind === 'ready' && state.needs.length === 0 && !more.read ? LOADING : state
   const Board = useBoard()
   const { onPersonal } = ways
+  const onOpen = (id: string) => leave(() => ways.onEnter(id))
   const failed = answered === 'failed'
   const writes = { identity, epoch, failed, again, typed, onWords }
   const talk = useHomeTalk({ ...writes, onPersonal, on: Board !== null })
@@ -486,6 +499,7 @@ function Open(props: NextHomeMountProps) {
       top={
         <>
           <Places {...{ onGo, account, inCall }} onLock={ONE_ROOM ? null : onLock} />
+          <HomeCommands {...{ onGo, onLock, onOpen }} projects={list} locked={props.lock.locked} />
           {!board && <Lands />}
           {/* In the one room the call has its own foot, wherever one goes (voice/CallPill.tsx). */}
           {call && !ONE_ROOM && <CallRow call={call} />}
@@ -496,7 +510,7 @@ function Open(props: NextHomeMountProps) {
           {...{ ...writes, inCall, entrance }}
           board={board !== null}
           talk={talk.foot}
-          onEnter={(id) => leave(() => ways.onEnter(id))}
+          onEnter={onOpen}
           onOpenPersonal={onPersonal}
         />
       }

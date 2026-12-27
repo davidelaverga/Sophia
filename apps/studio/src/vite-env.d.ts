@@ -48,6 +48,7 @@ interface ImportMetaEnv {
   readonly VITE_SOPHIA_LIVE_SOURCES?: string
   /** What Sophia makes is made on the board of its room (app/makings.ts): the pilot's page only. */
   readonly VITE_SOPHIA_MAKINGS?: string
+  readonly VITE_SOPHIA_MAP_ASK?: string
   /** "1" where a project has its Map view (a prototype: the pilot's fixture page only): app/map.ts. */
   readonly VITE_SOPHIA_MAP?: string
   /** "1" once A39's human tasks are deployed: the brief lists them and reports make them (app/tasks.ts). */

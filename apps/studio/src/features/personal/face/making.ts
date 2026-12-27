@@ -1,5 +1,6 @@
 // What Sophia is making in the person's own space, for whoever isn't there to see it: their Home says what she is at, that it is ready, or that
 // she couldn't. Told by the space (src/next/self/acts.ts), of this page and this moment; nothing of it is kept.
+import { goesWithAccount } from '../../../app/own-things.ts'
 import { useSyncExternalStore } from 'react'
 
 export interface Making {
@@ -56,3 +57,7 @@ function listen(hear: () => void) {
   }
 }
 export const useMaking = (): Making | null => useSyncExternalStore(listen, makingNow)
+
+goesWithAccount(() => {
+  making = null
+})
