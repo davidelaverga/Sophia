@@ -14,10 +14,31 @@ Pilot only: with it off a sheet is what it was (`app/panel/worn.ts` asks whether
    again, at what one had pressed. A panel says how to come back to it as it gives way (`panel/way-back.ts`), so the pages may belong to any
    part of the app. Close, Escape and a press outside close all of it: nothing opens again behind.
 3. **It is there at rest, and nowhere else.** While it moves, a paper under it is what is seen to grow, on springs, and the panel is seen as far
-   as the paper reaches (`panel/surface.ts`). At rest there is no paper and nothing runs. Whatever interrupts it goes on from where it is. With
-   less motion asked for it is there at once.
+   as the paper reaches (`panel/surface.ts`). At rest nothing runs. Whatever interrupts it goes on from where it is. With less motion asked for
+   it is there at once.
 4. **It is modal as before.** The focus goes in and back, Tab stays in it, Escape closes it, a call's switches are under its head
    (`useDialog.ts`, `call-in-reach.tsx`): none of that changed. It is over the whole page wherever it was opened: a goal's was under the bar.
+
+## It is one drop, and the page makes way for it
+
+Luis, the same day, with it in the app: «Cuando se abre uno de esos drawers, es más texto encima de muchísimo texto». Filmed picture by picture it
+had more: two texts one over the other when a page changed, words with no paper under them for half a second when it closed, nothing that went
+from one page to the next, and a page behind that only went grey.
+
+1. **It comes out of what was pressed as a drop does.** Its side that goes first and its side that follows are on springs of their own, so it is
+   drawn out, bows with its own speed and lets go of where it was (`panel/drop.ts`, `panel/outline.ts`). What is read is cut by the same edge: no
+   word is ever outside its paper. Interrupted, it goes on from where it is, at the speed it had.
+2. **What is the same goes from one to the other.** The person's picture goes from the bar to the menu, to Settings, and back to the bar; the
+   words pressed become the page's title, and the title goes back to its row (`panel/travels.ts`, `data-travels`).
+3. **The page goes quiet and steps aside.** Home's pieces, the room's camera, Sophia in Personal: each keeps its shape and its place among the others,
+   loses its words while a panel is read, and leaves it the room it needs. Nothing is put over the page to dim it (`panel/takes.ts`,
+   `features/home/makes-way.ts`, `map/set/use-ink.ts`). On a phone the page goes up as the panel comes from the foot.
+4. **What it says is shown first.** Your data is what Sophia keeps, as things, and typing «delete» takes them away one by one, and gives them
+   back if one goes back. How privacy works is two places, what crosses, and what the padlock does; a sentence pointed at shows its own. The keys
+   are keys, and go down with the real ones. The code of a room's link comes out of Sophia, ring by ring.
+5. **It stays over the place one is in.** From a project, Your data and How privacy works open there and no longer send one Home.
+
+It costs the page about 3 ms of each picture while it moves, and nothing at rest.
 
 ## What is in it
 
@@ -40,7 +61,9 @@ who is in it», «Works on goals and tasks», «Sees what is there». Your data 
 ## What holds it
 
 `e2e-next/panels.spec.ts`: from where it grows and back to where, one goes on and back in the same one, closed from any page it closes, nothing left over
-the page, less motion, the phone, and that each is read by day and in the evening. `panel/place.test.ts`, `panel/way-back.test.ts`.
+the page, less motion, the phone, and that each is read by day and in the evening; that no word is seen outside the paper while it opens, changes or
+closes, that the page behind has no words and gets them back, and that what travels ends where it belongs. `panel/place.test.ts`,
+`panel/way-back.test.ts`, `panel/outline.test.ts`, `panel/caps.test.ts`.
 
 ## Not in it yet
 

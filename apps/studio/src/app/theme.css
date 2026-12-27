@@ -1575,6 +1575,10 @@ button.mark:hover {
   position: relative;
   margin-left: 4px;
 }
+/* Only where it goes to a panel does the picture have a box of its own (next/room-look/panel.css). */
+.account-light {
+  display: contents;
+}
 .account-btn {
   display: grid;
   place-items: center;

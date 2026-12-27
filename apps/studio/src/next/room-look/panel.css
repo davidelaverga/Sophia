@@ -1,23 +1,26 @@
 /* A panel as one surface that grows out of what was pressed (docs/plans/panels-grow.md; app/panel/). Only where the pilot's look
    is worn: `data-grows` is said by the sheet itself. Its values are theme/panel.css's. */
+/* Nothing is laid over the page: it makes way (takes.ts), and a press on it closes the panel. */
 .sheet-backdrop[data-grows] {
-  background: var(--panel-veil);
-  animation-duration: var(--vn-motion-duration-enter);
+  background: none;
+  animation: none;
 }
 .sheet-backdrop[data-grows][hidden] {
   display: none;
 }
+/* A drop (app/panel/surface.ts): its edge is drawn where it is, and at rest it is the panel's paper. */
 .panel-paper {
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 28px;
-  background: var(--panel-paper);
-  box-shadow: var(--vn-shadow-panel);
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+  fill: var(--panel-paper);
+  filter: var(--vn-shadow-panel-drop);
   pointer-events: none;
 }
-.sheet-backdrop[data-grows] > .sheet,
-.panel-words {
+.sheet-backdrop[data-grows] > .sheet {
   --sheet-top: 24px;
   --sheet-plane: var(--panel-paper);
   --text: var(--panel-ink);
@@ -60,7 +63,7 @@
   border: 0;
   border-radius: 28px;
   background: var(--panel-paper);
-  box-shadow: var(--vn-shadow-panel);
+  box-shadow: none;
   color: var(--panel-ink);
   font-size: 15px;
   line-height: 1.45;
@@ -68,76 +71,47 @@
   animation: none;
 }
 /* On its way, what it is on is the paper that moves. */
-.sheet-backdrop[data-grows] > .sheet[data-moves],
-.panel-words {
+.sheet-backdrop[data-grows] > .sheet:is([data-moves], .panel-words) {
   background: none;
-  box-shadow: none;
 }
 .sheet-backdrop[data-grows] > .sheet[data-moves] {
   overflow: clip;
 }
-.panel-goes {
+:is(.sheet-backdrop[data-grows] > .sheet, .menu.panel-menu)[data-moves='comes'] {
+  overflow: visible;
+}
+/* What one leaves as it goes: its paper, back into what it came from, and what was on it, gone at once. */
+.panel-goes.panel-goes {
   position: fixed;
   z-index: 50;
   inset: 0;
+  background: none;
   pointer-events: none;
+  animation: none;
 }
-.panel-words {
+.panel-goes > .panel-words.panel-words {
   position: absolute;
-  overflow: hidden;
+  overflow: visible;
   max-height: none;
   animation: none;
 }
-/* What it holds comes in as the paper gets there; from another page of the same panel, from the side one goes to. */
-.sheet-backdrop[data-grows] > .sheet > * {
-  animation: panel-in var(--vn-motion-duration-enter) var(--vn-motion-easing-panel) both;
-}
-.sheet-backdrop[data-grows] > .sheet[data-way='on'] > * {
-  animation: panel-on var(--vn-motion-duration-panel) var(--vn-motion-easing-panel) both;
-}
-.sheet-backdrop[data-grows] > .sheet[data-way='back'] > * {
-  animation: panel-back var(--vn-motion-duration-panel) var(--vn-motion-easing-panel) both;
-}
-.panel-words > * {
-  animation: panel-gone var(--vn-motion-duration-reduced) linear both;
-}
-.panel-goes[data-goes] > .panel-paper {
-  animation: panel-gone var(--vn-motion-duration-press) linear var(--vn-motion-duration-press) both;
-}
-@keyframes panel-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes panel-on {
-  from {
-    opacity: 0;
-    transform: translateX(28px);
-  }
-}
-@keyframes panel-back {
-  from {
-    opacity: 0;
-    transform: translateX(-24px);
-  }
-}
-@keyframes panel-gone {
-  to {
-    opacity: 0;
-  }
+.panel-words .sheet-top {
+  background: none;
 }
 
 /* ── Its head ── */
-.sheet-backdrop[data-grows] .sheet-head,
-.panel-words .sheet-head {
+/* All but whole: over the room's canvas a browser may leave out what a whole one covers, and leave it out in the wrong place. */
+.sheet-backdrop[data-grows] .sheet-top {
+  background: color-mix(in srgb, var(--panel-paper) 99.5%, transparent);
+}
+.sheet-backdrop[data-grows] .sheet-head {
   gap: 10px;
   height: auto;
   min-height: 36px;
   margin-bottom: 0;
   padding-bottom: 14px;
 }
-.sheet-backdrop[data-grows] .sheet-head h2,
-.panel-words .sheet-head h2 {
+.sheet-backdrop[data-grows] .sheet-head h2 {
   flex: 1;
   min-width: 0;
   font-size: 22px;
@@ -165,8 +139,7 @@
 .sheet-backdrop[data-grows] :is(.round, .pill, .ghost, .panel-row):active:not(:disabled, [aria-disabled='true']) {
   scale: 0.96;
 }
-.sheet-backdrop[data-grows] .sheet-body,
-.panel-words .sheet-body {
+.sheet-backdrop[data-grows] .sheet-body {
   gap: 16px;
   padding-top: 2px;
   animation: none;
@@ -391,6 +364,9 @@
 }
 
 /* ── Who one is ── */
+:root[data-next-room] .account-light {
+  display: grid;
+}
 .panel-you {
   display: flex;
   align-items: center;
@@ -473,8 +449,7 @@
 }
 
 /* ── A menu, which is its first page ── */
-:root[data-next-room] .menu.panel-menu,
-.panel-words.panel-menu {
+:root[data-next-room] .menu.panel-menu {
   --text: var(--panel-ink);
   --text-2: var(--panel-soft);
   --text-3: var(--panel-soft);
@@ -488,20 +463,12 @@
   background: var(--panel-paper);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  box-shadow: var(--vn-shadow-panel);
+  box-shadow: none;
   color: var(--panel-ink);
   animation: none;
 }
-:root[data-next-room] .menu.panel-menu[data-moves],
-.panel-words.panel-menu {
+:root[data-next-room] .menu.panel-menu:is([data-moves], .panel-words) {
   background: none;
-  box-shadow: none;
-}
-.menu.panel-menu > * {
-  animation: panel-in var(--vn-motion-duration-enter) var(--vn-motion-easing-panel) both;
-}
-.menu.panel-menu[data-way='back'] > * {
-  animation: panel-back var(--vn-motion-duration-panel) var(--vn-motion-easing-panel) both;
 }
 .panel-menu .menu-head {
   margin: 0;
@@ -519,8 +486,7 @@
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-.menu.panel-menu [role^='menuitem'],
-.panel-words.panel-menu [role^='menuitem'] {
+.menu.panel-menu [role^='menuitem'] {
   height: auto;
   min-height: 42px;
   padding: 0 12px;
@@ -1068,5 +1034,331 @@
 @media (pointer: coarse) {
   .menu.panel-menu [role^='menuitem'] {
     min-height: 46px;
+  }
+}
+
+/* What a control is called is said by what it opened. */
+[aria-expanded='true'] > .tip {
+  display: none;
+}
+
+/* ── What is kept, as what it is ── */
+.kept {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.kept-pile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  border-radius: 22px;
+  background: var(--panel-filled);
+}
+.kept-pile i {
+  flex: none;
+  box-shadow: var(--vn-shadow-panel-thing);
+  animation: kept-comes var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel-knob) both;
+  animation-delay: calc(120ms + var(--nth, 0) * 60ms);
+  transition:
+    opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.kept-pile[data-of='day'] i {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--panel-her);
+}
+.kept-pile:is([data-of='note'], [data-of='carried']) i {
+  width: 34px;
+  height: 42px;
+  border-radius: 5px 5px 12px 5px;
+  background: var(--panel-note);
+}
+.kept-pile[data-of='carried'] i {
+  background: var(--panel-team);
+}
+.kept-pile i + i {
+  margin-left: -20px;
+}
+.kept-pile i[data-none] {
+  width: 26px;
+  height: 26px;
+  border: 1.5px dashed var(--panel-track);
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+/* Going, it sinks into where it was. */
+.kept-pile i[data-goes] {
+  opacity: 0;
+  scale: 0.3;
+  translate: 0 22px;
+}
+@keyframes kept-comes {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.6);
+  }
+}
+
+/* ── Keys: the one that is pressed goes down ── */
+.panel-keys {
+  display: inline-flex;
+  gap: 5px;
+}
+.sheet-backdrop[data-grows] .panel-keys kbd {
+  box-shadow: var(--vn-shadow-panel-key);
+  transition:
+    translate var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle),
+    background-color var(--vn-motion-duration-reduced) linear,
+    box-shadow var(--vn-motion-duration-reduced) linear;
+}
+.sheet-backdrop[data-grows] .panel-keys kbd[data-down] {
+  translate: 0 2px;
+  background: var(--panel-ink);
+  color: var(--panel-on-ink);
+  box-shadow: none;
+}
+
+/* ── How privacy works, seen ── */
+.privacy-shown {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 34px;
+  height: 132px;
+}
+.privacy-place {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 26px;
+  background: var(--panel-team);
+  transition:
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-panel-knob),
+    background-color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.privacy-place[data-of='mine'] {
+  background: var(--panel-mine);
+}
+.privacy-place {
+  animation: privacy-comes var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel) backwards;
+}
+/* Its ground only: who is on it may be on their way there. */
+@keyframes privacy-comes {
+  from {
+    background-color: transparent;
+  }
+}
+.privacy-place > i:not(.privacy-her, .privacy-note) {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-inline: -7px;
+  border-radius: 50%;
+  background: var(--panel-light);
+  color: var(--panel-on-light);
+  font: 500 13px / 1 var(--sans);
+}
+.privacy-her {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--panel-her);
+}
+.privacy-note {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 1;
+  width: 24px;
+  height: 30px;
+  margin-left: -12px;
+  border-radius: 4px 4px 9px 4px;
+  background: var(--panel-note);
+  box-shadow: var(--vn-shadow-panel-thing);
+  opacity: 0;
+  scale: 0.4;
+  transition:
+    translate var(--vn-motion-duration-panel-crosses) var(--vn-motion-easing-panel-room),
+    opacity var(--vn-motion-duration-focus) linear,
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-panel-knob);
+}
+.privacy-lock {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  color: var(--panel-soft);
+  transition: color var(--vn-motion-duration-focus) linear;
+}
+.privacy-lock > .icon {
+  grid-area: 1 / 1;
+  transition: opacity var(--vn-motion-duration-focus) linear;
+}
+.privacy-lock > .icon:last-child {
+  opacity: 0;
+}
+/* Whose is whose: each stands forward from the other. */
+.privacy-shown[data-tells='wall'] .privacy-place {
+  scale: 1.035;
+}
+/* A note one carries goes across, and only that. */
+.privacy-shown[data-tells='note'] .privacy-note {
+  opacity: 1;
+  scale: 1;
+  translate: calc(100% + 170px) 0;
+}
+/* The padlock shuts, and what is one's own closes. */
+.privacy-shown[data-tells='lock'] .privacy-lock {
+  color: var(--panel-ink);
+}
+.privacy-shown[data-tells='lock'] .privacy-lock > .icon:first-child {
+  opacity: 0;
+}
+.privacy-shown[data-tells='lock'] .privacy-lock > .icon:last-child {
+  opacity: 1;
+}
+.privacy-shown[data-tells='lock'] .privacy-place[data-of='mine'] {
+  scale: 0.94;
+}
+.privacy-shown[data-tells='lock'] .privacy-place[data-of='mine'] > :not(.privacy-note) {
+  opacity: 0.35;
+}
+.sheet-backdrop[data-grows] .privacy-rules li {
+  transition: opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+
+/* ── A room's code comes out of her light ── */
+.qr-ring {
+  transform-origin: center;
+  transform-box: view-box;
+  animation: qr-comes var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel) both;
+  animation-delay: calc(160ms + var(--nth) * 34ms);
+}
+.qr-her {
+  transform-origin: center;
+  transform-box: view-box;
+  animation: qr-her var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel-knob) both;
+}
+@keyframes qr-comes {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+}
+@keyframes qr-her {
+  from {
+    transform: scale(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-ring,
+  .qr-her,
+  .kept-pile i {
+    animation: none;
+  }
+}
+
+/* ── The page makes way for a panel and is quiet meanwhile (app/panel/takes.ts): there is one thing to read. What is seen stays: the room, the
+   pieces in it, her light. ── */
+:root[data-next-room]
+  :is(
+    .vp-places,
+    .vp-account > :not(.account),
+    .vh-footer,
+    .ht-says,
+    .topbar > *,
+    .topbar-end > :not(.account),
+    .lobby,
+    .her-name,
+    .dock-wrap,
+    .room-tools,
+    .stage-corner,
+    .ledge,
+    .map-roll,
+    .map-top,
+    .map-as,
+    .map-room,
+    .map-field,
+    .c3-space > :not(.c3-body),
+    .self > :not(canvas, .self-tint, .self-glow),
+    .shell > :is(.page, main):not(.mapped),
+    .ws-stage > :not(.map-model),
+    .keys-tip
+  ) {
+  transition: opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-panel-back);
+}
+:root[data-panel]
+  :is(
+    .vp-places,
+    .vp-account > :not(.account),
+    .vh-footer,
+    .ht-says,
+    .topbar > :not(.mark, .topbar-end, .project-name),
+    .topbar-end > :not(.account),
+    .lobby,
+    .her-name,
+    .map-roll,
+    .map-top,
+    .c3-space > :not(.c3-body),
+    .self > :not(canvas, .self-tint, .self-glow),
+    .shell > :is(.page, main):not(.mapped),
+    .ws-stage > :not(.map-model),
+    .keys-tip
+  ),
+:root[data-panel='page']
+  :is(.topbar > .project-name, .dock-wrap, .room-tools, .stage-corner, .ledge, .map-as, .map-room, .map-field) {
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-press) linear;
+}
+:root[data-panel] .self-her {
+  display: none;
+}
+/* At the left it is over the name of the app: nothing is read by halves. */
+:root[data-panel-at='left'] .topbar > .mark {
+  opacity: 0;
+}
+/* The room itself goes to one side of the window: it is seen from there (features/map/set/use-set.ts, use-camera.ts). It keeps as much of it
+   as its table asks for; and before the shelves one goes no farther back than the wall behind one. */
+.studio {
+  --panel-most: max(0px, 100vw - 800px);
+}
+.studio::before,
+.studio::after {
+  content: '';
+  flex: none;
+  width: min(var(--panel-left, 0px), var(--panel-most));
+  transition: width var(--vn-motion-duration-panel-room) var(--vn-motion-easing-panel-room);
+}
+.studio::after {
+  width: min(var(--panel-right, 0px), var(--panel-most));
+}
+:root[data-next-room] .map[data-order='knowledge'] {
+  --panel-most: 300px;
+}
+:root[data-next-room] :is(.map, .places .c3-space, .ws:not([data-section='studio']) > .ws-stage) {
+  margin-right: min(var(--panel-right, 0px), var(--panel-most, 100vw));
+  margin-left: min(var(--panel-left, 0px), var(--panel-most, 100vw));
+  transition: margin var(--vn-motion-duration-panel-room) var(--vn-motion-easing-panel-room);
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio::before,
+  .studio::after,
+  :root[data-next-room] :is(.map, .places .c3-space, .ws:not([data-section='studio']) > .ws-stage) {
+    transition: none;
   }
 }

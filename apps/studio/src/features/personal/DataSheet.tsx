@@ -11,6 +11,7 @@ import {
   type SpaceRead,
 } from '../../api/personal.ts'
 import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
+import { Kept } from '../../app/panel/Kept.tsx'
 import { grows } from '../../app/panel/worn.ts'
 import { Sheet } from '../../app/Sheet.tsx'
 import type { ShowToast } from '../../app/Toast.tsx'
@@ -24,7 +25,7 @@ import {
   eraseAfterWrites,
   forgetAnswered,
 } from './copy.ts'
-import { confirmsErasure, DATA, exportText, factsOf, factsSaid, factWords } from './data-view.ts'
+import { confirmsErasure, DATA, erasureSaid, exportText, factsOf, factsSaid, factWords } from './data-view.ts'
 import { focusSoon } from './focus.ts'
 import { erasureRefused, NOTICE } from './notice-view.ts'
 import { ReadNotes, type Read } from './ReadNotes.tsx'
@@ -74,14 +75,25 @@ function Facts({ space }: { space: SpaceRead | undefined }) {
   )
 }
 
-/** The same in a line, as one says it: what there is none of comes last, together. */
-function FactsSaid({ space }: { space: SpaceRead | undefined }) {
+/** The same as what it is, and in a line as one says it: what there is none of comes last, together. */
+function FactsSaid({ space, gone }: { space: SpaceRead | undefined; gone: number }) {
   if (!space) return null
-  return <p className="panel-lead">{factsSaid(factsOf(space))}</p>
+  const facts = factsOf(space)
+  return (
+    <>
+      <Kept {...facts} gone={gone} />
+      <p className="panel-lead">{factsSaid(facts)}</p>
+    </>
+  )
 }
 
-function Erase({ onErase }: { onErase: () => Promise<void> }) {
-  const [typed, setTyped] = useState('')
+interface EraseProps {
+  onErase: () => Promise<void>
+  typed: string
+  onTyped: (typed: string) => void
+}
+
+function Erase({ onErase, typed, onTyped: setTyped }: EraseProps) {
   const [busy, setBusy] = useState(false)
   // In the panel what it does is said first, and the word to type comes once it is asked for.
   const [asked, setAsked] = useState(() => !grows())
@@ -143,6 +155,8 @@ interface BodyProps {
 }
 
 function DataBody({ space, read, locked, onUnlock, onCopy, copying, erasing, onErase }: BodyProps) {
+  // The word that deletes it, as it is written: what would go is seen going.
+  const [typed, setTyped] = useState('')
   if (locked) {
     return (
       <>
@@ -156,7 +170,7 @@ function DataBody({ space, read, locked, onUnlock, onCopy, copying, erasing, onE
   return (
     <>
       <ReadNotes reads={[read]} />
-      {grows() ? <FactsSaid space={space} /> : <Facts space={space} />}
+      {grows() ? <FactsSaid space={space} gone={erasureSaid(typed)} /> : <Facts space={space} />}
       <button
         id="c-data-copy"
         className="pill"
@@ -166,7 +180,7 @@ function DataBody({ space, read, locked, onUnlock, onCopy, copying, erasing, onE
       >
         {copying ? DATA.copying : DATA.copy}
       </button>
-      <Erase onErase={onErase} />
+      <Erase onErase={onErase} typed={typed} onTyped={setTyped} />
     </>
   )
 }

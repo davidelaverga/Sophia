@@ -19,17 +19,32 @@
   /* Someone with no picture of theirs: their light, as on their Home. */
   --panel-light: radial-gradient(circle at 36% 30%, #ffffff, #ffe5cc 46%, #f4be8d);
   --panel-on-light: #6f3b18;
+  /* What is hers, what is a note, and what is the team's, told by sight. */
+  --panel-her: radial-gradient(circle at 36% 30%, #ece6ff, #8f7bf0 46%, #5a45c9);
+  --panel-note: #ffefc2;
+  --panel-team: #dcece1;
+  --panel-mine: #efeafd;
+  --vn-shadow-panel-thing: 0 1px 2px rgb(30 28 44 / 0.12), 0 6px 14px -6px rgb(30 28 44 / 0.22);
   /* A code a camera reads: its ground is part of it. */
   --panel-code: linear-gradient(#f8f6ff, #efeafd);
   --panel-code-ink: #17161c;
   --vn-shadow-panel: 0 2px 4px rgb(30 28 44 / 0.06), 0 30px 60px -16px rgb(30 28 44 / 0.3);
+  --vn-shadow-panel-drop: drop-shadow(0 1px 2px rgb(30 28 44 / 0.07)) drop-shadow(0 22px 30px rgb(30 28 44 / 0.17));
   --vn-shadow-panel-knob: 0 1px 3px rgb(30 28 44 / 0.28);
+  --vn-shadow-panel-key: 0 2px 0 rgb(30 28 44 / 0.12);
   --vn-shadow-panel-on: 0 1px 3px rgb(30 28 44 / 0.14);
   --vn-shadow-panel-field: inset 0 0 0 2px #6d5bd0, 0 0 0 4px rgb(109 91 208 / 0.14);
   --vn-shadow-panel-wrong: inset 0 0 0 2px #b0325b;
   /* One page gives way to the next in a third of a second, and what is chosen goes a little past where it stops. */
   --vn-motion-duration-panel: 340ms;
   --vn-motion-duration-panel-slides: 420ms;
+  /* Something that goes across, as slowly as it is followed. */
+  --vn-motion-duration-panel-crosses: 1100ms;
+  /* The page as it makes way. */
+  --vn-motion-duration-panel-room: 620ms;
+  --vn-motion-easing-panel-room: cubic-bezier(0.36, 0.08, 0.12, 1);
+  /* What is written on it comes once it is back. */
+  --vn-motion-duration-panel-back: 300ms;
   --vn-motion-easing-panel: cubic-bezier(0.3, 0.7, 0.2, 1);
   --vn-motion-easing-panel-knob: cubic-bezier(0.3, 1.6, 0.5, 1);
   --vn-motion-easing-panel-slides: cubic-bezier(0.3, 1.35, 0.45, 1);
@@ -48,13 +63,19 @@
   --panel-hers: #a594ff;
   --panel-stop: #f39ab4;
   --panel-stop-ground: #46333c;
+  --panel-note: #d9c184;
+  --panel-team: #33443a;
+  --panel-mine: #37324b;
+  --vn-shadow-panel-thing: 0 1px 2px rgb(6 6 9 / 0.4), 0 8px 16px -6px rgb(6 6 9 / 0.5);
   --panel-track: #50515a;
   --panel-knob: #f4f1ec;
   --panel-hair: rgb(255 255 255 / 0.08);
   --panel-veil: rgb(8 8 10 / 0.34);
   --panel-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b3aeab' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.2 8 10l4-3.8'/%3E%3C/svg%3E");
   --vn-shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 30px 60px -14px rgb(6 6 9 / 0.75);
+  --vn-shadow-panel-drop: drop-shadow(0 1px 2px rgb(6 6 9 / 0.4)) drop-shadow(0 24px 32px rgb(6 6 9 / 0.55));
   --vn-shadow-panel-knob: 0 1px 3px rgb(6 6 9 / 0.5);
+  --vn-shadow-panel-key: 0 2px 0 rgb(6 6 9 / 0.45);
   --vn-shadow-panel-on: 0 1px 3px rgb(6 6 9 / 0.4);
   --vn-shadow-panel-field: inset 0 0 0 2px #a594ff, 0 0 0 4px rgb(165 148 255 / 0.2);
   --vn-shadow-panel-wrong: inset 0 0 0 2px #f39ab4;

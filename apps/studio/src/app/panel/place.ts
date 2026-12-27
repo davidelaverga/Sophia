@@ -42,9 +42,9 @@ export function placeOf({ w, h }: Pick<Box, 'w' | 'h'>, from: Omit<Box, 'r'> | n
   }
 }
 
-/** What it is as it begins: what was pressed, or, on a phone and with nothing pressed, what is under the window's foot. */
+/** What it is as it begins: what was pressed, wherever that is; with nothing pressed, a little of itself, or on a phone what is under the foot. */
 export function beginsAt(to: Box, from: Box | null, room: Room): Box {
-  if (isPhone(room)) return { ...to, y: room.h }
   if (from) return from
+  if (isPhone(room)) return { ...to, y: room.h }
   return { x: to.x + to.w * 0.04, y: to.y - 10, w: to.w * 0.92, h: to.h * 0.86, r: to.r }
 }

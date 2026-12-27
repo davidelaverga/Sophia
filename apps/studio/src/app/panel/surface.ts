@@ -1,68 +1,59 @@
-// A panel's own surface as it moves (docs/plans/panels-grow.md): it grows out of what was pressed to where the panel stands, follows what
-// the panel holds, and goes back into what was pressed. At rest it isn't there: the panel is on paper of its own, and nothing runs.
-// Outside React.
-import { Springs } from '../spring.ts'
+// A panel's own surface (docs/plans/panels-grow.md): one drop that comes out of what was pressed, goes to where the panel stands, follows what the
+// panel holds, and goes back into what it came from. Each of its sides is on a spring of its own, so what goes first pulls the rest; whatever
+// interrupts it goes on from where it is and as fast as it was going. At rest nothing runs. Outside React.
+import { Drop } from './drop.ts'
 import { beginsAt, isPhone, placeOf, type Box } from './place.ts'
 import { boxOf, pressed } from './pressed.ts'
+import { takes } from './takes.ts'
+import { comes, goneBy, placesOf, rides, wordsAt, type Rides, type Stood } from './travels.ts'
+import { isReturn } from './way-back.ts'
 
-/** Stiff, and it settles without going back and forth. */
-const [STIFF, DAMP] = [330, 29]
-const STEP = 24
-/** Nearer than this to where it goes, in pixels, it is there. */
-const THERE = 0.35
-/** What is on it as it goes is gone well before it is, and it lets what it came from be seen as it gets there. */
-const [WORDS_GO, GONE] = [130, 460]
-const SIDES = ['x', 'y', 'w', 'h', 'r'] as const
+/** What was on it is gone in this long; and it is back in what it came from in no more than that. */
+const [WORDS_GO, GONE] = [90, 620]
 
 export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const room = () => ({ w: window.innerWidth, h: window.innerHeight })
-const seen = (el: Element | null) => (el?.isConnected && el !== document.body ? boxOf(el) : null)
-const springsAt = ({ x, y, w, h, r }: Box) => new Springs({ x, y, w, h, r }, STIFF, DAMP)
-type Moving = ReturnType<typeof springsAt>
-const isAt = (at: Moving) => SIDES.every((s) => Math.abs(at.one(s).t - at.get(s)) < THERE && Math.abs(at.one(s).v) < 12)
-
-const boxAt = (at: Moving): Box => ({ x: at.get('x'), y: at.get('y'), w: at.get('w'), h: at.get('h'), r: at.get('r') })
-
-function drawn(paper: HTMLElement, at: Moving, from = { x: 0, y: 0 }): Box {
-  const is = boxAt(at)
-  const box = { ...is, w: Math.max(1, is.w), h: Math.max(1, is.h), r: Math.max(0, is.r) }
-  paper.style.translate = `${box.x - from.x}px ${box.y - from.y}px`
-  paper.style.width = `${box.w}px`
-  paper.style.height = `${box.h}px`
-  paper.style.borderRadius = `${Math.min(box.r, box.h / 2, box.w / 2)}px`
-  return box
+/** Another page has a control of the same name in its place. */
+const twinOf = (el: Element): Element | null => {
+  if (el.isConnected) return el
+  const name = el.getAttribute('aria-label')
+  return name ? document.querySelector(`${el.localName}[aria-label="${CSS.escape(name)}"]`) : null
 }
+const seen = (el: Element | null) => {
+  const is = el && twinOf(el)
+  return is && is !== document.body ? boxOf(is) : null
+}
+const roundness = (el: Element) => Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
+const SVG = 'http://www.w3.org/2000/svg'
+export function paperIn(): SVGSVGElement {
+  const paper = document.createElementNS(SVG, 'svg')
+  paper.classList.add('panel-paper')
+  paper.setAttribute('aria-hidden', 'true')
+  paper.append(document.createElementNS(SVG, 'path'))
+  return paper
+}
+const drawOn = (paper: Element, d: string) => paper.querySelector('path')?.setAttribute('d', d)
 
 /** What one that goes leaves behind until it is where it came from, or until another begins from it. */
 interface Left {
   copy: HTMLElement
-  at: Moving
+  drop: Drop
   opener: Element | null
+  /** Whoever is lent by what opened it: it is in the panel meanwhile, and not in two places. */
+  lent: HTMLElement | null
+  was: ReadonlyMap<string, Stood>
+  title: Stood | null
   frame: number
 }
 let left: Left | null = null
 
-function away({ copy, frame }: Left) {
+const show = (lent: HTMLElement | null) => lent?.style.removeProperty('opacity')
+
+function away({ copy, frame, lent }: Left) {
   cancelAnimationFrame(frame)
   copy.remove()
+  show(lent)
   left = null
-}
-
-/** One panel gives way to another: this goes on from where that is, and what was on it goes. */
-function goesOn(): { box: Box; opener: Element | null } | null {
-  if (!left) return null
-  const { copy, at, opener, frame } = left
-  cancelAnimationFrame(frame)
-  left = null
-  copy.querySelector('.panel-paper')?.remove()
-  copy.dataset['on'] = ''
-  setTimeout(() => copy.remove(), WORDS_GO)
-  return { box: boxAt(at), opener }
-}
-
-/** By the time that went by, in steps it is steady at: a screen that draws few frames sees it take as long. */
-function stepped(at: Moving, ms: number) {
-  for (let rest = Math.min(120, Math.max(0, ms)); rest > 0; rest -= STEP) at.step(Math.min(STEP, rest) / 1000)
 }
 
 /** What it is drawn against: a panel in the page's own bar is where the bar says. */
@@ -70,41 +61,87 @@ const against = (panel: HTMLElement) => {
   const { left: x, top: y } = panel.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 }
   return { x, y }
 }
-const roundOf = (el: Element) => Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
+
+/** The page it takes over from, if there is one: that one's copy is not seen from now on. */
+function tookOver(): Left | null {
+  const before = left
+  left = null
+  if (!before) return null
+  cancelAnimationFrame(before.frame)
+  before.copy.style.visibility = 'hidden'
+  return before
+}
+const wayBy = (before: Left | null) => (before ? (isReturn() ? 'back' : 'on') : 'out')
+const lentBy = (opener: Element | null) => opener?.querySelector<HTMLElement>('[data-travels]') ?? null
+/** Where whoever was lent is on a page, or in what is left of it. */
+const travellerIn = (page: Element, lent: HTMLElement) =>
+  page.querySelector<HTMLElement>(`[data-travels="${lent.dataset['travels'] ?? ''}"]`)
 
 export class Surface {
-  /** It took over from another panel, and didn't come out of what was pressed. */
-  readonly continues: boolean
+  /** It came out of what was pressed, took over from another page, or is come back to. */
+  readonly way: 'out' | 'on' | 'back'
   private readonly panel: HTMLElement
-  private readonly paper: HTMLElement
+  private readonly paper: Element
   /** Its place is told by its styles (a menu's, by what opens it), and only read here. */
   private readonly told: boolean
   private readonly opener: Element | null
+  private readonly lent: HTMLElement | null
+  private readonly before: Left | null
   private readonly by: Box | null
-  private readonly at: Moving
+  private readonly drop: Drop
   private readonly watches: ResizeObserver
   private origin: { x: number; y: number }
   private to: Box
   private frame = 0
   private last = 0
+  /** What goes on it. */
+  private riding: readonly Rides[] = []
+  /** Until it was on a frame nobody saw it: what is mounted twice, as while it is built, is mounted once. */
+  private drawn = false
+  private arrived = false
 
-  constructor(panel: HTMLElement, paper: HTMLElement, opener: Element | null, told = false) {
+  constructor(panel: HTMLElement, paper: Element, opener: Element | null, told = false) {
     this.panel = panel
     this.paper = paper
     this.told = told
     this.origin = against(panel)
-    const before = goesOn()
-    const from = before?.box ?? pressed() ?? seen(opener)
-    this.continues = before !== null
-    this.opener = before?.opener ?? opener
+    const press = pressed()
+    this.before = tookOver()
+    this.way = wayBy(this.before)
+    const { opener: by, lent } = this.before ?? { opener, lent: lentBy(opener) }
+    this.opener = by
+    this.lent = lent
     // It stands by what is still there to go back to; else by what was pressed.
-    this.by = seen(this.opener) ?? from
+    const [says, box] = press ? [press.says, press.box] : [null, null]
+    this.by = seen(by) ?? box
     this.to = this.place()
-    this.at = springsAt(from && (before ?? told) ? from : beginsAt(this.to, from, room()))
+    const from = this.before ? this.before.drop.box : (box ?? this.by)
+    this.drop = new Drop(beginsAt(this.to, from, room()), this.to)
+    this.takes()
+    if (!calm()) this.arrives(says, from ?? this.to)
     this.goes()
     this.watches = new ResizeObserver(() => this.again())
     this.watches.observe(panel)
     window.addEventListener('resize', this.again)
+  }
+
+  private takes() {
+    takes({ to: this.to, from: this.by, kind: this.told ? 'menu' : 'page' })
+  }
+
+  private arrives(says: { text: string; at: Stood } | null, from: Box) {
+    const { panel, before, way, lent, to } = this
+    this.riding = comes({
+      panel,
+      was: before ? before.was : placesOf(this.opener),
+      pressed: says && says.at,
+      title: before && before.title,
+      way,
+      from: { x: from.x + from.w / 2, y: from.y + from.h / 2 },
+      to,
+    })
+    goneBy(way, says && says.text)
+    if (lent && travellerIn(panel, lent)) lent.style.opacity = '0'
   }
 
   /** Where the panel stands for what it holds now, in the window; a phone's is told by its styles too. */
@@ -114,7 +151,7 @@ export class Surface {
     if (this.told || isPhone(room())) {
       panel.style.removeProperty('left')
       panel.style.removeProperty('top')
-      return { x: origin.x + panel.offsetLeft, y: origin.y + panel.offsetTop, w, h, r: roundOf(panel) }
+      return { x: origin.x + panel.offsetLeft, y: origin.y + panel.offsetTop, w, h, r: roundness(panel) }
     }
     const to = placeOf({ w, h }, this.by, room())
     panel.style.left = `${to.x - origin.x}px`
@@ -128,18 +165,20 @@ export class Surface {
     this.origin = against(this.panel)
     const [was, to] = [this.to, this.place()]
     this.to = to
-    if (SIDES.some((s) => Math.abs(was[s] - to[s]) > THERE)) this.goes()
+    if (Math.abs(was.x - to.x) + Math.abs(was.y - to.y) + Math.abs(was.w - to.w) + Math.abs(was.h - to.h) < 0.35) return
+    this.takes()
+    this.goes()
   }
 
   private goes() {
-    this.at.to(this.to)
     if (calm()) {
-      this.at.at(this.to)
+      this.drop.is(this.to)
       this.rests()
       return
     }
-    this.panel.dataset['moves'] = ''
-    this.paper.hidden = false
+    this.drop.goes(this.to)
+    // Until it is there the first time, what goes on the drop may be out of the panel's own box.
+    this.panel.dataset['moves'] = this.arrived ? '' : 'comes'
     this.draw()
     if (this.frame) return
     this.last = performance.now()
@@ -147,9 +186,14 @@ export class Surface {
   }
 
   private readonly step = (now: number) => {
-    stepped(this.at, now - this.last)
+    if (!this.drawn) {
+      this.drawn = true
+      this.before?.copy.remove()
+    }
+    this.drop.step(now - this.last)
     this.last = now
-    if (isAt(this.at)) {
+    if (this.drop.there) {
+      this.drop.is(this.to)
       this.rests()
       return
     }
@@ -157,20 +201,21 @@ export class Surface {
     this.frame = requestAnimationFrame(this.step)
   }
 
-  /** What the panel holds goes with its paper, and is seen as far as the paper reaches. */
+  /** What the panel holds stands where it will be read, and is seen as far as its paper reaches. */
   private draw() {
-    const { x, y, w, h, r } = drawn(this.paper, this.at, this.origin)
-    this.panel.style.translate = `${x - this.to.x}px ${y - this.to.y}px`
-    const [right, foot] = [Math.max(0, this.to.w - w), Math.max(0, this.to.h - h)]
-    this.panel.style.clipPath = `inset(0 ${right}px ${foot}px 0 round ${Math.min(r, h / 2, w / 2)}px)`
+    for (const ride of this.riding) ride(this.drop.box, this.drop.gone())
+    drawOn(this.paper, this.drop.edge(this.origin) + this.drop.held(this.way === 'out' ? this.by : null, this.origin))
+    this.panel.style.clipPath = `path("${this.drop.edge(this.to)}")`
   }
 
   private rests() {
     cancelAnimationFrame(this.frame)
     this.frame = 0
-    this.paper.hidden = true
+    drawOn(this.paper, this.drop.edge(this.origin))
+    for (const ride of this.riding) ride(this.to, 1)
+    this.riding = []
+    this.arrived = true
     delete this.panel.dataset['moves']
-    this.panel.style.removeProperty('translate')
     this.panel.style.removeProperty('clip-path')
   }
 
@@ -179,23 +224,54 @@ export class Surface {
     cancelAnimationFrame(this.frame)
     this.watches.disconnect()
     window.removeEventListener('resize', this.again)
-    if (calm() || this.panel.offsetWidth === 0) return
+    if (calm() || this.panel.offsetWidth === 0) {
+      show(this.lent)
+      takes(null)
+      return
+    }
+    if (!this.drawn) {
+      this.undone()
+      return
+    }
     if (left) away(left)
-    const copy = document.createElement('div')
-    copy.className = 'panel-goes'
-    copy.inert = true
-    copy.setAttribute('aria-hidden', 'true')
-    const paper = document.createElement('div')
-    paper.className = 'panel-paper'
+    const paper = paperIn()
     const words = wordsOf(this.panel, this.to)
     const { scrollTop } = this.panel
+    const title = this.panel.querySelector('.sheet-head h2')
+    const copy = document.createElement('div')
+    copy.className = this.told ? 'panel-goes' : 'panel-goes sheet-backdrop'
+    copy.dataset['grows'] = ''
+    copy.inert = true
+    copy.setAttribute('aria-hidden', 'true')
     copy.append(paper, ...(words ? [words] : []))
+    const was = placesOf(this.panel)
     document.body.append(copy)
     if (words) words.scrollTop = scrollTop
-    drawn(paper, this.at)
-    left = { copy, at: this.at, opener: this.opener, frame: 0 }
+    drawOn(paper, this.drop.edge({ x: 0, y: 0 }))
+    left = {
+      copy,
+      drop: this.drop,
+      opener: this.opener,
+      lent: this.lent,
+      was,
+      title: title && wordsAt(title),
+      frame: 0,
+    }
     // Another may take it from here at once, in the same breath.
-    left.frame = requestAnimationFrame(() => left?.copy === copy && back(left, performance.now()))
+    left.frame = requestAnimationFrame((now) => left?.copy === copy && back(left, now))
+  }
+
+  /** Nobody saw it: all is as before it. */
+  private undone() {
+    for (const a of this.panel.getAnimations({ subtree: true })) a.cancel()
+    for (const ride of this.riding) ride(this.to, 1)
+    this.panel.style.removeProperty('clip-path')
+    show(this.lent)
+    if (this.before) {
+      this.before.copy.style.removeProperty('visibility')
+      if (this.lent) this.lent.style.opacity = '0'
+    }
+    left = this.before
   }
 }
 
@@ -203,7 +279,6 @@ export class Surface {
 function wordsOf(panel: HTMLElement, { x, y, w, h }: Box): HTMLElement | null {
   const words = panel.cloneNode(true)
   if (!(words instanceof HTMLElement)) return null
-  words.classList.remove('sheet')
   words.classList.add('panel-words')
   for (const name of ['role', 'aria-modal', 'aria-labelledby', 'aria-label', 'data-moves']) words.removeAttribute(name)
   for (const el of words.querySelectorAll('[id]')) el.removeAttribute('id')
@@ -212,21 +287,54 @@ function wordsOf(panel: HTMLElement, { x, y, w, h }: Box): HTMLElement | null {
   return words
 }
 
+/** Its words go at once, all but whoever was lent, who goes home on it. */
+function quiets(words: HTMLElement | null, lent: HTMLElement | null, home: Box | null, panel: Box): Rides | null {
+  if (!words) return null
+  const me = lent && home ? travellerIn(words, lent) : null
+  const timing = { duration: WORDS_GO, easing: 'linear', fill: 'forwards' as const }
+  // Whole parts at a time, down to whoever goes home.
+  const parts = (el: Element): Element[] =>
+    [...el.children].flatMap((one) => (me && one !== me && one.contains(me) ? parts(one) : [one]))
+  for (const el of parts(words)) if (el !== me) el.animate([{ opacity: 1 }, { opacity: 0 }], timing)
+  const to = lent && placesOf(lent.parentElement ?? lent).get(lent.dataset['travels'] ?? '')
+  return me && to ? rides(me, to, false, panel, true) : null
+}
+
+/** What it went back into takes it in. */
+const plops = (el: Element | null) =>
+  el?.animate([{ scale: 1 }, { scale: 1.12 }, { scale: 0.97 }, { scale: 1 }], { duration: 360, easing: 'ease-out' })
+
 /** Back into what was pressed, or out of sight where there is nothing to go back to. */
 function back(gone: Left, since: number) {
-  const { copy, at, opener } = gone
-  const home = isPhone(room()) ? null : seen(opener)
-  const was: Box = { x: at.one('x').t, y: at.one('y').t, w: at.one('w').t, h: at.one('h').t, r: at.one('r').t }
-  at.to(home ?? beginsAt(was, null, room()))
+  const { copy, opener, lent } = gone
+  const home = seen(opener)
+  const { x: left0, y: top0 } = gone.drop.to
+  const panel = gone.drop.to
+  const drop = gone.drop.back(home ?? beginsAt(panel, null, room()))
+  gone.drop = drop
+  takes(null)
   copy.dataset['goes'] = home ? 'home' : 'away'
-  const paper = copy.querySelector<HTMLElement>('.panel-paper')
+  const words = copy.querySelector<HTMLElement>('.panel-words')
+  const ride = quiets(words, lent, home, panel)
+  // On a page they weren't on, whoever was lent is home already, under what comes back to it.
+  if (!ride) show(lent)
+  const paper = copy.querySelector<SVGSVGElement>('.panel-paper')
+  const small = home ? home.w * home.h : 0
   let last = since
   const step = (now: number) => {
-    stepped(at, now - last)
+    drop.step(now - last)
     last = now
-    if (paper) drawn(paper, at)
-    if (isAt(at) || now - since > GONE) {
+    ride?.(drop.box, drop.gone())
+    if (paper) {
+      drawOn(paper, drop.edge({ x: 0, y: 0 }) + drop.held(home, { x: 0, y: 0 }))
+      if (words) words.style.clipPath = `path("${drop.edge({ x: left0, y: top0 })}")`
+      // The last of it goes into what it came from, and that is seen through it.
+      const { w, h } = drop.box
+      if (small > 0) paper.style.opacity = String(Math.max(0, Math.min(1, ((w * h) / small - 1.2) / 3)))
+    }
+    if (drop.there || now - since > GONE) {
       if (left?.copy === copy) away(left)
+      if (home) plops(opener)
       return
     }
     gone.frame = requestAnimationFrame(step)

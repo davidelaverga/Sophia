@@ -13,11 +13,19 @@ const Face =
 
 type Shown = Pick<Identity, 'name' | 'displayName' | 'avatarUrl'>
 
-export function Someone({ id, shown, size }: { id: string; shown: Shown; size: number }) {
+interface Props {
+  id: string
+  shown: Shown
+  size: number
+  /** Whoever goes from one page of a panel to the next (travels.ts). */
+  travels?: string
+}
+
+export function Someone({ id, shown, size, travels }: Props) {
   const plain = <Avatar identity={shown} />
   const style: CSSProperties & Record<'--someone', string> = { '--someone': `${size}px` }
   return (
-    <span className="panel-someone" style={style} aria-hidden>
+    <span className="panel-someone" style={style} data-travels={travels} aria-hidden>
       {MAP && Face ? (
         <Suspense fallback={plain}>
           <Face id={id}>{plain}</Face>
@@ -31,5 +39,5 @@ export function Someone({ id, shown, size }: { id: string; shown: Shown; size: n
 
 /** Whoever is signed in. */
 export const Me = ({ identity, size }: { identity: Identity; size: number }) => (
-  <Someone id={accountOf(identity)} shown={identity} size={size} />
+  <Someone id={accountOf(identity)} shown={identity} size={size} travels="me" />
 )

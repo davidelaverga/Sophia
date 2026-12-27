@@ -730,6 +730,7 @@ function Sheets({ v }: { v: View }) {
       <PlaceDialogs
         layers={layers}
         me={tokenSubject(identity.token)}
+        identity={identity}
         inCall={!!props.call}
         lockedBy={lockedBy(props.lock)}
         onUnlocked={nav.unlocked}

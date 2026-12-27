@@ -223,8 +223,14 @@ export function exportText(everything: Everything, who: string): string {
   return lines.join('\n')
 }
 
+const WORD = 'delete'
 /** The typed confirmation for the one thing that can't be undone. */
-export const confirmsErasure = (typed: string) => typed.trim().toLowerCase() === 'delete'
+export const confirmsErasure = (typed: string) => typed.trim().toLowerCase() === WORD
+/** How much of it is written, 0…1; nothing of anything else. */
+export const erasureSaid = (typed: string): number => {
+  const said = typed.trim().toLowerCase()
+  return WORD.startsWith(said) ? said.length / WORD.length : 0
+}
 
 /** What the "Your data" sheet says. */
 export const DATA = {
