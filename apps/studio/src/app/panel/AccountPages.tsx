@@ -61,7 +61,13 @@ export function AccountPages({ identity, popover, data, rows, onBack, children }
         {children}
       </MenuHead>
       {goes('Settings', rows.settings)}
-      {rows.figure && <MenuItem onClick={rows.figure}>Your figure</MenuItem>}
+      {rows.figure && (
+        // A place of its own, with its own way out.
+        <MenuItem onClick={rows.figure}>
+          <span>Your figure</span>
+          <Icon name="forward" />
+        </MenuItem>
+      )}
       {goes(data, rows.data)}
       {goes('How privacy works', rows.privacy)}
       {goes('Keyboard shortcuts', rows.keys)}

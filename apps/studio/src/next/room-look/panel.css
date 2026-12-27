@@ -546,11 +546,13 @@
 .sheet-backdrop[data-grows] .field:has(input[aria-invalid='true']) {
   box-shadow: var(--vn-shadow-panel-wrong);
 }
-.sheet-backdrop[data-grows] .pill.primary:is(:disabled, [aria-disabled='true']) {
-  background: var(--panel-filled-over);
+/* One that waits says so by its ink, and is still read. */
+.sheet-backdrop.sheet-backdrop[data-grows] :is(.pill, .ghost):is(:disabled, [aria-disabled='true']) {
+  background: var(--panel-filled);
   color: var(--panel-soft);
+  opacity: 1;
 }
-.sheet-backdrop[data-grows] .field > .pill:is(:disabled, [aria-disabled='true']) {
+.sheet-backdrop.sheet-backdrop[data-grows] .field > .pill:is(:disabled, [aria-disabled='true']) {
   background: none;
 }
 .sheet-backdrop[data-grows] :is(.sheet-form, .sheet-tab-body, .activity) {
@@ -999,5 +1001,12 @@
   /* A field one writes in is never smaller than the page would bring nearer by itself. */
   .sheet-backdrop[data-grows] :is(input, textarea, select) {
     font-size: 16px;
+  }
+}
+
+/* To a finger, a menu's row is as high as a panel's. */
+@media (pointer: coarse) {
+  .menu.panel-menu [role^='menuitem'] {
+    min-height: 46px;
   }
 }

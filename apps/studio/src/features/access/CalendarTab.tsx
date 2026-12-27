@@ -22,6 +22,7 @@ import {
 } from './access-view.ts'
 import { AdmissionNote } from './AdmissionNote.tsx'
 import { canInvite, type SheetContext } from './useAccess.ts'
+import { clock } from '../../app/time-words.ts'
 import { useNow } from '../../app/use-now.ts'
 
 const DURATIONS = [30, 45, 60, 90] as const
@@ -47,7 +48,13 @@ function nextSlot(): { date: string; time: string } {
 /** What it begins with: in the panel, the first of the times it offers. */
 function firstSlot(): { date: string; time: string } {
   const [first] = grows() ? slotsFrom(new Date(), zone(), '', 1) : []
-  return first ? formSlot(new Date(first.session.startsAt)) : nextSlot()
+  return first ? slotOf(first.session) : nextSlot()
+}
+
+/** A time that is offered, in the form's fields: the same hour as its own words say. */
+function slotOf({ startsAt }: Pick<SessionCreate, 'startsAt'>): { date: string; time: string } {
+  const from = new Date(startsAt)
+  return { ...formSlot(from), time: clock(from) }
 }
 
 export function CalendarTab({ context }: { context: SheetContext }) {
@@ -157,7 +164,7 @@ const LENGTHS = DURATIONS.map((m) => ({ id: String(m), label: `${String(m)} min`
 function When(props: WhenProps) {
   const { form, set, frozen } = props
   const [slots] = useState(() =>
-    slotsFrom(new Date(), zone(), '').map(({ label, session }) => ({ label, ...formSlot(new Date(session.startsAt)) })),
+    slotsFrom(new Date(), zone(), '').map(({ label, session }) => ({ label, ...slotOf(session) })),
   )
   const [chosen, setChosen] = useState<string | null>(slots[0]?.label ?? null)
   if (!grows()) return <WhenFields {...props} />
