@@ -24,7 +24,7 @@ import { LivePlan } from './live-plan-card.ts'
 import { changedBy, changesTrip, makesTrip, opensTrip, takesTrain, trainAsked } from './live-trip.ts'
 import { LiveTrip } from './live-trip-card.ts'
 import { LiveWeek } from './live-week-card.ts'
-import { beginsWeek, tellsWeek, weekOfTrip } from './live-week.ts'
+import { beginsWeek, cameFrom, putsInWeek, tellsWeek, weekOfTrip } from './live-week.ts'
 import { by, doing, pause, stopper, type Going } from './self-act.ts'
 
 let last: LivePlan | null = null
@@ -224,6 +224,7 @@ async function daysAway(mine: Job, trip: Trip, a: Going): Promise<void> {
   mine.isAt = 'plans'
   await makesTrip(card, a, stop())
   job = null
+  putsInWeek()
 }
 const simulated = ({ blocks }: Planned) => blocks.some(({ state }) => state === 'simulated')
 function needs(missing: Missing): void {
@@ -439,7 +440,9 @@ export function undoesPlan(): void {
     return saysIt('There is nothing in the plan to take back. Say so in a few words.', 'There’s nothing to take back.')
   }
   opens(plan.id)
-  plan.undo()
+  const day = plan instanceof LiveWeek ? cameFrom(plan) : null
+  if (day && day.versions.length > 1) day.undo()
+  else plan.undo()
   note('The plan is as it was before the last change')
   rest()
   saysIt(

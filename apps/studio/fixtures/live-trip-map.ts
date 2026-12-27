@@ -39,7 +39,7 @@ interface Placed {
   setMap: (map: null) => void
 }
 interface Google {
-  Map: new (el: HTMLElement, is: object) => Sheet
+  Map: new (el: HTMLElement, is: object) => Sheet & { addListener: (what: string, then: () => void) => void }
   Polyline: new (is: object) => Placed
   LatLngBounds: new () => Box
   AdvancedMarkerElement: new (is: object) => { map: Sheet | null }
@@ -84,6 +84,15 @@ async function begins(): Promise<Google | null> {
 let google: Promise<Google | null> | null = null
 /** Loaded once, and only where a trip is shown. */
 const theirs = (): Promise<Google | null> => (google ??= begins().catch(() => null))
+/** What Google shows of a place by itself, its photos among it (Places UI Kit); false where there is no key for it. */
+export async function loadsPlaces(): Promise<boolean> {
+  const its: unknown = (await theirs()) && Reflect.get(window, 'google')
+  if (!library(its) || refused) return false
+  return its.maps.importLibrary('places').then(
+    () => true,
+    () => false,
+  )
+}
 
 /* ── A drawing of it ── */
 const SIZE = { wide: 460, tall: 200, edge: 30 }
@@ -133,7 +142,10 @@ export class TripMap {
   private signs: { map: Sheet | null }[] = []
   private line: Placed | null = null
   private view: View | null = null
-  constructor() {
+  /** Pressed, the way opens on a map as large as the page. */
+  private readonly pressed: () => void
+  constructor(pressed: () => void) {
+    this.pressed = pressed
     refusals.add(() => this.draws())
   }
   shows(view: View): void {
@@ -150,7 +162,9 @@ export class TripMap {
     this.sheet = null
     const why = refused ? 'Google’s map didn’t take the key (Maps JavaScript API). ' : ''
     const says = make('p', {}, `${why}A drawing of the way, not a map.`)
-    this.el.replaceChildren(drawing(this.view), says)
+    const is = drawing(this.view)
+    is.addEventListener('click', this.pressed)
+    this.el.replaceChildren(is, says)
   }
   private maps(is: Google, { marks, line }: View): void {
     if (!this.sheet) {
@@ -167,6 +181,7 @@ export class TripMap {
         gestureHandling: 'cooperative',
         clickableIcons: false,
       })
+      map.addListener('click', this.pressed)
       this.sheet = { map, on }
     }
     const { map } = this.sheet

@@ -56,7 +56,7 @@ setInterval(() => {
 /* ── What the page may ask for ── */
 const maps = (process.env.GOOGLE_MAPS_API_KEY ?? '').trim()
 const travel = traveller({ key: maps, note: console.log })
-const ask = asker({ key, charge, hold, travel, note: console.log })
+const ask = asker({ key, charge, hold, travel, maps, note: console.log })
 const answers = {
   decide: ask.decide,
   write: ask.write,
@@ -81,8 +81,15 @@ const answers = {
   spots: ask.spots,
   ways: ask.ways,
   retrip: ask.retrip,
+  photos: ask.photos,
+  route: ask.route,
+  way: ask.way,
+  stops: ask.stops,
+  site: ask.site,
   /** The map itself is drawn in the page, by Google's own script, which needs the key there. It goes to this page alone. */
   map: () => ({ key: maps }),
+  /** Whether its map with a route can stand in the page as well. */
+  embeds: ask.embeds,
   /** The plan as a file that any calendar opens. */
   calendar: ({ plan }) => ({ file: calendarFile(plan) }),
   mail: async (asked, signal) => ({ ...(await ask.mail(asked, signal)), sends: Boolean(process.env.RESEND_API_KEY) }),

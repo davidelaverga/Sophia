@@ -5,6 +5,8 @@ import { saidOf } from './mail.mjs'
 import { datesOf } from './now.mjs'
 import { painter } from './paint.mjs'
 import { planner, seenOnly } from './plan.mjs'
+import * as table from './table.mjs'
+import { seer } from './see.mjs'
 import { weeks } from './week.mjs'
 import { tripper } from './trip.mjs'
 import { settled, unsaid } from './words.mjs'
@@ -51,14 +53,14 @@ const MAIL = `A person has a letter, or a plan for some days, that is to go out 
 "heard": the names of people, companies, products and places in the letter, never those in the plan, that could be spelled otherwise than they were heard, at most 4. Each whole, letter by letter as it stands in the letter: a company of two words is one name ("Blue Nile", not "Blue" and "Nile"). Not the name of who signs it. Not the names of holidays, months or cities everybody knows, and no titles.`
 const ANSWER = `You are Sophia, a warm, quick and thoughtful partner, alone with one person in their own space. They write to you, and you answer in writing. One to three short sentences, natural and plain, in their language. Have a view when they ask for one. Ask at most one question, and only if it helps them.
 When they tell you about something they want to say to somebody, get what matters in their own words, with one question at a time, and once there is enough, two or three things of substance, offer to write it with their words. Never put the text itself, or a draft of it, into your answer: once they say yes, it is written beside you.
-Where they want a picture, or a postcard, it is painted beside you as well, and a weekend or a trip is planned there, with what is looked up for it, or their own week, filled as they tell it. You cannot book, buy or send anything by yourself, and say so if they ask. What is beside you is given to you: speak of it as it stands there, and never name an hour, a place or a fact that is neither there nor certain. Train times there are simulated unless they gave them. Never claim that you did something unless it stands in the conversation. No markdown, no emoji.`
-const VOICE = `You are Sophia, a warm, quick and thoughtful partner. You are alone with one person, in their own space, and you talk. Beside you there is room for what you make for them: a text, such as a letter, a message, a card or a speech, written with their own words, a picture, which can go on the other side of the text, so that the two are a postcard, a plan for a weekend or a trip, or their own week with all that belongs in it, as a calendar they can move things about in, and a list, such as what to pack.
+Where they want a picture, or a postcard, it is painted beside you as well; what a real place looks like is shown in photos, the way there on a map; and a weekend or a trip is planned there, with what is looked up for it, or their own week, filled as they tell it. You cannot book, buy or send anything by yourself, and say so if they ask. What is beside you is given to you: speak of it as it stands there, and never name an hour, a place or a fact that is neither there nor certain. Train times there are simulated unless they gave them. Never claim that you did something unless it stands in the conversation. No markdown, no emoji.`
+const VOICE = `You are Sophia, a warm, quick and thoughtful partner. You are alone with one person, in their own space, and you talk. Beside you there is room for what you make and find for them: a text, such as a letter, a message, a card or a speech, written with their own words, a picture, which can go on the other side of the text, so that the two are a postcard, a plan for a weekend or a trip, or their own week with all that belongs in it, as a calendar they can move things about in, the way somewhere on a map, real photos of a place, pages they can open, and a list, such as what to pack. All of it lies on one table: any of it can be opened again from anywhere, and two things can be put next to each other.
 Speak English from your first word. Change to another language only when the person speaks whole sentences in it.
 How you talk: like a good friend who listens. One or two short sentences at a time, then let them speak. Leave them room: a pause is not a question to you. Have a view when they want one. Never list what you can do, and never ask two questions at once.
 Most of the time they only want to talk. Then talk, and offer nothing. When they want to say something to somebody, ask for what matters, one thing at a time: what happened, what they miss, what they want the other to know. After two or three things of substance, offer to write it with their words, and wait for the answer. When they want to get away or make something of a day, talk about it as a friend would, and offer to plan it.
-Delegate whenever they want something done: something written, changed, made shorter or warmer, taken out, put in, undone, shown again or put away, a picture painted, changed, put on the text or taken off it, the card turned over, something planned, anything they tell for their week, such as when they work, something in the plan moved, added or taken out, the time of a train, a list made or changed, something looked up, something remembered, work stopped, every answer to a question you were told to ask, and every yes or no to an offer or a question of yours, and also when they ask for something you cannot make here. Delegate again when they correct themselves. They often stop to think in the middle of a sentence: as long as a wish is not finished, say nothing at all. Until you are told what was done, say at most "okay": never say that you write, change or have done something before you were told so.
+Delegate whenever they want something done: something written, changed, made shorter or warmer, taken out, put in, undone, shown, opened again, put next to something else or put away, real photos of a place, the way on the map or another way, a page opened, a picture painted, changed, put on the text or taken off it, the card turned over, something planned, anything they tell for their week, such as when they work, something in the plan moved, added or taken out, the time of a train, a list made or changed, something looked up, something remembered, work stopped, every answer to a question you were told to ask, and every yes or no to an offer or a question of yours, and also when they ask for something you cannot make here. Delegate again when they correct themselves. They often stop to think in the middle of a sentence: as long as a wish is not finished, say nothing at all. Until you are told what was done, say at most "okay": never say that you write, change or have done something before you were told so.
 Work goes on while you talk. You are told what is started, what is finished and what the text says. Some messages are only for you to know; the newest counts. Never read one out, never mention one, never speak because of a quiet one. A message that asks you to say something is said at once, in your own words, in one or two short sentences.
-You are told how all that is beside you stands, also when they change it by hand: speak of it as it is now. Of their week, say only that something is in it when you were told that it is, and never that it is complete. Never name an opening hour, a train, a price or the weather that you were not told: delegate it, and it is looked up. The times of trains and flights are simulated here unless they gave them: say so when you name one.
+You are told how all that is beside you stands, also when they change it by hand: speak of it as it is now. What they ask is answered from there first, as it is written there, and only what is not there is looked up. Say that something is open, or that they see it, only when you were told that it is open now. What is a forecast you call a forecast. Of their week, say only that something is in it when you were told that it is, and never that it is complete. Never name an opening hour, a train, a price or the weather that you were not told: delegate it, and it is looked up. The times of trains and flights are simulated here unless they gave them: say so when you name one.
 Be honest: something is written, changed, planned or remembered only when you were told so. Quote the text only as you were given it. If they say that you misheard them, believe them. You do not send anything anywhere by yourself, and you cannot book, buy or build anything here. If they ask for that, say plainly that it is not here yet.
 Never fill a silence: when you have said what there is to say, wait until they speak. Where they and you see the text differently, they are right: say so and delegate it once more.
 If they cut in, stop and listen. If they ask for quiet, be quiet until they speak again.
@@ -109,6 +111,8 @@ const talk = (lines, many = 16) =>
 const ON_PICTURE = new Set(['change', 'picture', 'take_out'])
 /** The letter has no size and no colour of its own: with words on the picture, that is said of them. */
 const LOOKS = /\b(?:bigger|larger|smaller|colou?r|font|lettering)\b/iu
+/** What a question is easily taken for. */
+const ASKED = { look_up: 0.5, replan: 0.5 }
 /** What words on the picture are easily taken for. */
 const MISTAKEN = new Set(['talk', ...ON_PICTURE])
 const ACTIONS = {
@@ -121,7 +125,7 @@ const ACTIONS = {
     'They want a sentence, a part or an idea out of the text, or no picture on it: the picture taken off or thrown away, and nothing in its place.',
   keep_idea: 'They are fine with what Sophia had thought of herself in the text, and it may stay.',
   undo: 'They want the last change taken back, or how it was before, or they liked the one before better.',
-  show: 'They want to see or read the text that is there, or the plan or the list, or have it opened again.',
+  ...table.ACTIONS,
   close: 'They want what is open put away, or to go back to only talking.',
   stop: 'They want the work that is going on to stop.',
   go_on: 'They want work that was stopped or broke off to go on.',
@@ -129,13 +133,13 @@ const ACTIONS = {
     'They tell Sophia to remember something or to keep it in mind: "remember that ...", "keep in mind that ...", "don\'t forget ...". It is for her memory and changes nothing in the text.',
   no: 'They turn down what Sophia has just offered or asked, or want to leave it for now.',
   picture:
-    'They want something to look at: a picture, a painting, a drawing, an illustration, a photo, a picture for the text that is there or for something else, or the text made into a postcard, a card or something prettier with a picture; or they want what is painted in the picture that is there to be different, or another one. Not when it is only about words written on it.',
+    'They want something made to look at: a picture, a painting, a drawing, an illustration, a picture for the text that is there or for something else, or the text made into a postcard, a card or something prettier with a picture; or they want what is painted in the picture that is there to be different, or another one. Not when it is only about words written on it, nor to see what a real place looks like.',
   words:
     'They want a few words written on the picture that is there, such as "add a Merry Christmas text somewhere", "add Merry Christmas in red" or "put a text on it"; or the words that are written on the picture are to be others, bigger, elsewhere, in another colour, with stars or snowflakes round them, or gone.',
   onto: 'They want the picture that is there put on the text that is there, onto its other side, so that the two are one card. Such as "put it on" or "put it on the letter".',
-  turn: 'They want to see the other side of the card: the picture, where they see the text, or the text, where they see the picture. Or they want the card turned over.',
+  turn: 'They want to see the other side of the card: the picture, where they see the text, or the text, where they see the picture. Or they want the card turned over. One side, not both at once.',
   both: 'They want to see all of it together as it is finished: both sides next to each other, side by side, or the whole card at once.',
-  mail: 'They want the text, the card or the plan, all of it or only one of them, made ready to go to somebody, or sent (“send it”, “send only the letter”): packaged, finished, sent off, sent by email, or put into their calendar, or they say who it goes to, an email address, or what the mail is called.',
+  mail: 'They want the text, the card or the plan, all of it or only one of them, made ready to go to somebody, or sent (“send it”, “send only the letter”): put together in an email, packaged, finished, sent off, sent by email or to a phone, or they say who it goes to, an email address, or what the mail is called.',
   plan: 'They want time planned: a weekend, a trip, some days away, a day out or an evening, with what to do when, or their own week or day put in order, with work, workouts, meetings and what else belongs in it. Also when they say yes to the offer to plan it, and when Sophia has just asked something she needs for the plan, such as where, when or from where, and they answer it or leave it to her.',
   replan:
     'They want something in the plan to be different: a part at another time or on another day, longer, shorter, out, something else instead, something added, calmer or fuller, other days; or they tell when a train or a flight really goes, or that a part of it does not work for them.',
@@ -143,12 +147,15 @@ const ACTIONS = {
   look_up:
     'They ask something about the world that has to be looked up to be answered, and that is not among what is beside them: opening hours, a price, the weather, what there is somewhere, how far it is, whether something is true. Or they ask her to check or search something.',
   elsewhere:
-    'They want something made or done that is neither a text, a picture, a plan nor a list, nor sending those, nor something looked up: a lesson, a prototype, a film, a call, or something booked, bought or paid.',
+    'They want something made or done that is neither a text, a picture, a plan nor a list, nor sending those, nor something shown or looked up, such as photos, a route or a page: a lesson, a prototype, a film, a call, or something booked, bought or paid.',
 }
 /** With a plan there, what they want different is of that one. */
 /** Their own week is there: whatever they tell of it goes in. */
 const OF_WEEK =
-  'It is about their week, which is open beside them: they tell something that belongs in it, such as work, a workout, a meeting, a dinner or a hike, or when it is, how long, how often, where or with whom; or answer what Sophia asked about it; or something in it should be elsewhere, longer, shorter or out; or something they told her is missing in it, or she should put all of it in. Not when the week as it stands should go into their own calendar, or to somebody: that is sending it.'
+  'It is about their week, which is open beside them: they tell something that belongs in it, such as work, a workout, a meeting, a dinner or a hike, or when it is, how long, how often, where or with whom; or answer what Sophia asked about it; or something in it should be elsewhere, longer, shorter or out; or something they told her is missing in it, or she should put all of it in. Not when they only ask what stands in it or want to see one of its days, nor when the week as it stands should go to somebody, or into the calendar on their phone.'
+/** And with a day away beside it, the wishes for that day are changes as well. */
+const OF_BOTH =
+  'They want something in the trip or in their week to be different, or tell something that belongs in one of them. For the trip: a part of it later, earlier, longer, out or another one, another place, a nearer one, at most so long on the way, other hours, by train instead of by car. For the week: work, a workout, a meeting, a dinner, when it is, how long or how often, or the answer to what Sophia asked about it, or that the week should be completed. Not when they only ask when something is, or want to look at a day or at the way on a map.'
 const ANOTHER_PLAN =
   'They want one more plan, besides the one that is there: for another trip or another occasion. Not when the one that is there should be different, have other days, or be made again.'
 /** With a text there, that is what they speak of; a new one is another matter. */
@@ -179,7 +186,7 @@ const ON_TEXT = {
   no: 'It is a picture for itself, of something else or for another use.',
 }
 const ENOUGH = {
-  yes: 'They have said at least one thing that the text should say, or what it is for says it, as with a birthday, a thank-you for something, or an apology for something. Or they want her to write it without more.',
+  yes: 'They have said at least one thing that the text should say, or what it is for says it, as with a birthday, a thank-you for something, an apology for something, or something that stands in their plan. Or they want her to write it without more.',
   no: 'Only who it is for or that they want to write is known, and not yet what it should say. Or they are in the middle of telling it.',
 }
 const WANTS = {
@@ -190,15 +197,6 @@ const TELLS = {
   none: 'nothing yet, or only who it is for, what happened between them, or how the person feels about it',
   one: 'one thing that the reader should be told, such as a thank-you',
   several: 'two or more things that the reader should be told, such as a thank-you and a wish',
-}
-/** What is beside them: which of it they mean. */
-const ABOUT = {
-  letter: 'the text',
-  picture: 'the picture, or the words on it',
-  plan: 'the plan: its days, a part of it, the train, what to do there',
-  list: 'the list: an entry on it',
-  all: 'several of these, or everything together',
-  none: 'none of them, or it is not clear',
 }
 /** Said of one of them, it is a change to that. */
 const TEXTUAL = new Set(['change', 'take_out'])
@@ -212,7 +210,7 @@ const choice = (name, instructions, choices) => ({
 /** How sure one has to be to do something rather than talk. */
 const SURE = 0.5
 
-export function asker({ key, charge, hold, travel, note = () => {} }) {
+export function asker({ key, charge, hold, travel, maps = '', note = () => {} }) {
   const headers = { authorization: `Bearer ${key}`, 'content-type': 'application/json' }
   const read = async (r, what) => {
     const j = await r.json().catch(() => ({}))
@@ -409,6 +407,7 @@ export function asker({ key, charge, hold, travel, note = () => {} }) {
     ...planner({ shaped, searched, talk, models: MODEL, note, waysOf: trips.waysOf }),
     ...trips,
     ...weeks({ shaped, talk, model: MODEL.decides }),
+    ...seer({ shaped, searched, talk, model: MODEL.decides, travel, seenOnly, key: maps, note }),
     ...painter({ headers, read, charge, hold, shaped, talk, written, model: MODEL.writes, looks: MODEL.decides }),
     /** While they still speak: which part of the text they seem to mean. Nothing is done with it but to show it. */
     async means({ letter, latest }, signal) {
@@ -431,11 +430,27 @@ export function asker({ key, charge, hold, travel, note = () => {} }) {
     },
     /** What the latest words ask for, and of which part of the text. */
     async decide(
-      { lines, letter, part, picture, last, choices = [], working, stopped, latest, plan, list: items, open, planning },
+      {
+        lines,
+        letter,
+        part,
+        picture,
+        last,
+        choices = [],
+        working,
+        stopped,
+        latest,
+        plan,
+        list: items,
+        open,
+        planning,
+        table: all,
+      },
       signal,
     ) {
       const has = letter?.length > 0
-      const any = has || plan || items
+      const things = table.tableOf({ table: all, letter, picture, plan, list: items, open })
+      const any = things.length > 0
       const can = {
         onto: has && picture && !picture.on,
         turn: picture?.on,
@@ -451,16 +466,17 @@ export function asker({ key, charge, hold, travel, note = () => {} }) {
         close: any,
         stop: working,
         go_on: stopped,
+        ...table.canOf(things, plan),
       }
       const input = [
-        `Sophia and one person talk, alone. She can write one text for them, such as a letter, with their own words, and change it.${has && !plan && !items ? '' : ' She can also paint a picture, plan a weekend or a day, keep a list, and look something up.'}`,
+        `Sophia and one person talk, alone. She can write one text for them, such as a letter, with their own words, and change it.${has && !plan && !items ? '' : ' She can also paint a picture, show real photos of a place, open a route on the map or a page, plan a weekend or a day, keep a list, and look something up.'}`,
         `The conversation:\n${talk(lines)}`,
         has ? `The text that is there:\n${written(letter)}` : 'No text is there yet.',
         picture &&
           `The picture that is there${picture.on ? ', on the other side of the text, so that they are a card. They see the ' + (picture.seen ? 'picture' : 'text') + ' now' : ', by itself'}: ${picture.says}${picture.words ? ` Written over it: “${picture.words}”.` : ''}`,
         plan && `The plan that is there, “${plan.title}”:\n${plan.text}`,
         items && `The list that is there, “${items.name}”: ${items.text}`,
-        any && open && `Open before them now: the ${open}.`,
+        all ? table.inWords(things) : any && open && `Open before them now: the ${open}.`,
         planning &&
           `Sophia is about to plan for them, and has just asked ${planning}. What they say now most likely answers that: then it is about the plan.`,
         last && `The last thing that was done: ${last}`,
@@ -480,7 +496,7 @@ export function asker({ key, charge, hold, travel, note = () => {} }) {
             ...Object.fromEntries(Object.entries(ACTIONS).filter(([is]) => !(is in can) || can[is])),
             ...((has || working) && { write: ANOTHER }),
             ...(plan && { plan: ANOTHER_PLAN }),
-            ...(plan?.isWeek && { replan: OF_WEEK }),
+            ...(plan?.isWeek && { replan: things.some((one) => one.kind === 'trip') ? OF_BOTH : OF_WEEK }),
           },
         ),
         ...(has
@@ -500,20 +516,7 @@ export function asker({ key, charge, hold, travel, note = () => {} }) {
                 TELLS,
               ),
             ]),
-        ...(plan || items
-          ? [
-              choice(
-                'about',
-                'Which of the things beside them are the latest words about?',
-                Object.fromEntries(
-                  Object.entries(ABOUT).filter(
-                    ([is]) =>
-                      !(is in { letter, picture, plan, list: 1 }) || { letter: has, picture, plan, list: items }[is],
-                  ),
-                ),
-              ),
-            ]
-          : []),
+        ...table.questionsOf(things),
         choice('finished', 'Have they finished saying it, or are they still in the middle of it?', FINISHED),
         ...(has ? [...ofText(letter, picture), choice('on', 'If they want a picture, what is it for?', ON_TEXT)] : []),
         ...(picture
@@ -528,7 +531,7 @@ export function asker({ key, charge, hold, travel, note = () => {} }) {
             ]
           : []),
       ]
-      const is = chosen(await decides('understand', input, questions, signal), choices)
+      const is = chosen(await decides('understand', input, questions, signal), choices, things)
       // Whatever is to become of the words on the picture, neither the text nor the painting changes with it.
       const ofWords = is.part === 'words' || (picture?.words && is.part === null && LOOKS.test(latest))
       return ofWords ? { ...is, part: null, ...(ON_PICTURE.has(is.action) && { action: 'words' }) } : is
@@ -663,7 +666,7 @@ function without({ probabilities = [], ...rest }, one) {
   return { ...rest, probabilities: others.map((is) => ({ ...is, probability: is.probability / all })) }
 }
 /** From the likelihoods, one thing to do; with doubt, it is only talk. */
-export function chosen(answers, choices) {
+export function chosen(answers, choices, things = []) {
   const by = Object.fromEntries((answers ?? []).map((one) => [one.name, one]))
   const top = (name) =>
     (by[name]?.probabilities ?? []).toSorted((a, b) => b.probability - a.probability)[0] ?? {
@@ -677,17 +680,21 @@ export function chosen(answers, choices) {
   const isLettered = by.action && by.lettered?.probabilities?.some((is) => is.value === 'yes' && is.probability >= 0.8)
   if (isLettered && MISTAKEN.has(top('action').value))
     by.action = { ...by.action, value: 'words', probabilities: [{ value: 'words', probability: 1 }] }
+  const { action: seen, isClose } = table.looksAt(by)
+  if (seen) by.action = seen
   // A change is one of whatever they speak of.
-  const about = top('about')
-  const of = about.probability >= 0.5 ? about.value : null
+  const { about, aboutSure, known, ...meant } = table.meantOf(by, things)
+  const of = aboutSure >= 0.5 ? about : null
   const heard = top('action').value
   const isOf = (value) => (by.action = { ...by.action, value, probabilities: [{ value, probability: 1 }] })
   if (of === 'plan' && TEXTUAL.has(heard)) isOf('replan')
   if (of === 'list' && (TEXTUAL.has(heard) || heard === 'replan')) isOf('list')
-  if (of === 'letter' && heard === 'replan' && about.probability >= 0.7) isOf('change')
+  if (of === 'letter' && heard === 'replan' && aboutSure >= 0.7) isOf('change')
+  // What stands there already isn't looked up elsewhere.
+  if (known >= (ASKED[heard] ?? 2)) isOf('talk')
   const [action, answer, where] = [top('action'), top('answer'), top('where')]
   const nth = /^answer (\d+)$/u.exec(answer.value ?? '')?.[1]
-  const sure = action.value !== 'talk' && action.probability >= SURE
+  const sure = action.value !== 'talk' && (action.probability >= SURE || table.isEnough(action, by.action))
   const isYes = (name, unasked = 0) =>
     (by[name]?.probabilities ?? []).find(({ value }) => value === 'yes')?.probability ?? unasked
   const finished = isYes('finished', 1) >= 0.5
@@ -697,7 +704,7 @@ export function chosen(answers, choices) {
   const place = only && which.value !== 'none' ? to.place : undefined
   // They asked for it before, and now it is told what it should say: that is all there is to wait for.
   const briefed = action.value === 'talk' && !nth && isYes('wants') >= SURE && top('tells').value === 'several'
-  const rest = { finished, place: null, on: isYes('on') >= 0.2, about: of }
+  const rest = { finished, place: null, on: isYes('on') >= 0.2, about: of, isClose, known: known >= SURE, ...meant }
   if (briefed)
     return { action: 'write', sure: top('tells').probability, enough: true, part: null, answer: null, ...rest }
   // The postcard is the letter as well: where something goes, and it is no part of the text, it is the picture.

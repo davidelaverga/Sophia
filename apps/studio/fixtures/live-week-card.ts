@@ -166,7 +166,7 @@ export class LiveWeek extends LivePlan {
         {
           id: p.id,
           name: nameOf(e, p),
-          note: p.is === 'outing' ? (e.what ?? '') : '',
+          note: p.is === 'outing' ? (e.steps ?? e.what ?? '') : '',
           kind: p.is === 'there' || p.is === 'back' ? p.is : 'thing',
           by: e.by === 'unknown' || p.is === 'outing' ? 'none' : e.by,
           look: e.look,
@@ -334,7 +334,10 @@ export class LiveWeek extends LivePlan {
   override get inWords(): string {
     const { open } = this.laidOut
     const not = open.length > 0 ? `\nNot in it yet: ${open.map((is) => this.whyNot(is)).join(' ')}` : ''
-    return this.is.blocks.length === 0 && not === '' ? 'Nothing is in it yet.' : `${super.inWords}${not}`
+    const away = this.state.entries.flatMap(({ name, steps }) => (steps ? [`\n${name}, step by step: ${steps}`] : []))
+    return this.is.blocks.length === 0 && not === ''
+      ? 'Nothing is in it yet.'
+      : `${super.inWords}${away.join('')}${not}`
   }
 }
 export const opensWeek = (space: Space, id: string, is: Around): LiveWeek => {

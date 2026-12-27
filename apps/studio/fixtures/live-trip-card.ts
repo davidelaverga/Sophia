@@ -4,7 +4,7 @@
 import { make } from '../src/next/self/things/thing.ts'
 import type { Space, Who } from '../src/next/self/types.ts'
 import type { Compared, Connection, PlanBlock, Planned, Sky, SkyHour, Source, Spot, Trip, Way } from './live-ask.ts'
-import { LivePlan, link } from './live-plan-card.ts'
+import { LivePlan, link, openOn } from './live-plan-card.ts'
 import { draw, TripMap, type Mark } from './live-trip-map.ts'
 import { chooses, comparedInWords, factsOf, isNear, took } from './live-trip-rules.ts'
 import { clock } from './live-week-rules.ts'
@@ -13,10 +13,19 @@ import { clock } from './live-week-rules.ts'
 export interface Presses {
   spot: (card: LiveTrip, id: string) => void
   train: (card: LiveTrip, way: PlanBlock, train: Connection) => void
+  /** The way there, on a map as large as the page. */
+  route: (card: LiveTrip) => void
+  /** What it really looks like there. */
+  photos: (card: LiveTrip) => void
 }
 const at = (looked: string): string => {
   const is = new Date(looked)
   return Number.isNaN(is.getTime()) ? '' : `, looked up at ${clock(is.getHours() + is.getMinutes() / 60)}`
+}
+const pressOf = (label: string, run: () => void): HTMLElement => {
+  const is = make('button', { type: 'button' }, label)
+  is.addEventListener('click', run)
+  return is
 }
 const from = ({ name, url }: Source): HTMLElement =>
   make('a', { href: url, target: '_blank', rel: 'noreferrer noopener' }, name)
@@ -49,6 +58,15 @@ function hourOf({ hour, temp, sky, wet }: SkyHour): HTMLElement {
   )
 }
 const DAYTIME = { from: 7, to: 21 }
+/** The same in words, with whose forecast it is and since when. */
+function skySaid(is: Sky | null, looked: string): string {
+  const hours = (is?.hours ?? []).filter(({ hour }) => hour >= 8 && hour <= 20 && hour % 3 === 0)
+  if (!is || hours.length === 0) return 'There is no forecast for that day yet.'
+  const each = hours.map(
+    ({ hour, sky, temp }) => `${clock(hour)} ${sky}${temp === null ? '' : ` ${String(Math.round(temp))}°`}`,
+  )
+  return `The forecast there for that day, by ${is.source.name}${at(looked)}: ${each.join(', ')}.`
+}
 function skyIn(is: Sky | null, looked: string): (Node | string)[] {
   if (!is || is.hours.length === 0)
     return [make('p', {}, 'There is no forecast for that day yet: it comes about ten days before.')]
@@ -99,8 +117,9 @@ const STATE: Readonly<Record<PlanBlock['state'], string>> = {
 }
 
 export class LiveTrip extends LivePlan {
-  private readonly map = new TripMap()
+  private readonly map = new TripMap(() => this.presses.route(this))
   private readonly way = make('div', { class: 'live-trip-way' })
+  private readonly looks = make('div', { class: 'live-trip-looks' })
   private readonly sky = make('div', { class: 'live-trip-sky' })
   private readonly spots = make('ol', { class: 'live-trip-spots', 'aria-label': 'Places compared' })
   private readonly steps = make('ol', { class: 'live-trip-steps', 'aria-label': 'The day, step by step' })
@@ -113,7 +132,7 @@ export class LiveTrip extends LivePlan {
     super(space, id, trip, days, 960)
     this.presses = presses
     this.el.classList.add('live-trip')
-    const where = make('div', { class: 'live-trip-where' }, this.map.el, this.way, this.sky, this.spots)
+    const where = make('div', { class: 'live-trip-where' }, this.map.el, this.way, this.looks, this.sky, this.spots)
     this.grid.before(make('div', { class: 'live-trip-both' }, where, this.steps))
     this.steps.addEventListener('focusin', (e) => {
       const step = e.target instanceof Element ? e.target.closest<HTMLElement>('li') : null
@@ -161,12 +180,25 @@ export class LiveTrip extends LivePlan {
     this.map.el.hidden = isTrain || !spot?.at
     if (!isTrain) this.map.shows({ marks: this.marks(), line: ways?.by === 'car' ? ways.line : '' })
     this.way.replaceChildren(...this.wayIn(ways, looked))
-    this.sky.replaceChildren(...(spot ? skyIn(spot.sky, looked) : []))
+    this.fillsPlace(spot, looked)
     const all = compared && compared.spots.length > 1 ? this.inOrder(compared) : []
     this.spots.replaceChildren(...all.map((one, i) => this.spotIn(one, i, compared ?? null)))
     this.each.clear()
     this.steps.replaceChildren(...blocks.map((b) => this.stepIn(b)))
     this.place()
+  }
+  /** What else there is to see of it, and its sky. */
+  private fillsPlace(spot: Spot | undefined, looked: string): void {
+    if (!spot) {
+      this.looks.replaceChildren()
+      this.sky.replaceChildren()
+      return
+    }
+    this.looks.replaceChildren(
+      pressOf('Open the route', () => this.presses.route(this)),
+      pressOf('See photos', () => this.presses.photos(this)),
+    )
+    this.sky.replaceChildren(...skyIn(spot.sky, looked))
   }
   /** The nearest first: "the second one" is the second they see. */
   inOrder({ spots }: Compared): readonly Spot[] {
@@ -246,12 +278,7 @@ export class LiveTrip extends LivePlan {
   }
   private stepIn(b: PlanBlock): HTMLElement {
     const place = this.is.found.places.find(({ id }) => id === b.place)
-    const open = (b.open ?? []).filter(({ day }) => day === b.day)
-    const isAlways = open.some((one) => one.until - one.from >= 24)
-    const hours =
-      open.length === 0 || isAlways
-        ? ''
-        : `open ${open.map((one) => `${clock(one.from)} to ${clock(one.until)}`).join(' and ')}`
+    const hours = openOn(b)
     const sure = [STATE[b.state], hours].filter(Boolean).join(', ')
     const its = b.source === '' ? [] : [link(b.source)]
     const isWay = b.kind === 'there' || b.kind === 'back'
@@ -318,6 +345,6 @@ export class LiveTrip extends LivePlan {
       compared && compared.spots.length > 1
         ? `Places that were compared:\n${comparedInWords(compared, spot?.id ?? '')}`
         : ''
-    return [super.inWords, facts, others].filter(Boolean).join('\n')
+    return [super.inWords, facts, skySaid(found.sky ?? null, compared?.looked ?? ''), others].filter(Boolean).join('\n')
   }
 }

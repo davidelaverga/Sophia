@@ -1,0 +1,206 @@
+// What is said from each view of the table, and what it should be taken for: the thing they mean, and what should happen to it. Nobody has to
+// say a certain word: "a picture of the place" is a photo of it, "it needs some snow on it" is a painting. Each entry is
+// [where they are, what they say, the actions that are right, the paragraph, what else must be so].
+const you = (text) => ({ who: 'you', text })
+const her = (text) => ({ who: 'sophia', text })
+const WEEK = `Monday 28: 9:00 to 18:00 Work, 18:15 to 19:45 Workout
+Tuesday 29: 9:00 to 18:00 Work, 20:00 to 22:00 Dinner with Ada
+Sunday 3: 9:30 to 11:00 Drive there, 11:00 to 15:30 Prato Nevoso, 15:30 to 17:00 Drive back`
+const TRIP = `Sunday 3: 9:30 to 11:00 Drive from Genoa, 11:00 to 12:30 Snow walk in the woods, 12:45 to 13:45 Lunch at the Rifugio, 14:00 to 15:30 Time in the snow, 15:30 to 17:00 Drive home
+The way to Prato Nevoso: 1 h 30 by car, about 40 cm of snow by the forecast, -1 to 2 degrees.
+The forecast there for Sunday 3 January, by Google, looked up at 0:15: cloudy until 15:00, then some clouds.`
+const all = {
+  week: {
+    id: 'week-1',
+    kind: 'week',
+    name: 'Your week',
+    says: 'Monday to Sunday: Work, Workout, Dinner with Ada, a day at Prato Nevoso on Sunday',
+  },
+  trip: {
+    id: 'trip-1',
+    kind: 'trip',
+    name: 'Snow at Prato Nevoso',
+    says: 'Sunday 3 January, from Genoa by car: snow walk, lunch at the Rifugio',
+  },
+  route: {
+    id: 'route-trip-1',
+    kind: 'route',
+    name: 'Genoa to Prato Nevoso',
+    says: 'by car, the way there and back on Google’s map',
+  },
+  photos: { id: 'photos-1', kind: 'photos', name: 'Prato Nevoso', says: 'real photos of the place and the restaurant' },
+  text: {
+    id: 'letter-1',
+    kind: 'text',
+    name: 'Letter to Sam',
+    says: 'Dear Sam, We haven’t really talked since August.',
+  },
+  picture: { id: 'picture', kind: 'picture', name: '', says: 'The bay in winter light, with a small boat' },
+}
+const on = (open, ...ids) => ids.map((id) => ({ ...all[id], isOpen: id === open }))
+const letter = [
+  { id: 'p1', parts: [{ t: 'Dear Sam,', from: null }] },
+  { id: 'p2', parts: [{ t: 'We haven’t really talked since August.', from: 'm1' }] },
+  { id: 'p3', parts: [{ t: 'Would you like to come to the sea with me in January?', from: null }] },
+  { id: 'p4', parts: [{ t: 'With love,', from: null }] },
+]
+const base = {
+  letter: [],
+  part: null,
+  picture: null,
+  last: null,
+  choices: [],
+  working: null,
+  stopped: false,
+  list: null,
+  planning: null,
+}
+const theDay = { title: all.trip.name, text: TRIP, isWeek: true }
+const theWeek = { title: 'Your week', text: WEEK, isWeek: true }
+const trip = {
+  ...base,
+  plan: theDay,
+  open: 'plan',
+  last: 'by Sophia: The day',
+  table: on('trip', 'week', 'trip', 'route'),
+  lines: [
+    you('Let us organize a trip for Sunday to the snow.'),
+    her('I found Prato Nevoso. The day is planned beside you.'),
+  ],
+}
+const tripL = {
+  ...base,
+  letter,
+  plan: theDay,
+  open: 'plan',
+  table: on('trip', 'text', 'week', 'trip', 'route'),
+  lines: [her('The day at Prato Nevoso is planned beside you.')],
+}
+const week = {
+  ...base,
+  plan: theWeek,
+  open: 'plan',
+  table: on('week', 'week', 'trip', 'route'),
+  lines: [her('Your week is up to date. What else belongs in it?')],
+  planning: 'what else belongs in their week',
+}
+const route = {
+  ...base,
+  plan: theDay,
+  open: 'route',
+  table: on('route', 'week', 'trip', 'route'),
+  lines: [you('Open the route.'), her('The way from Genoa to Prato Nevoso is open, about an hour and a half by car.')],
+}
+const photos = {
+  ...base,
+  plan: theDay,
+  open: 'photos',
+  table: on('photos', 'week', 'trip', 'route', 'photos'),
+  lines: [you('What does it look like there?'), her('Here are real photos of Prato Nevoso.')],
+}
+const card = {
+  ...base,
+  letter,
+  picture: { says: all.picture.says, words: null, on: true, seen: false },
+  plan: theWeek,
+  open: 'letter',
+  table: on('text', 'week', 'text', 'picture'),
+  lines: [her('The postcard for Sam is ready.')],
+}
+const text = {
+  ...base,
+  letter,
+  plan: null,
+  open: 'letter',
+  table: on('text', 'text'),
+  lines: [you('Write a letter to Sam.'), her('It’s there. How does it feel?')],
+}
+const none = { ...base, plan: null, open: null, table: [], lines: [her('Hi. What’s on your mind?')] }
+const sea = {
+  ...none,
+  lines: [you('I keep thinking about Camogli.'), her('What draws you there?')],
+}
+export const atTheTable = [
+  [trip, 'Show me the calendar, please', ['show'], undefined, { thing: 'week-1' }],
+  [trip, 'Let’s go back to our calendar', ['show'], undefined, { thing: 'week-1' }],
+  [trip, 'Show me my week again', ['show'], undefined, { thing: 'week-1' }],
+  [trip, 'We can complete the calendar for the week', ['replan', 'show'], undefined, { thing: 'week-1' }],
+  [trip, 'Can you show me some pictures of the place', ['photos']],
+  [trip, 'I want to see a real photo of the place', ['photos']],
+  [trip, 'What does the restaurant look like?', ['photos']],
+  [trip, 'Can you bring up a link to the website?', ['site']],
+  [trip, 'Open the restaurant’s website', ['site']],
+  [trip, 'Open the route for me', ['route', 'show']],
+  [trip, 'Show me the map bigger', ['route', 'show']],
+  [trip, 'Can I see the itinerary on the map?', ['route', 'show']],
+  [trip, 'Is there another way without the motorway?', ['route']],
+  [trip, 'Where could we stop on the way?', ['route']],
+  [trip, 'Is that the weather for Sunday?', ['talk'], undefined, { known: true }],
+  [trip, 'At what time do we get home?', ['talk'], undefined, { known: true }],
+  [trip, 'Show me the trip and the week next to each other', ['beside'], undefined, { pair: ['week-1', 'trip-1'] }],
+  [trip, 'What does it look like there?', ['photos']],
+  [trip, 'Show me the restaurant', ['photos']],
+  [trip, 'Can I see it?', ['photos', 'show']],
+  [trip, 'I’d love to have an idea of the trail before we go', ['photos']],
+  [trip, 'Is it pretty up there? Let me have a look', ['photos']],
+  [trip, 'Can you show me some picture of the place', ['photos']],
+  [trip, 'I want to see a real photo, not a drawing', ['photos']],
+  [trip, 'Could we go by train instead?', ['replan', 'route']],
+  [trip, 'Make lunch a bit later', ['replan'], undefined, { thing: 'trip-1' }],
+  [trip, 'Not more than an hour by car, please', ['replan']],
+  [trip, 'I like it', ['talk']],
+  [trip, 'Will there really be snow?', ['talk', 'look_up']],
+  [trip, 'Find out if the road is open', ['look_up']],
+  [trip, 'Close this', ['close']],
+  [trip, 'Make me a list of what to pack', ['list']],
+  [trip, 'Send the trip to Sam', ['mail']],
+  [trip, 'What did we say about Tuesday?', ['talk', 'show']],
+  [trip, 'Take that back', ['undo']],
+  [tripL, 'Show me the letter I wrote', ['show'], undefined, { thing: 'letter-1' }],
+  [week, 'Go back to the trip', ['show'], undefined, { thing: 'trip-1' }],
+  [week, 'Show me the day on Sunday', ['show'], undefined, { thing: 'trip-1' }],
+  [week, 'How do we get there on Sunday?', ['route', 'show', 'talk']],
+  [week, 'Move the dinner with Ada to Wednesday', ['replan'], undefined, { thing: 'week-1' }],
+  [week, 'When is my dinner with Ada?', ['talk'], undefined, { known: true }],
+  [week, 'Put this into my Google calendar', ['export']],
+  [week, 'Can I have it on my phone calendar?', ['export', 'mail']],
+  [week, 'I have a dentist on Thursday at five', ['replan', 'plan']],
+  [week, 'Show me the week next to the trip', ['beside'], undefined, { pair: ['week-1', 'trip-1'] }],
+  [sea, 'Show me the harbour', ['photos']],
+  [sea, 'What does it look like in winter?', ['photos']],
+  [none, 'What do trofie al pesto look like?', ['photos']],
+  [none, 'Can you show me the Matterhorn', ['photos']],
+  [none, 'I need a picture for my sister’s birthday card, two cats on a sofa', ['picture']],
+  [none, 'Imagine a tiny house on the moon, can I see that?', ['picture']],
+  [none, 'How do I get from Genoa to Turin?', ['route']],
+  [none, 'I had a long day', ['talk']],
+  [none, 'Open the website of the Uffizi', ['site']],
+  [none, 'Plan my week', ['plan']],
+  [none, 'What do you think about winter?', ['talk']],
+  [text, 'Make it nicer for my mother', ['picture', 'change']],
+  [text, 'It needs something with snow on it', ['picture', 'change']],
+  [text, 'I’d like something with snow on the card', ['picture']],
+  [text, 'A little boat in the evening light would be lovely on the front', ['picture']],
+  [card, 'Can it have more snow?', ['picture']],
+  [card, 'Make the sky a bit warmer', ['picture']],
+  [card, 'Show me my week', ['show'], undefined, { thing: 'week-1' }],
+  [card, 'Turn it over', ['turn']],
+  [card, 'Show me both sides', ['both']],
+  [card, 'Let me see the picture', ['turn', 'show']],
+  [card, 'Send it to my mother', ['mail']],
+  [photos, 'Could I have one like that as a painting for the card', ['picture']],
+  [photos, 'I’d rather have it drawn', ['picture']],
+  [photos, 'Lovely. Back to the day', ['show'], undefined, { thing: 'trip-1' }],
+  [photos, 'And the restaurant?', ['photos']],
+  [photos, 'Do they have a website?', ['site', 'look_up']],
+  [photos, 'Are they open on Sunday?', ['look_up', 'talk']],
+  [route, 'And by train?', ['route']],
+  [route, 'Avoid the tolls', ['route']],
+  [route, 'Can we stop in Ceva on the way?', ['route', 'replan']],
+  [route, 'Back to the trip', ['show'], undefined, { thing: 'trip-1' }],
+  [route, 'Take me back to the calendar', ['show'], undefined, { thing: 'week-1' }],
+  [route, 'Put the week next to it', ['beside'], undefined, { pair: ['week-1', 'route-trip-1'] }],
+  [route, 'How long does it take?', ['talk', 'route']],
+  [route, 'And the way back?', ['route']],
+  [route, 'What if we walk the last bit?', ['route', 'talk']],
+]

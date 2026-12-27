@@ -19,6 +19,9 @@ import {
 import { tellsOf } from './live-carry.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
+import { wantsPhotos } from './live-photos.ts'
+import { opensRoute } from './live-route.ts'
+import { full } from './live-route-rules.ts'
 import { LiveTrip } from './live-trip-card.ts'
 import { chooses, factsOf, isNear, isRight, took, type Choice } from './live-trip-rules.ts'
 import { clock } from './live-week-rules.ts'
@@ -36,6 +39,10 @@ export function opensTrip(trip: Trip, days: Planned['days']): LiveTrip {
     spot: (is, id) => goesInstead(is, id),
     train: (is, way, train) => {
       if (!takesTrain(is, way, train)) steps(is, trainAsked(way, train))
+    },
+    route: opensRoute,
+    photos: ({ chosen }) => {
+      if (chosen) wantsPhotos(`Show me real photos of ${full(chosen.name, chosen.town)}`, () => '')
     },
   })
   adds(card)

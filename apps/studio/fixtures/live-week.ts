@@ -2,7 +2,7 @@
 // meanwhile, and she says only what really stands there now, what does not yet, and asks one thing at a time.
 import { adds, asks, hers, herTo, note, opens, removes, rest } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
-import type { Act } from '../src/next/self/store.ts'
+import { now, type Act } from '../src/next/self/store.ts'
 import {
   ask,
   whyOf,
@@ -20,10 +20,11 @@ import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
 import { after } from './live-plan-card.ts'
 import { anew, changedBy, changesTrip, dayAt, finds, offersTrip, opensTrip, type Run } from './live-trip.ts'
-import type { LiveTrip } from './live-trip-card.ts'
+import { endsOf } from './live-route-card.ts'
+import { LiveTrip } from './live-trip-card.ts'
 import { chooses, factsOf, type Choice } from './live-trip-rules.ts'
-import { opensWeek, type LiveWeek } from './live-week-card.ts'
-import { dateOf, daysAround, weekAt } from './live-week-days.ts'
+import { opensWeek, LiveWeek } from './live-week-card.ts'
+import { dateOf, daysAround, weekAt, weekOfDay } from './live-week-days.ts'
 import { clock, entryOf, moved } from './live-week-rules.ts'
 import { by, doing, pause, type Going } from './self-act.ts'
 
@@ -124,12 +125,14 @@ async function takesIn(plan: LiveWeek, a: Going): Promise<void> {
     await arrives(plan, a)
     await untilQuiet(a)
   }
-  const now = plan.since(before)
+  takesTripsIn(plan)
+  await arrives(plan, a)
+  const news = plan.since(before)
   const gone = [...before.keys()].flatMap((id) =>
     plan.said.has(id) ? [] : [`Not in the week any more: ${before.get(id) ?? ''}`],
   )
-  const isNew = now.length > 0 || gone.length > 0
-  const what = [...now, ...gone].join(' ')
+  const isNew = news.length > 0 || gone.length > 0
+  const what = [...news, ...gone].join(' ')
   if (isNew) {
     plan.keep('sophia', wasEmpty ? 'What you told me' : what)
     note(`In the week: ${what}`)
@@ -138,14 +141,14 @@ async function takesIn(plan: LiveWeek, a: Going): Promise<void> {
   const lookingUp = goesLooking(plan)
   if (trip !== '' && lookingUp.length === 0 && goesToTrip(plan, trip, said)) return
   const noted = plan.laidOut.open.map((one) => plan.whyNot(one)).filter((why) => !wasOpen.has(why))
-  await says(plan, { what, isNew, isHeard, noted, question, refused, looks: lookingUp, took: tookOf(plan, now) })
+  await says(plan, { what, isNew, isHeard, noted, question, refused, looks: lookingUp, took: tookOf(plan, news) })
 }
 const offered = ({ offer }: Room): string =>
   offer ? ` Proposed: day ${String(offer.day)} at ${clock(offer.from)}, ${String(offer.len)} hours.` : ''
 /** What she had to guess of it is said. */
-const tookOf = (plan: LiveWeek, now: readonly string[]): string =>
+const tookOf = (plan: LiveWeek, news: readonly string[]): string =>
   plan.state.entries
-    .filter(({ id, took }) => took !== '' && now.includes(plan.said.get(id) ?? ''))
+    .filter(({ id, took }) => took !== '' && news.includes(plan.said.get(id) ?? ''))
     .map(({ took }) => took)
     .join(', ')
 
@@ -520,6 +523,12 @@ function hoursThere({ blocks }: Planned, len: number): Pick<Entry, 'at' | 'len' 
   const until = back?.from ?? Math.max(at + len, ...its.map((b) => b.from + b.len))
   return { at, len: Math.max(1, until - at), drive: there?.len ?? null, back: back?.len ?? null }
 }
+/** What one does there and when, as the day has it: it is planned in one place, and told in both. */
+const stepsOf = ({ blocks }: Planned): string =>
+  blocks
+    .filter(({ kind }) => kind === 'thing')
+    .map(({ from, name }) => `${clock(from)} ${name}`)
+    .join(', ')
 /** The day away as their week has it: where it is, when they leave and when they are home. */
 function fromTrip(e: Entry, card: LiveTrip): Entry {
   const { whole, chosen, compared } = card
@@ -528,6 +537,7 @@ function fromTrip(e: Entry, card: LiveTrip): Entry {
     ...hoursThere(whole, e.len),
     name: whole.found.place || e.name,
     what: chosen?.what ?? '',
+    steps: stepsOf(whole),
     source: chosen?.source ?? '',
     by: compared?.wants.by ?? e.by,
     // Where it was planned to begin counts now, whatever was thought before.
@@ -551,13 +561,89 @@ function takesTrip(plan: LiveWeek, id: string, card: LiveTrip): string {
   if (e && mine) mine.key = keyOf(plan, e)
   return plan.since(before).join(' ')
 }
+/** A day away that was planned by itself goes into their week as it is, and is not looked up again. */
+function takesTripsIn(plan: LiveWeek): boolean {
+  const its = now()
+    .things.filter((one) => one instanceof LiveTrip)
+    .filter((card) => !trips.has(card) && card.versions.length > 0 && dayIn(plan, card) >= 0)
+  for (const card of its) {
+    const day = dayIn(plan, card)
+    const { entries } = plan.state
+    const same = entries.find((e) => e.kind === 'outing' && e.what === undefined && (e.days[0] ?? day) === day)
+    const e = { ...(same ?? outingOf(entries, card)), home: endsOf(card).home, days: [day] }
+    lookups.get(`${plan.id} ${e.id}`)?.stop.abort()
+    lookups.set(`${plan.id} ${e.id}`, { key: '', stop: new AbortController(), isOver: true })
+    trips.set(card, { week: plan, entry: e.id })
+    plan.trips.set(e.id, card)
+    card.follows = () => follows(card)
+    plan.fills({ ...plan.state, entries: [...entries.filter(({ id }) => id !== e.id), e] })
+    takesTrip(plan, e.id, card)
+  }
+  return its.length > 0
+}
+const dayIn = (plan: LiveWeek, card: LiveTrip): number => plan.whole.days.findIndex(({ date }) => date === card.date)
+/** Nobody told it for the week: it stands in it because it is planned. */
+const outingOf = (entries: readonly Entry[], { name, compared }: LiveTrip): Entry => ({
+  id: `e${String(Math.max(0, ...entries.map(({ id }) => Number(id.slice(1)) || 0)) + 1)}`,
+  name,
+  kind: 'outing',
+  look: 'out',
+  days: [],
+  from: null,
+  len: 5,
+  lenSaid: false,
+  times: 1,
+  earliest: null,
+  latest: null,
+  where: '',
+  home: '',
+  by: compared?.wants.by ?? 'car',
+  told: true,
+  anyway: false,
+  took: '',
+})
+/** Their calendar, asked for when there is only a day away: that day is what stands in it. */
+export function weekWith(card: LiveTrip): LiveWeek {
+  many += 1
+  const plan = opensWeek(space, `week-${String(many)}`, weekOfDay(dateOf(), card.date))
+  adds(plan)
+  takesTripsIn(plan)
+  plan.allArrive()
+  plan.keep('sophia', `The week with ${card.name}`)
+  return plan
+}
+/** Planned by itself while their week is there: it stands in both. */
+export function putsInWeek(): void {
+  const plan = now().things.findLast((one) => one instanceof LiveWeek && one.versions.length > 0)
+  if (!(plan instanceof LiveWeek)) return
+  plan.show(plan.versions.length - 1)
+  const before = plan.said
+  if (!takesTripsIn(plan)) return
+  plan.allArrive()
+  const what = plan.since(before).join(' ')
+  plan.keep('sophia', what)
+  note(`In the week: ${what}`)
+}
 /** The day was changed: their week goes along. */
 function follows(card: LiveTrip): void {
   const is = trips.get(card)
   if (!is || !is.week.entry(is.entry) || card.whole.blocks.length === 0) return
   is.week.show(is.week.versions.length - 1)
+  const was = is.week.entry(is.entry)?.steps
   const what = takesTrip(is.week, is.entry, card)
-  if (what !== '') is.week.keep('sophia', what)
+  const { name, steps } = is.week.entry(is.entry) ?? {}
+  // A later lunch moves nothing in the week, and stands in it all the same.
+  const within = was === steps || steps === undefined ? '' : `${name ?? 'The day'}: ${steps}.`
+  if (what === '' && within === '') return
+  is.week.keep('sophia', [what, within].filter(Boolean).join(' '))
+  followed.set(is.week.versions.at(-1) ?? {}, card)
+}
+/** Which versions of a week came from a day in it. */
+const followed = new WeakMap<object, LiveTrip>()
+/** What changed last in their week was that day: taken back there, it is so in both. */
+export const cameFrom = (week: LiveWeek): LiveTrip | null => {
+  const last = week.versions.at(-1)
+  return (last && followed.get(last)) ?? null
 }
 function isFound(plan: LiveWeek, id: string, card: LiveTrip, but: string): void {
   // Meanwhile it may be out.

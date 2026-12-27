@@ -68,6 +68,12 @@ const daysAre = (days: Planned['days']): string => {
   return `${from} to ${last.name} ${month(last.date)}`
 }
 const EMPTY = { weather: { says: '', isForecast: false, source: '' }, places: [], why: '' }
+/** «open 10:00 to 22:00», on that day, where that was looked up. */
+export function openOn({ open, day }: Pick<PlanBlock, 'open' | 'day'>): string {
+  const its = (open ?? []).filter((one) => one.day === day)
+  if (its.length === 0 || its.some(({ from, until }) => until - from >= 24)) return ''
+  return `open ${its.map(({ from, until }) => `${clock(from)} to ${clock(until)}`).join(' and ')}`
+}
 
 /** How a week of one's own is laid out: every hour has to be seen, and nobody has to look for the evening. */
 const WEEK = { wide: 1000, tall: () => Math.round(Math.max(28, Math.min(44, (window.innerHeight - 415) / 16.5))) }
@@ -363,7 +369,8 @@ export class LivePlan extends Weekend {
         const name = this.dayInWords(i, its.length > 0)
         const when = (b: PlanBlock) =>
           b.allDay ? 'all day' : `${clock(b.from)} to ${clock(b.from + b.len)}${after(b)}`
-        const says = its.map((b) => `${when(b)} ${b.name}${how[b.state]}`).join(', ')
+        const hours = (b: PlanBlock) => (openOn(b) === '' ? '' : ` (${openOn(b)} that day)`)
+        const says = its.map((b) => `${when(b)} ${b.name}${how[b.state]}${hours(b)}`).join(', ')
         return name === null ? [] : [`${name}: ${says || 'nothing'}`]
       })
       .join('\n')
