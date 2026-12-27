@@ -172,7 +172,7 @@ addEventListener('click',(e)=>{if(!document.documentElement.hasAttribute('data-m
 addEventListener('click',(e)=>{const a=e.target.closest?.('a[href]');if(a&&!/^#./.test(a.getAttribute('href')))e.preventDefault()},true)
 const names=[...new Set([...document.querySelectorAll('[data-page]')].map((p)=>p.dataset.page))]
 const like=(s)=>String(s).toLowerCase().replace(/[^\\p{L}\\p{N}]/gu,'')
-window.go=(n)=>{const to=names.find((x)=>like(x)===like(n));if(!to)return;for(const p of document.querySelectorAll('[data-page]')){p.hidden=p.dataset.page!==to;if(p.style.display==='none')p.style.display=''}say({page:to})}
+if(names.length||typeof window.go!=='function')window.go=(n)=>{const to=names.find((x)=>like(x)===like(n));if(!to)return;for(const p of document.querySelectorAll('[data-page]')){p.hidden=p.dataset.page!==to;if(p.style.display==='none')p.style.display=''}say({page:to})}
 if(names.length)go(names.find((x)=>like(x)===like(document.body.dataset.start||''))||names[0])
 addEventListener('click',(e)=>{const a=e.target.closest?.('[data-go]');if(a&&!e.defaultPrevented){e.preventDefault();go(a.dataset.go)}})
 addEventListener('submit',(e)=>{const a=e.submitter?.closest('[data-go]')||e.target.closest('[data-go]');if((e.submitter?.formMethod||e.target.method)!=='dialog')e.preventDefault();if(a)go(a.dataset.go)})
@@ -190,6 +190,7 @@ if('draft'in m){document.body.innerHTML=m.draft;const start=document.body.datase
 if(start&&!own){own=document.createElement('section');own.dataset.page=start;document.body.append(own)}}
 if(m.ask||m.away)tell()})
 addEventListener('keydown',(e)=>{if(e.key==='Escape')say({key:'Escape'})})
+let at=null;const where=()=>{const s=document.getElementById('flow')?.dataset.state;if(s&&s!==at){at=s;say({state:s})}};where();new MutationObserver(where).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-state']})
 if(document.readyState==='complete')tell();else addEventListener('load',tell)
 })()`
 const guard = (from) => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:${from ? ` ${from}` : ''}">`

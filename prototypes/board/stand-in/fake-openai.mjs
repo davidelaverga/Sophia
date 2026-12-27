@@ -36,11 +36,19 @@ const PLAN = [{ title: 'The order of changes', about: 'What happens when two peo
 const REWRITTEN = `// SAY {"part":"intro","say":"Sure, I am making that part shorter."}
 end = Col([Title("What it takes"),Text("The hard part is the order.")])
 // SAY {"part":"end","say":"Now it is only one sentence."}`
-const begun = (title, n) => ({ title, makes: /poster|picture/i.test(title) ? 'picture' : 'page', lines: [{ text: 'Sign in with an e-mail', from: 'person' }, { text: 'No password', from: 'person' }, { text: 'A way back for lost devices', from: 'sophia' }], directions: ['Quiet card', 'At the table', 'Sophia greets'].map((name, i) => ({ name, idea: `Direction ${i + 1} leads with one clear thing.`, picture: `DIRECTION ${i + n} a card on a pale ground`, words: ['Welcome back'] })), next: [{ title: /home/i.test(title) ? 'Tasks' : 'Home', question: 'what should greet people first in the morning?' }] })
+const FLOW = { title: 'Handing over', place: false, goal: 'Does a person always know who has the control?', states: [
+  { id: 'agent', name: 'Agent works', control: 'Sophia', sees: 'Sophia fills in a form.', actions: [{ label: 'Take over', to: 'person' }, { label: 'Pause', to: 'paused' }], after: null },
+  { id: 'paused', name: 'Paused', control: 'nobody', sees: 'Everything stands still.', actions: [{ label: 'Go on', to: 'agent' }], after: null },
+  { id: 'person', name: 'You work', control: 'you', sees: 'The person types the code.', actions: [{ label: 'Give it back', to: 'done' }], after: null },
+  { id: 'done', name: 'Done', control: 'nobody', sees: 'What happened is listed.', actions: [{ label: 'Start again', to: 'agent' }], after: null }],
+learnings: [{ learning: 'Only one side has the control.', seen: 'The person sees one name at the top.', from: 'talk' }, { learning: 'A pause keeps everything.', seen: 'After a pause the form is still filled.', from: 'example.org' }], content: 'Mara signs in.', walks: [{ name: 'Take over', steps: [{ press: 'Take over', then: 'person' }, { press: 'Give it back', then: 'done' }] }, { name: 'Pause', steps: [{ press: 'Pause', then: 'paused' }, { press: 'Go on', then: 'agent' }] }], changed: [] }
+const PROTO = (broken) => `<style>#flow{height:100%;display:grid;place-content:center;gap:16px;justify-items:center}</style><div id="flow" data-state="agent"></div><script>const S=${JSON.stringify(Object.fromEntries(FLOW.states.map((x) => [x.id, [x.name, x.actions.map((a) => [a.label, a.to])]])))};${broken ? "S.agent[1][0][1]='paused';" : ''}function go(s){const f=document.getElementById('flow');f.dataset.state=s;f.innerHTML='<h1>'+S[s][0]+'</h1><section data-part="Actions">'+S[s][1].map((a)=>'<button class="btn" data-to="'+a[1]+'">'+a[0]+'</button>').join(' ')+'</section>';f.querySelectorAll('button').forEach((b)=>b.onclick=()=>go(b.dataset.to))}go('agent')</script>`
+const REPORT = '# How others hand over\n\nMost of them show **who works** at the top. [example](https://example.org/handover)\n\n## What they do\n\n| Product | How |\n| --- | --- |\n| One | A button |\n\n- First\n- Second\n\n## Not settled\n\nNothing on prices.'
+const begun = (title, n, many) => ({ title, makes: /poster|picture/i.test(title) ? 'picture' : 'page', lines: [{ text: 'Sign in with an e-mail', from: 'person' }, { text: 'No password', from: 'person' }, { text: 'A way back for lost devices', from: 'sophia' }], directions: (/computer use/i.test(title) ? ['Shared browser', 'Approval checkpoint', 'Teach and replay'] : /shared/i.test(title) ? ['Browser First', 'Handoff Card', 'Driver Dock'] : ['Quiet card', 'At the table', 'Sophia greets', 'From above']).slice(0, many).map((name, i) => ({ name, idea: `Direction ${i + 1} leads with one clear thing.`, picture: `DIRECTION ${i + n} a card on a pale ground`, words: ['Welcome back'] })), next: [{ title: /home/i.test(title) ? 'Tasks' : 'Home', question: 'what should greet people first in the morning?' }] })
 /** Picks an action by plain words. Only the test needs this to be right. */
 function decided(q, t) {
   const words = t.match(/latest words: “([\s\S]*)”$/)?.[1].toLowerCase() ?? ''
-  const rules = [[/hold on|wait for me/, 'wait'], [/help me design/, 'ask_back'], [/tell me again|once more/, 'tell_again'], [/go deeper/, 'go_deeper'], [/are you building|how far/, 'still_coming'], [/stop/, 'stop'], [/go on/, 'go_on'], [/show me the|open it|closer|side by side/, 'show'], [/explain|how does/, 'explain'], [/take it back|undo/, 'undo'], [/keep it/, 'keep'], [/new ones|none of/, 'repaint'], [/take the|build|let's go with/, 'pick'], [/make me|begin with|start with|new .*page|directions/, 'make'], [/change|bigger|shorter|green|black|darker|instead/, 'change'], [/mhm/, 'nothing']]
+  const rules = [[/codex|for building|for real/, 'package'], [/report|specialist/, /open|show/.test(words) ? 'show' : 'report'], [/prototype|simulate/, /button|colour|bigger/.test(words) ? 'change' : /show me the|open|version \d/.test(words) ? 'show' : 'prototype'], [/hold on|wait for me/, 'wait'], [/help me design/, 'ask_back'], [/tell me again|once more/, 'tell_again'], [/go deeper/, 'go_deeper'], [/are you building|how far/, 'still_coming'], [/stop/, 'stop'], [/go on/, 'go_on'], [/show me the|open it|closer|side by side/, 'show'], [/explain|how does/, 'explain'], [/take it back|undo/, 'undo'], [/keep it/, 'keep'], [/new ones|none of/, 'repaint'], [/take the|build|let's go with/, 'pick'], [/make me|begin with|start with|new .*page|directions/, 'make'], [/change|bigger|shorter|green|black|darker|instead/, 'change'], [/mhm/, 'nothing']]
   const of = (name) => q.find((x) => x.name === name)?.choices.map((c) => c.value) ?? []
   const say = (name, choice, p = 0.9) => ({ name, choice, probabilities: of(name).map((value) => ({ value, probability: value === choice ? p : 0.02 })) })
   const want = rules.find(([r]) => r.test(words))?.[1] ?? 'talk'
@@ -48,11 +56,16 @@ function decided(q, t) {
   const board = t.match(/On the board: (.*)/)?.[1] ?? ''
   const named = [...board.matchAll(/(piece \d+) “([^”]+)”/g)].filter(([, , title]) => words.includes(title.toLowerCase())).at(-1)?.[1]
   const here = named ?? t.match(/They look at (piece \d+)/)?.[1] ?? of('piece')[0]
+  const who = want === 'talk' && /latest|price|how much/.test(words) ? 'look_up' : want === 'package' ? 'coder' : want === 'report' ? 'specialist' : want === 'talk' || want === 'nothing' ? 'talk' : 'board'
+  out.push(say('who', who))
+  const number = /\b(one|single|a design)\b/.test(words) || /poster|picture|image/.test(words) ? 'one' : /\btwo\b/.test(words) ? 'two' : /three|studio|sign-in|home|meeting|repository|website/.test(words) ? 'three' : 'open'
+  out.push(say('many', number))
+  if (/\(a prototype;/.test(t)) out.push({ name: 'again', probability: /remake|rebuild|again|new version|learnings/.test(words) ? 0.9 : 0.05 }, say('size', /learnings|everything/.test(words) ? 'much' : 'detail'))
   if (of('piece').length) out.push(say('piece', here))
   const n = /first/.test(words) ? 1 : /second|middle/.test(words) ? 2 : /third|last/.test(words) ? 3 : 0
   if (of('painting').length) out.push(say('painting', of('painting').find((x) => x === `${here} painting ${n}`) ?? of('painting').find((x) => x.endsWith(`painting ${n}`)) ?? 'none'))
-  if (of('view').length) out.push(say('view', /open it/.test(words) ? 'open' : /side by side|closer/.test(words) ? 'wall' : /before/.test(words) ? 'before' : 'piece'))
-  if (of('sort').length) out.push(say('sort', /diagram|architecture|explanation/.test(words) ? 'explanation' : /designs|directions/.test(words) ? 'designs' : 'unnamed'))
+  if (of('view').length) out.push(say('view', /everything/.test(words) ? 'project' : /open it/.test(words) ? 'open' : /side by side|closer/.test(words) ? 'wall' : /before/.test(words) ? 'before' : 'piece'))
+  if (of('sort').length) out.push(say('sort', /report/.test(words) ? 'report' : /prototype/.test(words) ? 'prototype' : /diagram|architecture|explanation/.test(words) ? 'explanation' : /designs|directions/.test(words) ? 'designs' : 'unnamed'))
   if (of('part').length) out.push(say('part', of('part')[0]))
   const brought = !/Brought by the person, to read or look at: nothing/.test(t)
   out.push({ name: 'needs', probability: /repository|my document|website/.test(words) && !brought ? 0.9 : 0.05 }, { name: 'uses', probability: brought && /repository|my document|website/.test(words) ? 0.9 : 0.05 }, { name: 'research', probability: /research|look up/.test(words) ? 0.9 : 0.05 }, say('depth', /code|engineering/.test(words) ? 'technical' : 'everyday'))
@@ -86,6 +99,9 @@ export const fake = createServer(async (req, res) => {
     seen.push({ what, t: all })
     await wait(700 * SLOW)
     if (what.endsWith('take-wishes-apart')) return answer({ wishes: all.match(/The words to take apart: ([^"]*)/)[1].split(' and also ') })
+    if (what.endsWith('keep-the-memory')) return answer({ goal: 'A calm way to hand over the control.', decisions: ['Only one side has the control at a time.'], planned: /one by one/.test(all) ? [{ title: 'Approval checkpoint', about: 'Sophia asks before she acts.' }] : [], open: ['Who may take over?'] })
+    if (what.endsWith('prepare-the-package')) return answer({ title: 'Handing over the control', goal: 'People take over and give back.', build: ['A person can take over at any time.'], simulated: ['The page in the browser is drawn.'], checks: ['Press “Take over”: the person has the control.'], open: ['Where does it belong in the code?'], first: 'Share one real browser session.' })
+    if (what.endsWith('repair-a-prototype')) return answer({ seen: 'One button.', ok: !/BREAKS THE WAY/.test(all), problem: null, edits: /BREAKS THE WAY/.test(all) ? [{ old: "S.agent[1][0][1]='paused';", new: '' }] : [] })
     if (what.endsWith('check-the-instructions')) return answer({ asks: [1, 2, 3].map((n) => ({ n, kept: /half of it/.test(all) ? 'partly' : 'yes', where: 'In the middle of the page.' })) })
     if (what.endsWith('change-a-screen')) return answer({ did: 'The title is larger.', edits: [{ old: '</style>', new: `h1{font-size:${60 + seen.length}px!important}</style>` }] })
     if (what.endsWith('read-a-document')) return answer({ is: 'a plan', about: 'A refit plan.', facts: [{ text: 'Four boats are in the yard', page: 1, quote: 'four boats' }], words: [], wish: '' })
@@ -95,15 +111,19 @@ export const fake = createServer(async (req, res) => {
     return answer({ seen: 'A greeting with one field and one button.', ok: true, problem: null, edits: [] })
   }
   const reads = all.includes('You read for Sophia')
+  const plan = all.includes('You prepare an interactive prototype')
+  const proto = all.includes('You build an interactive prototype')
+  const report = all.includes('You are a specialist who works')
   const explain = !reads && all.includes('Write: Overview')
   const deeper = !reads && all.includes('Write: One part')
   const rewrite = !reads && all.includes('The page on screen:')
   const begin = !reads && all.includes('What the person asks for now: ')
-  seen.push({ what: reads ? 'read' : explain ? 'explain' : deeper ? 'deeper' : rewrite ? 'rewrite' : begin ? 'begin' : 'build', t: all })
+  seen.push({ what: plan ? 'plan' : proto ? 'proto' : report ? 'report' : reads ? 'read' : explain ? 'explain' : deeper ? 'deeper' : rewrite ? 'rewrite' : begin ? 'begin' : 'build', t: all })
   const asked = all.match(/What the person asks for now: ([^"]*)/)?.[1] ?? ''
   if (/BREAKS NOW/.test(asked)) return json({ error: { message: 'busy' } }, 400)
   const NOTES = `The room keeps who is there in one list. ${(all.match(/\[\[[^\]]+\]\](?= (from|the page|a document))/) ?? ['[a page](https://example.org/rooms)'])[0]} It has no order of changes yet.`
-  const text = reads ? NOTES : explain ? EXPLAINED(/architect|engineering|code/i.test(all.slice(-900)) ? 'How the room would work' : 'How it works', PLAN) : deeper ? EXPLAINED(all.match(/The part to write now: ([^.]*)/)?.[1] ?? 'One part', null) : rewrite ? REWRITTEN : begin ? JSON.stringify(begun(/home/i.test(asked) ? 'Home' : /poster/i.test(asked) ? 'Poster' : /studio|room/i.test(asked) ? 'Studio room' : /meeting|develop/i.test(asked) ? 'During a meeting' : 'Sign in', /home/i.test(asked) ? 1 : 0)) : PAGE
+  const many = b.text?.format?.schema?.properties?.directions?.maxItems ?? 3
+  const text = plan ? JSON.stringify({ ...FLOW, changed: all.includes('The version that is there now') ? ['The pause is new.'] : [] }) : proto ? PROTO(/BREAKS THE WAY/.test(all)) : report ? REPORT : reads ? NOTES : explain ? EXPLAINED(/architect|engineering|code/i.test(all.slice(-900)) ? (/shared browser/i.test(all) ? 'One shared browser, two drivers' : 'How the room would work') : 'How it works', PLAN) : deeper ? EXPLAINED(all.match(/The part to write now: ([^.]*)/)?.[1] ?? 'One part', null) : rewrite ? REWRITTEN : begin ? JSON.stringify(begun(/computer use/i.test(asked) ? 'Computer use agents' : /this UX/i.test(asked) ? 'Shared browser' : /home/i.test(asked) ? 'Home' : /poster/i.test(asked) ? 'Poster' : /studio|room/i.test(asked) ? 'Studio room' : /meeting|develop/i.test(asked) ? 'During a meeting' : 'Sign in', /home/i.test(asked) ? 1 : 0, many)) : PAGE
   res.writeHead(200, { 'content-type': 'text/event-stream' })
   const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`)
   const step = Math.ceil(text.length / 20)

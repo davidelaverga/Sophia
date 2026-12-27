@@ -1,7 +1,7 @@
 // A local test: a board in Luis's room, where Sophia makes pages with you while you talk. Runs on your own computer only.
-//   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4757
-// Stops spending at LIMIT dollars (4 by default) each time it is started. The key stays in this process.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+//   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4758
+// Stops spending at LIMIT dollars (5 by default) each time it is started. The key stays in this process.
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { basename, dirname, extname, join } from 'node:path'
@@ -14,12 +14,13 @@ import { studio } from './models.mjs'
 import { photos } from './photos.mjs'
 import { room } from './room.mjs'
 import { sources } from './sources.mjs'
+import { work, writePackage } from './work.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const key = process.env.OPENAI_API_KEY
 if (!key) { console.error('Set OPENAI_API_KEY first.'); process.exit(1) }
-const PORT = Number(process.env.PORT ?? 4757)
-const LIMIT = Number(process.env.LIMIT ?? 4)
+const PORT = Number(process.env.PORT ?? 4758)
+const LIMIT = Number(process.env.LIMIT ?? 5)
 if (!(LIMIT > 0 && LIMIT < Infinity)) { console.error(`LIMIT has to be an amount in dollars, such as 1.50. It is “${process.env.LIMIT}”.`); process.exit(1) }
 if (!findChrome()) console.error('Chrome was not found. Links and the check of the screens need it. Set CHROME_PATH if it is in another place.')
 const address = `http://localhost:${PORT}`
@@ -51,6 +52,7 @@ const set = JSON.parse(readFileSync(join(here, 'public/icons.json'), 'utf8'))
 const ask = studio({ key, charge, hold, fonts, note: (t) => console.log(t) })
 const make = maker({ ask, fonts, set, address })
 const at = room(ask.tools)
+const beside = work({ ...ask.tools, planLines: ask.planLines })
 const library = sources({ tools: ask.tools, facts: ask.facts })
 /** The same keeping back for the explanations, which are refused at once instead of waiting. */
 const holdNow = (usd) => {
@@ -67,7 +69,7 @@ const inside = (f) => `data:font/woff2;base64,${readFileSync(join(here, 'fonts',
 async function body(req) {
   const parts = []
   let n = 0
-  for await (const p of req) { n += p.length; if (n > 60e6) throw new Error('This is too large. A file may have up to 40 MB.'); parts.push(p) }
+  for await (const p of req) { n += p.length; if (n > 120e6) throw new Error('This is too large. A file may have up to 40 MB.'); parts.push(p) }
   return JSON.parse(Buffer.concat(parts).toString() || '{}')
 }
 const answers = {
@@ -84,6 +86,20 @@ const answers = {
   async paint(b, line, signal) { line({ done: await ask.paint(b, signal) }) },
   /** Builds the chosen painting: clears its place, writes the page on top, checks it and looks at it. */
   async build(b, line, signal) { await make.screen(b, line, signal); line({ end: true }) },
+  /** A prototype: its flow arrives first, then the page, then what the ways through it have shown. */
+  async prototype(b, line, signal) { await make.prototype(b, line, signal); line({ end: true }) },
+  async remember(b, line, signal) { line({ done: await beside.remember(b, signal) }) },
+  async report(b, line, signal) { line({ done: await beside.report(b, line, signal) }) },
+  /** Writes the package for a coding tool into a folder of this test. Nothing is sent anywhere. */
+  async package(b, line, signal) {
+    const about = await beside.pack(b, signal)
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '').slice(4, 12)
+    const name = `${about.title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'package'}-${stamp}`
+    line({ done: { about, ...writePackage(join(here, 'packages'), name, { ...b, about, read: b.sources ?? [], fonts, at: inside }) } })
+  },
+  /** What was made and said, so that it is there again after the page was loaded anew. */
+  async save(b, line) { mkdirSync(join(here, 'runs'), { recursive: true }); writeFileSync(join(here, 'runs/last.json.new'), JSON.stringify(b)); renameSync(join(here, 'runs/last.json.new'), join(here, 'runs/last.json')); line({ done: true }) },
+  async last(b, line) { const f = join(here, 'runs/last.json'); line({ done: existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null }) },
   async place(b, line, signal) { line({ done: await at.place(b, signal) }) },
   async seen(b, line, signal) { line({ done: await at.seen(b, signal) }) },
   async change(b, line, signal) { line({ done: await make.change(b, signal, line) }) },
@@ -114,14 +130,14 @@ const answers = {
     line({ done: { name } })
   },
 }
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' }
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.zip': 'application/zip' }
 const hosts = [`localhost:${PORT}`, `127.0.0.1:${PORT}`]
 const server = createServer(async (req, res) => {
   // Only this page may spend: a request from any other site open in the browser is refused.
   if (!hosts.includes(req.headers.host) || !URL.canParse(req.url, address)) return res.writeHead(403).end()
   const path = new URL(req.url, address).pathname
   if (req.method === 'GET') {
-    const file = /^\/fonts\/[\w.-]+\.(woff2|json)$/.test(path) ? join(here, path) : path === '/kit.mjs' ? join(here, 'kit.mjs') : /^\/house\/[\w-]+\.jpg$/.test(path) ? join(here, 'public', path) : /^\/pictures\/[0-9a-f]{16}\.jpg$/.test(path) ? join(here, path) : join(here, 'public', basename(path) || 'index.html')
+    const file = /^\/fonts\/[\w.-]+\.(woff2|json)$/.test(path) ? join(here, path) : path === '/kit.mjs' ? join(here, 'kit.mjs') : /^\/house\/[\w-]+\.jpg$/.test(path) ? join(here, 'public', path) : /^\/pictures\/[0-9a-f]{16}\.jpg$/.test(path) || /^\/packages\/[a-z0-9-]{1,60}\.zip$/.test(path) ? join(here, path) : join(here, 'public', basename(path) || 'index.html')
     if (!existsSync(file) || !TYPE[extname(file)]) return res.writeHead(404).end()
     // The frames of the screens have no address of their own, so fonts are open to every frame. Nothing else is.
     return res.writeHead(200, { 'content-type': TYPE[extname(file)], 'cache-control': path.startsWith('/fonts/') ? 'max-age=3600' : 'no-store', 'x-content-type-options': 'nosniff', ...(path.startsWith('/fonts/') ? { 'access-control-allow-origin': '*' } : { 'content-security-policy': "frame-ancestors 'none'" }) }).end(readFileSync(file))

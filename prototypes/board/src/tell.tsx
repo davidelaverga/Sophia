@@ -274,6 +274,20 @@ export const know = (piece: Piece) => {
   const e = meant(t)
   return { title: t.title, left: making(t) ? [] : left(t).map(({ title, about }) => ({ title, about })), controls: io.on(piece) && e.code ? controlsOf(e.code, e.vars) : {}, view: io.on(piece) ? focus() : '', notes: t.pages.map((x) => x.notes).filter(Boolean).join('\n').slice(0, 1200), read: t.pages.flatMap((x) => x.read), words: t.pages.map((x) => x.words ?? '').join(' ').slice(0, 1600), writing: Boolean(t.pages.some((x) => x.writing)), half: t.pages.some((x) => toTell(undefined, x) && x.done.size > 0), untold: t.pages.some((x) => toTell(undefined, x)) && !t.pages.some((x) => x.done.size > 0), pages: t.pages.map((x) => ({ question: x.question, title: x.title, code: x.code, read: x.read })) }
 }
+/** Everything of a topic, to have it there again after the page was loaded anew. */
+export const save = (piece: Piece) => {
+  const t = topics.get(piece.id)
+  return t && { title: t.title, depth: t.depth, plan: t.plan.map(({ title, about, page }) => ({ title, about, page })), pages: t.pages.filter((x) => x.code && !x.writing).map((x) => ({ id: x.id, question: x.question, title: x.title, code: x.code, read: x.read, notes: x.notes, words: x.words, boxes: x.boxes, next: x.next, vars: x.vars, lines: x.lines, done: [...x.done], part: x.part?.title })) }
+}
+export function restore(piece: Piece, saved: NonNullable<ReturnType<typeof save>>) {
+  const t = begin(piece, saved.depth)
+  const ids = new Map<number, number>()
+  t.title = saved.title
+  for (const x of saved.pages) { const id = ++count; ids.set(x.id, id); t.pages.push(blank({ ...x, id, topic: t, part: undefined, done: new Set(x.done), start: x.vars, base: x.code, offered: true, round: 2, looks: new Map(partsOf(x.code).map((n) => [n, { state: 'ready' as const }])) })) }
+  t.plan = saved.plan.map((p) => ({ ...p, page: p.page && ids.get(p.page) }))
+  saved.pages.forEach((x, i) => { t.pages[i].part = t.plan.find((p) => p.title === x.part) })
+  changed()
+}
 /** Moves controls as a person would: what the person set before stays. */
 export function move(piece: Piece, set: State) { const t = topics.get(piece.id); if (t) moveOn(meant(t), set) }
 function moveOn(e: Explained, set: State) {
