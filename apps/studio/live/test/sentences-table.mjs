@@ -114,6 +114,61 @@ const evening = {
     party,
   ],
 }
+/** She has to know whether they would leave the motorway for a stop. */
+const detour = {
+  ...evening,
+  open: 'route',
+  choices: ['Only on the motorway', 'A short detour is fine'],
+  lines: [
+    you('On the 31st we have dinner at Ada’s in Ancona, and we drive there from Genoa.'),
+    you('Can you help me find a place for lunch, an hour or an hour and a half after we leave?'),
+    her('Should it be right on the motorway, or is a short detour fine too?'),
+  ],
+}
+/** A place for lunch was taken from those that lay next to each other, and it stands in the drive. */
+const lunch = {
+  ...evening,
+  plan: {
+    title: 'Dinner at Ada’s',
+    text: `${EVENING}\nOn the way there: Lunch at Area Esino Est from 13:30 to 14:15.`,
+    isWeek: true,
+  },
+  lines: [
+    you('Only on the motorway, please.'),
+    her('I found Area Esino Est, right on the motorway, about 13:30. Shall I put it into the trip?'),
+    you('Yes, put it in the plan.'),
+    her('It’s in. You have lunch at Area Esino Est from 13:30 and still get there at 18:30.'),
+    you('Will it rain in Ancona that night?'),
+    her('Google says 15 percent at midnight.'),
+  ],
+}
+/** The same, where nobody could tell yet when they would be there. */
+const noted = {
+  ...lunch,
+  plan: { title: 'Dinner at Ada’s', text: EVENING, isWeek: true },
+  lines: [
+    ...lunch.lines.slice(0, 3),
+    her('It is noted as your stop, but I couldn’t work out when you would be there, so it has no hour yet.'),
+  ],
+}
+/** When they go home the next day is open, and she asked. */
+const goingHome = {
+  ...evening,
+  choices: ['We don’t know yet'],
+  lines: [
+    you('We stay the night there.'),
+    her('You leave at 12:45 and are there at 18:30. When do you drive home the next day? It can stay open.'),
+  ],
+}
+/** What a present costs or who it is for was asked, before any were looked for. */
+const present = {
+  ...evening,
+  choices: ['Something to eat', 'Something for the house'],
+  lines: [
+    you('I need a small present for Ada. Show me a few.'),
+    her('What does she like: something to eat, or something for the house?'),
+  ],
+}
 /** Two questions of hers, and only the first of them has something to press. */
 const twice = {
   ...evening,
@@ -345,6 +400,42 @@ export const atTheTable = [
   [{ ...route, working: 'is looking for a stop on the way' }, 'Are you doing something?', ['talk']],
   [{ ...route, working: 'is looking for a stop on the way' }, 'Did you find anything yet?', ['talk']],
   [{ ...route, working: 'is looking for a stop on the way' }, 'Stop looking, we eat at home.', ['stop']],
+  [
+    evening,
+    'Would you help me find a place to have lunch, one hour, one hour and a half at most after we start the trip?',
+    ['route'],
+  ],
+  [evening, 'Show me three options for a lunch stop on the drive', ['route']],
+  [evening, 'We’d like to have a coffee on the way there', ['route', 'replan']],
+  [trip, 'Would you help me to find one event there that we could go to after midnight?', ['compare']],
+  [trip, 'Is there a concert on Saturday that we could go to?', ['compare', 'look_up']],
+  ...['Only on the motorway, please.', 'On the highway, nothing that needs a detour.', 'The first one'].map((said) => [
+    detour,
+    said,
+    ['Only on the motorway'],
+  ]),
+  // Which it is of the two is read out of the talk then.
+  [detour, 'Both are fine, if it’s nice.', ['A short detour is fine', 'route']],
+  ...['A short detour is okay.', 'Yes, a little detour is no problem'].map((said) => [
+    detour,
+    said,
+    ['A short detour is fine'],
+  ]),
+  [detour, 'Forget the lunch, we eat at home before we go.', ['replan', 'no', 'talk']],
+  ...[lunch, noted].flatMap((is) =>
+    ['Forget about the lunch for now.', 'Forget the lunch', 'We don’t need the stop any more'].map((said) => [
+      is,
+      said,
+      ['replan'],
+    ]),
+  ),
+  [lunch, 'Would you help me to find one event there that we could go to after midnight?', ['compare']],
+  [lunch, 'Can you find one event there after midnight?', ['compare', 'look_up']],
+  [goingHome, 'I don’t know yet', ['We don’t know yet']],
+  [goingHome, 'On Friday, after breakfast, around ten.', ['replan']],
+  [present, 'Something to eat, she loves chocolate.', ['Something to eat', 'compare']],
+  [present, 'She’s into gardening.', ['compare']],
+  [stops, 'Any option should be on the highway, nothing that needs a detour. Remove the others.', ['route', 'compare']],
   [stops, 'The second one', ['choose'], undefined, { option: 'o2' }],
   [stops, 'Let’s stop at Area Conero Ovest', ['choose'], undefined, { option: 'o2' }],
   [stops, 'The first one sounds good, put it in the plan', ['choose', 'replan'], undefined, { option: 'o1' }],

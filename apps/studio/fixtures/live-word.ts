@@ -2,8 +2,8 @@
 // heard that she did; what it was is made out by the server (live/word.mjs). Pure.
 
 const WILL = String.raw`\b(?:i['’]ll|i will|i['’]m going to|let me|i['’]m (?:just |now |still |already )*(?=\w+ing\b))\s*`
-const SOON = String.raw`(?:(?:just|now|also|quickly|still|already|first|then|go ahead and|have to|try to)\s+)*`
-const DOES = String.raw`(?:check|look|find|search|see (?:if|what|whether|when|how|which)|pull|get|bring|add|put|update|change|switch|swap|move|remove|take (?:it|that|them|the)\b.*\bout|plan|use|include|set|open|show|compare|read|work (?:it|that) out|confirm|double-check|verify|go through|dig)`
+const SOON = String.raw`(?:(?:just|now|also|quickly|still|already|first|then|go ahead and|have to|try to|trying to)\s+)*`
+const DOES = String.raw`(?:check|look|find|search|see (?:if|what|whether|when|how|which)|pull|get|bring|add|put|update|change|switch|swap|move|remove|take (?:it|that|them|the)\b.*\bout|plan|use|include|set|open|show|compare|read|work(?:ing)? (?:it |that )?out|figur(?:e|ing)|calculat(?:e|ing)|pin|confirm|double-check|verify|go through|dig)`
 const PROMISE = new RegExp(`${WILL}${SOON}${DOES}(?:ing|ting|ning)?\\b`, 'iu')
 /** What she will do with herself, or once they have said something, is no work. */
 const NO_WORK =

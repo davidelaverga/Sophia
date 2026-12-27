@@ -195,7 +195,8 @@ export class Frame {
     this.sheet.style.setProperty('--seen', String(many))
     this.many = many
     this.wide = room / many
-    if (this.was === room) return
+    // Only as high as it is now, something else may lie further down.
+    if (this.was === room) return this.tellsMore()
     this.was = room
     this.roll.scrollTo({ left: this.at.day * this.wide, top: this.at.hour * this.tall, behavior: 'instant' })
     this.tellsMore()

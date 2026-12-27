@@ -200,6 +200,47 @@ talks.push(
     before,
   ],
 )
+const CHOSE = [
+  'After-midnight events in Ancona (they asked for: one event after midnight): Night at Club Nova, Ancona, Italy; Begins: 23:00; Location: Club Nova, Via Roma 70; Price: €10',
+]
+talks.push(
+  // One was taken from several next to each other: it comes in by its own name, not by what was looked for.
+  ...Array.from({ length: 3 }, () => [
+    [
+      you(ada),
+      told,
+      you('Would you help me to find one event there that we could go to after midnight?'),
+      her('There is an open-air concert, a night at Club Nova, and a dinner show. Which one do you like?'),
+      you('The second one is good, put it in the plan.'),
+    ],
+    {
+      arriveBy: 18.5,
+      thing: (is) =>
+        is.things.length === 2 &&
+        first(is).from === 19 &&
+        /Nova/u.test(is.things[1].name) &&
+        (is.things[1].from === null || is.things[1].from >= 23),
+    },
+    before,
+    CHOSE[0],
+  ]),
+  // The place for lunch is given up: they still want to stop, for as long as they said.
+  ...Array.from({ length: 3 }, () => [
+    [
+      you(ada),
+      you('We want a stop of 45 minutes on the way for lunch, and be there at half past six.'),
+      her('For lunch there are Area Esino Est, Area Conero Ovest and Trattoria da Leo. Which one do you like?'),
+      you('The second one, please.'),
+      her('Area Conero Ovest it is: you are there at 13:15, and still get to Ada’s at 18:30.'),
+      you('Forget about the lunch for now.'),
+    ],
+    {
+      arriveBy: 18.5,
+      breaks: (is) => is.breaks.length === 1 && is.breaks[0].len === 0.75 && is.breaks[0].place === '',
+    },
+    { ...before, breaks: [{ name: 'Lunch', len: 0.75, way: 'there', place: 'Area Conero Ovest' }] },
+  ]),
+)
 /** The day they name is the day of the outing, Saturday where they name none. */
 const startOf = (lines) => {
   const [first] = lines.filter(({ who }) => who === 'you').map((one) => /(Fri|Sun)day/u.exec(one.text)?.[1] ?? 'Sat')
@@ -215,8 +256,8 @@ const isAs = (is, name, want) => {
   return want instanceof RegExp ? want.test(is[name]) : is[name] === want
 }
 const failed = await Promise.all(
-  talks.map(async ([lines, want, was = null]) => {
-    const is = await ask.brief({ trip: { start: startOf(lines) }, lines, was })
+  talks.map(async ([lines, want, was = null, chose = '']) => {
+    const is = await ask.brief({ trip: { start: startOf(lines) }, lines, was, chose })
     const wrong = Object.keys(want).filter((name) => !isAs(is, name, want[name]))
     return wrong.length === 0 ? [] : [`${lines.at(-1).text}\n  ${wrong.join(', ')}: ${JSON.stringify(is)}`]
   }),

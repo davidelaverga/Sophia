@@ -44,13 +44,14 @@ import {
 import { listNow, undoesList, wantsList } from './live-list.ts'
 import { isMailOpen, readiesMail, showsBoth } from './live-mail.ts'
 import { listWords, memory, watches } from './live-memory.ts'
+import { followsGoogle, googleSaid, hasGoogle } from './live-connected.ts'
 import { hostOf, keepsPage, offersPage, wantsPage } from './live-pages.ts'
-import { LiveOptions, optionsGo, takesOption, wantsOptions } from './live-options.ts'
+import { LiveOptions, optionsGo, stopsGo, takesOption, wantsOptions } from './live-options.ts'
 import { wantsPhotos } from './live-photos.ts'
 import { LivePlan } from './live-plan-card.ts'
 import { movedByHand } from './live-carry.ts'
-import { awaitsWeek, goesLooking, isFilling, isOpenOuting, weekAsks } from './live-week.ts'
-import { offersAdding, readiesGoogle, wantsGoogle, withoutGoogles } from './live-google.ts'
+import { awaitsWeek, emptyBy, goesLooking, isFilling, isOpenOuting, weekAsks } from './live-week.ts'
+import { isConnected, offersAdding, offersGoogle, readiesGoogle, wantsGoogle, withoutGoogles } from './live-google.ts'
 import { undoesRoute, wantsRoute } from './live-route.ts'
 import { LiveRoute } from './live-route-card.ts'
 import { asksWhich, followsTable, intoWeek, leavesTwo, opensOne, opensTwo, table, thingAt } from './live-table.ts'
@@ -756,6 +757,7 @@ const hearing: voice.Hears = {
   joined: () => {
     joined = true
     note('You began to talk')
+    if (!hasGoogle()) voice.tells('knows', googleSaid())
     const again = said.lines().length > 0
     voice.tells(
       'says',
@@ -891,6 +893,7 @@ function keeps(): void {
           versions: one.versions.map(({ by, what, when }) => ({ by, what, when })),
         },
       ]
+    if (one instanceof LiveOptions) return [{ name: one.name, options: one.options, chosen: one.chosen?.name ?? null }]
     return /^(?:letter|list)-/u.test(one.id) ? [{ name: one.name, versions: one.versions }] : []
   })
   ask('keep', { lines: said.lines(), live, did, made }).catch(() => undefined)
@@ -1084,6 +1087,8 @@ export function startLive(server: SelfServer): void {
     changesPlan(says)
     return true
   })
+  stopsGo((latest, seeks) => wantsRoute(latest, memory, seeks))
+  emptyBy(() => !isConnected() && offersGoogle())
   watches((thing, what, all) => {
     if (voice.isTalking())
       voice.tells('knows', `They changed something by hand: ${what}. This is how it stands now.\n${all}`)
@@ -1092,6 +1097,9 @@ export function startLive(server: SelfServer): void {
     if (thing instanceof LiveWeek) goesLooking(thing)
   })
   void readiesGoogle()
+  void followsGoogle((says) => {
+    if (voice.isTalking()) voice.tells('says', `${says} Say so in a few words.`)
+  })
   followsWorks()
   followsTable((says) => {
     if (voice.isTalking()) voice.tells('knows', says)

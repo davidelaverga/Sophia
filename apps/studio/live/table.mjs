@@ -51,9 +51,9 @@ export const ACTIONS = {
   photos:
     'They want to see what something that really exists looks like, or be shown it: a place, the restaurant, a hotel, a town, a trail, a dish. Such as "show me some pictures of the place", "what does it look like there?", or that they want an idea of it before they go.',
   route:
-    'They want to look at a way from one place to another: the route, the itinerary or the directions opened on the map, the map larger, how to get somewhere, another way without the motorway or tolls, where to stop on the way, or how that same way would be by car, by train or on foot. Not when the day itself is to be planned with a train or other hours.',
+    'They want to look at a way from one place to another: the route, the itinerary or the directions opened on the map, the map larger, how to get somewhere, another way without the motorway or tolls, where to stop, eat or rest on the way, or how that same way would be by car, by train or on foot. Not when the day itself is to be planned with a train or other hours.',
   compare:
-    'They want to choose between several of a kind and see them: some restaurants, hotels, towns, beaches, products or ideas found and put next to each other with photos and facts, such as “show me a few places for dinner there”, “what are the options for lunch?”, “I need a new bag, what could I buy for fifty euros?” or “compare these three”. Also when they want others than those that lie there. Not for one answer to one question, and not for a stop on the way: that is the route.',
+    'They want to choose between several of a kind and see them: some restaurants, hotels, towns, beaches, products or ideas found and put next to each other with photos and facts, such as “show me a few places for dinner there”, “what are the options for lunch?”, “I need a new bag, what could I buy for fifty euros?” or “compare these three”. Also when they want something found that they could go to, such as a concert or an event, or want others than those that lie there. Not for one answer to one question, and not for a stop on the way, such as lunch an hour after they leave: that is the route.',
   choose:
     'They take one of the options that lie next to each other, by its name, its number or what is said of it: “the second one”, “let’s take the one by the sea”, “we stop at Area Conero Ovest”, “put that one in the plan”.',
   site: 'They want the page of something opened, or its address: a website, a link, a menu, a booking page, or the source something is from.',
@@ -170,6 +170,28 @@ export function meantOf(by, table) {
     aboutSure: first?.probability ?? 0,
   }
 }
+const NTH = ['first|1st|one|1', 'second|2nd|two|2', 'third|3rd|three|3', 'fourth|4th|four|4'].map((is) => {
+  const [word, th, ...count] = is.split('|')
+  return new RegExp(
+    `\\b(?:${word}|${th}) (?:one|option|place|choice)\\b|\\b(?:number|option) (?:${count.join('|')})\\b`,
+    'iu',
+  )
+})
+/** They ask about it, or want another than that one. */
+const NOT_TAKEN = /\?|\b(?:not|than|except|instead of|without|show|see|open|tell|photos?|pictures?|about)\b|n[’']t\b/iu
+/** «The second one is good», while some lie open next to each other: which one that is needs nobody to guess. */
+export function named(answers, latest, table) {
+  const its = table.findLast(({ choices }) => choices?.length > 0)
+  const some = NTH.flatMap((is, n) => (is.test(latest) ? [n] : []))
+  const one = its?.choices[some[0]]
+  if (!its?.isOpen || !one || some.length !== 1 || NOT_TAKEN.test(latest)) return answers
+  const is = (name, value) => ({ name, value, probabilities: [{ value, probability: 1 }] })
+  return [
+    ...answers.filter(({ name }) => name !== 'option' && name !== 'action'),
+    is('option', one.id),
+    is('action', 'choose'),
+  ]
+}
 /** The one they take. Said while it is clear which, it is that, whatever else it sounded like. */
 const TAKES = new Set(['choose', 'replan', 'enter', 'route', 'look_up', 'talk'])
 export function takes(by) {
@@ -179,6 +201,22 @@ export function takes(by) {
   const isChosen = heard?.value === 'choose'
   const isTaken = isChosen || (TAKES.has(heard?.value) && first.probability >= 0.55)
   return { option: isTaken && first.probability >= (isChosen ? 0.45 : 0.55) ? first.value : null, isTaken }
+}
+/** One answer or several to choose from is looked for in the same way: heard as either, it is no talk, and several serve them as well. */
+const FINDS = ['compare', 'look_up']
+const NEAR = 0.2
+export function finds(action) {
+  const [several, single] = FINDS.map((one) => likely(action, one))
+  if (!FINDS.includes(byLikely(action)[0]?.value) || several < 0.1 || several + single < 0.5) return action
+  const value = several >= single - NEAR ? 'compare' : 'look_up'
+  const rest = action.probabilities.filter((one) => !FINDS.includes(one.value))
+  return { ...action, value, probabilities: [{ value, probability: several + single }, ...rest] }
+}
+/** What stands there goes into the calendar, or something about it is to be different: close to even, they want it in, and nothing is changed. */
+export function enters(action) {
+  const [is, other] = [likely(action, 'enter'), likely(action, 'replan')]
+  if (byLikely(action)[0]?.value !== 'replan' || is < 0.25 || other >= 0.7) return action
+  return { ...action, value: 'enter', probabilities: [{ value: 'enter', probability: is + other }] }
 }
 /** To look at something changes nothing: there it is enough that it is the likeliest, and that they don't only talk. */
 const HARMLESS = new Set([...Object.keys(ACTIONS), 'turn', 'both'])

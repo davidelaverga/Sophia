@@ -23,6 +23,18 @@ const entry = (id: string, name: string, is: Partial<Entry>): Entry => ({
   took: '',
   ...is,
 })
+void it('a long drive is not cut by what is at the same time: they stand beside each other', () => {
+  const away = entry('e1', 'Dinner', { kind: 'outing', days: [3], by: 'car', at: 19, len: 2, drive: 5.75, back: null })
+  const call = entry('e2', 'Call', { days: [3], from: 16 })
+  const is = laid({ entries: [away, call], put: {}, out: [] }, { week: { from: 0, to: 6 } })
+  assert.deepEqual(
+    is.parts.map(({ id }) => id),
+    ['e1-there', 'e2-3', 'e1-main'],
+  )
+  assert.ok(is.parts.every(({ id }) => !id.includes('~')))
+  const places = beside(is.parts)
+  assert.deepEqual([places.get('e1-there')?.of, places.get('e2-3')?.of, places.get('e1-main')?.of], [2, 2, 1])
+})
 /** A full week: work, four workouts, three meetings, a dinner and a hike. */
 const work = entry('e5', 'Work', { days: [0, 1, 2, 3, 4], from: 9, len: 9 })
 const gym = entry('e1', 'Workout', { kind: 'flexible', times: 4, earliest: 18, latest: 20 })

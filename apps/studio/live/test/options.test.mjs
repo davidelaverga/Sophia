@@ -154,7 +154,7 @@ describe('the picture a page gives for a link to it', () => {
 })
 
 describe('some next to each other', () => {
-  const found = (names) => ({
+  const found = (names, on = {}) => ({
     is: {
       options: names.map((name) => ({
         name,
@@ -162,12 +162,14 @@ describe('some next to each other', () => {
         what: 'A place.',
         facts: ['Fish'],
         best: '',
+        but: '',
+        on: on[name] ?? 'off',
         source: name === 'Invented' ? 'https://nowhere.example/' : 'https://example.org/',
       })),
     },
     seen: new Set(),
   })
-  const by = (names, reckoned = () => Promise.resolve({ facts: null, line: '' })) =>
+  const by = (names, reckoned = () => Promise.resolve({ facts: null, line: '' }), { told = {}, on = {} } = {}) =>
     chooser({
       shaped: () =>
         Promise.resolve({
@@ -179,8 +181,11 @@ describe('some next to each other', () => {
           many: 3,
           rows: ['Kitchen', 'Price'],
           for: 'trip',
+          ask: '',
+          answers: [],
+          ...told,
         }),
-      searched: () => Promise.resolve(found(names)),
+      searched: () => Promise.resolve(found(names, on)),
       talk: () => '',
       model: 'm',
       travel: { locates: (name) => Promise.resolve({ id: `g-${name.split(',')[0]}`, url: '' }) },
@@ -188,15 +193,66 @@ describe('some next to each other', () => {
       seenOnly: (url) => (url.includes('nowhere') ? '' : url),
       get: () => Promise.resolve(page('<meta property="og:image" content="https://example.org/sea.jpg"></head>')),
     })
-  it('has only what a page tells of, each with its number, its picture and an answer to every question', async () => {
+  it('has only what a page tells of, each with its number, its place on Google’s card and an answer to every question', async () => {
     const is = await by(['Da Leo', 'Invented', 'Sole']).options({ lines: [], latest: '' })
     assert.deepEqual(
       is.options.map(({ id, name, place, picture, facts }) => [id, name, place, picture, facts]),
       [
-        ['o1', 'Da Leo', 'g-Da Leo', 'https://example.org/sea.jpg', ['Fish', '']],
-        ['o2', 'Sole', 'g-Sole', 'https://example.org/sea.jpg', ['Fish', '']],
+        ['o1', 'Da Leo', 'g-Da Leo', '', ['Fish', '']],
+        ['o2', 'Sole', 'g-Sole', '', ['Fish', '']],
       ],
     )
+  })
+  it('looks for nothing where it is a stop on a drive, or where one thing has to be known first', async () => {
+    const stop = await by(['Da Leo'], undefined, { told: { for: 'stop' } }).options({ lines: [], latest: '' })
+    assert.deepEqual([stop.for, stop.seeks, stop.options], ['stop', 'fish', []])
+    const open = { told: { ask: 'Is the dog coming along?', answers: ['Yes', 'No'] } }
+    const first = await by(['Da Leo'], undefined, open).options({ lines: [], latest: '' })
+    assert.deepEqual([first.ask, first.answers, first.options], ['Is the dog coming along?', ['Yes', 'No'], []])
+    // It is asked only once.
+    const then = await by(['Da Leo'], undefined, open).options({ lines: [], latest: '', asked: true })
+    assert.deepEqual([then.ask, then.options.length], [undefined, 1])
+  })
+  const way = { from: 'Genoa', to: 'Ancona', stops: [], by: 'car', without: [] }
+  /** So many hours there, and so much longer with it, for each by its name. */
+  const drive =
+    (all) =>
+    ({ stops }) => {
+      const [after, adds] = all[stops[0]?.split(',')[0]] ?? [5, 0]
+      const legs = stops.length === 0 ? [5] : [after, 5 + adds - after]
+      return Promise.resolve({ line: '', facts: { hours: 5 + adds, km: 465, over: 'A14', legs } })
+    }
+  it('stays on the motorway where they want no detour, however near something else lies', async () => {
+    const all = { 'Area Esino Est': [1.4, 0.09], 'Outlet Village': [1.3, 0.02], 'Area Conero Est': [1.6, 0.6] }
+    const on = { 'Area Esino Est': 'motorway', 'Area Conero Est': 'motorway' }
+    const asked = { way, seeks: 'lunch', after: 1.25, most: 1.5, leaves: 12.75 }
+    const none = await by(Object.keys(all), drive(all), { on }).stops({ ...asked, detour: 'none' })
+    assert.deepEqual(
+      none.options.map(({ name, facts }) => [name, facts.slice(0, 2)]),
+      [['Area Esino Est', ['about 14:10', 'none, on the motorway']]],
+    )
+    assert.equal(none.further, 2)
+    const short = await by(Object.keys(all), drive(all), { on }).stops({ ...asked, detour: 'short' })
+    assert.deepEqual(
+      short.options.map(({ name, facts }) => [name, facts[1]]),
+      [
+        ['Area Esino Est', 'none, on the motorway'],
+        ['Outlet Village', 'under 3 minutes'],
+      ],
+    )
+  })
+  it('says of a stop that comes later than they wanted by how much, and has it after the others', async () => {
+    const all = { 'Area Esino Est': [1.65, 0], 'Area Conero Ovest': [1.2, 0] }
+    const on = { 'Area Esino Est': 'motorway', 'Area Conero Ovest': 'motorway' }
+    const is = await by(Object.keys(all), drive(all), { on }).stops({ way, seeks: 'lunch', most: 1.5, leaves: 13 })
+    assert.deepEqual(
+      is.options.map(({ name, but }) => [name, but]),
+      [
+        ['Area Conero Ovest', ''],
+        ['Area Esino Est', '1 h 40 after you leave, and you wanted 1 h 30 at most'],
+      ],
+    )
+    assert.equal(intoWay({ after: 1.25, most: 1.5, seeks: 'lunch', leaves: 9, hours: 5 }), 1.25)
   })
   it('leaves out a stop that is far from the way, and tells when they would be at the others', async () => {
     const reckoned = ({ stops }) =>
@@ -212,6 +268,7 @@ describe('some next to each other', () => {
     const is = await by(['Da Leo', 'Sole'], reckoned).stops({
       way: { from: 'Genoa', to: 'Ancona', stops: [], by: 'car', without: [] },
       seeks: 'lunch',
+      detour: 'short',
       date: '2027-01-02',
       leaves: 12.75,
     })

@@ -1211,31 +1211,60 @@
   }
 }
 
-/* A stop within the drive it belongs to, at its hour. */
-.live-plan .self-block .live-stop {
+/* A drive with a stop is what it is made of, one after another: the drive, the stop, the drive on. It is still one to move. */
+.live-plan .self-blocks .self-block[data-legs] {
+  background: none;
+  box-shadow: none;
+}
+.live-plan .self-block[data-legs] > :not(.live-leg) {
+  visibility: hidden;
+}
+.live-plan .self-block .live-leg {
   position: absolute;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  inset-inline: 3px;
+  inset-inline: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   min-height: 15px;
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: var(--hb-paper);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hb-ink) 16%, transparent);
-  color: var(--hb-ink);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
+  padding: 3px 3px 0 6px;
+  border-radius: 8px;
+  background: var(--self-peach);
+  color: var(--self-block-ink);
   text-align: start;
 }
-.live-plan .self-block .live-stop i {
-  display: inline;
-  margin: 0;
+.live-plan .self-block .live-leg[data-stop] {
+  background: var(--self-mint);
+}
+.live-plan .self-block .live-leg b {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12px;
+  font-weight: var(--self-strong);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.live-plan .self-block .live-leg i {
   font-size: 10.5px;
   font-style: normal;
   font-variant-numeric: tabular-nums;
-  font-weight: 400;
+  line-height: 1.2;
+  opacity: 0.8;
+  text-wrap: nowrap;
+}
+.live-plan .self-block .live-leg[data-low] {
+  flex-direction: row-reverse;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-block: 0;
+}
+.live-plan .self-block .live-leg[data-low] b {
+  display: block;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  text-wrap: nowrap;
 }
 
 /* Some of a kind next to each other (live-options.ts): what answers the same question stands on the same line, and the question once at its left. */
@@ -1252,7 +1281,7 @@
 }
 .live-options-all > li {
   display: grid;
-  grid-row: span var(--span, 9);
+  grid-row: span var(--span, 10);
   grid-template-rows: subgrid;
   align-content: start;
   min-width: 0;
@@ -1269,7 +1298,7 @@
   border-top: 1px solid color-mix(in srgb, var(--hb-ink) 12%, transparent);
 }
 .live-options-rows::before {
-  grid-row: span 4;
+  grid-row: span 5;
   content: '';
 }
 .live-options-rows > span {
@@ -1325,6 +1354,14 @@
   margin: 12px 0 10px;
   font-weight: 640;
 }
+.live-options-all .live-options-but:empty {
+  margin: 0;
+}
+.live-options-all .live-options-but:not(:empty) {
+  margin: 10px 0 0;
+  color: var(--hb-stop);
+  font-size: 12.5px;
+}
 .live-options-all li > small {
   overflow: hidden;
   margin-top: 8px;
@@ -1367,6 +1404,14 @@
   font-weight: 300;
   opacity: 0.35;
 }
+.live-options-all .live-options-none {
+  place-self: center;
+  margin: 0;
+  padding: 0 16px;
+  font-size: 13px;
+  text-align: center;
+  opacity: 0.7;
+}
 .live-options-picture small {
   position: absolute;
   right: 6px;
@@ -1384,6 +1429,48 @@
   position: absolute;
   inset: 0;
   opacity: 0;
+}
+/* One by itself is seen whole at one glance: its picture, and all that is known of it beside that. */
+@container (width >= 560px) {
+  .live-options-all[data-one] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-options-all[data-one] > .live-options-rows {
+    display: none;
+  }
+  .live-options-all[data-one] > li {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 28px;
+  }
+  .live-options-all[data-one] > li > * {
+    grid-column: 2;
+  }
+  .live-options-all[data-one] > li > h3 {
+    grid-column: 1 / -1;
+  }
+  .live-options-all[data-one] > li > .live-options-picture {
+    grid-row: 2 / span 7;
+    grid-column: 1;
+    align-self: start;
+  }
+  .live-options-all[data-one] dl {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+  .live-options-all[data-one] dl > div {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .live-options-all[data-one] dt {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .live-options-all[data-one] .live-options-best:empty {
+    margin: 0;
+  }
 }
 /* Four have no room in one row beside her: two and two, each with its own questions. */
 @container (width < 980px) {
@@ -1432,4 +1519,56 @@
 /* What is known of a step stands under it. */
 .live-trip-steps li small {
   display: block;
+}
+
+/* Google isn't there: that stays in sight, out of the way of everything else (live-connected.ts). */
+.live-connected {
+  position: fixed;
+  z-index: 5;
+  bottom: 20px;
+  left: 20px;
+  display: grid;
+  gap: 8px;
+  max-width: 260px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: light-dark(#fff, #2a2a30);
+  box-shadow: 0 2px 14px rgb(0 0 0 / 0.12);
+  color: light-dark(#17161c, #f3f1ec);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.live-connected p {
+  margin: 0;
+}
+.live-connected button {
+  justify-self: start;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 17px;
+  background: light-dark(#17161c, #f3f1ec);
+  color: light-dark(#fff, #17161c);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.live-connected button:disabled {
+  opacity: 0.5;
+}
+/* Several places at once: Google's cards next to each other (live-photos.ts). */
+.live-photos-google[data-many] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+.live-photos-google[data-many] h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+@media (width < 700px) {
+  .live-connected {
+    inset: 56px 12px auto;
+    max-width: none;
+  }
 }

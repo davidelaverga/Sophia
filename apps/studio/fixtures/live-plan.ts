@@ -137,9 +137,10 @@ async function knows(mine: Job, a: Going): Promise<Trip | null> {
   if (mine.trip) return mine.trip
   hers('think', 'is putting together what you told her')
   const asked = { lines: lines(), memory: memory(), asked: mine.asked }
+  const chose = chosenSoFar()
   // Both are read from the same talk: what it is, and what they want of it.
   const [{ trip, missing }, wants] = await waits(a, (signal) =>
-    Promise.all([ask('trip', asked, signal), ask('brief', { trip: {}, lines: lines(), chose: chosenSoFar() }, signal)]),
+    Promise.all([ask('trip', asked, signal), ask('brief', { trip: {}, lines: lines(), chose: chose.says }, signal)]),
   )
   if (trip.kind === 'week') {
     job = null

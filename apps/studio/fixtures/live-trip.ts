@@ -86,7 +86,10 @@ const tripTo = (card: LiveTrip, { wants }: Compared, spot: Spot): Trip => ({
 const heard = new WeakMap<LiveTrip, number>()
 const saidSoFar = (): number => lines().filter(({ who }) => who === 'you').length
 async function briefFor(trip: Trip, was: Wants | null, signal: AbortSignal): Promise<Wants> {
-  const is = await ask('brief', { trip, lines: lines(), was, chose: was ? '' : chosenSoFar() }, signal)
+  // What stands there already may have been given up since: only what is new is told again.
+  const chose = chosenSoFar(was !== null)
+  const is = await ask('brief', { trip, lines: lines(), was, chose: chose.says }, signal)
+  chose.isWritten()
   // What was found on a page is still from there once it is part of the day.
   const things = is.things.map((t) => {
     const source = t.isHome ? '' : pageOf(t.name, t.place)
@@ -335,6 +338,24 @@ export function asksWhen(card: LiveTrip): readonly [string, string] {
     ` I have you set off for home at ${at}, which is only my guess. Is that right, or when else?`,
   ]
 }
+const askedBack = new WeakSet<LiveTrip>()
+/** They stay the night, and nobody has said when they go home: asked once, and open for as long as they like. */
+export function asksBack(card: LiveTrip): readonly [string, string] {
+  const wants = card.compared?.wants
+  const isOpen = wants?.size === 'only' && wants.nights === 'one' && wants.homeFrom === null && wants.backBy === null
+  if (!isOpen || askedBack.has(card)) return ['', '']
+  askedBack.add(card)
+  const goes = wants.by === 'train' ? 'go' : 'drive'
+  asks([{ label: 'We don’t know yet', quiet: true, run: () => staysOpen() }])
+  return [
+    ` Then ask only this one thing: when they ${goes} home the next day; it can stay open.`,
+    ` When do you ${goes} home the next day? It can stay open.`,
+  ]
+}
+function staysOpen(): void {
+  rest()
+  saysIt('When they go home stays open. Say so in a few words, and ask nothing.', 'That stays open, then.')
+}
 /** The hour of the way home is theirs now. */
 function leavesThen(card: LiveTrip): void {
   const back = card.whole.blocks.findLast(({ kind }) => kind === 'back')
@@ -381,7 +402,7 @@ function asksThen(card: LiveTrip): readonly [string, string] {
       ` This doesn’t go together: ${but} Say so honestly, and ask what should give way.`,
       ` ${but} What should give way?`,
     ]
-  const home = [asksHome, asksWhen].map((is) => is(card)).find(([aloud]) => aloud !== '') ?? ['', '']
+  const home = [asksHome, asksWhen, asksBack].map((is) => is(card)).find(([aloud]) => aloud !== '') ?? ['', '']
   if (home[0] !== '' || isInWeek(card)) return home
   if (isWanted) {
     isWanted = false

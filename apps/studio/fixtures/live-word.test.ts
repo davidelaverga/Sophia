@@ -12,6 +12,15 @@ test('what she says she will do is heard as a promise', () => {
     ['Let me see what there is.', 'Let me see what there is.'],
     ['I’m going to pull up the menu.', 'I’m going to pull up the menu.'],
     ['Sure, I’m looking for it now.', 'Sure, I’m looking for it now.'],
+    [
+      'Right, sorry—I’m working out whether it falls in that window.',
+      'Right, sorry—I’m working out whether it falls in that window.',
+    ],
+    [
+      'Not yet—I’m still trying to pin down the route timing.',
+      'Not yet—I’m still trying to pin down the route timing.',
+    ],
+    ['I’ll figure out when you’d be there.', 'I’ll figure out when you’d be there.'],
   ] as const)
     assert.equal(promiseIn(says), is)
 })

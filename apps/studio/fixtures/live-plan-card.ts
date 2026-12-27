@@ -6,10 +6,12 @@ import { make, saveFile } from '../src/next/self/things/thing.ts'
 import { clock, dayName, fits, type Block, type Fits, type Refused } from '../src/next/self/things/weekend-plan.ts'
 import { Weekend, type BlockContent, type Spot, type WeekendContent } from '../src/next/self/things/weekend.ts'
 import type { Space, Who } from '../src/next/self/types.ts'
-import { ask, whyOf, type OnWay, type PlanBlock, type Planned, type Trip } from './live-ask.ts'
-import { planWithLegs, stopCalled } from './live-legs.ts'
+import { ask, whyOf, type PlanBlock, type Planned, type Trip } from './live-ask.ts'
+import { legsOf, planWithLegs } from './live-legs.ts'
 
 const TINT: Partial<Record<PlanBlock['look'], 'mint' | 'cream'>> = { out: 'mint', see: 'cream' }
+/** Lower than so many hours, its hour and its name share one line. */
+const LOW = 1.25
 const TOLD = 'Tell me when it really goes, and I’ll plan around it.'
 /** What begins after midnight is of the evening before, and that is said. */
 export const after = ({ from }: Pick<Block, 'from'>): string =>
@@ -250,28 +252,39 @@ export class LivePlan extends Weekend {
     // Too low for two lines: its name and its hour are in one.
     for (const { id, len } of this.blocks) this.blockEl(id)?.toggleAttribute('data-short', len < 1.5)
     for (const { id, len, from, sure } of this.blocks) if (len < 1.5 && sure) this.says(id, clock(from))
-    const stops = new Map((this.is as Planned | undefined)?.blocks.map((b) => [b.id, b.stops ?? []]))
-    for (const b of this.blocks) this.putsStops(b, stops.get(b.id) ?? [])
+    const all = new Map((this.is as Planned | undefined)?.blocks.map((b) => [b.id, b]))
+    for (const { id, from, len } of this.blocks) {
+      const is = all.get(id)
+      if (is) this.putsLegs({ ...is, from, len })
+    }
   }
-  /** Where a way is drawn as long as it takes, its stops are in it. */
+  /** Where a way is drawn as long as it takes, it is what it is made of: the drive, the stop, the drive on. */
   protected get drawsStops(): boolean {
     return true
   }
-  /** A stop stands within its way, at its hour. */
-  private putsStops({ id, from, len }: Readonly<Block>, stops: readonly OnWay[]): void {
-    const el = this.blockEl(id)
+  /** Each part of it is a block to look at, and all of them are still one to move. */
+  private putsLegs(whole: PlanBlock): void {
+    const el = this.blockEl(whole.id)
     if (!el || !this.drawsStops) return
-    for (const one of el.querySelectorAll('.live-stop')) one.remove()
-    for (const s of stops) {
-      const at = clock(from + s.after)
+    for (const one of el.querySelectorAll('.live-leg')) one.remove()
+    const legs = legsOf(whole)
+    el.toggleAttribute('data-legs', legs.length > 1)
+    if (legs.length < 2) return
+    for (const { leg, b } of legs) {
+      const [begins, ends] = [clock(b.from), clock(b.from + b.len)]
       const is = make(
         'span',
-        { class: 'live-stop', title: `${at} ${stopCalled(s)}` },
-        make('i', {}, at),
-        ` ${stopCalled(s)}`,
+        {
+          class: 'live-leg',
+          title: `${b.name}, ${begins} to ${ends}`,
+          'data-stop': leg.startsWith('stop'),
+          'data-low': b.len < LOW,
+        },
+        make('b', {}, b.name),
+        make('i', {}, b.len < LOW ? begins : `${begins}–${ends}`),
       )
-      is.style.top = `${String((s.after / len) * 100)}%`
-      is.style.height = `${String((s.len / len) * 100)}%`
+      is.style.top = `${String(((b.from - whole.from) / whole.len) * 100)}%`
+      is.style.height = `calc(${String((b.len / whole.len) * 100)}% - 2px)`
       el.append(is)
     }
   }
@@ -407,13 +420,14 @@ export class LivePlan extends Weekend {
       .flatMap((_, i) => {
         const its = blocks.filter((b) => b.day === i)
         const name = this.dayInWords(i, its.length > 0)
-        const when = (b: PlanBlock) =>
-          b.allDay ? 'all day' : `${clock(b.from)} to ${clock(b.from + b.len)}${after(b)}`
         const hours = (b: PlanBlock) => (openOn(b) === '' ? '' : ` (${openOn(b)} that day)`)
-        const says = its.map((b) => `${when(b)} ${b.name}${how[b.state]}${hours(b)}`).join(', ')
+        const says = its.map((b) => `${this.whenInWords(b)} ${b.name}${how[b.state]}${hours(b)}`).join(', ')
         return name === null ? [] : [`${name}: ${says || 'nothing'}`]
       })
       .join('\n')
+  }
+  protected whenInWords(b: PlanBlock): string {
+    return b.allDay ? 'all day' : `${clock(b.from)} to ${clock(b.from + b.len)}${after(b)}`
   }
   /** What a day is called there, or nothing where it isn't told of. */
   protected dayInWords(day: number, _hasAny: boolean): string | null {

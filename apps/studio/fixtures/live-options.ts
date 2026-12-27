@@ -1,17 +1,19 @@
 // Some of a kind next to each other, to choose from: places to stop on the way, restaurants, hotels, products (live/options.mjs). Each has its
 // picture, answers the same few questions on the same line as the others, and says what sets it apart. One is taken with a press or by voice,
 // and what becomes of it then is up to what it was looked for.
-import { adds, hers, note, nowSays, opens, rest } from '../src/next/self/acts.ts'
+import { adds, asks, hers, note, nowSays, opens, rest } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now } from '../src/next/self/store.ts'
 import { make, Sheet } from '../src/next/self/things/thing.ts'
 import type { Space } from '../src/next/self/types.ts'
 import { asksLong, type Option, type Options, type Tell } from './live-ask.ts'
+import { later } from './live-later.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
 import { keepsPage } from './live-pages.ts'
 import { placeCard } from './live-photos.ts'
 import { link } from './live-plan-card.ts'
+import { hasGoogle } from './live-connected.ts'
 import { loadsPlaces } from './live-trip-map.ts'
 
 type Chosen = (option: Option, card: LiveOptions) => void
@@ -22,13 +24,16 @@ interface Is {
 }
 const NOTHING: Options = { title: '', seeks: '', kind: 'other', for: 'none', rows: [], options: [] }
 /** So wide that each can be read, and all of them still stand next to each other. */
-const WIDE: Readonly<Record<number, number>> = { 1: 420, 2: 720, 3: 960 }
+const WIDE: Readonly<Record<number, number>> = { 1: 720, 2: 720, 3: 960 }
 const FOUR = 1120
 const plain = (name: string): string =>
   name
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
+
+const noPicture = (): HTMLElement =>
+  make('p', { class: 'live-options-none' }, hasGoogle() ? 'Google has no picture of it' : 'Google isn’t connected')
 
 export class LiveOptions extends Sheet<Is> {
   private is: Is = { options: NOTHING, chosen: null }
@@ -73,8 +78,9 @@ export class LiveOptions extends Sheet<Is> {
         : `You took ${this.chosen.name}. Another one is a press away.`
     this.all.style.setProperty('--many', String(options.length))
     this.all.style.setProperty('--rows', String(is.options.rows.length))
-    this.all.style.setProperty('--span', String(is.options.rows.length + 6))
+    this.all.style.setProperty('--span', String(is.options.rows.length + 7))
     this.all.toggleAttribute('data-four', options.length > 3)
+    this.all.toggleAttribute('data-one', options.length === 1)
     // What each line is about stands once at its left, where there is room for it.
     const names = is.options.rows.map((row) => make('span', {}, row))
     const labels = make('li', { class: 'live-options-rows', 'aria-hidden': 'true' }, ...names)
@@ -106,12 +112,13 @@ export class LiveOptions extends Sheet<Is> {
       this.pictureOf(o),
       make('p', { class: 'live-options-best' }, o.best),
       press,
+      make('p', { class: 'live-options-but' }, o.but),
       make('dl', {}, ...facts),
       make('p', {}, o.what),
       make('small', {}, o.source === '' ? '' : link(o.source)),
     )
   }
-  /** Google’s own, where it is a place it knows; otherwise the one its page gives, and its name where there is none. */
+  /** A place is seen on Google’s own card and nowhere else; a thing to buy in the picture its page gives, or by its first letter. */
   private pictureOf(o: Option): HTMLElement {
     const el = make('div', { class: 'live-options-picture' })
     const known = this.google.get(o.id)
@@ -119,8 +126,9 @@ export class LiveOptions extends Sheet<Is> {
       el.append(known)
       return el
     }
-    this.ownPicture(el, o)
-    if (o.place !== '') void this.putsGoogle(el, o)
+    if (this.is.options.kind !== 'place') this.ownPicture(el, o)
+    else if (o.place === '') el.replaceChildren(noPicture())
+    else void this.putsGoogle(el, o)
     return el
   }
   private ownPicture(el: HTMLElement, { picture, name, source }: Option): void {
@@ -135,12 +143,13 @@ export class LiveOptions extends Sheet<Is> {
     el.replaceChildren(img, from)
   }
   private async putsGoogle(el: HTMLElement, o: Option): Promise<void> {
-    if (!(await loadsPlaces()) || !el.isConnected) return
+    if (!(await loadsPlaces())) return el.replaceChildren(noPicture())
+    if (!el.isConnected) return
     const { el: card, ok } = placeCard(o.place, true)
-    // It draws itself only where it is seen: until it has, the other picture stands over it.
+    // It draws itself only where it is seen.
     card.dataset['waits'] = ''
     el.append(card)
-    if (!(await ok)) return card.remove()
+    if (!(await ok)) return el.replaceChildren(noPicture())
     delete card.dataset['waits']
     this.google.set(o.id, card)
     el.replaceChildren(card)
@@ -157,7 +166,8 @@ export class LiveOptions extends Sheet<Is> {
     const { title, rows, options } = this.is.options
     const each = options.map((o, i) => {
       const facts = rows.flatMap((row, n) => (o.facts[n] ? [`${row}: ${o.facts[n] ?? ''}`] : []))
-      return [`${String(i + 1)}. ${o.name}. ${o.what}`, facts.join('; '), o.best].filter(Boolean).join(' ')
+      const but = o.but === '' ? '' : `Not as they wanted: ${o.but}.`
+      return [`${String(i + 1)}. ${o.name}. ${o.what}`, facts.join('; '), o.best, but].filter(Boolean).join(' ')
     })
     const taken = this.chosen === null ? 'None of them is chosen yet.' : `They took ${this.chosen.name}.`
     return `Next to each other to choose from, “${title}”:\n${each.join('\n')}\n${taken}`
@@ -208,11 +218,13 @@ export function showsOptions(is: Options, takes: Chosen): LiveOptions | null {
 export function tellsOptions(card: LiveOptions, question: string): void {
   const { options } = card.options
   const each = options.map(
-    (o) => `${o.name}: ${[o.best || o.what, ...o.facts.filter(Boolean).slice(0, 3)].join(', ')}.`,
+    (o) =>
+      `${o.name}: ${[o.best || o.what, ...o.facts.filter(Boolean).slice(0, 3)].join(', ')}.${o.but === '' ? '' : ` Not as they wanted: ${o.but}.`}`,
   )
+  const isMissed = options.some(({ but }) => but !== '')
   saysIt(
-    `${options.length === 1 ? 'You found only this one, and they see it' : `You found these ${String(options.length)}, and they see them next to each other`}: ${each.join(' ')} Say in two short sentences what sets them apart, not everything that stands there, and ask: “${question}”`,
-    `${options.map(({ name, best, what }) => `${name}: ${(best || what).replace(/[.\s]+$/, '')}.`).join(' ')} ${question}`,
+    `${options.length === 1 ? 'You found only this one, and they see it' : `You found these ${String(options.length)}, and they see them next to each other`}: ${each.join(' ')} Say in two short sentences what sets them apart, not everything that stands there${isMissed ? '; where one is not as they wanted, say that honestly and in few words' : ''}, and ask: “${question}”`,
+    `${options.map(({ name, best, what, but }) => `${name}: ${(best || what).replace(/[.\s]+$/, '')}.${but === '' ? '' : ` ${but.replace(/[.\s]+$/, '')}.`}`).join(' ')} ${question}`,
   )
 }
 export const tellsSearch = ({ search, page, found }: Tell): void => {
@@ -221,13 +233,25 @@ export const tellsSearch = ({ search, page, found }: Tell): void => {
   if (found) nowSays(`has found ${found}`)
 }
 
-/** What they chose until now, each as it is told to whoever writes down what they want of a day. */
-export const chosenSoFar = (): string =>
-  cards()
-    .flatMap(({ options: { title }, chosen }) =>
-      chosen ? [`${title}: ${[chosen.name, chosen.town].filter(Boolean).join(', ')}`] : [],
-    )
-    .join('\n')
+/** What they chose until now, each as it is told to whoever writes down what they want of a day; or only what isn't written down there yet. */
+const written = new WeakSet<Option>()
+const chosenNow = (isNew: boolean): { option: Option; card: LiveOptions }[] =>
+  cards().flatMap((card) =>
+    card.chosen && !(isNew && written.has(card.chosen)) ? [{ option: card.chosen, card }] : [],
+  )
+export function chosenSoFar(isNew = false): { says: string; isWritten: () => void } {
+  const all = chosenNow(isNew)
+  const says = all.map(({ option: { name, town, facts }, card: { options } }) => {
+    const its = options.rows.flatMap((row, i) => (facts[i] ? [`${row}: ${facts[i] ?? ''}`] : []))
+    return `${options.title} (they asked for: ${options.seeks}): ${[name, town].filter(Boolean).join(', ')}; ${its.join('; ')}`
+  })
+  return {
+    says: says.join('\n'),
+    isWritten: () => {
+      for (const { option } of all) written.add(option)
+    },
+  }
+}
 
 /* ── What they take ── */
 let intoPlan: (says: string) => boolean = () => false
@@ -270,20 +294,49 @@ export function takesOption(id: string | null): void {
 }
 
 /* ── Looked for ── */
+let onTheWay: (latest: string, seeks: string) => void = () => undefined
+/** Told how a stop on a drive is looked for (live-route.ts): by where they are at that hour, and by what they said of a detour. */
+export const stopsGo = (by: typeof onTheWay): void => {
+  onTheWay = by
+}
+/** Something would decide which ones are right, and they haven't said it: asked at most once before any are found. */
+let isAsked = false
+function asksFirst(latest: string, memory: () => string, { ask: question = '', answers = [] }: Options): void {
+  isAsked = true
+  rest()
+  if (answers.length > 0)
+    asks(answers.map((label) => ({ label, equal: true, run: () => wantsOptions(`${latest} ${label}`, memory) })))
+  saysIt(
+    `Before you look for some you need to know one thing, and nothing was looked up yet. Ask only this, in one short sentence: “${question}”`,
+    question,
+  )
+}
 export function wantsOptions(latest: string, memory: () => string): void {
   orSays(
     'find some to compare',
     () => wantsOptions(latest, memory),
     async (a) => {
       hers('check', 'is finding some to compare')
-      saysIt(
-        'You are looking for some on the web now, to put them next to each other. It takes about half a minute. Say so in a few words.',
-        'I’m looking for some, and put them next to each other.',
-      )
+      const asked = { lines: lines(), latest, memory: memory(), asked: isAsked }
       const is = await waits(a, (signal) =>
-        asksLong('options', { lines: lines(), latest, memory: memory() }, tellsSearch, signal),
+        asksLong(
+          'options',
+          asked,
+          (tell) => {
+            if (tell.begins)
+              saysIt(
+                'You are looking for some on the web now, to put them next to each other. It takes about half a minute. Say so in a few words.',
+                'I’m looking for some, and put them next to each other.',
+              )
+            tellsSearch(tell)
+          },
+          signal,
+        ),
       )
+      if (is.for === 'stop') return later(() => onTheWay(latest, is.seeks))
       await untilQuiet(a)
+      if (is.ask) return asksFirst(latest, memory, is)
+      isAsked = false
       rest()
       const card = showsOptions(is, takesOne)
       if (card) return tellsOptions(card, 'Which one do you like?')

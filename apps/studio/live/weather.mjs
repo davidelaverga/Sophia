@@ -70,7 +70,7 @@ export const weatherer = ({ shaped, talk, travel, model, now = () => new Date() 
       rules: WHERE,
       content: `${datesOf(now(), 9)}\n${memory ? `What is beside them:\n${memory}\n\n` : ''}The conversation:\n${talk(lines)}\n\nWhat they ask: "${latest}"`,
       schema: SCHEMA,
-      most: 300,
+      most: 800,
       keep: 0.001,
       signal,
     })

@@ -4,6 +4,7 @@ import { now } from '../src/next/self/store.ts'
 import { textOf as wordsOf } from '../src/next/self/things/letter.ts'
 import { Checklist } from '../src/next/self/things/list.ts'
 import type { Thing } from '../src/next/self/types.ts'
+import { googleSaid } from './live-connected.ts'
 import { factsBy, letterNow, paragraphsOf } from './live-letter.ts'
 import { listNow } from './live-list.ts'
 import { pictureNow } from './live-picture.ts'
@@ -61,6 +62,7 @@ export function memory(): string {
     list && `The list, “${list.name}”: ${listWords(list)}`,
     did.length > 0 && `What happened last: ${did.join('. ')}.`,
     worksSaid(),
+    googleSaid(),
     `Open before them now: ${things.find(({ id }) => id === open)?.name ?? 'nothing'}.`,
   ]
     .filter(Boolean)

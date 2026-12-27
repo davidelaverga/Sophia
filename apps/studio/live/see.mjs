@@ -6,6 +6,7 @@ import { momentOf } from './travel.mjs'
 const text = { type: 'string' }
 const list = (items) => ({ type: 'array', items })
 const one = (...values) => ({ type: 'string', enum: values })
+const maybe = { anyOf: [{ type: 'number' }, { type: 'null' }] }
 const obj = (properties) => ({
   type: 'object',
   properties,
@@ -18,7 +19,8 @@ const WANTED = `Somebody wants to see what something that really exists looks li
 "town": the town or area and the country it is in, such as "Frabosa Sottana, Italy". Empty for what is at no place, such as a dish.
 "isPlace": true for anything that can be found on a map, false for a dish, an animal, a kind of thing.
 "searches": two or three short searches for an archive of photos, the most exact first, each only the name and at most one more word: the name with the town, the name alone, and last the village or the mountain it is at. No words such as "photo" or "winter", unless they asked for winter.
-"wish": what they want to see of it, in at most eight words, such as "the dining room" or "the trail in snow"; empty if nothing in particular.`
+"wish": what they want to see of it, in at most eight words, such as "the dining room" or "the trail in snow"; empty if nothing in particular.
+"others": if they want to see several places at once, such as "the first two" or "all three", the others besides the first, each with its own name and town. One name is never two places. Empty otherwise.`
 
 const PICKS = `Photos were found in an archive, each with its title and description. You say which of them really show what somebody wants to see. You do not see them, so go only by what is written.
 "shows": "it" if the photo shows that very thing or place; "around" if it shows the village, the mountain or the landscape it is in; "no" for everything else: another place with the same name, a map, a coat of arms, a portrait, a document, a plant or an animal by itself, or where one can't tell.
@@ -29,8 +31,10 @@ Start from the way that is open, if there is one, and change only what their lat
 "from", "to" and "stops": as a map finds them: the name with its town and country. Take them as they are written among the known places wherever they mean one of those. If they say no more than "the way back", it goes from where the trip is to where they set off from.
 "by": "car", "train", "foot" or "bike". Without a word about it, as it is.
 "without": what the way has to avoid: "motorway", "tolls", "ferry". They may take one of these back.
-"does": "way" if the map should show it like that; "stops" if they ask where they could stop, eat, rest or see something on the way, without naming a place, or want other places for that than those that were found: then "seeks" says what for in a few words, such as "a place for coffee with a view" or "lunch", and "at" the hour at which they want to stop, if they said one, as a number such as 14.5, otherwise null; "unclear" if it cannot be known from where or to where: then "ask" is one short question.
+"does": "way" if the map should show it like that; "stops" if they ask where they could stop, eat, rest or see something on the way, without naming a place, or want other places for that than those that were found: then "seeks" says what for in a few words, such as "a place for coffee with a view" or "lunch"; "unclear" if it cannot be known from where or to where: then "ask" is one short question.
 "what": what is different from the way that is open, in three to eight words, such as "Without the motorway", "With a stop in Mondovì" or "By train"; for a new one "The way to" and the place.
+"at": the hour at which they want to stop, if they said one, as a number such as 14.5, otherwise null. "after": so many hours after they set off, if they said it like that: "about an hour after we leave" is 1, "between one hour and one and a half" is 1.25, otherwise null. "most": no later than so many hours after they set off, if they said so: "one hour, one and a half at most" is 1.5, otherwise null.
+"detour": by car, whether they would leave the motorway for a stop, from the whole talk and not only from their latest words. "none" if they said that it has to be on the motorway itself, or that they want no detour; "short" if they said that a detour is fine, or want something that is only found off the motorway, such as a certain town, a beach or a trattoria in a village; "unknown" as long as they said nothing of it, which is most often so: that they want lunch, or want to be quick, says neither.
 Give empty strings and lists for what does not apply.`
 
 const PAGE = `Somebody wants a page opened, or its address, and you say which one.
@@ -129,12 +133,47 @@ export function pointOn(line, share) {
   }
   return points.at(-1)
 }
+/** How far off a way something may lie and still be on it, in kilometres: a town is known by its middle, and not by its services on the motorway. */
+const OFF = 15
+/** After what share of a way one is nearest to somewhere, and how far off that is, in kilometres. */
+export function shareAt(line, at) {
+  const points = pointsOf(line)
+  const far = (a, b) => 111.2 * Math.hypot(b.lat - a.lat, (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180))
+  let [gone, best] = [0, { off: Infinity, gone: 0 }]
+  for (const [n, a] of points.entries()) {
+    const b = points[n + 1] ?? a
+    const step = far(a, b)
+    const wide = Math.cos((a.lat * Math.PI) / 180) ** 2
+    const [y, x] = [b.lat - a.lat, b.lng - a.lng]
+    const all = y * y + x * x * wide
+    const into = all === 0 ? 0 : Math.min(1, Math.max(0, ((at.lat - a.lat) * y + (at.lng - a.lng) * x * wide) / all))
+    const off = far({ lat: a.lat + y * into, lng: a.lng + x * into }, at)
+    if (off < best.off) best = { off, gone: gone + step * into }
+    gone += step
+  }
+  return { share: gone === 0 ? 0 : best.gone / gone, off: best.off }
+}
+/** By car without Google: the drive OpenStreetMap knows, and about when one passes each stop. How much longer a stop makes it, it can't say. */
+async function roughly(way, leaves, travel, signal) {
+  const nothing = { facts: null, line: '' }
+  if (!travel || way.by !== 'car' || way.without.length > 0) return nothing
+  const [from, to, ...stops] = await Promise.all(
+    [way.from, way.to, ...way.stops].map((name) => travel.locates(name, signal)),
+  )
+  if (!from || !to || stops.includes(null)) return nothing
+  const drive = await travel.drives(from, to, leaves, signal)
+  if (!drive?.line) return nothing
+  const on = stops.map((at) => shareAt(drive.line, at))
+  if (on.some(({ off }) => off > OFF)) return nothing
+  const ends = [...on.map(({ share }) => share), 1]
+  const legs = ends.map((end, n) => Math.max(0, end - (ends[n - 1] ?? 0)) * drive.hours)
+  return { facts: { hours: drive.hours, km: drive.km, over: '', legs, isRough: true }, line: drive.line }
+}
 /** How long a way takes, and each part of it from stop to stop; nothing where it isn't found out. */
 export const reckoner =
-  ({ key = '', get = globalThis.fetch, note = () => {}, now = () => new Date() }) =>
+  ({ key = '', get = globalThis.fetch, note = () => {}, now = () => new Date(), travel = null }) =>
   async (way, leaves, signal) => {
-    const nothing = { facts: null, line: '' }
-    if (key === '') return nothing
+    if (key === '') return roughly(way, leaves, travel, signal)
     try {
       const r = await get('https://routes.googleapis.com/directions/v2:computeRoutes', {
         method: 'POST',
@@ -160,7 +199,7 @@ export const reckoner =
     } catch (error) {
       if (signal?.aborted) throw error
       note(`The way was not reckoned: ${error.message}`)
-      return nothing
+      return roughly(way, leaves, travel, signal)
     }
   }
 
@@ -190,7 +229,7 @@ export function seer({
   get = globalThis.fetch,
   note = () => {},
   now = () => new Date(),
-  reckoned = reckoner({ key, get, note, now }),
+  reckoned = reckoner({ key, get, note, now, travel }),
 }) {
   const thinks = (what, rules, content, schema, signal) =>
     shaped(what, { model, rules, content, schema, most: 1600, keep: 0.004, signal })
@@ -289,12 +328,27 @@ export function seer({
         'photos wanted',
         WANTED,
         about({ lines, latest, memory }),
-        obj({ name: text, town: text, isPlace: { type: 'boolean' }, searches: list(text), wish: text }),
+        obj({
+          name: text,
+          town: text,
+          isPlace: { type: 'boolean' },
+          searches: list(text),
+          wish: text,
+          others: list(obj({ name: text, town: text })),
+        }),
         signal,
       )
-      const at = is.isPlace ? await travel.locates([is.name, is.town].filter(Boolean).join(', '), signal) : null
-      const photos = await photosOf(is, at, signal)
-      return { name: is.name, town: is.town, wish: is.wish, place: at?.id ?? '', url: at?.url ?? '', photos }
+      const finds = async ({ name, town }) => {
+        const at = await travel.locates([name, town].filter(Boolean).join(', '), signal)
+        return { name, town, place: at?.id ?? '', url: at?.url ?? '', at }
+      }
+      const [first, ...others] = is.isPlace
+        ? await Promise.all([is, ...is.others.slice(0, 3)].map(finds))
+        : [{ name: is.name, town: is.town, place: '', url: '', at: null }]
+      // Several are seen on Google's cards alone: one of them has no more to show than the next.
+      const photos = others.length > 0 ? [] : await photosOf(is, first.at, signal)
+      const { at: _at, ...its } = first
+      return { ...its, wish: is.wish, photos, others: others.map(({ at: _, ...one }) => one) }
     },
     /** The way as it has to be now, and how long that one takes. */
     async route({ lines, latest, memory, way, places = [], date = '', leaves = null }, signal) {
@@ -310,7 +364,10 @@ export function seer({
           by: one('car', 'train', 'foot', 'bike'),
           without: list(one('motorway', 'tolls', 'ferry')),
           seeks: text,
-          at: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+          at: maybe,
+          after: maybe,
+          most: maybe,
+          detour: one('none', 'short', 'unknown'),
           ask: text,
           what: text,
         }),

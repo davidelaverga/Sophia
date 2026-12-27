@@ -80,8 +80,11 @@ const onIt = (at: Part | undefined, stops: readonly OnWay[] = [], to = 'there'):
     : ''
 const stopsIn = ({ stops }: Entry, there: Part | undefined, back: Part | undefined): string =>
   `${onIt(there, stops?.there)}${onIt(back, stops?.back, 'home')}`
+const isGuessed = (e: Entry, { from }: { from: number }): boolean =>
+  e.kind === 'outing' && e.what === undefined && !e.lenSaid && e.from === from
 /** What goes on round something else in it is said as the one it is. */
 function timeOf(e: Entry, { id, from, len }: Part, parts: readonly Part[]): string {
+  if (isGuessed(e, { from })) return `from ${clock(from)}`
   const isCut = parts.some((p) => p.id.startsWith(`${id}~`))
   return isCut && e.from !== null
     ? `${clock(e.from)} to ${clock(e.from + e.len)}`
@@ -171,6 +174,11 @@ export class LiveWeek extends LivePlan {
       days: its.flatMap((i) => days[i] ?? []),
       blocks: withLegs(blocks.map((b) => ({ ...b, day: its.indexOf(b.day) }))),
     }
+  }
+  /** How long it lasts is only her guess, until the day is planned. */
+  protected override whenInWords(b: PlanBlock): string {
+    const e = this.entry(b.id)
+    return e && isGuessed(e, b) ? `from ${clock(b.from)}` : super.whenInWords(b)
   }
   protected override dayInWords(i: number, hasAny: boolean): string | null {
     const isTheirs = i >= this.week.from && i <= this.week.to

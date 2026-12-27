@@ -5,12 +5,13 @@ import { space } from '../src/next/self/made.ts'
 import { now } from '../src/next/self/store.ts'
 import { make, Sheet } from '../src/next/self/things/thing.ts'
 import type { Space } from '../src/next/self/types.ts'
+import { hasGoogle } from './live-connected.ts'
 import { ask, type Photo, type Seeing } from './live-ask.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
 import { loadsPlaces } from './live-trip-map.ts'
 
-const NOTHING: Seeing = { name: '', town: '', wish: '', place: '', url: '', photos: [] }
+const NOTHING: Seeing = { name: '', town: '', wish: '', place: '', url: '', photos: [], others: [] }
 const out = (href: string, says: string): HTMLElement =>
   make('a', { href, target: '_blank', rel: 'noreferrer noopener' }, says)
 
@@ -61,6 +62,8 @@ export class LivePhotos extends Sheet<Seeing> {
   private of = ''
   /** Google's card of it stands there. */
   hasGoogle = false
+  /** Those of the archive that show the very thing. */
+  its: readonly Photo[] = []
 
   constructor(on: Space, id: string) {
     super(on, { id, name: 'Photos', file: 'Photos.txt' }, 'live-photos', 920)
@@ -73,25 +76,29 @@ export class LivePhotos extends Sheet<Seeing> {
   /** Whether there is anything to see: known only once Google's card has answered as well. */
   async becomes(is: Seeing): Promise<boolean> {
     this.is = is
-    this.name = `Photos of ${is.name}`
+    const several = [is, ...is.others].map(({ name }) => name)
+    this.name = `Photos of ${several.join(' and ')}`
     this.el.setAttribute('aria-label', this.name)
-    this.heading.textContent = is.name
+    this.heading.textContent = several.join(' and ')
     this.sub.textContent = is.town
-    this.all.replaceChildren(...is.photos.map((photo) => this.photoIn(photo)))
+    this.all.replaceChildren()
     this.foot.replaceChildren(
-      ...(is.photos.length > 0
+      ...(is.others.length === 0 && is.photos.some(({ shows }) => shows === 'it')
         ? ['Photos from ', out('https://commons.wikimedia.org/', 'Wikimedia Commons'), '. ']
         : []),
       ...(is.url === '' ? [] : [out(is.url, 'See the place on Google Maps')]),
     )
     this.space.sized()
-    await this.putsGoogle(is.place)
-    const isAny = this.hasGoogle || is.photos.length > 0
+    await this.putsGoogle([is, ...is.others])
+    // What is only around it is not what they asked to see.
+    this.its = is.photos.filter(({ shows }) => shows === 'it')
+    this.all.replaceChildren(...this.its.map((photo) => this.photoIn(photo)))
+    const isAny = this.hasGoogle || this.its.length > 0
     if (!isAny) this.foot.prepend('No photo of it was found that may be shown here. ')
     this.space.sized()
     return isAny
   }
-  private photoIn({ src, wide, tall, says, by, licence, licenceUrl, page, shows }: Photo): HTMLElement {
+  private photoIn({ src, wide, tall, says, by, licence, licenceUrl, page }: Photo): HTMLElement {
     const img = make('img', {
       src,
       alt: says,
@@ -102,12 +109,12 @@ export class LivePhotos extends Sheet<Seeing> {
     })
     const figure = make(
       'figure',
-      { 'data-shows': shows },
+      {},
       out(page, ''),
       make(
         'figcaption',
         {},
-        `${says}${shows === 'around' ? ' (nearby)' : ''}. `,
+        `${says}. `,
         make('small', {}, `Photo: ${by}, `, licenceUrl === '' ? licence : out(licenceUrl, licence)),
       ),
     )
@@ -120,29 +127,44 @@ export class LivePhotos extends Sheet<Seeing> {
     img.addEventListener('load', () => this.space.sized())
     return figure
   }
-  private async putsGoogle(place: string): Promise<void> {
-    if (place === this.of) return
-    this.of = place
+  /** Google’s card of each, next to each other where they are several. */
+  private async putsGoogle(all: readonly Pick<Seeing, 'name' | 'place'>[]): Promise<void> {
+    const of = all.map(({ place }) => place).join(' ')
+    if (of === this.of) return
+    this.of = of
     this.hasGoogle = false
     this.google.hidden = true
     this.google.replaceChildren()
-    if (place === '' || !(await loadsPlaces()) || this.of !== place) return
-    const { el, ok } = placeCard(place)
-    this.google.append(el)
+    const known = all.filter(({ place }) => place !== '')
+    if (known.length === 0 || !(await loadsPlaces()) || this.of !== of) return
+    const many = all.length > 1
+    this.google.toggleAttribute('data-many', many)
+    const cards = known.map(({ name, place }) => {
+      const { el, ok } = placeCard(place, many)
+      const box = make('div', {}, ...(many ? [make('h3', {}, name)] : []), el)
+      this.google.append(box)
+      return { box, ok }
+    })
     // It draws itself only where it is seen.
     this.google.hidden = false
     this.space.sized()
-    const isThere = await ok
-    if (this.of !== place) return
-    this.hasGoogle = isThere
-    this.google.hidden = !isThere
-    if (!isThere) this.google.replaceChildren()
+    const there = await Promise.all(
+      cards.map(async ({ box, ok }) => {
+        const is = await ok
+        if (!is) box.remove()
+        return is
+      }),
+    )
+    if (this.of !== of) return
+    this.hasGoogle = there.includes(true)
+    this.google.hidden = !this.hasGoogle
   }
   get inWords(): string {
-    const { name, town, photos, url } = this.is
-    const its = photos.map(({ says, shows, by }) => `${says}${shows === 'around' ? ' (nearby)' : ''}, by ${by}`)
+    const { name, town, others, url } = this.is
+    const its = this.its.map(({ says, by }) => `${says}, by ${by}`)
+    const names = [[name, town].filter(Boolean).join(', '), ...others.map((one) => one.name)]
     return [
-      `Real photos of ${[name, town].filter(Boolean).join(', ')}:`,
+      `Real photos of ${names.join(' and ')}:`,
       this.hasGoogle && 'Google’s own card of the place with its photos, which you have not seen, and its website',
       ...its,
       url !== '' && `On Google Maps: ${url}`,
@@ -188,30 +210,30 @@ export function wantsPhotos(latest: string, memory: () => string, isClose = fals
   )
 }
 function tellsPhotos(card: LivePhotos, is: Seeing, isClose: boolean): void {
-  const its = is.photos.filter(({ shows }) => shows === 'it')
-  const around = is.photos.length - its.length
+  const { its } = card
+  const names = [is, ...is.others].map(({ name }) => name).join(' and ')
   const what = [
     card.hasGoogle &&
       'Google’s own card of it is there with its photos and its website, but you have not seen those photos: do not describe them',
     its.length > 0 && `these photos show it: ${its.map(({ says }) => says).join('; ')}`,
-    around > 0 && `${String(around)} ${around === 1 ? 'shows' : 'show'} only what is around it`,
   ].filter(Boolean)
   const also = isClose ? ' Add in a few words that you can also paint one, if they meant that.' : ''
   saysIt(
-    `Real photos of ${is.name} are open in front of them, with who took them. What there is: ${what.join('. ')}. Say in one or two short sentences what they see, and nothing about the photos that is not written here.${also}`,
-    `Here’s how ${is.name} really looks.${its.length === 0 && !card.hasGoogle ? ' These show only what is around it.' : ''}${isClose ? ' I can also paint one, if you meant that.' : ''}`,
+    `Real photos of ${names} are open in front of them, with who took them. What there is: ${what.join('. ')}. Say in one or two short sentences what they see, and nothing about the photos that is not written here.${also}`,
+    `Here’s how ${names} really ${is.others.length > 0 ? 'look' : 'looks'}.${isClose ? ' I can also paint one, if you meant that.' : ''}`,
   )
 }
 /** None is none: nothing is painted in its place. */
 function foundNone(card: LivePhotos, is: Seeing, before: string | null): void {
   note(`Found no photo of ${is.name}`, 'no')
+  const why = hasGoogle() ? '' : ' Google isn’t connected, and its pictures of places come with it.'
   const link = is.url === '' ? '' : ' The place on Google Maps is a press away on the card.'
   if (is.url === '') {
     removes(card.id)
     if (before !== null) opens(before)
   }
   saysIt(
-    `You found no real photo of ${is.name || 'it'} that you may show.${link} Say so honestly in one sentence. Do not offer a painting instead, unless they ask.`,
-    `I found no real photo of ${is.name || 'it'} that I can show.${link}`,
+    `You found no real photo of ${is.name || 'it'} that you may show.${why}${link} Say so honestly in one sentence. Do not offer a painting instead, unless they ask.`,
+    `I found no real photo of ${is.name || 'it'} that I can show.${why}${link}`,
   )
 }

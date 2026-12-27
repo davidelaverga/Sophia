@@ -9,6 +9,7 @@ import { createServer } from 'node:http'
 import { dirname, extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { asker } from './ask.mjs'
+import { asksKey } from './google-key.mjs'
 import { mailer } from './mail.mjs'
 import { calendarFile } from './plan-rules.mjs'
 import { traveller } from './travel.mjs'
@@ -54,50 +55,65 @@ setInterval(() => {
 }, 1000).unref()
 
 /* ── What the page may ask for ── */
-const maps = (process.env.GOOGLE_MAPS_API_KEY ?? '').trim()
+let maps = (process.env.GOOGLE_MAPS_API_KEY ?? '').trim()
 /** Who asks for the sign-in with Google Calendar: no secret, it is seen in Google's own window. What Google then gives stays in the page. */
 const client = (process.env.GOOGLE_CLIENT_ID ?? '').trim()
-const travel = traveller({ key: maps, note: console.log })
-const ask = asker({ key, charge, hold, travel, maps, note: console.log })
+const asksAll = () =>
+  asker({ key, charge, hold, travel: traveller({ key: maps, note: console.log }), maps, note: console.log })
+let ask = asksAll()
+/** All a model or a service is asked for; with another key for Google these are others from then on. */
+const ASKED = [
+  'decide',
+  'write',
+  'change',
+  'answer',
+  'note',
+  'means',
+  'moved',
+  'scene',
+  'seen',
+  'paint',
+  'lettering',
+  'trip',
+  'found',
+  'plan',
+  'moves',
+  'replan',
+  'list',
+  'carry',
+  'look',
+  'promised',
+  'weather',
+  'week',
+  'brief',
+  'spots',
+  'ways',
+  'retrip',
+  'photos',
+  'route',
+  'way',
+  'stops',
+  'options',
+  'settles',
+  'site',
+  'embeds',
+]
+let window = null
 const answers = {
-  decide: ask.decide,
-  write: ask.write,
-  change: ask.change,
-  answer: ask.answer,
-  note: ask.note,
-  means: ask.means,
-  moved: ask.moved,
-  scene: ask.scene,
-  seen: ask.seen,
-  paint: ask.paint,
-  lettering: ask.lettering,
-  trip: ask.trip,
-  found: ask.found,
-  plan: ask.plan,
-  moves: ask.moves,
-  replan: ask.replan,
-  list: ask.list,
-  carry: ask.carry,
-  look: ask.look,
-  promised: ask.promised,
-  weather: ask.weather,
-  week: ask.week,
-  brief: ask.brief,
-  spots: ask.spots,
-  ways: ask.ways,
-  retrip: ask.retrip,
-  photos: ask.photos,
-  route: ask.route,
-  way: ask.way,
-  stops: ask.stops,
-  options: ask.options,
-  settles: ask.settles,
-  site: ask.site,
+  ...Object.fromEntries(ASKED.map((what) => [what, (...is) => ask[what](...is)])),
   /** The map itself is drawn in the page, by Google's own script, which needs the key there. It goes to this page alone. */
   map: () => ({ key: maps }),
   google: () => ({ client: /^[\w-]+\.apps\.googleusercontent\.com$/u.test(client) ? client : '' }),
-  /** Whether its map with a route can stand in the page as well. */
-  embeds: ask.embeds,
+  /** A window on this computer asks for the key while everything goes on; the page only hears whether Google takes it. */
+  async connects() {
+    window ??= asksKey().finally(() => (window = null))
+    const { key: is, takes, says } = await window
+    if (is !== '') {
+      maps = is
+      ask = asksAll()
+    }
+    return { isThere: maps !== '', takes, says }
+  },
   /** The plan as a file that any calendar opens. */
   calendar: ({ plan }) => ({ file: calendarFile(plan) }),
   mail: async (asked, signal) => ({ ...(await ask.mail(asked, signal)), sends: Boolean(process.env.RESEND_API_KEY) }),

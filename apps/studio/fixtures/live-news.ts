@@ -85,16 +85,30 @@ function getsThere(was: PlanBlock | undefined, is: PlanBlock): string {
 function goesNow(was: PlanBlock | undefined, is: PlanBlock | undefined, plan: Planned): string[] {
   if (!is) return []
   const [stops, gets] = [stopNews(was, is), getsThere(was, is)]
-  if (was && at(was) === at(is)) return stops.length === 0 ? [] : [...stops, `You ${gets}`]
+  if (was && at(was) === at(is)) {
+    // The place is given up and the time for it stays: that is said, or they take it for gone.
+    const stays = is.kind === 'back' ? '' : unnamed(plan, 'there', is)
+    if (stops.length === 0) return []
+    return [...stops, stays === '' ? `You ${gets}` : `You leave at ${clock(is.from)} as before${stays}, and ${gets}`]
+  }
   const goes =
     is.kind === 'back'
       ? `The way home goes ${whenOf(is.from)} now${unnamed(plan, 'back', is)}, and you`
       : `You leave at ${clock(is.from)} now${unnamed(plan, 'there', is)}, and`
   return [...stops, `${goes} ${gets}`]
 }
+const breaksThere = ({ found }: Planned) => (found.compared?.wants.breaks ?? []).filter(({ way }) => way === 'there')
+/** Time for a stop that had no place yet, and is gone: it makes them leave later, so it is said. */
+function unplacedOut(old: Planned, plan: Planned): string[] {
+  const its = breaksThere(old).filter(({ place }) => place === '')
+  if (its.length === 0 || breaksThere(plan).length > 0) return []
+  const all = its.reduce((sum, { len }) => sum + len, 0)
+  return [`The ${String(Math.round(all * 60))} minutes for a stop on the way are out.`]
+}
 function wayNews(old: Planned, plan: Planned): string[] {
   const [homeBefore, back] = [backIn(old.blocks), backIn(plan.blocks)]
   return [
+    ...unplacedOut(old, plan),
     ...goesNow(thereIn(old.blocks), thereIn(plan.blocks), plan),
     ...goesNow(homeBefore, back, plan),
     homeBefore && !back ? 'The way home is out.' : '',

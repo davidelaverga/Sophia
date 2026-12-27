@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { chosen } from '../ask.mjs'
-import { photoOf, seer, wayAsked } from '../see.mjs'
-import { inWords, questionsOf, tableOf } from '../table.mjs'
+import { photoOf, seer, wayAsked, reckoner } from '../see.mjs'
+import { inWords, questionsOf, tableOf, named } from '../table.mjs'
 
 const share = (name, all) => ({
   name,
@@ -52,11 +52,42 @@ describe('a real photo or a painting', () => {
     assert.deepEqual([is.action, is.isClose], ['photos', true])
   })
 })
+describe('one of those that lie next to each other', () => {
+  const some = ['a', 'b', 'c'].map((id) => ({ id, says: id }))
+  const lying = [{ id: 'options-1', kind: 'options', name: 'Lunch', says: '', isOpen: true, choices: some }]
+  const heard = [share('action', { replan: 0.87 }), share('option', { none: 0.6, b: 0.4 })]
+  const is = (latest, table_ = lying) => {
+    const { action, option } = chosen(named(heard, latest, table_), [], table_)
+    return [action, option]
+  }
+  it('is taken by its number, whatever it sounded like', () => {
+    assert.deepEqual(is('The second one is good, put it in the plan.'), ['choose', 'b'])
+    assert.deepEqual(is('Number three, please'), ['choose', 'c'])
+  })
+  it('is not taken where it is only asked about, not wanted, or not there', () => {
+    for (const latest of ['Is the second one open?', 'Not the second one', 'Show me the first one', 'The fourth one'])
+      assert.equal(is(latest)[0], 'replan')
+    assert.equal(is('The second one is good', [{ ...lying[0], isOpen: false }])[0], 'replan')
+  })
+})
+describe('what is heard as either of two', () => {
+  const is = (action) => chosen([share('action', action)], [], table).action
+  it('is looked for all the same: several where it is close, one answer where that is clearer', () => {
+    assert.equal(is({ look_up: 0.45, compare: 0.44, talk: 0.05 }), 'compare')
+    assert.equal(is({ look_up: 0.8, compare: 0.15 }), 'look_up')
+  })
+  it('goes into the calendar where it is close to a change', () => {
+    assert.equal(is({ replan: 0.54, enter: 0.42 }), 'enter')
+    assert.equal(is({ replan: 0.75, enter: 0.25 }), 'replan')
+  })
+})
 describe('a question', () => {
   it('that the table answers is not looked up, and changes nothing', () => {
     const yes = share('known', { yes: 0.9, no: 0.1 })
     assert.equal(chosen([share('action', { look_up: 1 }), yes], [], table).action, 'talk')
-    assert.equal(chosen([share('action', { replan: 1 }), yes], [], table).action, 'talk')
+    assert.equal(chosen([share('action', { replan: 0.8, talk: 0.2 }), yes], [], table).action, 'talk')
+    // «On Friday, around ten», as an answer to when they drive home: that changes the plan, whatever stands there.
+    assert.equal(chosen([share('action', { replan: 0.96 }), yes], [], table).action, 'replan')
     assert.equal(chosen([share('action', { look_up: 1 }), yes], [], table).known, true)
   })
   it('that it does not answer is', () => {
@@ -171,5 +202,40 @@ describe('the way', () => {
   it('an address that nobody saw is none', async () => {
     const is = await seen({ url: 'https://not.known/', what: 'X' }).site({ lines: [], latest: '', pages: [] })
     assert.deepEqual([is.url, is.found], ['', false])
+  })
+})
+
+describe('a way without Google', () => {
+  // Three points a map's own handbook has for this way of writing: 38.5 -120.2, 40.7 -120.95, 43.252 -126.453.
+  const line = '_p~iF~ps|U_ulLnnqC_mqNvxq`@'
+  const at = {
+    Start: { lat: 38.5, lng: -120.2 },
+    End: { lat: 43.252, lng: -126.453 },
+    'Services, Middle': { lat: 40.72, lng: -120.9 },
+    'Inn, Elsewhere': { lat: 40.7, lng: -118 },
+  }
+  const travel = {
+    locates: (name) => Promise.resolve(at[name] ?? null),
+    drives: () => Promise.resolve({ hours: 8, km: 780, line, traffic: false }),
+  }
+  const way = { from: 'Start', to: 'End', stops: [], by: 'car', without: [] }
+  it('has about the hour of a stop, and doesn’t claim to know the detour', async () => {
+    const { facts } = await reckoner({ travel })({ ...way, stops: ['Services, Middle'] }, null)
+    assert.equal(facts.legs.length, 2)
+    assert.ok(facts.legs[0] > 2 && facts.legs[0] < 3.5, String(facts.legs[0]))
+    assert.ok(Math.abs(facts.legs[0] + facts.legs[1] - 8) < 1e-9)
+    assert.equal(facts.isRough, true)
+  })
+  it('has none for what lies away from it, isn’t found, or goes another way', async () => {
+    const asked = [{ stops: ['Inn, Elsewhere'] }, { stops: ['Nowhere'] }, { by: 'train' }, { without: ['motorway'] }]
+    for (const other of asked) {
+      const { facts } = await reckoner({ travel })({ ...way, ...other }, null)
+      assert.equal(facts, null)
+    }
+  })
+  it('is reckoned so too where Google refuses', async () => {
+    const get = () => Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) })
+    const { facts } = await reckoner({ key: 'k', get, travel })(way, null)
+    assert.equal(facts.hours, 8)
   })
 })

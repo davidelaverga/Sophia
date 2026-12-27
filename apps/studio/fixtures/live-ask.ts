@@ -99,12 +99,18 @@ export interface Seeing {
   place: string
   url: string
   photos: readonly Photo[]
+  /** The others, where they want to see several at once. */
+  others: readonly Pick<Seeing, 'name' | 'town' | 'place' | 'url'>[]
 }
 export interface WayTold extends WayAsked {
   does: 'way' | 'stops' | 'unclear'
   seeks: string
-  /** When they want to stop, where they said so. */
+  /** When they want to stop, where they said so: at an hour, so long after they set off, or no later than that. */
   at: number | null
+  after: number | null
+  most: number | null
+  /** Whether they would leave the motorway for a stop. */
+  detour: 'none' | 'short' | 'unknown'
   ask: string
   what: string
   facts: Facts | null
@@ -119,6 +125,8 @@ export interface Option {
   facts: readonly string[]
   /** What it has that the others don’t. */
   best: string
+  /** What of all they said it doesn’t meet. */
+  but: string
   source: string
   /** What Google calls that place; empty where it is none, or without a key. */
   place: string
@@ -137,6 +145,11 @@ export interface Options {
   for: 'stop' | 'trip' | 'spot' | 'none'
   rows: readonly string[]
   options: readonly Option[]
+  /** What has to be known before any are looked for, and what could be answered. */
+  ask?: string
+  answers?: readonly string[]
+  /** So many stops were found that are further off the way than they said. */
+  further?: number
 }
 export interface Page {
   name: string
@@ -487,6 +500,8 @@ export interface Tell {
   search?: string
   page?: string
   found?: string
+  /** Only now is something looked for: until here it was understood what. */
+  begins?: true
 }
 export interface Scene {
   name: string
@@ -574,6 +589,8 @@ interface Answers {
   ways: Pick<Compared, 'spots' | 'looked'>
   retrip: Retrip
   map: { key: string }
+  /** Asked for in a window of the computer; whether Google takes the key. */
+  connects: { isThere: boolean; takes: 'yes' | 'part' | 'no'; says: string }
   /** Who asks for the sign-in with Google; empty where that isn't set up. */
   google: { client: string }
   embeds: { ok: boolean; why: string }

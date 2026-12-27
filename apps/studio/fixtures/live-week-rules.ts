@@ -221,9 +221,11 @@ function offerFor(e: Entry, taken: readonly Part[], mine: readonly Part[], days:
 }
 
 /* ── All of it ── */
-/** What is long makes room for what is in it, and goes on after: a meeting within a working day. What is short stands beside the other. */
+/** What is long makes room for what is in it, and goes on after: a meeting within a working day. What is short stands beside the other, and so
+ *  does whatever is during a drive, which nobody leaves for it. */
 function cut(all: readonly Part[]): Part[] {
   return all.flatMap((p) => {
+    if (p.is === 'there' || p.is === 'back') return [p]
     const its = all.filter((o) => p.len >= LONG && o.len < LONG && over(o, p))
     if (its.length === 0) return [p]
     let from = p.from

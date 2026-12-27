@@ -116,6 +116,7 @@ const ON_PICTURE = new Set(['change', 'picture', 'take_out'])
 const LOOKS = /\b(?:bigger|larger|smaller|colou?r|font|lettering)\b/iu
 /** What a question is easily taken for. */
 const ASKED = { look_up: 0.5, replan: 0.5 }
+const TOLD = 0.93
 const STOPS = 0.65
 /** While she is at work they also wonder about that, which asks for nothing new. */
 const WONDERS =
@@ -141,7 +142,7 @@ const ACTIONS = {
   go_on: 'They want work that was stopped or broke off to go on.',
   remember:
     'They tell Sophia to remember something or to keep it in mind: "remember that ...", "keep in mind that ...", "don\'t forget ...". It is for her memory and changes nothing in the text.',
-  no: 'They turn down what Sophia has just offered or asked, or want to leave it for now.',
+  no: 'They turn down what Sophia has just offered or asked, or want to leave it for now. Not when something that is planned already should be out of it, such as “forget about the lunch”: that is replan.',
   picture:
     'They want something made to look at: a picture, a painting, a drawing, an illustration, a picture for the text that is there or for something else, or the text made into a postcard, a card or something prettier with a picture; or they want what is painted in the picture that is there to be different, or another one. Not when it is only about words written on it, nor to see what a real place looks like.',
   words:
@@ -289,13 +290,19 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
         model,
         store: false,
         reasoning: { effort: 'low' },
-        max_output_tokens: most,
         input,
         text: { format },
       }
-      const run = async (until) => read(await twice('responses', body, until), what)
-      const j = await (keep <= SMALL ? sooner(what, run, signal, keep) : run(signal))
-      charge(what, costOf(model, j.usage))
+      const run = (room) => async (until) =>
+        read(await twice('responses', { ...body, max_output_tokens: room }, until), what)
+      const asks = async (room) => {
+        const is = await (keep <= SMALL ? sooner(what, run(room), signal, keep) : run(room)(signal))
+        charge(what, costOf(model, is.usage))
+        return is
+      }
+      // It thought for so long that there was no room left for the answer: once more, with more of it.
+      let j = await asks(most)
+      if (keep <= SMALL && j.incomplete_details?.reason === 'max_output_tokens') j = await asks(most * 3)
       const answer = (j.output ?? [])
         .flatMap((one) => (one.type === 'message' ? one.content : []))
         .map((one) => one.text ?? '')
@@ -448,7 +455,7 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
     ),
   ]
 
-  const reckoned = reckoner({ key: maps, note })
+  const reckoned = reckoner({ key: maps, note, travel })
   const trips = tripper({ shaped, searched, talk, model: MODEL.decides, travel, seenOnly })
   return {
     ...planner({ shaped, searched, talk, models: MODEL, note, waysOf: trips.waysOf }),
@@ -589,7 +596,8 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
             ]
           : []),
       ]
-      const is = chosen(await decides('understand', input, questions, signal), choices, things)
+      const answers = await decides('understand', input, questions, signal)
+      const is = chosen(table.named(answers ?? [], latest, things), choices, things)
       // Whatever is to become of the words on the picture, neither the text nor the painting changes with it.
       const ofWords = is.part === 'words' || (picture?.words && is.part === null && LOOKS.test(latest))
       return ofWords ? { ...is, part: null, ...(ON_PICTURE.has(is.action) && { action: 'words' }) } : is
@@ -741,6 +749,7 @@ export function chosen(answers, choices, things = []) {
     by.action = { ...by.action, value: 'words', probabilities: [{ value: 'words', probability: 1 }] }
   const { action: seen, isClose } = table.looksAt(by)
   if (seen) by.action = seen
+  if (by.action) by.action = table.enters(table.finds(by.action))
   const { option, isTaken } = table.takes(by)
   // A change is one of whatever they speak of.
   const { about, aboutSure, known, ...meant } = table.meantOf(by, things)
@@ -750,8 +759,9 @@ export function chosen(answers, choices, things = []) {
   if (of === 'plan' && TEXTUAL.has(heard)) isOf('replan')
   if (of === 'list' && (TEXTUAL.has(heard) || heard === 'replan')) isOf('list')
   if (of === 'letter' && heard === 'replan' && aboutSure >= 0.7) isOf('change')
-  // What stands there already isn't looked up elsewhere.
-  if (known >= (ASKED[heard] ?? 2)) isOf('talk')
+  // What stands there already isn't looked up elsewhere; what is clearly told as another way is no question about it.
+  const isTold = heard === 'replan' && top('action').probability >= TOLD
+  if (!isTold && known >= (ASKED[heard] ?? 2)) isOf('talk')
   // What she is at is given up only where that is clearly wanted.
   if (heard === 'stop' && top('action').probability < STOPS) isOf('talk')
   if (isTaken) isOf('choose')

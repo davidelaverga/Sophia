@@ -2,6 +2,7 @@
 // first (live/weather.mjs), and she says whose it is. Only where none of them has those hours is it looked up on the web, and that is said.
 import { hers, note, rest } from '../src/next/self/acts.ts'
 import { ask } from './live-ask.ts'
+import { hasGoogle } from './live-connected.ts'
 import { orSays, saysIt, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
 
@@ -31,13 +32,14 @@ export function wantsWeather(latest: string, memory: () => string, onWeb: () => 
         return onWeb()
       }
       const by = byWhom(is.source.name)
+      const notGoogle = hasGoogle() ? '' : ' Say too that it isn’t Google’s, because Google isn’t connected.'
       note(`${by}’s forecast for ${where}: ${is.says}`)
       const each = is.hours.map(
         ({ hour, sky, temp, wet }) =>
           `${String(hour % 24)}:00 ${sky}${temp === null ? '' : ` ${String(Math.round(temp))}°`}${wet === null ? '' : ` ${String(wet)}%`}`,
       )
       saysIt(
-        `This is the forecast by ${by} for ${where}: ${is.says}. Say in one or two short sentences what they wanted to know of it, with these numbers only, and that it is ${by}’s forecast. Hour by hour, with the chance of rain or snow, in case they ask more: ${each.join(', ')}.`,
+        `This is the forecast by ${by} for ${where}: ${is.says}. Say in one or two short sentences what they wanted to know of it, with these numbers only, and that it is ${by}’s forecast.${notGoogle} Hour by hour, with the chance of rain or snow, in case they ask more: ${each.join(', ')}.`,
         `${is.place}, ${is.day}, ${is.when}: ${is.says}. That’s ${by}’s forecast.`,
       )
     },

@@ -38,7 +38,12 @@ const wrong = await talks(
       waits: 40_000,
       so: { 'the way home begins at eleven': has(/23:00/u) },
     },
-    { says: 'Can you find a place on the way where we could have lunch? We’d need about 45 minutes.', soon: 5000 },
+    {
+      says: 'Can you find a place on the way where we could have lunch? We’d need about 45 minutes.',
+      waits: 20_000,
+      so: { 'a detour is asked for first': ({ choices }) => choices.includes('A short detour is fine') },
+    },
+    { says: 'A short detour is fine.', soon: 5000 },
     {
       says: 'Are you doing something?',
       so: {

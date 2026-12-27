@@ -1,6 +1,6 @@
 // The way on the map, opened and changed as they say it or press it: what they want of it is written down (live/see.mjs), Google draws it in
 // the page (live-route-card.ts), and she tells what it reckons for it. A stop belongs to the trip: put on its way, it stands there as well.
-import { adds, hers, note, opens, rest } from '../src/next/self/acts.ts'
+import { adds, asks, hers, note, opens, rest } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now } from '../src/next/self/store.ts'
 import { ask, asksLong, type Option, type Wants, type WayTold } from './live-ask.ts'
@@ -110,10 +110,11 @@ function placesOf(trip: LiveTrip | null): { says: string; name: string }[] {
     ...others,
   ]
 }
-export function wantsRoute(latest: string, memory: () => string): void {
+/** `seeks` is what they want to stop for, where it is known already that they do (live-options.ts). */
+export function wantsRoute(latest: string, memory: () => string, seeks = ''): void {
   orSays(
     'open the route',
-    () => wantsRoute(latest, memory),
+    () => wantsRoute(latest, memory, seeks),
     async (a) => {
       hers('check', 'is looking at the way')
       const trip = tripOfWay()
@@ -128,8 +129,9 @@ export function wantsRoute(latest: string, memory: () => string): void {
         places: placesOf(trip),
         ...whenOf(trip, way ?? { from: '', to: '', stops: [], by: 'car', without: [] }),
       }
-      const is = await waits(a, (signal) => ask('route', asked, signal))
-      if (is.does === 'unclear') return isUnclear(is)
+      const told = await waits(a, (signal) => ask('route', asked, signal))
+      if (told.does === 'unclear') return isUnclear(told)
+      const is = seeks === '' ? told : { ...told, does: 'stops' as const, seeks: told.seeks || seeks }
       const card = there ?? opensNew(trip)
       if (is.does === 'stops') return looksForStops(card, is, a)
       await untilQuiet(a)
@@ -219,6 +221,7 @@ function tellsWay(
   )
 }
 /* ── A stop on the way ── */
+const NO_STOP = { seeks: '', at: null, after: null, most: null, detour: 'unknown' } as const
 type OnWayTo = 'there' | 'back'
 /** How a stop comes into the trip itself (live-trip.ts): the map only shows what stands there. */
 interface Stops {
@@ -249,6 +252,52 @@ export function routeFollows(trip: LiveTrip): void {
   card.becomes({ ...card.way, stops: its }, null)
   card.keep('sophia', its.length > 0 ? `With a stop at ${its.map(short).join(' and ')}` : 'Without a stop')
 }
+/** Whether they would leave the motorway for a stop, for each trip: asked for once, and kept for all of it. */
+type Detour = 'none' | 'short'
+const detours = new WeakMap<LiveTrip | LiveRoute, Detour>()
+const askedDetour = new WeakSet<LiveTrip | LiveRoute>()
+/** As they say it now, or said it before; null where it has to be asked first. Who doesn't answer that stays on the motorway. */
+function detourFor(card: LiveRoute, way: WayAsked, { detour }: Pick<WayTold, 'detour'>): Detour | null {
+  const its = card.trip ?? card
+  if (way.by !== 'car' || way.without.includes('motorway')) return 'short'
+  if (detour !== 'unknown') detours.set(its, detour)
+  const is = detours.get(its)
+  if (is) return is
+  return askedDetour.has(its) || card.trip?.compared?.wants.free === true ? 'none' : null
+}
+const looksWith = (card: LiveRoute, is: WayTold, detour: Detour) => (): void => {
+  detours.set(card.trip ?? card, detour)
+  orSays('look for a stop on the way', looksWith(card, is, detour), async (a) =>
+    looksForStops(card, { ...is, detour }, a),
+  )
+}
+/** Which stops are right at all hangs on it: one short question, before anything is looked for. */
+function asksDetour(card: LiveRoute, is: WayTold): void {
+  askedDetour.add(card.trip ?? card)
+  rest()
+  asks([
+    { label: 'Only on the motorway', run: looksWith(card, is, 'none') },
+    { label: 'A short detour is fine', run: looksWith(card, is, 'short') },
+  ])
+  saysIt(
+    'Before you look for a stop you need to know one thing, and nothing was looked up yet: whether it should be right on the motorway, or whether a short detour of up to a quarter of an hour is fine too. Ask only that, in one short sentence.',
+    'Only right on the motorway, or is a short detour fine too?',
+  )
+}
+/** Nothing that keeps to what they said. */
+function foundNoStop(card: LiveRoute, is: WayTold, detour: Detour, further = 0): void {
+  note('Found no stop on the way', 'no')
+  const isTight = detour === 'none' && further > 0
+  if (isTight) asks([{ label: 'A short detour is fine', run: looksWith(card, is, 'short') }])
+  saysIt(
+    isTight
+      ? 'You found no stop right on the motorway around that time that a page tells of, only some that need a detour. Say so honestly in one short sentence, and ask whether a short detour would be fine after all.'
+      : 'You found no stop on the way that a page tells of. Say so honestly in one sentence.',
+    isTight
+      ? 'I found nothing right on the motorway around that time. Would a short detour be fine after all?'
+      : 'I found no stop on the way that I can vouch for.',
+  )
+}
 /** Where one could stop is looked up, seen next to each other, and one of them is put into the trip with a press or a word. */
 async function looksForStops(card: LiveRoute, is: WayTold, a: Going): Promise<void> {
   const way = card.versions.length > 0 ? card.way : wayOf(is)
@@ -257,22 +306,22 @@ async function looksForStops(card: LiveRoute, is: WayTold, a: Going): Promise<vo
     card.keep('sophia', `The way to ${short(way.to)}`)
   }
   opens(card.id)
+  const detour = detourFor(card, way, is)
+  if (detour === null) return asksDetour(card, is)
   hers('check', 'is looking for a stop on the way')
+  const where = way.by === 'car' && detour === 'none' ? 'right on the motorway' : 'on the way'
   saysIt(
-    `You are looking for ${is.seeks || 'a nice stop'} on the way now, on the web, near where they are at that time. It takes about half a minute. Say so in a few words.`,
-    'I’m looking for a stop on the way.',
+    `You are looking for ${is.seeks || 'a nice stop'} ${where} now, on the web, near where they are at that time. It takes about half a minute. Say so in a few words.`,
+    `I’m looking for a stop ${where}.`,
   )
-  const asked = { way, seeks: is.seeks, at: is.at, ...setsOff(card.trip, way, is.seeks) }
+  const { seeks, at, after, most } = is
+  const asked = { way, seeks, at, after, most, detour, ...setsOff(card.trip, way, seeks) }
   const found = await waits(a, (signal) => asksLong('stops', asked, tellsSearch, signal))
   await untilQuiet(a)
   rest()
   const some = showsOptions(found, (one, options) => stopsAt(card, one, options))
   if (some) return tellsOptions(some, 'Which one shall I put into the trip?')
-  note('Found no stop on the way', 'no')
-  saysIt(
-    'You found no stop on the way that a page tells of. Say so honestly in one sentence.',
-    'I found no stop on the way that I can vouch for.',
-  )
+  foundNoStop(card, is, detour, found.further)
 }
 /** Taken: it stands in the trip, in the week and on the map; where there is no trip, on the map alone. */
 function stopsAt(card: LiveRoute, one: Option, options: LiveOptions): void {
@@ -291,11 +340,7 @@ function stopsAt(card: LiveRoute, one: Option, options: LiveOptions): void {
       const by = card.way.by === 'train' ? 'car' : card.way.by
       const to: WayAsked = { ...card.way, by, stops: [...card.way.stops, full(one.name, one.town)] }
       const facts = await reckons(card, to, a)
-      await shows(
-        card,
-        { ...to, facts, does: 'way', seeks: '', at: null, ask: '', what: `With a stop at ${one.name}` },
-        true,
-      )
+      await shows(card, { ...to, ...NO_STOP, facts, does: 'way', ask: '', what: `With a stop at ${one.name}` }, true)
     },
   )
 }

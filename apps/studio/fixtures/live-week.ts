@@ -340,7 +340,7 @@ function openQuestion(plan: LiveWeek, is: Room): Question | null {
     return {
       key,
       about: `when ${e.name} should be, or whether she should find a time`,
-      asks: `When would you like ${e.name.charAt(0).toLowerCase()}${e.name.slice(1)}, or shall I find a time?`,
+      asks: `When would you like ${inside(e.name)}, or shall I find a time?`,
       acts: [
         { label: 'Find a time', run: () => changesTo(plan, isTold) },
         { label: 'Later', quiet: true, run: rest },
@@ -362,6 +362,9 @@ function openQuestion(plan: LiveWeek, is: Room): Question | null {
     ],
   }
 }
+/** As it is called within a sentence: «the dinner», and still «New Year’s Eve party». */
+const inside = (name: string): string =>
+  /^\p{Lu}\S*\s+(?:\S+\s+)*?\p{Lu}/u.test(name) ? name : `${name.charAt(0).toLowerCase()}${name.slice(1)}`
 /** For a day away: what has to be known before it is looked up and planned, at most two things at a time. */
 function tripQuestion(plan: LiveWeek): Question | null {
   for (const e of plan.state.entries) {
@@ -372,7 +375,7 @@ function tripQuestion(plan: LiveWeek): Question | null {
     return {
       key: `${e.id} trip ${open.join(' ')}`,
       about: `for ${e.name}: ${aboutOf(open)}`,
-      asks: `For ${e.name.charAt(0).toLowerCase()}${e.name.slice(1)}: ${question.charAt(0).toLowerCase()}${question.slice(1)}`,
+      asks: `For ${inside(e.name)}: ${question.charAt(0).toLowerCase()}${question.slice(1)}`,
       isAsked: () => {
         askedFor.set(briefKey(plan, e), [...(askedFor.get(briefKey(plan, e)) ?? []), ...open])
       },
@@ -407,6 +410,11 @@ function nextQuestion(plan: LiveWeek, { question, refused }: Tells): Question | 
   is?.isAsked?.()
   return is
 }
+let offers: () => boolean = () => false
+/** Told whether their own calendar can be connected, and then there is a button for it (live-google.ts). */
+export const emptyBy = (is: typeof offers): void => {
+  offers = is
+}
 /** There is nothing of it yet: which week it is, and what is fixed in it. */
 function saysEmpty(plan: LiveWeek): void {
   asking = 'what is already fixed in their week, and what should find room in it'
@@ -418,9 +426,11 @@ function saysEmpty(plan: LiveWeek): void {
       'What is already fixed in it?',
     )
   was?.add('empty')
+  // What stands in their own calendar needs nobody to tell it.
+  const isOffered = offers()
   saysIt(
-    `Their calendar is open beside them, from ${from} to ${to}, and nothing is in it yet. Say which days it shows, in a few words, and ask what is already fixed, such as work or appointments.`,
-    `Here’s your week, ${from} to ${to}. What is already fixed?`,
+    `Their calendar is open beside them, from ${from} to ${to}, and nothing is in it yet. Say which days it shows, in a few words, and ask what is already fixed, such as work or appointments.${isOffered ? ' There is a button now to connect their Google Calendar: say in a few words that they can press it instead, and you see what stands there.' : ''}`,
+    `Here’s your week, ${from} to ${to}. What is already fixed?${isOffered ? ' Or press the button, and I’ll see it in your Google Calendar.' : ''}`,
   )
 }
 /** Only what is so: what is new in it, or that it was only noted, or that nothing is different. */
