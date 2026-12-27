@@ -4,7 +4,8 @@
   inset: auto 0 0;
   z-index: 6;
   height: min(560px, 100%);
-  overflow: clip;
+  /* At its foot and its sides; what comes out of it can be higher than it is. */
+  clip-path: inset(-100vh 0 0);
   filter: var(--vn-filter-ledge);
   pointer-events: none;
 }
@@ -18,6 +19,13 @@
 .ledge-light {
   position: absolute;
   inset: 0;
+}
+.ledge-goo {
+  filter: var(--melts);
+}
+/* How one's office is has more on it than that is high. */
+:is(.room-stage, .map):has(.furnish) .ledge-goo {
+  filter: var(--melts-high);
 }
 .ledge-goo > div {
   position: absolute;
