@@ -3036,12 +3036,14 @@ const retainedTransfers = 'retained_b2_transfers'
 const retainedViews = 'retained_b2_views'
 const digestApprovals = 'retained_b2_digest_approvals'
 const digestGrants = 'retained_b2_digest_grants'
+const digestRecoveries = 'retained_b2_digest_recoveries'
 const digestViews = 'retained_b2_digest_views'
 const finchTables = [
   finchAdmissions,
   finchScope,
   digestApprovals,
   digestGrants,
+  digestRecoveries,
   digestViews,
   retainedGrants,
   retainedTransfers,
@@ -3106,6 +3108,18 @@ async function assertFinchRelations(c: pg.Client, prior: Awaited<ReturnType<type
         ['erasure_revision', 'bigint'],
         ['expires_at', 'timestamp with time zone'],
         ['enabled', 'boolean', 'true'],
+      ],
+    ],
+    [
+      digestRecoveries,
+      [
+        ['grant_id', 'uuid'],
+        ['transfer_id', 'uuid'],
+        ['issued_at', 'timestamp with time zone'],
+        ['expires_at', 'timestamp with time zone'],
+        ['enabled', 'boolean', 'true'],
+        ['request_key', 'text', null, false],
+        ['consumed_at', 'timestamp with time zone', null, false],
       ],
     ],
     [
@@ -3209,6 +3223,33 @@ async function assertFinchRelations(c: pg.Client, prior: Awaited<ReturnType<type
       'UNIQUE (project_id, conversation_id)',
     ],
     [
+      digestRecoveries,
+      'retained_b2_digest_recoveries_grant_id_fkey',
+      'f',
+      'FOREIGN KEY (grant_id) REFERENCES sophia.retained_b2_digest_approvals(grant_id) ON DELETE CASCADE',
+    ],
+    [digestRecoveries, 'retained_b2_digest_recoveries_pkey', 'p', 'PRIMARY KEY (grant_id)'],
+    [digestRecoveries, 'retained_b2_digest_recoveries_transfer_id_key', 'u', 'UNIQUE (transfer_id)'],
+    [
+      digestRecoveries,
+      'retained_b2_recovery_claim_shape_check',
+      'c',
+      'CHECK ((request_key IS NULL) = (consumed_at IS NULL))',
+    ],
+    [
+      digestRecoveries,
+      'retained_b2_recovery_claim_time_check',
+      'c',
+      'CHECK (consumed_at >= issued_at AND consumed_at < expires_at)',
+    ],
+    [digestRecoveries, 'retained_b2_recovery_request_key_check', 'c', "CHECK (request_key ~ '^[0-9a-f]{64}$'::text)"],
+    [
+      digestRecoveries,
+      'retained_b2_recovery_window_check',
+      'c',
+      "CHECK (expires_at > issued_at AND expires_at <= (issued_at + '00:15:00'::interval))",
+    ],
+    [
       digestViews,
       'retained_b2_digest_views_grant_id_fkey',
       'f',
@@ -3264,6 +3305,8 @@ async function assertFinchRelations(c: pg.Client, prior: Awaited<ReturnType<type
       [digestApprovals, 'transfer_id_key', 'transfer_id'],
       [digestGrants, 'pkey', 'id'],
       [digestGrants, 'project_id_conversation_id_key', 'project_id, conversation_id'],
+      [digestRecoveries, 'pkey', 'grant_id'],
+      [digestRecoveries, 'transfer_id_key', 'transfer_id'],
       [digestViews, 'grant_id_id_key', 'grant_id, id'],
       [digestViews, 'pkey', 'grant_id'],
       [retainedGrants, 'pkey', 'id'],
@@ -3307,6 +3350,8 @@ async function assertFinchRelations(c: pg.Client, prior: Awaited<ReturnType<type
     ],
     [digestGrants, 'retained_b2_digest_grant_kept', 'DELETE OR UPDATE', 'ROW', 'keep_retained_b2_digest'],
     [digestGrants, 'retained_b2_digest_grant_not_truncated', 'TRUNCATE', 'STATEMENT', 'keep_retained_b2_digest'],
+    [digestRecoveries, 'retained_b2_recovery_kept', 'DELETE OR UPDATE', 'ROW', 'keep_retained_b2_recovery'],
+    [digestRecoveries, 'retained_b2_recovery_not_truncated', 'TRUNCATE', 'STATEMENT', 'keep_retained_b2_recovery'],
     [digestViews, 'retained_b2_digest_view_kept', 'DELETE OR UPDATE', 'ROW', 'keep_retained_b2_digest'],
     [digestViews, 'retained_b2_digest_view_not_truncated', 'TRUNCATE', 'STATEMENT', 'keep_retained_b2_digest'],
     [digestApprovals, 'retained_b2_digest_approval_kept', 'DELETE OR UPDATE', 'ROW', 'keep_retained_b2_digest'],
@@ -3507,7 +3552,7 @@ describe('CON migration preservation (real PostgreSQL)', () => {
     }
   })
 
-  it('adds only the reviewed Finch tables through 0214, indexes, constraints and triggers to the promoted catalog', async () => {
+  it('adds only the reviewed Finch tables through 0215, indexes, constraints and triggers to the promoted catalog', async () => {
     const expected = await assertFinchRelations(owner, preFinch.relations)
     await assertFinchTableAuthority(owner)
     await assertPromotedTriggerDriftIsRejected(owner, expected)
@@ -3523,6 +3568,11 @@ describe('CON migration preservation (real PostgreSQL)', () => {
 
   it('rejects retained B2 catalog drift in erasure, archive columns, routine definitions and authority', async () => {
     const cases = [
+      ['GRANT SELECT ON sophia.retained_b2_digest_recoveries TO sophia_api', () => assertFinchTableAuthority(owner)],
+      [
+        'GRANT EXECUTE ON FUNCTION sophia.enroll_retained_b2_recovery(uuid,uuid,uuid,uuid,timestamptz) TO sophia_worker',
+        () => assertFinchRoutines(preFinch.routines, owner),
+      ],
       [
         `CREATE OR REPLACE TRIGGER retained_b2_digest_work_erased AFTER UPDATE ON sophia.conversations
          FOR EACH ROW WHEN (NEW.state='erased' AND OLD.state IS DISTINCT FROM NEW.state)

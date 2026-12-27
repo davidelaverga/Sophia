@@ -1,0 +1,278 @@
+{
+  "id": "A117",
+  "goal": "CF-R93",
+  "title": "Owner-only recovery of a closed retained B2 download",
+  "why": "Recover the original digest-only approval once under a separate permit, preserving the closed grant and original transfer.",
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/RetainedB2RecoveryStatus",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["versionId", "packageSha256", "recoveryExpiresAt", "consumed"],
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "packageSha256": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "recoveryExpiresAt": {
+            "type": "string",
+            "minLength": 1,
+            "format": "date-time",
+            "description": "Expiry of this separate download recovery permit."
+          },
+          "consumed": {
+            "type": "boolean",
+            "description": "The one recovery has already been claimed. Only its original key can reconcile."
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/RetainedB2RecoveryReceipt",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "packageSha256": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "minLength": 1,
+            "format": "date-time",
+            "description": "Original immutable signing expiry recorded in the existing transfer."
+          },
+          "viewed": {
+            "type": "boolean",
+            "const": true
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/RetainedB2DigestReceipt"
+          },
+          "recoveryExpiresAt": {
+            "type": "string",
+            "minLength": 1,
+            "format": "date-time",
+            "description": "Expiry of this separate download recovery permit."
+          }
+        },
+        "required": ["versionId", "packageSha256", "expiresAt", "viewed", "receipt", "recoveryExpiresAt"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1retained-b2-digest~1{conversationId}~1recovery",
+      "value": {
+        "get": {
+          "operationId": "readRetainedB2Recovery",
+          "summary": "Read retained B2 recovery eligibility",
+          "tags": ["conversations"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "in": "path",
+              "name": "projectId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "in": "path",
+              "name": "conversationId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Recovery status for the exact closed Work.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RetainedB2RecoveryStatus"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Recovery unavailable or invalid request.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Sign-in required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Owner scope denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "description": "Returns owner-only status for an active download recovery permit on the closed B2 grant. The existing receipt and local files are omitted."
+        },
+        "post": {
+          "operationId": "consumeRetainedB2Recovery",
+          "summary": "Consume the retained B2 download recovery",
+          "tags": ["conversations"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "in": "path",
+              "name": "projectId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "in": "path",
+              "name": "conversationId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "in": "header",
+              "name": "Idempotency-Key",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Original immutable digest receipt with the separate recovery expiry.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RetainedB2RecoveryReceipt"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Recovery unavailable or invalid request.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Sign-in required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Owner scope denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Recovery already consumed with another key.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "description": "A bodyless exact-owner request consumes the separate permit once. The original key may recover the same digest receipt while authority and the recovery permit are valid. The original signing grant remains disabled."
+        }
+      }
+    }
+  ]
+}

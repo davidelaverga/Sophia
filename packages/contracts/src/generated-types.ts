@@ -575,6 +575,8 @@ export type RetainedB2DigestReview = { "versionId": string; "packageSha256": str
 export type RetainedB2DigestViewRequest = { "versionId": string; "packageSha256": string; };
 export type RetainedB2DigestView = { "viewId": string; };
 export type RetainedB2DigestSealRequest = { "versionId": string; "packageSha256": string; "viewId": string; "consent": true; };
+export type RetainedB2RecoveryStatus = { "versionId": string; "packageSha256": string; "recoveryExpiresAt": string; "consumed": boolean; };
+export type RetainedB2RecoveryReceipt = { "versionId": string; "packageSha256": string; "expiresAt": string; "viewed": true; "receipt": RetainedB2DigestReceipt; "recoveryExpiresAt": string; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -890,4 +892,6 @@ export interface Operations {
   "readRetainedB2Digest": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}"; request: undefined; response: RetainedB2DigestReview; };
   "viewRetainedB2Digest": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}/view"; request: RetainedB2DigestViewRequest; response: RetainedB2DigestView; };
   "sealRetainedB2Digest": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}/seal"; request: RetainedB2DigestSealRequest; response: RetainedB2DigestReceipt; };
+  "readRetainedB2Recovery": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}/recovery"; request: undefined; response: RetainedB2RecoveryStatus; };
+  "consumeRetainedB2Recovery": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}/recovery"; request: undefined; response: RetainedB2RecoveryReceipt; };
 }
