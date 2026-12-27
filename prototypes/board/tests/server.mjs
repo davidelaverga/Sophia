@@ -1,88 +1,97 @@
-// The server with a stand-in for the models: who may ask, what is kept, and the limit. Nothing is paid.
+// The server with a stand-in for the models: who may ask, how a piece grows, what is kept, and the limit. Nothing is paid.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
+import { LOOK } from '../public/look.mjs'
+import { items } from '../room.mjs'
+process.env.SLOW = '0.05'
+const { fake, seen } = await import('../stand-in/fake-openai.mjs')
 
 const here = new URL('..', import.meta.url)
-const PORT = 4761
-const home = `http://localhost:${PORT}`
-let models
-let studio
-const asked = []
-const painted = []
-before(async () => {
-  // Every answer of the stand-in costs 20,000 tokens of GPT-6.2 Sol, which is $0.20.
-  models = createServer(async (req, res) => {
-    let b = ''
-    for await (const c of req) b += c
-    if (req.url.startsWith('/images/')) {
-      painted.push({ url: req.url, type: req.headers['content-type'], body: b, key: req.headers.authorization })
-      if (/refuse this/.test(b)) return res.writeHead(400, { 'content-type': 'application/json' }).end('{"error":{"message":"not this one"}}')
-      return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ usage: { input_tokens_details: { text_tokens: 0, image_tokens: 0 }, output_tokens: 100 }, data: [{ b64_json: Buffer.from(`painting ${painted.length}`).toString('base64') }] }))
-    }
-    asked.push({ body: JSON.parse(b), key: req.headers.authorization })
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ status: 'completed', usage: { input_tokens: 0, output_tokens: 20000 }, output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ is: 'a poster', feel: 'calm', look: { colours: { ground: '#fff' } }, layout: { idea: '', regions: [] }, names: [] }) }] }] }))
-  }).listen(4762, '127.0.0.1')
-  studio = spawn(process.execPath, ['server.mjs'], { cwd: here, env: { ...process.env, OPENAI_API_KEY: 'test-key', OPENAI_BASE_URL: 'http://127.0.0.1:4762', PORT, LIMIT: '0.5', NO_PROXY: 'localhost,127.0.0.1' } })
-  await new Promise((r) => studio.stdout.on('data', r))
-})
-after(() => { studio.kill(); models.close() })
-const post = async (what, body, headers = { origin: home }) => { const r = await fetch(`${home}/api/${what}`, { method: 'POST', headers, body: JSON.stringify(body) }); return { status: r.status, lines: (await r.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l)) } }
+const servers = []
+const serve = async (PORT, LIMIT) => { const s = spawn(process.execPath, ['server.mjs'], { cwd: here, env: { ...process.env, OPENAI_API_KEY: 'test-key', OPENAI_BASE_URL: 'http://127.0.0.1:4782', PORT, LIMIT, NO_PROXY: 'localhost,127.0.0.1' } }); servers.push(s); let out = ''; s.stdout.on('data', (d) => { out += d }); await new Promise((r) => s.stdout.once('data', r)); return () => out }
+const home = 'http://localhost:4781'
+before(async () => { fake.listen(4782, '127.0.0.1'); await Promise.all([serve(4781, '9'), serve(4783, '0.06')]) })
+after(() => { for (const s of servers) s.kill(); fake.close() })
+const post = async (what, body, headers = { origin: home }, at = home) => { const r = await fetch(`${at}/api/${what}`, { method: 'POST', headers, body: JSON.stringify(body) }); return { status: r.status, lines: (await r.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l)) } }
+const done = (r) => r.lines.at(-1).done
 
 test('the page is there, and nothing beside it', async () => {
-  assert.equal((await fetch(home)).status, 200)
-  for (const path of ['/server.mjs', '/..%2fserver.mjs', '/%2e%2e/models.mjs', '/runs/', '/fonts/../server.mjs', '/.%./server.mjs', '/.%./run.json']) assert.notEqual((await (await fetch(home + path)).text()).includes('OPENAI_API_KEY'), true, path)
+  for (const path of ['', '/room.js', '/kit.mjs', '/house/office.jpg']) assert.equal((await fetch(home + path)).status, 200, path)
+  for (const path of ['/server.mjs', '/..%2fserver.mjs', '/%2e%2e/models.mjs', '/runs/', '/house/../server.mjs', '/fonts/../server.mjs', '/.%./server.mjs']) assert.ok(!(await (await fetch(home + path)).text()).includes('OPENAI_API_KEY'), path)
 })
 test('another website cannot ask anything', async () => {
-  assert.equal((await post('look', {}, { origin: 'https://example.com' })).status, 403)
-  assert.equal((await post('look', {}, {})).status, 403)
+  const n = seen.length
+  assert.equal((await post('begin', {}, { origin: 'https://example.com' })).status, 403)
+  assert.equal((await post('begin', {}, {})).status, 403)
   assert.equal((await post('constructor', {})).status, 403)
-  assert.equal(asked.length, 0)
+  assert.equal(seen.length, n)
 })
-test('the key goes to the models and never to the page', async () => {
-  const r = await post('look', { from: 'a picture', pictures: ['AAAA'], colours: [] })
-  assert.equal(r.lines.at(-1).done.is, 'a poster')
-  assert.equal(asked.at(-1).key, 'Bearer test-key')
-  assert.equal(asked.at(-1).body.store, false)
-  assert.ok(!JSON.stringify(r.lines).includes('test-key'))
+test('a list that is still being written gives its complete entries only', () => {
+  assert.deepEqual(items('{"lines":[{"text":"a ] } \\" b"},{"te', 'lines'), [{ text: 'a ] } " b' }])
+  assert.deepEqual(items('{"title":"x","directions":[{"words":["a","b"]},{"words":[]}],"next":[{"q":1}]}', 'directions'), [{ words: ['a', 'b'] }, { words: [] }])
+  assert.deepEqual(items('{"title":"x"', 'lines'), [])
 })
-test('every page of every direction is painted, the later pages after the picture of the first, and one refusal stops only its own direction', async () => {
-  const of = (picture) => ({ name: 'x', idea: '', scene: '', paintings: ['Home', 'Sign in'].map((page) => ({ page, picture, words: ['Good morning'] })) })
-  const r = await post('paint', { directions: [of('a round table'), of('refuse this')], pages: ['Home', 'Sign in'], device: 'computer', product: 'Harbour', pictures: [{ n: 1, url: 'data:image/jpeg;base64,QUFB' }] })
-  assert.deepEqual(r.lines.filter((l) => l.n === 0).map((l) => [l.i, Buffer.from(l.picture, 'base64').toString().startsWith('painting')]), [[0, true], [1, true]])
-  assert.match(r.lines.find((l) => l.n === 1).error, /not this one/)
-  assert.equal(painted.length, 3, 'the refused direction does not go on')
-  assert.ok(painted.every((p) => p.url === '/images/edits' && p.type.startsWith('multipart/form-data') && p.key === 'Bearer test-key'))
-  const second = painted.find((p) => /its Sign in page/.test(p.body))
-  assert.match(second.body, /Image 1 is another page of the same app/)
-  assert.equal(second.body.match(/name="image\[\]"/g).length, 2)
-  assert.match(second.body, /1536x960/)
+test('a new piece arrives bit by bit: title, lines, three directions, then what comes next', async () => {
+  const r = await post('begin', { words: 'a new home page, fewer cards', conversation: '', on: [], pictures: [], facts: [], house: 'The app' })
+  assert.deepEqual(r.lines.map((l) => Object.keys(l).sort().join()), ['title', ...Array(3).fill('line,n'), ...Array(3).fill('direction,n'), 'next', 'done'])
+  assert.equal(r.lines[0].title, 'Home')
+  assert.match(seen.at(-1).t, /fewer cards/)
 })
-test('the check goes to the cheapest model, her words to the careful one, and only screens to the one that writes', async () => {
-  const { ROLE, models: known } = await import('../models.mjs')
-  assert.deepEqual([ROLE.read, ROLE.judge, ROLE.facts], ['sol', 'luna', 'luna'])
-  assert.ok(!Object.values(ROLE).includes('astra'), 'Astra only writes screens')
-  await post('read', { wish: 'Exactly three goals, no search field', refs: [] })
-  assert.equal(asked.at(-1).body.model, known.sol)
-  assert.match(JSON.stringify(asked.at(-1).body.input), /Exactly three goals, no search field/)
+test('what is meant is told from the words and from what is on the board', async () => {
+  const pieces = [{ key: 'piece 1', title: 'Sign in', kind: 'page', state: 'built', busy: false, versions: 2 }, { key: 'piece 2', title: 'Home', kind: 'page', state: 'three painted directions wait', busy: false, versions: 0, paintings: ['A', 'B', 'C'] }]
+  const ask = async (latest, more = {}) => done(await post('decide', { conversation: latest, latest, pieces, view: 'room', focus: 'piece 2 “Home”', ...more }))
+  const a = await ask('take the second one')
+  assert.deepEqual([a.name, a.piece, a.painting], ['pick', 'piece 2', { piece: 'piece 2', n: 1 }])
+  const b = await ask('make the title on sign in bigger')
+  assert.deepEqual([b.name, b.piece, b.several], ['change', 'piece 1', false])
+  assert.equal((await ask('take it back and also open it')).several, true)
+  assert.equal((await ask('take the second one', { pieces: [] })).name, 'talk', 'what cannot be done on an empty board is not offered')
+})
+let built
+test('a painting is cleared, built on its place, checked, and shown as it grows', async () => {
+  const picture = done(await post('paint', { painting: { page: 'Home', picture: 'DIRECTION 1', words: ['Hello'] }, product: 'Sophia', pictures: [] })).picture
+  const { lines } = await post('build', { wish: 'a home', asks: [{ text: 'Sign in with an e-mail' }], pages: ['Home'], product: 'Sophia', device: 'computer', model: 'astra', look: LOOK, facts: [], names: [], pictures: [], paintings: [{ page: 'Home', painting: picture }], direction: { name: 'x', idea: '', build: ['y'], scene: '', state: '', detail: '' } })
+  const kinds = lines.map((l) => (l.stage ? l.stage : l.word ? 'word' : Object.keys(l)[0]))
+  assert.deepEqual([...new Set(kinds)], ['clearing', 'places', 'word', 'looking', 'done', 'kept', 'end'])
+  built = lines.find((l) => l.done).done
+  assert.ok(built.shot.length > 1000, 'Sophia can see it')
+  assert.deepEqual(built.found.parts.map((p) => p.name ?? p), ['Title', 'Form', 'Send'])
+})
+test('a change is shown first, and then checked in the words of the person against how it was', async () => {
+  const { lines } = await post('change', { words: 'make the title bigger', asks: [], code: built.code, look: LOOK, device: 'computer', facts: [], names: [], pages: ['Home'] })
+  assert.equal(lines[0].stage, 'looking')
+  assert.equal(lines[0].did, 'The title is larger.')
+  assert.equal(lines.at(-1).done.kept[0].kept, 'yes')
+  const judged = seen.findLast((s) => /check-the-instructions/.test(s.what)).t
+  assert.match(judged, /1\. make the title bigger/)
+  assert.match(judged, /How it looked before the change/)
+})
+test('an explanation says what belongs to which part, and what could come next', async () => {
+  const e = done(await post('explain', { words: 'how a code works', conversation: '', look: LOOK, facts: [] }))
+  assert.equal(e.title, 'How the code works')
+  assert.deepEqual(e.says.map((s) => s.part), ['Start', 'Way', 'Try'])
+  assert.deepEqual(e.deeper, ['The one-time code', 'Lost devices'])
+})
+test('a call is counted from its start until it ends, and an unknown one may not go on', async () => {
+  const { call } = done(await post('voice', { sdp: 'x' }))
+  assert.deepEqual(done(await post('allowed', { call })), { ok: true, known: true })
+  await post('ended', { call })
+  assert.deepEqual(done(await post('allowed', { call })), { ok: false, known: false })
 })
 test('it stops at the limit', async () => {
-  const all = await Promise.all([1, 2, 3, 4].map(() => post('look', { from: 'a picture', pictures: ['AAAA'], colours: [] })))
-  const last = all.map((r) => r.lines.at(-1))
-  assert.ok(last.some((l) => /limit/.test(l.error ?? '')), 'some are refused')
-  assert.ok(asked.length <= 5, `${asked.length} were asked`)
+  const small = 'http://localhost:4783'
+  const r = await post('paint', { painting: { page: 'Home', picture: 'DIRECTION 1', words: [] }, product: 'x', pictures: [] }, { origin: small }, small)
+  assert.match(r.lines.at(-1).error, /limit/)
 })
-test('a run is kept as files that open without the studio', async () => {
-  const look = { colours: { ground: '#ffffff', ink: '#111111' }, type: { head: 'Anton', text: 'Inter' } }
-  const r = await post('keep', { wish: 'a test', look, screens: [{ id: 'sol-1', title: 'One', body: '<h1>Hi</h1>', places: { Home: 'QUFB' } }, { id: 'sol-plain', title: 'Two', html: `<html><head><style>@font-face{src:url("${home}/fonts/anton-latin-400-normal.woff2")}</style></head><body></body></html>` }, { id: '../../escape', title: 'No', body: '' }], pictures: [], paintings: [{ name: 'One', error: null, pictures: ['QUFB', null] }] })
-  const dir = new URL(`runs/${r.lines.at(-1).done.name}/`, here)
+test('what was made is kept as files that open without the server', async () => {
+  const r = await post('keep', { look: LOOK, said: [{ who: 'Person', text: 'hello' }], screens: [{ id: 'piece-1-1', title: 'One', body: '<h1>Hi</h1>', places: { Home: 'QUFB' } }, { id: '../../escape', title: 'No', body: '' }], paintings: [{ id: 'piece-1-painting-1', picture: 'QUFB' }] })
+  const dir = new URL(`runs/${done(r).name}/`, here)
   try {
-    assert.deepEqual(readdirSync(dir).sort(), ['DESIGN.md', 'painting-1-1.jpg', 'run.json', 'sol-1.html', 'sol-plain.html'])
-    assert.match(readFileSync(new URL('sol-1.html', dir), 'utf8'), /body\{background:url\(data:image\/jpeg;base64,QUFB\)/)
-    assert.ok(!readFileSync(new URL('run.json', dir), 'utf8').includes('QUFB'))
-    for (const f of ['sol-1.html', 'sol-plain.html']) assert.ok(!readFileSync(new URL(f, dir), 'utf8').includes('localhost'), f)
+    assert.deepEqual(readdirSync(dir).sort(), ['DESIGN.md', 'piece-1-1.html', 'piece-1-painting-1.jpg', 'talk.json'])
+    assert.match(readFileSync(new URL('piece-1-1.html', dir), 'utf8'), /body\{background:url\(data:image\/jpeg;base64,QUFB\)/)
+    assert.ok(!readFileSync(new URL('piece-1-1.html', dir), 'utf8').includes('localhost'))
     assert.ok(!existsSync(new URL('../escape.html', dir)))
   } finally { rmSync(dir, { recursive: true }) }
 })

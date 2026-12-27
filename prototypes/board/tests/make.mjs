@@ -70,7 +70,7 @@ test('a change keeps the rest of the screen and the look, and is measured again'
   assert.ok(!r.code.includes('--accent:#ff0000'), 'the look stays the same for all screens')
   assert.ok(r.code.includes('Four boats wait.'))
   assert.equal(r.found.faults[0].kind, 'pale')
-  assert.deepEqual(r.kept.map((k) => k.kept), ['yes', 'no'])
+  assert.deepEqual(r.kept.map((k) => [k.text, k.kept]), [['A longer title', 'yes']], 'what they said last is what is checked')
 })
 test('a change that does not fit says so and leaves the screen alone', async () => {
   const r = await words([{ old: '<h1>Tomorrow</h1>', new: '<h1>x</h1>' }]).change({ ...job, asks, code, words: 'Another title' })
@@ -101,12 +101,13 @@ test('icons from a script are drawn, a dialog stands in the middle and a bare bu
   assert.notEqual(r.b, 'rgba(0, 0, 0, 0)')
   assert.deepEqual([Math.abs(r.x - 720) < 3, Math.abs(r.y - 450) < 3], [true, true])
 })
-test('the check of the instructions sees every page and knows which design is the old one', async () => {
+test('the check of a change sees every page, and how it looked before', async () => {
   let got = null
   const ask = { judge: async (o) => { got = o; return { asks: [] } }, change: async () => ({ did: 'x', edits: [{ old: 'Good morning', new: 'Good evening' }], ms: 1 }) }
   await maker({ ask, fonts, set, address: 'http://localhost:4763' }).change({ ...job, pages: ['Home', 'Sign in'], redo: [{ n: 3 }], seen: [{ n: 1, url: 'a' }, { n: 2, url: 'b' }, { n: 3, url: 'c' }], asks: [{ text: 'The style of both pictures', from: [1, 2] }], code: two, words: 'evening' })
   assert.equal(got.shots.length, 2)
-  assert.deepEqual(got.pictures.map((p) => p.n), [1, 2, 3])
+  assert.ok(got.was.length > 1000 && got.was !== got.shot)
+  assert.deepEqual(got.asks.map((a) => a.text), ['evening'])
 })
 
 // Building from a painting: its interface is taken out first, and the empty place stands behind the page it belongs to.

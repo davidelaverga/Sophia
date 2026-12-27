@@ -87,33 +87,46 @@ export function maker({ ask, fonts, set, address }) {
     } catch (e) { if (signal?.aborted) throw e; seen = { seen: '', ok: null, problem: `She could not look at it: ${e.message}`, edits: [] } }
     last ??= await pressing
     times.done = ms()
-    const done = { body: icons(code, set), code, found: tidy(last), before: first.faults.length, seen: { seen: seen.seen, ok: seen.ok, problem: seen.problem, repaired: seen.repaired ?? 0 }, times }
+    const done = { body: icons(code, set), code, found: tidy(last), shot: last.shot, before: first.faults.length, seen: { seen: seen.seen, ok: seen.ok, problem: seen.problem, repaired: seen.repaired ?? 0 }, times }
     tell({ done })
     const kept = await judged(job, code, last.shots, tell, signal)
-    return { ...done, kept, shot: last.shot, first: first.faults }
+    return { ...done, kept, first: first.faults }
   }
   /** Which of the person's instructions the finished screen keeps. A failed check never spoils the screen. */
   async function judged(job, code, shots, tell, signal) {
     if (!job.asks?.length) return null
     try {
-      const { asks } = await ask.judge({ asks: job.asks, code, shot: shots[0].shot, shots, ...olds(job) }, signal)
+      const { asks } = await ask.judge({ asks: job.asks, code, shot: shots[0].shot, shots, was: job.was, ...olds(job) }, signal)
       const kept = job.asks.map((a, i) => { const x = asks.find((o) => o.n === i + 1); return { text: a.text, kept: x?.kept ?? null, where: x?.where ?? '' } })
       tell({ kept })
       return kept
     } catch (e) { if (signal?.aborted) throw e; tell({ kept: null, why: e.message }); return null }
   }
   /** Changes a finished screen by the person's words and measures it again. */
-  async function change(job, signal) {
+  async function change(job, signal, tell = () => {}) {
     const before = await inspect(whole(job.code, job.look, undefined, placesOf(job)), job)
     const a = await ask.change({ ...job, shot: before.shot, shots: before.shots }, signal)
     const m = mend(job.code, a.edits)
     if (!m.done) return { did: a.edits.length ? 'The change did not fit the code. Please say it in another way.' : a.did, body: null }
     const code = keepLook(m.code)
+    tell({ stage: 'looking', did: a.did, body: icons(code, set) }) // it can be seen before it is checked
     const found = await inspect(whole(code, job.look, undefined, placesOf(job)), { ...job, press: true })
-    const kept = await judged(job, code, found.shots, () => {}, signal)
-    return { did: a.did, missed: m.missed, body: icons(code, set), code, found: tidy(found), kept, ms: a.ms }
+    // What they just said is what counts now: it is checked by itself, in their own words.
+    const kept = await judged({ ...job, was: before.shot, asks: [{ text: job.part ? `${job.words} (about the part “${job.part}”)` : job.words }] }, code, found.shots, () => {}, signal)
+    return { did: a.did, missed: m.missed, body: icons(code, set), code, found: tidy(found), shot: found.shot, kept, ms: a.ms }
   }
-  return { screen, change, inspect, whole }
+  /** What was written for an explanation becomes a page: its title, what Sophia says at each part, and what was measured. */
+  async function finish(written, job) {
+    const head = written.match(/<!--\s*(\{[\s\S]*?\})\s*-->/)
+    let about = {}
+    try { about = JSON.parse(head?.[1] ?? '{}') } catch {}
+    const code = keepLook(clean(written))
+    const found = await inspect(whole(code, job.look), { ...job, press: true })
+    const says = [...code.matchAll(/<[a-z][^>]*\sdata-part="([^"]*)"[^>]*>/gi)].map((m) => ({ part: plainWords(m[1]), say: plainWords(m[0].match(/\sdata-say="([^"]*)"/)?.[1] ?? '') })).filter((x) => x.say)
+    return { title: String(about.title ?? '').slice(0, 60), deeper: (about.deeper ?? []).slice(0, 4).map(String), says, body: icons(code, set), code, found: tidy(found), shot: found.shot }
+  }
+  return { screen, change, inspect, whole, finish }
 }
 const clean0 = (t) => t.replace(/^[\s\S]*?(?=<!doctype|<html)/i, '').replace(/<\/html>[\s\S]*$/i, '</html>')
+const plainWords = (t) => t.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 const tidy = ({ shot, shots, ...r }) => r

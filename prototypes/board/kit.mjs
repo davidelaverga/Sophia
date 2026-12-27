@@ -74,8 +74,9 @@ export function values(look) {
   const ink = readable(c.ink, grounds, 7)
   const soft = readable(c.soft, grounds, 4.6)
   // A main button keeps the accent when its text can be read on it; otherwise the fill gives way a little.
-  const on = ['#ffffff', ink, c.ground].sort((a, b) => contrast(b, c.accent) - contrast(a, c.accent))[0]
-  const main = contrast(on, c.accent) >= 4.5 ? c.accent : readable(c.accent, [on], 4.5)
+  const fill = c.main ?? c.accent // some looks keep the accent for marks and fill their buttons with another colour
+  const on = ['#ffffff', ink, c.ground].sort((a, b) => contrast(b, fill) - contrast(a, fill))[0]
+  const main = contrast(on, fill) >= 4.5 ? fill : readable(fill, [on], 4.5)
   const onShell = contrast(ink, c.shell) >= 7 ? ink : [c.ground, c.surface, '#ffffff', ink].sort((a, b) => contrast(b, c.shell) - contrast(a, c.shell))[0]
   const state = (want) => { const l = lab(rgb(want)); return readable(hex(unlab([look.theme === 'dark' ? Math.max(l[0], 0.72) : l[0], l[1], l[2]])), grounds, 4.5) }
   const t = { ...PLAIN.type, ...look.type }
@@ -163,10 +164,11 @@ export function icons(html, set) {
 // Runs inside every frame. It can show, hide and change parts, and tell the page around it which parts there are. Nothing else goes in or out.
 const STAGE = `(()=>{
 const say=(m)=>parent!==window&&parent.postMessage({studio:1,...m},'*')
-const css=document.createElement('style');css.textContent='[data-away]{display:none!important}[data-lit]{outline:3px solid var(--studio-lit,#6d5bd0)!important;outline-offset:-3px!important}'
+const css=document.createElement('style');css.textContent='[data-away]{display:none!important}[data-lit]{outline:3px solid var(--studio-lit,#6d5bd0)!important;outline-offset:5px!important}html[data-marks] [data-part]{outline:2px dashed #6d5bd0!important;outline-offset:-2px!important;cursor:pointer!important}html[data-marks] [data-part]:hover,html[data-marks] [data-marked]{outline:4px solid #5b45c9!important}html[data-marks] [data-part] *{cursor:pointer!important}'
 document.head.append(css)
 const all=()=>[...document.querySelectorAll('[data-part]')]
 const name=(el)=>(el.getAttribute('aria-label')||el.placeholder||(el.innerText||'').trim().split('\\n')[0]||el.value||'').replace(/\\s+/g,' ').trim().slice(0,40)
+addEventListener('click',(e)=>{if(!document.documentElement.hasAttribute('data-marks'))return;e.preventDefault();e.stopImmediatePropagation();const p=e.target.closest?.('[data-part]');all().forEach((el)=>el.toggleAttribute('data-marked',el===p));const r=p?.getBoundingClientRect();say({mark:p?p.dataset.part:null,rect:r&&[r.x/innerWidth,r.y/innerHeight,r.width/innerWidth,r.height/innerHeight]})},true)
 addEventListener('click',(e)=>{const a=e.target.closest?.('a[href]');if(a&&!/^#./.test(a.getAttribute('href')))e.preventDefault()},true)
 const names=[...new Set([...document.querySelectorAll('[data-page]')].map((p)=>p.dataset.page))]
 const like=(s)=>String(s).toLowerCase().replace(/[^\\p{L}\\p{N}]/gu,'')
@@ -179,6 +181,7 @@ if(kept){const all=JSON.parse(kept.textContent);const put=()=>{for(const i of do
 const tell=()=>say({parts:all().map((el)=>({name:el.dataset.part,away:el.hasAttribute('data-away'),controls:[...new Set([...el.querySelectorAll('button,input,select,textarea,a[href],[role=tab],[role=switch]')].map(name).filter(Boolean))].slice(0,14)}))})
 addEventListener('message',(e)=>{const m=e.data||{};
 if(m.vars)for(const[k,v]of Object.entries(m.vars))document.documentElement.style.setProperty(k,v)
+if('marks'in m){document.documentElement.toggleAttribute('data-marks',m.marks);if(!m.marks)all().forEach((el)=>el.removeAttribute('data-marked'))}
 if('lit'in m)all().forEach((el)=>el.toggleAttribute('data-lit',el.dataset.part===m.lit))
 if('fact'in m)document.querySelectorAll('[data-fact]').forEach((el)=>el.toggleAttribute('data-lit',el.dataset.fact.split(/[\\s,]+/).includes(String(m.fact))))
 if(m.away)all().forEach((el)=>{if(el.dataset.part===m.away)el.toggleAttribute('data-away',m.on)})

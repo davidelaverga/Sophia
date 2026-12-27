@@ -2,53 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Design studio</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="/app.css">
-<script type="module" src="/app.js"></script>
+<meta name="viewport" content="width=device-width">
+<title>The board, a test in Luis's room</title>
+<link rel="stylesheet" href="/room.css">
 </head>
-<body>
-<header class="top"><span class="orb" aria-hidden="true"></span><b>Sophia</b><span class="soft">Design studio</span></header>
-<main>
-  <section id="bring" aria-labelledby="bring-title">
-    <h1 id="bring-title">Bring what you like</h1>
-    <p class="lead">Pictures, documents and links. Then say in your own words what to make and what to take from each one. Each has a number, so you can write “the table from 1”.</p>
-    <form class="tray" id="tray">
-      <label class="address"><span class="icon-slot" data-ui="link"></span><input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a link, or drop a picture or a PDF anywhere on this page" aria-label="Link to a website or an app page"></label>
-      <button class="button quiet" type="submit">Open the link</button>
-      <button class="button" type="button" id="choose"><span class="icon-slot" data-ui="plus"></span>Choose files</button>
-      <input id="files" type="file" multiple accept="image/*,application/pdf" hidden>
-    </form>
-    <div class="cards" id="cards"></div>
-    <p class="soft small">Pictures and documents are sent to OpenAI to be read. Links are opened on this computer in a clean browser without your sign-ins, and pictures of the page are sent too.</p>
-  </section>
-
-  <section id="want" aria-labelledby="want-title">
-    <div class="want-left">
-      <h2 id="want-title">What should Sophia make?</h2>
-      <textarea id="wish" rows="5" aria-label="What Sophia should make, in your own words" placeholder="For example: The goals page of our workspace. Keep the round table and the people around it from 1, take the light from 2, show only three goals, and mark the one that waits for me."></textarea>
-      <div class="ideas" id="ideas"></div>
-      <div class="heard" id="heard" aria-live="polite"></div>
-      <div class="who" id="who" role="group" aria-label="A comparison"></div>
-      <div class="go"><button class="button big" type="button" id="make">Paint three directions</button><button class="button quiet" type="button" id="stop" hidden>Stop</button><p class="soft small" id="ready" role="status"></p></div>
-    </div>
-    <div class="want-right" id="shared"></div>
-  </section>
-
-  <section id="paintings" aria-labelledby="paintings-title" hidden>
-    <div class="head"><div><h2 id="paintings-title">Pick a direction</h2><p class="soft" id="painted-how" role="status"></p></div></div>
-    <div id="canvases"></div>
-  </section>
-
-  <section id="screens" aria-labelledby="screens-title" hidden>
-    <div class="head"><div><h2 id="screens-title">Your screens</h2><p class="soft" id="how" role="status"></p></div></div>
-    <div id="bar-slot"><div class="bar" id="bar" role="group" aria-label="The look that all screens share"></div></div>
-    <div id="rows"></div>
-  </section>
-</main>
-<dialog id="large" aria-label="One screen, large" tabindex="-1"></dialog>
-<dialog id="look-at" aria-label="One painting, large"></dialog>
-<div class="drop" id="drop" hidden><p>Let go to bring it</p></div>
+<body data-view="room" data-room="office">
+<div id="scene" aria-hidden="true"><img id="place" src="/house/office.jpg" alt=""></div>
+<header id="top">
+  <span class="mark"><i></i>Sophia</span>
+  <nav aria-label="Where you are"><b>Studio</b><span>Map</span><span>Goals</span><span>Tasks</span><span>Knowledge</span></nav>
+  <span class="sim" title="The room is a still picture made from Luis's videos. Only the board, the bar below and Sophia are real here.">Simulated room</span>
+</header>
+<main id="board" aria-label="The board"></main>
+<section id="wall" aria-label="All pieces side by side" hidden><div id="plane"></div></section>
+<section id="alone" aria-label="One piece, large" hidden></section>
+<div id="orb" data-is="still"><button type="button" aria-label="Talk with Sophia"><i></i></button><span id="orb-says">Sophia</span></div>
+<div id="saying" role="status" aria-live="polite" hidden></div>
+<div id="tray" hidden></div>
+<footer id="bar">
+  <div class="seg" role="group" aria-label="The room"><button type="button" data-room="office">Office</button><button type="button" data-room="clear">Clear</button></div>
+  <button type="button" id="talk" class="talk"><span data-ui="mic"></span><b>Talk with Sophia</b></button>
+  <form id="type"><input id="words" autocomplete="off" aria-label="Say it in your own words" placeholder="Or write to Sophia"><button type="submit" class="round" aria-label="Send"><span data-ui="arrow-up"></span></button></form>
+  <button type="button" id="bring" class="plain"><span data-ui="paperclip"></span><b>Bring something</b></button>
+  <div class="seg" role="group" aria-label="How close"><button type="button" data-view="room">Room</button><button type="button" data-view="wall">Closer</button></div>
+</footer>
+<input type="file" id="files" accept="image/*,application/pdf" multiple hidden>
+<audio id="sound" autoplay></audio>
+<div id="painting" role="dialog" aria-modal="true" aria-label="A painting, large" hidden></div>
+<script type="module" src="/room.js"></script>
 </body>
 </html>
