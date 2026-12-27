@@ -418,7 +418,9 @@ function apart(c: Asked, standing: Standing): Laid {
     at.set(says, { x: (c.w - w) / 2, y, o: 1 })
     y += h + after
   }
-  const low = floor - (shows(c.choices) ? c.choices.offsetHeight + before : 60)
+  // With nothing put away, the way to all that was said is under them alone.
+  const said = c.more && shelf === 0 ? OVER - 18 : 0
+  const low = floor - said - (shows(c.choices) ? c.choices.offsetHeight + before : 60)
   const tall = pairs(c, at, { x: pad, y, w: c.w - 2 * pad, h: low - y, gap })
   return {
     orb: { x: c.w / 2, y: top + r, r },
@@ -467,7 +469,8 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
   const [pad, col, mar] = [Math.max(24, c.w * 0.035), clamp(c.w * 0.22, 230, 310), 168]
   const sheet = Math.min(open?.thing?.wide ?? 600, c.w - 2 * pad - col - 40 - mar - 26)
   const x0 = (c.w - (col + 40 + sheet + 26 + mar)) / 2
-  const room = floor - 16
+  // The way to everything stands over the field: where nothing is put away, it would be on the sheet.
+  const room = floor - 16 - (c.more && shelf === 0 ? OVER - 18 : 0)
   let y = 14
   if (open) {
     open.el.style.width = `${String(sheet)}px`

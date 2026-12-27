@@ -1,0 +1,151 @@
+// What lies on the table between the two of them: the text, the picture, the calendar, a trip, a route, photos, a list, each with its name
+// and what it says. Which of them is meant is asked by itself, before anything happens to one, so that the calendar can be asked for while
+// the trip is open. And where something is to be looked at, it is understood from what they need whether that is real or painted.
+
+/** What each kind of thing is, as whoever decides is told it. */
+const KIND = {
+  text: 'the text',
+  picture: 'the painted picture, or the words on it',
+  week: 'their calendar, their own week with everything in it',
+  trip: 'the trip, the day away: its steps, the places compared, the weather there',
+  plan: 'the plan: its days, a part of it, the train, what to do there',
+  route: 'the route on the map: the way there and back',
+  photos: 'the real photos of a place',
+  links: 'the pages that were found, with their addresses',
+  list: 'the list: an entry on it',
+  mail: 'the finished card, with the mail it goes out with',
+}
+/** What it is for whoever changes, sends or takes back one of them. */
+const ABOUT = { text: 'letter', picture: 'picture', week: 'plan', trip: 'plan', plan: 'plan', list: 'list' }
+
+/** Everything there is; told only as a text, a plan and a list, these are the things. */
+export function tableOf({ table, letter, picture, plan, list, open }) {
+  if (table) return table
+  const isOpen = (is) => open === is
+  return [
+    letter?.length > 0 && { id: 'letter', kind: 'text', name: '', says: '', isOpen: isOpen('letter') },
+    picture && { id: 'picture', kind: 'picture', name: '', says: picture.says, isOpen: false },
+    plan && {
+      id: 'plan',
+      kind: plan.isWeek ? 'week' : 'plan',
+      name: plan.title,
+      says: '',
+      isOpen: isOpen('plan'),
+    },
+    list && { id: 'list', kind: 'list', name: list.name, says: '', isOpen: isOpen('list') },
+  ].filter(Boolean)
+}
+const lineOf = ({ kind, name, says, isOpen }, most = 200) =>
+  `${KIND[kind] ?? kind}${name ? `, “${name}”` : ''}${isOpen ? ' (open before them now)' : ''}${says ? `: ${says.slice(0, most)}` : ''}`
+export const inWords = (table) =>
+  table.length === 0
+    ? ''
+    : `What lies on the table between them, open or put away below:\n${table.map((one) => `- ${lineOf(one, 700)}`).join('\n')}`
+
+/** What there is to do with things on the table, or to put there. */
+export const ACTIONS = {
+  show: 'They want to see, read or open something that lies on the table already, or go back to it: the text, the calendar, their week, the trip, the plan, the list, the photos, the picture, whichever is open just now.',
+  beside:
+    'They want two different things from the table next to each other, or want one of them put next to what is open, such as the trip and the week.',
+  photos:
+    'They want to see what something that really exists looks like: a place, a restaurant, a hotel, a town, a trail, a dish. Such as "show me some pictures of the place" or "what does it look like there?".',
+  route:
+    'They want to look at a way from one place to another: the route, the itinerary or the directions opened on the map, the map larger, how to get somewhere, another way without the motorway or tolls, where to stop on the way, or how that same way would be by car, by train or on foot. Not when the day itself is to be planned with a train or other hours.',
+  site: 'They want the page of something opened, or its address: a website, a link, a menu, a booking page, or the source something is from.',
+  export:
+    'They want all that is planned here taken over as it is into the calendar they use themselves, such as “put it in my calendar” or “add this to my calendar”: on their phone or computer, in Google, Apple or Outlook, or as a calendar file. Not when the calendar that lies here should be seen, or something new put into it.',
+}
+export const canOf = (table, plan) => ({ beside: table.length > 1, export: Boolean(plan) })
+
+const LOOK = {
+  real: 'What something that exists really looks like: the place they would go to, a restaurant, a hotel, a town, a trail, a dish, somebody’s work. A photo tells them, and a painting would not help them.',
+  painted:
+    'Something made for them, that is nowhere yet: a picture for their card, letter or invitation, an idea or a scene of theirs, a present; or the painted picture that lies there is to be different.',
+  neither: 'Nothing is to be looked at, or it is something that lies on the table already.',
+}
+const KNOWN = {
+  yes: 'Yes: it is a question about one of these things, such as when, where, how long, what it costs or what the weather is, they want nothing changed, and what stands there says it.',
+  no: 'No: they ask nothing, they want something changed, shown or made, or the answer has to be looked up elsewhere.',
+}
+const choice = (name, instructions, choices) => ({
+  type: 'choice',
+  name,
+  instructions,
+  choices: Object.entries(choices).map(([value, description]) => ({ value, description })),
+})
+const pairsOf = (table) =>
+  table.slice(-6).flatMap((a, i, all) => all.slice(i + 1).map((b) => [`${a.id} + ${b.id}`, [a, b]]))
+export const questionsOf = (table) => [
+  choice('look', 'If they want to see something: what would serve them now?', LOOK),
+  ...(table.length > 0
+    ? [
+        choice(
+          'thing',
+          'Which thing on the table do the latest words mean? The one they name or describe, even while another one is open. Where they say "it" or "this", or name none, the one that is open or was just spoken of.',
+          {
+            ...Object.fromEntries(table.map((one) => [one.id, lineOf(one)])),
+            several: 'several of these, or everything together',
+            none: 'none of them: something new, something that does not lie there, or they only talk',
+          },
+        ),
+        choice('known', 'Do they ask something that is answered by what lies on the table?', KNOWN),
+      ]
+    : []),
+  ...(table.length > 1
+    ? [
+        choice('pair', 'If two things are to be next to each other: which two? "It" is the one that is open now.', {
+          ...Object.fromEntries(
+            pairsOf(table).map(([value, two]) => [value, two.map((one) => lineOf({ ...one, says: '' })).join(' and ')]),
+          ),
+          none: 'no two of them',
+        }),
+      ]
+    : []),
+]
+
+/* ── From the likelihoods ── */
+const likely = (is, value) => (is?.probabilities ?? []).find((one) => one.value === value)?.probability ?? 0
+const byLikely = (is) => (is?.probabilities ?? []).toSorted((a, b) => b.probability - a.probability)
+/**
+ * Whether something is to be seen as it really is, or painted: by what would serve them, and not by a word they use. Close to even, what
+ * really is there comes first, and that it can be painted as well is said.
+ */
+export function looksAt(by) {
+  const some = ['photos', 'picture']
+  const all = some.reduce((sum, value) => sum + likely(by.action, value), 0)
+  if (all < 0.3 || !by.look) return { action: by.action, isClose: false }
+  const [real, painted] = [likely(by.look, 'real'), likely(by.look, 'painted')]
+  const value = real >= painted * 0.8 ? 'photos' : 'picture'
+  const others = by.action.probabilities.filter((one) => !some.includes(one.value))
+  const isClose = Math.abs(real - painted) < 0.35 * (real + painted)
+  return { action: { ...by.action, value, probabilities: [...others, { value, probability: all }] }, isClose }
+}
+/** Which thing it is, which could be it as well, which two, and whether what lies there answers it. */
+export function meantOf(by, table) {
+  const [first, second] = byLikely(by.thing)
+  const isOne = ({ value } = {}) => table.some(({ id }) => id === value)
+  const isOpenNow = ({ value } = {}) => table.some(({ id, isOpen }) => id === value && isOpen)
+  // To be shown what they have before them already is rarely what was meant.
+  const isOther =
+    byLikely(by.action)[0]?.value === 'show' && isOpenNow(first) && isOne(second) && second.probability >= 0.1
+  const thing = isOther ? second.value : isOne(first) && first.probability >= 0.4 ? first.value : null
+  const isOpen = !isOther && isOne(first) && isOne(second) && second.probability >= 0.3 && first.probability < 0.55
+  const [pair] = byLikely(by.pair)
+  const two = pairsOf(table).find(([value]) => value === pair?.value && pair.probability >= 0.4)?.[1]
+  const kind = table.find(({ id }) => id === first?.value)?.kind
+  return {
+    thing,
+    unsure: isOpen ? [first.value, second.value] : [],
+    pair: two ? two.map(({ id }) => id) : null,
+    known: likely(by.known, 'yes'),
+    about: first?.value === 'several' ? 'all' : first?.value === 'none' ? 'none' : (ABOUT[kind] ?? null),
+    aboutSure: first?.probability ?? 0,
+  }
+}
+/** To look at something changes nothing: there it is enough that it is the likeliest, and that they don't only talk. */
+const HARMLESS = new Set([...Object.keys(ACTIONS), 'turn', 'both'])
+export const isEnough = ({ value, probability }, action) =>
+  HARMLESS.has(value) &&
+  probability >= 0.3 &&
+  likely(action, 'talk') < 0.3 &&
+  [...HARMLESS].reduce((sum, one) => sum + likely(action, one), 0) >= 0.5

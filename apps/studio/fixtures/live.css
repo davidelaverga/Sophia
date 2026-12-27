@@ -1,0 +1,1155 @@
+/* The live space only (live-self.ts). */
+.self-still canvas {
+  cursor: grab;
+}
+/* While they still speak: the part she takes them to mean. */
+.self-letter [data-p] {
+  border-radius: 8px;
+  transition:
+    background-color var(--vn-motion-duration-self-lifts) var(--vn-motion-easing-self-goes),
+    box-shadow var(--vn-motion-duration-self-lifts) var(--vn-motion-easing-self-goes);
+}
+.self-letter [data-p][data-meant] {
+  background-color: color-mix(in srgb, var(--of, #8b7bd8) 14%, transparent);
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--of, #8b7bd8) 14%, transparent);
+}
+/* The finished card (live-mail.ts): both sides next to each other, and under them what the mail needs. */
+.live-finished {
+  container-type: inline-size;
+}
+.live-both {
+  padding: 26px 26px 22px;
+}
+.live-sides {
+  display: grid;
+  gap: 24px;
+  align-items: center;
+}
+.live-sides canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+.live-sides canvas[hidden],
+.live-mail[hidden] {
+  display: none;
+}
+.live-words {
+  padding: 6px 10px;
+  font-size: var(--self-text-read);
+  line-height: 1.55;
+}
+.live-words p + p {
+  margin-top: 10px;
+}
+.live-mail {
+  display: grid;
+  gap: 2px;
+  padding: 14px 36px 24px;
+  border-top: 1px solid var(--self-line);
+  font-size: var(--self-text-label);
+}
+.live-field {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  align-items: center;
+  border-bottom: 1px solid var(--self-line);
+}
+.live-field span,
+.live-name span,
+.live-said {
+  color: var(--self-soft);
+}
+.live-field input {
+  width: 100%;
+  min-height: 40px;
+}
+.live-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: var(--self-idea);
+}
+.live-name input {
+  flex: 1 1 140px;
+  min-height: 36px;
+  font-weight: var(--self-strong);
+}
+.live-finished .live-name button {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--hb-paper);
+  color: var(--hb-hers);
+  font-weight: var(--self-strong);
+  cursor: pointer;
+}
+.live-goes {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  position: sticky;
+  bottom: 0;
+  justify-content: space-between;
+  margin: 8px -36px -24px;
+  padding: 10px 36px 20px;
+  background: var(--of, var(--hb-paper));
+}
+.live-said {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--self-text-note);
+}
+.live-said[data-how='no'] {
+  color: var(--hb-stop);
+}
+
+.live-finished .live-send {
+  flex: none;
+  min-height: 44px;
+  padding: 0 24px;
+  border-radius: 22px;
+  background: var(--hb-ink);
+  color: var(--hb-paper);
+  font-weight: var(--self-strong);
+  cursor: pointer;
+}
+.live-finished .live-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@container (min-width: 600px) {
+  .live-finished:not([data-one]) .live-sides {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .live-mail {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+  }
+  .live-mail > :not(.live-field),
+  .live-field:nth-of-type(-n + 2) {
+    grid-column: 1 / -1;
+  }
+  .live-field:nth-of-type(3) {
+    grid-template-columns: 112px 1fr;
+  }
+}
+
+/* A plan (live-plan-card.ts): what is said of all of it, what is found on the way, and where each part is from. */
+.live-plan .self-sub {
+  margin-bottom: 4px;
+}
+.live-plan-notes {
+  margin-bottom: 14px;
+  color: var(--self-soft);
+  font-size: var(--self-text-note);
+  line-height: 1.45;
+}
+.live-plan-notes b {
+  font-weight: var(--self-strong);
+  color: var(--hb-ink);
+}
+.live-plan :is(.live-plan-notes, .live-plan-about) a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.live-plan-finds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.live-plan-finds:empty {
+  display: none;
+}
+.live-plan-finds li {
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: var(--self-day);
+  font-size: var(--self-text-note);
+  animation: self-comes var(--vn-motion-duration-self-added) var(--vn-motion-easing-self-added);
+}
+.live-plan-foot {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.live-plan-about {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  color: var(--self-soft);
+  font-size: var(--self-text-note);
+  line-height: 1.45;
+}
+.live-plan-about b {
+  color: var(--hb-ink);
+  font-weight: var(--self-strong);
+}
+.live-plan .live-plan-calendar,
+.live-finished .live-along button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: var(--self-day);
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
+  cursor: pointer;
+}
+.live-plan .self-block:not([data-kind='free']) em {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-plan .self-block strong {
+  flex: none;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-plan .self-block:not([data-kind='free']) {
+  padding-block: 5px;
+}
+.live-plan .self-block[data-short]:not([data-kind='free']) {
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0;
+}
+.live-plan .self-block[data-short] strong {
+  flex: 0 1 auto;
+}
+.live-plan .self-block[data-short] .self-when {
+  flex: none;
+}
+.live-plan .self-block[data-meant] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--of, #8b7bd8) 55%, transparent);
+}
+.live-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 6px 20px;
+  margin-top: 18px;
+  font-size: var(--self-text-note);
+  line-height: 1.45;
+}
+.live-days[hidden],
+.live-along[hidden],
+.live-sides[hidden] {
+  display: none;
+}
+.live-days h3 {
+  grid-column: 1 / -1;
+  font-size: var(--self-text-letter);
+  font-weight: var(--self-strong);
+}
+.live-days h4 {
+  margin: 4px 0;
+  font-weight: var(--self-strong);
+}
+.live-days p + p {
+  margin-top: 7px;
+}
+.live-days p span {
+  display: block;
+  color: var(--self-soft);
+  font-size: var(--self-text-tiny);
+}
+.live-along {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.live-along span {
+  margin-right: 6px;
+  color: var(--self-soft);
+}
+.live-along button::before {
+  content: '+ ';
+}
+.live-finished .live-along button[aria-pressed='true'] {
+  background: var(--hb-ink);
+  color: var(--hb-paper);
+}
+.live-along button[aria-pressed='true']::before {
+  content: '✓ ';
+}
+/* Nothing of a letter goes along. */
+.live-sides:not(:has(canvas:not([hidden]))):not(:has(p)) {
+  display: none;
+}
+
+/* Their own week (live-week-card.ts), as a calendar is read: the hours down its side and the days over it stay where they are while the rest
+   is rolled. What only found room looks lighter than what has its time, and work is quiet behind it. */
+.live-week {
+  --side: 46px;
+  --hour: color-mix(in srgb, var(--hb-ink) 9%, transparent);
+  --paper: var(--of, var(--hb-paper));
+}
+.live-week[data-paper] {
+  --paper: var(--self-top);
+}
+.live-week[data-open] {
+  display: flex;
+  flex-direction: column;
+}
+.live-week .self-in {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 18px 16px 16px;
+}
+.live-week .self-in > :not(.live-cal) {
+  flex: none;
+  margin-inline: 10px;
+}
+.live-week .self-sub {
+  margin-block: 0 10px;
+}
+.live-week .live-plan-notes:empty {
+  display: none;
+}
+.live-cal-turns {
+  position: absolute;
+  top: 20px;
+  right: 16px;
+  display: flex;
+  gap: 4px;
+}
+.live-week .live-cal-turns button {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 17px;
+  background: var(--self-day);
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
+  cursor: pointer;
+}
+.live-cal {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  min-height: 260px;
+  border: 1px solid var(--hour);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.live-cal-more {
+  position: absolute;
+  right: 0;
+  left: var(--side);
+  z-index: 8;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  pointer-events: none;
+}
+.live-cal-more[data-later] {
+  bottom: 0;
+}
+.live-week .live-cal-more button {
+  overflow: hidden;
+  margin: 2px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--hb-ink);
+  color: var(--hb-paper);
+  font-size: var(--self-text-tiny);
+  font-weight: var(--self-strong);
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.live-cal-roll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.live-cal-sheet {
+  width: calc(var(--side) + (100% - var(--side)) * var(--many) / var(--seen, 7));
+}
+.live-cal-top {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  border-bottom: 1px solid var(--hour);
+  background: var(--paper);
+}
+.live-cal-row {
+  display: grid;
+  grid-template-columns: var(--side) 1fr;
+}
+.live-cal-row[hidden] {
+  display: none;
+}
+.live-cal-corner {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 5px 6px 0 0;
+  background: var(--paper);
+  color: var(--self-soft);
+  font-size: var(--self-text-tiny);
+  text-align: right;
+}
+.live-cal :is(.live-cal-heads, .live-cal-all) {
+  display: grid;
+  grid-template-columns: repeat(var(--many), minmax(0, 1fr));
+}
+.live-cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 0 6px;
+  font-size: var(--self-text-tiny);
+  line-height: 1.25;
+}
+.live-cal-day span {
+  color: var(--self-soft);
+  white-space: nowrap;
+}
+.live-cal-day b {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  font-size: var(--self-text-read);
+  font-weight: var(--self-strong);
+}
+.live-cal-day[data-today] span {
+  color: var(--hb-ink);
+  font-weight: var(--self-strong);
+}
+.live-cal-day[data-today] b {
+  background: var(--hb-ink);
+  color: var(--hb-paper);
+}
+.live-cal-day[data-over] {
+  opacity: 0.5;
+}
+.live-cal-all > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 24px;
+  padding: 1px 2px 4px;
+}
+.live-cal-all span {
+  overflow: hidden;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--hb-ink) 9%, transparent);
+  font-size: var(--self-text-tiny);
+  font-weight: var(--self-strong);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-cal-hours {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  background: var(--paper);
+}
+.live-cal-hours span {
+  display: block;
+  height: var(--tall);
+  padding-right: 6px;
+  color: var(--self-soft);
+  font-size: var(--self-text-tiny);
+  font-variant-numeric: tabular-nums;
+  line-height: 12px;
+  text-align: right;
+  translate: 0 -6px;
+}
+.live-week .self-days {
+  gap: 0;
+  background: repeating-linear-gradient(var(--hour) 0 1px, transparent 1px var(--tall));
+}
+.live-week .self-day {
+  border-left: 1px solid var(--hour);
+  border-radius: 0;
+}
+.live-week .self-day h3 {
+  display: none;
+}
+/* The night, and the days off, are quieter. */
+.live-week .self-day::after {
+  height: 100%;
+  border-radius: 0;
+  background: linear-gradient(
+    var(--self-day) calc(7 * var(--tall)),
+    transparent 0 calc(24 * var(--tall)),
+    var(--self-day) 0
+  );
+}
+.live-week .self-day[data-off] {
+  background: color-mix(in srgb, var(--self-day) 70%, transparent);
+}
+.live-week .self-blocks {
+  inset: 0;
+  touch-action: pan-x pan-y;
+}
+.live-week .self-blocks :is(.self-block, .self-ghost) {
+  margin: 0;
+  border-radius: 8px;
+  touch-action: none;
+}
+.live-cal-now {
+  position: absolute;
+  z-index: 4;
+  height: 2px;
+  background: var(--hb-stop);
+  pointer-events: none;
+}
+.live-cal-now::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: inherit;
+}
+.live-week .live-plan-foot {
+  margin-top: 12px;
+}
+.live-week .live-plan-about {
+  min-height: 0;
+}
+.live-week .self-block[data-mine]:not([data-kind='free'], [data-kind='train']) {
+  background: color-mix(in srgb, var(--hb-hers) 14%, var(--hb-paper));
+}
+.live-week .self-block[data-long]:not([data-kind='free'], [data-mine]) {
+  background: color-mix(in srgb, var(--hb-ink) 9%, var(--hb-paper));
+}
+.live-week .self-blocks .self-block:not([data-kind='free']) {
+  padding: 3px 3px 0 6px;
+}
+.live-week .self-block strong {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--self-text-tiny);
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.live-week .self-block .self-when {
+  font-size: var(--self-text-tiny);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.live-week .self-block em {
+  display: none;
+}
+/* An hour has room for its name and when it is, each in a line. */
+.live-week .self-block[data-short]:not([data-kind='free']) {
+  flex-direction: column;
+  gap: 0;
+  align-items: flex-start;
+  justify-content: center;
+  padding-block: 0;
+}
+.live-week .self-block[data-short] strong {
+  -webkit-line-clamp: 1;
+  line-height: 1.2;
+}
+.live-week .self-block[data-short] .self-when {
+  margin-top: -1px;
+  line-height: 1.1;
+}
+/* Less than an hour has one line: when it is, and what. */
+.live-week .self-blocks .self-block[data-low]:not([data-kind='free']) {
+  flex-direction: row-reverse;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-block: 0;
+}
+.live-week .self-block[data-low] strong {
+  font-size: var(--self-text-tiny);
+}
+
+/* A day away (live-trip-card.ts): where it is, how one gets there and what the sky does at its left, and the day step by step at its right. */
+.live-trip .self-days {
+  display: none;
+}
+.live-trip .live-plan-notes:empty {
+  display: none;
+}
+.live-trip .self-in {
+  padding: 24px 28px 22px;
+}
+.live-trip-both {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+  gap: 28px;
+  margin-top: 12px;
+  font-size: var(--self-text-note);
+  line-height: 1.45;
+}
+.live-trip-where {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+.live-trip :is(p, small) {
+  color: var(--self-soft);
+  font-size: var(--self-text-note);
+}
+.live-trip-both a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.live-trip-map {
+  overflow: hidden;
+  position: relative;
+  border-radius: 18px;
+  background: var(--self-day);
+}
+.live-trip-map[hidden],
+.live-trip-map:empty,
+.live-trip-where > :empty {
+  display: none;
+}
+.live-trip-sheet {
+  height: 200px;
+}
+.live-trip-map > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.live-trip-map > p {
+  padding: 0 14px 9px;
+  color: var(--self-soft);
+  font-size: var(--self-text-tiny);
+}
+.live-trip-map text {
+  fill: var(--hb-ink);
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
+}
+.live-trip-map .live-trip-sign {
+  font-size: var(--self-text-tiny);
+}
+.live-trip-line {
+  fill: none;
+  stroke: var(--hb-hers);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.live-trip-home {
+  fill: var(--hb-ink);
+}
+.live-trip-other {
+  fill: color-mix(in srgb, var(--hb-ink) 14%, var(--of, var(--hb-paper)));
+}
+.live-trip-chosen {
+  fill: color-mix(in srgb, var(--hb-hers) 55%, var(--of, var(--hb-paper)));
+}
+.live-trip-pin {
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 30%);
+  color: #2a2438;
+  font-size: var(--self-text-tiny);
+  font-weight: var(--self-strong);
+}
+.live-trip-pin[data-chosen] {
+  background: #7a63d8;
+  color: #fff;
+}
+.live-trip :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.live-trip-hours {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  margin-bottom: 6px !important;
+}
+.live-trip-hours li {
+  display: grid;
+  justify-items: center;
+  font-size: var(--self-text-note);
+  font-variant-numeric: tabular-nums;
+}
+.live-trip-hours span {
+  color: var(--self-soft);
+}
+.live-trip-hours b {
+  font-weight: var(--self-strong);
+}
+.live-trip-hours small {
+  min-height: 18px;
+  color: var(--live-wet, #3d74b8);
+  font-size: var(--self-text-tiny);
+}
+[data-evening] .live-trip-hours small {
+  --live-wet: #9cc4f2;
+}
+.live-trip-hours svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+.live-sky-sun {
+  fill: #f2b64a;
+}
+.live-sky-cloud {
+  fill: color-mix(in srgb, var(--hb-ink) 32%, var(--of, var(--hb-paper)));
+}
+.live-sky-rain {
+  stroke: #4f8fd6;
+}
+.live-sky-snow {
+  stroke: #7fb4e8;
+  stroke-width: 3;
+}
+.live-sky-fog {
+  stroke: color-mix(in srgb, var(--hb-ink) 40%, transparent);
+}
+.live-sky-bolt {
+  stroke: #e3a02c;
+}
+.live-trip-train h3 {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: var(--self-text-note);
+  font-weight: var(--self-strong);
+}
+.live-trip-train + .live-trip-train {
+  margin-top: 12px;
+}
+.live-trip-rides {
+  margin: 4px 0 !important;
+  padding: 8px 12px !important;
+  border-radius: 14px;
+  background: var(--self-day);
+}
+.live-trip-rides li + li {
+  margin-top: 4px;
+}
+.live-trip-rides b {
+  font-variant-numeric: tabular-nums;
+}
+.live-trip-rides i {
+  margin: 0 4px;
+  color: var(--self-soft);
+  font-style: normal;
+}
+.live-trip-others button {
+  min-height: 26px;
+  margin-left: 6px;
+  padding: 0 9px;
+  border-radius: 13px;
+  background: var(--self-day);
+  color: var(--hb-ink);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.live-trip-way > p {
+  margin-top: 6px;
+}
+.live-trip-way > p:first-child {
+  margin-top: 0;
+}
+.live-trip-spots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0 -8px !important;
+}
+.live-trip-spots li {
+  padding: 5px 8px 6px;
+  border-radius: 12px;
+}
+.live-trip-spots li:hover {
+  background: var(--self-day);
+}
+.live-trip-spots li:has([aria-pressed='true']) {
+  background: color-mix(in srgb, var(--hb-hers) 22%, transparent);
+}
+.live-trip-spots button {
+  display: grid;
+  grid-template-columns: 14px auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.live-trip-spots span {
+  color: var(--self-soft);
+  font-variant-numeric: tabular-nums;
+}
+.live-trip-spots b {
+  font-weight: var(--self-strong);
+}
+.live-trip-spots small {
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+.live-trip .live-trip-spots :is(p, small, a) {
+  font-size: var(--self-text-tiny);
+  text-wrap: nowrap;
+  white-space: nowrap;
+}
+.live-trip-spots p {
+  overflow: hidden;
+  margin-left: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-trip-spots [data-far] b {
+  font-weight: 500;
+  opacity: 0.75;
+}
+.live-trip-steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 18px;
+  padding: 0 8px 11px 0;
+  border-radius: 12px;
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-self-half);
+}
+.live-trip-steps li[data-on] {
+  opacity: 1;
+}
+/* The day runs down between the hours and what is done in them. */
+.live-trip-steps li::before {
+  position: absolute;
+  top: 6px;
+  bottom: -6px;
+  left: 66px;
+  width: 2px;
+  background: color-mix(in srgb, var(--hb-ink) 14%, transparent);
+  content: '';
+}
+.live-trip-steps li:last-child::before {
+  display: none;
+}
+.live-trip-steps li::after {
+  position: absolute;
+  top: 6px;
+  left: 62px;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--hb-hers);
+  content: '';
+}
+.live-trip-steps li[data-kind='free']::after {
+  background: color-mix(in srgb, var(--hb-ink) 30%, transparent);
+}
+.live-trip-steps li[data-meant] b {
+  text-decoration: underline;
+  text-decoration-color: var(--hb-hers);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 3px;
+}
+.live-trip-when {
+  display: grid;
+  align-content: start;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--self-strong);
+}
+.live-trip-when small {
+  font-size: var(--self-text-tiny);
+  font-weight: 400;
+}
+.live-trip-steps b {
+  font-size: var(--self-text-label);
+  font-weight: var(--self-strong);
+}
+.live-trip-steps p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--hb-ink);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.live-trip-steps p:empty {
+  display: none;
+}
+/* How sure it is has a line of its own, whatever else is said of it. */
+.live-trip-steps li > :last-child > :is(small, em, span):last-child {
+  display: block;
+}
+.live-plan .live-week-trip {
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--self-day);
+  color: var(--hb-ink);
+  font-weight: var(--self-strong);
+  cursor: pointer;
+}
+@media (width < 720px) {
+  .live-trip-both {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Pressed, the way opens on a map as large as the page (live-route-card.ts), and photos of the place beside it (live-photos.ts). */
+.live-trip .live-trip-map > svg {
+  cursor: pointer;
+}
+:is(.live-trip-looks, .live-route-tools, .live-route-foot) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.self-thing :is(.live-trip-looks, .live-route-tools, .live-route-foot) :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--self-day);
+  color: inherit;
+  font-size: 13.5px;
+  font-weight: 560;
+  text-decoration: none;
+  cursor: pointer;
+}
+.live-route-in,
+.live-photos-in,
+.live-pages-in {
+  padding: 24px 28px 22px;
+}
+.live-route-in {
+  display: grid;
+  gap: 12px;
+}
+.live-route-in > :is(h2, p) {
+  margin: 0;
+}
+.live-route-tools i {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: color-mix(in srgb, currentcolor 18%, transparent);
+}
+.live-route-tools i:last-child {
+  display: none;
+}
+.self-thing .live-route-tools button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--hb-hers) 24%, var(--of, var(--hb-paper)));
+}
+.live-route-both {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 20px;
+}
+.live-route[data-alone] .live-route-both {
+  grid-template-columns: minmax(0, 1fr);
+}
+.live-route-map {
+  overflow: hidden;
+  height: clamp(280px, calc(100vh - 470px), 560px);
+  border-radius: 18px;
+  background: var(--self-day);
+}
+.live-route-map iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+/* Not open, a press on it opens it: the map doesn't take it. */
+.live-route:not([data-shown]) iframe,
+.live-photos:not([data-shown]) .live-photos-google {
+  pointer-events: none;
+}
+.live-route-map p {
+  max-width: 460px;
+  margin: 24px auto 0;
+  padding: 0 24px;
+  color: var(--self-soft);
+  font-size: 14px;
+  text-align: center;
+}
+.live-route-steps {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.live-route-steps[hidden] {
+  display: none;
+}
+.self-thing .live-route-steps :is(button, div) {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 0 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+}
+.self-thing .live-route-steps button {
+  cursor: pointer;
+}
+.self-thing .live-route-steps button:hover {
+  background: var(--self-day);
+}
+.self-thing .live-route-steps button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--hb-hers) 18%, var(--of, var(--hb-paper)));
+}
+.live-route-steps :is(span, small) {
+  color: var(--self-soft);
+  font-size: 13px;
+}
+.live-route-steps b {
+  font-weight: 560;
+}
+.live-route-steps small {
+  grid-column: 2;
+}
+.live-route-foot a {
+  margin-left: auto;
+}
+.live-photos-both {
+  display: grid;
+  gap: 18px;
+  margin-top: 14px;
+}
+.live-photos-google[hidden] {
+  display: none;
+}
+.live-photos-all:empty {
+  display: none;
+}
+.live-photos-both:has(.live-photos-google:not([hidden])):has(.live-photos-all:not(:empty)) {
+  grid-template-columns: 340px minmax(0, 1fr);
+}
+.live-photos-google {
+  overflow: auto;
+  max-height: calc(100vh - 320px);
+  border-radius: 16px;
+}
+.live-photos-google gmp-place-details {
+  width: 100%;
+}
+.live-photos-all {
+  overflow: auto;
+  max-height: calc(100vh - 330px);
+  columns: 2;
+  column-gap: 14px;
+}
+.live-photos-all:has(> :only-child) {
+  columns: 1;
+}
+.live-photos-all figure {
+  margin: 0 0 14px;
+  break-inside: avoid;
+}
+.live-photos-all img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  border-radius: 14px;
+  background: var(--self-day);
+  object-fit: cover;
+}
+.live-photos-all figcaption {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.live-photos-all small,
+.live-photos-foot {
+  color: var(--self-soft);
+  font-size: 12px;
+}
+.live-photos a,
+.live-pages p a {
+  color: inherit;
+}
+.live-pages-all {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.live-pages-all a {
+  color: inherit;
+  font-weight: 560;
+  text-underline-offset: 3px;
+}
+.live-pages-all small {
+  margin-left: 8px;
+  color: var(--self-soft);
+  font-weight: 400;
+}
+.live-pages-all p {
+  margin: 4px 0 0;
+  color: var(--self-soft);
+  font-size: 14px;
+  line-height: 1.45;
+}
+@media (width < 760px) {
+  .live-route-both,
+  .live-photos-both:has(.live-photos-google:not([hidden])):has(.live-photos-all:not(:empty)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-route-map {
+    order: -1;
+  }
+  .live-photos-all {
+    columns: 1;
+  }
+}

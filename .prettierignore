@@ -13,6 +13,7 @@ apps/execution-host/
 scripts/**/*.mjs
 tests/
 # Generated, third-party or build output
+apps/studio/live/page/
 packages/contracts/openapi/openapi.json
 packages/contracts/src/generated-types.ts
 packages/contracts/src/specialists.generated.ts

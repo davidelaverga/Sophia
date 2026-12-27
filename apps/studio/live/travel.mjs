@@ -1,0 +1,385 @@
+// What is so about getting somewhere: where it is, how long the way takes, which trains go, what the sky and the snow will be like. Asked of
+// services that know it, and never of a model. With a key of Google's it is Google's (places, routes, trains, the hours of the day); without
+// one the way is OpenStreetMap's (OSRM) and the sky is Open-Meteo's, which has the snow in either case, and no train is known.
+// Nothing about the person goes along: only a place, a date and an hour.
+const HOUR = 3_600_000
+const WAIT = 12_000
+const OPEN = 'https://api.open-meteo.com/v1/forecast'
+const FROM = {
+  google: { name: 'Google Maps', url: 'https://www.google.com/maps' },
+  osrm: { name: 'OpenStreetMap, OSRM', url: 'https://www.openstreetmap.org/copyright' },
+  open: { name: 'Open-Meteo', url: 'https://open-meteo.com/' },
+}
+const pad = (n) => String(n).padStart(2, '0')
+/** That hour of that day, where the person is. */
+export const momentOf = (date, hour) => {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d, Math.floor(hour), Math.round((hour % 1) * 60))
+}
+/** The hour a moment has, counted from the beginning of that day: 25 is one o'clock in the night after. */
+export const hourAt = (date, moment) => (new Date(moment).getTime() - momentOf(date, 0).getTime()) / HOUR
+const seconds = (duration) => Number(String(duration ?? '').replace(/s$/u, '')) || 0
+
+/* ── Trains, as Google gives them ── */
+const TRAINS = new Set([
+  'HEAVY_RAIL',
+  'HIGH_SPEED_TRAIN',
+  'LONG_DISTANCE_TRAIN',
+  'COMMUTER_TRAIN',
+  'RAIL',
+  'INTERCITY_RAIL',
+])
+/** One connection: when it goes and arrives, and each train of it; null where there is no train in it. */
+export function connectionOf(route, date) {
+  const steps = (route.legs ?? []).flatMap(({ steps: some = [] }) => some)
+  const rides = steps.flatMap(({ transitDetails: is }) => {
+    if (!is?.stopDetails?.departureTime || !is.stopDetails.arrivalTime) return []
+    const line = is.transitLine ?? {}
+    return [
+      {
+        from: is.stopDetails.departureStop?.name ?? '',
+        to: is.stopDetails.arrivalStop?.name ?? '',
+        leaves: hourAt(date, is.stopDetails.departureTime),
+        arrives: hourAt(date, is.stopDetails.arrivalTime),
+        line: line.nameShort || line.name || '',
+        company: line.agencies?.[0]?.name ?? '',
+        url: line.agencies?.[0]?.uri ?? '',
+        isTrain: TRAINS.has(line.vehicle?.type ?? ''),
+        stops: is.stopCount ?? 0,
+      },
+    ]
+  })
+  if (!rides.some(({ isTrain }) => isTrain)) return null
+  const [first, last] = [rides[0], rides.at(-1)]
+  // Before the first and after the last of them one walks.
+  const walks = (some) =>
+    some.reduce((all, step) => all + (step.transitDetails ? 0 : seconds(step.staticDuration)), 0) / 3600
+  const at = steps.findIndex(({ transitDetails }) => transitDetails)
+  const end = steps.findLastIndex(({ transitDetails }) => transitDetails)
+  return {
+    leaves: first.leaves,
+    arrives: last.arrives,
+    changes: rides.length - 1,
+    before: walks(steps.slice(0, at)),
+    after: walks(steps.slice(end + 1)),
+    fare: route.localizedValues?.transitFare?.text ?? '',
+    rides,
+  }
+}
+/** Nobody changes more often to be on the way for longer; nor, leaving at the same time, to be there later. */
+const isWorse = (one, other) =>
+  (one.changes > other.changes && one.leaves <= other.leaves && one.arrives >= other.arrives) ||
+  (one.changes >= other.changes && one.leaves === other.leaves && one.arrives > other.arrives)
+/** Each once, as they go. */
+export function inOrder(some, called) {
+  const key = ({ leaves, arrives }) => `${leaves.toFixed(3)} ${arrives.toFixed(3)}`
+  return [...new Map(some.filter(Boolean).map((one) => [key(one), one])).values()]
+    .toSorted((a, b) => a.leaves - b.leaves || a.arrives - b.arrives)
+    .filter((one, _, all) => !all.some((other) => isWorse(one, other)))
+    .map((one, i) => ({ id: `${called}${String(i + 1)}`, ...one }))
+}
+
+/* ── The sky ── */
+const WMO = [
+  [[0, 1], 'clear'],
+  [[2], 'some clouds'],
+  [[3], 'cloudy'],
+  [[45, 48], 'fog'],
+  [[71, 73, 75, 77, 85, 86], 'snow'],
+  [[95, 96, 99], 'thunder'],
+]
+const skyOf = (code) => WMO.find(([codes]) => codes.includes(code))?.[1] ?? 'rain'
+/** What Google calls it, in as few kinds. */
+function kindOf(type = '') {
+  if (/SNOW|FLURR|BLIZZARD/u.test(type)) return 'snow'
+  if (/THUNDER/u.test(type)) return 'thunder'
+  if (/RAIN|SHOWER|DRIZZLE|HAIL|SLEET/u.test(type)) return 'rain'
+  if (/FOG|HAZE|MIST/u.test(type)) return 'fog'
+  if (/^CLEAR|MOSTLY_CLEAR/u.test(type)) return 'clear'
+  return /PARTLY/u.test(type) ? 'some clouds' : 'cloudy'
+}
+const BY_DAY = { from: 7, to: 21 }
+/** The hours of that day from Open-Meteo, and how much snow lies and falls. */
+export function openSky(is, date) {
+  const { hourly: h } = is
+  const at = h.time.flatMap((time, i) => (time.startsWith(date) ? [{ i, hour: Number(time.slice(11, 13)) }] : []))
+  const hours = at
+    .filter(({ hour }) => hour >= BY_DAY.from && hour <= BY_DAY.to)
+    .map(({ i, hour }) => ({
+      hour,
+      temp: h.temperature_2m[i],
+      sky: skyOf(h.weather_code[i]),
+      wet: h.precipitation_probability?.[i] ?? null,
+      wind: h.wind_speed_10m?.[i] ?? null,
+    }))
+  const noon = at.find(({ hour }) => hour === 12)?.i
+  const lies = noon === undefined ? null : h.snow_depth?.[noon]
+  const falls = at.reduce((all, { i }) => all + (h.snowfall?.[i] ?? 0), 0)
+  return {
+    hours,
+    snow: {
+      depth: lies === null || lies === undefined ? null : Math.round(lies * 100),
+      falls: Math.round(falls * 10) / 10,
+    },
+    height: is.elevation ?? null,
+  }
+}
+
+/** How much of what was said to be around it is around that one. */
+const around = ({ country, admin1, admin2, admin3, name }, parts) => {
+  const its = [country, admin1, admin2, admin3, name].filter(Boolean).join(' ').toLowerCase()
+  return parts.filter((part) => its.includes(part.toLowerCase())).length
+}
+
+/** Why, in Google's one word for it, such as API_KEY_INVALID. */
+const reasonOf = (is) => is?.error?.details?.find(({ reason }) => reason)?.reason ?? is?.error?.status ?? ''
+
+export function traveller({ key, get = globalThis.fetch, note = () => {}, now = () => new Date() }) {
+  async function asks(what, url, more = {}, signal = undefined) {
+    const stop = AbortSignal.timeout(WAIT)
+    const res = await get(url, { ...more, signal: signal ? AbortSignal.any([signal, stop]) : stop })
+    const is = await res.json().catch(() => null)
+    if (!res.ok) throw new Error(`${what}: ${String(res.status)} ${reasonOf(is)}`.trim())
+    return is
+  }
+  const google = (what, url, mask, body, signal) =>
+    asks(
+      what,
+      url,
+      {
+        ...(body && { method: 'POST', body: JSON.stringify(body) }),
+        headers: {
+          'content-type': 'application/json',
+          'x-goog-api-key': key,
+          ...(mask && { 'x-goog-fieldmask': mask }),
+        },
+      },
+      signal,
+    )
+  /** The first of them that answers; what doesn't is told where the test runs, and never made up. */
+  async function either(...ways) {
+    for (const way of ways.filter(Boolean)) {
+      try {
+        const is = await way()
+        if (is) return is
+      } catch (error) {
+        if (error?.name === 'AbortError') throw error
+        note(`Not answered: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    return null
+  }
+
+  /** Where it is. */
+  const locates = (name, signal) =>
+    either(
+      key &&
+        (async () => {
+          const { places: [one] = [] } = await google(
+            'places',
+            'https://places.googleapis.com/v1/places:searchText',
+            'places.id,places.location,places.googleMapsUri',
+            { textQuery: name, pageSize: 1 },
+            signal,
+          )
+          return (
+            one && {
+              id: one.id ?? '',
+              lat: one.location.latitude,
+              lng: one.location.longitude,
+              url: one.googleMapsUri ?? '',
+            }
+          )
+        }),
+      async () => {
+        // Its towns are known by their own name, and which of those with that name it is, by what is around it.
+        const parts = name.split(',').map((part) => part.trim())
+        for (const part of parts.slice(0, 3)) {
+          const at = `https://geocoding-api.open-meteo.com/v1/search?count=10&name=${encodeURIComponent(part)}`
+          const { results = [] } = await asks('geocoding', at, {}, signal)
+          const [one] = results.toSorted((a, b) => around(b, parts) - around(a, parts))
+          if (one) return { lat: one.latitude, lng: one.longitude, url: '' }
+        }
+        return null
+      },
+    )
+  const point = ({ lat, lng }) => ({ location: { latLng: { latitude: lat, longitude: lng } } })
+  /** By car, leaving then. */
+  const drives = (from, to, leaves, signal) =>
+    either(
+      key &&
+        (async () => {
+          const { routes: [one] = [] } = await google(
+            'routes',
+            'https://routes.googleapis.com/directions/v2:computeRoutes',
+            'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline',
+            {
+              origin: point(from),
+              destination: point(to),
+              travelMode: 'DRIVE',
+              ...(leaves > now() && { routingPreference: 'TRAFFIC_AWARE', departureTime: leaves.toISOString() }),
+            },
+            signal,
+          )
+          return (
+            one && {
+              hours: seconds(one.duration) / 3600,
+              km: Math.round(one.distanceMeters / 1000),
+              line: one.polyline?.encodedPolyline ?? '',
+              traffic: true,
+              source: FROM.google,
+            }
+          )
+        }),
+      async () => {
+        const at = `${String(from.lng)},${String(from.lat)};${String(to.lng)},${String(to.lat)}`
+        const { routes: [one] = [] } = await asks(
+          'osrm',
+          `https://router.project-osrm.org/route/v1/driving/${at}?overview=simplified&geometries=polyline`,
+          {},
+          signal,
+        )
+        return (
+          one && {
+            hours: one.duration / 3600,
+            km: Math.round(one.distance / 1000),
+            line: one.geometry,
+            traffic: false,
+            source: FROM.osrm,
+          }
+        )
+      },
+    )
+  /** The trains at that time, from Google's timetables; none where there is no key, or where it knows none. */
+  async function trainsAt(from, to, date, when, signal) {
+    const { routes = [] } = await google(
+      'trains',
+      'https://routes.googleapis.com/directions/v2:computeRoutes',
+      'routes.legs.steps.transitDetails,routes.legs.steps.staticDuration,routes.localizedValues.transitFare',
+      {
+        origin: point(from),
+        destination: point(to),
+        travelMode: 'TRANSIT',
+        computeAlternativeRoutes: true,
+        transitPreferences: { allowedTravelModes: ['TRAIN'] },
+        ...when,
+      },
+      signal,
+    )
+    return routes.map((route) => connectionOf(route, date))
+  }
+  /** Those of a day, there in the morning and back in the evening; `by` is when they have to be home. */
+  async function trains(from, to, { there, back, leave = 7.5, by = null }, signal) {
+    if (!key) return null
+    const go = (hour) => ({ departureTime: momentOf(there, hour).toISOString() })
+    const some = (called, asked) =>
+      Promise.all(asked.map((one) => one().catch((error) => (note(`Trains: ${error.message}`), [])))).then((all) =>
+        inOrder(all.flat(), called),
+      )
+    const home = by === null ? [16.5, 18, 19.5] : null
+    const [out, returns] = await Promise.all([
+      some(
+        't',
+        [leave, leave + 1.5, leave + 3].map((hour) => () => trainsAt(from, to, there, go(hour), signal)),
+      ),
+      some(
+        'r',
+        home
+          ? home.map(
+              (hour) => () => trainsAt(to, from, back, { departureTime: momentOf(back, hour).toISOString() }, signal),
+            )
+          : [by, by - 1.25].map(
+              (hour) => () => trainsAt(to, from, back, { arrivalTime: momentOf(back, hour).toISOString() }, signal),
+            ),
+      ),
+    ])
+    const inTime = by === null ? returns : returns.filter(({ arrives, after }) => arrives + after <= by + 0.02)
+    return out.length > 0 && inTime.length > 0 ? { there: out, back: inTime, source: FROM.google } : null
+  }
+  /** The hours of that day there, and the snow; nothing where it is too far away to be told. */
+  async function sky({ lat, lng }, date, signal) {
+    const far = (momentOf(date, 12).getTime() - now().getTime()) / (24 * HOUR)
+    if (far > 15 || far < -1) return null
+    const fields = 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m,snowfall,snow_depth'
+    const [open, own] = await Promise.all([
+      either(async () => {
+        const at = `${OPEN}?latitude=${String(lat)}&longitude=${String(lng)}&hourly=${fields}&start_date=${date}&end_date=${date}&timezone=auto`
+        return openSky(await asks('open-meteo', at, {}, signal), date)
+      }),
+      far < 9.5 && key ? either(() => googleSky({ lat, lng }, date, signal)) : null,
+    ])
+    if (!open && !own) return null
+    return {
+      hours: own ?? open.hours,
+      snow: open?.snow ?? null,
+      height: open?.height ?? null,
+      source: own ? FROM.google : FROM.open,
+      snowSource: open ? FROM.open : null,
+    }
+  }
+  async function googleSky({ lat, lng }, date, signal) {
+    const until = Math.ceil((momentOf(date, 22).getTime() - now().getTime()) / HOUR)
+    if (until < 1 || until > 240) return null
+    const hours = []
+    let page = ''
+    do {
+      const at = `https://weather.googleapis.com/v1/forecast/hours:lookup?location.latitude=${String(lat)}&location.longitude=${String(lng)}&hours=${String(until)}&pageSize=24${page && `&pageToken=${encodeURIComponent(page)}`}`
+      const is = await google('weather', at, '', null, signal)
+      hours.push(...(is.forecastHours ?? []))
+      page = is.nextPageToken ?? ''
+    } while (page && hours.length < until)
+    const its = hours.flatMap((h) => {
+      const { year, month, day, hours: hour = 0 } = h.displayDateTime ?? {}
+      if (`${String(year)}-${pad(month)}-${pad(day)}` !== date || hour < BY_DAY.from || hour > BY_DAY.to) return []
+      return [
+        {
+          hour,
+          temp: h.temperature?.degrees ?? null,
+          sky: kindOf(h.weatherCondition?.type),
+          wet: h.precipitation?.probability?.percent ?? null,
+          wind: h.wind?.speed?.value ?? null,
+        },
+      ]
+    })
+    return its.length > 0 ? its : null
+  }
+  /** Whether each of Google's services answers with this key, asked once at the start: what is refused is said plainly. */
+  async function checks() {
+    if (!key) return {}
+    const [genoa, turin] = [
+      { lat: 44.417, lng: 8.921 },
+      { lat: 45.062, lng: 7.678 },
+    ]
+    const tries = {
+      Places: () =>
+        google('places', 'https://places.googleapis.com/v1/places:searchText', 'places.id', {
+          textQuery: 'Genova',
+          pageSize: 1,
+        }),
+      Routes: () =>
+        google('routes', 'https://routes.googleapis.com/directions/v2:computeRoutes', 'routes.duration', {
+          origin: point(genoa),
+          destination: point(turin),
+          travelMode: 'DRIVE',
+        }),
+      Weather: () =>
+        google(
+          'weather',
+          'https://weather.googleapis.com/v1/forecast/hours:lookup?location.latitude=44.417&location.longitude=8.921&hours=1',
+          '',
+          null,
+        ),
+    }
+    const all = await Promise.all(
+      Object.entries(tries).map(async ([name, one]) => [
+        name,
+        await one().then(
+          () => 'ok',
+          (error) => error.message,
+        ),
+      ]),
+    )
+    return Object.fromEntries(all)
+  }
+  return { locates, drives, trains, sky, checks, has: Boolean(key) }
+}

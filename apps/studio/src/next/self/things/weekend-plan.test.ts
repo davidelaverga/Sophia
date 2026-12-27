@@ -136,4 +136,33 @@ describe('where it is let go', () => {
     assert.equal(dayName(['Friday 5'], 0), 'Friday')
     assert.equal(dayName(['Friday 5'], 3), '')
   })
+
+  it('keeps to the hours of each day, and says which they are', () => {
+    const open = [
+      { day: 0, from: 10, until: 18 },
+      { day: 2, from: 10, until: 13 },
+    ]
+    const of = plan({ walk: { open } })
+    assert.match(
+      refuses(to('walk', 1, 14), of).why,
+      /closed on Saturday. It’s open Friday 10:00 to 18:00, Sunday 10:00 to 13:00/u,
+    )
+    assert.match(refuses(to('walk', 0, 17), of).why, /On Friday it’s open 10:00 to 18:00/u)
+    assert.equal(fits(of, to('walk', 0, 15)).no, false)
+  })
+  it('moves nothing out of its hours to make room', () => {
+    const of = plan({ walk: { open: [{ day: 0, from: 16, until: 18 }] } })
+    assert.match(refuses(to('dinner', 0, 15.5), of).why, /^The walk would have to make way/u)
+  })
+  it('says of a way that is no train how one goes', () => {
+    const goes = { leaves: 'You leave', arrives: 'You get there', why: 'Tell me when you want to leave instead.' }
+    const of = plan({ train: { goes }, home: { goes } })
+    assert.deepEqual(
+      [refuses(to('train', 0, 12), of).says, refuses(to('train', 0, 12), of).why],
+      ['You leave at 10:00', goes.why],
+    )
+    assert.match(refuses(to('lunch', 0, 11), of).why, /^You get there at 12:00/u)
+    assert.equal(refuses(to('breakfast', 2, 12), of).says, 'You’d be on the way home')
+  })
+  it('tells the quarters as well', () => assert.equal(clock(8.25), '8:15'))
 })
