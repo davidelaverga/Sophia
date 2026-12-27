@@ -6,8 +6,8 @@ export const refs = []
 let changed = () => {}
 export const onChange = (f) => { changed = f }
 const cards = $('#cards')
-const TAKES = { picture: ['look', 'layout', 'idea', 'ours'], link: ['look', 'layout', 'idea', 'ours'], document: ['facts', 'look'] }
-const WORD = { look: 'Look', layout: 'Layout', idea: 'Idea', facts: 'Facts', ours: 'It is ours' }
+const TAKES = { picture: ['look', 'idea', 'layout', 'redo', 'ours'], link: ['redo', 'look', 'idea', 'layout', 'ours'], document: ['facts', 'look'] }
+const WORD = { look: 'Look', layout: 'Layout', idea: 'Idea', facts: 'Facts', ours: 'It is ours', redo: 'Make it new' }
 export const numberOf = (r) => refs.indexOf(r) + 1
 
 // ---------- arriving ----------
@@ -18,7 +18,18 @@ export function bring(files) {
     else add('picture', f.name, async () => { throw new Error('Only pictures and PDFs can be read for now. Save it as a PDF and bring that.') })
   }
 }
-export const bringLink = (typed) => add('link', typed.replace(/^https?:\/\//, '').replace(/\/$/, ''), (r) => readLink(r, typed))
+const plainLink = (s) => String(s).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/#?]+$/, '')
+/** The same link twice would count twice, so it is only shown again. */
+function again(r) {
+  r.el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  r.el.classList.add('again')
+  setTimeout(() => r.el.classList.remove('again'), 1600)
+}
+export function bringLink(typed) {
+  const old = refs.find((r) => r.state !== 'error' && [r.typed, r.url].some((u) => u && plainLink(u) === plainLink(typed)))
+  return old ? again(old) : addLink(typed)
+}
+const addLink = (typed) => add('link', typed.replace(/^https?:\/\//, '').replace(/\/$/, ''), (r) => readLink(r, typed))
 
 function add(kind, name, read) {
   const r = { id: crypto.randomUUID(), kind, name, state: 'reading', takes: {}, touched: false, stop: new AbortController(), el: el('article', { class: `card ${kind}` }) }
@@ -48,7 +59,7 @@ export function follow(take) {
   for (const t of take) {
     const r = refs[t.n - 1]
     if (!r || r.touched || r.state !== 'ready') continue
-    const next = Object.fromEntries(TAKES[r.kind].map((k) => [k, Boolean(t[k])]))
+    const next = Object.fromEntries(TAKES[r.kind].map((k) => [k, Boolean(t[k]) || (k === 'ours' && Boolean(t.redo))]))
     if (next.look && !r.card) { next.look = false; lookAtPages(r, next); continue }
     if (JSON.stringify(next) !== JSON.stringify(r.takes)) { r.takes = next; draw(r) }
   }
@@ -67,6 +78,7 @@ async function readPicture(r, file) {
   r.card = await ask('look', { from: 'a picture', pictures: r.pictures, colours: r.colours }, { signal: r.stop.signal })
 }
 async function readLink(r, typed) {
+  r.typed = typed
   const site = await ask('visit', { url: typed }, { tell: (t) => waiting(r, t), signal: r.stop.signal })
   if (site.picture) { // the link points straight at a picture
     r.kind = 'picture'
@@ -78,7 +90,10 @@ async function readLink(r, typed) {
     r.card = await ask('look', { from: 'a picture', pictures: r.pictures, colours: r.colours }, { signal: r.stop.signal })
     return
   }
+  const twin = refs.find((x) => x !== r && x.url && plainLink(x.url) === plainLink(site.url))
+  if (twin) { queueMicrotask(() => { drop(r); again(twin) }); throw new Error('This page is already there.') }
   const first = jpeg(site.first)
+  r.words = site.made?.words ?? ''
   Object.assign(r, { name: site.host, url: site.url, thumb: first, whole: site.whole && jpeg(site.whole), pictures: [first, site.whole && jpeg(site.whole), (site.menu ?? site.phone) && jpeg(site.menu ?? site.phone)].filter(Boolean), colours: (await picture(first)).colours })
   waiting(r, 'Looking at it')
   r.card = await ask('look', { from: 'a website', pictures: r.pictures, colours: r.colours, page: site.made }, { signal: r.stop.signal })
@@ -178,7 +193,8 @@ function lookParts(r) {
       el('p', { class: 'small' }, el('b', null, 'Worth keeping: '), look.detail)),
     r.card.idea && r.kind !== 'document' && el('div', { class: `part${r.takes.idea ? '' : ' off'}` }, el('p', { class: 'small' }, el('b', null, 'Idea: '), r.card.idea)),
     el('div', { class: `part layout${r.takes.layout ? '' : ' off'}` }, layoutDrawing(layout, r.name), el('p', { class: 'small' }, el('b', null, 'Layout: '), layout.idea)),
-    names.length > 0 && !r.takes.ours && el('p', { class: 'small soft' }, `Stays out: ${names.slice(0, 5).join(', ')}, and every logo, photo and sentence.`),
+    r.takes.redo && el('p', { class: 'small' }, el('b', null, 'To be made anew: '), 'its name, its words and what it does stay. How it looks does not.'),
+    names.length > 0 && !r.takes.ours && !r.takes.redo && el('p', { class: 'small soft' }, `Stays out: ${names.slice(0, 5).join(', ')}, and every logo, photo and sentence.`),
   ]
 }
 function factList(r) {
@@ -215,11 +231,12 @@ export function chosen(wish) {
   const looks = ready.filter((r) => r.card && r.takes.look)
   const layouts = ready.filter((r) => r.card && r.takes.layout)
   const ideas = ready.filter((r) => r.card && r.takes.idea)
+  const redos = ready.filter((r) => r.card && r.takes.redo)
   const docs = ready.filter((r) => r.facts && r.takes.facts)
   // A name that also stands in the person's own document or sentence is theirs, so it may be used.
   const own = same(`${docs.flatMap((r) => r.text).join(' ')} ${wish}`)
   return {
-    ready, looks, layouts, ideas, docs,
+    ready, looks, layouts, ideas, redos, docs,
     own: [...new Set(ready.filter((r) => r.card && r.takes.ours).flatMap((r) => r.card.names))],
     facts: docs.flatMap((r) => r.facts.filter((f) => f.on).map((f) => ({ text: f.text, quote: f.quote, page: f.page, from: r.name }))),
     words: docs.flatMap((r) => r.words),

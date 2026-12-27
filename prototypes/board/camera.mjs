@@ -243,7 +243,7 @@ const DIGEST = `(() => {
   const meta = (k) => document.querySelector('meta[name="' + k + '"], meta[property="' + k + '"]')?.content?.slice(0, 120)
   const logo = document.querySelector('header img[alt], a[href="/"] img[alt], nav img[alt]')?.alt?.slice(0, 60)
   return {
-    title: document.title.slice(0, 160), site: meta('og:site_name') || meta('application-name') || '', logo: logo || '', text: document.body.innerText.length,
+    title: document.title.slice(0, 160), site: meta('og:site_name') || meta('application-name') || '', logo: logo || '', text: document.body.innerText.length, words: document.body.innerText.replace(/\\s+/g, ' ').trim().slice(0, 1500),
     page: hex(getComputedStyle(document.body).backgroundColor) || hex(getComputedStyle(document.documentElement).backgroundColor) || '#ffffff',
     fonts: [...new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')))].slice(0, 12),
     type: top(type, 14), ink: top(ink, 8), fills: top(fill, 10), lines: top(line, 6), radius: top(radius, 7), shadows: top(shadow, 5), gradients: top(grads, 4), controls: top(control, 8), spacing: top(space, 10), widths: top(widths, 4),

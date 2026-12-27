@@ -95,7 +95,7 @@ const stack = (name, fonts) => `"${name}", ${fonts[name]?.kind === 'serif' ? 'Ge
 export const vars = (v, fonts) => ({ ...Object.fromEntries(Object.entries(v.colours).map(([k, x]) => [`--${k}`, x])), '--base': `${v.base}px`, '--u': `${v.u}px`, '--h': `${v.h}px`, '--row': `${v.row}px`, '--r': `${v.r}px`, '--r-s': `${Math.round(v.r * 0.6)}px`, '--r-l': `${v.R}px`, '--lw': `${v.lw}px`, '--head': stack(v.head, fonts), '--text': stack(v.text, fonts), '--mono': stack(v.mono, fonts), '--head-weight': v.headWeight, '--head-tracking': `${v.headTracking}em`, '--head-case': v.headCase, '--head-style': v.headStyle, '--text-weight': v.textWeight })
 export const variables = (v, fonts) => `:root{color-scheme:${v.dark ? 'dark' : 'light'};${Object.entries(vars(v, fonts)).map(([k, x]) => `${k}:${x}`).join(';')}}`
 
-// The controls every screen shares. They stand in a layer below, so a screen's own rules always win.
+// The controls every screen shares. Bare elements stand in a layer below; the classes stand before a screen's own ones, so its classes win, but not its rules for bare elements.
 const BUTTON = { solid: 'background:var(--main);color:var(--on-main);border-color:transparent', outline: 'background:transparent;color:var(--accent-ink);border-color:var(--accent-ink)', soft: 'background:var(--tint);color:var(--ink);border-color:transparent' }
 const PANEL = { flat: 'background:var(--surface)', line: 'background:var(--surface);border:var(--lw) solid var(--line)', shadow: 'background:var(--surface);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 6px 20px -6px color-mix(in srgb,var(--ink) 14%,transparent)', tint: 'background:color-mix(in oklab,var(--ground),var(--ink) 4%)' }
 const FIELD = { line: 'background:var(--surface);border:var(--lw) solid color-mix(in oklab,var(--line),var(--ink) 22%)', filled: 'background:color-mix(in oklab,var(--surface),var(--ink) 6%);border:var(--lw) solid transparent', underline: 'background:transparent;border:0 solid color-mix(in oklab,var(--line),var(--ink) 35%);border-bottom-width:max(1px,var(--lw));border-radius:0;padding-inline:0' }
@@ -108,6 +108,7 @@ h1,h2,h3{font-family:var(--head);font-weight:var(--head-weight);font-style:var(-
 h1{font-size:var(--t-xl)}h2{font-size:var(--t-l)}h3{font-size:var(--t-m)}
 a{color:inherit;text-decoration:none}ul,ol{list-style:none}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}
 table{border-collapse:collapse;width:100%}th{font-weight:500;text-align:left;color:var(--soft);font-size:var(--t-s)}td,th{padding:0 var(--s3);height:var(--row);border-bottom:var(--lw) solid var(--line)}
+}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);height:var(--h);padding:0 var(--s4);border:max(1px,var(--lw)) solid;border-radius:var(--r);font-weight:600;white-space:nowrap;${BUTTON[v.buttons] ?? BUTTON.solid}}
 .btn:hover{filter:brightness(${v.dark ? 1.12 : 0.94})}
 .btn.quiet{background:transparent;color:var(--ink);border-color:color-mix(in oklab,var(--line),var(--ink) 18%)}.btn.bare{background:transparent;color:var(--ink);border-color:transparent;padding:0 var(--s2)}
@@ -127,10 +128,10 @@ input[type=checkbox],input[type=radio]{accent-color:var(--main);width:16px;heigh
 .scroll{overflow:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 25%,transparent) transparent}
 .pic{display:grid;place-items:center;border-radius:var(--r);color:color-mix(in oklab,var(--ground),var(--ink) 55%);background:linear-gradient(160deg,color-mix(in oklab,var(--surface),var(--second) 30%),color-mix(in oklab,var(--surface),var(--accent) 24%))}
 svg.i{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
-[hidden]{display:none!important}
+[hidden]{display:none!important}[data-page]{position:absolute;inset:0;overflow:auto}dialog{margin:auto;padding:var(--s6);border:0;border-radius:var(--r-l);background:var(--surface);color:var(--ink);max-width:min(560px,90%)}
+@media (max-width:1199px),(max-height:779px){body{overflow:auto}}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-}`
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`
 
 /** The font files of these families as CSS. Inside a saved file they are part of it. */
 export function faces(names, fonts, at) {
@@ -147,13 +148,16 @@ export function iconFor(name, set) {
 }
 /** Puts the drawings of the icons where their names stand. An unknown name leaves a mark that the check finds. */
 export function icons(html, set) {
-  return html.replace(/<i\b([^<>]*?)\sdata-icon=(["'])([\w-]*)\2([^<>]*)>\s*<\/i>/g, (all, before, q, name, after) => {
+  // Names that a script puts in are drawn in the page itself, so their drawings come along.
+  const late = /<script/i.test(html) && /data-icon=(\\?["'])?\$\{|data-icon=["'][^"']*["']\s*\+|dataset\.icon|['"]data-icon['"]/.test(html) ? [...new Set([...html.matchAll(/(["'`])([a-z][a-z0-9-]{1,40})\1/g)].map((m) => m[2]))].map((n) => [n, iconFor(n, set)]).filter(([, is]) => is) : []
+  const drawn = html.replace(/<i\b([^<>]*?)\sdata-icon=(["'])([\w-]*)\2([^<>]*)>\s*<\/i>/g, (all, before, q, name, after) => {
     const rest = `${before}${after}`.replace(/\sclass=(["'])(.*?)\1/, '')
     const own = `${before}${after}`.match(/\sclass=(["'])(.*?)\1/)?.[2]
     const mark = (s) => (q === "'" ? s.replace(/"/g, "'") : s)
     const is = iconFor(name, set)
     return mark(`<svg class="i${own ? ` ${own}` : ''}" viewBox="0 0 24 24" aria-hidden="true"${is ? '' : ` data-missing-icon="${name}"`}${rest.replace(/["']/g, '"')}>${is ? set[is] : ''}</svg>`)
   })
+  return late.length ? `${drawn}<script type="application/json" id="studio-icons">${JSON.stringify(Object.fromEntries(late.map(([n, is]) => [n, set[is]]))).replace(/</g, '\\u003c')}</script>` : drawn
 }
 
 // Runs inside every frame. It can show, hide and change parts, and tell the page around it which parts there are. Nothing else goes in or out.
@@ -164,23 +168,33 @@ document.head.append(css)
 const all=()=>[...document.querySelectorAll('[data-part]')]
 const name=(el)=>(el.getAttribute('aria-label')||el.placeholder||(el.innerText||'').trim().split('\\n')[0]||el.value||'').replace(/\\s+/g,' ').trim().slice(0,40)
 addEventListener('click',(e)=>{const a=e.target.closest?.('a[href]');if(a&&!/^#./.test(a.getAttribute('href')))e.preventDefault()},true)
+const names=[...new Set([...document.querySelectorAll('[data-page]')].map((p)=>p.dataset.page))]
+const like=(s)=>String(s).toLowerCase().replace(/[^\\p{L}\\p{N}]/gu,'')
+window.go=(n)=>{const to=names.find((x)=>like(x)===like(n));if(!to)return;for(const p of document.querySelectorAll('[data-page]')){p.hidden=p.dataset.page!==to;if(p.style.display==='none')p.style.display=''}say({page:to})}
+if(names.length)go(names.find((x)=>like(x)===like(document.body.dataset.start||''))||names[0])
+addEventListener('click',(e)=>{const a=e.target.closest?.('[data-go]');if(a&&!e.defaultPrevented){e.preventDefault();go(a.dataset.go)}})
+addEventListener('submit',(e)=>{const a=e.submitter?.closest('[data-go]')||e.target.closest('[data-go]');if((e.submitter?.formMethod||e.target.method)!=='dialog')e.preventDefault();if(a)go(a.dataset.go)})
+const kept=document.getElementById('studio-icons')
+if(kept){const all=JSON.parse(kept.textContent);const put=()=>{for(const i of document.querySelectorAll('i[data-icon]')){const d=all[i.dataset.icon];if(!d)continue;const s=document.createElementNS('http://www.w3.org/2000/svg','svg');for(const a of i.attributes)if(a.name!=='data-icon'&&a.name!=='class')s.setAttribute(a.name,a.value);s.setAttribute('class',('i '+i.className).trim());s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.innerHTML=d;i.replaceWith(s)}};put();new MutationObserver(put).observe(document.body,{childList:true,subtree:true})}
 const tell=()=>say({parts:all().map((el)=>({name:el.dataset.part,away:el.hasAttribute('data-away'),controls:[...new Set([...el.querySelectorAll('button,input,select,textarea,a[href],[role=tab],[role=switch]')].map(name).filter(Boolean))].slice(0,14)}))})
 addEventListener('message',(e)=>{const m=e.data||{};
 if(m.vars)for(const[k,v]of Object.entries(m.vars))document.documentElement.style.setProperty(k,v)
 if('lit'in m)all().forEach((el)=>el.toggleAttribute('data-lit',el.dataset.part===m.lit))
 if('fact'in m)document.querySelectorAll('[data-fact]').forEach((el)=>el.toggleAttribute('data-lit',el.dataset.fact.split(/[\\s,]+/).includes(String(m.fact))))
 if(m.away)all().forEach((el)=>{if(el.dataset.part===m.away)el.toggleAttribute('data-away',m.on)})
-if('draft'in m)document.body.innerHTML=m.draft
+if(m.page)go(m.page)
+if('draft'in m){document.body.innerHTML=m.draft;const start=document.body.dataset.start||'';let own=null;const pages=[...document.querySelectorAll('[data-page]')];for(const p of pages){if(!own&&(!start||like(p.dataset.page)===like(start)))own=p;p.hidden=p!==own;p.style.display=''}
+if(start&&!own){own=document.createElement('section');own.dataset.page=start;document.body.append(own)}}
 if(m.ask||m.away)tell()})
 addEventListener('keydown',(e)=>{if(e.key==='Escape')say({key:'Escape'})})
 if(document.readyState==='complete')tell();else addEventListener('load',tell)
 })()`
 const guard = (from) => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:${from ? ` ${from}` : ''}">`
 
-/** One screen as a whole document. `at` says where a font file is found, `from` which address fonts may come from. */
-export function frame({ look, body = '', fonts, at, from, title = 'Screen' }) {
+/** One screen as a whole document. `places` are the painted places behind its pages. `at` says where a font file is found, `from` which address fonts may come from. */
+export function frame({ look, body = '', fonts, at, from, title = 'Screen', page = '', places = null }) {
   const v = values(look)
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">${guard(from)}<title>${title.replace(/[<&]/g, ' ')}</title><style>${faces([v.head, v.text, v.mono], fonts, at)}${variables(v, fonts)}${kit(v)}</style></head><body>${body}<script>${STAGE}</script></body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">${guard(from)}<title>${title.replace(/[<&]/g, ' ')}</title><style>${faces([v.head, v.text, v.mono], fonts, at)}${variables(v, fonts)}${kit(v)}${Object.entries(places ?? {}).map(([n, b], _, all) => `${all.length > 1 ? `[data-page="${n.replace(/["\\<]/g, ' ')}"]` : 'body'}{background:url(data:image/jpeg;base64,${b.split(',').pop()}) 0 0/100% 100% no-repeat}`).join('')}</style></head><body${page ? ` data-start="${page.replace(/["<&]/g, ' ')}"` : ''}>${body}<script>${STAGE}</script></body></html>`
 }
 /** A page a model has written as a whole, with only the lock and the fonts added. */
 export function adopt({ html, fonts, at, from }) {

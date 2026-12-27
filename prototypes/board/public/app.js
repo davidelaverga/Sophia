@@ -1,7 +1,8 @@
 // Puts the page together: what you bring, what the screens are for, one look for all of them, and the button that starts.
 import { PLAIN, frame, icons } from '/kit.mjs'
 import { bring, bringLink, chosen, follow, numberOf, onChange, refs, slots } from '/bring.js'
-import { onStyle, start, tuned, useLook } from '/screens.js'
+import { failed, onStyle, start, tuned, useLook } from '/screens.js'
+import { lock, paintAll } from '/paint.js'
 import { $, ask, el, fontAt, fonts, icon, plural, set, useFonts } from '/ui.js'
 
 useFonts('Inter')
@@ -73,6 +74,7 @@ async function drawShared(looks, layouts) {
 }
 
 // ---------- your words, as Sophia understands them ----------
+const sources = (a) => [a.from ?? []].flat().filter((n) => n > 0)
 const wish = $('#wish')
 const reads = new Map()
 const wordsKey = () => JSON.stringify([wish.value.trim(), refs.filter((r) => r.state === 'ready').map((r) => r.id)])
@@ -96,23 +98,27 @@ function drawHeard(state) {
   if (!h) return box.replaceChildren(...(state ? [el('p', { class: 'soft small' }, state)] : []))
   const line = (a, i) => el('li', null,
     el('textarea', { rows: 1, 'aria-label': `Instruction ${i + 1}`, value: a.text, onchange: (e) => { const t = e.target.value.trim(); if (t) a.text = t; else h.asks.splice(i, 1); drawHeard(); update(true) } }),
-    a.from > 0 && el('small', { class: 'from', title: `From reference ${a.from}` }, String(a.from)),
+    ...sources(a).map((n) => el('small', { class: 'from', title: `From reference ${n}` }, String(n))),
     el('button', { class: 'round', type: 'button', 'aria-label': `Leave out instruction ${i + 1}`, onclick: () => { h.asks.splice(i, 1); drawHeard(); update(true) } }, icon('x')))
   box.replaceChildren(el('h3', null, 'What I understood'), el('p', { class: 'soft small' }, h.asks.length ? 'Correct a line or take it out. Every screen is checked against this list.' : 'No single instructions, so the three directions are free. Say what you want to see, keep or leave out.'),
-    el('ol', null, h.asks.map(line)), ...h.guess.map((g) => el('p', { class: 'small guess' }, g)),
-    el('button', { class: 'text', type: 'button', onclick: () => { h.asks.push({ text: '', from: 0 }); drawHeard(); $('#heard ol li:last-child textarea').focus() } }, 'Add a line'))
+    el('ol', null, h.asks.map(line)), h.pages.length > 1 ? el('p', { class: 'small' }, el('b', null, 'Pages: '), `${h.pages.join(', ')}. Every direction shows all of them.`) : '', h.missing ? el('p', { class: 'small missing' }, h.missing) : '', ...h.guess.map((g) => el('p', { class: 'small guess' }, g)),
+    el('button', { class: 'text', type: 'button', onclick: () => { h.asks.push({ text: '', from: [] }); drawHeard(); $('#heard ol li:last-child textarea').focus() } }, 'Add a line'))
 }
 
 // ---------- three directions, planned while you are still reading ----------
 const plans = new Map()
 const say = (t) => { if ($('#ready').textContent !== t) $('#ready').textContent = t }
 const asksOf = () => (heardNow()?.asks ?? []).filter((a) => a.text.trim())
+const pagesOf = () => (heardNow()?.pages ?? []).slice(0, 4)
+const redoOf = (c) => c.redos.map((r) => ({ n: numberOf(r), name: r.name, is: r.card.is, words: r.words || r.card.holds || `${r.card.names.join(', ')}. ${r.card.idea ?? ''}` }))
+/** The pictures that a writer sees: first the ones that give the look, then the ideas. Never the old design that is to be replaced. */
+const showing = (c) => [...new Set([...looksOf(c), ...c.ideas, ...c.layouts])].filter((r) => !c.redos.includes(r) || r.takes.look).slice(0, 5).map((r) => ({ n: numberOf(r), url: r.thumb, idea: c.ideas.includes(r) }))
 const ideasOf = (c) => c.ideas.map((r) => ({ n: numberOf(r), is: r.card.is, idea: r.card.idea }))
-const planKey = (c) => JSON.stringify([wish.value.trim(), asksOf(), keyOf(looksOf(c)), c.layouts.map((r) => r.id), c.ideas.map((r) => r.id), c.own, c.facts.map((f) => f.text)])
+const planKey = (c) => JSON.stringify([wish.value.trim(), asksOf(), keyOf(looksOf(c)), c.layouts.map((r) => r.id), c.ideas.map((r) => r.id), c.redos.map((r) => r.id), pagesOf(), c.own, c.facts.map((f) => f.text)])
 async function planned(c) {
   const k = planKey(c)
   if (!plans.has(k)) {
-    const body = { wish: wish.value.trim(), asks: asksOf(), ideas: ideasOf(c), own: c.own, facts: c.facts, words: c.words, layouts: c.layouts.map((r) => r.card.layout) }
+    const body = { wish: wish.value.trim(), asks: asksOf(), pages: pagesOf(), redo: redoOf(c), pictures: showing(c), ideas: ideasOf(c), own: c.own, facts: c.facts, words: c.words, layouts: c.layouts.map((r) => r.card.layout) }
     plans.set(k, sharedLook(looksOf(c)).then((look) => ask('plan', { ...body, look })).catch((e) => { plans.delete(k); throw e }))
   }
   return plans.get(k)
@@ -155,11 +161,13 @@ function drawIdeas(c) {
 }
 wish.addEventListener('input', () => update())
 
-// ---------- who writes ----------
-const writers = ['astra'] // only the strongest model writes screens
+// ---------- how it is made ----------
+let direct = false // without paintings, Astra writes three screens at once
 let without = false
 function drawWho() {
-  $('#who').replaceChildren(el('button', { type: 'button', class: 'switch', 'aria-pressed': String(without), onclick: () => { without = !without; drawWho() } }, icon(without ? 'check' : 'plus'), 'Also once without our instructions, to compare'))
+  const one = (on, words, press) => el('button', { type: 'button', class: 'switch', 'aria-pressed': String(on), onclick: () => { press(); drawWho() } }, icon(on ? 'check' : 'plus'), words)
+  $('#who').replaceChildren(one(direct, 'Skip the paintings and write three screens at once', () => { direct = !direct; without = false }), ...(direct ? [one(without, 'Also once without our instructions, to compare', () => { without = !without })] : []))
+  $('#make').textContent = direct ? 'Make the screens' : 'Paint three directions'
 }
 
 // ---------- making ----------
@@ -169,45 +177,69 @@ function takes(c) {
   const all = [c.looks.length && `the look from ${of(c.looks)}`, c.layouts.length && `the layout from ${of(c.layouts)}`, c.docs.length && `the facts from ${of(c.docs)}`].filter(Boolean)
   return all.length ? `Take ${all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]}.` : ''
 }
-$('#make').addEventListener('click', async () => {
+/** One thing at a time, and all of it can be stopped. */
+async function busy(work) {
   if (making) return
   clearTimeout(timer)
   making = new AbortController()
   const { signal } = making
-  const asked = performance.now()
-  const text = wish.value.trim()
   $('#make').disabled = true
-  try {
-    if (!heardNow()) say('Reading your words …')
-    // A document whose look was asked for is looked at first.
-    while (!(await understand()) || reading()) { if (signal.aborted) return; await new Promise((r) => setTimeout(r, 150)) }
-    drawHeard()
-    const c = chosen(wish.value)
-    const asks = asksOf()
-    say(plans.has(planKey(c)) ? 'Starting …' : 'Planning three directions …')
-    const looks = looksOf(c)
-    const [base, plan] = await Promise.all([sharedLook(looks), planned(c)])
-    useLook(base)
-    const look = tuned(base)
-    const seen = [...new Set([...looks, ...c.layouts, ...c.ideas])]
-    const show = (r) => ({ n: numberOf(r), url: r.thumb, idea: c.ideas.includes(r) })
-    const jobs = plan.directions.flatMap((direction, i) => writers.map((model) => ({ id: `${model}-${i + 1}`, model, direction })))
-    const doc = c.docs.find((r) => r.pdf)
-    if (without) for (const model of writers) jobs.push({ id: `${model}-plain`, model, plain: true, takes: asks.length ? '' : takes(c), pictures: seen.slice(0, 3).map(show), pdf: doc && { name: doc.name, data: doc.pdf } })
-    say('')
-    const going = start({ asked, plan, jobs, asks, facts: c.facts, colours: seen.flatMap((r) => (r.colours ?? []).map((x) => x.hex)), shared: { wish: text, asks, ideas: ideasOf(c), own: c.own, seen: seen.slice(0, 4).map((r) => ({ n: numberOf(r), url: r.thumb })), product: plan.product, device: plan.device, look, facts: c.facts, words: c.words, names: c.names, pictures: [...new Set([...c.ideas, ...looks])].slice(0, 3).map(show) } }, signal)
-    $('#stop').hidden = false
-    $('#screens').scrollIntoView({ behavior: 'smooth', block: 'start' })
-    const screens = await going
-    // Everything is kept in the folder of this test, so that it can be looked at again later.
-    if (screens.length) await ask('keep', { wish: text, understood: heardNow() ?? null, asks, product: plan.product, plan, look, facts: c.facts, brought: refs.filter((r) => r.state === 'ready').map((r) => ({ kind: r.kind, name: r.name, is: r.card?.is ?? r.is, takes: r.takes, card: r.card })), screens, pictures: seen.map((r) => r.thumb) })
-    say('Everything is kept in the folder “runs” of this test.')
-  } catch (e) { say(signal.aborted ? 'Stopped.' : e.message) } finally {
+  $('#stop').hidden = false
+  lock(true)
+  try { await work(signal) } catch (e) { say(signal.aborted ? 'Stopped.' : e.message) } finally {
     making = null
     $('#stop').hidden = true
     $('#make').disabled = !wish.value.trim()
+    lock(false)
   }
-})
+}
+/** Everything that painting and building need, as it stands on the page now. */
+async function gather(signal) {
+  const text = wish.value.trim()
+  if (!heardNow()) say('Reading your words …')
+  // A document whose look was asked for is looked at first.
+  while (!(await understand()) || reading()) { signal.throwIfAborted(); await new Promise((r) => setTimeout(r, 150)) }
+  drawHeard()
+  const c = chosen(wish.value)
+  const asks = asksOf()
+  say(plans.has(planKey(c)) ? 'Starting …' : 'Planning three directions …')
+  const looks = looksOf(c)
+  const [base, plan] = await Promise.all([sharedLook(looks), planned(c)])
+  signal.throwIfAborted()
+  const seen = [...new Set([...looks, ...c.layouts, ...c.ideas, ...c.redos])]
+  const pages = pagesOf()
+  return { text, c, asks, base, plan, seen, pages: pages.length ? pages : ['Screen'], understood: heardNow() ?? null,
+    colours: seen.flatMap((r) => (r.colours ?? []).map((x) => x.hex)),
+    shared: { wish: text, asks, pages, redo: redoOf(c), ideas: ideasOf(c), own: c.own, seen: seen.slice(0, 6).map((r) => ({ n: numberOf(r), url: r.thumb })), product: plan.product, device: plan.device, facts: c.facts, words: c.words, names: c.names, pictures: showing(c) } }
+}
+/** Keeps a round in the folder of this test, so that it can be looked at again later. */
+const keep = (r, more) => ask('keep', { pages: r.pages, wish: r.text, understood: r.understood, asks: r.asks, product: r.plan.product, plan: r.plan, look: r.base, facts: r.c.facts, brought: refs.filter((x) => x.state === 'ready').map((x) => ({ kind: x.kind, name: x.name, is: x.card?.is ?? x.is, takes: x.takes, card: x.card })), pictures: r.seen.map((x) => x.thumb), ...more })
+/** Lets Astra write the screens of a round. */
+async function build(r, jobs, plan, signal, asked = performance.now()) {
+  useLook(r.base)
+  const look = tuned(r.base)
+  say('')
+  const going = start({ asked, plan, jobs, asks: r.asks, facts: r.c.facts, colours: r.colours, shared: { ...r.shared, look } }, signal)
+  $('#screens').scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const screens = await going
+  await keep(r, { look, missing: failed(), screens })
+  say(`${failed().length ? `${plural(failed().length, 'screen')} did not arrive, the reason stands below it. ` : ''}Everything is kept in the folder “runs” of this test.`)
+}
+$('#make').addEventListener('click', () => busy(async (signal) => {
+  const asked = performance.now()
+  const r = await gather(signal)
+  if (direct) {
+    const jobs = r.plan.directions.map((direction, i) => ({ id: `astra-${i + 1}`, model: 'astra', direction }))
+    const doc = r.c.docs.find((x) => x.pdf)
+    if (without) jobs.push({ id: 'astra-plain', model: 'astra', plain: true, takes: r.asks.length ? '' : takes(r.c), pictures: r.seen.slice(0, 3).map((x) => ({ n: numberOf(x), url: x.thumb, idea: r.c.ideas.includes(x) })), pdf: doc && { name: doc.name, data: doc.pdf } })
+    return build(r, jobs, r.plan, signal, asked)
+  }
+  say('')
+  const pick = (direction, paintings) => busy((s) => build(r, [{ id: `astra-${r.plan.directions.indexOf(direction) + 1}`, number: r.plan.directions.indexOf(direction) + 1, model: 'astra', direction, paintings }], { ...r.plan, directions: [direction] }, s))
+  const going = paintAll({ plan: r.plan, pages: r.pages, shared: r.shared, pick }, signal)
+  $('#paintings').scrollIntoView({ behavior: 'smooth', block: 'start' })
+  await keep(r, { paintings: await going })
+}))
 $('#stop').addEventListener('click', () => making?.abort())
 
 drawWho()

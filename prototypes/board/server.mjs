@@ -1,6 +1,6 @@
 // A local test page: bring a picture, a PDF and a link, and get real screens in their look. Runs on your own computer only.
 //   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4755
-// Stops spending at LIMIT dollars (3 by default) each time it is started. The key stays in this process.
+// Stops spending at LIMIT dollars (2.50 by default) each time it is started. The key stays in this process.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, dirname, extname, join } from 'node:path'
@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const key = process.env.OPENAI_API_KEY
 if (!key) { console.error('Set OPENAI_API_KEY first.'); process.exit(1) }
 const PORT = Number(process.env.PORT ?? 4755)
-const LIMIT = Number(process.env.LIMIT ?? 3)
+const LIMIT = Number(process.env.LIMIT ?? 2.5)
 if (!(LIMIT > 0 && LIMIT < Infinity)) { console.error(`LIMIT has to be an amount in dollars, such as 1.50. It is “${process.env.LIMIT}”.`); process.exit(1) }
 if (!findChrome()) console.error('Chrome was not found. Links and the check of the screens need it. Set CHROME_PATH if it is in another place.')
 const address = `http://localhost:${PORT}`
@@ -37,7 +37,7 @@ async function hold(usd) {
 
 const fonts = JSON.parse(readFileSync(join(here, 'fonts/list.json'), 'utf8'))
 const set = JSON.parse(readFileSync(join(here, 'public/icons.json'), 'utf8'))
-const ask = studio({ key, charge, hold, fonts })
+const ask = studio({ key, charge, hold, fonts, note: (t) => console.log(t) })
 const make = maker({ ask, fonts, set, address })
 const inside = (f) => `data:font/woff2;base64,${readFileSync(join(here, 'fonts', f)).toString('base64')}`
 
@@ -56,20 +56,33 @@ const answers = {
   async read(b, line, signal) { line({ done: await ask.read(b, signal) }) },
   async change(b, line, signal) { line({ done: await make.change(b, signal) }) },
   async plan(b, line, signal) { line({ done: await ask.plan(b, signal) }) },
+  /** Paints every page of every direction. The first page of a direction shows the others which place they belong to. */
+  async paint({ directions, pages, device, product, pictures }, line, signal) {
+    await Promise.all(directions.map(async (d, n) => {
+      const one = async (i, like) => {
+        const painting = { ...(d.paintings.find((p) => p.page === pages[i]) ?? d.paintings[i] ?? { picture: `${d.idea} ${d.scene}`, words: [product] }), page: pages[i] }
+        const { picture } = await ask.paint({ painting, product, pictures, like, device }, signal)
+        line({ n, i, picture })
+        return picture
+      }
+      try { const first = await one(0); await Promise.all(pages.slice(1).map((_, i) => one(i + 1, first))) } catch (e) { if (signal.aborted) return; console.error(`Painting ${n + 1} did not arrive: ${e.message}`); line({ n, error: e.message }) }
+    }))
+  },
   /** All screens at once over one connection. One that fails does not stop the others. */
   async screens(b, line, signal) {
-    await Promise.all(b.jobs.map(({ id, ...job }) => make.screen({ ...b.shared, ...job }, (o) => line({ id, ...o }), signal).catch((e) => { if (!signal.aborted) line({ id, error: e.message }) })))
+    await Promise.all(b.jobs.map(({ id, ...job }) => make.screen({ ...b.shared, ...job }, (o) => line({ id, ...o }), signal).catch((e) => { if (signal.aborted) return; console.error(`Screen ${id} did not arrive: ${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ''}`); line({ id, error: e.message }) })))
   },
   /** Keeps a run in this folder. Every screen becomes a file of its own that opens without this server. */
   async keep(b, line) {
     const name = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
     const dir = join(here, 'runs', name)
     mkdirSync(dir, { recursive: true })
-    const { screens = [], pictures = [], look, ...rest } = b
+    const { screens = [], pictures = [], paintings = [], look, ...rest } = b
     if (look) writeFileSync(join(dir, 'DESIGN.md'), designFile(look))
-    for (const s of screens) if (/^[a-z0-9-]{1,40}$/.test(s.id)) writeFileSync(join(dir, `${s.id}.html`), s.html ? own(s.html) : frame({ look, body: s.body, fonts, at: inside, title: s.title }))
+    for (const s of screens) if (/^[a-z0-9-]{1,40}$/.test(s.id)) writeFileSync(join(dir, `${s.id}.html`), s.html ? own(s.html) : frame({ look, body: s.body, fonts, at: inside, title: s.title, places: s.places }))
     pictures.forEach((p, i) => writeFileSync(join(dir, `reference-${i + 1}.jpg`), Buffer.from(p.split(',').pop(), 'base64')))
-    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...rest, look, screens: screens.map(({ html, body: _, code: __, ...s }) => s), spentUsd: Math.round(spent * 1000) / 1000 }, null, 1))
+    paintings.forEach((d, n) => d.pictures.forEach((p, i) => { if (p) writeFileSync(join(dir, `painting-${n + 1}-${i + 1}.jpg`), Buffer.from(p, 'base64')) }))
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...rest, look, paintings: paintings.map(({ name, error }) => ({ name, error })), screens: screens.map(({ html, body: _, code: __, places: ___, ...s }) => s), spentUsd: Math.round(spent * 1000) / 1000 }, null, 1))
     line({ done: { name } })
   },
 }
@@ -94,7 +107,7 @@ const server = createServer(async (req, res) => {
   res.on('close', () => { if (!res.writableEnded) stop.abort() })
   res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' })
   const line = (o) => { if (!res.destroyed) res.write(JSON.stringify(o) + '\n') }
-  try { await answers[what](await body(req), line, stop.signal) } catch (e) { if (!stop.signal.aborted) line({ error: e.message }) }
+  try { await answers[what](await body(req), line, stop.signal) } catch (e) { if (!stop.signal.aborted) { console.error(`${what} failed: ${e.message}`); line({ error: e.message }) } }
   res.end()
 })
 server.listen(PORT, '127.0.0.1', () => console.log(`Open ${address}\nSpending stops at $${LIMIT}.`))

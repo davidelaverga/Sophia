@@ -31,18 +31,24 @@
       <div class="ideas" id="ideas"></div>
       <div class="heard" id="heard" aria-live="polite"></div>
       <div class="who" id="who" role="group" aria-label="A comparison"></div>
-      <div class="go"><button class="button big" type="button" id="make">Make the screens</button><p class="soft small" id="ready" role="status"></p></div>
+      <div class="go"><button class="button big" type="button" id="make">Paint three directions</button><button class="button quiet" type="button" id="stop" hidden>Stop</button><p class="soft small" id="ready" role="status"></p></div>
     </div>
     <div class="want-right" id="shared"></div>
   </section>
 
+  <section id="paintings" aria-labelledby="paintings-title" hidden>
+    <div class="head"><div><h2 id="paintings-title">Pick a direction</h2><p class="soft" id="painted-how" role="status"></p></div></div>
+    <div id="canvases"></div>
+  </section>
+
   <section id="screens" aria-labelledby="screens-title" hidden>
-    <div class="head"><div><h2 id="screens-title">Your screens</h2><p class="soft" id="how" role="status"></p></div><button class="button quiet" type="button" id="stop" hidden>Stop</button></div>
+    <div class="head"><div><h2 id="screens-title">Your screens</h2><p class="soft" id="how" role="status"></p></div></div>
     <div id="bar-slot"><div class="bar" id="bar" role="group" aria-label="The look that all screens share"></div></div>
     <div id="rows"></div>
   </section>
 </main>
 <dialog id="large" aria-label="One screen, large" tabindex="-1"></dialog>
+<dialog id="look-at" aria-label="One painting, large"></dialog>
 <div class="drop" id="drop" hidden><p>Let go to bring it</p></div>
 </body>
 </html>

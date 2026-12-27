@@ -94,3 +94,7 @@ test('readable words are not called pale because of a frame, a faint shadow or a
   const r = await ask('<div data-part="Board" style="position:absolute;inset:40px;padding:40px;border:10px solid transparent;background:linear-gradient(#f5f0ec,#f3ece8) padding-box,linear-gradient(#8a5a3c,#6b4029) border-box"><p style="color:#5c5861">2 of 5 finished</p></div><div data-part="Goals" style="position:absolute"><p style="position:absolute;left:90px;top:300px;width:200px;color:#232126">Plan the demo</p></div><svg width="600" height="500" style="position:absolute;inset:0;pointer-events:none"><g opacity=".12"><rect width="600" height="500" fill="#000"/></g></svg>')
   assert.deepEqual(r.faults, [])
 })
+test('letters filled with a gradient are not called pale', async () => {
+  const r = await ask(SOUND.replace('<h1>Today</h1>', '<h1><span style="background:linear-gradient(90deg,#d33,#36c);-webkit-background-clip:text;background-clip:text;color:transparent">Today</span></h1>'))
+  assert.deepEqual(r.faults.filter((f) => f.kind === 'pale'), [])
+})

@@ -133,7 +133,7 @@ function measure({ width, height, scrolls, palette, families, names, facts, free
     if (covered) { fault('covered', el, `“${short(covered.textContent) || covered.tagName.toLowerCase()}” lies over it`); continue }
 
     // Contrast against what is really behind it, layer by layer.
-    if (el.closest('[disabled],[aria-disabled=true]')) continue
+    if (el.closest('[disabled],[aria-disabled=true]') || css.backgroundClip === 'text' || css.webkitBackgroundClip === 'text') continue // letters filled with a gradient have no single colour
     const x = Math.min(line.left + Math.min(6, line.width / 2), width - 1)
     const layers = []
     let base = null
@@ -257,7 +257,7 @@ async function press() {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   const list = [...document.querySelectorAll('button,a[href],input[type=checkbox],input[type=radio],[role=tab],[role=switch],[role=button],select')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && !el.disabled && getComputedStyle(el).visibility === 'visible' }).slice(0, 40)
   let works = 0
-  addEventListener('submit', (e) => e.preventDefault(), true)
+  addEventListener('submit', (e) => { if (e.target.method !== 'dialog') e.preventDefault() }, true)
   for (const el of list) {
     let n = 0
     const eye = new MutationObserver((m) => { n += m.length })

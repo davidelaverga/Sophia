@@ -11,11 +11,17 @@ const home = `http://localhost:${PORT}`
 let models
 let studio
 const asked = []
+const painted = []
 before(async () => {
   // Every answer of the stand-in costs 20,000 tokens of GPT-6.2 Sol, which is $0.20.
   models = createServer(async (req, res) => {
     let b = ''
     for await (const c of req) b += c
+    if (req.url.startsWith('/images/')) {
+      painted.push({ url: req.url, type: req.headers['content-type'], body: b, key: req.headers.authorization })
+      if (/refuse this/.test(b)) return res.writeHead(400, { 'content-type': 'application/json' }).end('{"error":{"message":"not this one"}}')
+      return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ usage: { input_tokens_details: { text_tokens: 0, image_tokens: 0 }, output_tokens: 100 }, data: [{ b64_json: Buffer.from(`painting ${painted.length}`).toString('base64') }] }))
+    }
     asked.push({ body: JSON.parse(b), key: req.headers.authorization })
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ status: 'completed', usage: { input_tokens: 0, output_tokens: 20000 }, output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ is: 'a poster', feel: 'calm', look: { colours: { ground: '#fff' } }, layout: { idea: '', regions: [] }, names: [] }) }] }] }))
   }).listen(4762, '127.0.0.1')
@@ -42,12 +48,24 @@ test('the key goes to the models and never to the page', async () => {
   assert.equal(asked.at(-1).body.store, false)
   assert.ok(!JSON.stringify(r.lines).includes('test-key'))
 })
-test('the list of what she understood and the check go to the cheapest model, and changes never to the one that writes', async () => {
+test('every page of every direction is painted, the later pages after the picture of the first, and one refusal stops only its own direction', async () => {
+  const of = (picture) => ({ name: 'x', idea: '', scene: '', paintings: ['Home', 'Sign in'].map((page) => ({ page, picture, words: ['Good morning'] })) })
+  const r = await post('paint', { directions: [of('a round table'), of('refuse this')], pages: ['Home', 'Sign in'], device: 'computer', product: 'Harbour', pictures: [{ n: 1, url: 'data:image/jpeg;base64,QUFB' }] })
+  assert.deepEqual(r.lines.filter((l) => l.n === 0).map((l) => [l.i, Buffer.from(l.picture, 'base64').toString().startsWith('painting')]), [[0, true], [1, true]])
+  assert.match(r.lines.find((l) => l.n === 1).error, /not this one/)
+  assert.equal(painted.length, 3, 'the refused direction does not go on')
+  assert.ok(painted.every((p) => p.url === '/images/edits' && p.type.startsWith('multipart/form-data') && p.key === 'Bearer test-key'))
+  const second = painted.find((p) => /its Sign in page/.test(p.body))
+  assert.match(second.body, /Image 1 is another page of the same app/)
+  assert.equal(second.body.match(/name="image\[\]"/g).length, 2)
+  assert.match(second.body, /1536x960/)
+})
+test('the check goes to the cheapest model, her words to the careful one, and only screens to the one that writes', async () => {
   const { ROLE, models: known } = await import('../models.mjs')
-  assert.deepEqual([ROLE.read, ROLE.judge, ROLE.facts], ['luna', 'luna', 'luna'])
+  assert.deepEqual([ROLE.read, ROLE.judge, ROLE.facts], ['sol', 'luna', 'luna'])
   assert.ok(!Object.values(ROLE).includes('astra'), 'Astra only writes screens')
   await post('read', { wish: 'Exactly three goals, no search field', refs: [] })
-  assert.equal(asked.at(-1).body.model, known.luna)
+  assert.equal(asked.at(-1).body.model, known.sol)
   assert.match(JSON.stringify(asked.at(-1).body.input), /Exactly three goals, no search field/)
 })
 test('it stops at the limit', async () => {
@@ -58,10 +76,12 @@ test('it stops at the limit', async () => {
 })
 test('a run is kept as files that open without the studio', async () => {
   const look = { colours: { ground: '#ffffff', ink: '#111111' }, type: { head: 'Anton', text: 'Inter' } }
-  const r = await post('keep', { wish: 'a test', look, screens: [{ id: 'sol-1', title: 'One', body: '<h1>Hi</h1>' }, { id: 'sol-plain', title: 'Two', html: `<html><head><style>@font-face{src:url("${home}/fonts/anton-latin-400-normal.woff2")}</style></head><body></body></html>` }, { id: '../../escape', title: 'No', body: '' }], pictures: [] })
+  const r = await post('keep', { wish: 'a test', look, screens: [{ id: 'sol-1', title: 'One', body: '<h1>Hi</h1>', places: { Home: 'QUFB' } }, { id: 'sol-plain', title: 'Two', html: `<html><head><style>@font-face{src:url("${home}/fonts/anton-latin-400-normal.woff2")}</style></head><body></body></html>` }, { id: '../../escape', title: 'No', body: '' }], pictures: [], paintings: [{ name: 'One', error: null, pictures: ['QUFB', null] }] })
   const dir = new URL(`runs/${r.lines.at(-1).done.name}/`, here)
   try {
-    assert.deepEqual(readdirSync(dir).sort(), ['DESIGN.md', 'run.json', 'sol-1.html', 'sol-plain.html'])
+    assert.deepEqual(readdirSync(dir).sort(), ['DESIGN.md', 'painting-1-1.jpg', 'run.json', 'sol-1.html', 'sol-plain.html'])
+    assert.match(readFileSync(new URL('sol-1.html', dir), 'utf8'), /body\{background:url\(data:image\/jpeg;base64,QUFB\)/)
+    assert.ok(!readFileSync(new URL('run.json', dir), 'utf8').includes('QUFB'))
     for (const f of ['sol-1.html', 'sol-plain.html']) assert.ok(!readFileSync(new URL(f, dir), 'utf8').includes('localhost'), f)
     assert.ok(!existsSync(new URL('../escape.html', dir)))
   } finally { rmSync(dir, { recursive: true }) }
