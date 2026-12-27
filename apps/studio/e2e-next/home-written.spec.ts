@@ -60,3 +60,44 @@ test('the day is shown a line at a time, and what is for her is sent to her', as
   await expect.poll(async () => (await listed(page)).sent.length).toBe(1)
   await expect(home(page).locator('[data-front]')).toHaveCount(0)
 })
+
+/** A browser that hears on the device: it hears `words` once it is started. Made up. */
+const hearing = (words: string) => {
+  class Hears extends EventTarget {
+    start() {
+      setTimeout(() => {
+        const results = [Object.assign([{ transcript: words }], { isFinal: true })]
+        this.dispatchEvent(Object.assign(new Event('result'), { results }))
+        this.dispatchEvent(new Event('end'))
+      }, 900)
+    }
+    stop() {
+      this.dispatchEvent(new Event('end'))
+    }
+    abort() {
+      this.stop()
+    }
+  }
+  const has = { available: () => Promise.resolve('available'), install: () => Promise.resolve(true) }
+  // The fixture page takes the browser's own away: this one stays.
+  const stays = { value: Object.assign(Hears, has), writable: false, configurable: false }
+  Object.defineProperty(window, 'SpeechRecognition', stays)
+}
+
+for (const [words, done] of [
+  ['mark the two contracts as done', true],
+  ['tell me something nice', false],
+] as const)
+  test(`said aloud and heard on the device, «${words}» is ${done ? 'done' : 'in the field, to be read'}`, async ({
+    context,
+  }) => {
+    await context.addInitScript(hearing, words)
+    const page = await open(context)
+    await page.getByRole('button', { name: 'Write to Sophia' }).click()
+    await page.getByRole('button', { name: 'Speak instead' }).click()
+    await expect(says(page)).toContainText('is listening')
+    if (done)
+      await expect(task(page, 'Send Ana the two contracts')).toHaveAttribute('data-done', 'true', { timeout: 10_000 })
+    await expect(page.getByRole('textbox', { name: 'Message Sophia' })).toHaveValue(done ? '' : words)
+    expect((await listed(page)).sent).toEqual([])
+  })

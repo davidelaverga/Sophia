@@ -40,6 +40,8 @@ interface Props {
   /** Told how what was sent goes, where that is said elsewhere (talk/HomeTalk.tsx); then it isn't said here too. */
   onGoes?: (goes: Goes) => void
   talks?: boolean
+  /** Told of what was heard, where one can speak instead (talk/Mic.tsx). */
+  mic?: (onHeard: (heard: string) => void) => ReactNode
   /** What is written may be done where it is, and not sent: whether it was (talk/does.ts). */
   takes?: (text: string) => boolean
   /** She can answer here: where she can't nothing is sent, and what is written stays. */
@@ -183,6 +185,24 @@ function useGoes(
   return onGoes ? { phase: IDLE, out: null } : { phase, out }
 }
 
+interface Ways extends Pick<ReturnType<typeof useComposer>, 'text' | 'change' | 'send'> {
+  can: boolean
+  takes: Props['takes']
+  ready: boolean
+  field: RefObject<HTMLTextAreaElement | null>
+}
+/** What is written is sent, and what is heard is in the field, but where it is done at once where it is asked. */
+const goesBy = ({ text, change, send, ready, can, takes, field }: Ways) => ({
+  onSend: () => {
+    if (ready && takes?.(text.trim())) change('')
+    else if (can) void send()
+  },
+  onHeard: (heard: string) => {
+    if (!takes?.(heard)) change(text ? `${text} ${heard}` : heard)
+    field.current?.focus()
+  },
+})
+
 export function Composer({
   account,
   name,
@@ -195,6 +215,7 @@ export function Composer({
   talks = false,
   can = true,
   takes,
+  mic,
 }: Props) {
   const { text, phase, out, change, send } = useComposer({ account, name, token, epoch })
   useEffect(() => onWords?.(text), [text, onWords])
@@ -202,10 +223,7 @@ export function Composer({
   const scope = useId()
   const status = useId()
   const ready = can && canSend({ epoch, text, phase })
-  const onSend = () => {
-    if (ready && takes?.(text.trim())) change('')
-    else if (can) void send()
-  }
+  const { onSend, onHeard } = goesBy({ text, change, send, ready, can, takes, field })
   const seen = useGoes(onGoes, { phase, out, send })
   useShortcuts(NO_KEYS)
   return (
@@ -225,7 +243,7 @@ export function Composer({
         text={text}
         phase={phase}
         ready={ready}
-        beside={beside}
+        beside={[beside, mic?.(onHeard)]}
         asks={asksFor(can, talks)}
         onChange={change}
         onSend={onSend}
