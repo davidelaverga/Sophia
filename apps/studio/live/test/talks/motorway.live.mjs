@@ -47,7 +47,7 @@ const wrong = await talks(
       says: 'Only on the motorway, please.',
       waits: 90_000,
       so: {
-        'there is at least one': ({ options }) => options.length > 0,
+        'there is a choice': ({ options }) => options.length > 1,
         'each lies right on the motorway': (seen) => oneByOne(seen).every((one) => /none, on the motorway/iu.test(one)),
         'each says when they would be there': (seen) => oneByOne(seen).every((one) => /about \d{1,2}:\d\d/u.test(one)),
       },

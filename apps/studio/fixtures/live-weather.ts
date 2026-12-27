@@ -5,7 +5,7 @@ import { ask } from './live-ask.ts'
 import { hasGoogle } from './live-connected.ts'
 import { orSays, saysIt, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
-import { showsWeather } from './live-weather-card.ts'
+import { showsWeather, weatherOf } from './live-weather-card.ts'
 
 const byWhom = (name: string): string => (name === 'Google Maps' ? 'Google' : name)
 
@@ -34,6 +34,12 @@ export function wantsWeather(latest: string, memory: () => string, onWeb: () => 
       }
       const by = byWhom(is.source.name)
       const notGoogle = hasGoogle() ? '' : ' Say too that it isn’t Google’s, because Google isn’t connected.'
+      // Asked in two breaths, or for more hours of the same day: it is not told all over again.
+      const told = weatherOf(is)
+      const isAgain = told !== null && Date.now() - told.at < 60_000
+      const before = isAgain
+        ? ` You told them a moment ago of ${told.when}: ${told.says}. Say only what is new to them, in one short sentence.`
+        : ''
       showsWeather(is)
       note(`${by}’s forecast for ${where}: ${is.says}`)
       const each = is.hours.map(
@@ -41,7 +47,7 @@ export function wantsWeather(latest: string, memory: () => string, onWeb: () => 
           `${String(hour % 24)}:00 ${sky}${temp === null ? '' : ` ${String(Math.round(temp))}°`}${wet === null ? '' : ` ${String(wet)}%`}`,
       )
       saysIt(
-        `The forecast by ${by} for ${where} is open in front of them, hour by hour: ${is.says}. Say in one or two short sentences what they wanted to know of it, with these numbers only, and that it is ${by}’s forecast.${notGoogle} Hour by hour, with the chance of rain or snow, in case they ask more: ${each.join(', ')}.`,
+        `The forecast by ${by} for ${where} is open in front of them, hour by hour: ${is.says}. Say in one or two short sentences what they wanted to know of it, with these numbers only, and that it is ${by}’s forecast.${before}${notGoogle} Hour by hour, with the chance of rain or snow, in case they ask more: ${each.join(', ')}.`,
         `${is.place}, ${is.day}, ${is.when}: ${is.says}. That’s ${by}’s forecast.`,
       )
     },

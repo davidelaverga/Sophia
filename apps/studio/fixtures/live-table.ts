@@ -24,7 +24,19 @@ import { LiveWeek } from './live-week-card.ts'
 import { entersWeek, weekOfTrip, weekWith } from './live-week.ts'
 
 export type Kind =
-  'text' | 'picture' | 'week' | 'trip' | 'plan' | 'route' | 'photos' | 'options' | 'weather' | 'links' | 'list' | 'mail'
+  | 'text'
+  | 'picture'
+  | 'week'
+  | 'trip'
+  | 'plan'
+  | 'route'
+  | 'photos'
+  | 'options'
+  | 'answer'
+  | 'weather'
+  | 'links'
+  | 'list'
+  | 'mail'
 export interface On {
   id: string
   kind: Kind
@@ -64,9 +76,9 @@ function foundLies(thing: Thing): Lies | null {
   if (thing instanceof LivePhotos) return { kind: 'photos', name, says: thing.whole.town }
   if (thing instanceof LiveOptions)
     return {
-      kind: 'options',
+      kind: thing.options.isAnswer ? 'answer' : 'options',
       name,
-      says: thing.options.options.map((o) => o.name).join(', '),
+      says: thing.options.options.map((o) => (thing.options.isAnswer ? o.what : o.name)).join(', '),
       choices: thing.choices,
     }
   if (thing instanceof LiveWeather)
@@ -142,6 +154,7 @@ export function called({ kind, name }: Pick<On, 'kind' | 'name'>): string {
     route: 'the route',
     photos: 'the photos',
     options: 'the options',
+    answer: 'what you looked up',
     weather: 'the weather',
     links: 'the pages',
     list: 'the list',
@@ -150,6 +163,7 @@ export function called({ kind, name }: Pick<On, 'kind' | 'name'>): string {
   const lower = `${name.charAt(0).toLowerCase()}${name.slice(1)}`
   if (kind === 'trip') return `the day “${name}”`
   if (kind === 'options') return `the options for “${name}”`
+  if (kind === 'answer') return `what you looked up on “${name}”`
   return kind === 'photos' || kind === 'route' || kind === 'weather' ? lower : plain[kind]
 }
 
@@ -317,12 +331,14 @@ export function asksWhich(ids: readonly string[] = []): void {
 
 /* ── What is open is known to her, whoever opened it ── */
 const EVERY = 200
+/** Something else is open or asked by now: the two that lay side by side are put away. */
+const areTwoOver = ({ open, picks, choices }: ReturnType<typeof now>): boolean =>
+  picks.length > 0 && (open !== null || !choices.some(({ equal }) => equal))
 export function followsTable(told: (says: string) => void): void {
   let [last, two] = [now().open, now().picks]
   window.setInterval(() => {
-    const { open, picks, things, choices } = now()
-    // Something else is open or asked by now: the two are put away.
-    if (picks.length > 0 && (open !== null || !choices.some(({ equal }) => equal))) leavesTwo()
+    const { open, picks, things } = now()
+    if (areTwoOver(now())) leavesTwo()
     for (const { id, el } of things) el.toggleAttribute('data-shown', id === open)
     if (open === last && picks === two) return
     if (open !== last && last !== null) before = last

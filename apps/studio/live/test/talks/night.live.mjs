@@ -1,6 +1,6 @@
 // A night with one thing to go to, put together from what once went wrong in a test: an answer and a wish came in one sentence and the wish was lost,
-// “confirm it and put it on the calendar” left the event out, “the calendar” was taken for Google’s, and the weather was told and never shown. The
-// models, the pages, the way and its hours are real, Google Calendar is a stand-in; about twenty-five cents. It needs any GOOGLE_CLIENT_ID:
+// “confirm it and put it on the calendar” left the event out, “the calendar” was taken for Google’s, the weather was told and never shown, and an answer from the web was only heard. The
+// models, the pages, the way and its hours are real, Google Calendar is a stand-in; about thirty cents. It needs any GOOGLE_CLIENT_ID:
 // node test/talks/night.live.mjs
 import { calendarOf } from './calendar.mjs'
 import { talks } from './talk.mjs'
@@ -45,6 +45,11 @@ const wrong = await talks(
       says: 'Very good. Can you put it on the calendar now?',
       waits: 20_000,
       so: { 'the calendar is the one here': (seen) => !/opens? a window only|Google’s window/iu.test(seen.told) },
+    },
+    {
+      says: 'And when is the archaeological museum in Ancona open on Saturday the second?',
+      waits: 60_000,
+      so: { 'what was looked up is seen': isOpen('live-options'), 'and told': has(/You looked it up/u) },
     },
   ],
   { before, pictures: process.env.PICTURES ?? null },

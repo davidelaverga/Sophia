@@ -6,6 +6,7 @@ import { draw } from './live-trip-map.ts'
 import { clock } from './live-week-rules.ts'
 
 const SUN = () => draw('circle', { cx: 9, cy: 9, r: 4.5, class: 'live-sky-sun' })
+const MOON = () => draw('path', { d: 'M15.5 5.6a7 7 0 1 0 3.2 9.2A6 6 0 0 1 15.5 5.6Z', class: 'live-sky-moon' })
 const CLOUD = () =>
   draw('path', { d: 'M8 18a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.4A3.4 3.4 0 0 1 17.6 18Z', class: 'live-sky-cloud' })
 const drops = (kind: string, ...xs: number[]) =>
@@ -21,7 +22,12 @@ const SKY: Readonly<Record<SkyHour['sky'], () => readonly SVGElement[]>> = {
 }
 /** `isWhole`: «0:00», where there is room for it. */
 export function hourOf({ hour, temp, sky, wet }: SkyHour, isWhole = false): HTMLElement {
-  const svg = draw('svg', { viewBox: '0 0 24 24', role: 'img', 'aria-label': sky }, ...SKY[sky]())
+  const isNight = hour % 24 < 6 || hour % 24 >= 20
+  const svg = draw(
+    'svg',
+    { viewBox: '0 0 24 24', role: 'img', 'aria-label': sky },
+    ...(isNight && sky === 'clear' ? [MOON()] : SKY[sky]()),
+  )
   const isWet = wet !== null && wet >= 20
   return make(
     'li',

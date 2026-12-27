@@ -5,7 +5,7 @@ import { asks, closes, fixes, hers, note, nowSays, opens, rest } from '../src/ne
 import { direct, type Can, type Director } from '../src/next/self/director.ts'
 import { now, set, type Act } from '../src/next/self/store.ts'
 import { doing, isGoing, pause, stops, type Going } from './self-act.ts'
-import { ask, asksLong, whyOf, type Decided } from './live-ask.ts'
+import { ask, asksLong, whyOf, type Answers, type Decided, type Options } from './live-ask.ts'
 import './live.css'
 import { forgets, freeBy, isAwaited, later } from './live-later.ts'
 import * as said from './live-lines.ts'
@@ -46,7 +46,7 @@ import { isMailOpen, readiesMail, showsBoth } from './live-mail.ts'
 import { listWords, memory, watches } from './live-memory.ts'
 import { followsGoogle, googleSaid, hasGoogle } from './live-connected.ts'
 import { hostOf, keepsPage, offersPage, wantsPage } from './live-pages.ts'
-import { LiveOptions, optionsGo, stopsGo, takesOption, wantsOptions } from './live-options.ts'
+import { LiveOptions, optionsGo, showsAnswer, stopsGo, takesOption, wantsOptions } from './live-options.ts'
 import { wantsPhotos } from './live-photos.ts'
 import { LivePlan } from './live-plan-card.ts'
 import { movedByHand } from './live-carry.ts'
@@ -56,6 +56,7 @@ import { undoesRoute, wantsRoute } from './live-route.ts'
 import { LiveRoute } from './live-route-card.ts'
 import { asksWhich, followsTable, intoWeek, leavesTwo, opensOne, opensTwo, table, thingAt } from './live-table.ts'
 import { LiveTrip } from './live-trip-card.ts'
+import { LiveWeather } from './live-weather-card.ts'
 import { LiveWeek } from './live-week-card.ts'
 import {
   changesPlan,
@@ -246,6 +247,23 @@ const isPostcard = (): boolean =>
     .turns()
     .slice(-3)
     .some(({ text }) => /\bpost ?card|\bcartolin/iu.test(text))
+/** Where it is from is never only said: it lies there with its address, a press away. */
+function keepsSource({ found, source, says }: Answers['look'], latest: string): string {
+  const from = source === '' ? '' : hostOf(source)
+  const at = from === '' ? '' : ` at ${from}`
+  note(found ? `Looked it up${at}` : 'Looked it up, and didn’t find it', found ? 'ok' : 'no')
+  if (from === '') return ''
+  const page = { name: found ? `${from}, on “${latest.slice(0, 60)}”` : from, url: source }
+  keepsPage({ ...page, says })
+  offersPage(page)
+  return from
+}
+/** What they asked about is what they see now, in place of what was open. */
+function seenAs(card: Options | null): string {
+  if (card === null || showsAnswer(card) === null) return ''
+  const asked = card.for === 'trip' ? ' Ask in a few words whether it shall go into their days.' : ''
+  return ` They see it on a card now, so leave out what need not be said.${asked}`
+}
 /** One thing they want to know, looked up; where it is from is written down, and nothing is made of it. */
 function looksUp(latest: string): void {
   doing(async (a) => {
@@ -255,20 +273,12 @@ function looksUp(latest: string): void {
       const is = await waits(a, (signal) =>
         asksLong('look', asked, ({ page }) => page && nowSays(`is reading ${page}`), signal),
       )
-      const from = is.source === '' ? '' : hostOf(is.source)
-      note(
-        is.found ? `Looked it up${from === '' ? '' : ` at ${from}`}` : 'Looked it up, and didn’t find it',
-        is.found ? 'ok' : 'no',
-      )
       rest()
-      // Where it is from is never only said: it lies there with its address, a press away.
-      if (from !== '') {
-        const page = { name: is.found ? `${from}, on “${latest.slice(0, 60)}”` : from, url: is.source }
-        keepsPage({ ...page, says: is.says })
-        offersPage(page)
-      }
+      const from = keepsSource(is, latest)
+      const whose = from === '' ? '' : `, and that it is from ${from}, which they can open with a press`
+      const seen = seenAs(is.card)
       sayNow(
-        `You looked it up. ${is.found ? 'This is what a page says' : 'You did not find it'}: ${is.says} Say that in your own words, briefly${from === '' ? '' : `, and that it is from ${from}, which they can open with a press`}. A forecast or a guess is said as one.`,
+        `You looked it up. ${is.found ? 'This is what a page says' : 'You did not find it'}: ${is.says} Say that in your own words, briefly${whose}.${seen} A forecast or a guess is said as one.`,
         `${is.says}${from === '' ? '' : ` (From ${from})`}`,
       )
     } catch (e) {
@@ -460,7 +470,9 @@ function countsQuestions(): void {
 }
 /** She has asked something else since: a plain yes is about that. */
 const asksOther = (choices: readonly Act[]): boolean => questions() - (askedBefore.get(choices) ?? questions()) > 1
-function decides(latest: string): Promise<Decided> {
+/** What was made of each thing they said, and what lay open then: for whoever looks at a test afterwards. */
+const taken: object[] = []
+async function decides(latest: string): Promise<Decided> {
   const { choices, part } = now()
   const working = workNow()
   const [plan, list] = [planNow(), listNow()]
@@ -482,7 +494,11 @@ function decides(latest: string): Promise<Decided> {
     stopped: (isUnfinished() || isStopped() || isPlanning()) && !working,
     latest,
   }
-  return ask('decide', asked)
+  const is = await ask('decide', asked)
+  const { action, also, answer, option, thing, sure } = is
+  const open = asked.table.find(({ isOpen }) => isOpen)?.name ?? null
+  taken.push({ at: new Date().toISOString(), latest, open, action, also, answer, option, thing, sure })
+  return is
 }
 /** What changes the same thing as the picture that is being painted, or would call her away from it. */
 const WAITS: ReadonlySet<Decided['action']> = new Set([
@@ -908,9 +924,10 @@ function keeps(): void {
         },
       ]
     if (one instanceof LiveOptions) return [{ name: one.name, options: one.options, chosen: one.chosen?.name ?? null }]
+    if (one instanceof LiveWeather) return [{ name: one.name, weather: one.whole }]
     return /^(?:letter|list)-/u.test(one.id) ? [{ name: one.name, versions: one.versions }] : []
   })
-  ask('keep', { lines: said.lines(), live, did, made }).catch(() => undefined)
+  ask('keep', { lines: said.lines(), live, did, taken, made }).catch(() => undefined)
 }
 
 function mutes(on: boolean): void {

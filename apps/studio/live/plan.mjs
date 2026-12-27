@@ -2,6 +2,7 @@
 // with where it stands), and the days themselves. What was not found out is never passed off as if it was: a train's time is made up here
 // and says so, and a place whose hours nobody found is marked as not checked.
 import { briefLines, conflictOf, onlyThat } from './brief.mjs'
+import { looker } from './look.mjs'
 import { clockOf } from './now.mjs'
 import { asLines, faults, hoursOf, isNamed, settledPlan, skyLine, waysLines } from './plan-rules.mjs'
 
@@ -116,7 +117,8 @@ const CARRY = `A person has a letter to somebody, and beside it a plan, which ha
 
 const LOOK = `A person asks something in a talk, and you find it out on the web. Answer in one to three short spoken sentences, with the one thing they want to know first. Only what you found on a page. If you did not find it, or the pages do not agree, say that. What they said of it holds: an hour, a day, a price, a place. Something "after midnight" begins at 0:00 or later, and what begins at 23:00 is not it: go on looking, and if there is only that, say first that it is not what they asked for. If it is an event, say when it begins and ends and what the place is called. No addresses and no markdown in the answer.
 "source": the address of the page it is mostly from, exactly as you saw it; empty if you found nothing.
-"found": whether you found it.`
+"found": whether you found it.
+"card": the same to look at while you speak: they see it, with a picture. "title": what it is about, one to six words, by its full name; for an event the whole event, not one act of it, and with its town if its name does not tell which one it is, such as "New Year’s Eve in Ancona". "kind": "event" for what takes place at a certain time, "place" for anything else that is on a map, "other" for the rest. "venue": only for an event, the square, the hall or the club it takes place at, as a map has it, never the name of the event or of who plays; "town": its town and country; both empty where they do not apply or no page says it. "what": one sentence of at most 14 words on what it is. "rows": two to five facts that belong to it, the one they asked for first, each with a "label" of one to three words, such as "Begins", "Who plays", "Price", and what a page "says", in at most 9 words. For an event with several acts, one row has all of them. No rows if you found nothing, or if there is nothing to see of it, such as a yes or a no.`
 
 const HOURS = list(obj({ date: text, from: number, until: number }))
 const PLACE = obj({
@@ -134,6 +136,14 @@ const FOUND = obj({
   travel: obj({ hours: maybe(number), says: text, source: text }),
   weather: obj({ says: text, isForecast: flag, source: text }),
   places: list(PLACE),
+})
+const CARD = obj({
+  title: text,
+  kind: one('place', 'event', 'other'),
+  venue: text,
+  town: text,
+  what: text,
+  rows: list(obj({ label: text, says: text })),
 })
 const BLOCK = {
   id: text,
@@ -198,10 +208,27 @@ const NOTHING_FOUND = {
   weather: { says: '', isForecast: false, source: '' },
   places: [],
 }
-export function planner({ shaped, searched, talk, models, waysOf, note = () => {}, now = () => new Date() }) {
+export function planner({ shaped, searched, talk, models, travel, waysOf, note = () => {}, now = () => new Date() }) {
   const today = () => now().toLocaleDateString('en-CA')
   const thinks = (what, rules, content, schema, signal, more = {}) =>
     shaped(what, { model: models.decides, rules, content, schema, most: 1600, keep: 0.004, signal, ...more })
+  const { looksAt } = looker({ shaped, model: models.decides, travel, note })
+  /** What was looked up, to be seen as well: one of a kind, as those are that one chooses from (live/options.mjs). */
+  async function seenOf({ title, kind, venue, town, what, rows }, source, signal) {
+    const all = rows.filter(({ label, says }) => label.trim() !== '' && says.trim() !== '').slice(0, 5)
+    if (title.trim() === '' || all.length === 0) return null
+    const o = { name: title.trim().slice(0, 60), town, venue, what, best: '', but: '', source }
+    const { at: _, ...is } = await looksAt(o, { isPlace: kind !== 'other', isEvent: kind === 'event' }, signal)
+    return {
+      title: o.name,
+      seeks: title,
+      kind,
+      for: kind === 'event' ? 'trip' : 'none',
+      rows: all.map(({ label }) => label.trim().slice(0, 24)),
+      options: [{ ...is, id: 'o1', facts: all.map(({ says }) => says.trim().slice(0, 90)) }],
+      isAnswer: true,
+    }
+  }
 
   /** What stands in the plan is checked by rule, and where something is wrong, it is thought over once more with that. */
   async function planned(rules, content, { found, days, was, lines, signal }) {
@@ -411,13 +438,14 @@ export function planner({ shaped, searched, talk, models, waysOf, note = () => {
         {
           rules: LOOK,
           content: `Today is ${today()}.\n${memory ? `What is beside them:\n${memory}\n\n` : ''}The conversation:\n${talk(lines)}\n\nWhat they want to know: "${latest}"`,
-          schema: obj({ says: text, source: text, found: flag }),
+          schema: obj({ says: text, source: text, found: flag, card: CARD }),
           tell: (what) => came({ tell: what }),
           calls: 3,
         },
         signal,
       )
-      return { ...is, source: seenOnly(is.source, seen) }
+      const source = seenOnly(is.source, seen)
+      return { ...is, source, card: is.found && source !== '' ? await seenOf(is.card, source, signal) : null }
     },
   }
 }

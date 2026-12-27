@@ -122,6 +122,8 @@ export interface Option {
   id: string
   name: string
   town: string
+  /** Where an event takes place, as a map has it; empty for whatever is a place itself. */
+  venue: string
   what: string
   /** What each of the rows says of it; empty where nothing was found. */
   facts: readonly string[]
@@ -142,7 +144,7 @@ export interface Option {
 export interface Options {
   title: string
   seeks: string
-  kind: 'place' | 'product' | 'other'
+  kind: 'place' | 'event' | 'product' | 'other'
   /** What becomes of the one they choose. */
   for: 'stop' | 'trip' | 'spot' | 'none'
   rows: readonly string[]
@@ -152,6 +154,10 @@ export interface Options {
   answers?: readonly string[]
   /** So many stops were found that are further off the way than they said. */
   further?: number
+  /** Fewer than two were found, and it was looked for once more and further around. */
+  wider?: boolean
+  /** One that was looked up because they asked of it, and not found to choose from. */
+  isAnswer?: boolean
 }
 export interface Page {
   name: string
@@ -504,6 +510,8 @@ export interface Tell {
   found?: string
   /** Only now is something looked for: until here it was understood what. */
   begins?: true
+  /** Looked for once more, further around. */
+  wider?: true
 }
 export interface Scene {
   name: string
@@ -564,7 +572,7 @@ export interface Weather {
 export interface Promised {
   does: 'look_up' | 'weather' | 'photos' | 'route' | 'show' | 'replan' | 'enter' | 'nothing' | 'takes_back'
 }
-interface Answers {
+export interface Answers {
   decide: Decided
   promised: Promised
   write: { name: string; paragraphs: readonly Paragraph[] }
@@ -586,7 +594,8 @@ interface Answers {
   replan: Planned
   list: { name: string; items: readonly { t: string; done: boolean }[]; said: string }
   carry: { needs: boolean; how: string; ask: string }
-  look: { says: string; source: string; found: boolean }
+  /** What was found, and the same as a card to look at. */
+  look: { says: string; source: string; found: boolean; card: Options | null }
   weather: Weather
   week: WeekTold
   spots: Compared

@@ -228,10 +228,12 @@ export const briefer =
 /* ── What it means for a plan ── */
 export const breaksOn = (wants, way) =>
   (wants?.breaks ?? []).filter((b) => b.way === way).reduce((all, { len }) => all + len, 0)
+/** Up to five minutes more than a quarter are no reason to set off a whole quarter earlier. */
+const SLACK = 0.34
 /** How long that way takes, with every stop on it and the way round to get there. */
 export function lenOf(wants, hours, way) {
   const through = (wants?.breaks ?? []).findLast((b) => b.way === way && b.at)?.at.of ?? hours
-  return Math.max(0.25, Math.ceil(through * 4 - 0.01) / 4) + breaksOn(wants, way)
+  return Math.max(0.25, Math.ceil(through * 4 - SLACK) / 4) + breaksOn(wants, way)
 }
 /** Where they stop on it, so many hours after they set off; a break without a place only makes the way longer. */
 export function stopsOn(wants, way) {
@@ -403,3 +405,11 @@ export function conflictOf(wants, blocks) {
     return `They are home at ${said(back.from + back.len)} and not by ${said(wants.backBy)}.`
   return ''
 }
+/** Until when the sky of that day matters to them: as long as what they do goes on, also into the night after it. */
+export const skyFor = (wants) => ({
+  from: 7,
+  to: Math.min(
+    29,
+    Math.max(21, ...(wants?.things ?? []).map((t) => Math.ceil((t.from ?? t.usual) + (t.len ?? t.usualLen)))),
+  ),
+})

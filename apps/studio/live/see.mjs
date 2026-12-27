@@ -1,6 +1,7 @@
 // What really is there, for them to look at: photos of a place with who took them, the way there on Google's own map, and the page
 // something is from. What they mean is written down by a model; the photos, the way and the page come from who has them, and what is not
 // found is said, never painted or made up.
+import { looker } from './look.mjs'
 import { momentOf } from './travel.mjs'
 
 const text = { type: 'string' }
@@ -15,7 +16,7 @@ const obj = (properties) => ({
 })
 
 const WANTED = `Somebody wants to see what something that really exists looks like, and you say what to look for. Their latest words count, and what lies on the table and the talk explain them: "the place", "there" and "it" mean what they are speaking of.
-"name": what it is called, as a map or a sign has it, such as "Prato Nevoso" or "Ristorante da Mario". If they want to see the restaurant or the hotel of a trip, take its name from there.
+"name": what it is called, as a map or a sign has it, such as "Prato Nevoso" or "Ristorante da Mario". If they want to see the restaurant or the hotel of a trip, take its name from there. An event is seen where it takes place: then it is the square, the hall or the club, and never the name of the event or of who plays there.
 "town": the town or area and the country it is in, such as "Frabosa Sottana, Italy". Empty for what is at no place, such as a dish.
 "isPlace": true for anything that can be found on a map, false for a dish, an animal, a kind of thing.
 "searches": two or three short searches for an archive of photos, the most exact first, each only the name and at most one more word: the name with the town, the name alone, and last the village or the mountain it is at. No words such as "photo" or "winter", unless they asked for winter.
@@ -28,7 +29,7 @@ const PICKS = `Photos were found in an archive, each with its title and descript
 
 const WAY = `Somebody looks at a way on a map beside you, or wants to, and you write down the whole way as it has to be now. Another service draws it.
 Start from the way that is open, if there is one, and change only what their latest words ask for: everything else stays. If none is open, it is the way of the trip that is there, from where they set off to where they go, unless they name other places.
-"from", "to" and "stops": as a map finds them: the name with its town and country. Take them as they are written among the known places wherever they mean one of those. If they say no more than "the way back", it goes from where the trip is to where they set off from.
+"from", "to" and "stops": as a map finds them: the name with its town and country. Take them as they are written among the known places wherever they mean one of those. The way to an event goes to where it takes place, the square or the hall, and never to the name of the event or of who plays there. If they say no more than "the way back", it goes from where the trip is to where they set off from.
 "by": "car", "train", "foot" or "bike". Without a word about it, as it is.
 "without": what the way has to avoid: "motorway", "tolls", "ferry". They may take one of these back.
 "does": "way" if the map should show it like that; "stops" if they ask where they could stop, eat, rest or see something on the way, without naming a place, or want other places for that than those that were found: then "seeks" says what for in a few words, such as "a place for coffee with a view" or "lunch"; "unclear" if it cannot be known from where or to where: then "ask" is one short question.
@@ -88,11 +89,13 @@ const AVOID = { motorway: 'avoidHighways', tolls: 'avoidTolls', ferry: 'avoidFer
 /** What is asked of Google for that way, by the same names its map gets. */
 export function wayAsked({ from, to, stops = [], by, without = [] }, leaves) {
   const [isCar, isTrain] = [by === 'car', by === 'train']
+  // A stop is told by its name, or by where it lies.
+  const at = (stop) => (typeof stop === 'string' ? { address: stop } : stop)
   return {
     origin: { address: from },
     destination: { address: to },
     travelMode: HOW[by] ?? 'DRIVE',
-    ...(!isTrain && stops.length > 0 && { intermediates: stops.map((address) => ({ address })) }),
+    ...(!isTrain && stops.length > 0 && { intermediates: stops.map(at) }),
     ...(isCar && without.length > 0 && { routeModifiers: Object.fromEntries(without.map((is) => [AVOID[is], true])) }),
     ...(isCar && leaves && { routingPreference: 'TRAFFIC_AWARE' }),
     ...((isCar || isTrain) && leaves && { departureTime: leaves.toISOString() }),
@@ -158,7 +161,11 @@ async function roughly(way, leaves, travel, signal) {
   const nothing = { facts: null, line: '' }
   if (!travel || way.by !== 'car' || way.without.length > 0) return nothing
   const [from, to, ...stops] = await Promise.all(
-    [way.from, way.to, ...way.stops].map((name) => travel.locates(name, signal)),
+    [way.from, way.to, ...way.stops].map((is) =>
+      typeof is === 'string'
+        ? travel.locates(is, signal)
+        : { lat: is.location.latLng.latitude, lng: is.location.latLng.longitude },
+    ),
   )
   if (!from || !to || stops.includes(null)) return nothing
   const drive = await travel.drives(from, to, leaves, signal)
@@ -233,6 +240,7 @@ export function seer({
 }) {
   const thinks = (what, rules, content, schema, signal) =>
     shaped(what, { model, rules, content, schema, most: 1600, keep: 0.004, signal })
+  const { onMap } = looker({ shaped, model, travel, get, note })
   const about = ({ lines, latest, memory }) =>
     `What lies on the table:\n${memory || 'nothing'}\n\nThe conversation:\n${talk(lines)}\n\nTheir latest words: "${latest}"`
 
@@ -339,7 +347,7 @@ export function seer({
         signal,
       )
       const finds = async ({ name, town }) => {
-        const at = await travel.locates([name, town].filter(Boolean).join(', '), signal)
+        const at = await onMap({ name, town }, false, signal)
         return { name, town, place: at?.id ?? '', url: at?.url ?? '', at }
       }
       const [first, ...others] = is.isPlace

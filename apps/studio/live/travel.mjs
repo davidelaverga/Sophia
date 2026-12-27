@@ -18,6 +18,8 @@ export const momentOf = (date, hour) => {
 }
 /** The hour a moment has, counted from the beginning of that day: 25 is one o'clock in the night after. */
 export const hourAt = (date, moment) => (new Date(moment).getTime() - momentOf(date, 0).getTime()) / HOUR
+/** How far from each other two places are, in kilometres. */
+export const apart = (a, b) => 111.2 * Math.hypot(b.lat - a.lat, (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180))
 const seconds = (duration) => Number(String(duration ?? '').replace(/s$/u, '')) || 0
 
 /* ── Trains, as Google gives them ── */
@@ -208,7 +210,7 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
           const { places: [one] = [] } = await google(
             'places',
             'https://places.googleapis.com/v1/places:searchText',
-            'places.id,places.location,places.googleMapsUri',
+            'places.id,places.location,places.googleMapsUri,places.photos.name',
             { textQuery: name, pageSize: 1 },
             signal,
           )
@@ -218,6 +220,8 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
               lat: one.location.latitude,
               lng: one.location.longitude,
               url: one.googleMapsUri ?? '',
+              // Whether its card has anything to show; the photos themselves are only ever on that card.
+              photos: one.photos?.length ?? 0,
             }
           )
         }),

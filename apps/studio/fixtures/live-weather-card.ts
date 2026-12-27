@@ -25,6 +25,8 @@ export class LiveWeather extends Sheet<Weather> {
     const { heading, sub, short, hours, foot } = this
     this.el.append(make('div', { class: 'live-weather-in' }, heading, sub, short, hours, foot))
   }
+  /** When it was last told. */
+  toldAt = 0
   get whole(): Weather {
     return this.is
   }
@@ -61,14 +63,22 @@ export class LiveWeather extends Sheet<Weather> {
   }
 }
 
+const cardOf = ({ place, day }: Weather): LiveWeather | null =>
+  now()
+    .things.filter((one) => one instanceof LiveWeather)
+    .find(({ whole }) => whole.place === place && whole.day === day) ?? null
+/** What was told already of that place on that day, and when. */
+export function weatherOf(is: Weather): { at: number; when: string; says: string } | null {
+  const card = cardOf(is)
+  return card && { at: card.toldAt, when: card.whole.when, says: card.whole.says }
+}
 let many = 0
 /** Open in front of them; what was open lies on the table below, and can be gone back to. */
 export function showsWeather(is: Weather): LiveWeather {
-  const there = now().things.find(
-    (one) => one instanceof LiveWeather && one.whole.place === is.place && one.whole.day === is.day,
-  )
-  const card = there instanceof LiveWeather ? there : new LiveWeather(`weather-${String((many += 1))}`)
+  const there = cardOf(is)
+  const card = there ?? new LiveWeather(`weather-${String((many += 1))}`)
   card.becomes(is)
+  card.toldAt = Date.now()
   if (!there) adds(card)
   opens(card.id)
   card.keep('sophia', `The forecast for ${is.when}`)

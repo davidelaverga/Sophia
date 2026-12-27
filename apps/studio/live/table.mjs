@@ -12,6 +12,7 @@ const KIND = {
   route: 'the route on the map: the way there and back',
   photos: 'the real photos of a place',
   options: 'options that were found, next to each other, to choose one of them',
+  answer: 'what was looked up for them, on a card with its picture and a few facts',
   weather: 'the forecast they asked for, hour by hour',
   links: 'the pages that were found, with their addresses',
   list: 'the list: an entry on it',
@@ -278,7 +279,9 @@ export function also(by, first, isAnswer) {
   const isSame = (value) =>
     value === first || (FINDS.includes(value) && FINDS.includes(first)) || SAME[value]?.includes(first) === true
   if (!isSame(is.value)) return first === 'talk' ? null : is.value
-  const next = byLikely(by.action).find(({ value }) => !isSame(value) && value in ALSO && value !== 'none')
+  // “In the calendar on my phone” sounds a little like something to be planned, and is one wish.
+  const isOne = (value) => isSame(value) || value === 'none' || (first === 'export' && value === 'replan')
+  const next = byLikely(by.action).find(({ value }) => !isOne(value) && value in ALSO)
   return next && next.probability >= 0.1 ? next.value : null
 }
 const PLAINLY = /^\W*(?:yes|yeah|yep|sure|ok(?:ay)?|please do|go ahead|do it|of course)\b[^.?!]{0,24}[.!]?\s*$/iu

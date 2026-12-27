@@ -33,7 +33,13 @@ const plain = (name: string): string =>
     .trim()
 
 const noPicture = (): HTMLElement =>
-  make('p', { class: 'live-options-none' }, hasGoogle() ? 'Google has no picture of it' : 'Google isn’t connected')
+  make(
+    'p',
+    { class: 'live-options-none' },
+    hasGoogle() ? 'No pictures found' : 'No pictures found, and Google isn’t connected',
+  )
+/** Where it is, as a map finds it. */
+const whereOf = ({ venue, town }: Option): string => [venue, town].filter(Boolean).join(', ')
 
 export class LiveOptions extends Sheet<Is> {
   private is: Is = { options: NOTHING, chosen: null }
@@ -72,10 +78,8 @@ export class LiveOptions extends Sheet<Is> {
     this.name = title
     this.el.setAttribute('aria-label', title)
     this.heading.textContent = title
-    this.sub.textContent =
-      this.chosen === null
-        ? 'Press the one you want, or tell me. Only what a page says stands here.'
-        : `You took ${this.chosen.name}. Another one is a press away.`
+    this.sub.textContent = this.saysHow()
+    this.sub.hidden = this.sub.textContent === ''
     this.all.style.setProperty('--many', String(options.length))
     this.all.style.setProperty('--rows', String(is.options.rows.length))
     this.all.style.setProperty('--span', String(is.options.rows.length + 7))
@@ -87,15 +91,31 @@ export class LiveOptions extends Sheet<Is> {
     this.all.replaceChildren(labels, ...options.map((o, i) => this.optionIn(o, i)))
     this.space.sized()
   }
-  private optionIn(o: Option, i: number): HTMLElement {
-    const { rows } = this.is.options
+  private saysHow(): string {
+    const { isAnswer, options } = this.is.options
+    if (isAnswer) return options[0]?.what ?? ''
+    return this.chosen === null
+      ? 'Press the one you want, or tell me. Only what a page says stands here.'
+      : `You took ${this.chosen.name}. Another one is a press away.`
+  }
+  /** What one presses to take it; what was only asked about is taken into their days or not at all. */
+  private pressOf(o: Option): HTMLElement | '' {
+    const { for: goes, isAnswer } = this.is.options
     const isIt = o.id === this.is.chosen
+    if (isAnswer && goes !== 'trip') return ''
+    const says = isAnswer ? 'Put it in my days' : goes === 'stop' ? 'Stop here' : 'Take this one'
     const press = make(
       'button',
       { type: 'button', 'aria-pressed': isIt ? 'true' : 'false' },
-      isIt ? 'This one it is' : this.is.options.for === 'stop' ? 'Stop here' : 'Take this one',
+      isIt ? 'This one it is' : says,
     )
     press.addEventListener('click', () => this.takesIt(o))
+    return press
+  }
+  private optionIn(o: Option, i: number): HTMLElement {
+    const { rows } = this.is.options
+    const { isAnswer } = this.is.options
+    const isIt = o.id === this.is.chosen
     const facts = rows.map((row, n) => {
       const says = o.facts[n] ?? ''
       return make(
@@ -108,17 +128,17 @@ export class LiveOptions extends Sheet<Is> {
     return make(
       'li',
       { 'data-o': o.id, 'data-on': isIt },
-      make('h3', {}, make('span', {}, String(i + 1)), o.name),
+      isAnswer ? '' : make('h3', {}, make('span', {}, String(i + 1)), o.name),
       this.pictureOf(o),
       make('p', { class: 'live-options-best' }, o.best),
-      press,
+      this.pressOf(o),
       make('p', { class: 'live-options-but' }, o.but),
       make('dl', {}, ...facts),
-      make('p', {}, o.what),
+      make('p', {}, isAnswer ? '' : o.what, o.venue === '' ? '' : ` At ${whereOf(o)}.`),
       make('small', {}, o.source === '' ? '' : link(o.source)),
     )
   }
-  /** A place is seen on Google’s own card and nowhere else; a thing to buy in the picture its page gives, or by its first letter. */
+  /** A place is seen on Google’s own card; an event, or a place without a photo there, in the picture of its own page; a thing to buy in that too, or by its first letter. */
   private pictureOf(o: Option): HTMLElement {
     const el = make('div', { class: 'live-options-picture' })
     const known = this.google.get(o.id)
@@ -126,13 +146,15 @@ export class LiveOptions extends Sheet<Is> {
       el.append(known)
       return el
     }
-    if (this.is.options.kind !== 'place') this.ownPicture(el, o)
+    const isOnMap = this.is.options.kind === 'place' || this.is.options.kind === 'event'
+    if (!isOnMap || o.picture !== '') this.ownPicture(el, o)
     else if (o.place === '') el.replaceChildren(noPicture())
     else void this.putsGoogle(el, o)
     return el
   }
   private ownPicture(el: HTMLElement, { picture, name, source }: Option): void {
-    const none = make('b', { 'aria-hidden': true }, name.charAt(0).toUpperCase())
+    const isThing = this.is.options.kind === 'product' || this.is.options.kind === 'other'
+    const none = isThing ? make('b', { 'aria-hidden': true }, name.charAt(0).toUpperCase()) : noPicture()
     if (picture === '') {
       el.replaceChildren(none)
       return
@@ -157,6 +179,8 @@ export class LiveOptions extends Sheet<Is> {
   }
   /** Each with its number, for whoever has to know which one is meant. */
   get choices(): { id: string; says: string }[] {
+    const { isAnswer, for: goes } = this.is.options
+    if (isAnswer && goes !== 'trip') return []
     return this.is.options.options.map((o, i) => ({
       id: o.id,
       says: `${String(i + 1)}. ${o.name}: ${o.what}${o.id === this.is.chosen ? ' (taken already)' : ''}`,
@@ -164,11 +188,16 @@ export class LiveOptions extends Sheet<Is> {
   }
   get inWords(): string {
     const { title, rows, options } = this.is.options
+    const { isAnswer } = this.is.options
     const each = options.map((o, i) => {
       const facts = rows.flatMap((row, n) => (o.facts[n] ? [`${row}: ${o.facts[n] ?? ''}`] : []))
       const but = o.but === '' ? '' : `Not as they wanted: ${o.but}.`
-      return [`${String(i + 1)}. ${o.name}. ${o.what}`, facts.join('; '), o.best, but].filter(Boolean).join(' ')
+      const at = o.venue === '' ? '' : `It takes place at ${whereOf(o)}.`
+      const called = isAnswer ? o.name : `${String(i + 1)}. ${o.name}`
+      return [`${called}. ${o.what}`, at, facts.join('; '), o.best, but].filter(Boolean).join(' ')
     })
+    if (isAnswer)
+      return `Looked up, and open to look at:\n${each.join('\n')}${this.chosen ? '\nThey took it into their days.' : ''}`
     const taken = this.chosen === null ? 'None of them is chosen yet.' : `They took ${this.chosen.name}.`
     return `Next to each other to choose from, “${title}”:\n${each.join('\n')}\n${taken}`
   }
@@ -210,7 +239,7 @@ export function showsOptions(is: Options, takes: Chosen): LiveOptions | null {
   for (const { name, source, what } of is.options) if (source !== '') keepsPage({ name, url: source, says: what })
   adds(card)
   opens(card.id)
-  card.keep('sophia', `${String(is.options.length)} to choose from`)
+  card.keep('sophia', is.isAnswer ? 'Looked up for you' : `${String(is.options.length)} to choose from`)
   note(`Found ${is.options.map(({ name }) => name).join(', ')}`)
   return card
 }
@@ -222,12 +251,24 @@ export function tellsOptions(card: LiveOptions, question: string): void {
       `${o.name}: ${[o.best || o.what, ...o.facts.filter(Boolean).slice(0, 3)].join(', ')}.${o.but === '' ? '' : ` Not as they wanted: ${o.but}.`}`,
   )
   const isMissed = options.some(({ but }) => but !== '')
+  const { wider, further } = card.options
+  const bare = options.filter(({ picture, place }) => picture === '' && place === '').map(({ name }) => name)
+  const unseen =
+    bare.length === 0 || card.options.kind === 'product' || card.options.kind === 'other'
+      ? ''
+      : ` You found no pictures of ${bare.length === options.length ? 'them' : bare.join(' and ')}, neither at Google nor on its own page: say so in a few words.`
+  const only = wider
+    ? 'You looked twice, the second time further around, and found only this one, and they see it'
+    : 'You found only this one, and they see it'
   saysIt(
-    `${options.length === 1 ? 'You found only this one, and they see it' : `You found these ${String(options.length)}, and they see them next to each other`}: ${each.join(' ')} Say in two short sentences what sets them apart, not everything that stands there${isMissed ? '; where one is not as they wanted, say that honestly and in few words' : ''}, and ask: “${question}”`,
+    `${options.length === 1 ? `${only}${(further ?? 0) > 0 ? '; others lie further off the way than they want' : ''}` : `You found these ${String(options.length)}, and they see them next to each other`}: ${each.join(' ')} Say in two short sentences what sets them apart, not everything that stands there${isMissed ? '; where one is not as they wanted, say that honestly and in few words' : ''}, and ask: “${question}”${unseen}`,
     `${options.map(({ name, best, what, but }) => `${name}: ${(best || what).replace(/[.\s]+$/, '')}.${but === '' ? '' : ` ${but.replace(/[.\s]+$/, '')}.`}`).join(' ')} ${question}`,
   )
 }
-export const tellsSearch = ({ search, page, found }: Tell): void => {
+/** An answer that was looked up, to be seen while she says it. */
+export const showsAnswer = (is: Options): LiveOptions | null => showsOptions(is, takesOne)
+export const tellsSearch = ({ search, page, found, wider }: Tell): void => {
+  if (wider) nowSays('is looking once more, further around')
   if (search) nowSays(`is searching for “${search.split(' ').slice(0, 7).join(' ')}”`)
   if (page) nowSays(`is reading ${page}`)
   if (found) nowSays(`has found ${found}`)
@@ -241,9 +282,10 @@ const chosenNow = (isNew: boolean): { option: Option; card: LiveOptions }[] =>
   )
 export function chosenSoFar(isNew = false): { says: string; isWritten: () => void } {
   const all = chosenNow(isNew)
-  const says = all.map(({ option: { name, town, facts }, card: { options } }) => {
+  const says = all.map(({ option, card: { options } }) => {
+    const { name, facts } = option
     const its = options.rows.flatMap((row, i) => (facts[i] ? [`${row}: ${facts[i] ?? ''}`] : []))
-    return `${options.title} (they asked for: ${options.seeks}): ${[name, town].filter(Boolean).join(', ')}; ${its.join('; ')}`
+    return `${options.title} (they asked for: ${options.seeks}): ${[name, whereOf(option)].filter(Boolean).join(', ')}; ${its.join('; ')}`
   })
   return {
     says: says.join('\n'),
@@ -260,15 +302,19 @@ export const optionsGo = (into: typeof intoPlan): void => {
   intoPlan = into
 }
 /** Taken for itself, or for the plan that lies there. */
-function takesOne({ id, name, town, source }: Option, card: LiveOptions): void {
+function takesOne(o: Option, card: LiveOptions): void {
+  const { id, name, source } = o
   const was = card.chosen
   card.chooses(id)
   card.keep('you', `You took ${name}`)
   note(`You took ${name}`)
   const { seeks, title } = card.options
   const instead = was && was.name !== name ? ` instead of ${was.name}` : ''
-  const where = town === '' ? '' : `, ${town}`
-  if (card.options.for === 'trip' && intoPlan(`We take ${name}${where} for “${seeks || title}”${instead}: put it in.`))
+  const where = o.venue === '' ? (o.town === '' ? '' : `, ${o.town}`) : ` (an event, it takes place at ${whereOf(o)})`
+  if (
+    card.options.for === 'trip' &&
+    intoPlan(`We take ${name}${where} for “${seeks || title}”${instead}: put it in, and call it by this name.`)
+  )
     return
   rest()
   saysIt(

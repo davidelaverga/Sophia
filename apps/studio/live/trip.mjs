@@ -1,7 +1,7 @@
 // A day away, from facts: what they really want of it was written down (brief.mjs), places that could be it are found on the web, and how
 // far each is and what the sky does there is asked of services that know it (travel.mjs). Which of them it is, is reckoned in the page
 // (fixtures/live-trip-rules.ts), so that a wish such as "one hour at most" decides, and not a model's feeling for it.
-import { briefer, briefLines, staysOver } from './brief.mjs'
+import { briefer, briefLines, staysOver, skyFor } from './brief.mjs'
 import { clockOf } from './now.mjs'
 import { momentOf } from './travel.mjs'
 
@@ -145,7 +145,7 @@ export function tripper({ shaped, searched, talk, model, travel, seenOnly, now =
           const at = await travel.locates(place.town, signal)
           const [way, sky] = await Promise.all([
             waysTo(home, at, wants, trip, signal),
-            at && travel.sky(at, trip.start, signal),
+            at && travel.sky(at, trip.start, signal, skyFor(wants)),
           ])
           return { ...place, id: `s${String(i + 1)}`, at, way, sky }
         }),
@@ -157,7 +157,7 @@ export function tripper({ shaped, searched, talk, model, travel, seenOnly, now =
       const again = async (s) => {
         const [way, sky] = await Promise.all([
           waysTo(home, s.at, wants, trip, signal),
-          s.at && travel.sky(s.at, trip.start, signal),
+          s.at && travel.sky(s.at, trip.start, signal, skyFor(wants)),
         ])
         return { ...s, way, sky }
       }

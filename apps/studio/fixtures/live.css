@@ -792,6 +792,9 @@
 .live-sky-sun {
   fill: #f2b64a;
 }
+.live-sky-moon {
+  fill: #c9b26a;
+}
 .live-sky-cloud {
   fill: color-mix(in srgb, var(--hb-ink) 32%, var(--of, var(--hb-paper)));
 }

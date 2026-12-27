@@ -6,6 +6,7 @@ import { datesOf } from './now.mjs'
 import { painter } from './paint.mjs'
 import { planner, seenOnly } from './plan.mjs'
 import * as table from './table.mjs'
+import { wayside } from './areas.mjs'
 import { chooser } from './options.mjs'
 import { reckoner, seer } from './see.mjs'
 import { weeks } from './week.mjs'
@@ -458,11 +459,21 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
   const reckoned = reckoner({ key: maps, note, travel })
   const trips = tripper({ shaped, searched, talk, model: MODEL.decides, travel, seenOnly })
   return {
-    ...planner({ shaped, searched, talk, models: MODEL, note, waysOf: trips.waysOf }),
+    ...planner({ shaped, searched, talk, models: MODEL, travel, note, waysOf: trips.waysOf }),
     ...trips,
     ...weeks({ shaped, talk, model: MODEL.decides }),
     ...seer({ shaped, searched, talk, model: MODEL.decides, travel, seenOnly, key: maps, note, reckoned }),
-    ...chooser({ shaped, searched, talk, model: MODEL.decides, travel, reckoned, seenOnly, note }),
+    ...chooser({
+      shaped,
+      searched,
+      talk,
+      model: MODEL.decides,
+      travel,
+      reckoned,
+      seenOnly,
+      note,
+      areas: wayside({ key: maps, note }),
+    }),
     ...weatherer({ shaped, talk, travel, model: MODEL.decides }),
     ...painter({ headers, read, charge, hold, shaped, talk, written, model: MODEL.writes, looks: MODEL.decides }),
     /** While they still speak: which part of the text they seem to mean. Nothing is done with it but to show it. */
