@@ -129,7 +129,7 @@ test('in the evening the menu, the keys, the palette and one’s privacy are rea
   expect(await lowContrast(page, '.chip-pop')).toEqual([])
 })
 
-test('from Home one finds a project by its name, and shuts what is only theirs', async ({ page }) => {
+test('from Home one shuts what is only theirs, and can open it again', async ({ page }) => {
   await page.goto(`${ON}/?demo=1&clean=1&fx=map,map=many,shown=off`)
   await expect(home(page).locator('.hb')).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press('ControlOrMeta+k')
@@ -138,6 +138,13 @@ test('from Home one finds a project by its name, and shuts what is only theirs',
   await page.keyboard.press('Enter')
   await expect(home(page).locator('[data-notice="locked"]')).toBeVisible()
   await expect(home(page).locator('.hb')).toHaveCount(0)
+  // And opens it again: what asks that it's them comes over Home.
+  await home(page).getByRole('button', { name: 'Open Personal to unlock it' }).click()
+  await expect(page.getByRole('dialog', { name: 'Unlock your personal space' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await home(page).getByRole('button', { name: 'Personal', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Unlock your personal space' })).toBeVisible()
 })
 
 test('what a new project is called has room to be written', async ({ page }) => {
