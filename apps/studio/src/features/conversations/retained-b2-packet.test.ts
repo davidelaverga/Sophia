@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import type { RetainedB2DigestReview } from '@sophia/contracts'
-import { assembleB2Transfer, verifyReviewPacket } from './retained-b2-packet.ts'
+import { assembleB2Transfer, assembleRecoveredB2, savedB2Matches, verifyReviewPacket } from './retained-b2-packet.ts'
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex')
 const base64 = (text: string) => Buffer.from(text).toString('base64')
@@ -175,4 +175,31 @@ test('mismatched bytes, B3, wrong owner or Work, and widened scope are refused',
     const bad = encoded(change)
     await assert.rejects(verifyReviewPacket(bad.packet, scope, bad.review, signal))
   }
+})
+
+test('recovery after signing expiry reproduces every original byte and verifies the actual chosen file', async (t) => {
+  const { packet, review } = encoded()
+  const verified = await verifyReviewPacket(packet, scope, review, signal)
+  const signed = sealed(review)
+  assert.ok(signed.receipt)
+  const original = JSON.stringify(await assembleB2Transfer(verified, scope, signed))
+  const later = Date.parse(signed.expiresAt) + 50000
+  t.mock.method(Date, 'now', () => later)
+  await assert.rejects(assembleB2Transfer(verified, scope, signed))
+  const stamp = {
+    ...signed,
+    viewed: true as const,
+    receipt: signed.receipt,
+    recoveryExpiresAt: new Date(later + 5000).toISOString(),
+  }
+  const output = JSON.stringify(await assembleRecoveredB2(verified, scope, stamp))
+  assert.equal(output, original)
+  assert.equal(output.includes(stamp.recoveryExpiresAt), false)
+  const pin = { sha256: sha(original), bytes: Buffer.byteLength(original) }
+  assert.equal(await savedB2Matches(new File([output], 'renamed.json'), pin), true)
+  assert.equal(await savedB2Matches(new File([output.replace('vessel', 'VESSEL')], 'b2-transfer.json'), pin), false)
+  assert.equal(await savedB2Matches(packet, pin), false)
+  await assert.rejects(assembleRecoveredB2(verified, scope, { ...stamp, recoveryExpiresAt: signed.expiresAt }))
+  await assert.rejects(assembleRecoveredB2(verified, { ...scope, actorId: randomUUID() }, stamp))
+  await assert.rejects(assembleRecoveredB2(verified, scope, { ...stamp, versionId: request.excludedVersionId }))
 })

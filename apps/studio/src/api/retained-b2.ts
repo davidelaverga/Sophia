@@ -3,11 +3,14 @@ import type {
   RetainedB2DigestReview,
   RetainedB2DigestSealRequest,
   RetainedB2DigestViewRequest,
+  RetainedB2RecoveryStatus,
 } from '@sophia/contracts'
 import {
   parseRetainedB2DigestReceipt,
   parseRetainedB2DigestReview,
   parseRetainedB2DigestView,
+  parseRetainedB2RecoveryReceipt,
+  parseRetainedB2RecoveryStatus,
 } from '@sophia/contracts/validate'
 import { apiUrl } from './base.ts'
 import { inTime } from './client.ts'
@@ -23,25 +26,28 @@ function requireMatch(ok: boolean): asserts ok {
   if (!ok) throw new Error('B2 could not be verified.')
 }
 
+function randomKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32))
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 function request(
   work: RetainedWork,
-  suffix: '' | '/view' | '/seal',
+  suffix: '' | '/view' | '/seal' | '/recovery',
   signal: AbortSignal,
   body?: RetainedB2DigestViewRequest | RetainedB2DigestSealRequest,
+  recoveryKey?: string,
 ): Promise<unknown> {
   const { projectId, conversationId, actorId } = work
   requireMatch([projectId, conversationId, actorId].every(pilotUuid) && work.current())
+  const key = body ? randomKey() : recoveryKey
   return inTime(
-    body ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS,
+    key ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS,
     async (limit) => {
       limit.throwIfAborted()
       const headers = new Headers({ Authorization: `Bearer ${work.token}` })
-      if (body) {
-        headers.set('Content-Type', 'application/json')
-        const bytes = crypto.getRandomValues(new Uint8Array(32))
-        headers.set('Idempotency-Key', Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(''))
-      }
-      // A lost acknowledgement permits signed readback only, including after credential renewal.
+      if (body) headers.set('Content-Type', 'application/json')
+      if (key) headers.set('Idempotency-Key', key)
       const response = await fetch(
         apiUrl(`/api/v1/projects/${projectId}/explore/retained-b2-digest/${conversationId}${suffix}`),
         {
@@ -50,7 +56,8 @@ function request(
           cache: 'no-store',
           redirect: 'error',
           credentials: 'omit',
-          ...(body && { method: 'POST', body: JSON.stringify(body) }),
+          ...(key && { method: 'POST' }),
+          ...(body && { body: JSON.stringify(body) }),
         },
       )
       const cache =
@@ -127,4 +134,53 @@ export async function approveB2(work: RetainedWork, review: RetainedB2DigestRevi
   )
   requireMatch(receipt.viewId === view.viewId && currentReview({ ...review, viewed: true, receipt }, work))
   return receipt
+}
+
+export function currentRecovery(permit: RetainedB2RecoveryStatus, work: RetainedWork) {
+  return work.current() && Date.parse(permit.recoveryExpiresAt) > Date.now()
+}
+
+// The shared response validators strip unknown fields. Receipt recovery must reject a widened payload.
+function exactResponse<T>(value: unknown, parse: (data: unknown) => T) {
+  const before = JSON.stringify(value)
+  const result = parse(value)
+  requireMatch(JSON.stringify(result) === before)
+  return result
+}
+
+export async function readB2Recovery(work: RetainedWork, signal: AbortSignal) {
+  const status = exactResponse(await request(work, '/recovery', signal), parseRetainedB2RecoveryStatus)
+  requireMatch(currentRecovery(status, work))
+  return status
+}
+
+// Store only a random correlation key under an opaque per-permit slot. Missing storage fails before dispatch.
+// Consumption without the originating tab's key cannot be resumed with a newly minted request.
+export function recoveryAttempt(storage: Pick<Storage, 'getItem' | 'setItem'>, slot: string, consumed: boolean) {
+  const existing = storage.getItem(slot)
+  requireMatch(existing !== null || !consumed)
+  const key = existing ?? randomKey()
+  requireMatch(/^[a-f0-9]{64}$/u.test(key))
+  if (!existing) storage.setItem(slot, key)
+  requireMatch(storage.getItem(slot) === key)
+  return key
+}
+
+export async function recoverB2(
+  work: RetainedWork,
+  permit: RetainedB2RecoveryStatus,
+  key: string,
+  signal: AbortSignal,
+) {
+  requireMatch(currentRecovery(permit, work) && /^[a-f0-9]{64}$/u.test(key))
+  const result = exactResponse(await request(work, '/recovery', signal, undefined, key), parseRetainedB2RecoveryReceipt)
+  requireMatch(
+    currentRecovery(permit, work) &&
+      result.recoveryExpiresAt === permit.recoveryExpiresAt &&
+      result.versionId === permit.versionId &&
+      result.packageSha256 === permit.packageSha256 &&
+      result.receipt.packageSha256 === permit.packageSha256 &&
+      Date.parse(result.receipt.sealedAt) <= Date.parse(result.expiresAt),
+  )
+  return result
 }

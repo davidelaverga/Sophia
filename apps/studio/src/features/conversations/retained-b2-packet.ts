@@ -1,4 +1,4 @@
-import type { RetainedB2DigestReview } from '@sophia/contracts'
+import type { RetainedB2DigestReview, RetainedB2RecoveryReceipt } from '@sophia/contracts'
 import { pilotUuid, type CreativeFlowPilotScope } from '../../api/creative-flow-pilot.ts'
 import { sha256Hex, utf8 } from '../artifacts/download.ts'
 
@@ -324,12 +324,31 @@ export async function assembleB2Transfer(
   work: CreativeFlowPilotScope,
   review: RetainedB2DigestReview,
 ) {
+  requirePacket(Date.parse(review.expiresAt) > Date.now())
+  return assembleSignedTransfer(packet, work, review)
+}
+
+// The recovery clock governs retrieval only. Both the brief and the manifest retain the original signed expiry.
+export async function assembleRecoveredB2(
+  packet: ReviewPacket,
+  work: CreativeFlowPilotScope,
+  recovery: RetainedB2RecoveryReceipt,
+) {
+  requirePacket(Date.parse(recovery.recoveryExpiresAt) > Date.now())
+  return assembleSignedTransfer(packet, work, recovery)
+}
+
+async function assembleSignedTransfer(
+  packet: ReviewPacket,
+  work: CreativeFlowPilotScope,
+  review: RetainedB2DigestReview,
+) {
   const { receipt, expiresAt } = review
   requirePacket(
     samePacket(packet, work, review) &&
       review.viewed &&
       receipt?.packageSha256 === packet.packageSha256 &&
-      Date.parse(expiresAt) > Date.now(),
+      Date.parse(receipt.sealedAt) <= Date.parse(expiresAt),
   )
   const brief = buildBrief(packet, receipt, expiresAt)
   const briefBytes = utf8(brief)
@@ -364,4 +383,9 @@ export async function assembleB2Transfer(
     files: pins,
   })
   return { manifest, sha256: await sha256Hex(utf8(manifest)), files }
+}
+
+export async function savedB2Matches(file: Blob, expected: { bytes: number; sha256: string }) {
+  if (file.size !== expected.bytes) return false
+  return (await sha256Hex(new Uint8Array(await file.arrayBuffer()))) === expected.sha256
 }
