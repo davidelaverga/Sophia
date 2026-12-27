@@ -40,6 +40,14 @@
   --field-focus: var(--panel-filled);
   --state-hover: var(--panel-filled-over);
   --mono: var(--sans);
+  /* And in sizes one reads without leaning in: what was drawn for a narrow drawer went down to ten and a half. */
+  --type-head: 17px;
+  --type-title: 16px;
+  --type-body: 15px;
+  --type-small: 14px;
+  --type-label: 13px;
+  --lh-small: 19px;
+  --lh-body: 22px;
   --r-1: 8px;
   --r-2: 14px;
   --r-3: 18px;
@@ -930,6 +938,43 @@
 .sheet-backdrop[data-grows] .work-passage-field {
   color: var(--panel-soft);
   font-size: 14px;
+}
+
+/* What was selected in a report, to ask about it. */
+.sheet-backdrop[data-grows] .work-passage-preview {
+  margin: 0;
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] :is(.work-passage-preview blockquote, .work-source-excerpt pre) {
+  margin: 8px 0 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--panel-filled);
+  color: var(--panel-ink);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.sheet-backdrop[data-grows] .work-source-excerpt pre {
+  font-size: 13.5px;
+}
+.sheet-backdrop[data-grows] .work-passage-field {
+  margin: 0;
+}
+.sheet-backdrop[data-grows] .passkey-text {
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] .passkey-text strong {
+  font-size: 15.5px;
+}
+.sheet-backdrop[data-grows] .passkey-text .muted {
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] .in-the-call li {
+  align-items: center;
+  min-height: 46px;
+  padding: 4px 0;
+  font-size: 15.5px;
 }
 
 /* ── What the meeting left ── */
