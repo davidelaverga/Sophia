@@ -7,7 +7,9 @@ import { Letter } from '../src/next/self/things/letter.ts'
 import { Checklist } from '../src/next/self/things/list.ts'
 import { make } from '../src/next/self/things/thing.ts'
 import type { Thing } from '../src/next/self/types.ts'
+import { offersLater, offersToo } from './live-google.ts'
 import { letterNow, saysIt } from './live-letter.ts'
+import { LiveOptions } from './live-options.ts'
 import { LivePages } from './live-pages.ts'
 import { LivePhotos } from './live-photos.ts'
 import { pictureNow } from './live-picture.ts'
@@ -15,17 +17,36 @@ import { LivePlan } from './live-plan-card.ts'
 import { besidesBy, opensRoute, routeNow } from './live-route.ts'
 import { LiveRoute, wayOfTrip } from './live-route-card.ts'
 import { wayInWords } from './live-route-rules.ts'
+import { asksHome, changedBy } from './live-trip.ts'
 import { LiveTrip } from './live-trip-card.ts'
+import { LiveWeather } from './live-weather-card.ts'
 import { LiveWeek } from './live-week-card.ts'
-import { weekOfTrip, weekWith } from './live-week.ts'
+import { entersWeek, weekOfTrip, weekWith } from './live-week.ts'
 
-export type Kind = 'text' | 'picture' | 'week' | 'trip' | 'plan' | 'route' | 'photos' | 'links' | 'list' | 'mail'
+export type Kind =
+  | 'text'
+  | 'picture'
+  | 'week'
+  | 'trip'
+  | 'plan'
+  | 'route'
+  | 'photos'
+  | 'options'
+  | 'answer'
+  | 'weather'
+  | 'links'
+  | 'list'
+  | 'mail'
 export interface On {
   id: string
   kind: Kind
   name: string
   says: string
   isOpen: boolean
+  /** It was open before what is open now: most go back to that. */
+  wasOpen?: boolean
+  /** What there is to choose from in it. */
+  choices?: readonly { id: string; says: string }[]
 }
 /** The picture where it is a side of the card, the way of a trip and the week around it that nobody opened yet: no things by themselves. */
 const PICTURE = 'picture-side'
@@ -40,7 +61,8 @@ const tripSays = (trip: LiveTrip): string => {
   const way = trip.chosen ? wayInWords(wayOfTrip(trip)) : ''
   return [whole.days[0]?.name, way, its.join(', ')].filter(Boolean).join('; ')
 }
-type Lies = Omit<On, 'id' | 'isOpen'>
+type Lies = Omit<On, 'id' | 'isOpen' | 'wasOpen'>
+let before: string | null = null
 /** A plan of any kind: their week, a day away, or some days. */
 function planLies(plan: LivePlan): Lies {
   const { name } = plan
@@ -52,6 +74,15 @@ function foundLies(thing: Thing): Lies | null {
   const { name } = thing
   if (thing instanceof LiveRoute) return { kind: 'route', name, says: wayInWords(thing.way) }
   if (thing instanceof LivePhotos) return { kind: 'photos', name, says: thing.whole.town }
+  if (thing instanceof LiveOptions)
+    return {
+      kind: thing.options.isAnswer ? 'answer' : 'options',
+      name,
+      says: thing.options.options.map((o) => (thing.options.isAnswer ? o.what : o.name)).join(', '),
+      choices: thing.choices,
+    }
+  if (thing instanceof LiveWeather)
+    return { kind: 'weather', name, says: `${thing.whole.day}, ${thing.whole.when}: ${thing.whole.short}` }
   if (thing instanceof LivePages) return { kind: 'links', name, says: thing.pages.map((one) => one.name).join(', ') }
   return null
 }
@@ -69,7 +100,9 @@ export function table(): On[] {
   const { things, open } = now()
   const all = things.flatMap((thing): On[] => {
     const is = lies(thing)
-    return is ? [{ ...is, id: thing.id, isOpen: thing.id === open }] : []
+    return is
+      ? [{ ...is, id: thing.id, isOpen: thing.id === open, wasOpen: thing.id === before && before !== open }]
+      : []
   })
   const [letter, still] = [letterNow(), pictureNow()]
   if (letter?.two && still && still.versions.length > 0 && !all.some(({ kind }) => kind === 'picture'))
@@ -120,13 +153,18 @@ export function called({ kind, name }: Pick<On, 'kind' | 'name'>): string {
     plan: 'the plan',
     route: 'the route',
     photos: 'the photos',
+    options: 'the options',
+    answer: 'what you looked up',
+    weather: 'the weather',
     links: 'the pages',
     list: 'the list',
     mail: 'the finished card',
   }
   const lower = `${name.charAt(0).toLowerCase()}${name.slice(1)}`
   if (kind === 'trip') return `the day “${name}”`
-  return kind === 'photos' || kind === 'route' ? lower : plain[kind]
+  if (kind === 'options') return `the options for “${name}”`
+  if (kind === 'answer') return `what you looked up on “${name}”`
+  return kind === 'photos' || kind === 'route' || kind === 'weather' ? lower : plain[kind]
 }
 
 /* ── Opened, and seen to be ── */
@@ -190,6 +228,51 @@ export function opensOne(id: string): void {
   if (is && at) void saysOpen(is, at, was)
 }
 
+/* ── Into the calendar that lies here ── */
+const ofRoute = (is: Thing | null | undefined) => (is instanceof LiveRoute ? is.trip : is)
+/** The day away they mean: the one they name, the one that is open, or the last one. */
+function tripFor(id: string | null): LiveTrip | null {
+  const [thing, open] = [id, now().open].map((one) => (one === null ? null : thingAt(one)))
+  const last = now().things.findLast((one) => one instanceof LiveTrip && one.versions.length > 0)
+  return [thing, open, last].map(ofRoute).find((one) => one instanceof LiveTrip) ?? null
+}
+/** One thing at a time: how they get home comes first, for it changes what would go into Google's calendar; that is asked after it. */
+function asksNext(week: LiveWeek, card: LiveTrip): readonly [string, string] {
+  const [aloud, written] = asksHome(card)
+  if (aloud !== '') {
+    offersLater(card)
+    return [aloud, written]
+  }
+  const google = offersToo(week, card)
+  return google === ''
+    ? ['', '']
+    : [` ${google}`, now().choices.length > 0 ? ' Shall it go into your Google Calendar too?' : '']
+}
+/** What was planned stands in their week afterwards, and that is looked at before it is said. False where there is nothing to put there. */
+export function intoWeek(id: string | null): boolean {
+  const card = tripFor(id)
+  if (!card || card.versions.length === 0) return false
+  const is = entersWeek(card)
+  rest()
+  if (!is) {
+    saysIt(
+      `You could not put ${card.name} into their week. Say so honestly in one sentence, and ask which day it should be.`,
+      `I couldn’t put ${card.name} into your week. Which day should it be?`,
+    )
+    return true
+  }
+  opens(is.week.id)
+  void until(() => isSeen(is.week.id)).then((isThere) => {
+    note(`In the week: ${is.says}`)
+    const [aloud, written] = asksNext(is.week, card)
+    saysIt(
+      `${isThere ? 'Their week is open in front of them, and this stands in it now' : 'This stands in their week now'}: ${is.says} Say in one short sentence that it is in their calendar here, and when.${aloud}`,
+      `It’s in your week: ${is.says}${written}`,
+    )
+  })
+  return true
+}
+
 /* ── Two of them, next to each other ── */
 export function leavesTwo(): void {
   if (now().picks.length > 0) set({ picks: [], up: null })
@@ -248,14 +331,17 @@ export function asksWhich(ids: readonly string[] = []): void {
 
 /* ── What is open is known to her, whoever opened it ── */
 const EVERY = 200
+/** Something else is open or asked by now: the two that lay side by side are put away. */
+const areTwoOver = ({ open, picks, choices }: ReturnType<typeof now>): boolean =>
+  picks.length > 0 && (open !== null || !choices.some(({ equal }) => equal))
 export function followsTable(told: (says: string) => void): void {
   let [last, two] = [now().open, now().picks]
   window.setInterval(() => {
-    const { open, picks, things, choices } = now()
-    // Something else is open or asked by now: the two are put away.
-    if (picks.length > 0 && (open !== null || !choices.some(({ equal }) => equal))) leavesTwo()
+    const { open, picks, things } = now()
+    if (areTwoOver(now())) leavesTwo()
     for (const { id, el } of things) el.toggleAttribute('data-shown', id === open)
     if (open === last && picks === two) return
+    if (open !== last && last !== null) before = last
     ;[last, two] = [open, picks]
     if (picks.length > 0) return
     const is = onTable(open)
@@ -273,3 +359,5 @@ besidesBy((trip, route) => {
   press.addEventListener('click', () => opensTwo([week.id, route()]))
   return [press]
 })
+// Pressed on the trip, or agreed to: the same as when it is said.
+changedBy({ enters: (card) => void intoWeek(card.id) })

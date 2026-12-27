@@ -11,6 +11,8 @@ export interface Facts {
   km: number
   /** The roads it mostly takes. */
   over: string
+  /** From stop to stop. */
+  legs?: readonly number[]
 }
 
 const MODE = { car: 'driving', train: 'transit', foot: 'walking', bike: 'bicycling' } as const

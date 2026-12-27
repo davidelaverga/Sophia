@@ -6,11 +6,14 @@ import type { Block, Fits, Move, Refused } from '../src/next/self/things/weekend
 import type { WeekendContent } from '../src/next/self/things/weekend.ts'
 import type { Space } from '../src/next/self/types.ts'
 import type { LiveTrip } from './live-trip-card.ts'
-import type { AllDay, Entry, Part, PlanBlock, Planned, Put, Room, Trip, WeekIs, WeekState } from './live-ask.ts'
-import { after, LivePlan } from './live-plan-card.ts'
+import type { AllDay, Entry, OnWay, Part, PlanBlock, Planned, Put, Room, Trip, WeekIs, WeekState } from './live-ask.ts'
+import { isGoogles } from './live-google-rules.ts'
+import { withLegs } from './live-legs.ts'
+import { stopsSaid } from './live-news.ts'
+import { after, link, LivePlan } from './live-plan-card.ts'
 import { dateOf, firstSeen, hourOf, type Around } from './live-week-days.ts'
 import { Frame } from './live-week-frame.ts'
-import { beside, clock, EMPTY, entryOf, laid, moved, type Span } from './live-week-rules.ts'
+import { beside, clock, EMPTY, entryOf, laid, moved, NIGHT, thingAt, thingOf, type Span } from './live-week-rules.ts'
 
 const NONE: WeekIs = { parts: [], open: [], allDay: [] }
 const NO_WEATHER = { says: '', isForecast: false, source: '' }
@@ -23,20 +26,74 @@ export const and = (some: readonly string[]): string =>
 const partOf = ({ id, entry, day }: AllDay): Part => ({ id, entry, day, from: 0, len: 24, is: 'set' })
 /** As low as half an hour, so that its name can be read. */
 const LOWEST = 0.5
-const nameOf = (e: Entry, { is }: Part): string => {
+const nameOf = (e: Entry, { id, is }: Part): string => {
   if (is === 'there') return `${WAY[e.by]} there`
-  return is === 'back' ? `${WAY[e.by]} back` : e.name
+  if (is === 'back') return `${WAY[e.by]} back`
+  return (is === 'outing' ? thingOf(e, id) : null) ?? e.name
 }
+/** What one does there is told beside it where it is one whole day; each thing with its own hours says it itself. */
+const noteOf = (e: Entry): string => ((e.things ?? []).length > 0 ? '' : (e.steps ?? e.what ?? ''))
 function stateOf(e: Entry, { id, is }: Part, { put }: WeekState): PlanBlock['state'] {
   if (is === 'there' || is === 'back') {
     if (typeof e.at === 'number') return 'looked'
     return ['car', 'none', 'unknown'].includes(e.by) ? 'own' : 'simulated'
   }
-  return is === 'set' || id in put || (is === 'outing' && (e.from !== null || `${e.id}-main` in put)) ? 'said' : 'own'
+  return is === 'set' ||
+    id in put ||
+    (is === 'outing' && (e.isTheirs === true || e.from !== null || `${e.id}-main` in put))
+    ? 'said'
+    : 'own'
 }
 
 /** Seven days are beside each other: only what is needed of an hour. */
 const brief = (hour: number): string => clock(hour).replace(/:00$/u, '')
+/** What is done there: each thing with its own place and the page it is from, a whole day out with what it is made of. */
+function outingOf(e: Entry, id: string): Pick<PlanBlock, 'note' | 'source' | 'by'> {
+  const its = thingAt(e, id)
+  return { note: its?.place ?? noteOf(e), source: its?.source || (e.source ?? ''), by: 'none' }
+}
+/** One part of an entry as the frame draws it: a way with its stops, or what is done there. */
+function blockOf(e: Entry, p: Part, state: WeekState): PlanBlock {
+  const way = p.is === 'there' || p.is === 'back' ? p.is : null
+  return {
+    id: p.id,
+    name: nameOf(e, p),
+    note: '',
+    kind: way ?? 'thing',
+    by: e.by === 'unknown' ? 'none' : e.by,
+    look: e.look,
+    day: p.day,
+    from: p.from,
+    len: p.len,
+    place: null,
+    state: stateOf(e, p, state),
+    open: null,
+    source: '',
+    ...(p.is === 'outing' && outingOf(e, p.id)),
+    ...(way && { stops: e.stops?.[way] ?? [] }),
+  }
+}
+/** « On the way there: Lunch at Area Conero Ovest from 14:15 to 15:00.» */
+const onIt = (at: Part | undefined, stops: readonly OnWay[] = [], to = 'there'): string =>
+  at
+    ? stopsSaid({ from: at.from, stops })
+        .map((one) => ` On the way ${to}: ${one}.`)
+        .join('')
+    : ''
+const stopsIn = ({ stops }: Entry, there: Part | undefined, back: Part | undefined): string =>
+  `${onIt(there, stops?.there)}${onIt(back, stops?.back, 'home')}`
+const isGuessed = (e: Entry, { from }: { from: number }): boolean =>
+  e.kind === 'outing' && e.what === undefined && !e.lenSaid && e.from === from
+/** What goes on round something else in it is said as the one it is. */
+function timeOf(e: Entry, { id, from, len }: Part, parts: readonly Part[]): string {
+  if (isGuessed(e, { from })) return `from ${clock(from)}`
+  const isCut = parts.some((p) => p.id.startsWith(`${id}~`))
+  return isCut && e.from !== null
+    ? `${clock(e.from)} to ${clock(e.from + e.len)}`
+    : `${clock(from)} to ${clock(from + len)}${after({ from })}`
+}
+const thenIn = (e: Entry, p: Part): string =>
+  `, then ${nameOf(e, p)}, ${clock(p.from)} to ${clock(p.from + p.len)}${after(p)}`
 
 export class LiveWeek extends LivePlan {
   private readonly frame: Frame
@@ -117,8 +174,13 @@ export class LiveWeek extends LivePlan {
     return {
       ...is,
       days: its.flatMap((i) => days[i] ?? []),
-      blocks: blocks.map((b) => ({ ...b, day: its.indexOf(b.day) })),
+      blocks: withLegs(blocks.map((b) => ({ ...b, day: its.indexOf(b.day) }))),
     }
+  }
+  /** How long it lasts is only her guess, until the day is planned. */
+  protected override whenInWords(b: PlanBlock): string {
+    const e = this.entry(b.id)
+    return e && isGuessed(e, b) ? `from ${clock(b.from)}` : super.whenInWords(b)
   }
   protected override dayInWords(i: number, hasAny: boolean): string | null {
     const isTheirs = i >= this.week.from && i <= this.week.to
@@ -130,6 +192,10 @@ export class LiveWeek extends LivePlan {
   protected override daysSeen(days: Planned['days']): Planned['days'] {
     const frame = this.frame as Frame | undefined
     return frame ? days.slice(frame.first, frame.last + 1) : days
+  }
+  /** The dates of the days that are seen now. */
+  get datesSeen(): string[] {
+    return this.is.days.slice(this.frame.first, this.frame.last + 1).map(({ date }) => date)
   }
   private tellsDays(): void {
     this.tellsOf()
@@ -162,24 +228,7 @@ export class LiveWeek extends LivePlan {
     const blocks = [...is.allDay.map(partOf), ...is.parts].flatMap((p): PlanBlock[] => {
       const e = state.entries.find(({ id }) => id === p.entry)
       if (!e) return []
-      return [
-        {
-          id: p.id,
-          name: nameOf(e, p),
-          note: p.is === 'outing' ? (e.steps ?? e.what ?? '') : '',
-          kind: p.is === 'there' || p.is === 'back' ? p.is : 'thing',
-          by: e.by === 'unknown' || p.is === 'outing' ? 'none' : e.by,
-          look: e.look,
-          day: p.day,
-          from: p.from,
-          len: p.len,
-          place: null,
-          state: stateOf(e, p, state),
-          open: null,
-          source: p.is === 'outing' ? (e.source ?? '') : '',
-          ...(none.has(p.id) && { allDay: true }),
-        },
-      ]
+      return [{ ...blockOf(e, p, state), ...(none.has(p.id) && { allDay: true }) }]
     })
     const out = state.entries.find(({ weather }) => weather !== undefined && weather.says !== '')
     const on = is.parts.find((p) => p.entry === out?.id)?.day
@@ -210,6 +259,7 @@ export class LiveWeek extends LivePlan {
       const { at, of } = places.get(id) ?? { at: 0, of: 1 }
       if (!el) continue
       el.toggleAttribute('data-mine', own.has(id))
+      el.toggleAttribute('data-google', this.onlySeen(id) !== null)
       el.toggleAttribute('data-low', len < 1)
       el.style.height = `${String(Math.max(LOWEST, len) * this.tall - 2)}px`
       const many = String(this.is.days.length * of)
@@ -236,7 +286,19 @@ export class LiveWeek extends LivePlan {
   nameOf(id: string): string {
     return this.is.blocks.find((b) => b.id === id)?.name ?? this.entry(id)?.name ?? ''
   }
+  /** What stands in their Google Calendar is only looked at here. */
+  private onlySeen(id: string): Refused | null {
+    const e = this.entry(id)
+    if (!e || !isGoogles(e)) return null
+    return {
+      no: true,
+      says: `${e.name} is in your Google Calendar`,
+      why: 'I can only look at it here. Change it there, and I’ll read it again.',
+    }
+  }
   protected override fit(to: Move): Fits | Refused {
+    const no = this.onlySeen(to.id)
+    if (no) return no
     const is = this.to(to.id, to)
     return 'week' in is ? { no: false, moved: new Map() } : this.no(to.id, is.with)
   }
@@ -245,8 +307,9 @@ export class LiveWeek extends LivePlan {
     const to = { day: Math.max(0, Math.min(this.is.days.length - 1, day)), from }
     if (!b || (to.day === b.day && to.from === b.from)) return this.place()
     const is = this.to(id, to)
-    if (!('week' in is)) {
-      const { says, why } = this.no(id, is.with)
+    const no = this.onlySeen(id)
+    if (no || !('week' in is)) {
+      const { says, why } = no ?? this.no(id, 'with' in is ? is.with : null)
       this.place()
       return this.space.cant(says, why)
     }
@@ -268,26 +331,48 @@ export class LiveWeek extends LivePlan {
         const whole = allDay.filter(({ entry }) => entry === e.id).map(({ day }) => day)
         if (whole.length > 0) return [[e.id, `${e.name}: ${this.daysSaid(whole)}, all day.`]]
         const its = parts.filter((p) => p.entry === e.id && !p.id.includes('~') && (p.is === 'set' || p.is === 'room'))
-        const main = parts.filter((p) => p.entry === e.id && p.is === 'outing')
-        const times = Map.groupBy([...its, ...main], ({ id, from, len }) => {
-          const isCut = parts.some((p) => p.id.startsWith(`${id}~`))
-          return isCut && e.from !== null
-            ? `${clock(e.from)} to ${clock(e.from + e.len)}`
-            : `${clock(from)} to ${clock(from + len)}${after({ from })}`
-        })
+        const [main, others] = [true, false].map((isFirst) =>
+          parts.filter((p) => p.entry === e.id && p.is === 'outing' && p.id.startsWith(`${e.id}-main`) === isFirst),
+        )
+        const times = Map.groupBy([...its, ...(main ?? [])], (p) => timeOf(e, p, parts))
         if (times.size === 0) return []
         const on = [...times].map(([time, some]) => `${this.daysSaid(some.map(({ day }) => day))}, ${time}`)
         const ways = parts.filter((p) => p.entry === e.id && (p.is === 'there' || p.is === 'back'))
         const [there, back] = [ways.find((p) => p.is === 'there'), ways.find((p) => p.is === 'back')]
-        const leave =
-          there && back ? `, leaving at ${clock(there.from)} and home at ${clock(back.from + back.len)}` : ''
-        return [[e.id, `${e.name}: ${on.join('; ')}${leave}.`]]
+        const name = thingOf(e, `${e.id}-main`) ?? e.name
+        return [
+          [
+            e.id,
+            `${name}: ${on.join('; ')}${(others ?? []).map((p) => thenIn(e, p)).join('')}${this.waysSaid(there, back, e.early)}.${stopsIn(e, there, back)}`,
+          ],
+        ]
       }),
     )
   }
-  /** What is new or stands elsewhere since. */
+  /** «, leaving at 12:45 and home at 23:00», and where they stay the night, on which day. */
+  private waysSaid(there: Part | undefined, back: Part | undefined, early = 0): string {
+    if (!there) return ''
+    const arrives = early > 0 ? ` and there at ${clock(there.from + there.len)}` : ''
+    const leaves = `, leaving at ${clock(there.from)}${arrives}`
+    if (!back) return `${leaves}, with no way home yet`
+    const gets = back.from + back.len
+    const at = `at ${clock(gets)}`
+    if (back.day !== there.day) return `${leaves} and home on ${this.dayOf(back.day)} ${at}`
+    return `${leaves} and home ${gets >= NIGHT ? `the next day ${at}` : `${at}${gets > 24 ? ' in the night' : ''}`}`
+  }
+  /** What is new or stands elsewhere since; what was read from their own calendar is no change of hers. */
   since(before: ReadonlyMap<string, string>, but = ''): string[] {
-    return [...this.said].filter(([id, says]) => id !== but && before.get(id) !== says).map(([, says]) => says)
+    const isRead = (id: string) => this.state.entries.some((e) => e.id === id && isGoogles(e))
+    return [...this.said]
+      .filter(([id, says]) => id !== but && before.get(id) !== says && !isRead(id))
+      .map(([, says]) => says)
+  }
+  /** What is not in it, and what is in it at the same time as something else. */
+  get missing(): readonly Room[] {
+    return this.laidOut.open.filter(({ why }) => why !== 'both')
+  }
+  get doubled(): readonly Room[] {
+    return this.laidOut.open.filter(({ why }) => why === 'both')
   }
   /** Why one is not in it. */
   whyNot(is: Room): string {
@@ -296,6 +381,8 @@ export class LiveWeek extends LivePlan {
     if (is.why === 'named') return `${e.name}: no day yet.`
     if (is.why === 'hour') return `${[e.name, this.dayOf(is.day)].filter(Boolean).join(' on ')}: no time yet.`
     const { at, with: other } = is
+    if (at && other && is.why === 'both')
+      return `${e.name} on ${this.dayOf(at.day)} is at the same time as ${this.nameOf(other.id)}, ${clock(other.from)} to ${clock(other.from + other.len)}.`
     if (at && other)
       return `${e.name} on ${this.dayOf(at.day)} at ${clock(at.from)}: ${this.nameOf(other.id)} is there from ${clock(other.from)} to ${clock(other.from + other.len)}.`
     const some = e.times > 1 ? `${String(is.many)} of ${String(e.times)} times ${e.name.toLowerCase()}` : e.name
@@ -303,8 +390,10 @@ export class LiveWeek extends LivePlan {
     return `${some}: no room${hours.length === 2 ? ` between ${hours.join(' and ')}` : ''}.`
   }
   protected override besides(): readonly (Node | string)[] {
-    const { open } = this.laidOut
-    return open.length > 0 ? [make('b', {}, 'Not in it yet: '), open.map((is) => this.whyNot(is)).join(' ')] : []
+    const { missing, doubled } = this
+    const said = (title: string, some: readonly Room[]) =>
+      some.length > 0 ? [make('b', {}, `${title}: `), `${some.map((is) => this.whyNot(is)).join(' ')} `] : []
+    return [...said('Not in it yet', missing), ...said('At the same time', doubled)]
   }
   protected override get hint(): string {
     const mine = this.is.blocks.some(({ state, kind }) => state === 'own' && kind === 'thing')
@@ -315,6 +404,7 @@ export class LiveWeek extends LivePlan {
     return kind === 'train' && !sure ? `${time}, simulated` : time
   }
   protected override saysOf(b: PlanBlock): string {
+    if (this.onlySeen(b.id)) return 'From your Google Calendar. I only look at it here.'
     if (b.state === 'looked') return 'Looked up for that day.'
     if (b.kind !== 'thing')
       return b.state === 'simulated'
@@ -325,15 +415,18 @@ export class LiveWeek extends LivePlan {
   }
   /** A day away has more to see than has room here. */
   protected override more(b: PlanBlock): readonly (Node | string)[] {
-    const card = this.trips.get(entryOf(b.id))
+    const [card, { google = '' } = {}] = [this.trips.get(entryOf(b.id)), this.entry(b.id)]
+    if (google !== '') return [link(google)]
     if (!card) return []
     const press = make('button', { type: 'button', class: 'live-week-trip' }, 'Show the day')
     press.addEventListener('click', () => opens(card.id))
     return [' ', press]
   }
   override get inWords(): string {
-    const { open } = this.laidOut
-    const not = open.length > 0 ? `\nNot in it yet: ${open.map((is) => this.whyNot(is)).join(' ')}` : ''
+    const { missing, doubled } = this
+    const said = (title: string, some: readonly Room[]) =>
+      some.length > 0 ? `\n${title}: ${some.map((is) => this.whyNot(is)).join(' ')}` : ''
+    const not = `${said('Not in it yet', missing)}${said('At the same time', doubled)}`
     const away = this.state.entries.flatMap(({ name, steps }) => (steps ? [`\n${name}, step by step: ${steps}`] : []))
     return this.is.blocks.length === 0 && not === ''
       ? 'Nothing is in it yet.'

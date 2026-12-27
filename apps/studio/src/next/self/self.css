@@ -570,6 +570,66 @@ p:has(> .self-wrong) .self-w:hover {
     scale: 1.14;
   }
 }
+/* What runs just now, whoever speaks: a light goes along under her line for as long as it does, and what goes on besides is told under it. */
+.self-her[data-works]::before {
+  content: '';
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  width: min(100%, 190px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--self-runs) no-repeat 0 0 / 40% 100%;
+  animation: self-runs var(--vn-motion-duration-self-waits) var(--vn-motion-easing-self-breathes) infinite;
+}
+.self-her[data-align='center'][data-works]::before {
+  left: calc(50% - 95px);
+}
+@keyframes self-runs {
+  from {
+    background-position: -66% 0;
+  }
+  to {
+    background-position: 166% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .self-her[data-works]::before {
+    background-size: 100% 100%;
+    animation: none;
+  }
+}
+.self-runs {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 4px;
+  padding: 0;
+  color: var(--self-soft);
+  font-size: var(--self-text-note);
+  list-style: none;
+}
+.self-runs li {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  max-width: 320px;
+}
+.self-her[data-align='center'] .self-runs {
+  justify-items: center;
+}
+.self-runs span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.self-runs small {
+  font-size: inherit;
+  opacity: 0.8;
+}
+.self-runs time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .self-acts {
   display: flex;
   flex-wrap: wrap;

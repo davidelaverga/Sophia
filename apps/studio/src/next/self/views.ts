@@ -480,7 +480,7 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
   }
   const from = isLow(c) ? 2 : Math.min(y, 40 + room * 0.12)
   rolls(c.margin, isLow(c) ? floor - y : null)
-  sets(c.her, 'left', `${String(col - 58)}px`)
+  sets(c.her, 'left', `${String(col - 74)}px`)
   c.choices.style.width = `${String(col)}px`
   let down = from + Math.max(52, c.her.offsetHeight + 18)
   const says = saysOf(c, now)
@@ -492,8 +492,9 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
     down += (heights[i] ?? 0) + GAP
   }
   return {
-    orb: { x: x0 + 22, y: from + 22, r: 20 },
-    her: { x: x0 + 54, y: from + 4 },
+    // There is room round her for the lights that go there while she is at work.
+    orb: { x: x0 + 26, y: from + 24, r: 22 },
+    her: { x: x0 + 70, y: from + 6 },
     at,
     foot,
     papers: shelf,

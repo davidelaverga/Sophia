@@ -83,7 +83,14 @@ async function begins(): Promise<Google | null> {
 }
 let google: Promise<Google | null> | null = null
 /** Loaded once, and only where a trip is shown. */
-const theirs = (): Promise<Google | null> => (google ??= begins().catch(() => null))
+const theirs = (): Promise<Google | null> =>
+  (google ??= begins()
+    .catch(() => null)
+    .then((is) => {
+      // Where there is no key yet, there may be one later (live-connected.ts).
+      if (!is) google = null
+      return is
+    }))
 /** What Google shows of a place by itself, its photos among it (Places UI Kit); false where there is no key for it. */
 export async function loadsPlaces(): Promise<boolean> {
   const its: unknown = (await theirs()) && Reflect.get(window, 'google')

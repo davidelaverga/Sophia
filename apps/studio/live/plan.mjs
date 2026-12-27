@@ -1,6 +1,8 @@
 // A weekend, a trip or a day, planned from what a person said: what is known of it, what there really is there (looked up on the web, each
 // with where it stands), and the days themselves. What was not found out is never passed off as if it was: a train's time is made up here
 // and says so, and a place whose hours nobody found is marked as not checked.
+import { briefLines, conflictOf, onlyThat } from './brief.mjs'
+import { looker } from './look.mjs'
 import { clockOf } from './now.mjs'
 import { asLines, faults, hoursOf, isNamed, settledPlan, skyLine, waysLines } from './plan-rules.mjs'
 
@@ -48,10 +50,10 @@ export function daysOf({ start, days }) {
 
 const TRIP = `Someone wants time planned: a weekend, a trip, a day out, an evening. You write down what they said about it, and nothing they did not say.
 "kind": "week" if it is about their own days and what belongs in them: work, workouts, meetings, appointments, errands, dinners, all of it in one calendar, even if an outing or a hike is among it. "help me organize my week", "plan my day tomorrow" and "plan an activity for this week" are that. "trip" if it is about one thing: some days away, a weekend together, a day out or an evening, where the question is what to do there.
-"where": the town, the region or the kind of place they want, in their words ("Camogli", "somewhere by the sea in Liguria"). Empty if they said nothing about it. For time at home or in their own town, that.
+"where": the town, the region or the kind of place they want, in their words ("Camogli", "somewhere by the sea in Liguria"). Empty if they said nothing about it. For time at home or in their own town, that. The home of somebody is no place of its own: for "dinner at Ada’s in Ancona" it is "Ancona", and empty if they did not say which town.
 "isPlace": true if "where" names one town or place, false if it is still open which.
 "start": the first day as a date from the calendar, empty if they did not say when. "This weekend" is the coming Saturday, or today if it is Saturday or Sunday; "next weekend" is the one after that; "a weekend in January" is the first whole one in it that is still to come. For a weekend with Friday, the Friday. A day that is nearly over is not meant: from the afternoon on, the name of today's weekday is that day next week, unless they say "today" or "tonight".
-"days": how many days, 1 to 7. Their week is 7, whatever is in it. A weekend is 2, and 3 if they leave on Friday or say a long weekend. A day or an evening is 1.
+"days": how many days, 1 to 7. Their week is 7, whatever is in it. A weekend is 2, and 3 if they leave on Friday or say a long weekend. A day or an evening is 1, and so is one dinner, visit or appointment somewhere else, even if they stay the night after it.
 "from": where they start from, empty if they did not say.
 "by": how they travel. "none" if they stay where they are, "unknown" if they did not say.
 "party": who comes along, short, such as "with Inés" or "with the team, eight people". Empty if they did not say.
@@ -71,21 +73,22 @@ Search a few times and well, rather than often.`
 
 const PLAN = `You plan a few days for a person, as a good friend with taste who knows the place. They see it as a calendar with one column for each day, and can move every part of it.
 Use what they said first of all. Then the places that were found, by their id: only while they are open, and near each other on the same day. What was not found is not named: no restaurant, museum or shop of your own memory. Things that need no checking may be yours, such as a slow breakfast, a walk along the water, time to read.
+What they said of their hours, of breaks, of the night and of what is fixed holds without exception, and you plan only between those hours. What they go there for comes first; if that is all they want, nothing else is in it.
 Leave room. Two to four things a day, with breaks between them, one stretch of free time a day where the days allow it, and never a race. Each day has something to look forward to. Eat at the hours of that country. If rain is expected, have something under a roof that day.
-"day" counts from 0. "from" and "len" are hours as numbers, in quarters: 13.5 is half past one. Nothing overlaps. Everything lasts at least 1. A day begins at 8 at the earliest and ends by 23.
+"day" counts from 0. "from" and "len" are hours as numbers, in quarters: 13.5 is half past one. Nothing overlaps. Everything lasts at least 1. Where they gave no hours, a day begins at 8 at the earliest and ends by 23. What goes on after midnight still belongs to the day it began on: one in the night is 25.
 "kind": "there" is the way there and "back" the way home, where they travel; the first is the first thing of the trip, and the last is the last. "free" is a stretch with nothing in it. All the rest is "thing".
 "by": for the ways, how they travel, otherwise "none". If they gave a time for a train or a flight, use it and set "said" to true. Where trains were looked up, take one of them for "there" and one for "back": give its id in "train", and its times; the day is planned round them, with the time from and to the station. Where the drive was looked up, it takes that long. Otherwise choose a likely time: it will be marked as simulated. "train" is null for all else.
 A day away is spent there by daylight, and they are home by about 20, unless they want the evening there or gave an hour.
-Who has a day away sees when they set off and when they are home again: both ways are in it, and lunch, and for what is done there at least how long it takes and what helps to know.
+Who has a day away sees when they set off and when they are home again: both ways are in it, except for the way home of those who stay the night, and lunch if they are there at noon, and for what is done there at least how long it takes and what helps to know.
 "look": "out" under the open sky, "eat" for meals, "see" for what is looked at, "own" for the rest.
 "name": two to five words, plain, such as "Lunch at Da Paolo" or "Walk to San Rocco". "note": at most six words, or empty.
 "title": what the plan is called, two to five words, such as "A weekend in Camogli".
-"why": one plain sentence of at most 24 words on what you made of it, said to them, with the reason for one choice.`
+"why": one plain sentence of at most 24 words on what you made of it, said to them, with the reason for one choice. No hour, no length of time and no number in it: those they see.`
 
 const CHANGE = `${PLAN}
 
 A plan is there already, and they want it to be different. Give the whole plan as it has to be afterwards. What they did not speak of stays as it is, with its id and its times; move something else only where it has to make way. A part that was there keeps its id; a new one has the id "new". A way whose time they gave stays "said": true.
-"why" is one plain sentence of at most 18 words that says what is different now, such as "Dinner is on Saturday now, and the museum comes first on Sunday."`
+"why" is one plain sentence of at most 18 words that says what is different now, such as "Dinner is on Saturday now, and the museum comes first on Sunday." No hour in it.`
 
 const MOVE = `A person has a plan beside them, and says what should be different. You only say what that means; somebody else does it.
 "does":
@@ -112,9 +115,10 @@ const CARRY = `A person has a letter to somebody, and beside it a plan, which ha
 "how": what has to be changed in the letter, as an instruction in one sentence. Empty if nothing.
 "ask": the question to the person, at most 18 words, such as "The letter still says Friday. Shall I change it to Saturday?" Empty if nothing.`
 
-const LOOK = `A person asks something in a talk, and you find it out on the web. Answer in one to three short spoken sentences, with the one thing they want to know first. Only what you found on a page. If you did not find it, or the pages do not agree, say that. No addresses and no markdown in the answer.
+const LOOK = `A person asks something in a talk, and you find it out on the web. Answer in one to three short spoken sentences, with the one thing they want to know first. Only what you found on a page. If you did not find it, or the pages do not agree, say that. What they said of it holds: an hour, a day, a price, a place. Something "after midnight" begins at 0:00 or later, and what begins at 23:00 is not it: go on looking, and if there is only that, say first that it is not what they asked for. If it is an event, say when it begins and ends and what the place is called. No addresses and no markdown in the answer.
 "source": the address of the page it is mostly from, exactly as you saw it; empty if you found nothing.
-"found": whether you found it.`
+"found": whether you found it.
+"card": the same to look at while you speak: they see it, with a picture. "title": what it is about, one to six words, by its full name; for an event the whole event, not one act of it, and with its town if its name does not tell which one it is, such as "New Year’s Eve in Ancona". "kind": "event" for what takes place at a certain time, "place" for anything else that is on a map, "other" for the rest. "venue": only for an event, the square, the hall or the club it takes place at, as a map has it, never the name of the event or of who plays; "town": its town and country; both empty where they do not apply or no page says it. "what": one sentence of at most 14 words on what it is. "rows": two to five facts that belong to it, the one they asked for first, each with a "label" of one to three words, such as "Begins", "Who plays", "Price", and what a page "says", in at most 9 words. For an event with several acts, one row has all of them. No rows if you found nothing, or if there is nothing to see of it, such as a yes or a no.`
 
 const HOURS = list(obj({ date: text, from: number, until: number }))
 const PLACE = obj({
@@ -132,6 +136,14 @@ const FOUND = obj({
   travel: obj({ hours: maybe(number), says: text, source: text }),
   weather: obj({ says: text, isForecast: flag, source: text }),
   places: list(PLACE),
+})
+const CARD = obj({
+  title: text,
+  kind: one('place', 'event', 'other'),
+  venue: text,
+  town: text,
+  what: text,
+  rows: list(obj({ label: text, says: text })),
 })
 const BLOCK = {
   id: text,
@@ -167,21 +179,15 @@ const about = ({ trip, days }) =>
     trip.from && `They start from: ${trip.from}`,
     `How they travel: ${trip.by}`,
     trip.party && `Who: the person ${trip.party}`,
-    `What they said they want: ${trip.wishes.join('; ') || 'nothing in particular'}`,
+    trip.wants
+      ? briefLines(trip.wants)
+      : `What they said they want: ${trip.wishes.join('; ') || 'nothing in particular'}`,
   ]
     .filter(Boolean)
     .join('\n')
-/** Between when and when they are away. */
-const windowOf = ({ leave, backBy }) =>
+const foundLines = ({ places, weather, travel, ways, sky, spot, compared, wants }, days) =>
   [
-    leave !== null && `They can set off at ${String(leave)} at the earliest.`,
-    backBy !== null && `They have to be home by ${String(backBy)}.`,
-  ]
-    .filter(Boolean)
-    .join(' ')
-const foundLines = ({ places, weather, travel, ways, sky, spot, compared }, days) =>
-  [
-    compared && windowOf(compared.wants),
+    briefLines(compared?.wants ?? wants ?? null),
     spot &&
       `It is settled that they go to ${spot.name}, even if the way takes longer than they once said: plan the whole day there.`,
     spot && `${spot.name}: ${[spot.what, spot.news].filter(Boolean).join(' ')}`,
@@ -196,10 +202,33 @@ const foundLines = ({ places, weather, travel, ways, sky, spot, compared }, days
     .filter(Boolean)
     .join('\n')
 
-export function planner({ shaped, searched, talk, models, waysOf, note = () => {}, now = () => new Date() }) {
+const NOTHING_FOUND = {
+  why: '',
+  travel: { hours: null, says: '', source: '' },
+  weather: { says: '', isForecast: false, source: '' },
+  places: [],
+}
+export function planner({ shaped, searched, talk, models, travel, waysOf, note = () => {}, now = () => new Date() }) {
   const today = () => now().toLocaleDateString('en-CA')
   const thinks = (what, rules, content, schema, signal, more = {}) =>
     shaped(what, { model: models.decides, rules, content, schema, most: 1600, keep: 0.004, signal, ...more })
+  const { looksAt } = looker({ shaped, model: models.decides, travel, note })
+  /** What was looked up, to be seen as well: one of a kind, as those are that one chooses from (live/options.mjs). */
+  async function seenOf({ title, kind, venue, town, what, rows }, source, signal) {
+    const all = rows.filter(({ label, says }) => label.trim() !== '' && says.trim() !== '').slice(0, 5)
+    if (title.trim() === '' || all.length === 0) return null
+    const o = { name: title.trim().slice(0, 60), town, venue, what, best: '', but: '', source }
+    const { at: _, ...is } = await looksAt(o, { isPlace: kind !== 'other', isEvent: kind === 'event' }, signal)
+    return {
+      title: o.name,
+      seeks: title,
+      kind,
+      for: kind === 'event' ? 'trip' : 'none',
+      rows: all.map(({ label }) => label.trim().slice(0, 24)),
+      options: [{ ...is, id: 'o1', facts: all.map(({ says }) => says.trim().slice(0, 90)) }],
+      isAnswer: true,
+    }
+  }
 
   /** What stands in the plan is checked by rule, and where something is wrong, it is thought over once more with that. */
   async function planned(rules, content, { found, days, was, lines, signal }) {
@@ -227,7 +256,8 @@ export function planner({ shaped, searched, talk, models, waysOf, note = () => {
     )
     const best = again.wrong.length < first.wrong.length ? again : first
     // What still can't be is left out, rather than shown as if it could.
-    return settledPlan(best.plan, { found, days, was, said, strict: true })
+    const is = settledPlan(best.plan, { found, days, was, said, strict: true })
+    return days.length > 1 ? is : { ...is, but: conflictOf(found.compared?.wants, is.blocks) }
   }
 
   return {
@@ -256,7 +286,7 @@ export function planner({ shaped, searched, talk, models, waysOf, note = () => {
       // Their own week begins on its Monday, unless they said another day; nothing has to be known before it is open.
       if (trip.kind === 'week') {
         const start = trip.days === 7 ? weekOf(trip.start || today()) : trip.start || today()
-        return { trip: { ...trip, start }, missing: null }
+        return { trip: { ...trip, start }, missing: [] }
       }
       const open = [
         ['where', trip.where === ''],
@@ -264,12 +294,13 @@ export function planner({ shaped, searched, talk, models, waysOf, note = () => {
         ['from', trip.from === '' && trip.by !== 'none' && !trip.free],
       ]
       // Each is asked once; what they leave open is chosen for them.
-      const missing = open.find(([what, isOpen]) => isOpen && !asked.includes(what))?.[0] ?? null
-      return { trip, missing }
+      return { trip, missing: open.flatMap(([what, isOpen]) => (isOpen && !asked.includes(what) ? [what] : [])) }
     },
     /** What there is, from the web; what it does meanwhile is told on the way. */
     async found({ trip, spot = null }, signal, came = () => {}) {
       const days = daysOf(trip)
+      // Who goes for one thing only wants no places looked up.
+      if (spot && trip.wants?.size === 'only') return { ...NOTHING_FOUND, spot, sky: spot.sky, place: spot.name, days }
       const { is, seen } = await searched(
         'find',
         {
@@ -286,24 +317,41 @@ export function planner({ shaped, searched, talk, models, waysOf, note = () => {
         return { ...p, id: `f${String(i + 1)}`, source, known: p.known && source !== '' }
       })
       // For some days away the way is looked up as well, once it is clear where they go.
-      const where = { from: trip.from, by: trip.by, start: days[0].date, end: days.at(-1).date, place: is.place }
+      const { from, by, wants = null } = trip
+      const where = { from, by, start: days[0].date, end: days.at(-1).date, place: is.place, wants }
       const ways = spot ? spot.way : await waysOf(where, signal)
       return {
         ...is,
         ...(ways && { ways: { ...ways, looked: now().toISOString() } }),
-        ...(spot && { spot, sky: spot.sky, place: spot.name }),
+        ...(spot ? { spot, sky: spot.sky, place: spot.name } : { wants }),
         places,
         weather: { ...is.weather, source: seenOnly(is.weather.source, seen) },
         travel: { ...is.travel, source: seenOnly(is.travel.source, seen) },
         days,
       }
     },
-    plan: ({ trip, found, lines }, signal) =>
-      planned(
+    plan({ trip, found, lines }, signal) {
+      const wants = found.compared?.wants
+      if (wants?.size === 'only') {
+        const is = settledPlan(onlyThat(wants, found.ways, found.place), { found, days: found.days })
+        return { ...is, but: conflictOf(wants, is.blocks) }
+      }
+      return planned(
         PLAN,
         `${about({ trip: { ...trip, where: found.place || trip.where, isPlace: true }, days: found.days })}\n\n${foundLines(found, found.days)}\n\nThe conversation:\n${talk(lines)}`,
         { found, days: found.days, lines, signal },
-      ),
+      )
+    },
+    /** The same day with other ways, such as one with a stop: reckoned without a model, and with what can't be so any more. */
+    settles({ plan, found }) {
+      const { title, why, days, blocks } = plan
+      const its = blocks.map((b) => ({ ...b, said: b.state === 'said' }))
+      const is = settledPlan({ title, why, blocks: its }, { found, days, was: plan })
+      return {
+        plan: { ...is, but: days.length > 1 ? '' : conflictOf(found.compared?.wants, is.blocks) },
+        wrong: faults(is),
+      }
+    },
     /** What they want different, understood; done here only where it takes more than a move. */
     async moves({ plan, latest, lines, pressed }, signal) {
       const is = await thinks(
@@ -390,13 +438,14 @@ export function planner({ shaped, searched, talk, models, waysOf, note = () => {
         {
           rules: LOOK,
           content: `Today is ${today()}.\n${memory ? `What is beside them:\n${memory}\n\n` : ''}The conversation:\n${talk(lines)}\n\nWhat they want to know: "${latest}"`,
-          schema: obj({ says: text, source: text, found: flag }),
+          schema: obj({ says: text, source: text, found: flag, card: CARD }),
           tell: (what) => came({ tell: what }),
           calls: 3,
         },
         signal,
       )
-      return { ...is, source: seenOnly(is.source, seen) }
+      const source = seenOnly(is.source, seen)
+      return { ...is, source, card: is.found && source !== '' ? await seenOf(is.card, source, signal) : null }
     },
   }
 }

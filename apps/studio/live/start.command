@@ -18,8 +18,9 @@ fi
 # Real driving times, trains, the hours of the sky and Google's map. Google is asked right away whether it takes the key.
 if [ -z "$GOOGLE_MAPS_API_KEY" ] && command -v osascript >/dev/null; then
   says="Google Maps key, for real driving times, trains, the weather by the hour, the map with a route, and photos of places. It stays in the running program and is not saved. Without it no train is known, and the way is OpenStreetMap's."
-  for _ in 1 2 3; do
-    GOOGLE_MAPS_API_KEY=$(osascript -e 'on run argv' -e 'text returned of (display dialog (item 1 of argv) default answer "" with hidden answer with title "Sophia: trips" buttons {"Without Google", "Use this key"} default button "Use this key" cancel button "Without Google")' -e 'end run' "$says" 2>/dev/null) || { GOOGLE_MAPS_API_KEY=""; break; }
+  # Asked until Google takes it, or they say that it goes without: it is never missing without a word.
+  while :; do
+    GOOGLE_MAPS_API_KEY=$(osascript -e 'on run argv' -e 'text returned of (display dialog (item 1 of argv) default answer "" with hidden answer with title "Sophia: trips" buttons {"Without Google", "Use this key"} default button "Use this key" cancel button "Without Google")' -e 'end run' "$says" 2>/dev/null) || { GOOGLE_MAPS_API_KEY=""; echo "Without Google: ways are approximate, and there are no trains and no pictures of places. It can still be connected in the page."; break; }
     export GOOGLE_MAPS_API_KEY
     why=$(node check-key.mjs); is=$?
     echo "$why"
@@ -33,6 +34,6 @@ if [ -z "$GOOGLE_MAPS_API_KEY" ] && command -v osascript >/dev/null; then
   done
   export GOOGLE_MAPS_API_KEY
 fi
-address="http://127.0.0.1:4762"
+address="http://localhost:4762"
 ( for _ in $(seq 40); do curl -s -o /dev/null "$address" && { command -v open >/dev/null && { open -a "Google Chrome" "$address" 2>/dev/null || open "$address"; }; break; }; sleep 0.25; done ) &
 exec node server.mjs

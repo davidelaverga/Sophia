@@ -1,7 +1,7 @@
 // By her name, what she is doing, and where it isn't as it was asked, why and what can be done; and, pressed, all that has happened.
 import { useEffect, useState, type ReactNode, type Ref } from 'react'
 import { Icon } from '@sophia/ui'
-import type { Act, Done, HerIs } from './store.ts'
+import type { Act, Done, HerIs, Mode, Work } from './store.ts'
 
 const at = (when: Date) => when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 /** As many as are read at once, the last first. */
@@ -35,6 +35,8 @@ interface Props {
   /** What goes on; null where what is said right under her says it. */
   her: HerIs | null
   did: readonly Done[]
+  /** All that runs, for as long as it does. */
+  works: readonly Work[]
 }
 
 /** A press anywhere else, or Esc, puts what has happened away. */
@@ -115,15 +117,56 @@ function Said({ her, children }: SaidProps) {
   )
 }
 
-export function HerCard({ card, her, did }: Props) {
+/* ── What runs just now ── */
+const AT_WORK: ReadonlySet<Mode> = new Set<Mode>(['write', 'think', 'check'])
+/** Of what runs, what the sentence by her name doesn't say already: that is the last that began. */
+const besides = (works: readonly Work[], her: HerIs | null): readonly Work[] => {
+  const all = works.filter(({ isThought }) => !isThought)
+  return her && AT_WORK.has(her.is) && her.name === 'Sophia' ? all.slice(0, -1) : all
+}
+/** Sooner than this nobody asks how long it takes. */
+const LONG = 4
+/** How long it has taken until now, in seconds; null while that is soon. */
+function useSeconds(since: number): number | null {
+  const [is, setIs] = useState(() => performance.now())
+  useEffect(() => {
+    const every = window.setInterval(() => setIs(performance.now()), 1000)
+    return () => window.clearInterval(every)
+  }, [])
+  const seconds = Math.round((is - since) / 1000)
+  return seconds < LONG ? null : seconds
+}
+function Runs({ work: { says, step, since } }: { work: Work }) {
+  const seconds = useSeconds(since)
+  return (
+    <li>
+      <span>
+        {says}
+        {step && <small> · {step}</small>}
+      </span>
+      {seconds !== null && <time>{seconds} s</time>}
+    </li>
+  )
+}
+/** Two at most are read at a glance. */
+const FEW = 2
+
+export function HerCard({ card, her, did, works }: Props) {
   const [told, setTold] = useState(false)
   useAway(told, () => setTold(false))
+  const runs = besides(works, her)
   return (
     <>
       <p className="sr-only" role="status">
         {her && heardOf(her)}
       </p>
-      <div ref={card} className="self-her" data-is={her?.is ?? 'rest'} hidden={!her}>
+      <div
+        ref={card}
+        className="self-her"
+        data-is={her?.is ?? 'rest'}
+        data-works={works.some(({ isThought }) => !isThought) || undefined}
+        hidden={!her}
+      >
         {her && (
           <Said key={`${her.name} ${her.says}`} her={her}>
             <button
@@ -135,6 +178,13 @@ export function HerCard({ card, her, did }: Props) {
               {her.name}
             </button>
           </Said>
+        )}
+        {her && runs.length > 0 && (
+          <ul className="self-runs" aria-label="What is running now">
+            {runs.slice(-FEW).map((work) => (
+              <Runs key={work.key} work={work} />
+            ))}
+          </ul>
         )}
         {told && <Did did={did} />}
       </div>

@@ -11,6 +11,9 @@ const KIND = {
   plan: 'the plan: its days, a part of it, the train, what to do there',
   route: 'the route on the map: the way there and back',
   photos: 'the real photos of a place',
+  options: 'options that were found, next to each other, to choose one of them',
+  answer: 'what was looked up for them, on a card with its picture and a few facts',
+  weather: 'the forecast they asked for, hour by hour',
   links: 'the pages that were found, with their addresses',
   list: 'the list: an entry on it',
   mail: 'the finished card, with the mail it goes out with',
@@ -35,8 +38,9 @@ export function tableOf({ table, letter, picture, plan, list, open }) {
     list && { id: 'list', kind: 'list', name: list.name, says: '', isOpen: isOpen('list') },
   ].filter(Boolean)
 }
-const lineOf = ({ kind, name, says, isOpen }, most = 200) =>
-  `${KIND[kind] ?? kind}${name ? `, “${name}”` : ''}${isOpen ? ' (open before them now)' : ''}${says ? `: ${says.slice(0, most)}` : ''}`
+const openSaid = ({ isOpen, wasOpen }) => (isOpen ? ' (open before them now)' : wasOpen ? ' (open just before)' : '')
+const lineOf = ({ kind, name, says, ...is }, most = 200) =>
+  `${KIND[kind] ?? kind}${name ? `, “${name}”` : ''}${openSaid(is)}${says ? `: ${says.slice(0, most)}` : ''}`
 export const inWords = (table) =>
   table.length === 0
     ? ''
@@ -48,14 +52,31 @@ export const ACTIONS = {
   beside:
     'They want two different things from the table next to each other, or want one of them put next to what is open, such as the trip and the week.',
   photos:
-    'They want to see what something that really exists looks like: a place, a restaurant, a hotel, a town, a trail, a dish. Such as "show me some pictures of the place" or "what does it look like there?".',
+    'They want to see what something that really exists looks like, or be shown it: a place, the restaurant, a hotel, a town, a trail, a dish. Such as "show me some pictures of the place", "what does it look like there?", or that they want an idea of it before they go.',
   route:
-    'They want to look at a way from one place to another: the route, the itinerary or the directions opened on the map, the map larger, how to get somewhere, another way without the motorway or tolls, where to stop on the way, or how that same way would be by car, by train or on foot. Not when the day itself is to be planned with a train or other hours.',
+    'They want to look at a way from one place to another: the route, the itinerary or the directions opened on the map, the map larger, how to get somewhere, another way without the motorway or tolls, where to stop, eat or rest on the way, or how that same way would be by car, by train or on foot. Not when the day itself is to be planned with a train or other hours.',
+  compare:
+    'They want to choose between several of a kind and see them: some restaurants, hotels, towns, beaches, products or ideas found and put next to each other with photos and facts, such as “show me a few places for dinner there”, “what are the options for lunch?”, “I need a new bag, what could I buy for fifty euros?” or “compare these three”. Also when they want something found that they could go to, such as a concert or an event, or want others than those that lie there. Not for one answer to one question, and not for a stop on the way, such as lunch an hour after they leave: that is the route.',
+  choose:
+    'They take one of the options that lie next to each other, by its name, its number or what is said of it: “the second one”, “let’s take the one by the sea”, “we stop at Area Conero Ovest”, “put that one in the plan”.',
   site: 'They want the page of something opened, or its address: a website, a link, a menu, a booking page, or the source something is from.',
+  enter:
+    'They want what was planned here, such as the trip, put into the calendar or their week as it is: “add it to the calendar”, “put it directly on the calendar”, “put it in my calendar”, “I confirm it, add it to my week”. Not when they tell something new for their week, or want something in it moved, nor when they mean something that was only found or spoken of and is not in the trip yet, such as an event: that goes into the plan first.',
   export:
-    'They want all that is planned here taken over as it is into the calendar they use themselves, such as “put it in my calendar” or “add this to my calendar”: on their phone or computer, in Google, Apple or Outlook, or as a calendar file. Not when the calendar that lies here should be seen, or something new put into it.',
+    'They want what is planned here in another calendar than the one that lies here, and say so: on their phone or computer, in Apple or Outlook, or as a file. Not when they name Google.',
+  to_google:
+    'They name Google, and want what was planned here put or synced into their Google Calendar: the trip, the week, or something in it, such as the workouts. Also if what stands there already should be changed there too, or brought up to date.',
+  google:
+    'They want their own, real Google Calendar connected, opened, looked into or read again, or want to see here what stands in it already: “connect my Google Calendar”, “can you see my real appointments?”, “what do I have in my Google Calendar?”.',
 }
-export const canOf = (table, plan) => ({ beside: table.length > 1, export: Boolean(plan) })
+export const canOf = (table, plan) => ({
+  // With nothing there yet it is what they were just talking of.
+  enter: Boolean(plan) || table.length === 0,
+  beside: table.length > 1,
+  choose: table.some(({ choices }) => choices?.length > 0),
+  export: Boolean(plan),
+  to_google: Boolean(plan),
+})
 
 const LOOK = {
   real: 'What something that exists really looks like: the place they would go to, a restaurant, a hotel, a town, a trail, a dish, somebody’s work. A photo tells them, and a painting would not help them.',
@@ -75,13 +96,23 @@ const choice = (name, instructions, choices) => ({
 })
 const pairsOf = (table) =>
   table.slice(-6).flatMap((a, i, all) => all.slice(i + 1).map((b) => [`${a.id} + ${b.id}`, [a, b]]))
+/** Those that were found last. */
+const choicesOf = (table) => table.findLast(({ choices }) => choices?.length > 0)?.choices ?? []
 export const questionsOf = (table) => [
   choice('look', 'If they want to see something: what would serve them now?', LOOK),
+  ...(choicesOf(table).length > 0
+    ? [
+        choice('option', 'Do the latest words take one of these options, that it shall be this one? Which?', {
+          ...Object.fromEntries(choicesOf(table).map(({ id, says }) => [id, says])),
+          none: 'None: they only ask about one or speak of it, want others, want something about it to be different, or it is not clear which one.',
+        }),
+      ]
+    : []),
   ...(table.length > 0
     ? [
         choice(
           'thing',
-          'Which thing on the table do the latest words mean? The one they name or describe, even while another one is open. Where they say "it" or "this", or name none, the one that is open or was just spoken of.',
+          'Which thing on the table do the latest words mean? The one they name or describe, even while another one is open. Where they say "it" or "this", or name none, the one that is open or was just spoken of. “Back” to something is most likely the one that was open just before, if what they call it can be that at all: an event, a place or a restaurant lies among the options until it was taken.',
           {
             ...Object.fromEntries(table.map((one) => [one.id, lineOf(one)])),
             several: 'several of these, or everything together',
@@ -142,10 +173,128 @@ export function meantOf(by, table) {
     aboutSure: first?.probability ?? 0,
   }
 }
+const NTH = ['first|1st|one|1', 'second|2nd|two|2', 'third|3rd|three|3', 'fourth|4th|four|4'].map((is) => {
+  const [word, th, ...count] = is.split('|')
+  return new RegExp(
+    `\\b(?:${word}|${th}) (?:one|option|place|choice)\\b|\\b(?:number|option) (?:${count.join('|')})\\b`,
+    'iu',
+  )
+})
+/** They ask about it, or want another than that one. */
+const NOT_TAKEN = /\?|\b(?:not|than|except|instead of|without|show|see|open|tell|photos?|pictures?|about)\b|n[’']t\b/iu
+/** «The second one is good», while some lie open next to each other: which one that is needs nobody to guess. */
+export function named(answers, latest, table) {
+  const its = table.findLast(({ choices }) => choices?.length > 0)
+  const some = NTH.flatMap((is, n) => (is.test(latest) ? [n] : []))
+  const one = its?.choices[some[0]]
+  if (!its?.isOpen || !one || some.length !== 1 || NOT_TAKEN.test(latest)) return answers
+  const is = (name, value) => ({ name, value, probabilities: [{ value, probability: 1 }] })
+  return [
+    ...answers.filter(({ name }) => name !== 'option' && name !== 'action'),
+    is('option', one.id),
+    is('action', 'choose'),
+  ]
+}
+/** The one they take. Said while it is clear which, it is that, whatever else it sounded like. */
+const TAKES = new Set(['choose', 'replan', 'enter', 'route', 'look_up', 'talk'])
+export function takes(by) {
+  const [first] = byLikely(by.option)
+  const heard = byLikely(by.action)[0]
+  if (!first || (first.value === 'none' && first.probability >= 0.5)) return { option: null, isTaken: false }
+  const isChosen = heard?.value === 'choose'
+  const isTaken = isChosen || (TAKES.has(heard?.value) && first.probability >= 0.55)
+  return { option: isTaken && first.probability >= (isChosen ? 0.45 : 0.55) ? first.value : null, isTaken }
+}
+/** One answer or several to choose from is looked for in the same way: heard as either, it is no talk, and several serve them as well. */
+const FINDS = ['compare', 'look_up']
+const NEAR = 0.2
+export function finds(action) {
+  const [several, single] = FINDS.map((one) => likely(action, one))
+  if (!FINDS.includes(byLikely(action)[0]?.value) || several < 0.1 || several + single < 0.5) return action
+  const value = several >= single - NEAR ? 'compare' : 'look_up'
+  const rest = action.probabilities.filter((one) => !FINDS.includes(one.value))
+  return { ...action, value, probabilities: [{ value, probability: several + single }, ...rest] }
+}
+/** What stands there goes into the calendar, or something about it is to be different: close to even, they want it in, and nothing is changed. */
+export function enters(action) {
+  const [is, other] = [likely(action, 'enter'), likely(action, 'replan')]
+  if (byLikely(action)[0]?.value !== 'replan' || is < 0.25 || other >= 0.7) return action
+  return { ...action, value: 'enter', probabilities: [{ value: 'enter', probability: is + other }] }
+}
+/* ── Two wishes in one breath ── */
+const ALSO = {
+  none: 'Only one thing, said once or in several ways, or none at all. Also when the second is a part of the first, is only a reason for it, or tells more about it, such as an hour, a place, a number or what they like.',
+  look_up: 'to have something looked up or searched for that one answer settles',
+  compare: 'to have some found to choose from: restaurants, places, events, products',
+  weather: 'to know what the weather will be like',
+  photos: 'to see photos of a place',
+  route: 'to see the way on a map, or to have a place to stop on it found',
+  show: 'to see something that lies on the table already',
+  replan: 'to have something in the plan or in their week added, moved or taken out',
+  enter: 'to have what was planned here, or found, put into their calendar',
+  list: 'to have a list made or changed',
+}
+/** Asked by itself: whoever answers a question often wants something else in the same breath, and neither may be lost. */
+export const alsoOf = (isAsked) =>
+  choice(
+    'also',
+    isAsked
+      ? 'Besides answering what she has asked, what else do they want done now, in these same latest words? Only a wish of its own, such as “I don’t know yet, but please look for a concert”.'
+      : 'Do the latest words ask for two different things to be done? Which is the second of them, the one that is named later?',
+    ALSO,
+  )
+/** What else they want, as far as it is anything: one answer or several are looked for in the same way. */
+function besides(by) {
+  const all = byLikely(by.also).filter(({ value }) => value !== 'none')
+  const merged = all.flatMap((one) => {
+    if (one.value === 'look_up' && all.some(({ value }) => value === 'compare')) return []
+    if (one.value !== 'compare') return [one]
+    return [{ value: 'compare', probability: likely(by.also, 'compare') + likely(by.also, 'look_up') }]
+  })
+  const [is] = merged.toSorted((a, b) => b.probability - a.probability)
+  return { is, any: all.reduce((sum, { probability }) => sum + probability, 0) }
+}
+/** So sure one is that they want anything besides an answer, or besides the first thing; and which it is. */
+const ANY = { answer: 0.5, wish: 0.6 }
+const WHICH = 0.35
+const [CLEARLY, WEAKLY] = [0.5, 0.25]
+/** Which of her answers they give, by its place; said in one breath with something else, it sounds weaker, and is one all the same. */
+export function answerOf(by, choices) {
+  const isBreath = besides(by).any >= ANY.answer
+  const [is] = byLikely(by.answer).filter(({ value }) => !isBreath || value !== 'none')
+  const nth = Number(/^answer (\d+)$/u.exec(is?.value ?? '')?.[1] ?? 0)
+  return nth > 0 && nth <= choices.length && is.probability >= (isBreath ? WEAKLY : CLEARLY) ? nth - 1 : null
+}
+/** What the first thing does already, or what it only sounds like. */
+const SAME = {
+  show: ['photos', 'beside', 'both', 'turn', 'close'],
+  enter: ['export', 'to_google', 'google'],
+  replan: ['choose', 'plan'],
+}
+/** The other thing they want done besides the first; where both questions heard the same, whichever comes next is the other. */
+export function also(by, first, isAnswer) {
+  const { is, any } = besides(by)
+  if (!is || is.probability < WHICH || any < (isAnswer ? ANY.answer : ANY.wish)) return null
+  if (isAnswer) return is.value
+  const isSame = (value) =>
+    value === first || (FINDS.includes(value) && FINDS.includes(first)) || SAME[value]?.includes(first) === true
+  if (!isSame(is.value)) return first === 'talk' ? null : is.value
+  // “In the calendar on my phone” sounds a little like something to be planned, and is one wish.
+  const isOne = (value) => isSame(value) || value === 'none' || (first === 'export' && value === 'replan')
+  const next = byLikely(by.action).find(({ value }) => !isOne(value) && value in ALSO)
+  return next && next.probability >= 0.1 ? next.value : null
+}
+const PLAINLY = /^\W*(?:yes|yeah|yep|sure|ok(?:ay)?|please do|go ahead|do it|of course)\b[^.?!]{0,24}[.!]?\s*$/iu
+/** «Put it on the calendar» is the one that lies here: Google’s is meant only by who names it, or says a plain yes to it. */
+export function hereFirst(is, latest, choices) {
+  const label = is.answer === null ? '' : (choices[is.answer] ?? '')
+  if (!/google/iu.test(label) || !/calendar|week/iu.test(latest)) return is
+  return /google|connect/iu.test(latest) || PLAINLY.test(latest) ? is : { ...is, answer: null, action: 'enter' }
+}
 /** To look at something changes nothing: there it is enough that it is the likeliest, and that they don't only talk. */
 const HARMLESS = new Set([...Object.keys(ACTIONS), 'turn', 'both'])
 export const isEnough = ({ value, probability }, action) =>
   HARMLESS.has(value) &&
   probability >= 0.3 &&
-  likely(action, 'talk') < 0.3 &&
+  likely(action, 'talk') < 0.35 &&
   [...HARMLESS].reduce((sum, one) => sum + likely(action, one), 0) >= 0.5

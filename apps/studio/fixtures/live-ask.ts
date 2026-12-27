@@ -3,6 +3,7 @@ import type { Paragraph } from '../src/next/self/things/letter.ts'
 import type { Who } from '../src/next/self/types.ts'
 import type { Facts, WayAsked } from './live-route-rules.ts'
 import type { Words } from './live-words.ts'
+import { beginsAsking } from './live-work.ts'
 
 export interface Line {
   who: Who
@@ -23,8 +24,13 @@ export type Does =
   | 'beside'
   | 'photos'
   | 'route'
+  | 'compare'
+  | 'choose'
   | 'site'
   | 'export'
+  | 'google'
+  | 'to_google'
+  | 'enter'
   | 'close'
   | 'stop'
   | 'go_on'
@@ -39,10 +45,13 @@ export type Does =
   | 'replan'
   | 'list'
   | 'look_up'
+  | 'weather'
   | 'no'
   | 'elsewhere'
 export interface Decided {
   action: Does
+  /** What else they want done, said in the same breath. */
+  also: Exclude<Does, 'talk'> | null
   sure: number
   /** There is something to write from: they said what it should say. */
   enough: boolean
@@ -59,6 +68,8 @@ export interface Decided {
   /** Which one of all that lies on the table (live-table.ts), and those it could be as well as each other. */
   thing: string | null
   unsure: readonly string[]
+  /** Which of the options next to each other they choose. */
+  option: string | null
   /** Which two they want next to each other. */
   pair: readonly [string, string] | null
   /** What they ask stands there already. */
@@ -90,19 +101,63 @@ export interface Seeing {
   place: string
   url: string
   photos: readonly Photo[]
+  /** The others, where they want to see several at once. */
+  others: readonly Pick<Seeing, 'name' | 'town' | 'place' | 'url'>[]
 }
 export interface WayTold extends WayAsked {
   does: 'way' | 'stops' | 'unclear'
   seeks: string
+  /** When they want to stop, where they said so: at an hour, so long after they set off, or no later than that. */
+  at: number | null
+  after: number | null
+  most: number | null
+  /** Whether they would leave the motorway for a stop. */
+  detour: 'none' | 'short' | 'unknown'
   ask: string
   what: string
   facts: Facts | null
 }
-export interface Stop {
+/* ── Some of a kind next to each other, to choose from (live/options.mjs) ── */
+export interface Option {
+  id: string
   name: string
   town: string
+  /** Where an event takes place, as a map has it; empty for whatever is a place itself. */
+  venue: string
   what: string
+  /** What each of the rows says of it; empty where nothing was found. */
+  facts: readonly string[]
+  /** What it has that the others don’t. */
+  best: string
+  /** What of all they said it doesn’t meet. */
+  but: string
   source: string
+  /** What Google calls that place; empty where it is none, or without a key. */
+  place: string
+  url: string
+  /** The picture its page gives for a link to it. */
+  picture: string
+  /** On a way: so many hours after they set off, and so much longer the way takes with it. */
+  after?: number | null
+  adds?: number | null
+}
+export interface Options {
+  title: string
+  seeks: string
+  kind: 'place' | 'event' | 'product' | 'other'
+  /** What becomes of the one they choose. */
+  for: 'stop' | 'trip' | 'spot' | 'none'
+  rows: readonly string[]
+  options: readonly Option[]
+  /** What has to be known before any are looked for, and what could be answered. */
+  ask?: string
+  answers?: readonly string[]
+  /** So many stops were found that are further off the way than they said. */
+  further?: number
+  /** Fewer than two were found, and it was looked for once more and further around. */
+  wider?: boolean
+  /** One that was looked up because they asked of it, and not found to choose from. */
+  isAnswer?: boolean
 }
 export interface Page {
   name: string
@@ -124,8 +179,11 @@ export interface Trip {
   name?: string
   /** What else is on that day leaves so much of it. */
   between?: { from: number | null; to: number | null }
+  /** What they want of it, as she understood it. */
+  wants?: Wants
 }
-export type Missing = 'where' | 'when' | 'from'
+/** What she may have to ask before she plans: the first three for any plan, the others for a day away (live-brief.ts). */
+export type Missing = 'where' | 'when' | 'from' | 'what' | 'hour' | 'night' | 'times'
 export interface PlaceFound {
   id: string
   name: string
@@ -220,7 +278,55 @@ export interface Spot {
   way: Way | null
   sky: Sky | null
 }
+/** Something that is fixed there: a dinner, a match. */
+export interface Fixed {
+  name: string
+  /** When it begins, where they said so; otherwise when such a thing usually does. */
+  from: number | null
+  usual: number
+  len: number | null
+  usualLen: number
+  /** At somebody's home: no place that could be looked up. */
+  isHome: boolean
+  /** Where it is, as it was called when it was found or named. */
+  place: string
+  /** The page it was found on. */
+  source?: string
+}
+/** Where a stop is on its way, as it was reckoned. */
+export interface StopAt {
+  /** How a map finds it. */
+  town: string
+  source: string
+  /** So many hours of driving until there, and all of that way with every stop on it. */
+  after: number
+  of: number
+  km: number
+  /** What it was reckoned for: another way, or another hour, is reckoned anew. */
+  key: string
+}
+export interface Break {
+  name: string
+  len: number
+  way: 'there' | 'back'
+  /** The place they chose for it; empty as long as there is none. */
+  place: string
+  at?: StopAt
+}
+/** A stop as it stands in a way: part of it, so many hours after they set off. */
+export interface OnWay {
+  name: string
+  place: string
+  after: number
+  len: number
+  source: string
+}
+/** What they want of a day away (live/brief.mjs). What nobody said is null or unknown, and never made up. */
 export interface Wants {
+  what: string
+  /** For one thing only, or to spend some hours there. */
+  size: 'only' | 'day' | 'unknown'
+  things: readonly Fixed[]
   isFixed: boolean
   where: string
   home: string
@@ -228,8 +334,16 @@ export interface Wants {
   /** So many hours at most, one way. */
   limit: number | null
   needs: 'snow' | 'sun' | 'none'
+  arriveBy: number | null
+  /** From when they can set off, or when they do. */
   leave: number | null
+  isExact: boolean
+  breaks: readonly Break[]
+  nights: 'none' | 'one' | 'unknown'
+  homeFrom: number | null
   backBy: number | null
+  /** She is to plan all of it without asking. */
+  free: boolean
   wishes: readonly string[]
 }
 export interface Compared {
@@ -239,12 +353,10 @@ export interface Compared {
   looked: string
 }
 export interface Retrip {
-  does: 'limit' | 'choose' | 'by' | 'times' | 'search' | 'week' | 'plan' | 'show' | 'nothing'
+  does: 'limit' | 'choose' | 'by' | 'times' | 'search' | 'week' | 'only' | 'plan' | 'show' | 'nothing'
   limit: number | null
   id: string
   by: 'car' | 'train' | 'none'
-  leave: number | null
-  backBy: number | null
   where: string
 }
 export interface PlanBlock {
@@ -266,6 +378,8 @@ export interface PlanBlock {
   allDay?: boolean
   /** Which of the trains that were looked up. */
   train?: string | null
+  /** Where they stop on that way. */
+  stops?: readonly OnWay[]
 }
 export interface Planned {
   title: string
@@ -274,6 +388,8 @@ export interface Planned {
   hours: { from: number; to: number }
   blocks: readonly PlanBlock[]
   found: Found
+  /** What of their hours doesn't go together. */
+  but?: string
   /** For a week of one's own: what it is made of. */
   own?: { state: WeekState; is: WeekIs; week: { from: number; to: number } }
 }
@@ -317,6 +433,18 @@ export interface Entry {
   drive?: number | null
   /** The way home, where that takes another time. */
   back?: number | null
+  /** Who stays the night goes home on the next day: at that hour, counted from the day before. */
+  backAt?: number | null
+  /** They are there so many hours before it begins. */
+  early?: number
+  /** What they go there for, each with its own hours, counted from when the first begins; where it is a whole day out, it is one. */
+  things?: readonly { name: string; after: number; len: number; place?: string; source?: string }[]
+  /** The way home begins so many hours after the first, on the same evening; without it, as soon as all is over. */
+  homeAfter?: number
+  /** Where they stop on the way there, and on the way back. */
+  stops?: Readonly<Record<'there' | 'back', readonly OnWay[]>>
+  /** They said themselves when they have to be there, or when it begins. */
+  isTheirs?: boolean
   /** When the day there begins, as it was planned (live-trip.ts); an hour of theirs counts before it. */
   at?: number | null
   what?: string
@@ -324,6 +452,8 @@ export interface Entry {
   steps?: string
   source?: string
   weather?: Found['weather']
+  /** It stands in their Google Calendar, and there it can be opened: here it is only looked at (live-google.ts). */
+  google?: string
 }
 export interface Put {
   day: number
@@ -345,7 +475,7 @@ export interface Part extends Put {
 /** What is not in it yet, and why. */
 export interface Room {
   entry: string
-  why: 'clash' | 'hour' | 'room' | 'named'
+  why: 'clash' | 'hour' | 'room' | 'named' | 'both'
   many: number
   with: Part | null
   at: Part | null
@@ -378,6 +508,10 @@ export interface Tell {
   search?: string
   page?: string
   found?: string
+  /** Only now is something looked for: until here it was understood what. */
+  begins?: true
+  /** Looked for once more, further around. */
+  wider?: true
 }
 export interface Scene {
   name: string
@@ -423,8 +557,24 @@ export interface Changed {
   /** What is different, and never more than is so. */
   said: string
 }
-interface Answers {
+/** The forecast for the hours they mean; no source where nobody has one for them, and no day where it isn't clear what they mean. */
+export interface Weather {
+  place: string
+  day: string
+  when: string
+  says: string
+  /** What most want to know first: how likely it gets wet. */
+  short: string
+  source: Source | null
+  hours: readonly SkyHour[]
+}
+/** What she said by herself she would do: begun now, or nothing that has to be, or taken back. */
+export interface Promised {
+  does: 'look_up' | 'weather' | 'photos' | 'route' | 'show' | 'replan' | 'enter' | 'nothing' | 'takes_back'
+}
+export interface Answers {
   decide: Decided
+  promised: Promised
   write: { name: string; paragraphs: readonly Paragraph[] }
   change: Changed
   answer: { text: string }
@@ -436,24 +586,34 @@ interface Answers {
   lettering: Lettering
   mail: Mail
   send: Sent
-  trip: { trip: Trip; missing: Missing | null }
+  trip: { trip: Trip; missing: readonly Missing[] }
+  brief: Wants
   found: Found
   plan: Planned
   moves: Move
   replan: Planned
   list: { name: string; items: readonly { t: string; done: boolean }[]; said: string }
   carry: { needs: boolean; how: string; ask: string }
-  look: { says: string; source: string; found: boolean }
+  /** What was found, and the same as a card to look at. */
+  look: { says: string; source: string; found: boolean; card: Options | null }
+  weather: Weather
   week: WeekTold
   spots: Compared
   ways: Pick<Compared, 'spots' | 'looked'>
   retrip: Retrip
   map: { key: string }
+  /** Asked for in a window of the computer; whether Google takes the key. */
+  connects: { isThere: boolean; takes: 'yes' | 'part' | 'no'; says: string }
+  /** Who asks for the sign-in with Google; empty where that isn't set up. */
+  google: { client: string }
   embeds: { ok: boolean; why: string }
   photos: Seeing
   route: WayTold
   way: { facts: Facts | null }
-  stops: { stops: readonly Stop[] }
+  stops: Options
+  options: Options
+  /** The same day with other ways, and what can’t be so any more. */
+  settles: { plan: Planned; wrong: readonly string[] }
   site: Page & { found: boolean; isOfficial: boolean }
   calendar: { file: string }
   voice: { sdp: string; call: string }
@@ -474,6 +634,7 @@ export class Refused extends Error {}
 /** How long each may take before it counts as broken off. */
 const PATIENCE = {
   decide: 9000,
+  promised: 9000,
   write: 60_000,
   change: 60_000,
   answer: 45_000,
@@ -497,13 +658,17 @@ const PATIENCE = {
   ways: 25_000,
   retrip: 12_000,
   look: 45_000,
+  weather: 25_000,
+  brief: 20_000,
   week: 20_000,
   spots: 100_000,
   goes: 8000,
   photos: 40_000,
   route: 25_000,
   way: 15_000,
-  stops: 60_000,
+  stops: 75_000,
+  options: 75_000,
+  settles: 8000,
   site: 60_000,
 }
 const isTimed = (what: string): what is keyof typeof PATIENCE => what in PATIENCE
@@ -523,12 +688,17 @@ export async function ask<What extends keyof Answers>(
   body: object,
   signal?: AbortSignal,
 ): Promise<Answers[What]> {
-  const r = await posts(what, body, signal)
-  // The server is this repository's own (live/server.mjs), and answers in this shape.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test tool with one server, next to it
-  const answer = (await r.json()) as Answers[What] & { error?: string }
-  if (!r.ok) throw new Refused(answer.error ?? 'It didn’t say why')
-  return answer
+  const work = beginsAsking(what)
+  try {
+    const r = await posts(what, body, signal)
+    // The server is this repository's own (live/server.mjs), and answers in this shape.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test tool with one server, next to it
+    const answer = (await r.json()) as Answers[What] & { error?: string }
+    if (!r.ok) throw new Refused(answer.error ?? 'It didn’t say why')
+    return answer
+  } finally {
+    work.ends()
+  }
 }
 
 /** Answered in lines: what comes on the way is given to `came`, and the last one is the answer. */
@@ -552,17 +722,26 @@ async function inLines<Is>(r: Response, came: (line: object) => void): Promise<I
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same
   return takes(left) as Is
 }
+const stepOf = ({ page, search, found }: Tell): string =>
+  page ? `reading ${page}` : search ? `searching for “${search}”` : found ? `found ${found}` : ''
 /** As `ask`, where it takes a while and tells what it is at. */
-export async function asksLong<What extends 'found' | 'replan' | 'look' | 'spots' | 'stops' | 'site'>(
+export async function asksLong<What extends 'found' | 'replan' | 'look' | 'spots' | 'stops' | 'options' | 'site'>(
   what: What,
   body: object,
   came: (tell: Tell) => void,
   signal?: AbortSignal,
 ): Promise<Answers[What]> {
-  return inLines<Answers[What]>(await posts(what, body, signal), (line) => {
-    const { tell } = line as { tell?: Tell }
-    if (tell) came(tell)
-  })
+  const work = beginsAsking(what)
+  try {
+    return await inLines<Answers[What]>(await posts(what, body, signal), (line) => {
+      const { tell } = line as { tell?: Tell }
+      if (!tell) return
+      work.step(stepOf(tell))
+      came(tell)
+    })
+  } finally {
+    work.ends()
+  }
 }
 /** A picture, as base64; what there is of it on the way is given to `came`. */
 export async function paints(
@@ -570,9 +749,14 @@ export async function paints(
   came: (picture: string) => void,
   signal: AbortSignal,
 ): Promise<string> {
-  const { picture } = await inLines<{ picture?: string }>(await posts('paint', body, signal), (line) => {
-    if ('comes' in line && typeof line.comes === 'string') came(line.comes)
-  })
+  const work = beginsAsking('paint')
+  const { picture } = await posts('paint', body, signal)
+    .then((r) =>
+      inLines<{ picture?: string }>(r, (line) => {
+        if ('comes' in line && typeof line.comes === 'string') came(line.comes)
+      }),
+    )
+    .finally(work.ends)
   if (picture === undefined) throw new Refused('The picture broke off')
   return picture
 }

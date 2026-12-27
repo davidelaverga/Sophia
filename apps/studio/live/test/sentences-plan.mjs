@@ -70,6 +70,7 @@ const when = {
   open: 'plan',
   planning: 'when Dinner with Sam should be, or whether she should find a time',
   choices: ['Find a time', 'Later'],
+  isOffer: true,
 }
 /** What lands in the week either way. */
 const IN = ['plan', 'replan']
@@ -87,7 +88,8 @@ export const planned = [
   [filled, 'Now organize all the other activities I told you about in one full week.', IN],
   [filled, 'What about the rest of the week that I told you to plan?', [...IN, 'talk']],
   [filled, 'I also have the dentist on Wednesday at half past five.', IN],
-  [filled, 'Put it in my calendar.', ['export']],
+  [filled, 'Put it in my calendar.', ['enter']],
+  [filled, 'Put it in the calendar on my phone.', ['export']],
   [filled, 'Thank you, that looks great.', ['talk', 'no']],
   [filled, 'Write a message to Sam about the dinner.', ['write']],
   [filled, 'I’m a bit nervous about that meeting.', ['talk']],
@@ -130,7 +132,7 @@ export const planned = [
   [seen, 'Now make me a list of what to pack.', ['list']],
   [seen, 'What should we book in advance? Make a list.', ['list']],
   [seen, 'Can you send it to Inés?', ['mail']],
-  [seen, 'I want this in my calendar.', ['export']],
+  [seen, 'I want this in my calendar.', ['enter']],
   [seen, 'Package the plan in an email.', ['mail']],
   [seen, 'Is the abbey open on Mondays?', ['look_up']],
   [seen, 'How much is the train ticket?', ['look_up']],
@@ -143,7 +145,8 @@ export const planned = [
   [seen, 'Book the restaurant for us.', ['elsewhere']],
   [seen, 'Close it for now.', ['close']],
   [seen, 'Make a painting of the harbour.', ['picture']],
-  [start, 'What’s the weather in Genoa tomorrow?', ['look_up']],
+  [start, 'What’s the weather in Genoa tomorrow?', ['weather']],
+  [start, 'Is it going to rain tonight?', ['weather']],
   [start, 'Who won the Champions League last year?', ['look_up', 'talk']],
   [start, 'What do you think about long distance relationships?', ['talk']],
   [start, 'Make me a list of what I need for a birthday party.', ['list']],

@@ -4,14 +4,18 @@ import { now } from '../src/next/self/store.ts'
 import { textOf as wordsOf } from '../src/next/self/things/letter.ts'
 import { Checklist } from '../src/next/self/things/list.ts'
 import type { Thing } from '../src/next/self/types.ts'
+import { googleSaid } from './live-connected.ts'
 import { factsBy, letterNow, paragraphsOf } from './live-letter.ts'
 import { listNow } from './live-list.ts'
 import { pictureNow } from './live-picture.ts'
 import { LivePages } from './live-pages.ts'
+import { LiveOptions } from './live-options.ts'
 import { LivePhotos } from './live-photos.ts'
 import { LivePlan } from './live-plan-card.ts'
 import { planNow } from './live-plan.ts'
 import { LiveRoute } from './live-route-card.ts'
+import { LiveWeather } from './live-weather-card.ts'
+import { worksSaid } from './live-work.ts'
 
 export const listWords = (list: Checklist | null): string =>
   (list?.items ?? []).map(({ t, done }) => `${done ? '[done] ' : ''}${t}`).join(', ')
@@ -42,7 +46,12 @@ export function memory(): string {
   // The one they are at first, and then the others: the week behind a trip counts as well.
   const plans = things.filter((one) => one instanceof LivePlan).filter((one) => one !== plan && one.versions.length > 0)
   const others = things.filter(
-    (one) => one instanceof LiveRoute || one instanceof LivePhotos || one instanceof LivePages,
+    (one) =>
+      one instanceof LiveRoute ||
+      one instanceof LivePhotos ||
+      one instanceof LivePages ||
+      one instanceof LiveWeather ||
+      one instanceof LiveOptions,
   )
   const did = now()
     .did.filter(({ how }) => how === 'ok')
@@ -57,6 +66,8 @@ export function memory(): string {
     ...others.slice(-5).map(({ inWords }) => inWords),
     list && `The list, “${list.name}”: ${listWords(list)}`,
     did.length > 0 && `What happened last: ${did.join('. ')}.`,
+    worksSaid(),
+    googleSaid(),
     `Open before them now: ${things.find(({ id }) => id === open)?.name ?? 'nothing'}.`,
   ]
     .filter(Boolean)

@@ -7,11 +7,15 @@ import { clock, dayName, fits, type Block, type Fits, type Refused } from '../sr
 import { Weekend, type BlockContent, type Spot, type WeekendContent } from '../src/next/self/things/weekend.ts'
 import type { Space, Who } from '../src/next/self/types.ts'
 import { ask, whyOf, type PlanBlock, type Planned, type Trip } from './live-ask.ts'
+import { legsOf, planWithLegs } from './live-legs.ts'
 
 const TINT: Partial<Record<PlanBlock['look'], 'mint' | 'cream'>> = { out: 'mint', see: 'cream' }
+/** Lower than so many hours, its hour and its name share one line. */
+const LOW = 1.25
 const TOLD = 'Tell me when it really goes, and I’ll plan around it.'
 /** What begins after midnight is of the evening before, and that is said. */
-export const after = ({ from }: Pick<Block, 'from'>): string => (from >= 24 ? ' after midnight' : '')
+export const after = ({ from }: Pick<Block, 'from'>): string =>
+  from >= 30 ? ' the next day' : from >= 24 ? ' after midnight' : ''
 /** How each way is said. */
 const GOES = {
   none: { leaves: 'You leave', arrives: 'You get there', why: TOLD },
@@ -84,6 +88,9 @@ export class LivePlan extends Weekend {
   private readonly notes = make('p', { class: 'live-plan-notes' })
   private readonly finds = make('ul', { class: 'live-plan-finds', 'aria-label': 'Found so far' })
   private readonly foot = make('div', { class: 'live-plan-about', role: 'status' })
+  protected readonly keeps = make('button', { type: 'button', class: 'live-plan-calendar' }, 'Save as a calendar file')
+  /** What there is to do with it in their Google Calendar (live-google.ts). */
+  readonly google = make('div', { class: 'live-plan-google' })
   private picked: string | null = null
   trip: Trip
 
@@ -113,9 +120,10 @@ export class LivePlan extends Weekend {
     this.heading = this.el.querySelector('h2')
     this.el.classList.add('live-plan')
     this.el.querySelector('.self-sub')?.after(this.notes, this.finds)
-    const calendar = make('button', { type: 'button', class: 'live-plan-calendar' }, 'Add to my calendar')
-    calendar.addEventListener('click', () => this.save())
-    this.el.querySelector('.self-in')?.append(make('div', { class: 'live-plan-foot' }, this.foot, calendar))
+    this.keeps.addEventListener('click', () => this.toCalendar())
+    this.el
+      .querySelector('.self-in')
+      ?.append(make('div', { class: 'live-plan-foot' }, this.foot, this.keeps), this.google)
     this.el.addEventListener('focusin', (e) => {
       const part = e.target instanceof Element ? e.target.closest<HTMLElement>('.self-block') : null
       if (part?.dataset['b'] !== undefined) this.picks(part.dataset['b'])
@@ -170,9 +178,13 @@ export class LivePlan extends Weekend {
   protected daysSeen(days: Planned['days']): Planned['days'] {
     return days
   }
+  /** What the press at its foot does. */
+  protected toCalendar(): void {
+    this.save()
+  }
   /** As it goes out of here: in a mail, a letter or a file. */
   get given(): Planned {
-    return this.whole
+    return planWithLegs(this.whole)
   }
   /** What else there is to say of it. */
   protected besides(): readonly (Node | string)[] {
@@ -240,6 +252,41 @@ export class LivePlan extends Weekend {
     // Too low for two lines: its name and its hour are in one.
     for (const { id, len } of this.blocks) this.blockEl(id)?.toggleAttribute('data-short', len < 1.5)
     for (const { id, len, from, sure } of this.blocks) if (len < 1.5 && sure) this.says(id, clock(from))
+    const all = new Map((this.is as Planned | undefined)?.blocks.map((b) => [b.id, b]))
+    for (const { id, from, len } of this.blocks) {
+      const is = all.get(id)
+      if (is) this.putsLegs({ ...is, from, len })
+    }
+  }
+  /** Where a way is drawn as long as it takes, it is what it is made of: the drive, the stop, the drive on. */
+  protected get drawsStops(): boolean {
+    return true
+  }
+  /** Each part of it is a block to look at, and all of them are still one to move. */
+  private putsLegs(whole: PlanBlock): void {
+    const el = this.blockEl(whole.id)
+    if (!el || !this.drawsStops) return
+    for (const one of el.querySelectorAll('.live-leg')) one.remove()
+    const legs = legsOf(whole)
+    el.toggleAttribute('data-legs', legs.length > 1)
+    if (legs.length < 2) return
+    for (const { leg, b } of legs) {
+      const [begins, ends] = [clock(b.from), clock(b.from + b.len)]
+      const is = make(
+        'span',
+        {
+          class: 'live-leg',
+          title: `${b.name}, ${begins} to ${ends}`,
+          'data-stop': leg.startsWith('stop'),
+          'data-low': b.len < LOW,
+        },
+        make('b', {}, b.name),
+        make('i', {}, b.len < LOW ? begins : `${begins}–${ends}`),
+      )
+      is.style.top = `${String(((b.from - whole.from) / whole.len) * 100)}%`
+      is.style.height = `calc(${String((b.len / whole.len) * 100)}% - 2px)`
+      el.append(is)
+    }
   }
   /** In a talk she nearly always speaks: that alone keeps nobody's hand off it. */
   protected override get mayMove(): boolean {
@@ -336,6 +383,12 @@ export class LivePlan extends Weekend {
     this.about()
   }
 
+  /** What was only noted, or read from elsewhere, is no version of its own, and is there when the last one is looked at again. */
+  holds(): void {
+    const last = this.versions.at(-1)
+    if (last && this.isLast) Object.assign(last, { is: this.snapshot() })
+  }
+
   /* ── Its versions: each has all of it ── */
   protected override snapshot(): readonly Kept[] {
     const plan = this.whole
@@ -367,13 +420,14 @@ export class LivePlan extends Weekend {
       .flatMap((_, i) => {
         const its = blocks.filter((b) => b.day === i)
         const name = this.dayInWords(i, its.length > 0)
-        const when = (b: PlanBlock) =>
-          b.allDay ? 'all day' : `${clock(b.from)} to ${clock(b.from + b.len)}${after(b)}`
         const hours = (b: PlanBlock) => (openOn(b) === '' ? '' : ` (${openOn(b)} that day)`)
-        const says = its.map((b) => `${when(b)} ${b.name}${how[b.state]}${hours(b)}`).join(', ')
+        const says = its.map((b) => `${this.whenInWords(b)} ${b.name}${how[b.state]}${hours(b)}`).join(', ')
         return name === null ? [] : [`${name}: ${says || 'nothing'}`]
       })
       .join('\n')
+  }
+  protected whenInWords(b: PlanBlock): string {
+    return b.allDay ? 'all day' : `${clock(b.from)} to ${clock(b.from + b.len)}${after(b)}`
   }
   /** What a day is called there, or nothing where it isn't told of. */
   protected dayInWords(day: number, _hasAny: boolean): string | null {

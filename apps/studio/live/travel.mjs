@@ -18,6 +18,8 @@ export const momentOf = (date, hour) => {
 }
 /** The hour a moment has, counted from the beginning of that day: 25 is one o'clock in the night after. */
 export const hourAt = (date, moment) => (new Date(moment).getTime() - momentOf(date, 0).getTime()) / HOUR
+/** How far from each other two places are, in kilometres. */
+export const apart = (a, b) => 111.2 * Math.hypot(b.lat - a.lat, (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180))
 const seconds = (duration) => Number(String(duration ?? '').replace(/s$/u, '')) || 0
 
 /* ── Trains, as Google gives them ── */
@@ -66,6 +68,26 @@ export function connectionOf(route, date) {
     rides,
   }
 }
+/** The same train, counted from a day before. */
+const laterBy = (one, hours) => ({
+  ...one,
+  leaves: one.leaves + hours,
+  arrives: one.arrives + hours,
+  rides: one.rides.map((ride) => ({ ...ride, leaves: ride.leaves + hours, arrives: ride.arrives + hours })),
+})
+const leaving = (date, hours) => hours.map((hour) => ({ departureTime: momentOf(date, hour).toISOString() }))
+const arriving = (date, hours) => hours.map((hour) => ({ arrivalTime: momentOf(date, hour).toISOString() }))
+/** Who has to be there at an hour takes one that arrives before it; else they go in the morning. */
+const whenThere = ({ there, leave = 7.5, arrive = null }) =>
+  arrive === null
+    ? leaving(there, [leave, leave + 1.5, leave + 3])
+    : arriving(there, [arrive, arrive - 1.25, arrive - 2.5])
+/** Home when they said; or in the evening, and on the morning after a night there. */
+function whenBack({ back, by = null, home = null, night = 0 }) {
+  if (home !== null) return leaving(back, [home, home + 1.25, home + 2.5])
+  if (by !== null) return arriving(back, [by, by - 1.25])
+  return leaving(back, night > 0 ? [9, 11, 14] : [16.5, 18, 19.5])
+}
 /** Nobody changes more often to be on the way for longer; nor, leaving at the same time, to be there later. */
 const isWorse = (one, other) =>
   (one.changes > other.changes && one.leaves <= other.leaves && one.arrives >= other.arrives) ||
@@ -99,12 +121,22 @@ function kindOf(type = '') {
   return /PARTLY/u.test(type) ? 'some clouds' : 'cloudy'
 }
 const BY_DAY = { from: 7, to: 21 }
+const nextDay = (date) => {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
+}
+/** An hour there, counted from the beginning of that day: what is after midnight goes on counting. Null on any other day. */
+const countedFrom = (date, day, hour) => (day === date ? hour : day === nextDay(date) ? hour + 24 : null)
 /** The hours of that day from Open-Meteo, and how much snow lies and falls. */
-export function openSky(is, date) {
+export function openSky(is, date, when = BY_DAY) {
   const { hourly: h } = is
-  const at = h.time.flatMap((time, i) => (time.startsWith(date) ? [{ i, hour: Number(time.slice(11, 13)) }] : []))
-  const hours = at
-    .filter(({ hour }) => hour >= BY_DAY.from && hour <= BY_DAY.to)
+  const all = h.time.flatMap((time, i) => {
+    const hour = countedFrom(date, time.slice(0, 10), Number(time.slice(11, 13)))
+    return hour === null ? [] : [{ i, hour }]
+  })
+  const at = all.filter(({ hour }) => hour < 24)
+  const hours = all
+    .filter(({ hour }) => hour >= when.from && hour <= when.to)
     .map(({ i, hour }) => ({
       hour,
       temp: h.temperature_2m[i],
@@ -178,7 +210,7 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
           const { places: [one] = [] } = await google(
             'places',
             'https://places.googleapis.com/v1/places:searchText',
-            'places.id,places.location,places.googleMapsUri',
+            'places.id,places.location,places.googleMapsUri,places.photos.name',
             { textQuery: name, pageSize: 1 },
             signal,
           )
@@ -188,6 +220,8 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
               lat: one.location.latitude,
               lng: one.location.longitude,
               url: one.googleMapsUri ?? '',
+              // Whether its card has anything to show; the photos themselves are only ever on that card.
+              photos: one.photos?.length ?? 0,
             }
           )
         }),
@@ -269,44 +303,33 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
     return routes.map((route) => connectionOf(route, date))
   }
   /** Those of a day, there in the morning and back in the evening; `by` is when they have to be home. */
-  async function trains(from, to, { there, back, leave = 7.5, by = null }, signal) {
+  async function trains(from, to, asked, signal) {
     if (!key) return null
-    const go = (hour) => ({ departureTime: momentOf(there, hour).toISOString() })
-    const some = (called, asked) =>
-      Promise.all(asked.map((one) => one().catch((error) => (note(`Trains: ${error.message}`), [])))).then((all) =>
+    const { there, back, by = null, isLoose = false, night = 0 } = asked
+    const some = (called, whens, run) =>
+      Promise.all(whens.map((when) => run(when).catch((error) => (note(`Trains: ${error.message}`), [])))).then((all) =>
         inOrder(all.flat(), called),
       )
-    const home = by === null ? [16.5, 18, 19.5] : null
     const [out, returns] = await Promise.all([
-      some(
-        't',
-        [leave, leave + 1.5, leave + 3].map((hour) => () => trainsAt(from, to, there, go(hour), signal)),
-      ),
-      some(
-        'r',
-        home
-          ? home.map(
-              (hour) => () => trainsAt(to, from, back, { departureTime: momentOf(back, hour).toISOString() }, signal),
-            )
-          : [by, by - 1.25].map(
-              (hour) => () => trainsAt(to, from, back, { arrivalTime: momentOf(back, hour).toISOString() }, signal),
-            ),
-      ),
+      some('t', whenThere(asked), (when) => trainsAt(from, to, there, when, signal)),
+      some('r', whenBack(asked), (when) => trainsAt(to, from, back, when, signal)),
     ])
     const inTime = by === null ? returns : returns.filter(({ arrives, after }) => arrives + after <= by + 0.02)
-    return out.length > 0 && inTime.length > 0 ? { there: out, back: inTime, source: FROM.google } : null
+    // Who goes for one thing only may well find no train home that night: the way there is known all the same.
+    if (out.length === 0 || (inTime.length === 0 && !isLoose)) return null
+    return { there: out, back: inTime.map((one) => laterBy(one, night)), source: FROM.google }
   }
-  /** The hours of that day there, and the snow; nothing where it is too far away to be told. */
-  async function sky({ lat, lng }, date, signal) {
+  /** The hours of that day there, or the ones that are asked for, also in the night after it, and the snow; nothing where it is too far away to be told. */
+  async function sky({ lat, lng }, date, signal, when = BY_DAY) {
     const far = (momentOf(date, 12).getTime() - now().getTime()) / (24 * HOUR)
     if (far > 15 || far < -1) return null
     const fields = 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m,snowfall,snow_depth'
     const [open, own] = await Promise.all([
       either(async () => {
-        const at = `${OPEN}?latitude=${String(lat)}&longitude=${String(lng)}&hourly=${fields}&start_date=${date}&end_date=${date}&timezone=auto`
-        return openSky(await asks('open-meteo', at, {}, signal), date)
+        const at = `${OPEN}?latitude=${String(lat)}&longitude=${String(lng)}&hourly=${fields}&start_date=${date}&end_date=${when.to >= 24 ? nextDay(date) : date}&timezone=auto`
+        return openSky(await asks('open-meteo', at, {}, signal), date, when)
       }),
-      far < 9.5 && key ? either(() => googleSky({ lat, lng }, date, signal)) : null,
+      far < 9.5 && key ? either(() => googleSky({ lat, lng }, date, signal, when)) : null,
     ])
     if (!open && !own) return null
     return {
@@ -317,8 +340,8 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
       snowSource: open ? FROM.open : null,
     }
   }
-  async function googleSky({ lat, lng }, date, signal) {
-    const until = Math.ceil((momentOf(date, 22).getTime() - now().getTime()) / HOUR)
+  async function googleSky({ lat, lng }, date, signal, when) {
+    const until = Math.ceil((momentOf(date, when.to + 1).getTime() - now().getTime()) / HOUR)
     if (until < 1 || until > 240) return null
     const hours = []
     let page = ''
@@ -329,8 +352,9 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
       page = is.nextPageToken ?? ''
     } while (page && hours.length < until)
     const its = hours.flatMap((h) => {
-      const { year, month, day, hours: hour = 0 } = h.displayDateTime ?? {}
-      if (`${String(year)}-${pad(month)}-${pad(day)}` !== date || hour < BY_DAY.from || hour > BY_DAY.to) return []
+      const { year, month, day, hours: at = 0 } = h.displayDateTime ?? {}
+      const hour = countedFrom(date, `${String(year)}-${pad(month)}-${pad(day)}`, at)
+      if (hour === null || hour < when.from || hour > when.to) return []
       return [
         {
           hour,
