@@ -78,10 +78,9 @@ import {
   validateNativeStaticDesignPreflight,
   validateNativeStaticDesignReceipt,
   validateNativeInteractiveExploreSession,
-  validateRetainedB2Receipt,
-  validateRetainedB2Review,
-  validateRetainedB2View,
-  validateRetainedB2Bundle,
+  validateRetainedB2DigestReceipt,
+  validateRetainedB2DigestReview,
+  validateRetainedB2DigestView,
   validateSourcedExplorePair,
   validateSourcedExploreInput,
   validateSourcedExploreInputReceipt,
@@ -152,10 +151,9 @@ export const parseNativeInteractiveExploreSession = parser(
   'NativeInteractiveExploreSession',
   validateNativeInteractiveExploreSession,
 )
-export const parseRetainedB2Receipt = parser('RetainedB2Receipt', validateRetainedB2Receipt)
-export const parseRetainedB2Review = parser('RetainedB2Review', validateRetainedB2Review)
-export const parseRetainedB2View = parser('RetainedB2View', validateRetainedB2View)
-export const parseRetainedB2Bundle = parser('RetainedB2Bundle', validateRetainedB2Bundle)
+export const parseRetainedB2DigestReceipt = parser('RetainedB2DigestReceipt', validateRetainedB2DigestReceipt)
+export const parseRetainedB2DigestReview = parser('RetainedB2DigestReview', validateRetainedB2DigestReview)
+export const parseRetainedB2DigestView = parser('RetainedB2DigestView', validateRetainedB2DigestView)
 export const parseSourcedExplorePair = parser('SourcedExplorePair', validateSourcedExplorePair)
 export const parseSourcedExploreInput = parser('SourcedExploreInput', validateSourcedExploreInput)
 export const parseSourcedExploreInputReceipt = parser('SourcedExploreInputReceipt', validateSourcedExploreInputReceipt)
