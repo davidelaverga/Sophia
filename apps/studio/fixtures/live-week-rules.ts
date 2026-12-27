@@ -49,10 +49,12 @@ function setParts(e: Entry, { put, out }: WeekState): Part[] {
 export function group(e: Entry, main: Put): Part[] {
   const { drive } = e
   const back = e.back === undefined ? drive : e.back
+  const { backAt } = e
+  const home = backAt ? { day: main.day + Math.floor(backAt / 24), from: backAt % 24 } : { from: end(main) }
   return [
     ...(drive ? [part(e, `${e.id}-there`, { ...main, from: main.from - drive, len: drive }, 'there')] : []),
     part(e, `${e.id}-main`, main, 'outing'),
-    ...(back ? [part(e, `${e.id}-back`, { ...main, from: end(main), len: back }, 'back')] : []),
+    ...(back ? [part(e, `${e.id}-back`, { ...main, ...home, len: back }, 'back')] : []),
   ]
 }
 const inDay = (parts: readonly Part[], last = DAY.to): boolean =>
@@ -218,14 +220,19 @@ const room = (e: Entry, is: Partial<Room> & Pick<Room, 'why'>): Room => ({
   offer: null,
   ...is,
 })
-/** What was put somewhere by itself comes first, and then the longest: the shorter one is what has to be asked about. */
+/** What is in their own calendar is there; then what was put somewhere by itself, and then the longest: the shorter one is what has to be asked about. */
 function setsIn(week: WeekState): Omit<WeekIs, 'allDay'> {
   const set = week.entries.filter(({ kind }) => kind === 'set')
   const parts: Part[] = []
   const open: Room[] = []
   const all = set
     .flatMap((e) => setParts(e, week).map((p) => ({ e, p, isPut: p.id in week.put })))
-    .toSorted((a, b) => Number(b.isPut) - Number(a.isPut) || b.p.len - a.p.len)
+    .toSorted(
+      (a, b) =>
+        Number(b.e.google !== undefined) - Number(a.e.google !== undefined) ||
+        Number(b.isPut) - Number(a.isPut) ||
+        b.p.len - a.p.len,
+    )
   for (const { e, p, isPut } of all) {
     const other = e.anyway || isPut ? undefined : parts.find((t) => clash(p, t))
     if (other) open.push(room(e, { why: 'clash', with: other, at: p }))

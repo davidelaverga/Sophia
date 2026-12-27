@@ -15,8 +15,11 @@ import {
   type Planned,
   type Tell,
   type Trip,
+  type Wants,
 } from './live-ask.ts'
+import { aboutOf, asksOf, opens as openFor } from './live-brief.ts'
 import { later } from './live-later.ts'
+import { newsOf, shortly } from './live-news.ts'
 import { tellsOf } from './live-carry.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
@@ -38,35 +41,20 @@ export function planNow(): LivePlan | null {
 }
 
 /* ── What she has to know first ── */
-const QUESTION: Readonly<Record<Missing, readonly [string, string, string]>> = {
-  where: [
-    'where they want to go, or what kind of place',
-    'Ask in one short, warm question where they would like to go, or whether you should choose.',
-    'Where would you like to go? Or shall I choose?',
-  ],
-  when: [
-    'when it should be',
-    'Ask in one short question when it should be, and for how many days if that is open.',
-    'When should it be?',
-  ],
-  from: [
-    'where they start from, and how they want to travel',
-    'Ask in one short question where they would start from, and whether by train or by car.',
-    'Where would you start from, and by train or by car?',
-  ],
-}
 interface Job {
   plan: LivePlan | null
   trip: Trip | null
   found: Found | null
   asked: Missing[]
+  /** What she has asked last, at most two things in one question. */
+  last: readonly Missing[]
   isAt: 'asks' | 'finds' | 'plans'
 }
 let job: Job | null = null
 /** What she has just asked for the plan, as it is told to whoever decides what is meant. */
 export const planAsks = (): string | null => {
-  const what = job?.isAt === 'asks' ? job.asked.at(-1) : undefined
-  return what ? QUESTION[what][0] : null
+  const some = job?.isAt === 'asks' ? job.last : []
+  return some.length > 0 ? aboutOf(some) : null
 }
 /** She is at it, or was stopped at it, and there is nothing of it yet. */
 export const isPlanning = (): boolean => job !== null && job.isAt !== 'asks'
@@ -104,7 +92,7 @@ export function wantsPlan(): void {
 }
 /** With other days it is still the same plan, and the one before is kept as a version of it. */
 function begins(plan: LivePlan | null, asked: readonly Missing[]): void {
-  job = { plan, trip: null, found: null, asked: [...asked], isAt: 'asks' }
+  job = { plan, trip: null, found: null, asked: [...asked], last: [], isAt: 'asks' }
   orSays('plan it', () => begins(plan, asked), plansOn, leaves)
 }
 /** It goes on from where it broke off, with what was found until then. */
@@ -148,20 +136,33 @@ async function knows(mine: Job, a: Going): Promise<Trip | null> {
   if (mine.trip) return mine.trip
   hers('think', 'is putting together what you told her')
   const asked = { lines: lines(), memory: memory(), asked: mine.asked }
-  const { trip, missing } = await waits(a, (signal) => ask('trip', asked, signal))
+  // Both are read from the same talk: what it is, and what they want of it.
+  const [{ trip, missing }, wants] = await waits(a, (signal) =>
+    Promise.all([ask('trip', asked, signal), ask('brief', { trip: {}, lines: lines() }, signal)]),
+  )
   if (trip.kind === 'week') {
     job = null
     beginsWeek(trip)
     return null
   }
-  // Where neither was said, though both were asked: it can't be made up.
-  const open = missing ?? (trip.where === '' ? 'where' : trip.start === '' ? 'when' : null)
-  if (open !== null) {
-    needs(open)
+  const open = openIn(trip, missing, wants, mine.asked)
+  if (open.length > 0) {
+    needs(open, trip)
     return null
   }
-  mine.trip = trip
-  return trip
+  mine.trip = { ...trip, wants: { ...wants, home: wants.home || trip.from } }
+  return mine.trip
+}
+/** What she has to know before she plans, two things at most; what they leave open after that is no longer asked. */
+function openIn(trip: Trip, missing: readonly Missing[], wants: Wants, asked: readonly Missing[]): Missing[] {
+  const isDay = isDayAway(trip)
+  // For some days away it only counts what they like there; their hours are asked for a single day.
+  const more = openFor(wants, asked).filter((one) => isDay || (one === 'what' && trip.wishes.length === 0))
+  const open = [...missing, ...more].slice(0, 2)
+  if (open.length > 0) return open
+  // Where neither was said, though both were asked: it can't be made up.
+  if (trip.where === '') return ['where']
+  return trip.start === '' ? ['when'] : []
 }
 async function looksFor(mine: Job, trip: Trip, plan: LivePlan, a: Going): Promise<Found> {
   if (mine.found) return mine.found
@@ -227,14 +228,18 @@ async function daysAway(mine: Job, trip: Trip, a: Going): Promise<void> {
   putsInWeek()
 }
 const simulated = ({ blocks }: Planned) => blocks.some(({ state }) => state === 'simulated')
-function needs(missing: Missing): void {
+function needs(missing: readonly Missing[], trip: Trip): void {
   if (!job) return
-  job.asked.push(missing)
+  job.asked.push(...missing)
+  job.last = missing
   job.isAt = 'asks'
-  const [what, aloud, written] = QUESTION[missing]
+  const [what, question] = [aboutOf(missing), asksOf(missing, trip.by === 'train' ? 'train' : 'car')]
   note(`Asks ${what}`)
   rest()
-  saysIt(`For the plan you need to know ${what}. ${aloud}`, written)
+  saysIt(
+    `Before you plan it, you need to know this: ${what}. Say in a few words what you have understood so far, and then ask in one warm sentence: “${question}” Nothing is planned yet, so do not say that it is.`,
+    question,
+  )
 }
 function opensNew(trip: Trip): LivePlan {
   many += 1
@@ -399,7 +404,7 @@ async function thinksAnew(plan: LivePlan, latest: string, search: string, a: Goi
   const asked = { plan: plan.whole, latest, lines: lines(), search }
   const is = await waits(a, (signal) => asksLong('replan', asked, (tell) => finds(plan, tell), signal))
   await untilQuiet(a)
-  const was = plan.inWords
+  const [was, before] = [plan.inWords, plan.whole]
   plan.becomes(is)
   await arrives(plan, a)
   if (plan.inWords === was) {
@@ -409,7 +414,8 @@ async function thinksAnew(plan: LivePlan, latest: string, search: string, a: Goi
       'I didn’t find a way to do that. The plan is as it was. What matters most to you?',
     )
   }
-  return isSo(plan, is.why)
+  // What she meant to do is not what counts, but what is another way in the plan now.
+  return isSo(plan, shortly(newsOf(before, plan.whole)) || is.why)
 }
 function stopsChange(plan: LivePlan): void {
   doing(async () => {

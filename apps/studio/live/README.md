@@ -10,7 +10,7 @@ on one's own computer. Nothing of it is part of the Studio's build, of its API o
 ```bash
 cd apps/studio
 pnpm exec vite build --config vite.live.config.ts   # puts the page into live/page
-OPENAI_API_KEY=... node live/server.mjs             # then open http://127.0.0.1:4762
+OPENAI_API_KEY=... node live/server.mjs             # then open http://localhost:4762
 ```
 
 On a Mac, `start.command` asks for the key in a hidden window and opens the page. The key stays in the running program.
@@ -24,6 +24,10 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
   billing, and these enabled: Routes API, Places API (New), Weather API, Maps JavaScript API, Maps Embed API, Places UI Kit. The key goes to Google, and to the page on this
   computer, which draws the map with it. Without it the way is OpenStreetMap's, the sky Open-Meteo's (which has the snow in either case), the
   way is drawn, and no train is known.
+- `GOOGLE_CLIENT_ID` is for the person's own Google Calendar: the public id of a web client in Google Cloud whose allowed origins are
+  `http://localhost` and `http://localhost:4762`, with the Google Calendar API enabled and each tester on the list. It is no secret. Google's own window asks
+  for the sign-in, first only to look, and to write once something is to go in. What it gives stays in the page's memory for that hour, and is not saved. Without
+  it nothing of Google Calendar is offered.
 - `LIMIT` is what it may spend each time it is started, in dollars (2 if nothing is said). A painted picture is about 5 cents, a planned weekend 15 to 30, most of it for the searches; a week a few cents, with an outing to look up about 10.
 - What was said and written is kept as text in `live/runs/` after a talk, with no sound. The folder is not committed.
 
@@ -41,6 +45,9 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
   hours, the way there and the weather (about half a minute, talk on meanwhile), and lays the plan. Press a part to see where it is from.
 - "Move the dinner to Saturday", "the train is at ten thirty", "no museum", "somewhere quieter for lunch", "could we stay until Monday?". Or drag a part,
   or pull its lower edge. The rest makes room; where it can't, she says why. Nothing goes where a place is known to be closed.
+- "On Saturday evening we have dinner at Ada's in Ancona at seven, by car from Genoa." She asks at most two things that would change the plan, such as when you
+  want to be there and whether you stay the night, and plans that dinner and the way: no lunch, no walk, nothing else. "Half an hour before, with a stop of 45
+  minutes", "we stay over and drive back on Sunday at ten", "I don't want to leave in the morning". What she understood stands above the plan, and what nobody said is left open.
 - "Help me organize my week. I work Monday to Friday from nine to six." A calendar from Monday to Sunday, which fills while you talk.
   What has its time is where you said. "I want four workouts, only between six and eight": she finds room, outlined, and says what has none.
 - "Plan a day in Turin on Saturday, by train from Genoa, and be back by eight." The trains Google knows, one under another, the sky by the hour, and the day step
@@ -59,7 +66,12 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 - "Do they have a website?" The link is there to press. So is every page she got something from, under "Pages I found".
 - "What do we need to pack?" A list next to the plan. "Is the museum open on Sunday?" She looks it up and says where it is from.
 - Move something the letter speaks of: she asks whether the letter should follow.
-- "Add it to the calendar": the day stands in the week that lies here, at the hours it was planned for. "Put it in the calendar on my phone": a file that every calendar opens. "Package everything in one email": the letter, the plan and that file.
+- "Add it to the calendar": the day stands in the week that lies here, at the hours it was planned for. If you connected your Google Calendar, she shows what would
+  go in there too, and it does once you press.
+- "Connect my Google Calendar", or press it under your week. Your appointments stand in the week, marked as Google's, and what she plans goes round them. She can't
+  move or delete them. "Put my workouts in there too", then press. What she put there follows when your week changes, after another press: what you move here moves there, and what you take out here is taken out there.
+  The names and hours of the days shown go to the models with your talk; they are not kept in `live/runs/`.
+- "Put it in the calendar on my phone": a file that every calendar opens. "Package everything in one email": the letter, the plan and that file.
 - For some days away trains are looked up as well; a time that was not looked up says "simulated". What she could not check says so too. She books and pays nothing.
 - "Let's send it", or "package it in one email". It is made of the letter you are at; if a picture is there and not on it, you are asked first.
   The card, the subject and who it goes to are before you to look over, with the names she only heard, to be put right.
@@ -71,35 +83,39 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 
 ## What does what
 
-| File                                                                     | What it does                                                                                                          |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `server.mjs`                                                             | Serves the page to this computer only, holds the key, counts what is spent                                            |
-| `ask.mjs`                                                                | Every question to a model: what was meant, the letter, a change, an answer in writing, the voice                      |
-| `paint.mjs`                                                              | The picture: thought out from the talk and the letter, painted, and looked at                                         |
-| `plan.mjs`, `plan-rules.mjs`                                             | The weekend: what is missing, what there is, the plan, its changes, the list; and what must hold, without a model     |
-| `week.mjs`                                                               | A week: what was told of it, taken apart                                                                              |
-| `trip.mjs`, `travel.mjs`                                                 | A day away: places found on the web; and where they are, the way, the trains, the sky and the snow, from who knows it |
-| `mail.mjs`                                                               | The mail as it goes out, one for each person, or as a file where there is no key                                      |
-| `table.mjs`                                                              | All that lies there, and which of it is meant: for everything else that is decided, it is asked first                 |
-| `see.mjs`                                                                | Real photos, the way on the map, a stop on it, and the page of a place                                                |
-| `words.mjs`                                                              | Checks whose words are whose, so that nothing is marked as said that wasn't                                           |
-| `../fixtures/live-self.ts`                                               | Who speaks, what is done for what is meant, what is said when something fails                                         |
-| `../fixtures/live-voice.ts`, `live-lines.ts`                             | The talk itself, and its words as they grow                                                                           |
-| `../fixtures/live-letter.ts`                                             | The letter: written, changed a part at a time, put back                                                               |
-| `../fixtures/live-picture.ts`, `live-still.ts`                           | The picture: painted while you talk, put on the letter, taken off; and how it looks                                   |
-| `../fixtures/live-words.ts`, `live-fonts/`                               | What is written on the picture, in four kinds of lettering (open licence, `live-fonts/OFL.txt`)                       |
-| `../fixtures/live-mail.ts`                                               | Both sides next to each other, and the last look before it is sent                                                    |
-| `../fixtures/live-plan.ts`, `live-plan-card.ts`                          | The plan as a talk, and as the card you move with your hand                                                           |
-| `../fixtures/live-week.ts`, `live-week-card.ts`                          | The week as a talk, and as the card                                                                                   |
-| `../fixtures/live-week-rules.ts`                                         | Where everything in a week finds room, without a model (`node --test ../fixtures/live-week-rules.test.ts`)            |
-| `../fixtures/live-trip.ts`, `live-trip-card.ts`, `live-trip-map.ts`      | The day away as a talk, as the card, and its map                                                                      |
-| `../fixtures/live-trip-rules.ts`                                         | Which of the places it is, without a model                                                                            |
-| `../fixtures/live-table.ts`                                              | The table: opens one, puts two next to each other, asks which, and knows what is really open                          |
-| `../fixtures/live-route.ts`, `live-route-card.ts`, `live-route-rules.ts` | The way as a talk, as the card with the map, and in words and links                                                   |
-| `../fixtures/live-photos.ts`, `live-pages.ts`                            | Photos of a place, and the pages something is from                                                                    |
-| `../fixtures/live-list.ts`, `live-memory.ts`                             | The list; and what everything here says now, the same for the talk and for the writing                                |
-| `../fixtures/live-later.ts`                                              | What was asked for while she is at something else                                                                     |
-| `test/*.test.mjs`                                                        | `node --test test/words.test.mjs test/mail.test.mjs test/plan.test.mjs test/travel.test.mjs test/table.test.mjs`      |
-| `test/sentences.live.mjs` (needs a key, about ten cents)                 | Natural sentences, and what should be understood by each                                                              |
+| File                                                                     | What it does                                                                                                                                            |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server.mjs`                                                             | Serves the page to this computer only, holds the key, counts what is spent                                                                              |
+| `ask.mjs`                                                                | Every question to a model: what was meant, the letter, a change, an answer in writing, the voice                                                        |
+| `paint.mjs`                                                              | The picture: thought out from the talk and the letter, painted, and looked at                                                                           |
+| `plan.mjs`, `plan-rules.mjs`                                             | The weekend: what is missing, what there is, the plan, its changes, the list; and what must hold, without a model                                       |
+| `week.mjs`                                                               | A week: what was told of it, taken apart                                                                                                                |
+| `trip.mjs`, `travel.mjs`                                                 | A day away: places found on the web; and where they are, the way, the trains, the sky and the snow, from who knows it                                   |
+| `brief.mjs`                                                              | What they want of a day away, written down before anything is planned; and the plan of one thing only, without a model                                  |
+| `mail.mjs`                                                               | The mail as it goes out, one for each person, or as a file where there is no key                                                                        |
+| `table.mjs`                                                              | All that lies there, and which of it is meant: for everything else that is decided, it is asked first                                                   |
+| `see.mjs`                                                                | Real photos, the way on the map, a stop on it, and the page of a place                                                                                  |
+| `words.mjs`                                                              | Checks whose words are whose, so that nothing is marked as said that wasn't                                                                             |
+| `../fixtures/live-self.ts`                                               | Who speaks, what is done for what is meant, what is said when something fails                                                                           |
+| `../fixtures/live-voice.ts`, `live-lines.ts`                             | The talk itself, and its words as they grow                                                                                                             |
+| `../fixtures/live-letter.ts`                                             | The letter: written, changed a part at a time, put back                                                                                                 |
+| `../fixtures/live-picture.ts`, `live-still.ts`                           | The picture: painted while you talk, put on the letter, taken off; and how it looks                                                                     |
+| `../fixtures/live-words.ts`, `live-fonts/`                               | What is written on the picture, in four kinds of lettering (open licence, `live-fonts/OFL.txt`)                                                         |
+| `../fixtures/live-mail.ts`                                               | Both sides next to each other, and the last look before it is sent                                                                                      |
+| `../fixtures/live-plan.ts`, `live-plan-card.ts`                          | The plan as a talk, and as the card you move with your hand                                                                                             |
+| `../fixtures/live-week.ts`, `live-week-card.ts`                          | The week as a talk, and as the card                                                                                                                     |
+| `../fixtures/live-week-rules.ts`                                         | Where everything in a week finds room, without a model (`node --test ../fixtures/live-week-rules.test.ts`)                                              |
+| `../fixtures/live-trip.ts`, `live-trip-card.ts`, `live-trip-map.ts`      | The day away as a talk, as the card, and its map                                                                                                        |
+| `../fixtures/live-trip-rules.ts`                                         | Which of the places it is, without a model                                                                                                              |
+| `../fixtures/live-brief.ts`, `live-news.ts`                              | What is asked before she plans, what she understood; and what she may say of the finished plan                                                          |
+| `../fixtures/live-google.ts`, `live-google-rules.ts`                     | Google Calendar: reads it, and puts there what was pressed; and what of it goes where, without a sign-in                                                |
+| `../fixtures/live-table.ts`                                              | The table: opens one, puts two next to each other, asks which, and knows what is really open                                                            |
+| `../fixtures/live-route.ts`, `live-route-card.ts`, `live-route-rules.ts` | The way as a talk, as the card with the map, and in words and links                                                                                     |
+| `../fixtures/live-photos.ts`, `live-pages.ts`                            | Photos of a place, and the pages something is from                                                                                                      |
+| `../fixtures/live-list.ts`, `live-memory.ts`                             | The list; and what everything here says now, the same for the talk and for the writing                                                                  |
+| `../fixtures/live-later.ts`                                              | What was asked for while she is at something else                                                                                                       |
+| `test/*.test.mjs`                                                        | `node --test test/words.test.mjs test/mail.test.mjs test/plan.test.mjs test/travel.test.mjs test/table.test.mjs test/brief.test.mjs test/week.test.mjs` |
+| `test/briefs.live.mjs` (needs a key, about a cent)                       | Short talks about a trip, and what has to be written down of each                                                                                       |
+| `test/sentences.live.mjs` (needs a key, about ten cents)                 | Natural sentences, and what should be understood by each                                                                                                |
 
 The talk works with OpenAI's live voice here. Which models the product uses is not decided by this test.

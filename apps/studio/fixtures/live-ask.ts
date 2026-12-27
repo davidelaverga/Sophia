@@ -25,6 +25,8 @@ export type Does =
   | 'route'
   | 'site'
   | 'export'
+  | 'google'
+  | 'to_google'
   | 'enter'
   | 'close'
   | 'stop'
@@ -125,8 +127,11 @@ export interface Trip {
   name?: string
   /** What else is on that day leaves so much of it. */
   between?: { from: number | null; to: number | null }
+  /** What they want of it, as she understood it. */
+  wants?: Wants
 }
-export type Missing = 'where' | 'when' | 'from'
+/** What she may have to ask before she plans: the first three for any plan, the others for a day away (live-brief.ts). */
+export type Missing = 'where' | 'when' | 'from' | 'what' | 'hour' | 'night' | 'times'
 export interface PlaceFound {
   id: string
   name: string
@@ -221,7 +226,28 @@ export interface Spot {
   way: Way | null
   sky: Sky | null
 }
+/** Something that is fixed there: a dinner, a match. */
+export interface Fixed {
+  name: string
+  /** When it begins, where they said so; otherwise when such a thing usually does. */
+  from: number | null
+  usual: number
+  len: number | null
+  usualLen: number
+  /** At somebody's home: no place that could be looked up. */
+  isHome: boolean
+}
+export interface Break {
+  name: string
+  len: number
+  way: 'there' | 'back'
+}
+/** What they want of a day away (live/brief.mjs). What nobody said is null or unknown, and never made up. */
 export interface Wants {
+  what: string
+  /** For one thing only, or to spend some hours there. */
+  size: 'only' | 'day' | 'unknown'
+  things: readonly Fixed[]
   isFixed: boolean
   where: string
   home: string
@@ -229,8 +255,16 @@ export interface Wants {
   /** So many hours at most, one way. */
   limit: number | null
   needs: 'snow' | 'sun' | 'none'
+  arriveBy: number | null
+  /** From when they can set off, or when they do. */
   leave: number | null
+  isExact: boolean
+  breaks: readonly Break[]
+  nights: 'none' | 'one' | 'unknown'
+  homeFrom: number | null
   backBy: number | null
+  /** She is to plan all of it without asking. */
+  free: boolean
   wishes: readonly string[]
 }
 export interface Compared {
@@ -240,12 +274,10 @@ export interface Compared {
   looked: string
 }
 export interface Retrip {
-  does: 'limit' | 'choose' | 'by' | 'times' | 'search' | 'week' | 'plan' | 'show' | 'nothing'
+  does: 'limit' | 'choose' | 'by' | 'times' | 'search' | 'week' | 'only' | 'plan' | 'show' | 'nothing'
   limit: number | null
   id: string
   by: 'car' | 'train' | 'none'
-  leave: number | null
-  backBy: number | null
   where: string
 }
 export interface PlanBlock {
@@ -275,6 +307,8 @@ export interface Planned {
   hours: { from: number; to: number }
   blocks: readonly PlanBlock[]
   found: Found
+  /** What of their hours doesn't go together. */
+  but?: string
   /** For a week of one's own: what it is made of. */
   own?: { state: WeekState; is: WeekIs; week: { from: number; to: number } }
 }
@@ -318,6 +352,10 @@ export interface Entry {
   drive?: number | null
   /** The way home, where that takes another time. */
   back?: number | null
+  /** Who stays the night goes home on the next day: at that hour, counted from the day before. */
+  backAt?: number | null
+  /** They said themselves when they have to be there, or when it begins. */
+  isTheirs?: boolean
   /** When the day there begins, as it was planned (live-trip.ts); an hour of theirs counts before it. */
   at?: number | null
   what?: string
@@ -325,6 +363,8 @@ export interface Entry {
   steps?: string
   source?: string
   weather?: Found['weather']
+  /** It stands in their Google Calendar, and there it can be opened: here it is only looked at (live-google.ts). */
+  google?: string
 }
 export interface Put {
   day: number
@@ -437,7 +477,8 @@ interface Answers {
   lettering: Lettering
   mail: Mail
   send: Sent
-  trip: { trip: Trip; missing: Missing | null }
+  trip: { trip: Trip; missing: readonly Missing[] }
+  brief: Wants
   found: Found
   plan: Planned
   moves: Move
@@ -450,6 +491,8 @@ interface Answers {
   ways: Pick<Compared, 'spots' | 'looked'>
   retrip: Retrip
   map: { key: string }
+  /** Who asks for the sign-in with Google; empty where that isn't set up. */
+  google: { client: string }
   embeds: { ok: boolean; why: string }
   photos: Seeing
   route: WayTold

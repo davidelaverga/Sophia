@@ -33,6 +33,6 @@ if [ -z "$GOOGLE_MAPS_API_KEY" ] && command -v osascript >/dev/null; then
   done
   export GOOGLE_MAPS_API_KEY
 fi
-address="http://127.0.0.1:4762"
+address="http://localhost:4762"
 ( for _ in $(seq 40); do curl -s -o /dev/null "$address" && { command -v open >/dev/null && { open -a "Google Chrome" "$address" 2>/dev/null || open "$address"; }; break; }; sleep 0.25; done ) &
 exec node server.mjs

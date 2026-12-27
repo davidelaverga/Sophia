@@ -66,6 +66,26 @@ export function connectionOf(route, date) {
     rides,
   }
 }
+/** The same train, counted from a day before. */
+const laterBy = (one, hours) => ({
+  ...one,
+  leaves: one.leaves + hours,
+  arrives: one.arrives + hours,
+  rides: one.rides.map((ride) => ({ ...ride, leaves: ride.leaves + hours, arrives: ride.arrives + hours })),
+})
+const leaving = (date, hours) => hours.map((hour) => ({ departureTime: momentOf(date, hour).toISOString() }))
+const arriving = (date, hours) => hours.map((hour) => ({ arrivalTime: momentOf(date, hour).toISOString() }))
+/** Who has to be there at an hour takes one that arrives before it; else they go in the morning. */
+const whenThere = ({ there, leave = 7.5, arrive = null }) =>
+  arrive === null
+    ? leaving(there, [leave, leave + 1.5, leave + 3])
+    : arriving(there, [arrive, arrive - 1.25, arrive - 2.5])
+/** Home when they said; or in the evening, and on the morning after a night there. */
+function whenBack({ back, by = null, home = null, night = 0 }) {
+  if (home !== null) return leaving(back, [home, home + 1.25, home + 2.5])
+  if (by !== null) return arriving(back, [by, by - 1.25])
+  return leaving(back, night > 0 ? [9, 11, 14] : [16.5, 18, 19.5])
+}
 /** Nobody changes more often to be on the way for longer; nor, leaving at the same time, to be there later. */
 const isWorse = (one, other) =>
   (one.changes > other.changes && one.leaves <= other.leaves && one.arrives >= other.arrives) ||
@@ -269,32 +289,21 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
     return routes.map((route) => connectionOf(route, date))
   }
   /** Those of a day, there in the morning and back in the evening; `by` is when they have to be home. */
-  async function trains(from, to, { there, back, leave = 7.5, by = null }, signal) {
+  async function trains(from, to, asked, signal) {
     if (!key) return null
-    const go = (hour) => ({ departureTime: momentOf(there, hour).toISOString() })
-    const some = (called, asked) =>
-      Promise.all(asked.map((one) => one().catch((error) => (note(`Trains: ${error.message}`), [])))).then((all) =>
+    const { there, back, by = null, isLoose = false, night = 0 } = asked
+    const some = (called, whens, run) =>
+      Promise.all(whens.map((when) => run(when).catch((error) => (note(`Trains: ${error.message}`), [])))).then((all) =>
         inOrder(all.flat(), called),
       )
-    const home = by === null ? [16.5, 18, 19.5] : null
     const [out, returns] = await Promise.all([
-      some(
-        't',
-        [leave, leave + 1.5, leave + 3].map((hour) => () => trainsAt(from, to, there, go(hour), signal)),
-      ),
-      some(
-        'r',
-        home
-          ? home.map(
-              (hour) => () => trainsAt(to, from, back, { departureTime: momentOf(back, hour).toISOString() }, signal),
-            )
-          : [by, by - 1.25].map(
-              (hour) => () => trainsAt(to, from, back, { arrivalTime: momentOf(back, hour).toISOString() }, signal),
-            ),
-      ),
+      some('t', whenThere(asked), (when) => trainsAt(from, to, there, when, signal)),
+      some('r', whenBack(asked), (when) => trainsAt(to, from, back, when, signal)),
     ])
     const inTime = by === null ? returns : returns.filter(({ arrives, after }) => arrives + after <= by + 0.02)
-    return out.length > 0 && inTime.length > 0 ? { there: out, back: inTime, source: FROM.google } : null
+    // Who goes for one thing only may well find no train home that night: the way there is known all the same.
+    if (out.length === 0 || (inTime.length === 0 && !isLoose)) return null
+    return { there: out, back: inTime.map((one) => laterBy(one, night)), source: FROM.google }
   }
   /** The hours of that day there, and the snow; nothing where it is too far away to be told. */
   async function sky({ lat, lng }, date, signal) {

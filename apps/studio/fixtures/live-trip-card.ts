@@ -3,7 +3,20 @@
 // is told, mailed and put into a calendar the same way, and only looks another way. What it knows was looked up (live/trip.mjs).
 import { make } from '../src/next/self/things/thing.ts'
 import type { Space, Who } from '../src/next/self/types.ts'
-import type { Compared, Connection, PlanBlock, Planned, Sky, SkyHour, Source, Spot, Trip, Way } from './live-ask.ts'
+import type {
+  Compared,
+  Connection,
+  PlanBlock,
+  Planned,
+  Sky,
+  SkyHour,
+  Source,
+  Spot,
+  Trip,
+  Wants,
+  Way,
+} from './live-ask.ts'
+import { leftOpen, understood } from './live-brief.ts'
 import { LivePlan, link, openOn } from './live-plan-card.ts'
 import { draw, TripMap, type Mark } from './live-trip-map.ts'
 import { chooses, comparedInWords, factsOf, isNear, took } from './live-trip-rules.ts'
@@ -17,6 +30,10 @@ export interface Presses {
   route: (card: LiveTrip) => void
   /** What it really looks like there. */
   photos: (card: LiveTrip) => void
+  /** It goes into their calendar here, or that is opened where it stands there already. */
+  calendar: (card: LiveTrip) => void
+  /** Something she understood isn't right. */
+  understood: (card: LiveTrip, what: string) => void
 }
 const at = (looked: string): string => {
   const is = new Date(looked)
@@ -117,6 +134,7 @@ const STATE: Readonly<Record<PlanBlock['state'], string>> = {
 }
 
 export class LiveTrip extends LivePlan {
+  private readonly brief = make('p', { class: 'live-trip-brief', 'aria-label': 'What I understood' })
   private readonly map = new TripMap(() => this.presses.route(this))
   private readonly way = make('div', { class: 'live-trip-way' })
   private readonly looks = make('div', { class: 'live-trip-looks' })
@@ -133,7 +151,8 @@ export class LiveTrip extends LivePlan {
     this.presses = presses
     this.el.classList.add('live-trip')
     const where = make('div', { class: 'live-trip-where' }, this.map.el, this.way, this.looks, this.sky, this.spots)
-    this.grid.before(make('div', { class: 'live-trip-both' }, where, this.steps))
+    this.grid.before(this.brief, make('div', { class: 'live-trip-both' }, where, this.steps))
+    this.keeps.textContent = 'Put it in my calendar'
     this.steps.addEventListener('focusin', (e) => {
       const step = e.target instanceof Element ? e.target.closest<HTMLElement>('li') : null
       if (step?.dataset['b'] !== undefined) this.picks(step.dataset['b'])
@@ -174,6 +193,7 @@ export class LiveTrip extends LivePlan {
   private draws(): void {
     const { found, blocks } = this.is
     const { compared, spot, ways } = found
+    this.tellsBrief(compared?.wants ?? this.trip.wants)
     const looked = compared?.looked ?? ''
     const isTrain = ways?.by === 'train'
     // What is known of trains is not shown on a map, nor beside one: Google asks for that in Europe.
@@ -181,11 +201,40 @@ export class LiveTrip extends LivePlan {
     if (!isTrain) this.map.shows({ marks: this.marks(), line: ways?.by === 'car' ? ways.line : '' })
     this.way.replaceChildren(...this.wayIn(ways, looked))
     this.fillsPlace(spot, looked)
-    const all = compared && compared.spots.length > 1 ? this.inOrder(compared) : []
-    this.spots.replaceChildren(...all.map((one, i) => this.spotIn(one, i, compared ?? null)))
+    this.comparesIn(compared)
     this.each.clear()
     this.steps.replaceChildren(...blocks.map((b) => this.stepIn(b)))
     this.place()
+  }
+  private comparesIn(compared: Compared | undefined): void {
+    const all = compared && compared.spots.length > 1 ? this.inOrder(compared) : []
+    this.spots.replaceChildren(...all.map((one, i) => this.spotIn(one, i, compared ?? null)))
+  }
+  /** What she understood of it: a press on any of it, and they say what it should be instead. */
+  private tellsBrief(wants: Wants | undefined): void {
+    this.brief.hidden = wants === undefined
+    if (!wants) return
+    const { blocks } = this.is
+    const isDone = blocks.length > 0
+    const open = isDone && !blocks.some(({ kind }) => kind === 'back') ? leftOpen(wants) : []
+    const its = understood(wants).map((what) => pressOf(what, () => this.presses.understood(this, what)))
+    const left = open.map((what) => pressOf(`not settled: ${what}`, () => this.presses.understood(this, what)))
+    for (const one of left) one.dataset['open'] = ''
+    this.brief.replaceChildren(make('b', {}, 'What I understood'), ...its, ...left)
+  }
+  /** What they want of it is something else now, before the plan of it is. */
+  wants(is: Wants): void {
+    const { found } = this.is
+    if (found.compared) this.is = { ...this.is, found: { ...found, compared: { ...found.compared, wants: is } } }
+    this.trip = { ...this.trip, wants: is }
+    this.draws()
+  }
+  /** It stands in their week. */
+  isIn(isThere: boolean): void {
+    this.keeps.textContent = isThere ? 'See it in my calendar' : 'Put it in my calendar'
+  }
+  protected override toCalendar(): void {
+    this.presses.calendar(this)
   }
   /** What else there is to see of it, and its sky. */
   private fillsPlace(spot: Spot | undefined, looked: string): void {
@@ -282,11 +331,12 @@ export class LiveTrip extends LivePlan {
     const sure = [STATE[b.state], hours].filter(Boolean).join(', ')
     const its = b.source === '' ? [] : [link(b.source)]
     const isWay = b.kind === 'there' || b.kind === 'back'
+    const dayAfter = b.from >= 30 ? 'next day, ' : b.from >= 24 ? 'in the night, ' : ''
     const says = sentences(b.note, place?.what, isWay ? `You arrive at ${clock(b.from + b.len)}` : '')
     const step = make(
       'li',
       { 'data-b': b.id, 'data-kind': b.kind, tabindex: 0 },
-      make('span', { class: 'live-trip-when' }, clock(b.from), make('small', {}, took(b.len))),
+      make('span', { class: 'live-trip-when' }, clock(b.from), make('small', {}, `${dayAfter}${took(b.len)}`)),
       make(
         'div',
         {},
@@ -313,6 +363,7 @@ export class LiveTrip extends LivePlan {
   }
   protected override besides(): readonly (Node | string)[] {
     const { compared, spot } = this.is.found
+    if (this.is.but) return [make('b', {}, this.is.but)]
     if (!compared || !spot) return []
     const is = chooses(compared)
     return is.but !== '' && is.spot?.id === spot.id ? [make('b', {}, is.but)] : []

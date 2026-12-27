@@ -1,5 +1,5 @@
 // The live space on one's own computer: Luis's page as it is built (vite.live.config.ts), and behind it what asks the models.
-//   OPENAI_API_KEY=... node server.mjs        then open http://127.0.0.1:4762
+//   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4762
 // With GOOGLE_MAPS_API_KEY routes, trains, places and the hours of the sky are Google's (travel.mjs); without it no train is known.
 // It stops spending at LIMIT dollars each time it is started. The key stays in this process, and nothing goes to anyone but OpenAI,
 // except the places of a trip to those who know the way and the weather, and a mail the person sends themselves with a press, where it was started with RESEND_API_KEY too (mail.mjs).
@@ -55,6 +55,8 @@ setInterval(() => {
 
 /* ── What the page may ask for ── */
 const maps = (process.env.GOOGLE_MAPS_API_KEY ?? '').trim()
+/** Who asks for the sign-in with Google Calendar: no secret, it is seen in Google's own window. What Google then gives stays in the page. */
+const client = (process.env.GOOGLE_CLIENT_ID ?? '').trim()
 const travel = traveller({ key: maps, note: console.log })
 const ask = asker({ key, charge, hold, travel, maps, note: console.log })
 const answers = {
@@ -78,6 +80,7 @@ const answers = {
   carry: ask.carry,
   look: ask.look,
   week: ask.week,
+  brief: ask.brief,
   spots: ask.spots,
   ways: ask.ways,
   retrip: ask.retrip,
@@ -88,6 +91,7 @@ const answers = {
   site: ask.site,
   /** The map itself is drawn in the page, by Google's own script, which needs the key there. It goes to this page alone. */
   map: () => ({ key: maps }),
+  google: () => ({ client: /^[\w-]+\.apps\.googleusercontent\.com$/u.test(client) ? client : '' }),
   /** Whether its map with a route can stand in the page as well. */
   embeds: ask.embeds,
   /** The plan as a file that any calendar opens. */
@@ -138,7 +142,8 @@ const TYPE = {
   '.mp3': 'audio/mpeg',
   '.glb': 'model/gltf-binary',
 }
-const address = `http://127.0.0.1:${String(PORT)}`
+/** By this name, for Google signs nobody in to a page that is only known by its number. */
+const address = `http://localhost:${String(PORT)}`
 /** A picture goes along where it has to be changed. */
 const MOST = 6e6
 async function bodyOf(req) {
@@ -165,10 +170,10 @@ function serves(path, res) {
     })
     .end(readFileSync(file))
 }
-const server = createServer(async (req, res) => {
+async function handles(req, res) {
   // Only this page may spend: whatever another site in the browser asks is refused.
-  if (req.headers.host !== `127.0.0.1:${String(PORT)}`)
-    return req.headers.host === `localhost:${String(PORT)}` && req.method === 'GET'
+  if (req.headers.host !== `localhost:${String(PORT)}`)
+    return req.headers.host === `127.0.0.1:${String(PORT)}` && req.method === 'GET'
       ? res.writeHead(302, { location: address }).end()
       : res.writeHead(403).end()
   const path = new URL(req.url ?? '/', address).pathname
@@ -202,5 +207,10 @@ const server = createServer(async (req, res) => {
     if (res.headersSent) return res.end(JSON.stringify({ error: e.message }))
     says(502, { error: e.message })
   }
+}
+/** The name stands for either of these on one's own computer; the second is not there on all of them. */
+const second = createServer(handles).on('error', () => undefined)
+createServer(handles).listen(PORT, '127.0.0.1', () => {
+  second.listen(PORT, '::1')
+  console.log(`Open ${address}\nSpending stops at $${String(LIMIT)}.`)
 })
-server.listen(PORT, '127.0.0.1', () => console.log(`Open ${address}\nSpending stops at $${String(LIMIT)}.`))

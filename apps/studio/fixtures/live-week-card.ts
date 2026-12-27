@@ -7,7 +7,8 @@ import type { WeekendContent } from '../src/next/self/things/weekend.ts'
 import type { Space } from '../src/next/self/types.ts'
 import type { LiveTrip } from './live-trip-card.ts'
 import type { AllDay, Entry, Part, PlanBlock, Planned, Put, Room, Trip, WeekIs, WeekState } from './live-ask.ts'
-import { after, LivePlan } from './live-plan-card.ts'
+import { isGoogles } from './live-google-rules.ts'
+import { after, link, LivePlan } from './live-plan-card.ts'
 import { dateOf, firstSeen, hourOf, type Around } from './live-week-days.ts'
 import { Frame } from './live-week-frame.ts'
 import { beside, clock, EMPTY, entryOf, laid, moved, type Span } from './live-week-rules.ts'
@@ -32,7 +33,11 @@ function stateOf(e: Entry, { id, is }: Part, { put }: WeekState): PlanBlock['sta
     if (typeof e.at === 'number') return 'looked'
     return ['car', 'none', 'unknown'].includes(e.by) ? 'own' : 'simulated'
   }
-  return is === 'set' || id in put || (is === 'outing' && (e.from !== null || `${e.id}-main` in put)) ? 'said' : 'own'
+  return is === 'set' ||
+    id in put ||
+    (is === 'outing' && (e.isTheirs === true || e.from !== null || `${e.id}-main` in put))
+    ? 'said'
+    : 'own'
 }
 
 export class LiveWeek extends LivePlan {
@@ -128,6 +133,10 @@ export class LiveWeek extends LivePlan {
     const frame = this.frame as Frame | undefined
     return frame ? days.slice(frame.first, frame.last + 1) : days
   }
+  /** The dates of the days that are seen now. */
+  get datesSeen(): string[] {
+    return this.is.days.slice(this.frame.first, this.frame.last + 1).map(({ date }) => date)
+  }
   private tellsDays(): void {
     this.tellsOf()
   }
@@ -207,6 +216,7 @@ export class LiveWeek extends LivePlan {
       const { at, of } = places.get(id) ?? { at: 0, of: 1 }
       if (!el) continue
       el.toggleAttribute('data-mine', own.has(id))
+      el.toggleAttribute('data-google', this.onlySeen(id) !== null)
       el.toggleAttribute('data-low', len < 1)
       el.style.height = `${String(Math.max(LOWEST, len) * this.tall - 2)}px`
       const many = String(this.is.days.length * of)
@@ -233,7 +243,19 @@ export class LiveWeek extends LivePlan {
   nameOf(id: string): string {
     return this.is.blocks.find((b) => b.id === id)?.name ?? this.entry(id)?.name ?? ''
   }
+  /** What stands in their Google Calendar is only looked at here. */
+  private onlySeen(id: string): Refused | null {
+    const e = this.entry(id)
+    if (!e || !isGoogles(e)) return null
+    return {
+      no: true,
+      says: `${e.name} is in your Google Calendar`,
+      why: 'I can only look at it here. Change it there, and I’ll read it again.',
+    }
+  }
   protected override fit(to: Move): Fits | Refused {
+    const no = this.onlySeen(to.id)
+    if (no) return no
     const is = this.to(to.id, to)
     return 'week' in is ? { no: false, moved: new Map() } : this.no(to.id, is.with)
   }
@@ -242,8 +264,9 @@ export class LiveWeek extends LivePlan {
     const to = { day: Math.max(0, Math.min(this.is.days.length - 1, day)), from }
     if (!b || (to.day === b.day && to.from === b.from)) return this.place()
     const is = this.to(id, to)
-    if (!('week' in is)) {
-      const { says, why } = this.no(id, is.with)
+    const no = this.onlySeen(id)
+    if (no || !('week' in is)) {
+      const { says, why } = no ?? this.no(id, 'with' in is ? is.with : null)
       this.place()
       return this.space.cant(says, why)
     }
@@ -276,17 +299,26 @@ export class LiveWeek extends LivePlan {
         const on = [...times].map(([time, some]) => `${this.daysSaid(some.map(({ day }) => day))}, ${time}`)
         const ways = parts.filter((p) => p.entry === e.id && (p.is === 'there' || p.is === 'back'))
         const [there, back] = [ways.find((p) => p.is === 'there'), ways.find((p) => p.is === 'back')]
-        const leave =
-          there && back ? `, leaving at ${clock(there.from)} and home at ${clock(back.from + back.len)}` : ''
-        return [[e.id, `${e.name}: ${on.join('; ')}${leave}.`]]
+        return [[e.id, `${e.name}: ${on.join('; ')}${this.waysSaid(there, back)}.`]]
       }),
     )
   }
-  /** What is new or stands elsewhere since. */
-  since(before: ReadonlyMap<string, string>, but = ''): string[] {
-    return [...this.said].filter(([id, says]) => id !== but && before.get(id) !== says).map(([, says]) => says)
+  /** «, leaving at 12:45 and home at 23:00», and where they stay the night, on which day. */
+  private waysSaid(there: Part | undefined, back: Part | undefined): string {
+    if (!there) return ''
+    const leaves = `, leaving at ${clock(there.from)}`
+    if (!back) return `${leaves}, with no way home yet`
+    const gets = back.from + back.len
+    const on = back.day === there.day ? '' : `on ${this.dayOf(back.day)} `
+    return `${leaves} and home ${on}at ${clock(gets)}${gets > 24 ? ' in the night' : ''}`
   }
-  /** Why one is not in it. */
+  /** What is new or stands elsewhere since; what was read from their own calendar is no change of hers. */
+  since(before: ReadonlyMap<string, string>, but = ''): string[] {
+    const isRead = (id: string) => this.state.entries.some((e) => e.id === id && isGoogles(e))
+    return [...this.said]
+      .filter(([id, says]) => id !== but && before.get(id) !== says && !isRead(id))
+      .map(([, says]) => says)
+  }
   /** What is not in it, and what is in it at the same time as something else. */
   get missing(): readonly Room[] {
     return this.laidOut.open.filter(({ why }) => why !== 'both')
@@ -294,6 +326,7 @@ export class LiveWeek extends LivePlan {
   get doubled(): readonly Room[] {
     return this.laidOut.open.filter(({ why }) => why === 'both')
   }
+  /** Why one is not in it. */
   whyNot(is: Room): string {
     const e = this.entry(is.entry)
     if (!e) return ''
@@ -323,6 +356,7 @@ export class LiveWeek extends LivePlan {
     return kind === 'train' && !sure ? `${time}, simulated` : time
   }
   protected override saysOf(b: PlanBlock): string {
+    if (this.onlySeen(b.id)) return 'From your Google Calendar. I only look at it here.'
     if (b.state === 'looked') return 'Looked up for that day.'
     if (b.kind !== 'thing')
       return b.state === 'simulated'
@@ -333,7 +367,8 @@ export class LiveWeek extends LivePlan {
   }
   /** A day away has more to see than has room here. */
   protected override more(b: PlanBlock): readonly (Node | string)[] {
-    const card = this.trips.get(entryOf(b.id))
+    const [card, { google = '' } = {}] = [this.trips.get(entryOf(b.id)), this.entry(b.id)]
+    if (google !== '') return [link(google)]
     if (!card) return []
     const press = make('button', { type: 'button', class: 'live-week-trip' }, 'Show the day')
     press.addEventListener('click', () => opens(card.id))

@@ -48,16 +48,26 @@ export const ACTIONS = {
   beside:
     'They want two different things from the table next to each other, or want one of them put next to what is open, such as the trip and the week.',
   photos:
-    'They want to see what something that really exists looks like: a place, a restaurant, a hotel, a town, a trail, a dish. Such as "show me some pictures of the place" or "what does it look like there?".',
+    'They want to see what something that really exists looks like: a place, a restaurant, a hotel, a town, a trail, a dish. Such as "show me some pictures of the place", "what does it look like there?", or that they want an idea of it before they go.',
   route:
     'They want to look at a way from one place to another: the route, the itinerary or the directions opened on the map, the map larger, how to get somewhere, another way without the motorway or tolls, where to stop on the way, or how that same way would be by car, by train or on foot. Not when the day itself is to be planned with a train or other hours.',
   site: 'They want the page of something opened, or its address: a website, a link, a menu, a booking page, or the source something is from.',
   enter:
     'They want what was planned here, such as the trip, put into the calendar or their week as it is: “add it to the calendar”, “put it directly on the calendar”, “put it in my calendar”, “I confirm it, add it to my week”. Not when they tell something new for their week, or want something in it moved.',
   export:
-    'They want what is planned here in another calendar than the one that lies here, and say so: on their phone or computer, in Google, Apple or Outlook, or as a file.',
+    'They want what is planned here in another calendar than the one that lies here, and say so: on their phone or computer, in Apple or Outlook, or as a file. Not when they name Google.',
+  to_google:
+    'They name Google, and want what was planned here, such as the trip or the week, put into their Google Calendar.',
+  google:
+    'They want their own, real Google Calendar connected, opened, looked into or read again, or want to see here what stands in it already: “connect my Google Calendar”, “can you see my real appointments?”, “what do I have in my Google Calendar?”.',
 }
-export const canOf = (table, plan) => ({ beside: table.length > 1, enter: Boolean(plan), export: Boolean(plan) })
+export const canOf = (table, plan) => ({
+  // With nothing there yet it is what they were just talking of.
+  enter: Boolean(plan) || table.length === 0,
+  beside: table.length > 1,
+  export: Boolean(plan),
+  to_google: Boolean(plan),
+})
 
 const LOOK = {
   real: 'What something that exists really looks like: the place they would go to, a restaurant, a hotel, a town, a trail, a dish, somebody’s work. A photo tells them, and a painting would not help them.',
@@ -149,5 +159,5 @@ const HARMLESS = new Set([...Object.keys(ACTIONS), 'turn', 'both'])
 export const isEnough = ({ value, probability }, action) =>
   HARMLESS.has(value) &&
   probability >= 0.3 &&
-  likely(action, 'talk') < 0.3 &&
+  likely(action, 'talk') < 0.35 &&
   [...HARMLESS].reduce((sum, one) => sum + likely(action, one), 0) >= 0.5

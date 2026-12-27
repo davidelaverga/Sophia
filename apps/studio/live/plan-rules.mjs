@@ -1,11 +1,12 @@
 // The rules of a plan, without a model: what can't be is found here (two things at once, a place that is closed, something before one has
 // got there), what is certain of each part is marked, and it is written as a calendar file. Pure.
+import { breaksOn, isTooLate, staysOver } from './brief.mjs'
 
 const quarter = (hour) => Math.round(hour * 4) / 4
 export const clock = (hour) => {
   const all = Math.round(hour * 60)
   // An evening that goes on after midnight still belongs to its day: 25 is one o'clock.
-  return `${String(Math.floor(all / 60) - (all > 1440 ? 24 : 0))}:${String(all % 60).padStart(2, '0')}`
+  return `${String(all === 1440 ? 24 : Math.floor(all / 60) % 24)}:${String(all % 60).padStart(2, '0')}`
 }
 const NUMBERS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ')
 /** Whether that hour was named: as a number or in words, by twelve or by twenty-four, or as a part of the next one ("quarter to nine"). */
@@ -72,18 +73,21 @@ export function skyLine(sky) {
   return `${String(Math.round(Math.min(...temps)))} to ${String(Math.round(Math.max(...temps)))} degrees, mostly ${kinds[0][0]}${when}${snow}`
 }
 /** A way is as it was looked up: a train goes when it goes, and a drive takes as long as it takes. */
-function asLooked(b, ways) {
+function asLooked(b, ways, wants) {
   if (!ways || ways.by !== b.by || (b.kind !== 'there' && b.kind !== 'back') || b.said) return b
   const from = { state: 'looked', source: ways.source.url }
   if (ways.by === 'car') {
-    const len = Math.max(0.25, Math.ceil(ways.hours * 4) / 4)
-    // Who gets there at ten gets there at ten, and sets off earlier.
+    // A break they want on the way belongs to it.
+    const breaks = breaksOn(wants, b.kind)
+    const len = Math.max(0.25, Math.ceil(ways.hours * 4 - 0.01) / 4) + breaks
+    const isExact = b.kind === 'there' && wants?.isExact && wants.leave !== null && !isTooLate(wants, len)
+    // Who gets there at ten gets there at ten, and sets off earlier; who said when they leave gets there when that takes them.
     return {
       ...b,
       ...from,
       len,
-      from: b.kind === 'there' ? b.from + b.len - len : b.from,
-      note: `${String(ways.km)} km`,
+      from: isExact ? wants.leave : b.kind === 'there' ? b.from + b.len - len : b.from,
+      note: `${String(ways.km)} km${breaks > 0 ? `, with a ${String(Math.round(breaks * 60))}-minute stop` : ''}`,
     }
   }
   const some = ways.trains[b.kind]
@@ -99,7 +103,8 @@ function asLooked(b, ways) {
     from: is.leaves,
     len: is.arrives - is.leaves,
     note,
-    name: `Train to ${rides.at(-1).to}`,
+    // The metro in town that comes after it is part of the way, not where the train goes.
+    name: `Train to ${(rides.findLast(({ isTrain }) => isTrain) ?? rides.at(-1)).to}`,
   }
 }
 
@@ -162,7 +167,8 @@ export function settledPlan({ title, why, blocks }, { found, days, was, said = '
         train: b.train ?? null,
       }
     })
-    .map((b) => asLooked(b, found.ways))
+    .map((b) => asLooked(b, found.ways, wantsOf(found)))
+    .filter((b) => !isMadeUp(b, wantsOf(found)))
     .toSorted((a, b) => a.day - b.day || a.from - b.from)
   if (strict) {
     // Whatever can't be goes, the way there and back last of all.
@@ -170,30 +176,68 @@ export function settledPlan({ title, why, blocks }, { found, days, was, said = '
     for (const b of all.toSorted(
       (x, y) => Number(isWayOf(y)) - Number(isWayOf(x)) || Number(x.kind === 'free') - Number(y.kind === 'free'),
     ))
-      if (faults({ days, found, blocks: [...kept, b] }).length === 0) kept.push(b)
+      if (faults({ days, found, blocks: [...kept, b] }, true).length === 0) kept.push(b)
     all = kept.toSorted((a, b) => a.day - b.day || a.from - b.from)
   }
   const hours = {
     from: Math.max(0, Math.floor(Math.min(SPAN.from, ...all.map((b) => b.from)))),
-    to: Math.min(24, Math.ceil(Math.max(SPAN.to, ...all.map((b) => b.from + b.len)))),
+    // An evening may go on after midnight, and the way home from a night there is on the next day.
+    to: Math.ceil(Math.max(SPAN.to, ...all.map((b) => b.from + b.len))),
   }
   return { title: title.trim().slice(0, 48), why: why.trim(), days, hours, blocks: all, found }
 }
 const isWayOf = ({ kind }) => kind === 'there' || kind === 'back'
+/** What they want of it, for a day away as for some days. */
+const wantsOf = (found) => found?.compared?.wants ?? found?.wants ?? null
+/** Who stays the night has no way home that evening. */
+const isMadeUp = (b, wants) => b.kind === 'back' && staysOver(wants) && b.from < 24
+/** So late an evening may go on; the way home after a night there is on the next day. */
+const NIGHT = 30
+const latest = (b, wants) => (b.kind === 'back' && staysOver(wants) ? 48 : NIGHT)
+/** Against what they said of its hours, each in a sentence. */
+function againstWishes(wants, { there, back, blocks, days }) {
+  if (!wants) return []
+  const { leave = null, isExact = false, arriveBy = null, backBy = null, things = [] } = wants
+  const night = staysOver(wants) ? 24 : 0
+  const gets = there ? there.from + there.len : null
+  const isLate = there && isTooLate({ leave, isExact, things }, there.len)
+  const missing = things.filter(
+    ({ from }) => from !== null && !blocks.some((b) => b.kind === 'thing' && Math.abs(b.from - from) < 0.02),
+  )
+  return [
+    there &&
+      leave !== null &&
+      !isLate &&
+      there.from < leave - 0.02 &&
+      `They can set off at ${clock(leave)} at the earliest, and not at ${clock(there.from)}.`,
+    there &&
+      isExact &&
+      there.from > leave + 0.02 &&
+      `They set off at ${clock(leave)}, and not at ${clock(there.from)}.`,
+    gets !== null &&
+      arriveBy !== null &&
+      gets > arriveBy + 0.02 &&
+      `They have to be there by ${clock(arriveBy)}, and not at ${clock(gets)}.`,
+    back &&
+      backBy !== null &&
+      days.length === 1 &&
+      back.from + back.len > backBy + night + 0.02 &&
+      `They want to be home by ${clock(backBy)}, and not at ${clock(back.from + back.len)}.`,
+    ...missing.map(({ name, from }) => `“${name}” has to be in it at ${clock(from)}.`),
+  ].filter(Boolean)
+}
 
 /** What can't be, each in a sentence. */
-export function faults({ days, blocks, found }) {
+export function faults({ days, blocks, found }, strict = false) {
   const wrong = []
   const at = (b) => `${days[b.day].name} at ${clock(b.from)}`
   const there = blocks.find(({ kind }) => kind === 'there')
   const back = blocks.findLast(({ kind }) => kind === 'back')
-  const { leave = null, backBy = null } = found?.compared?.wants ?? {}
-  if (there && leave !== null && there.from < leave - 0.02)
-    wrong.push(`They can set off at ${clock(leave)} at the earliest, and not at ${clock(there.from)}.`)
-  if (back && backBy !== null && back.from + back.len > backBy + 0.02)
-    wrong.push(`They want to be home by ${clock(backBy)}, and not at ${clock(back.from + back.len)}.`)
+  const wants = wantsOf(found)
+  // Hours of theirs that can't go together are said (brief.mjs), and are no reason to leave something out.
+  if (!strict) wrong.push(...againstWishes(wants, { there, back, blocks, days }))
   for (const [i, b] of blocks.entries()) {
-    if (b.from < 6 || b.from + b.len > 24) wrong.push(`“${b.name}” is outside the day: ${at(b)}.`)
+    if (b.from < 5 || b.from + b.len > latest(b, wants)) wrong.push(`“${b.name}” is outside the day: ${at(b)}.`)
     const over = blocks.slice(i + 1).find((o) => o.day === b.day && o.from < b.from + b.len && b.from < o.from + o.len)
     if (over)
       wrong.push(
@@ -226,7 +270,7 @@ export function asLines({ days, blocks }) {
   return days
     .map(({ name }, i) => {
       const its = blocks.filter((b) => b.day === i)
-      return `Day ${String(i)}, ${name}:\n${its.map((b) => `  ${b.id}: ${clock(b.from)} to ${clock(b.from + b.len)} ${b.name}${b.kind === 'thing' ? '' : ` [${b.kind}${b.by && b.by !== 'none' ? `, ${b.by}` : ''}]`}${b.place ? ` (${b.place})` : ''}${STATE[b.state] ?? ''}`).join('\n') || '  nothing'}`
+      return `Day ${String(i)}, ${name}:\n${its.map((b) => `  ${b.id}: ${b.from >= 30 ? 'the next day, ' : ''}${clock(b.from)} to ${clock(b.from + b.len)} ${b.name}${b.kind === 'thing' ? '' : ` [${b.kind}${b.by && b.by !== 'none' ? `, ${b.by}` : ''}]`}${b.place ? ` (${b.place})` : ''}${STATE[b.state] ?? ''}`).join('\n') || '  nothing'}`
     })
     .join('\n')
 }

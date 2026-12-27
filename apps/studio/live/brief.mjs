@@ -1,0 +1,299 @@
+// What somebody wants of a day away, written down before anything is planned: what it is for, when they have to be there, whether they stop
+// on the way or stay the night. What was not said stays open, and is asked where it would change the plan (fixtures/live-brief.ts). Who goes
+// for one thing only gets that and the way to it, reckoned here without a model: no hour in it is anybody's guess. Rules, and one question.
+import { clockOf } from './now.mjs'
+
+const text = { type: 'string' }
+const flag = { type: 'boolean' }
+const number = { type: 'number' }
+const maybe = (is) => ({ anyOf: [is, { type: 'null' }] })
+const list = (items) => ({ type: 'array', items })
+const one = (...values) => ({ type: 'string', enum: values })
+const obj = (properties) => ({
+  type: 'object',
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+})
+
+const BRIEF = `Somebody wants to go somewhere for a day or an evening, and you write down what they said of it, and nothing they did not say. The newest counts over the older, and what they agreed to counts as said. What they did not say stays null, empty or "unknown": it will be asked, and must never be guessed.
+Only this one outing counts. What they say of other things in their week does not belong here.
+"what": what they go there for, in two to five words as they would call it, such as "Dinner at Ada’s" or "Hike in the snow". Empty if they did not say.
+"size": "only" if they go for one thing or for a few things they named, and want nothing else planned: a dinner, a visit, a party, a meeting, a match, a concert, picking somebody up. "day" if they want to spend some hours there and see, do or try something, such as a hike, a walk, a nice lunch out, skiing, the beach, a town to look at, or if they ask what there is to do. If they say that it is just for that one thing, it is "only", whatever was said before. "unknown" if neither can be told.
+"things": what is fixed there, each with its "name" (two to five words), "from" (the hour it begins, null if they did not say), "usual" (the hour at which such a thing usually begins, always a number), "len" (how many hours it takes, null if they did not say), "usualLen" (how long such a thing usually takes, always a number, 3 for a dinner with friends), and "isHome": true if it is at the home of somebody they know, or with family or friends without a restaurant or another place being named. Only what they go there for: no way, no break, no night, no idea of yours. A hike or a day by the sea without an hour is no fixed thing, but a wish.
+"isFixed": true if they named the town or the place they go to, false if it is open which, such as "in the snow", "in Piemonte" or "somewhere by the sea".
+"where": that town or place, as a map would find it, or the kind of place or the region in their words. A person's name never belongs in it: for "dinner at Ada’s in Ancona" it is "Ancona". Empty if they did not say.
+"home": where they set off from, a town. Empty if they did not say.
+"by": how they travel: "car" or "train", "other" for anything else, "unknown" if they did not say.
+"limit": how many hours the way may take at most, one way. Null if they gave none; "not so far" is 1.5.
+"needs": "snow" if there has to be snow, "sun" if it has to be warm or sunny, otherwise "none".
+"arriveBy": the hour by which they want to be there, if they said one for the arrival. The hour at which a dinner begins is not that.
+"leave": the hour at which or from which they want to set off. "isExact": true if they leave at that very hour ("I leave at quarter to one"), false if it is only the earliest. Who goes to another town "half an hour before" something wants to be there by then: that is "arriveBy", and says nothing of when they leave. "Not in the morning" is 12, "after lunch" 14, "not too early" 10, each as the earliest.
+"breaks": every break they want on the way: "name" (such as "Break" or "Lunch on the way"), "len" in hours (0.75 for forty-five minutes, 0.5 if they did not say how long) and "way", "there" or "back".
+"nights": "one" if they stay there until the next day, "none" if they go home the same day or that night, "unknown" if they did not say. Being home by an hour of that day is "none". That they go for an evening, a dinner or a concert says neither: it is "unknown" until they say it.
+"homeFrom": the hour at which they want to set off for home, whichever day that is: "we drive back on Sunday at ten", after a dinner on Saturday, is 10. "backBy": the hour by which they want to be home.
+"free": true only if they say that Sophia should plan all of it herself, without asking more.
+"wishes": what else they want to do or see there, or can't do, each in a few words. No hours that stand elsewhere already.
+Hours are numbers: 18.5 is half past six in the evening. What is after midnight goes on counting: one in the night is 25. Between morning and evening take what fits the thing: a dinner "at seven" is 19.
+If something was written down before, all of it stays exactly as it is, word by word, except for what they have said differently since.`
+
+const THING = obj({
+  name: text,
+  from: maybe(number),
+  usual: number,
+  len: maybe(number),
+  usualLen: number,
+  isHome: flag,
+})
+const WANTED = obj({
+  what: text,
+  size: one('only', 'day', 'unknown'),
+  things: list(THING),
+  isFixed: flag,
+  where: text,
+  home: text,
+  by: one('car', 'train', 'other', 'unknown'),
+  limit: maybe(number),
+  needs: one('snow', 'sun', 'none'),
+  arriveBy: maybe(number),
+  leave: maybe(number),
+  isExact: flag,
+  breaks: list(obj({ name: text, len: number, way: one('there', 'back') })),
+  nights: one('none', 'one', 'unknown'),
+  homeFrom: maybe(number),
+  backBy: maybe(number),
+  free: flag,
+  wishes: list(text),
+})
+
+const BYS = new Set(['car', 'train'])
+const quarter = (hour) => Math.round(hour * 4) / 4
+const hourOf = (hour) => (hour === null || !Number.isFinite(hour) || hour < 0 || hour > 30 ? null : quarter(hour))
+/** Who has named one thing and no wish goes for that; who leaves all of it to her wants a day there. */
+function sizeOf({ size, wishes, free }, things) {
+  if (size !== 'unknown') return size
+  if (things.length > 0) return 'only'
+  return free || wishes.length > 0 ? 'day' : 'unknown'
+}
+/** Nobody is expected anywhere: it is open where they go, and nothing there has its hour. A walk and a lunch are what the day is made of. */
+const isOut = ({ isFixed, things, arriveBy }) =>
+  !isFixed && arriveBy === null && things.every(({ from, isHome }) => from === null && !isHome)
+const asDay = (is) => ({
+  ...is,
+  size: is.size === 'only' ? 'day' : is.size,
+  things: [],
+  wishes: [...is.wishes, ...is.things.map(({ name }) => name).filter((name) => !is.wishes.includes(name))],
+})
+/** As it was written down, with only what can be, and with what is known of that day from elsewhere. */
+export function settledBrief(was, trip = {}) {
+  const is = isOut(was) ? asDay(was) : was
+  const things = is.things
+    .filter(({ name }) => name.trim() !== '')
+    .slice(0, 4)
+    .map((t) => ({
+      name: t.name.trim().slice(0, 60),
+      from: hourOf(t.from),
+      usual: hourOf(t.usual) ?? 12,
+      len: t.len === null || !(t.len > 0) ? null : Math.min(12, quarter(t.len) || 0.25),
+      usualLen: Math.max(0.5, Math.min(8, quarter(t.usualLen) || 1)),
+      isHome: t.isHome,
+    }))
+    .toSorted((a, b) => (a.from ?? a.usual) - (b.from ?? b.usual))
+  const leave = hourOf(is.leave)
+  return {
+    ...is,
+    what: is.what.trim().slice(0, 60) || (things[0]?.name ?? ''),
+    size: sizeOf(is, things),
+    things,
+    home: is.home || trip.from || '',
+    by: BYS.has(is.by) ? is.by : BYS.has(trip.by) ? trip.by : 'car',
+    // What else is on that day leaves them only so much of it.
+    leave: leave ?? trip.between?.from ?? null,
+    isExact: leave !== null && is.isExact,
+    arriveBy: hourOf(is.arriveBy),
+    homeFrom: hourOf(is.homeFrom),
+    backBy: hourOf(is.backBy) ?? (is.nights === 'one' ? null : (trip.between?.to ?? null)),
+    breaks: is.breaks
+      .filter(({ len }) => len > 0)
+      .slice(0, 4)
+      .map((b) => ({ ...b, name: b.name.trim().slice(0, 40) || 'Break', len: Math.min(6, quarter(b.len) || 0.25) })),
+  }
+}
+/** It is written down from the talk, and what stood there before stays unless they said otherwise. */
+export const briefer =
+  ({ shaped, talk, model, now = () => new Date() }) =>
+  async ({ trip, lines, was = null }, signal) => {
+    const about = [trip.name, trip.where, trip.from && `from ${trip.from}`, trip.by && `by ${trip.by}`]
+    const is = await shaped('trip wants', {
+      model,
+      rules: BRIEF,
+      content: [
+        `It is ${clockOf(now())}.${trip.start ? ` The outing is on ${trip.start}.` : ''}`,
+        about.some(Boolean) && `It is about: ${about.filter(Boolean).join(', ')}`,
+        was && `Written down before:\n${JSON.stringify(was)}`,
+        `The conversation:\n${talk(lines, 40)}`,
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      schema: WANTED,
+      most: 1800,
+      keep: 0.004,
+      signal,
+    })
+    return settledBrief(is, trip)
+  }
+
+/* ── What it means for a plan ── */
+export const breaksOn = (wants, way) =>
+  (wants?.breaks ?? []).filter((b) => b.way === way).reduce((all, { len }) => all + len, 0)
+/** They stay there: the way home is on the next day, and its hours go on from that night. */
+export const staysOver = (wants) => wants?.nights === 'one'
+
+const said = (hour) => {
+  const all = Math.round(hour * 60)
+  return `${String(Math.floor(all / 60) % 24)}:${String(all % 60).padStart(2, '0')}`
+}
+const minutes = (hours) => {
+  const all = Math.round(hours * 60)
+  return all < 60
+    ? `${String(all)} minutes`
+    : `${String(Math.floor(all / 60))} hours${all % 60 ? ` ${String(all % 60)} minutes` : ''}`
+}
+/** For whoever looks something up or plans: what they said, each in a sentence. */
+export function briefLines(wants) {
+  if (!wants) return ''
+  const { what, size, things, arriveBy, leave, isExact, breaks, nights, homeFrom, backBy, wishes } = wants
+  return [
+    what && `They go there for: ${what}.${size === 'only' ? ' For that only: nothing else is planned.' : ''}`,
+    ...things.map(
+      (t) =>
+        `Fixed: “${t.name}”${t.from === null ? '' : ` at ${said(t.from)}`}${t.len === null ? '' : `, ${minutes(t.len)}`}.${t.isHome ? ' It is at the home of somebody they know: that is no restaurant and no place to look up.' : ''}`,
+    ),
+    leave !== null &&
+      (isExact ? `They set off at ${said(leave)}.` : `They can set off at ${said(leave)} at the earliest.`),
+    arriveBy !== null && `They have to be there by ${said(arriveBy)}.`,
+    ...breaks.map(
+      (b) =>
+        `On the way ${b.way === 'back' ? 'home' : 'there'} they want a break of ${minutes(b.len)} (${b.name}): it is part of that way, which takes that much longer.`,
+    ),
+    nights === 'one' && 'They stay there for the night: no way home on that day.',
+    homeFrom !== null &&
+      `They set off for home at ${said(homeFrom)}${nights === 'one' ? ' on the next day' : homeFrom >= 24 ? ' in the night' : ''}.`,
+    backBy !== null && nights !== 'one' && `They have to be home by ${said(backBy)}.`,
+    wishes.length > 0 && `They want: ${wishes.join('; ')}.`,
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+/* ── For one thing only ── */
+const block = (is) => ({
+  id: 'new',
+  note: '',
+  by: 'none',
+  said: false,
+  look: 'own',
+  day: 0,
+  place: null,
+  train: null,
+  ...is,
+})
+/** Whoever is there before the hour has time to park. */
+const BEFORE = 0.25
+/** The last train that gets there in time, or the first that goes when they want to leave. */
+function trainFor(all, { from = null, by = null }) {
+  const some = all.filter(
+    (t) => (from === null || t.leaves - t.before >= from - 0.02) && (by === null || t.arrives + t.after <= by + 0.02),
+  )
+  const last = by !== null
+  return some.toSorted((a, b) => (last ? b.leaves - a.leaves : a.leaves - b.leaves))[0] ?? null
+}
+/** Nobody is hours late on purpose: what begins at its hour stays there, and that it doesn't go together is said. */
+export function isTooLate({ things, leave, isExact }, len) {
+  const begins = things.find((t) => t.from !== null)?.from ?? null
+  return isExact && leave !== null && begins !== null && leave + len > begins + 0.02 && begins - BEFORE - len >= 5
+}
+/** The way there: so that they are there when they want to be, and never before they can set off. */
+function thereOf(wants, ways, first) {
+  const { arriveBy, leave, isExact } = wants
+  const begins = first ? (first.from ?? first.usual) : null
+  const target = arriveBy ?? (begins === null ? null : begins - BEFORE)
+  if (ways.by === 'train') {
+    const it = trainFor(ways.trains.there, { from: leave, by: target }) ?? trainFor(ways.trains.there, { from: leave })
+    return it && { from: it.leaves, len: it.arrives - it.leaves, train: it.id }
+  }
+  const len = Math.max(0.25, Math.ceil(ways.hours * 4 - 0.01) / 4) + breaksOn(wants, 'there')
+  if (isExact || target === null) {
+    const from = leave ?? 9
+    return { from: isTooLate(wants, len) ? target - len : from, len }
+  }
+  return { from: Math.max(target - len, leave ?? 0, 5), len }
+}
+function backOf(wants, ways, ends) {
+  const { nights, homeFrom, backBy } = wants
+  // Where nobody knows yet when they go home, no way home is made up.
+  if (nights === 'unknown' && homeFrom === null && backBy === null) return null
+  const night = nights === 'one' ? 24 : 0
+  if (nights === 'one' && homeFrom === null && backBy === null) return null
+  const len =
+    ways.by === 'car' ? Math.max(0.25, Math.ceil(ways.hours * 4 - 0.01) / 4) + breaksOn(wants, 'back') : ways.hours
+  const from = homeFrom === null ? (backBy === null ? ends : backBy + night - len) : homeFrom + night
+  if (ways.by === 'car') return { from: Math.max(from, ends), len }
+  const it = trainFor(ways.trains.back, { from: Math.max(from, ends), by: backBy === null ? null : backBy + night })
+  return it && { from: it.leaves, len: it.arrives - it.leaves, train: it.id }
+}
+/** The things one after another, each at its hour, or as soon as they are there. */
+function thingsOf(wants, arrives) {
+  const its = []
+  let free = arrives
+  for (const [i, t] of wants.things.entries()) {
+    const from = Math.max(t.from ?? (i === 0 ? t.usual : free), Math.ceil(free * 4 - 0.01) / 4)
+    const next = wants.things.slice(i + 1).find((o) => o.from !== null)?.from ?? null
+    const last = i === wants.things.length - 1
+    const until = last && wants.nights !== 'one' && wants.homeFrom !== null ? wants.homeFrom : next
+    const len = t.len ?? (until !== null && until > from ? Math.min(t.usualLen, until - from) : t.usualLen)
+    its.push(block({ name: t.name, kind: 'thing', look: 'own', from, len: Math.max(0.5, len) }))
+    free = from + len
+  }
+  return its
+}
+/** Only what they go for, and the way there and back, as far as that is known. */
+export function onlyThat(wants, ways, place = wants.where) {
+  const there = ways && thereOf(wants, ways, wants.things[0])
+  const gets = there ? there.from + there.len : 0
+  const things = thingsOf(wants, gets)
+  const ends = things.length > 0 ? Math.max(...things.map((b) => b.from + b.len)) : gets
+  const back = there && backOf(wants, ways, ends)
+  const by = ways?.by ?? 'none'
+  const name = by === 'train' ? 'Train' : 'Drive'
+  return {
+    title: wants.what || (place ? `To ${place}` : 'The day'),
+    why: '',
+    blocks: [
+      ...(there ? [block({ name: place ? `${name} to ${place}` : `${name} there`, kind: 'there', by, ...there })] : []),
+      ...things,
+      ...(back ? [block({ name: 'Way home', kind: 'back', by, ...back })] : []),
+    ],
+  }
+}
+/** What of their hours doesn't go together, in one sentence; empty where all of it does. */
+export function conflictOf(wants, blocks) {
+  if (!wants) return ''
+  const there = blocks.find(({ kind }) => kind === 'there')
+  const gets = there ? there.from + there.len : null
+  const first = wants.things.find((t) => t.from !== null)
+  const leaves = there ? `Leaving at ${said(there.from)}` : ''
+  const withStop = breaksOn(wants, 'there') > 0 ? ' with the stop' : ''
+  if (first && there && wants.isExact && wants.leave > there.from + 0.02)
+    return `Leaving at ${said(wants.leave)} is too late for “${first.name}” at ${said(first.from)}, for the way takes ${minutes(there.len)}. For now it stands there with leaving at ${said(there.from)}.`
+  if (gets !== null && first && gets > first.from + 0.02)
+    return `${leaves}${withStop}, they get there at ${said(gets)}, and “${first.name}” begins at ${said(first.from)}.`
+  if (gets !== null && wants.arriveBy !== null && gets > wants.arriveBy + 0.02)
+    return `${leaves}${withStop}, they get there at ${said(gets)} and not by ${said(wants.arriveBy)}.`
+  const back = blocks.findLast(({ kind }) => kind === 'back')
+  if (there?.by === 'train' && !back && (wants.nights === 'none' || wants.homeFrom !== null))
+    return 'There is no train home at that hour.'
+  if (back && wants.backBy !== null && wants.nights !== 'one' && back.from + back.len > wants.backBy + 0.02)
+    return `They are home at ${said(back.from + back.len)} and not by ${said(wants.backBy)}.`
+  return ''
+}

@@ -206,6 +206,36 @@
   font-weight: 560;
   cursor: pointer;
 }
+.live-plan-google {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+.live-plan-google:empty {
+  display: none;
+}
+.live-plan-google p {
+  width: 100%;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.live-plan-google ul {
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 0;
+  color: var(--self-soft);
+  font-size: 13.5px;
+  line-height: 1.55;
+  list-style: none;
+}
+/* What is theirs at Google is there, and cannot be moved here. */
+.live-week .self-block[data-google] {
+  border-left: 3px solid color-mix(in srgb, var(--hb-ink) 45%, transparent);
+  cursor: default;
+}
 .live-plan .self-block:not([data-kind='free']) em {
   overflow: hidden;
   max-width: 100%;
@@ -607,6 +637,34 @@
 }
 .live-trip .self-in {
   padding: 24px 28px 22px;
+}
+.live-trip-brief {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.live-trip-brief[hidden] {
+  display: none;
+}
+.live-trip-brief b {
+  margin-right: 4px;
+  font-weight: 560;
+}
+.live-trip .live-trip-brief button {
+  min-height: 28px;
+  padding: 3px 11px;
+  border-radius: 14px;
+  background: var(--self-day);
+  text-align: left;
+  cursor: pointer;
+}
+.live-trip .live-trip-brief button[data-open] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hb-ink) 28%, transparent);
 }
 .live-trip-both {
   display: grid;

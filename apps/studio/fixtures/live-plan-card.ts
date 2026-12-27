@@ -84,6 +84,9 @@ export class LivePlan extends Weekend {
   private readonly notes = make('p', { class: 'live-plan-notes' })
   private readonly finds = make('ul', { class: 'live-plan-finds', 'aria-label': 'Found so far' })
   private readonly foot = make('div', { class: 'live-plan-about', role: 'status' })
+  protected readonly keeps = make('button', { type: 'button', class: 'live-plan-calendar' }, 'Save as a calendar file')
+  /** What there is to do with it in their Google Calendar (live-google.ts). */
+  readonly google = make('div', { class: 'live-plan-google' })
   private picked: string | null = null
   trip: Trip
 
@@ -113,9 +116,10 @@ export class LivePlan extends Weekend {
     this.heading = this.el.querySelector('h2')
     this.el.classList.add('live-plan')
     this.el.querySelector('.self-sub')?.after(this.notes, this.finds)
-    const calendar = make('button', { type: 'button', class: 'live-plan-calendar' }, 'Add to my calendar')
-    calendar.addEventListener('click', () => this.save())
-    this.el.querySelector('.self-in')?.append(make('div', { class: 'live-plan-foot' }, this.foot, calendar))
+    this.keeps.addEventListener('click', () => this.toCalendar())
+    this.el
+      .querySelector('.self-in')
+      ?.append(make('div', { class: 'live-plan-foot' }, this.foot, this.keeps), this.google)
     this.el.addEventListener('focusin', (e) => {
       const part = e.target instanceof Element ? e.target.closest<HTMLElement>('.self-block') : null
       if (part?.dataset['b'] !== undefined) this.picks(part.dataset['b'])
@@ -169,6 +173,10 @@ export class LivePlan extends Weekend {
   }
   protected daysSeen(days: Planned['days']): Planned['days'] {
     return days
+  }
+  /** What the press at its foot does. */
+  protected toCalendar(): void {
+    this.save()
   }
   /** As it goes out of here: in a mail, a letter or a file. */
   get given(): Planned {
@@ -334,6 +342,12 @@ export class LivePlan extends Weekend {
     this.tidies()
     super.keep(by, what)
     this.about()
+  }
+
+  /** What was only noted, or read from elsewhere, is no version of its own, and is there when the last one is looked at again. */
+  holds(): void {
+    const last = this.versions.at(-1)
+    if (last && this.isLast) Object.assign(last, { is: this.snapshot() })
   }
 
   /* ── Its versions: each has all of it ── */

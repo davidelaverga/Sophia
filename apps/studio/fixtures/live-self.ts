@@ -49,6 +49,7 @@ import { wantsPhotos } from './live-photos.ts'
 import { LivePlan } from './live-plan-card.ts'
 import { movedByHand } from './live-carry.ts'
 import { awaitsWeek, goesLooking, isFilling, isOpenOuting, weekAsks } from './live-week.ts'
+import { offersAdding, readiesGoogle, wantsGoogle, withoutGoogles } from './live-google.ts'
 import { undoesRoute, wantsRoute } from './live-route.ts'
 import { LiveRoute } from './live-route-card.ts'
 import { asksWhich, followsTable, intoWeek, leavesTwo, opensOne, opensTwo, table, thingAt } from './live-table.ts'
@@ -315,9 +316,17 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
     turnsTo(thing)
     toCalendar()
   },
+  to_google: (_part, _latest, { thing }) => {
+    turnsTo(thing)
+    if (!offersAdding(planNow())) toCalendar()
+  },
+  google: () => wantsGoogle(),
   // The calendar is the one that lies here; a file for another is only made where they say so.
   enter: (_part, _latest, { thing }) => {
-    if (!intoWeek(thing)) standsThere()
+    if (intoWeek(thing)) return
+    // They only talked of it until now: it is planned first, as little as it needs.
+    if (planNow()) standsThere()
+    else wantsPlan()
   },
   photos: (_part, latest, { isClose }) => wantsPhotos(latest, memory, isClose),
   route: (_part, latest) => wantsRoute(latest, memory),
@@ -465,6 +474,8 @@ const WAITS: ReadonlySet<Decided['action']> = new Set([
   'photos',
   'route',
   'site',
+  'google',
+  'to_google',
 ])
 /** What would call her away from the letter; what it should say as well is taken in where it is. */
 const AWAITS: ReadonlySet<Decided['action']> = new Set([
@@ -485,6 +496,8 @@ const AWAITS: ReadonlySet<Decided['action']> = new Set([
   'photos',
   'route',
   'site',
+  'google',
+  'to_google',
 ])
 /** More of what she is at just now, told while there is nothing of it yet: it counts there. */
 function isTakenIn(action: Decided['action'], part: string | null): boolean {
@@ -784,7 +797,11 @@ function keeps(): void {
   const made = things.flatMap((one): object[] => {
     if (one instanceof LivePlan)
       return [
-        { name: one.name, plan: one.whole, versions: one.versions.map(({ by, what, when }) => ({ by, what, when })) },
+        {
+          name: one.name,
+          plan: withoutGoogles(one),
+          versions: one.versions.map(({ by, what, when }) => ({ by, what, when })),
+        },
       ]
     return /^(?:letter|list)-/u.test(one.id) ? [{ name: one.name, versions: one.versions }] : []
   })
@@ -976,6 +993,7 @@ export function startLive(server: SelfServer): void {
     // Another day has another sky: a day away that was moved is looked up for the day it is on now.
     if (thing instanceof LiveWeek) goesLooking(thing)
   })
+  void readiesGoogle()
   followsTable((says) => {
     if (voice.isTalking()) voice.tells('knows', says)
   })

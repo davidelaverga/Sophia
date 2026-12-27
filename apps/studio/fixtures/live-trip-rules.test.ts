@@ -24,6 +24,15 @@ const spot = (id: string, hours: number | null, depth: number | null): Spot => (
   },
 })
 const wants: Wants = {
+  what: 'Hike',
+  size: 'day',
+  things: [],
+  arriveBy: null,
+  isExact: false,
+  breaks: [],
+  nights: 'unknown',
+  homeFrom: null,
+  free: false,
   isFixed: false,
   where: '',
   home: 'Genova',
