@@ -570,6 +570,11 @@ export type CreativeFlowPilotScope = { "actorId": string; "projectId": string; "
 export type QualifiedWorkResearchReceiptRead = { "attemptId": string; "taskId": string; };
 export type RuntimeWorkResearchDeliveryRequest = { "action": "status" | "claim" | "ack"; "projectId": string; "ownerId": string; "conversationId": string; "briefDecisionId": string; "executorId": string; "leaseId": string; "executorDigest": string; "leaseEpoch": number; "receiptSha256"?: string; };
 export type RuntimeWorkResearchDeliveryReply = { "state": "empty"; } | { "state": "preparing" | "staged" | "claimed" | "bound" | "expired" | "held"; "attemptId": string; "taskId": string; "receiptSha256": string | null; "expiresAt"?: string; "body"?: string; };
+export type RetainedB2DigestReceipt = { "transferId": string; "approvalId": string; "viewId": string; "sealedAt": string; "packageSha256": string; };
+export type RetainedB2DigestReview = { "versionId": string; "packageSha256": string; "expiresAt": string; "viewed": boolean; "receipt": RetainedB2DigestReceipt | null; };
+export type RetainedB2DigestViewRequest = { "versionId": string; "packageSha256": string; };
+export type RetainedB2DigestView = { "viewId": string; };
+export type RetainedB2DigestSealRequest = { "versionId": string; "packageSha256": string; "viewId": string; "consent": true; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -882,4 +887,7 @@ export interface Operations {
   "recoverFinchConversationMessage": { method: "POST"; path: "/api/v1/conversations/{conversationId}/messages/receipt"; request: ConversationSend; response: ConversationMessageSent; };
   "readQualifiedWorkResearchReceipt": { method: "GET"; path: "/api/v1/conversations/{conversationId}/research/qualified/receipt"; request: undefined; response: QualifiedWorkResearchReceiptRead; };
   "runtimeWorkResearchDelivery": { method: "POST"; path: "/v1/runtime/research/delivery"; request: RuntimeWorkResearchDeliveryRequest; response: RuntimeWorkResearchDeliveryReply; };
+  "readRetainedB2Digest": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}"; request: undefined; response: RetainedB2DigestReview; };
+  "viewRetainedB2Digest": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}/view"; request: RetainedB2DigestViewRequest; response: RetainedB2DigestView; };
+  "sealRetainedB2Digest": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/retained-b2-digest/{conversationId}/seal"; request: RetainedB2DigestSealRequest; response: RetainedB2DigestReceipt; };
 }

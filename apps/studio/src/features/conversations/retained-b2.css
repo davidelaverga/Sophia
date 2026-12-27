@@ -1,0 +1,102 @@
+.retained-b2 {
+  flex: none;
+  padding: 12px 14px;
+  margin-top: 16px;
+  border-radius: var(--r-3);
+  background: var(--raise);
+  font-size: var(--type-small);
+  overflow-wrap: anywhere;
+}
+.retained-b2 summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 6px;
+}
+.retained-b2 h4 {
+  font-size: var(--type-head);
+  margin: 12px 0 0;
+}
+.retained-b2 dt {
+  margin-top: 10px;
+  color: var(--text-2);
+}
+.retained-b2 dd {
+  margin: 2px 0;
+}
+.retained-b2 label {
+  display: block;
+  padding-block: 12px;
+}
+.retained-b2 .b2-consent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding-block: 8px;
+  cursor: pointer;
+}
+.retained-b2 .b2-consent input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+}
+.retained-b2 pre {
+  max-height: 34vh;
+  padding: 12px;
+  background: var(--plane-2);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.retained-b2 .pill {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 40px;
+}
+.b2-static {
+  color-scheme: light;
+  color: #181818;
+  background: #fff;
+  border-radius: var(--r-2);
+  margin: 12px auto;
+  padding: 1rem;
+  font: 1rem system-ui;
+  max-width: 62ch;
+}
+.b2-static > div {
+  border: 1px solid;
+  padding: 1rem;
+  margin-block: 1rem;
+}
+.b2-static strong {
+  display: block;
+  font-size: 1.35rem;
+  margin-block: 0.6em;
+}
+.b2-static :is(button, select, textarea) {
+  display: block;
+  max-width: 100%;
+  margin-block: 0.5rem;
+  color: #222;
+  opacity: 1;
+  border: 1px solid #878787;
+  background: #eee;
+  border-radius: 3px;
+  white-space: normal;
+}
+.b2-static .b2-label {
+  display: block;
+  margin-block-end: 24px;
+}
+.b2-static textarea {
+  background: #fff;
+  margin-block-start: 0;
+}
+.retained-b2 .b2-packet {
+  max-width: 100%;
+  min-height: 40px;
+  font: inherit;
+}

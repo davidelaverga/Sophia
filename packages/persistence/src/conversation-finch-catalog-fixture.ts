@@ -273,6 +273,74 @@ const researchDeliveryFunctions = [
   ],
 ] as const
 
+// 0214 retires the archive entry points and pins their digest-only successor.
+const retainedB2Functions = [
+  [
+    'sophia.close_retained_b2_digest(uuid,uuid,uuid)',
+    'ef4724b016d02f76fbaa9de7ccc33cfdf6cc071cdf5e7537ed7d8c858bc5b846',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.enroll_retained_b2_digest(uuid,uuid,uuid,timestamp with time zone,uuid,text)',
+    'f20bb466dd15635e02423fd4ada51175292006510ed6a55fb20e6598fd41fd28',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.erase_retained_b2_digest()',
+    '2603cc716b9bb3bd8cd4e1fca3fcbd697b1f6191b811639ecd08c72f57fc88b6',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.keep_retained_b2()',
+    '147caad458486f425b94c795ae3a2ac3835c9a4b649813ef067598928d3aa5ad',
+    false,
+    'v',
+    'pg_catalog',
+    false,
+  ],
+  [
+    'sophia.keep_retained_b2_digest()',
+    '65ca4d7291cbaafb01aff15366800e7d6abf59ce7d6f770593d851e0b3fc5a1d',
+    false,
+    'v',
+    'pg_catalog',
+    false,
+  ],
+  [
+    'sophia.lock_retained_b2_work(uuid,uuid,uuid)',
+    '9b8471549350fad3e965eec6a6b237af42f8235ba2f96baf715dcc0c6fc00469',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.retained_b2_digest_matches(uuid,uuid,uuid,uuid,text)',
+    'e74adccee3e189aba299424bcfd6c94d322949648481b71f072eb5e6e91b3ce2',
+    false,
+    'i',
+    'pg_catalog',
+    false,
+  ],
+  [
+    'sophia.retained_b2_digest_work(uuid,uuid,text,text,jsonb)',
+    '0e3e22ec859e9eb964ec13a2a815aab36016815af481e71a7d0c72cdfbc0f5fa',
+    true,
+    'v',
+    'pg_catalog, sophia',
+    true,
+  ],
+] as const
+
 type RoutineIdentity = {
   signature: string
   definition: string
@@ -312,9 +380,10 @@ export async function assertFinchRoutines(prior: Awaited<ReturnType<typeof sophi
     ...addedFunctions,
     ...solAddedFunctions,
     ...researchDeliveryFunctions,
+    ...retainedB2Functions,
     [RESEARCH_SENDER_TURN_SIGNATURE, RESEARCH_SENDER_TURN_DEFINITION_SHA256, true, 'v', 'pg_catalog, sophia', false],
   ] as const) {
-    assert.equal(expected.has(signature), false, `${signature} must be new in 0209, 0210, 0211 or 0212`)
+    assert.equal(expected.has(signature), false, `${signature} must be new in 0209 through 0214`)
     expected.set(signature, {
       digest,
       owner,

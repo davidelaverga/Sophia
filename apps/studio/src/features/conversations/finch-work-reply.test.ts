@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   finchReplyTeamOnly,
+  finchDiscovery,
+  FINCH_WORK_REPLY_READY,
+  FINCH_WORK_REPLY_ONLY,
   isFinchReplyScope,
   plainFinchAsk,
   sameFinchWork,
@@ -41,4 +44,30 @@ test('the recovery marker is reserved for ordinary Sophia replies', () => {
     plainFinchAsk({ ...ask, liveSelection: { projectId: 'p', resourceId: 'r', selectionRevision: '1:1' } }),
     false,
   )
+})
+
+test('retained B2 discovery is independent of reply hints and cannot unlock held replies', () => {
+  const input = {
+    reason: 'replies_not_enabled',
+    recovering: true,
+    active: true,
+    reviewEnabled: true,
+    adminWriter: true,
+    selected: true,
+  }
+  for (const reason of [undefined, null, 'replies_not_enabled']) {
+    assert.deepEqual(finchDiscovery({ ...input, reason }), {
+      finchScope: false,
+      recover: false,
+      review: true,
+      checking: true,
+    })
+  }
+  for (const field of ['active', 'reviewEnabled', 'adminWriter', 'selected']) {
+    assert.equal(finchDiscovery({ ...input, [field]: false }).checking, false)
+  }
+  const ordinary = { ...input, reviewEnabled: false, adminWriter: false, reason: FINCH_WORK_REPLY_ONLY }
+  assert.deepEqual(finchDiscovery(ordinary), { finchScope: true, recover: true, review: false, checking: true })
+  assert.equal(finchDiscovery({ ...ordinary, recovering: false }).checking, false)
+  assert.equal(finchDiscovery({ ...ordinary, recovering: false, reason: FINCH_WORK_REPLY_READY }).checking, true)
 })

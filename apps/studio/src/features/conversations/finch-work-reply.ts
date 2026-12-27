@@ -41,3 +41,20 @@ export function workReplyReadiness(
 export function finchReplyTeamOnly(readiness: WorkspaceActionReadinessV1): boolean {
   return readiness.state === 'unavailable' && readiness.reason === FINCH_WORK_REPLY_ONLY
 }
+
+// A signed scope read can discover a retained review even when the reply service is off.
+// It must never give a held reply access to recovery outside the ordinary Finch reply scope.
+export function finchDiscovery(input: {
+  reason: string | null | undefined
+  recovering: boolean
+  active: boolean
+  reviewEnabled: boolean
+  adminWriter: boolean
+  selected: boolean
+}) {
+  const finchScope = isFinchReplyScope(input.reason)
+  const recover = finchScope && input.recovering
+  const review = input.reviewEnabled && input.adminWriter && input.selected
+  const checking = input.active && (review || recover || input.reason === FINCH_WORK_REPLY_READY)
+  return { finchScope, recover, review, checking }
+}
