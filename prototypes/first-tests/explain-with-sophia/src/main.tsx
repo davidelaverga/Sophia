@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import '@/lib/components/theme.css'
 import '@/lib/components/components.css'
 import { calling, end, post, start, talking, tell } from './call'
-import { closure, partsOf, patch, reader, split, type Step } from './tale'
+import { closure, missing, partsOf, patch, reader, split, type Step } from './tale'
 import { Page, about, library, portrait, shot, type State } from './view'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -13,7 +13,9 @@ const check = reader(library.toJSONSchema())
 
 // ---- what is known
 type Look = { state: 'looking' | 'ready' | 'faulty'; problem?: string }
-const page = { id: 0, question: '', code: '', writing: false, vars: {} as State, start: undefined as State | undefined }
+type Explained = { id: number; question: string; title: string; code: string; writing: boolean; vars: State; start?: State; sources: { url: string; title: string }[] }
+let page: Explained = { id: 0, question: '', title: '', code: '', writing: false, vars: {}, sources: [] }
+const kept: Explained[] = [] // everything explained so far; the last one is `page`
 let looks = new Map<string, Look>()
 let steps: Step[] = [] // the lines of this page
 let fixes: string[] = [] // repairs, laid over what is still being written
@@ -39,10 +41,28 @@ about.note = note
 
 function Stage() {
   useSyncExternalStore((f) => { seen.add(f); return () => seen.delete(f) }, () => version)
-  if (!page.code) return <p className="empty">{page.writing ? 'Writing the page' : 'Ask about anything. For example: “Why does the moon change shape?”'}</p>
-  return <Page key={page.id} code={page.code} writing={page.writing} start={page.start} onState={(s) => { page.vars = s }} ask={(t) => ask(t)} />
+  if (!kept.length) return <p className="empty">Ask about anything. For example: “Why does the moon change shape?”</p>
+  return kept.map((e) => (
+    <section key={e.id} id={`e${e.id}`} className="entry">
+      <p className="asked">{e.question}</p>
+      {e.code ? <div className="shown"><Page question={e.question} code={e.code} writing={e.writing} start={e.start} onState={(s) => { e.vars = s }} ask={(t) => ask(t)} /></div> : <p className="empty">{status}</p>}
+      {e.sources.length > 0 && <p className="sources">Read for this: {e.sources.map((s, i) => <span key={s.url}>{i > 0 && ' · '}<a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a></span>)}</p>}
+    </section>
+  ))
 }
+let status = 'Writing the page'
+function List() {
+  useSyncExternalStore((f) => { seen.add(f); return () => seen.delete(f) }, () => version)
+  return <ol>{kept.map((e) => <li key={e.id}><button onClick={() => show(e.id)} aria-current={e === page || undefined}>{e.title || e.question}</button></li>)}</ol>
+}
+/** Moves only the explanations, never the window around them. */
+function reveal(e: HTMLElement | null) {
+  const st = $('stage')
+  if (e) st.scrollTo({ top: st.scrollTop + e.getBoundingClientRect().top - st.getBoundingClientRect().top - 4, behavior: 'smooth' })
+}
+const show = (id: number) => reveal(document.getElementById(`e${id}`))
 createRoot($('view')).render(<Stage />)
+createRoot($('list')).render(<List />)
 
 /** Moves controls as a person would: what the person set before stays. */
 function move(set: State) {
@@ -54,7 +74,7 @@ function move(set: State) {
 }
 /** The element of a part. The parts on screen follow the order of root. */
 function element(part: string): HTMLElement | null {
-  const col = $('view').querySelector('[data-theme] > *, .view > * > *')
+  const col = document.querySelector(`#e${page.id} .shown [data-theme] > *, #e${page.id} .shown > * > *`)
   let list: Element | null | undefined = col
   while (list && list.children.length === 1) list = list.children[0]
   const names = partsOf(page.code).filter((n) => closure(page.code, n))
@@ -63,37 +83,52 @@ function element(part: string): HTMLElement | null {
 
 // ---- writing a page, or changing the one on screen
 async function write(question: string, change: boolean) {
-  stopWriting?.abort()
+  // A change waits for the page it belongs to. A new subject stops the writing, and what is there stays.
+  const about = page
+  if (change) {
+    await writing
+    if (page !== about) throw new DOMException('Another subject came first', 'AbortError')
+  } else {
+    stopWriting?.abort()
+    if (page.id && !page.code) kept.splice(kept.indexOf(page), 1)
+  }
   const stop = (stopWriting = new AbortController())
   const base = change ? page.code : ''
   const old = change ? steps.slice(said) : [] // what was still to be said comes after the change
   const s = performance.now()
   if (!change) {
-    Object.assign(page, { id: page.id + 1, question, code: '', vars: {}, start: undefined })
+    page.writing = false
+    page = { id: page.id + 1, question, title: '', code: '', writing: true, vars: {}, sources: [] }
+    kept.push(page)
     looks = new Map()
-    $('stage').scrollTop = 0
+    status = 'Writing the page'
+    changed()
+    setTimeout(() => show(page.id), 60)
   }
-  Object.assign(page, { writing: true })
-  Object.assign(about, { question: page.question })
+  page.writing = true
   steps = []
   said = 0
   fixes = []
+  const here = page
   const mine = page.id
   let text = ''
   let first = false
+  let told = false
   const known = new Set<string>()
   const take = (done: boolean) => {
+    if (page !== here) return
     const got = split(text, done)
     if (!got.code.trim() && !got.steps.length) return
-    if (got.code.trim()) page.code = about.code = fixes.reduce(patch, patch(base, got.code))
+    if (got.code.trim()) page.code = fixes.reduce(patch, patch(base, got.code))
     if (!first && page.code) { first = true; note('First words on the page', { ms: Math.round(performance.now() - s) }) }
     const names = partsOf(page.code)
+    page.title ||= page.code.match(/\bTitle\("((?:[^"\\]|\\.)*)"/)?.[1] ?? ''
     steps = [...got.steps.filter((x) => names.includes(x.part)), ...(done ? old.filter((x) => names.includes(x.part)) : [])]
     changed()
     // A part is complete once its lines are written and something else follows them, or everything has been written.
     const raw = text.slice(0, text.lastIndexOf('\n')).split('\n').filter((l) => l.trim())
     const tail = raw.slice(raw.findLastIndex((l) => !l.trim().startsWith('// SAY'))).join('\n')
-    const whole = names.filter((n) => done || (got.steps.some((x) => x.part === n) && !tail.includes(`"part":"${n}"`) && !tail.includes(`"part": "${n}"`)))
+    const whole = names.filter((n) => done || (got.steps.some((x) => x.part === n) && !tail.includes(`"part":"${n}"`) && !tail.includes(`"part": "${n}"`) && !missing(page.code, n)))
     for (const n of whole) if (!known.has(n) && (!change || bare(closure(base, n)) !== bare(closure(page.code, n)))) { known.add(n); looks.set(n, { state: 'looking' }); examine(n, mine, got.steps.filter((x) => x.part === n)) }
   }
   walk()
@@ -108,10 +143,18 @@ async function write(question: string, change: boolean) {
     for (const l of all) {
       const e = JSON.parse(l)
       if (e.error) throw new Error(e.error)
+      if (e.reading) {
+        note(`Reading: ${e.reading}`)
+        status = `Reading ${e.reading}`
+        if (!page.code) changed()
+        if (!talking()) $('said').textContent = `I am reading up on it: ${e.reading}`
+        else if (!told) { told = true; tell('Say now, in one sentence: you are reading the sources first, so it takes a moment longer.', null, true) }
+      }
+      if (e.sources) { here.sources = [...here.sources, ...e.sources.filter((x: { url: string }) => !here.sources.some((y) => y.url === x.url))].slice(0, 8); changed() }
       if (e.word) { text += e.word; if (e.word.includes('\n')) take(false) }
     }
   }
-  page.writing = false
+  here.writing = false
   take(true)
   note(change ? 'The change is written' : 'The whole page is written', { ms: Math.round(performance.now() - s), text })
 }
@@ -127,7 +170,7 @@ async function examine(part: string, id: number, its: Step[]) {
       const text = closure(page.code, part)
       if (!errors.length && !/\b(Svg|Chart|SearchImage|Table|Map|HtmlView|Grid|Row)\(/.test(text)) break
       const sets = its.reduce<State[]>((all, x) => (Object.keys(x.set).length ? [...all, { ...all.at(-1), ...x.set }] : all), []).slice(0, 4)
-      const { url, left } = await portrait(page.code, part, sets.length ? sets : [{}], Math.min(760, $('view').clientWidth))
+      const { url, left } = await portrait(page, part, sets.length ? sets : [{}], Math.min(760, $('view').clientWidth - 56))
       if (page.id !== id) return
       shots.push(url)
       for (const q of left) errors.push(`no fitting picture was found for "${q}", so its place is left out; take the slot and its caption out, or say it another way`)
@@ -141,7 +184,7 @@ async function examine(part: string, id: number, its: Step[]) {
         return
       }
       fixes.push(split(r.fix, true).code)
-      page.code = about.code = next
+      page.code = next
       changed()
       note(`Repaired ${part}`)
     }
@@ -175,7 +218,7 @@ async function walk() {
       return !paused && !deciding && (!talking() || quiet(900))
     }))) return
     const look = looks.get(step.part)
-    element(step.part)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    reveal(element(step.part))
     move(step.set)
     await wait(500)
     said++
@@ -198,7 +241,7 @@ async function speak(text: string, on: () => boolean) {
   const at = performance.now()
   tell(`Say now: ${text}`, null, true)
   // She has said it once she was heard after getting it and has been quiet for a moment.
-  while (on() && performance.now() - at < 25000 && !paused) {
+  while (on() && performance.now() - at < 60000 && !paused) {
     if (lastSound > at + 200 && performance.now() - lastSound > 900) break
     if (lastSound < at && performance.now() - at > 9000) { note('The line was not spoken'); break }
     await wait(100)
@@ -210,6 +253,7 @@ async function speak(text: string, on: () => boolean) {
 const spoken = () => lines.slice(-14).map((l) => `${l.who}: ${l.text.trim()}`).join('\n')
 const personal = () => lines.filter((l) => l.who === 'Person').map((l) => l.text).join('\n')
 let decidedOn: string | null = null
+let writing: Promise<unknown> = Promise.resolve()
 let turn: Promise<unknown> = Promise.resolve()
 /** One request at a time, so each knows what the one before it started. */
 function handle(id: string | null) {
@@ -225,20 +269,27 @@ async function act(id: string | null) {
   let d: { name: string; args: any; ms?: number }
   if (!page.code && !page.writing) d = { name: 'explain', args: { question: lines.findLast((l) => l.who === 'Person')?.text.trim() ?? '' } }
   else {
-    d = await post('/api/decide', { conversation: spoken(), page: page.code, state: page.vars, handled: handled.slice(-6), view: eye.toDataURL('image/jpeg', 0.8) })
+    d = await post('/api/decide', { conversation: spoken(), page: page.code, earlier: kept.slice(0, -1).map((e) => ({ number: e.id, title: e.title || e.question })), state: page.vars, handled: handled.slice(-6), view: eye.toDataURL('image/jpeg', 0.8) })
     note(`Decided: ${d.name.replaceAll('_', ' ')}`, { ms: d.ms, args: d.args })
   }
   handled.push(`${d.name} ${JSON.stringify(d.args)}`.slice(0, 300))
   if (d.name === 'explain' || d.name === 'change_page') {
     paused = false
     const change = d.name === 'change_page'
-    tell(change ? 'The change has started, it is not on the page yet. Your lines follow; do not say the change is there before a line speaks of it.' : 'The page is being written. Wait for your lines, do not explain yet.', id)
+    tell(change ? 'The change has started, it is not on the page yet; it may first wait until the page is finished. Your lines follow; do not say the change is there before a line speaks of it.' : 'The page is being written. Wait for your lines, do not explain yet.', id)
     if (!talking()) $('said').textContent = 'One moment, I am putting it on the page.'
-    write(change ? d.args.wish : d.args.question, change).catch((e) => { page.writing = false; changed(); if (e.name === 'AbortError') return; note(`Writing failed: ${e.message}`); $('said').textContent = `That did not work. ${e.message}`; tell(`The page could not be written: ${e.message}`, id, true) })
+    const job = write(change ? d.args.wish : d.args.question, change)
+    const target = page
+    writing = job.catch(() => {})
+    job.catch((e) => { if (e.name === 'AbortError') return; target.writing = false; changed(); note(`Writing failed: ${e.message}`); $('said').textContent = `That did not work. ${e.message}`; tell(`The page could not be written: ${e.message}`, id, true) })
   } else if (d.name === 'move_controls') {
     move(Object.fromEntries(d.args.set.map((x: { name: string; value: unknown }) => [x.name, x.value])))
     if (talking()) tell(`The control has moved. Say now: ${d.args.say}`, id, true)
     else $('said').textContent = d.args.say
+  } else if (d.name === 'go_back') {
+    const e = kept.find((x) => x.id === d.args.number)
+    if (e) { paused = 'asked'; show(e.id) }
+    tell(e ? `“${e.title || e.question}” is on screen again. Answer what was asked about it.` : 'That explanation does not exist.', id, true)
   } else if (d.name === 'go_on') { paused = false; tell('Going on. Your next line follows.', id) }
   else if (d.name === 'pause') { paused = 'asked'; tell('Paused. Say nothing more until the person speaks.', id) }
   else tell(d.args.fact ? `Answer yourself. Know this: ${d.args.fact}` : 'Answer yourself; nothing on the page changes.', id, true)
@@ -259,15 +310,22 @@ let pointer: { x: number; y: number } | null = null
 new MutationObserver(() => { dirty = true }).observe($('view'), { subtree: true, childList: true, attributes: true, characterData: true })
 $('stage').addEventListener('pointermove', (e) => { const r = $('stage').getBoundingClientRect(); pointer = { x: e.clientX - r.left, y: e.clientY - r.top } })
 $('stage').addEventListener('pointerleave', () => { pointer = null })
+/** The explanation in the middle of the screen. */
+let at: HTMLElement | null = null
+function watched() {
+  const mid = $('stage').getBoundingClientRect().top + $('stage').clientHeight / 2
+  return [...$('view').querySelectorAll<HTMLElement>('.entry')].findLast((e) => e.getBoundingClientRect().top < mid) ?? null
+}
+$('stage').addEventListener('scroll', () => { if (watched() !== at) dirty = true })
 async function look() {
   const open = $<HTMLDetailsElement>('sees').open
-  if (dirty && (calling() || open)) { dirty = false; whole = await shot($('view')).catch(() => whole) }
+  if (dirty && (calling() || open)) { dirty = false; at = watched(); if (at) whole = await shot(at).catch(() => whole) }
   const g = eye.getContext('2d')!
   const st = $('stage')
   const k = Math.min(1200 / st.clientWidth, 800 / st.clientHeight)
   g.fillStyle = '#ffffff'
   g.fillRect(0, 0, 1200, 800)
-  if (whole) g.drawImage(whole, 0, -st.scrollTop * k, whole.width * k, whole.height * k)
+  if (whole && at) g.drawImage(whole, (at.getBoundingClientRect().left - st.getBoundingClientRect().left) * k, (at.getBoundingClientRect().top - st.getBoundingClientRect().top) * k, whole.width * k, whole.height * k)
   if (pointer) { g.strokeStyle = '#ff7a00'; g.lineWidth = 6; g.beginPath(); g.arc(pointer.x * k, pointer.y * k, 20, 0, 7); g.stroke() }
 }
 ;(async () => { for (;;) { await look(); await wait(700) } })()
@@ -294,7 +352,7 @@ const on = {
     $('said').textContent = why
     walking++
     note('The call ended')
-    post('/api/ended', {}).then(() => post('/api/notes', { notes, lines, page: page.code, shots })).catch(() => {})
+    post('/api/ended', {}).then(() => post('/api/notes', { notes, lines, pages: kept.map(({ question, title, code, sources }) => ({ question, title, code, sources })), shots })).catch(() => {})
   },
 }
 /** Hears whether sound is really coming out, because words can arrive before they are spoken. */
@@ -323,4 +381,4 @@ $('type').onsubmit = (e) => {
   w.value = ''
   if (text) ask(text)
 }
-Object.assign(window, { explained: { page, on, get steps() { return steps }, get said() { return said }, get looks() { return [...looks] }, get paused() { return paused }, notes, shots, lines } })
+Object.assign(window, { explained: { get page() { return page }, kept, on, get steps() { return steps }, get said() { return said }, get looks() { return [...looks] }, get paused() { return paused }, notes, shots, lines } })

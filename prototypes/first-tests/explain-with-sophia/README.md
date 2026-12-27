@@ -11,7 +11,7 @@ You need Node 22 or later, Chrome, a microphone, and an OpenAI key. Nothing has 
 3. Run `node server.mjs`.
 4. Open http://localhost:4752 in Chrome and press **Start talking**.
 
-Spending stops at $4 each time it is started. For another limit, run `LIMIT=1 node server.mjs`. The running total shows in the terminal.
+Spending stops at $6 each time it is started. For another limit, run `LIMIT=1 node server.mjs`. The running total shows in the terminal.
 
 ## Things to try
 
@@ -19,6 +19,7 @@ Spending stops at $4 each time it is started. For another limit, run `LIMIT=1 no
 - "What makes a building Art Nouveau?" This one needs real photos.
 - "Why does sourdough rise?"
 - "What does saving 200 a month become?" Then: "And 300?" or "What does inflation do to it?"
+- "Explain the architecture of the Omi repository in technical detail, with a diagram." Then: "What do Plaud and Omi look like?"
 - Interrupt her in the middle of a line. Say "wait", and later "go on".
 
 You can type instead of talking.
@@ -27,14 +28,22 @@ You can type instead of talking.
 
 - The page is written in the language of Open Intelligent UI, with its own instructions and building blocks. Sophia's lines are written between the parts.
 - Each part with a drawing, a chart or photos is looked at once it is written. What is faulty is repaired once and looked at again. If it is still faulty, Sophia is told so before she speaks about it.
-- For each photo, up to eight are found on Wikipedia and Wikimedia Commons, and one is chosen by looking at them. If none fits, an everyday scene is drawn and marked "Drawn by Sophia". A real place, person or work is never drawn; its place is left out.
+- For each photo, up to eight are found on Wikipedia and Wikimedia Commons, then on the open web, and one is chosen by looking at them. If none fits, an everyday scene is drawn and marked "Drawn by Sophia". A real place, person or work is never drawn; its place is left out.
 - Sophia sees only the part of the page that is on your screen, with your pointer. Never your screen or camera. **What Sophia sees** shows it.
 
 When a call ends, the words, the times and the page are saved in `sessions/` in this folder. The sound is not saved. Photos and drawings are kept in `pictures/`.
 
+## New in the second version
+
+- Every explanation stays. A new subject is added below, small wishes change the one they belong to, and the list on the left goes back to any of them.
+- For products, projects and recent things Sophia first reads two to four pages and lists them under the explanation.
+- Technical questions get a deep explanation with one real diagram, drawn after rules taken from [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT).
+- Photos that Wikimedia does not have are searched on the open web, looked at in the same way and shown with their source.
+- A part is only checked once everything it uses has been written, and a change waits until the page is finished.
+
 ## Tested so far
 
-The six questions and three follow-ups with typed words and the real model; the walk-through, interruption, pause and going on with a stand-in voice. Not tested yet: the real voice, and the photo search from a home connection.
+With the real model and typed words: the Omi architecture question, twice; the earlier six questions with the first version. The photo search found real product photos, but choosing and showing them was not tried. With a stand-in: pausing, interrupting, going on, a change while she writes, several explanations, going back. Not tested yet: this version with the real voice.
 
 ## Built from
 

@@ -56,7 +56,23 @@ async function withPictures(found) {
   return got.filter(Boolean).map((f) => ({ ...f, data: `data:${f.type};base64,${f.bytes.toString('base64')}` }))
 }
 
-export function photos({ core, dir, find = async (words) => withPictures(await search(words)) }) {
+/** A picture address from a search result is only followed to a public web host, and only a picture of normal size is kept. */
+async function fromWeb(found) {
+  const got = await Promise.all(found.slice(0, 6).map(async (f) => {
+    try {
+      const u = new URL(f.thumb)
+      if (u.protocol !== 'https:' || u.port || !/\.[a-z]{2,}$/i.test(u.hostname) || /\.(local|internal|lan|home|localhost)$/i.test(u.hostname)) return null
+      const r = await globalThis.fetch(u, { headers: { 'user-agent': AGENT }, redirect: 'error', signal: AbortSignal.timeout(8000) })
+      const type = r.headers.get('content-type')?.split(';')[0] ?? ''
+      if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return null
+      const bytes = Buffer.from(await r.arrayBuffer())
+      return bytes.length > 2000 && bytes.length < 6e6 ? { ...f, bytes, type } : null
+    } catch { return null }
+  }))
+  return got.filter(Boolean).map((f) => ({ ...f, data: `data:${f.type};base64,${f.bytes.toString('base64')}` }))
+}
+
+export function photos({ core, dir, find = async (words) => withPictures(await search(words)), web = async (words) => fromWeb(await core.images(words)) }) {
   mkdirSync(dir, { recursive: true })
   const usedIn = new Map() // question -> pages of the photos it already shows, so none appears twice
   const running = new Map()
@@ -80,15 +96,16 @@ export function photos({ core, dir, find = async (words) => withPictures(await s
     let last = null
     let busy = false
     for (const round of [1, 2]) {
-      const found = await find(words).catch((e) => { note(`${o.query}: ${e.message}`); busy = true; return [] })
+      // The second search goes to the open web: products and new things are rarely on Wikimedia.
+      const found = await (round === 1 ? find : web)(words).catch((e) => { note(`${o.query}: ${e.message}`); busy = true; return [] })
       const fresh = found.filter((f) => !used.has(f.page))
       last = await core.choose({ ...o, found: fresh })
       const f = last.choice ? fresh[last.choice - 1] : null
       note(`${o.query}: ${f ? `chose ${f.title.slice(0, 60)}` : 'none fits'} of ${fresh.length}. ${last.seen}`, last.ms)
       if (f && !used.has(f.page)) { used.add(f.page); return save(f.bytes, { made: false, credit: f.credit, page: f.page }) }
       // A scene is drawn right away; only for a real thing is a second search worth the wait.
-      if (last.kind === 'scene' || !last.again || last.again === words || busy) break
-      words = last.again
+      if (last.kind === 'scene' ) break
+      words = last.again || words
     }
     if (last.kind !== 'scene' || !last.draw) return { none: true, busy, notes, ms: Math.round(performance.now() - s) }
     let wish = last.draw

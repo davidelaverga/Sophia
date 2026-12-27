@@ -6,8 +6,8 @@ img, svg, canvas { display: block; max-width: 100%; }
 button, input { font: inherit; color: inherit; background: none; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
-body { height: 100vh; color: var(--text); background: linear-gradient(160deg, #f3f0f9 45%, #e9e3f4); font: 400 15px/22px Inter, system-ui, sans-serif; }
-main { max-width: 1080px; margin: 0 auto; padding: 20px 24px; display: grid; gap: 14px; }
+body { min-height: 100vh; color: var(--text); background: linear-gradient(160deg, #f3f0f9 45%, #e9e3f4); font: 400 15px/22px Inter, system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 24px; display: grid; gap: 14px; }
 header { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
 h1 { font-size: 22px; line-height: 28px; font-weight: 600; }
 header p { color: var(--soft); max-width: 76ch; }
@@ -15,14 +15,25 @@ header p { color: var(--soft); max-width: 76ch; }
 #talk:disabled { opacity: .5; }
 #talk:focus-visible, #type :focus-visible, #stage:focus-visible { outline: 2px solid var(--halo); outline-offset: 2px; }
 
-#stage { height: calc(100vh - 250px); min-height: 340px; overflow-y: auto; background: #fff; border-radius: 22px; box-shadow: 0 18px 48px #3c286e26; }
-.view { background: #fff; padding: 28px; max-width: 816px; margin: 0 auto; }
+#stage { height: calc(100vh - 250px); min-height: 340px; overflow-y: auto; scroll-behavior: smooth; }
+.desk { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; }
+#list { overflow-y: auto; max-height: calc(100vh - 250px); }
+#list ol { list-style: none; display: grid; gap: 4px; }
+#list button { text-align: left; width: 100%; padding: 9px 12px; border-radius: 12px; font-size: 14px; line-height: 19px; color: var(--soft); }
+#list button:hover { background: #ffffff80; }
+#list button[aria-current] { background: #fff; color: var(--text); font-weight: 600; }
+.view { background: #fff; padding: 28px; }
+.entry { max-width: 860px; margin: 0 auto 28px; background: #fff; border-radius: 22px; padding: 22px 28px 26px; box-shadow: 0 8px 28px #3c286e14; scroll-margin-top: 4px; }
+.entry:last-child { min-height: calc(100vh - 262px); }
+.asked { font-size: 13px; color: var(--violet); padding-bottom: 14px; }
+.sources { font-size: 12px; line-height: 19px; color: var(--soft); padding-top: 18px; }
+.sources a { text-decoration: underline; text-underline-offset: 2px; }
 .empty { color: var(--soft); text-align: center; padding: 120px 0; }
 .aside { position: fixed; left: -4000px; top: 0; }
 .pose + .pose { margin-top: 28px; }
 .which { font-size: 12px; color: #777; }
 /* Status colours a drawing can use on white and on tints: the repo's "info" is plain black and hides labels. */
-.view [data-theme], .view { --iui-info: #1f62c9; --iui-info-soft: #e6effc; --iui-range-thumb: #5546b8; --openui-font-body: Inter, system-ui, sans-serif; }
+.view [data-theme], .shown [data-theme], .shown, .view { --iui-info: #1f62c9; --iui-info-soft: #e6effc; --iui-range-thumb: #5546b8; --openui-font-body: Inter, system-ui, sans-serif; }
 .slot { width: 100%; min-width: 0; }
 .slot .iui-image { max-height: 420px; }
 .slot figcaption { font-size: 11px; line-height: 16px; color: #6b6776; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -45,8 +56,9 @@ summary { cursor: pointer; min-height: 28px; }
 #mirror canvas { max-width: 720px; width: 100%; border-radius: 12px; margin-top: 8px; }
 @media (max-width: 760px) {
   main { padding: 14px; }
-  header, .bar { grid-template-columns: minmax(0, 1fr); }
-  .view { padding: 18px; }
+  #list { display: none; }
+  header, .bar, .desk { grid-template-columns: minmax(0, 1fr); }
+  .entry { padding: 18px; }
   #orb { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }

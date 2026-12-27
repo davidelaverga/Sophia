@@ -11,7 +11,8 @@ export function split(text: string, done: boolean): { code: string; steps: Step[
   const code: string[] = []
   for (const l of lines) {
     const at = l.trim().match(/^\/\/\s*SAY\s+(\{.*\})$/)
-    if (!at) { code.push(l); continue }
+    // The language finds with three arguments; a fourth, such as "==", would empty the part.
+    if (!at) { code.push(l.replace(/(@Find\(\s*\$?\w+\s*,\s*"\w+"\s*,)\s*"=="\s*,/g, '$1')); continue }
     try {
       const s = JSON.parse(at[1]!)
       if (typeof s.say === 'string' && typeof s.part === 'string') steps.push({ part: s.part, say: s.say, set: s.set && typeof s.set === 'object' ? s.set : {} })
@@ -62,6 +63,22 @@ export function reader(schema: LibraryJSONSchema) {
     const { meta } = parser.parse(`root = Col([${part}])\n${own}`)
     return [...meta.unresolved.map((n) => `the name ${n} is used but never defined`), ...meta.errors.map((e) => `${e.component}: ${e.message}`)]
   }
+}
+
+/** Names a part uses that have not been written yet. While the page is still arriving that is no fault. */
+export function missing(code: string, part: string): boolean {
+  const all = statements(code)
+  const seen = new Set<string>()
+  const go = (n: string): boolean => {
+    if (seen.has(n)) return false
+    seen.add(n)
+    if (!all.has(n)) return true
+    const bare = all.get(n)!.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/^\$?\w+\s*=/, '')
+    // Lists and arguments hold plain names; keys end in a colon, functions in a bracket, loop names stand in quotes.
+    const loops = [...all.get(n)!.matchAll(/@Each\([^"]*"(\w+)"/g)].map((m) => m[1])
+    return [...bare.matchAll(/(?<![\w.@$])(\$?[A-Za-z_]\w*)(?!\w*\s*[:(])/g)].some((m) => !['true', 'false', 'null', ...loops].includes(m[1]!) && go(m[1]!))
+  }
+  return go(part)
 }
 
 export const patch = (code: string, change: string) => (code ? mergeStatements(code, change) : change)
