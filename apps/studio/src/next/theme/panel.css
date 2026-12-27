@@ -40,6 +40,9 @@
   --vn-motion-duration-panel-slides: 420ms;
   /* Something that goes across, as slowly as it is followed. */
   --vn-motion-duration-panel-crosses: 1100ms;
+  /* For so long what is drawn a moment after its page is waited for (room-look/one-take.css). */
+  --vn-motion-duration-take-waits: 1400ms;
+  --vn-motion-easing-take-waits: step-end;
   /* The page as it makes way. */
   --vn-motion-duration-panel-room: 620ms;
   --vn-motion-easing-panel-room: cubic-bezier(0.36, 0.08, 0.12, 1);

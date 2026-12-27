@@ -14,6 +14,7 @@ import { accountOf } from '../../app/auth-callback.ts'
 import { sendMagicLink, verifyEmailCode, type AuthState } from '../../app/auth.ts'
 import type { WayInProps } from '../../app/way.ts'
 import { Mark } from '../../app/Mark.tsx'
+import { herIs } from '../../app/one-take.ts'
 import { openWay, whereLeft, type At, type Rects } from '../../app/passage.ts'
 import { askedAs, remembered, rememberIfAsked } from '../../app/remembered.ts'
 import { isEvening } from '../../app/time-words.ts'
@@ -119,7 +120,8 @@ function usePassage(
         if (!el || el.dataset.goes !== undefined || el.style.display === 'none') return
         free()
         el.dataset.goes = ''
-        her()?.go(() => middle(document.querySelector(MARK)))
+        // To where she is in the place there is, or, where she isn't in it, to the app's own mark.
+        her()?.go(() => herIs() ?? middle(document.querySelector(MARK)))
         setTimeout(onOver, GOES)
       },
     })

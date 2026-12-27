@@ -18,6 +18,8 @@ import {
   usePopover,
 } from '@sophia/ui'
 import { actInCall, muteEveryoneInCall } from '../../api/client.ts'
+import { Someone } from '../../app/panel/Someone.tsx'
+import { grows } from '../../app/panel/worn.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { useMembership } from '../access/useAccess.ts'
@@ -187,6 +189,7 @@ function PersonRow({ person: p, host, level, levels, pending, failed, onAct, onL
   const acts = host && !p.local && p.standing !== 'guest' && p.standing !== 'unknown'
   return (
     <li className="person">
+      {grows() && <Someone id={p.identity} shown={{ name, displayName: name }} size={36} />}
       <span className="person-name">{`${name}${p.local ? ' · you' : ''}`}</span>
       <span className="person-role">{STANDING[p.standing]}</span>
       <span role="img" className="person-mic" aria-label={p.micOn ? 'Microphone on' : 'Microphone off'}>
@@ -216,6 +219,7 @@ function Outside({ presence }: { presence: RoomPresence }) {
     <ul className="people people-outside" aria-label="People in the call">
       {presence.people.map((a, i) => (
         <li key={`${a.name}-${String(i)}`} className="person">
+          {grows() && <Someone id={a.name} shown={{ name: a.name, displayName: a.name }} size={36} />}
           <span className="person-name">{a.guest ? `${a.name} · guest` : a.name}</span>
         </li>
       ))}

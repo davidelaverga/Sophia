@@ -20,7 +20,8 @@
   filter: var(--vn-shadow-panel-drop);
   pointer-events: none;
 }
-.sheet-backdrop[data-grows] > .sheet {
+.sheet-backdrop[data-grows] > :is(.sheet, .palette),
+:root[data-next-room][data-theme] :is(.side-panel, .report-pane) {
   --sheet-top: 24px;
   --sheet-plane: var(--panel-paper);
   --text: var(--panel-ink);
@@ -55,6 +56,9 @@
   --r-2: 14px;
   --r-3: 18px;
   --r-4: 22px;
+  color: var(--panel-ink);
+}
+.sheet-backdrop[data-grows] > .sheet {
   right: auto;
   bottom: auto;
   width: min(420px, 100% - 28px);
@@ -1289,12 +1293,13 @@
     .stage-corner,
     .ledge,
     .map-roll,
+    .map-roll-on > *,
     .map-top,
     .map-as,
     .map-room,
     .map-field,
     .c3-space > :not(.c3-body),
-    .self > :not(canvas, .self-tint, .self-glow),
+    .self > :not(canvas, .self-tint, .self-glow, .self-her),
     .shell > :is(.page, main):not(.mapped),
     .ws-stage > :not(.map-model),
     .keys-tip
@@ -1313,9 +1318,10 @@
     .lobby,
     .her-name,
     .map-roll,
+    .map-roll-on > *,
     .map-top,
     .c3-space > :not(.c3-body),
-    .self > :not(canvas, .self-tint, .self-glow),
+    .self > :not(canvas, .self-tint, .self-glow, .self-her),
     .shell > :is(.page, main):not(.mapped),
     .ws-stage > :not(.map-model),
     .keys-tip
@@ -1346,9 +1352,6 @@
 }
 .studio::after {
   width: min(var(--panel-right, 0px), var(--panel-most));
-}
-:root[data-next-room] .map[data-order='knowledge'] {
-  --panel-most: 300px;
 }
 :root[data-next-room] :is(.map, .places .c3-space, .ws:not([data-section='studio']) > .ws-stage) {
   margin-right: min(var(--panel-right, 0px), var(--panel-most, 100vw));

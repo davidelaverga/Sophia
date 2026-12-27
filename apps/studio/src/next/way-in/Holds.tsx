@@ -1,5 +1,6 @@
 // What the one piece holds at each step (Piece.tsx): the address, another way than it, how Sophia works, its code, a link's question,
 // or that what they came for is opening.
+import { parseRoute, type Place } from '../../app/route.ts'
 import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react'
 import type { AuthState } from '../../app/auth.ts'
 import { PasskeyLink, usePasskeySignIn } from '../../app/PasskeySignIn.tsx'
@@ -11,6 +12,13 @@ import { Works } from './Scene.tsx'
 import { Sent } from './Sent.tsx'
 import type { Ports, useAddress } from './use-door.ts'
 import { forgotten, offers, opening, stillOpening, WORDS, type At, type Step } from './words.ts'
+
+/** Where the address goes. */
+function goesTo(home: boolean): Place | 'project' {
+  if (home) return 'home'
+  const { projectId, place } = parseRoute(window.location.pathname)
+  return projectId === null ? place : 'project'
+}
 
 interface Props {
   auth: AuthState
@@ -28,7 +36,7 @@ function Offer({
   onDecline,
 }: Pick<Props, 'onAccept' | 'onDecline'> & { account: string; slow: boolean }) {
   const [going, setGoing] = useState(false)
-  if (going || slow) return <Opens words={opening('loading', true)} />
+  if (going || slow) return <Opens words={opening('loading', 'home')} />
   return (
     <>
       <h1 className="wi-title">{WORDS.offer}</h1>
@@ -157,5 +165,5 @@ export function Holds({
     return <Sent {...ports} email={address.email} known={who?.email === address.email} onOther={onBack} />
   if (auth.status === 'link_offer')
     return <Offer account={auth.account} slow={auth.slow ?? false} {...{ onAccept, onDecline }} />
-  return step === 'opening' && said ? <Opens words={opening(auth.status, home)} /> : null
+  return step === 'opening' && said ? <Opens words={opening(auth.status, goesTo(home))} /> : null
 }

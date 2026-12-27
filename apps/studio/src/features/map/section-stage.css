@@ -565,41 +565,41 @@
   }
 }
 
-/* The talk of a person's own space, over a floor with the window's light on it: what each says is a slab of its own, hers
+/* The talk of a person's own space, where it isn't face to face, over a floor with the window's light on it: what each says is a slab of its own, hers
    as what is built is and theirs warm as what is theirs is, all from one edge as a transcript. The room is lit already. */
-:root[data-world] .places .c3-ambient {
+:root[data-world] .places:not([data-face]) .c3-ambient {
   display: none;
 }
-:root[data-world] .places .msg .body {
+:root[data-world] .places:not([data-face]) .msg .body {
   --front: var(--vn-color-map-under-way-side);
   padding: 13px 18px;
   border-radius: var(--vn-radius-tile);
   background: var(--vn-color-map-built);
   box-shadow: var(--vn-shadow-slab);
 }
-:root[data-world] .places .msg.me .body {
+:root[data-world] .places:not([data-face]) .msg.me .body {
   --front: var(--vn-color-map-yours-side);
   background: var(--vn-color-map-yours);
   color: var(--vn-color-ink-primary);
 }
-:root[data-world] .places .msg .c3-who {
+:root[data-world] .places:not([data-face]) .msg .c3-who {
   translate: 0 13px;
 }
 @media (hover: hover) {
-  :root[data-world] .places .msg :is(.at, .note-this, .c3-copy) {
+  :root[data-world] .places:not([data-face]) .msg :is(.at, .note-this, .c3-copy) {
     translate: 0 13px;
   }
 }
 /* What a person writes to Sophia in their own space goes in the field it goes in on Home. */
-:root[data-world] .places .ps-composer .message-bar,
-:root[data-world] .places .ps-composer .message-bar:focus-within {
+:root[data-world] .places:not([data-face]) .ps-composer .message-bar,
+:root[data-world] .places:not([data-face]) .ps-composer .message-bar:focus-within {
   padding: 6px 8px 6px 18px;
   border: 0;
   border-radius: 26px;
   background: var(--vn-color-map-sheet);
   box-shadow: var(--vn-shadow-map-field);
 }
-:root[data-world] .places .ps-composer .message-bar:focus-within {
+:root[data-world] .places:not([data-face]) .ps-composer .message-bar:focus-within {
   box-shadow: var(--vn-shadow-map-field-asking);
 }
 
@@ -613,7 +613,7 @@
     var(--vn-motion-duration-map-drift) backwards;
 }
 /* What is said there waits for the room, which has a board for it (set/set.css): it is never first said over the table. */
-:root[data-world] .room-stage > .sophia-line {
+:root[data-world] .room-stage > :is(.sophia-line, .her-name) {
   animation: ws-her var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) var(--vn-motion-duration-map-drift)
     backwards;
 }
@@ -628,7 +628,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-world] .room-stage > :is(.light, .sophia-line) {
+  :root[data-world] .room-stage > :is(.light, .sophia-line, .her-name) {
     animation: none;
   }
 }

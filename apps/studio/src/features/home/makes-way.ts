@@ -7,6 +7,8 @@ import { Spring } from '../../app/spring.ts'
 const [AIR, LEAST] = [26, 0.62]
 /** With a panel at its foot there is what is over it. */
 const LOW = 0.45
+/** Under what stands in the middle of the window it only goes back. */
+const BACK = 0.93
 const QUIET = 'quiet'
 
 interface Piece {
@@ -26,8 +28,9 @@ interface Way {
 }
 
 /** What is left of the window once the panel has its part: the side with more of it. */
-function wayFor({ to }: Taken, page: DOMRect): Way {
+function wayFor({ to, middle }: Taken, page: DOMRect): Way {
   const [w, h] = [window.innerWidth, window.innerHeight]
+  if (middle) return { scale: BACK, x: w / 2, y: h * 0.42 }
   if (to.w > w * 0.8) {
     const scale = Math.max(LOW, Math.min(1, (to.y - AIR) / Math.max(1, Math.min(page.bottom, h) - page.top)))
     return { scale: Math.max(0.8, scale), x: w / 2, y: Math.max(0, page.top) }

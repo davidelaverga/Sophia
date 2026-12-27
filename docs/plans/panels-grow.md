@@ -67,5 +67,5 @@ closes, that the page behind has no words and gets them back, and that what trav
 
 ## Not in it yet
 
-The report's viewer, chat, people and the brief, the public pages, notices and tips, the palette, and the full views. They come after, in that
-order of what is most seen.
+The public pages, notices and tips, and the full views. The chat, who is in the call, the brief, a report and what is asked by name are, since the same day:
+`one-canvas.md`.

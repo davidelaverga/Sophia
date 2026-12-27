@@ -1,0 +1,75 @@
+/* What one leaves, on its way out over what comes (app/one-take.ts): a copy of the page as it stood, that nobody reads nor presses. */
+:root[data-next-room] [data-leaves][data-leaves][data-leaves][data-leaves] {
+  position: fixed;
+  z-index: 31;
+  overflow: visible;
+  min-height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+:root[data-next-room]
+  [data-leaves][data-leaves][data-leaves][data-leaves]:is([data-leaves='over'], [data-leaves='ground']) {
+  z-index: 30;
+}
+/* It is as it was: nothing in it begins again. */
+[data-leaves],
+[data-leaves] * {
+  animation: none !important;
+  transition: none !important;
+}
+canvas[data-leaves],
+[data-leaves='ground'] {
+  inset: 0;
+}
+canvas[data-leaves] {
+  width: 100vw;
+  height: 100vh;
+}
+/* From one section to the next only what is between the bar and the foot is another: the room as it was is behind the page, and what
+   was said on it over that. */
+:root[data-next-room] canvas[data-leaves='room'][data-leaves][data-leaves][data-leaves] {
+  z-index: -1;
+}
+:root[data-next-room] [data-leaves='room'][data-only][data-leaves][data-leaves][data-leaves] {
+  z-index: 3;
+  background: none;
+}
+/* Unseen, and still there: what is under the bar stands where it stood. The name of the one that comes is in the place of this one's. */
+[data-leaves][data-only]
+  :is(
+    .topbar,
+    .map-top,
+    .lobby,
+    .ledge,
+    .dock-wrap,
+    .stage-corner,
+    .room-tools,
+    .map-as,
+    .map-room,
+    .map-field,
+    .side-panel
+  ) {
+  visibility: hidden;
+}
+
+/* What stood beside it goes by itself, and Sophia is in the picture of the room. */
+[data-leaves] :is(.side-panel, .report-pane, .panel-paper, .room-stage > .light) {
+  visibility: hidden;
+}
+
+/* Between one's own space and one's projects nothing else goes out under what does. */
+:root[data-take] .places[data-place='work'] > .c3-space.you,
+:root[data-take] .places[data-place='personal'] > .c3-space.job {
+  visibility: hidden;
+}
+
+/* The rooms are drawn a moment after the page is: until then their list isn't told as one, unless they don't come. */
+:root[data-world][data-next-room] .places:not([data-face], :has(> .ws)) > .c3-space.job > * {
+  animation: take-waits var(--vn-motion-duration-take-waits) var(--vn-motion-easing-take-waits) backwards;
+}
+@keyframes take-waits {
+  from,
+  to {
+    opacity: 0;
+  }
+}

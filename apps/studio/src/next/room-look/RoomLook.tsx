@@ -7,6 +7,9 @@ import '../theme/board.css'
 import './face.css'
 import '../theme/panel.css'
 import './panel.css'
+import './beside.css'
+import './palette.css'
+import './one-take.css'
 
 export default function RoomLook(): null {
   useLayoutEffect(() => wearRoomLook(), [])

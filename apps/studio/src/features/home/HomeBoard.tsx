@@ -12,7 +12,7 @@ import { comesFor, type Came } from '../../app/came.ts'
 import { useNow } from '../../app/use-now.ts'
 import { useMaking } from '../personal/face/making.ts'
 import { dayOf, type Day, type Mine } from '../map/day.ts'
-import { seatOf } from '../map/set/seat.ts'
+import { seatOf, seatsAhead } from '../map/set/seat.ts'
 import type { Shelved } from '../map/shelf.ts'
 import { useShelved } from '../map/use-shelved.ts'
 import { useSpaceGlance } from '../personal/usePersonal.ts'
@@ -162,6 +162,7 @@ function useEnter(
 ) {
   // Whoever is here came for nothing yet.
   useEffect(() => comesFor(null), [])
+  useEffect(() => seatsAhead(projects.map((p) => p.projectId)), [projects])
   const into = (why: For) => (projectId: string, from: HTMLElement) => {
     const at = projects.findIndex((p) => p.projectId === projectId)
     comesFor(whyOf(why, projects[at], changed[at] ?? NONE))

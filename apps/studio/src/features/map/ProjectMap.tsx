@@ -292,6 +292,7 @@ function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) 
 }
 
 const PHONE = '(max-width: 719px)'
+const FEW = 720
 /** Beside the switch there isn’t the width even for how many are in the call. */
 const SMALL = '(max-width: 379px)'
 
@@ -337,6 +338,12 @@ function useRoomy(order: Order, goals: number) {
   return { room, clear: room && straight }
 }
 
+/** Beside something that is read, the goals have no more room than a hand gives them, and are set out as there. */
+function useNarrow(order: Order, size: Size | null): boolean {
+  const hand = useMedia(PHONE)
+  return hand || (order === 'goals' && size !== null && size.w < FEW)
+}
+
 function useOrdered(props: StageProps, { where, size, pages, list, seats: who }: Ordering) {
   const { order, snapshot, board, projectId, identity } = props
   const { islands: planned, records } = useChart(snapshot, board)
@@ -348,7 +355,7 @@ function useOrdered(props: StageProps, { where, size, pages, list, seats: who }:
   }, [planned, given, order, identity.token])
   useForYouTold(projectId, identity, planned)
   const tasks = tasksRead(props)
-  const narrow = useMedia(PHONE)
+  const narrow = useNarrow(order, size)
   const [year] = useState(() => new Date().getFullYear())
   const open = order === 'map' ? { pages } : {}
   const seats = useMemo(() => seatedAt(who), [who])

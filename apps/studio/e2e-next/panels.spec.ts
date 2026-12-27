@@ -158,7 +158,9 @@ const wordsBehind = (page: Page) =>
       for (let up: Element | null = el; up; up = up.parentElement) {
         // Only to be heard: a box of a pixel.
         if (up.clientWidth === 1 && up.clientHeight === 1) return false
-        there *= Number(getComputedStyle(up).opacity)
+        // One without a box of its own hides nothing.
+        const { opacity, display } = getComputedStyle(up)
+        if (display !== 'contents') there *= Number(opacity)
       }
       return there > 0.05 && el.checkVisibility({ visibilityProperty: true })
     }

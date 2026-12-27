@@ -19,7 +19,7 @@
 import { CITED_OPTIONS_KEY } from './cited-text-data.ts'
 import '@fontsource-variable/geist/wght.css'
 import '@fontsource-variable/geist-mono/wght.css'
-import { StrictMode } from 'react'
+import { Fragment, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '../src/app/App.tsx'
 import { SkipLink } from '../src/app/SkipLink.tsx'
@@ -416,12 +416,15 @@ browserScreens.start()
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html must contain #root')
 
+// `once=1`: each part is mounted once, as it is where the app is built: how one place goes to another is filmed so.
+const Whole = new URLSearchParams(window.location.search).get('once') === '1' ? Fragment : StrictMode
+
 createRoot(root).render(
-  <StrictMode>
+  <Whole>
     <SkipLink />
     <p className="fixture-label" role="note" data-simulated>
       Simulated — the Studio app, signed in by a synthetic Auth service, no account
     </p>
     <App />
-  </StrictMode>,
+  </Whole>,
 )
