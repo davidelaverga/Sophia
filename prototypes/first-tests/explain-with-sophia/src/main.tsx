@@ -51,9 +51,10 @@ function Stage() {
   ))
 }
 let status = 'Writing the page'
+let inView = 0 // the explanation in the middle of the screen
 function List() {
   useSyncExternalStore((f) => { seen.add(f); return () => seen.delete(f) }, () => version)
-  return <ol>{kept.map((e) => <li key={e.id}><button onClick={() => show(e.id)} aria-current={e === page || undefined}>{e.title || e.question}</button></li>)}</ol>
+  return <ol>{kept.map((e) => <li key={e.id}><button onClick={() => show(e.id)} aria-current={e.id === inView || undefined}>{e.title || e.question}</button></li>)}</ol>
 }
 /** Moves only the explanations, never the window around them. */
 function reveal(e: HTMLElement | null) {
@@ -103,6 +104,7 @@ async function write(question: string, change: boolean, how: { depth: string; so
     looks = new Map()
     status = 'Writing the page'
     changed()
+    inView = page.id
     setTimeout(() => show(page.id), 60)
   }
   page.writing = true
@@ -166,7 +168,7 @@ const bare = (s: string) => s.replace(/\s+/g, '')
 async function examine(part: string, id: number, its: Step[]) {
   const s = performance.now()
   try {
-    for (const round of [1, 2]) {
+    for (const round of [1, 2, 3]) {
       const errors = check(page.code, part)
       const text = closure(page.code, part)
       if (!errors.length && !/\b(Svg|Chart|SearchImage|Table|Map|HtmlView|Grid|Row)\(/.test(text)) break
@@ -179,7 +181,7 @@ async function examine(part: string, id: number, its: Step[]) {
       if (page.id !== id) return
       note(`Looked at ${part}: ${r.ok ? 'right' : r.problem}`, { ms: r.ms, seen: r.seen, fix: r.fix })
       if (r.ok) break
-      const next = r.fix && round === 1 ? patch(page.code, split(r.fix, true).code) : null
+      const next = r.fix && round < 3 ? patch(page.code, split(r.fix, true).code) : null
       if (!next || !partsOf(next).includes(part) || check(next, part).length > errors.length) {
         looks.set(part, { state: 'faulty', problem: r.problem ?? r.seen })
         return
@@ -327,7 +329,12 @@ function watched() {
   const mid = $('stage').getBoundingClientRect().top + $('stage').clientHeight / 2
   return [...$('view').querySelectorAll<HTMLElement>('.entry')].findLast((e) => e.getBoundingClientRect().top < mid) ?? null
 }
-$('stage').addEventListener('scroll', () => { if (watched() !== at) dirty = true })
+$('stage').addEventListener('scroll', () => {
+  const e = watched()
+  if (e !== at) dirty = true
+  const id = Number(e?.id.slice(1) ?? 0)
+  if (id !== inView) { inView = id; changed() }
+})
 async function look() {
   const open = $<HTMLDetailsElement>('sees').open
   if (dirty && (calling() || open)) { dirty = false; at = watched(); if (at) whole = await shot(at).catch(() => whole) }

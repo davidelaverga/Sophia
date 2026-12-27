@@ -11,7 +11,7 @@ You need Node 22 or later, Chrome, a microphone, and an OpenAI key. Nothing has 
 3. Run `node server.mjs`.
 4. Open http://localhost:4752 in Chrome and press **Start talking**.
 
-Spending stops at $5 each time it is started. For another limit, run `LIMIT=1 node server.mjs`. The running total shows in the terminal.
+Spending stops at $4.50 each time it is started. For another limit, run `LIMIT=1 node server.mjs`. The running total shows in the terminal.
 
 ## Things to try
 
@@ -47,14 +47,14 @@ When a call ends, the words, the times and the page are saved in `sessions/` in 
 ## How it answers
 
 - Every explanation stays. A new subject is added below, small wishes change the one they belong to, and the list on the left goes back to any of them.
-- One main visual for each answer; the rest is explained in words. Technical questions go deeper than everyday ones.
+- Words and visuals take turns: a short text, a diagram, a short text, an interactive figure, a short text. At most one diagram for each answer, and one or two figures the person can play with. Everyday questions start with the figure.
 - For products, projects and recent things the sources are read first and listed under the explanation. The diagram rules follow [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT).
 - Photos that Wikimedia does not have are searched on the open web, looked at in the same way and shown with their source.
 - A part is only checked once everything it uses has been written, and a repair changes only the wrong pieces.
 
 ## Tested so far
 
-With the real models and typed words: the Omi architecture, moon, savings, heart, violin and sky questions, with follow-ups and a change. Understanding what is wanted: 55 written requests, ten of them from a real call. With a stand-in: pausing, interrupting, going on, a change while she writes, several explanations, going back. Not tested yet: this version with the real voice, and showing photos from the web.
+With the real models and typed words: the Omi architecture, Raft, moon, savings, heart, violin and sky questions, with follow-ups and a change. Understanding what is wanted: 55 written requests, ten of them from a real call. With a stand-in: pausing, interrupting, going on, a change while she writes, several explanations, going back. Not tested yet: this version with the real voice, and showing photos from the web.
 
 ## Built from
 
