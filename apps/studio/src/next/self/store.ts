@@ -1,6 +1,7 @@
 // What there is now in the person's own space, besides the talk that is served: what she is doing, what she asks, what was said aloud, what
 // she made, and what of it is open. One for the page, for what she made stays as one goes Home and back. Outside React.
 import { useSyncExternalStore } from 'react'
+import { goesWithAccount } from '../../app/own-things.ts'
 import type { Near } from '../../features/personal/face/told.ts'
 import type { Taste } from './taste.ts'
 import type { Thing, Where, Who } from './types.ts'
@@ -152,3 +153,8 @@ export const newKey = (): string => {
   keys += 1
   return `self-${String(keys)}`
 }
+
+// What was said and made one to one is that person's alone.
+goesWithAccount(() => {
+  self = NEW
+})

@@ -68,8 +68,10 @@ describe('the figure of whoever is in the call', () => {
     data({ figure: THEIRS }, { identity: 'sophia', metadata: '{"sophia":true}' })
     data({ figure: MINE }, LUCIA, 'another')
     assert.deepEqual([figureOf('ana'), figureOf('sophia'), figureOf('lucia')], [null, null, THEIRS])
-    // Put away, they are their light again.
-    data({ figure: null })
+    // Put away, they are their light again; changed over and over, the last of it is what is seen, a moment later.
+    for (const figure of [MINE, THEIRS, null]) data({ figure })
+    assert.deepEqual(figureOf('lucia'), THEIRS)
+    mock.timers.tick(400)
     assert.equal(figureOf('lucia'), null)
   })
   it('answers whoever asks, them alone, and no more than once a second', () => {

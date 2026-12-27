@@ -20,6 +20,7 @@ import { useForYou } from '../../app/for-you.ts'
 import { CONVERSATIONS, KNOWLEDGE_WORK, VISION } from '../../app/vision.ts'
 import { SEARCHABLE } from '../../api/search.ts'
 import { hintBefore } from '../conversation/message-before.ts'
+import { offerToRoom } from '../conversation/words-offered.ts'
 import { ProjectGoProvider, useArrival } from './project-go.tsx'
 import { TaskDone } from './DoneHere.tsx'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
@@ -1067,7 +1068,7 @@ function ProjectBody(props: BodyProps) {
       <main className={pageClass(view, legacyWork, props.plans, canvas)} data-content>
         {/* A view that fails to draw says so in its place, its pulse too; the shell and the call stay (view-boundary.md). */}
         <ViewFailed view={view}>
-          {resources ?? <PageBody {...props} canvas={canvas} />}
+          {resources ?? <PageBody {...{ ...props, canvas, panel }} />}
           {legacyWork && !canvas.order && pulse}
         </ViewFailed>
       </main>
@@ -1214,9 +1215,9 @@ function pageClass(view: View, work: boolean, plans: BodyProps['plans'], { order
  * A page other than the room: Goals and Work list the goals (Tasks with each goal's plan), Knowledge its reports; the
  * views still to come say so.
  */
-function PageBody({ canvas, ...props }: BodyProps & { canvas: Canvas }) {
+function PageBody({ canvas, panel, ...props }: BodyProps & { canvas: Canvas; panel: RoomPanel }) {
   // One canvas from section to section: it stays, and its pieces take each one's order.
-  if (canvas.order) return <OnCanvas {...props} {...canvas} order={canvas.order} />
+  if (canvas.order) return <OnCanvas {...{ ...props, ...canvas, panel }} order={canvas.order} />
   return (
     <>
       <PageOf {...props} />
@@ -1270,7 +1271,7 @@ function Behind({ drawn, view, projectId, identity, room, snapshot, board, onSho
 }
 
 /** The project's canvas (docs/plans/project-map.md), in this section's order: a prototype behind its flag, and its own chunk. */
-function OnCanvas(props: BodyProps & Canvas & { order: Order }) {
+function OnCanvas(props: BodyProps & Canvas & { order: Order; panel: RoomPanel }) {
   if (!ProjectMap) return null
   const { order, toPage, tasksAsPage, onFlat, projectId, identity, snapshot, membership, board } = props
   return (
@@ -1282,6 +1283,11 @@ function OnCanvas(props: BodyProps & Canvas & { order: Order }) {
       onProjects={props.onWork}
       room={props.room}
       onRoom={() => props.onShow('studio')}
+      onAskInRoom={(question) => {
+        offerToRoom(question, 'sophia')
+        props.onShow('studio')
+        props.panel.write()
+      }}
       board={board}
       boardReading={props.boardReading === true}
       boardFailed={props.boardFailed === true}

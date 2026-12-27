@@ -361,7 +361,7 @@ export function HomeBoard(props: HomeBoardProps) {
   const board = useRef<HTMLDivElement>(null)
   const shape = useShape()
   const read = useDay(projects, identity)
-  const { now, day, shelved } = read
+  const { now, day, shelved, given: tasks } = read
   const { changed, briefs } = useChanged(props, read)
   const moment = useMoment(props, day, now)
   const { order, lead } = moment
@@ -395,7 +395,7 @@ export function HomeBoard(props: HomeBoardProps) {
     live: live && <Live project={live} onEnter={into('joins')} />,
     projects: (
       <Projects
-        {...{ projects, shelved, now }}
+        {...{ projects, shelved, now, tasks }}
         changed={changed.map(changedWords)}
         live={live?.projectId ?? null}
         begun={given.begun}

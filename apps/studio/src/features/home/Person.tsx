@@ -10,7 +10,8 @@ import './board.css'
 
 interface Props {
   account: string
-  name: string
+  /** Null while it isn't known yet: they are greeted, and by no other name meanwhile. */
+  name: string | null
   now: Date
   children?: ReactNode
 }
@@ -28,15 +29,19 @@ export function Person({ account, name, now, children }: Props) {
       style={{ ['--of' as string]: look ? TOP_COLOURS[look.colour] : undefined }}
     >
       <h1>
-        <span>{greeting(now)},</span> {name}
+        <span>
+          {greeting(now)}
+          {name !== null && ','}
+        </span>{' '}
+        {name}
       </h1>
       {drawn ? (
-        <Living look={look} className="hb-figure" name={name} />
+        <Living look={look} className="hb-figure" name={name ?? ''} />
       ) : (
         // Theirs is on its way: nobody else stands there meanwhile.
         !(look && figuresComing()) && (
           <span className="hb-initial" aria-hidden>
-            {name.charAt(0)}
+            {name?.charAt(0)}
           </span>
         )
       )}

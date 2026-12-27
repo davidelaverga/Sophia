@@ -159,6 +159,9 @@ function HomeOrPilot(props: {
 function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
   const { identity, routing, openProject, call, lock, setLock, out, actions } = props
   if (!NextHomeMount) return null
+  const onLock = () => setLock({ locked: true, by: 'you' })
+  // On its board the padlock is in the menu, and among the commands: Home shows what is personal too.
+  const own = lock.locked || !Cleared ? actions : { ...actions, lock: onLock }
   return (
     <Suspense key="pilot-home" fallback={null}>
       {lock.locked && Cleared && <Cleared />}
@@ -170,8 +173,8 @@ function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
         onSignIn={out.signOut}
         call={call ? { title: call.title, onReturn: () => routing.open(call.projectId) } : null}
         locked={lock.locked}
-        account={<AccountMenu identity={identity} where="project" actions={actions} />}
-        onLock={() => setLock({ locked: true, by: 'you' })}
+        account={<AccountMenu identity={identity} where="project" actions={own} />}
+        onLock={onLock}
       />
     </Suspense>
   )

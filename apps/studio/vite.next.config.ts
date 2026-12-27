@@ -25,6 +25,8 @@ process.env.VITE_SOPHIA_LIVE_SOURCES = off ? '0' : '1'
 // What Sophia makes, made on the board of the room (docs/plans/made-on-the-board.md): proposed, and answered by this page's
 // fixture only.
 process.env.VITE_SOPHIA_MAKINGS = off ? '0' : '1'
+// A question asked from the map begins a research: proposed, and answered by this page's fixture only.
+process.env.VITE_SOPHIA_MAP_ASK = off ? '0' : '1'
 // The project's map (docs/plans/project-map.md): a prototype, on this page only.
 process.env.VITE_SOPHIA_MAP = off ? '0' : '1'
 // The Studio loop's versions (VP-08) are framed from another origin than the Studio's, as a deployment's are: the same

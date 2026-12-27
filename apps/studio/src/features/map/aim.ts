@@ -101,7 +101,8 @@ function underOneAnother(boxes: readonly Box[], least: number, view: View): read
 
 /**
  * With one goal, what stands on it is in the middle of the window, and not the floor it keeps for more. Where each piece has
- * its name at its side, they are read as they lie.
+ * its name at its side, they are read as they lie. Where its own name goes as wide as its floor it is read whole: on a phone it goes no
+ * further than that leaves.
  */
 function amid(c: Camera, lands: readonly Land[], view: View): Camera {
   const [only, ...rest] = lands
@@ -111,8 +112,12 @@ function amid(c: Camera, lands: readonly Land[], view: View): Camera {
     view,
     only.spots.map((s) => boxAround([s])),
   )
-  const [y, middle] = [(all.top + all.bottom) / 2, (view.clear.left + view.w - view.clear.right) / 2]
-  return carry(c, view, { x: (all.left + all.right) / 2, y }, { x: middle, y })
+  const [from, to] = [view.clear.left, view.w - view.clear.right]
+  const [y, middle] = [(all.top + all.bottom) / 2, (all.left + all.right) / 2]
+  const { x, w = 0 } = only.name
+  const floor = only.box.right - only.box.left
+  const right = w >= floor && x === only.box.left ? onStageAll(c, view, [only.box]).right : from
+  return carry(c, view, { x: middle, y }, { x: middle + Math.min((from + to) / 2 - middle, to - right), y })
 }
 
 /** A section's own look at its lands: whole where they can be read, else, as on a phone, from the first of it on. */

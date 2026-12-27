@@ -543,6 +543,18 @@
   }
 }
 
+/* Who comes in is welcomed over the foot of the room, at its end: what the board says, and what a panel has, are read meanwhile. On a phone the
+   foot has all of the window, and the wall over it is free. */
+@media (min-width: 761px) {
+  :root[data-next-room][data-theme] .welcome-band {
+    top: auto;
+    bottom: calc(var(--floor) + var(--dock-h, 48px) + 28px);
+  }
+  :root[data-next-room][data-theme] .shell:has(.side-panel:not([hidden])) .welcome-band {
+    right: calc(min(380px, 42vw) + var(--gutter));
+  }
+}
+
 /* ── The foot of the room is one surface (docs/plans/one-place-two-ways.md) ──────────────────────────────────────────
    What stands on it (voice/Ledge.tsx) has none of its own: a press is told by its words, by what is lit, and by the light that
    goes with the hand. */

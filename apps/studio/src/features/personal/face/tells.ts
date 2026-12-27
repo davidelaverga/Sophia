@@ -3,24 +3,27 @@
 // what it is for.
 import { useSyncExternalStore } from 'react'
 import { canNotify } from '../../../app/notify.ts'
+import { ofOwner } from '../../../app/own-things.ts'
 import type { Tells } from './told.ts'
 
 const KEY = 'sophia.personal.tells'
+/** Each asks for themselves: nobody is told of what is another's on the same browser. */
+const mine = () => (ofOwner() ? `${KEY}.${ofOwner().slice(0, -1)}` : KEY)
 const heard = new Set<() => void>()
 const said = () => {
   for (const hear of heard) hear()
 }
 const kept = (): boolean => {
   try {
-    return localStorage.getItem(KEY) === '1'
+    return localStorage.getItem(mine()) === '1'
   } catch {
     return false
   }
 }
 function keep(on: boolean): void {
   try {
-    if (on) localStorage.setItem(KEY, '1')
-    else localStorage.removeItem(KEY)
+    if (on) localStorage.setItem(mine(), '1')
+    else localStorage.removeItem(mine())
   } catch {
     // Nothing is kept here: it is asked again next time.
   }

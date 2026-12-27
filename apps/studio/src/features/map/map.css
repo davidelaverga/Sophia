@@ -1671,6 +1671,11 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map[data-table] .land-count b {
   color: color-mix(in srgb, var(--you) 44%, var(--ink));
 }
+/* And in the evening's light on it, by its weight alone. */
+.map[data-table]:not([data-clear]) :is(.land-count b, .land-next[data-standing='yours'] b) {
+  color: var(--ink);
+  font-weight: 600;
+}
 /* How many more a column of the board holds: a press has all of them on it. */
 .land-more {
   position: absolute;

@@ -9,6 +9,8 @@ import type { Phase } from '../composer-view.ts'
 export interface Goes {
   turns: SpaceRead['turns']
   phase: Phase
+  /** She can answer here, as far as is known. */
+  can: boolean
   /** Since when what was written is on its way. */
   sending: number | null
   online: boolean
@@ -36,15 +38,16 @@ function rowsOf(turns: SpaceRead['turns']): readonly Row[] {
 }
 const WHY = { unsent: 'refused', unconfirmed: 'unconfirmed' } as const
 
-export function saysOf({ turns, phase, sending, online, written, at, send, open }: Goes): HerIs {
+export function saysOf({ turns, phase, can, sending, online, written, at, send, open }: Goes): HerIs {
   const now = rowsOf(turns)
-  const why = phase.kind === 'failed' && phase.why !== 'erased' ? WHY[phase.why] : null
+  // Where she can't answer at all, that is what is wrong, and sending it again isn't what helps.
+  const why = can && phase.kind === 'failed' && phase.why !== 'erased' ? WHY[phase.why] : null
   const is = told({
     now,
     online,
     listening: false,
     read: { state: 'ready', since: at },
-    can: true,
+    can,
     sending,
     unsent: why && { why, same: true },
     written,

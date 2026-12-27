@@ -169,7 +169,72 @@
   --vn-color-ink-on-ink: #1c1b1f;
 }
 
+/* What else of the Studio opens there, over the page or out of it, is of the evening too: a menu, a tip, a sheet, the palette, a field. The
+   roles they are drawn by are told here once, over the day's of the room (features/map/map-tokens.css). */
+[data-next].vh-home.vh-home[data-boards][data-evening],
+.places.places.places[data-face][data-evening],
+:root .places.places[data-face][data-evening] .places-bar,
+:root[data-next-room] body:has(:is(.vh-home[data-boards], .places[data-face])[data-evening]) > :not(#root) {
+  color-scheme: dark;
+  --text: #f4f1ec;
+  --text-2: #cbc7c3;
+  --text-3: #b3aeab;
+  --text-4: #8d8a89;
+  --text-sec: #b3aeab;
+  --line: rgb(255 255 255 / 0.1);
+  --line-2: rgb(255 255 255 / 0.16);
+  --line-3: rgb(255 255 255 / 0.24);
+  --void: #1c1b1f;
+  --plane: #26272c;
+  --plane-2: #2f3036;
+  --glass: #2f3036;
+  --surface-raised: #2f3036;
+  --surface-well: #393a41;
+  --sheet-plane: #26272c;
+  --control: #393a41;
+  --control-quiet: #393a41;
+  --field: #393a41;
+  --field-focus: #393a41;
+  --state-hover: rgb(255 255 255 / 0.09);
+  --veil: rgb(10 9 14 / 0.52);
+  --core: #f4f1ec;
+  --core-hover: #ffffff;
+  --on-core: #1c1b1f;
+  --halo: #a594ff;
+  --halo-text: #b9acff;
+  --warm: #f0b98c;
+  --teal: #7fd3b8;
+  --amber: #f0b878;
+  --rose: #f39ab4;
+  --ink-rgb: 244 241 236;
+  --halo-rgb: 165 148 255;
+  --halo-text-rgb: 185 172 255;
+  --warm-rgb: 240 185 140;
+  --teal-rgb: 127 211 184;
+  --amber-rgb: 240 184 120;
+  --rose-rgb: 243 154 180;
+  --shadow-rgb: 10 9 14;
+  --focus-ring: #a594ff;
+  --elev-menu: 0 16px 40px -12px rgb(10 9 14 / 0.6);
+  --elev-tip: 0 10px 24px -8px rgb(10 9 14 / 0.6);
+  --elev-sheet: -16px 0 40px -8px rgb(10 9 14 / 0.5);
+  --elev-toast: 0 16px 40px -12px rgb(10 9 14 / 0.6);
+  --vn-color-ink-primary: #f4f1ec;
+  --vn-color-ink-secondary: #b9b5b2;
+  --vn-color-ink-on-ink: #1c1b1f;
+  --vn-color-card-lead: #2f3036;
+  --vn-color-card-surface: #2f3036;
+  --vn-color-card-tile: #ffffff17;
+  --vn-color-violet-halo: #a594ff;
+  --vn-color-violet-text: #b9acff;
+  --vn-pill-primary: #f4f1ec;
+}
+
 [data-next].vh-home[data-boards][data-evening] .hb-lead {
+  color-scheme: light;
+  --text: #1d1a17;
+  --text-2: #4f4740;
+  --text-3: #6a6159;
   --hb-ink: #1d1a17;
   --hb-soft: #6a6159;
   --hb-paper: #fbf3e4;

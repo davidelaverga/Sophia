@@ -61,6 +61,7 @@ describe('what is said by her name of it', () => {
     saysOf({
       turns: [],
       phase: IDLE,
+      can: true,
       sending: null,
       online: true,
       written: false,
@@ -78,6 +79,13 @@ describe('what is said by her name of it', () => {
       acts.map(({ label }) => label),
       ['Send it again'],
     )
+  })
+  it('is that she can’t answer here, and not that something failed: sending it again is offered to nobody', () => {
+    for (const phase of [IDLE, { kind: 'failed', why: 'unsent' } as const]) {
+      const { says: words, acts } = says({ can: false, phase })
+      assert.equal(words, 'can’t answer right now')
+      assert.deepEqual(acts, [])
+    }
   })
   it('has one way on, where she couldn’t answer', () => {
     const { is, acts } = says({ turns: [turn(1, 'person', 'Hello', { reply: 'failed' })] })

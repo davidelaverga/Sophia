@@ -36,7 +36,7 @@ const wasCalled = () => {
   }
 }
 /** Until she was called to once on this device, how that is done is said by her. */
-export function useInvites(calls: boolean): string | null {
+export function useInvites(calls: boolean, talks: boolean): string | null {
   const [knows, setKnows] = useState(wasCalled)
   if (calls && !knows) setKnows(true)
   useEffect(() => {
@@ -48,5 +48,6 @@ export function useInvites(calls: boolean): string | null {
     }
   }, [knows])
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-  return knows ? null : touch ? 'Press me to talk or write' : 'Press me, or just type'
+  // Aloud only where there is a voice to talk with.
+  return knows ? null : !touch ? 'Press me, or just type' : talks ? 'Press me to talk or write' : 'Press me to write'
 }

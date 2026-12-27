@@ -1,11 +1,12 @@
 // The adapter boundary to json-render (with catalog.ts, the only file that touches its API). It maps the catalog's twelve
 // names to the components, answers json-render's own check of a spec, and renders one spec. Components know nothing of
 // json-render: they take plain props and callbacks, and this file turns events into them.
+// First, so that it is told how to read before the library is here (no-eval.ts).
+import { catalog } from './catalog.ts'
 import { defineRegistry, JSONUIProvider, Renderer } from '@json-render/react'
 import type { Spec } from '@json-render/core'
 import { Component, useMemo } from 'react'
 import type { ComponentType, ErrorInfo, ReactNode } from 'react'
-import { catalog } from './catalog.ts'
 import { Aside } from './components/Aside.tsx'
 import { Card } from './components/Card.tsx'
 import { ChangeList } from './components/ChangeList.tsx'
