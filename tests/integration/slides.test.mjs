@@ -196,8 +196,14 @@ test(
         Object.assign(p.layout, { table: [650, 180, 560, 300], chart: [30, 120, 560, 400], accent: 'cobalt' })
       else p.art[0][3] = 490
     }
+    next.slides[0].title = 'First\nSecond'
+    next.slides[0].art[0][7] = 'Group\nA'
     validate(next)
     for (const change of [
+      (p) => (p[0].title = 'A\rB'),
+      (p) => (p[0].lead = 'A\n\nB'),
+      (p) => (p[0].notes = 'A\nB'),
+      (p) => (p[0].art[0][7] = 'A\nB\nC\nD\nE'),
       (p) => (p[0].layout.title[0] = 1100),
       (p) => (p[0].layout.title[5] = 'invalid'),
       (p) => (p[0].layout.font = 'remote'),
@@ -215,7 +221,9 @@ test(
       h.save(j)
       const receipt = await h.produce(j)
       const file = h.read(op, receipt.sha)
-      assert.equal(inspect(file).workbook[2][1], 2)
+      const observed = inspect(file)
+      assert.equal(observed.workbook[2][1], 2)
+      assert.equal(observed.pages[0].title, input.slides[0].title)
       const panels = [1, 2, 3].map((n) => digest([op, n]))
       const capture = { ...receipt, pages: input.slides.map(digest), panels }
       const exposure = {

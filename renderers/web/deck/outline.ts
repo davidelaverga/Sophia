@@ -65,8 +65,10 @@ function keys(object: object, names: string) {
   assert(Object.getPrototypeOf(object) === Object.prototype)
   assert.deepEqual(Object.keys(object).toSorted(), names.split(' ').toSorted())
 }
-function label(t: unknown, limit: number) {
-  assert(typeof t === 'string' && t.trim() && t.length <= limit && !/\p{Cc}/u.test(t), 'invalid text')
+function label(t: unknown, limit: number, multiline = false) {
+  assert(typeof t === 'string' && t.trim() && t.length <= limit, 'invalid text')
+  const lines = multiline ? t.split('\n') : [t]
+  assert(lines.length <= 4 && lines.every((line) => line.trim() && !/\p{Cc}/u.test(line)), 'invalid text')
   return t
 }
 function unique(ids: string[]) {
@@ -103,10 +105,10 @@ export function expand(f: Facts, template: string) {
     return String(row.cells[Number(col)])
   })
 }
-function text(f: Facts, value: string, limit: number) {
-  const result = expand(f, label(value, limit))
+function text(f: Facts, value: string, limit: number, multiline = false) {
+  const result = expand(f, label(value, limit, multiline))
   assert(!/[{}]/.test(result), 'invalid binding')
-  label(result, limit)
+  label(result, limit, multiline)
 }
 function bounds(rect: unknown, height = 720) {
   assert(Array.isArray(rect) && rect.length === 4, 'expected x,y,width,height')
@@ -157,7 +159,7 @@ function shape(a: Shape, f: Facts, full: boolean) {
   inkName(ink)
   if (kind === 'label') {
     assert.equal(a.length, 9)
-    text(f, v, 82)
+    text(f, v, 82, full)
     assert(Number.isInteger(size) && size >= 14 && size <= (full ? 72 : 36))
   } else if (kind === 'polygon') {
     assert.equal(a.length, 8)
@@ -181,8 +183,8 @@ export const noteLimit = 850
 function page(p: Page, f: Facts) {
   const fields = 'id kind title lead notes' + (p.layout ? ' layout' : '')
   if (p.layout) checkLayout(p, p.layout)
-  text(f, p.title, 94)
-  text(f, p.lead, 160)
+  text(f, p.title, 94, !!p.layout)
+  text(f, p.lead, 160, !!p.layout)
   text(f, p.notes, noteLimit)
   if (['cover', 'close', 'figure'].includes(p.kind) || (p.layout && p.kind === 'data' && p.art !== undefined)) {
     keys(p, fields + ' art')

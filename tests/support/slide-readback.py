@@ -48,7 +48,7 @@ for number, entry in enumerate(xml(deck, root).findall('.//{*}sldId'), 1):
         if key in ('title', 'lead'):
             if key in page:
                 raise ValueError('duplicate label')
-            page[key] = text(shape)
+            page[key] = '\n'.join(text(p) for p in shape.findall('./{*}txBody/{*}p'))
     rels = xml(deck, path.join(path.dirname(part), '_rels', path.basename(part) + '.rels'))
     rel, = [r for r in rels if r.get('Type').endswith('/notesSlide') and not r.get('TargetMode')]
     notes = xml(deck, path.normpath(path.join(path.dirname(part), rel.get('Target'))))
