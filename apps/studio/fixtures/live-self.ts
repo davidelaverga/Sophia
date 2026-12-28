@@ -12,7 +12,7 @@ import { startHand } from './live-hand.ts'
 import './live.css'
 import { forgets, freeBy, isAwaited, later } from './live-later.ts'
 import { awayBy, awayWords, throwsAway } from './live-away.ts'
-import { isDrawnAsked } from './live-drawn.ts'
+import { isDrawnAsked, isWeekTold } from './live-drawn.ts'
 import { comesBack } from './live-kept.ts'
 import { isEnglish } from './live-language.ts'
 import * as said from './live-lines.ts'
@@ -601,10 +601,17 @@ function isOfWeek(latest: string): boolean {
 let isKnown = false
 /** Understood, and done where there is something to do; whether there was. */
 const understands = async (latest: string): Promise<boolean> =>
-  awayWords(latest) || drawsIt(latest) || does(await decides(latest), latest)
+  awayWords(latest) || drawsIt(latest) || laysWeek(latest) || does(await decides(latest), latest)
 function drawsIt(latest: string): boolean {
   if (!hasBoard() || !isDrawnAsked(latest)) return false
   toBoard(latest)
+  isKept = true
+  return true
+}
+/** Told all at once it goes on the table; where there is a week already, it is one more thing said of that. */
+function laysWeek(latest: string): boolean {
+  if (weekNow() !== null || !isWeekTold(latest)) return false
+  startsOn('plan', () => DOES.plan(null, latest, { ...BY_HERSELF, thing: null, action: 'plan' }))
   isKept = true
   return true
 }

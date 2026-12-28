@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isDrawnAsked } from './live-drawn.ts'
+import { isDrawnAsked, isWeekTold } from './live-drawn.ts'
 
 test('an explanation asked for with a drawing is drawn', () => {
   for (const one of [
@@ -18,4 +18,14 @@ test('an explanation asked for with a drawing is drawn', () => {
     'Show me pictures of Camogli',
   ])
     assert.equal(isDrawnAsked(one), false, one)
+})
+test('a week that is told all at once belongs on the table', () => {
+  for (const one of [
+    'My week: gym Monday, dinner on Wednesday',
+    'Here’s my week: work every day',
+    'Mi semana: gimnasio el lunes',
+  ])
+    assert.equal(isWeekTold(one), true, one)
+  for (const one of ['My week was awful', 'How is my week?', 'my week:', 'Show me my week'])
+    assert.equal(isWeekTold(one), false, one)
 })
