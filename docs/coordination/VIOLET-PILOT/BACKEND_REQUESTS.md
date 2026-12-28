@@ -464,3 +464,11 @@ for it to be real. Where the prototype `learn-without-breaks` already has a shap
 ### 31. All that is needed to make it
 
 - **Needed.** The files, each with a name and what it is, to be taken one by one or all together; and the words for a coding tool, to be copied. The page says that nothing was sent, so nothing may be.
+
+### 32. What one brings
+
+- **What the person gets.** A picture of theirs is on the table, and what is made can be made like it.
+- **Today.** It stays on the page: its colour is worked out there, and nothing of it is sent. It is gone with the page.
+- **Needed.** A place to keep a file of a person’s own, as private as their talk; and for her to be told that it is there, by its name. A link, a document and a repository are brought in the same way, as the prototype’s
+  «Bring something» does.
+- **Open for the owner.** Which kinds, how large, for how long, and whether she may look at one before she is asked to.

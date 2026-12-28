@@ -45,7 +45,9 @@ function edge(all: readonly Point2[], out: number[]): readonly Point2[] {
   return inner
 }
 
-const MANY = 40
+const MANY = 88
+/** Each side of a slice, in so many parts: round a hole they are as close as its own. */
+const PARTS = [0, 1, 2, 3, 4, 5].map((k) => k / 6)
 /** Round a hole the other way, for what is outside it is in it. */
 const round = ({ x, y, r }: Point2 & { r: number }, many = MANY): readonly Point2[] =>
   Array.from({ length: many }, (_, i) => {
@@ -65,7 +67,7 @@ function slice(hole: Point2 & { r: number }, axle: number, root: number, half: n
   const sides = [...arc(root, from, to, 18), ...arc(axle, to, from, 6)]
   const loop = sides.flatMap((a, i) => {
     const b = sides[(i + 1) % sides.length] ?? a
-    return [0, 1 / 3, 2 / 3].map((k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }))
+    return PARTS.map((k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }))
   })
   const near = loop.map(({ x, y }) => {
     const a = Math.atan2(y - hole.y, x - hole.x)

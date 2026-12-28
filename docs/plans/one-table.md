@@ -7,7 +7,7 @@ interface holds all that Sophia can do in the prototypes, really built, with her
 
 One evening, one talk, one object. Mara wants to make her nephew something that turns. Sophia explains how one gear turns the other; Mara
 tries it; Sophia paints it three ways; builds the one that is chosen; uses it and changes it as she is told; finds out meanwhile which paint
-is safe; writes to his mother and finds a day to make it; and draws it again, to be cut out.
+is safe; takes its colour from a picture of his kite; writes to his mother and finds a day to make it; and draws it again, to be cut out.
 
 It is the same two gears all the way. The drawing on the page rises and is the model one turns; the picture that is chosen is what the toy is
 built on; the toy is at the head of the letter; and it lies down again as the sheets one cuts along. Nothing is swapped for another thing.
@@ -34,6 +34,7 @@ built on; the toy is at the head of the letter; and it lies down again as the sh
 | Teaches by trying | `Tries` | No paper: it stands on the page and is as large as there is room for |
 | Paints directions | `wayOf`, `Ways` | The one she speaks of large, the others by it; all of them kept, with the chosen one marked |
 | Builds a prototype | `Works` | The picture, and under it its controls: a value, a choice, or something to do |
+| Learns from what one brings | `Brought` | The picture as it is, beside what is made like it; let go on the page, pasted, or chosen beside the field |
 | Finds something out | `Report` | The answer, what follows from it, and what was read, with what could not be opened |
 | Writes, plans | `Letter`, `Weekend` | As they were, side by side |
 | Hands it over | `Ready` | The sheets at their real size, what to get, and what a coding tool is given |
@@ -47,8 +48,16 @@ Begins; goes on while one talks; is ready, also while one is elsewhere; is used 
 done; goes back to an earlier version. The Simulation’s buttons make each of what she makes fail: it can’t be begun, breaks off, takes
 long, can’t be changed, can’t be saved.
 
+## What was put right as it was seen
+
+- What is asked of the three ways stands under the one she speaks of: under what is said it was over her words as they went.
+- A version that was looked at is not what is put away: what one opens again is the last there is.
+- The colour of a picture is what there is more of in it than at its edges, or a kite would be the colour of its sky.
+- The smallest gear has no holes in its face, for there is no room for them; that the two never run into each other is tested all the way
+  round, because one is told to cut along that line.
+
 ## What is simulated
 
 All that is said and found, the times things take (a painting takes about 30 seconds, a prototype 3 minutes), the voice, the paper on
 paint, the days and the train. The gears are drawn by the page (`fixtures/gears/`), and what is cut along is their real outline. What the
-backend would have to give is in `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`, requests 26 to 31.
+backend would have to give is in `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`, requests 26 to 32.
