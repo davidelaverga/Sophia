@@ -681,7 +681,7 @@ export function ConversationComposer(props: Props) {
     >
       {props.notice && <p className="conv-note conv-notice">{props.notice}</p>}
       <MessageSurface {...{ props, addressed, asks, write }} />
-      {import.meta.env.DEV && <SlideControl {...{ props, addressed, write }} />}
+      <SlideControl {...{ props, addressed, write }} />
       <LiveWorkAskControl action={write.live} />
       <ResearchControl {...{ props, write, addressed }} />
       {asks && !write.held && write.simulationUnavailable && (
@@ -706,6 +706,7 @@ function SlideControl({
   addressed: boolean
   write: ReturnType<typeof useMessageWrite>
 }) {
+  if (!import.meta.env.DEV) return null
   const { send, admitted, blocked } = write.local
   const text = props.draft.trim()
   if (
