@@ -32,3 +32,12 @@ export function replay(request) {
   }
   return JSON.stringify(pages)
 }
+
+export const title = 'West Arch docent rehearsal'
+export function checkEdit(original, proposal) {
+  const before = structuredClone(original)
+  const target = before.slides[2].art.find((a) => a[0] === 'swifts-label')
+  assert.notEqual(target[6], '#FFFFFF')
+  target[6] = '#FFFFFF'
+  assert.deepEqual(proposal, before, 'unrelated change')
+}

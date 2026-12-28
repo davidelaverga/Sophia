@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Identity } from '../../app/dev-identity.ts'
 
+const providerLabel = import.meta.env.VITE_SC1_SLIDE_PROVIDER === 'live' ? 'live provider' : 'simulated provider'
+
 export function localSlideRequest(words: string | null) {
   return (
     import.meta.env.DEV &&
@@ -99,7 +101,7 @@ export function LocalSlideAction(props: Start) {
       <button type="button" className="text-button" disabled={busy} onClick={() => void run()}>
         {busy ? 'Preparing slides…' : 'Save and ask slide specialist'}
       </button>
-      <span>Project message · simulated provider</span>
+      <span>Project message · {providerLabel}</span>
     </div>
   )
 }
@@ -156,7 +158,7 @@ export function LocalSlideReturn(scope: Scope) {
   return (
     <div className="conv-compose-tools">
       <span>
-        {state.state === 'ready' ? 'Slide specialist · for local review' : 'Slide specialist'} · simulated provider
+        {state.state === 'ready' ? 'Slide specialist · for local review' : 'Slide specialist'} · {providerLabel}
       </span>
       <button type="button" className="text-button" disabled={busy || result.isFetching} onClick={() => void act()}>
         {busy ? 'Working…' : label}

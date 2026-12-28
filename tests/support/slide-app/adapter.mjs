@@ -3,12 +3,17 @@ import { join } from 'node:path'
 import { designer, SlideHost } from '../../../renderers/web/deck/host.ts'
 import { digest } from '../../../renderers/web/deck/outline.ts'
 import { projection } from '../../../renderers/web/deck/continuation.ts'
-import { brief, edit, facts } from './standin.mjs'
 
 const uuid = /^[a-f0-9-]{36}$/
 const active = (g) => g && ['ready', 'running'].includes(g.status)
 async function context(env, req) {
-  const { api, web, served, dev } = env
+  const {
+    api,
+    web,
+    served,
+    dev,
+    trial: { brief, edit },
+  } = env
   const { authorization } = req.headers
   assert(req.headers.host === new URL(web).host && req.headers['x-local-slides'] === 'v1')
   assert(!req.headers.origin || req.headers.origin === web)
@@ -90,7 +95,7 @@ async function submit(env, req, host, ctx, jobs) {
     operation,
     parent,
     goal,
-    facts,
+    facts: env.trial.facts,
     mode: 'optional-exhibits',
     change: first ? null : text,
     existing: first ? null : jobs[0].input.slides,
@@ -102,13 +107,7 @@ async function submit(env, req, host, ctx, jobs) {
   assert(await current())
   host.dispatchConversation(operation, key)
   const proposal = await env.bridge.delegate(grant, request)
-  if (!first) {
-    const before = structuredClone(jobs[0].input)
-    const target = before.slides[2].art.find((a) => a[0] === 'swifts-label')
-    assert.notEqual(target[6], '#FFFFFF')
-    target[6] = '#FFFFFF'
-    assert.deepEqual(proposal, before, 'unrelated change')
-  }
+  if (!first) env.trial.checkEdit(jobs[0].input, proposal)
   const sha = await host.returnConversation(operation, key, proposal, current)
   const decision = projection(host, operation, env.policy)
   assert.equal(decision.work, 'human')

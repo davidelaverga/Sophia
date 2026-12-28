@@ -80,3 +80,7 @@ SC1_NATIVE_REQUIRED=1 NODE_PATH="$SC1_MODULES" node --test tests/integration/sli
 ```
 
 Append --review to the launcher to leave the synthetic browser at the conversation after the tests. Close the tab to stop. Retained identities, independent checks and downloads stay outside Git in the sibling SC1-slides-app. No production config activation, Finch work, merge or deployment. Stop at Davide’s local checkpoint.
+
+## Local two-turn authorization
+
+SC1-SLIDES-01, Davide, Codex C, native session id unknown. Start a2c75cef1d300b168386e5ea719bcadc025f1225. For this single private run Davide authorized a fresh brief and one targeted edit under the existing cumulative USD 5 ceiling. The signed local Studio route accepts an injected provider in its test harness. Default launch still uses the archived replay. The Marlow Picture House case supplies story facts and checks one final title color change after the designer returns the complete revision. The designer chooses both colors. No runtime, role, archive, scheduler or production config change. The external operator binds the installed archive, limits the existing ledger to four requests at USD 0.84 maximum each without retries and keeps funding outside the app. Preserve receipts under sibling SC1-slides-app-live. Browser and file evidence, spending and any hold must be checked there before claiming success. The control service and actor remain disposable. Stop at Davide’s judgment.

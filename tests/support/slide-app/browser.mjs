@@ -2,11 +2,18 @@ import { createRequire } from 'node:module'
 import { resolve, join } from 'node:path'
 import { readFileSync as read, writeFileSync as write } from 'node:fs'
 import assert from 'node:assert/strict'
-import { brief, edit } from './standin.mjs'
+
 import { digest } from '../../../renderers/web/deck/outline.ts'
 const { chromium, expect } = createRequire(resolve('apps/studio/package.json'))('@playwright/test')
 export async function exercise(env) {
-  const { out, web, served, bridge, receipts } = env
+  const {
+    out,
+    web,
+    served,
+    bridge,
+    receipts,
+    trial: { title, brief, edit },
+  } = env
   const browser = await chromium.launch({
     channel: 'chrome',
     headless: !process.argv.includes('--review'),
@@ -41,7 +48,7 @@ export async function exercise(env) {
     const list = page.getByRole('region', { name: 'All conversations' })
     const field = ui.getByRole('textbox', { name: 'Continue this conversation' })
     const button = (name) => ui.getByRole('button', { name, exact: true })
-    const open = () => list.getByText('West Arch docent rehearsal', { exact: true }).click()
+    const open = () => list.getByText(title, { exact: true }).click()
     const download = async (v, again = false) => {
       const pending = page.waitForEvent('download')
       await button('Download PowerPoint · v' + v).click()
@@ -67,18 +74,31 @@ export async function exercise(env) {
     }
     try {
       await page.goto(web + '/p/' + served.project.projectId + '/conversations')
-      await start('West Arch docent rehearsal')
+      await start(title)
       await field.fill(brief)
       await expect(button('Save and ask slide specialist')).toBeVisible()
       await page.screenshot({ path: join(out, 'composer.png') })
+      await expect(ui.getByText('Project message · ' + (env.live ? 'live' : 'simulated') + ' provider')).toBeVisible()
+      const submitted = page.waitForResponse(
+        (r) => r.url().includes('/__local_slides/') && r.request().method() === 'POST',
+        { timeout: env.live ? 620000 : 75000 },
+      )
       await button('Save and ask slide specialist').click()
-      await expect(button('Download PowerPoint · v1')).toBeVisible({ timeout: 75000 })
+      assert.equal((await submitted).status(), 200)
+
+      await expect(button('Download PowerPoint · v1')).toBeVisible({ timeout: env.live ? 620000 : 75000 })
       await download(1)
       await page.screenshot({ path: join(out, 'draft.png') })
       console.log('Draft returned to saved message')
       await field.fill(edit)
+      await page.screenshot({ path: join(out, 'edit.png') })
+      const revised = page.waitForResponse(
+        (r) => r.url().includes('/__local_slides/') && r.request().method() === 'POST',
+        { timeout: env.live ? 620000 : 75000 },
+      )
       await button('Save and ask slide specialist').click()
-      await expect(button('Download PowerPoint · v2')).toBeVisible({ timeout: 75000 })
+      assert.equal((await revised).status(), 200)
+      await expect(button('Download PowerPoint · v2')).toBeVisible({ timeout: env.live ? 620000 : 75000 })
       await download(2)
       record('reload')
       await page.reload()
@@ -87,6 +107,7 @@ export async function exercise(env) {
       await page.screenshot({ path: join(out, 'reopened.png') })
       console.log('Two revisions on reload')
       await download(1, true)
+      await download(2, true)
       assert.equal(receipts.length, 2)
       const [a, b] = receipts
       for (const key of ['project', 'actor', 'conversation', 'goal', 'goalRevision', 'epoch', 'deck'])
@@ -157,7 +178,8 @@ export async function exercise(env) {
               'other conversation',
               'original download',
             ],
-            mode: 'real Studio and API, fixture bridge service, installed role, scripted loopback provider',
+            commit: env.commit,
+            mode: 'real Studio and API, fixture bridge service, installed role, ' + bridge.events[0].provider,
             policy: env.policySHA,
           },
           null,
