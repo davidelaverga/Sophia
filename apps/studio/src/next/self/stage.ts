@@ -278,7 +278,7 @@ export class Stage {
     this.herGoes(laid, at)
     for (const one of [this.orb, this.her, this.foot, this.margin, this.choices, this.scroll]) one.step(dt)
     this.looks()
-    this.presence.light.draw(dt)
+    this.presence.light.draw(dt, calm())
     this.drawsHer(loud, at, this.presence.standsAt(this.where(), dt, at))
     this.drawsRound(laid)
     this.tints(dt)
@@ -294,7 +294,7 @@ export class Stage {
     this.orb.to(
       at
         ? { x: at.x - left, y: at.y - top, r: this.live.close ? 11 : 15 }
-        : { ...orb, r: orb.r * this.presence.seenAs(now) },
+        : { ...orb, r: this.presence.largerAt(orb.r) * this.presence.seenAs(now) },
     )
   }
   private looks(): void {

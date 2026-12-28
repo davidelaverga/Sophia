@@ -16,13 +16,17 @@ const mixed = (a: readonly number[], b: readonly number[], how: number) => a.map
 
 const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
 const FRAGMENT = `precision highp float;
-uniform float u_t,u_spin,u_size,u_amp,u_listen,u_think,u_speak,u_work,u_pale,u_night,u_over;uniform vec2 u_look;
+uniform float u_t,u_spin,u_size,u_amp,u_listen,u_think,u_speak,u_work,u_pale,u_night,u_over,u_turn;uniform vec2 u_look;
 uniform vec3 u_was[4],u_is[4],u_from;
 float h(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
   mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fb(vec3 p){return n(p)*.68+n(p*2.03+vec3(1.3,7.1,3.7))*.32;}
+// A light that goes round her, with its tail behind it.
+float goes(vec2 p,float r,float at,float far,float tail,float wide){
+ float behind=mod(at-atan(p.y,p.x),6.28319); vec2 head=far*vec2(cos(at),sin(at));
+ return exp(-behind/tail)*exp(-pow((r-far)/wide,2.))+1.15*exp(-dot(p-head,p-head)/(wide*wide*3.4));}
 // What is deep in her, what she is, what is lit, and what runs through it.
 vec3 lit(vec3 dp,vec3 md,vec3 lt,vec3 rn,float a,float b,float v){
  vec3 c=mix(dp,md,smoothstep(.22,.62,a)); c=mix(c,lt,smoothstep(.40,.86,b)*.9); c=mix(c,rn,smoothstep(.30,.86,v)*.78);
@@ -55,7 +59,13 @@ void main(){
  float k=fract(u_t*.62); float ring=exp(-pow((r-(R+k*.52))/.022,2.))*(1.-k)*u_speak*(.10+.42*u_amp);
  float ki=1.-k; ring+=exp(-pow((r-(R+ki*.52))/.02,2.))*(1.-ki)*u_listen*.55*u_amp;
  float fall=1.-smoothstep(1.42,1.62,r); float ga=(glow+ring)*fall*(1.-inside);
- vec3 gc=mix(mid,runs,.3+.3*u_listen); gl_FragColor=vec4(c*inside+gc*ga,inside+ga);
+ vec3 gc=mix(mid,runs,.3+.3*u_listen);
+ // At work two lights go round her, one after the other: this is seen while she speaks or listens as well.
+ float w1=goes(p,r,-u_turn,1.29,1.5,.062); float w2=goes(p,r,-u_turn*.62+2.6,1.13,.8,.04)*.75;
+ if(u_turn<0.) { w1=exp(-pow((r-1.29)/.05,2.))*.7; w2=0.; }
+ float wa=clamp((w1+w2)*u_work,0.,1.)*(1.-inside)*fall; vec3 wc=mix(mix(deep,mid,.55),lite,u_night);
+ vec2 head=1.29*vec2(cos(u_turn),-sin(u_turn)); wc=mix(wc,white,.8*u_night*exp(-dot(p-head,p-head)/.008));
+ vec4 all=vec4(c*inside+gc*ga,inside+ga); gl_FragColor=vec4(wc*wa,wa)+all*(1.-wa);
 }`
 
 function shaderOf(gl: WebGLRenderingContext, type: number, source: string): WebGLShader | null {
@@ -75,6 +85,9 @@ function programOf(gl: WebGLRenderingContext): WebGLProgram | null {
   return gl.getProgramParameter(program, gl.LINK_STATUS) === true ? program : null
 }
 
+/** How fast the lights go round, and when both are where they began. */
+const TURNS = 4.4
+const ROUNDS = 2 * Math.PI * 50
 const nearer = (is: number, to: number, rate: number, dt: number) => is + (to - is) * (1 - Math.exp(-dt * rate))
 
 export class Orb {
@@ -92,6 +105,8 @@ export class Orb {
   private look = { x: 0, y: 0 }
   private t = 0
   private spin = 0
+  /** Where the lights that go round her at work are by now; below nothing they stand as a ring, where nothing may move. */
+  private turn = 0
   private readonly size: number
   private readonly canvas: HTMLCanvasElement
   private gl: WebGLRenderingContext | null = null
@@ -125,7 +140,7 @@ export class Orb {
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
     gl.viewport(0, 0, this.size, this.size)
-    for (const name of ['t', 'spin', 'look', 'size', 'over', 'from', 'was', 'is', ...NAMES])
+    for (const name of ['t', 'spin', 'turn', 'look', 'size', 'over', 'from', 'was', 'is', ...NAMES])
       this.at.set(name, gl.getUniformLocation(program, `u_${name}`))
   }
   /** She feels that now: it comes over her from where she is by then, however far the last one had come. */
@@ -137,12 +152,17 @@ export class Orb {
     this.from = FELT[feeling].over
     this.over = atOnce ? 1 : 0
   }
+  /** How much she is seen to be at work. */
+  get atWork(): number {
+    return this.is.work
+  }
   /** What she is now, all in all, for what is lit by her. */
   color(): string {
     const [r = 0, g = 0, b = 0] = mixed(this.was, this.now, this.over).slice(3, 6)
     return [r, g, b].map((x) => String(Math.round(x * 255))).join(' ')
   }
-  draw(dt: number): void {
+  draw(dt: number, isStill = false): void {
+    this.turn = isStill ? -1 : (Math.max(0, this.turn) + dt * TURNS) % ROUNDS
     this.over = Math.min(1, this.over + dt / this.from.takes)
     for (const name of NAMES) this.is[name] = nearer(this.is[name], this.wants[name], name === 'amp' ? 22 : 7, dt)
     this.look = { x: nearer(this.look.x, this.looks.x, 5, dt), y: nearer(this.look.y, this.looks.y, 5, dt) }
@@ -155,6 +175,7 @@ export class Orb {
     set('t', this.t)
     set('spin', this.spin)
     set('size', this.size)
+    set('turn', this.turn)
     gl.uniform2f(this.at.get('look') ?? null, this.look.x, -this.look.y)
     for (const name of NAMES) set(name, this.is[name])
     set('over', this.over)

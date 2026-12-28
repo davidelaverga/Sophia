@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { leftAt } from '../../../app/passage.ts'
 import { leavesFace } from '../../../features/personal/face/from-home.ts'
+import { calm } from '../../../features/home/moves.ts'
 import { directorNow } from '../../self/director.ts'
 import { isAt, looksNow } from '../../self/elsewhere.ts'
 import { BALL } from '../../self/orb.ts'
@@ -75,7 +76,7 @@ export function useHer(live: Now, evening: boolean): RefObject<HTMLDivElement | 
       stands.to({ ...goesTo(now.current, el) })
       stands.step(dt)
       is.goes(at)
-      is.light.draw(dt)
+      is.light.draw(dt, calm())
       const { x, y, r } = is.standsAt({ x: 0, y: 0, r: stands.get('r') * is.seenAs(at) }, dt, at)
       box.style.transform = `translate(${px(stands.get('x'))}, ${px(stands.get('y'))})`
       canvas.style.transform = `translate(${px(x)}, ${px(y)}) scale(${(r / BALL).toFixed(4)})`

@@ -17,6 +17,7 @@ const WIDE = 440
 export class Checklist extends Sheet<readonly Item[]> {
   private all: readonly Item[]
   private readonly list = make('ul')
+  private readonly title: HTMLElement
 
   constructor(space: Space, content: ChecklistContent) {
     super(space, content, 'self-list', WIDE)
@@ -28,7 +29,8 @@ export class Checklist extends Sheet<readonly Item[]> {
       field.value = ''
       this.add(text, 'you')
     })
-    this.el.append(make('div', { class: 'self-in' }, make('h2', {}, content.name), this.list, field))
+    this.title = make('h2', {}, content.name)
+    this.el.append(make('div', { class: 'self-in' }, this.title, this.list, field))
     this.lays()
     // It was there before: nobody is told of its first version.
     this.versions.push({ by: 'sophia', what: content.what, is: this.all, when: this.made })
@@ -42,6 +44,15 @@ export class Checklist extends Sheet<readonly Item[]> {
     this.all = [...this.all, { t: text, done: false }]
     this.lays(this.all.length - 1)
     this.keep(by, `${by === 'you' ? 'You' : 'Sophia'} added “${text}”`)
+    this.space.sized()
+  }
+  /** All of it as it is now, put so by her. */
+  sets(items: readonly Item[], name: string, what: string): void {
+    this.all = items
+    this.name = name
+    this.title.textContent = name
+    this.lays()
+    this.keep('sophia', what)
     this.space.sized()
   }
   private ticks(nth: number): void {

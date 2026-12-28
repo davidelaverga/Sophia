@@ -29,6 +29,7 @@ const wanted = { lines: [...team, her('What would you like to tell them?')] }
 const offered = {
   lines: [...told, her('Shall I write it, with your words?')],
   choices: ['Yes, write it', 'Not yet'],
+  isOffer: true,
 }
 const working = { lines: [...told, her('I’m writing it now.')], working: 'is writing it' }
 const stopped = { lines: [...told, her('Stopped.')], stopped: true }
@@ -41,6 +42,7 @@ const idea = {
   ],
   letter: withIdea,
   choices: ['Keep it', 'Take it out'],
+  isOffer: true,
 }
 const early = {
   lines: [...team, her('Here it is. Does it sound like you?')],
@@ -55,6 +57,7 @@ const changed = {
   lines: [...there.lines, you('Make it shorter'), her('It is shorter now. Is this closer?')],
   letter: plain,
   choices: ['Yes', 'Put it back'],
+  isOffer: true,
 }
 
 const card = { ...there, picture: { says: 'A snowy village at dusk with a tall lit tree.', on: true, seen: true } }
@@ -67,6 +70,7 @@ const apart = {
   letter: plain,
   picture: { ...card.picture, on: false },
   choices: ['Yes, put it on', 'Keep them apart'],
+  isOffer: true,
 }
 const lettered = {
   ...card,
@@ -137,7 +141,7 @@ export const sentences = [
   [there, 'No, it’s still at the wrong place.', ['change']],
   [start, 'I don’t know what to say to my dad.', ['talk']],
   [start, 'What do you think makes a good apology?', ['talk']],
-  [start, 'Could you find me a train to Tarragona on Friday?', ['elsewhere']],
+  [start, 'Could you find me a train to Tarragona on Friday?', ['look_up', 'plan']],
   [start, 'Paint me a picture of the sea.', ['picture']],
   [start, 'Remember that Inés is my sister.', ['remember']],
   [start, 'Explain to me how a cruise ship floats.', ['elsewhere', 'talk']],
@@ -154,12 +158,17 @@ export const sentences = [
   [offered, 'Do you think she’s angry with me?', ['talk']],
   [offered, 'Yes, but make it short.', ['write', 'Yes, write it']],
   [working, 'Wait, stop.', ['stop']],
+  [working, 'Never mind, leave it.', ['stop']],
+  [working, 'Are you doing something?', ['talk']],
+  [working, 'What are you doing right now?', ['talk']],
+  [working, 'Hello? Are you still there?', ['talk']],
+  [working, 'Is anything happening?', ['talk']],
   [working, 'I hope she’s not angry with me.', ['talk']],
   [working, 'How long will it take?', ['talk']],
   [working, 'And tell her that I found her blue scarf.', ['change']],
   [working, 'Oh, and it should mention that I’m sorry about her birthday.', ['change']],
   [stopped, 'Alright, carry on with it.', ['go_on']],
-  [stopped, 'I think I need a coffee first.', ['talk']],
+  [stopped, 'I think I need a coffee first.', ['talk', 'no']],
   [idea, 'Yes, that can stay.', ['Keep it']],
   [idea, 'Oh I love that.', ['Keep it']],
   [idea, 'No, take that out, I can’t go in January.', ['Take it out', 'take_out']],

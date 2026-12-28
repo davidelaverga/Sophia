@@ -15,7 +15,7 @@ import { answers } from '../../self/acts.ts'
 import { directorNow } from '../../self/director.ts'
 import { isAt, isShown, leavesHome, useLooks, type Looks, type Since } from '../../self/elsewhere.ts'
 import { Comes, Words } from '../../self/Said.tsx'
-import { now as selfNow, useSelf, type Act, type HerIs, type Self } from '../../self/store.ts'
+import { now as selfNow, useSelf, workOf, type Act, type HerIs, type Self } from '../../self/store.ts'
 import { useSounds } from '../../self/use-self.ts'
 import type { Phase } from '../composer-view.ts'
 import { isLong, linesOf, sentenceOf, type Line } from './lines.ts'
@@ -232,7 +232,7 @@ export function HomeTalk(props: HomeTalkProps) {
   const { talks, muted, tried, glad, choices } = self
   // What happens to a talk aloud is heard here too.
   useSounds(self, near, mode)
-  const place = useHer({ mode, near, at: her.at, tried, muted: talks && muted, glad }, evening)
+  const place = useHer({ mode, near, at: her.at, tried, muted: talks && muted, glad, works: workOf(self) }, evening)
   const close = useCallback(() => {
     if (selfNow().talks) directorNow()?.ends()
     leavesHome()

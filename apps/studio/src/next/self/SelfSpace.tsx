@@ -208,7 +208,7 @@ export function SelfSpace(props: SelfSpaceProps) {
         <div ref={refs.glow} className="self-glow" aria-hidden />
         <Talked {...{ props, entries, page }} />
         {/* What she asks comes after what she said, and before all that can be done with what there is. */}
-        <HerCard card={refs.her} her={her} did={is.did} />
+        <HerCard card={refs.her} her={her} did={is.did} works={is.works} />
         <Choices box={refs.choices} self={is} stage={stage} />
         <div className="self-things" />
         <div className="self-tabs" hidden={page}>
