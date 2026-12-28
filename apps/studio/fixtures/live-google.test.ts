@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { PlanBlock, Planned } from './live-ask.ts'
-import { entriesFrom, eventId, eventSaid, eventsOf, isMovedThere, type GEvent } from './live-google-rules.ts'
+import {
+  entriesFrom,
+  eventId,
+  eventSaid,
+  eventsOf,
+  isMovedThere,
+  standsAsPut,
+  type GEvent,
+} from './live-google-rules.ts'
 import { daysAround } from './live-week-days.ts'
 import { EMPTY, laid } from './live-week-rules.ts'
 
@@ -186,5 +194,18 @@ void describe('what goes into their Google Calendar', () => {
     const same = event(drive.id, 'Drive', '2027-01-02', ['12:45', '18:30'])
     assert.equal(isMovedThere(drive, same), false)
     assert.equal(isMovedThere(drive, { ...same, start: { dateTime: at('2027-01-02', '13:45') } }), true)
+    assert.equal(isMovedThere(drive, { ...same, end: { dateTime: at('2027-01-02', '19:30') } }), true)
+  })
+  void it('counts as in only with the name and the hours it was put there with', () => {
+    const [drive] = eventsOf(dinner, '1', Intl.DateTimeFormat().resolvedOptions().timeZone, () => false)
+    assert.ok(drive)
+    const same = event(drive.id, 'Drive to Ancona', '2027-01-02', ['12:45', '18:30'])
+    const others = [undefined, { ...same, status: 'cancelled' }, { ...same, summary: 'Drive' }]
+    assert.equal(standsAsPut(drive, same), true)
+    assert.deepEqual(
+      others.map((one) => standsAsPut(drive, one)),
+      [false, false, false],
+    )
+    assert.equal(standsAsPut(drive, { ...same, end: { dateTime: at('2027-01-02', '18:15') } }), false)
   })
 })

@@ -7,6 +7,7 @@ import { now, type Act } from '../src/next/self/store.ts'
 import { make } from '../src/next/self/things/thing.ts'
 import { ask, type Entry, type Planned } from './live-ask.ts'
 import {
+  dateOf,
   entriesFrom,
   eventId,
   eventSaid,
@@ -15,6 +16,7 @@ import {
   isGoogles,
   isMovedThere,
   outOf,
+  standsAsPut,
   type GEvent,
   type GInsert,
 } from './live-google-rules.ts'
@@ -189,7 +191,7 @@ function stands(week: LiveWeek, entries: readonly Entry[]): void {
 /** What was put there from here, and was taken out or moved in Google itself since. */
 function stillThere(dates: ReadonlySet<string>, all: ReadonlyMap<string, GEvent>): void {
   for (const [id, { is }] of there) {
-    if (!dates.has(('date' in is.start ? is.start.date : is.start.dateTime).slice(0, 10))) continue
+    if (!dates.has(dateOf(is))) continue
     const its = all.get(id)
     if (!its || its.status === 'cancelled') there.delete(id)
     else there.set(id, { is, isOther: isMovedThere(is, its) })
@@ -348,6 +350,33 @@ async function goesOut(token: string, id: string): Promise<boolean> {
   there.delete(id)
   return true
 }
+const nameOf = (one: GInsert | Change['outs'][number]): string => ('summary' in one ? one.summary : one.name)
+/** The days all of it is on, before anything of it goes. */
+const daysOf = ({ puts, outs }: Change): string[] =>
+  [...puts, ...outs.flatMap(({ id }) => there.get(id)?.is ?? [])].map(dateOf).toSorted()
+/**
+ * Read once more after it was put there, and only then is it said to be in: the ids of what does not stand there as it should. What was only
+ * just put in may be a moment behind in Google's own list. Null where it could not be read at all.
+ */
+async function looksAgain(token: string, { puts, outs }: Change, days: readonly string[]): Promise<Set<string> | null> {
+  const [first, last] = [days[0], days.at(-1)]
+  if (first === undefined || last === undefined) return new Set()
+  let wrong: Set<string> | null = null
+  for (let i = 0; i < 2 && (wrong === null || wrong.size > 0); i += 1) {
+    if (i > 0) await new Promise((done) => setTimeout(done, 1200))
+    const events = await eventsIn(token, first, last).catch(() => null)
+    if (!events) continue
+    const all = new Map(events.map((one) => [one.id, one]))
+    const isIn = (id: string) => all.has(id) && all.get(id)?.status !== 'cancelled'
+    wrong = new Set([
+      ...puts.filter((one) => !standsAsPut(one, all.get(one.id))).map(({ id }) => id),
+      ...outs.filter(({ id }) => isIn(id)).map(({ id }) => id),
+    ])
+    // It is not there as it is here: with their next yes it goes there once more.
+    for (const is of puts) there.set(is.id, { is, isOther: wrong.has(is.id) })
+  }
+  return wrong
+}
 interface Asked {
   /** The card it is listed on. */
   on: LivePlan
@@ -379,20 +408,25 @@ function addsToGoogle(asked: Asked): void {
   signsIn()
     .then(async (token) => {
       hers('write', 'is putting it into your Google Calendar')
-      const done: string[] = []
-      const [out, not]: [string[], string[]] = [[], []]
+      const days = daysOf(change)
+      const [puts, outs]: [GInsert[], Change['outs']] = [[], []]
       // One after another, for Google takes only so many at once.
-      for (const one of change.puts) {
-        const isIn = await goesIn(token, one).catch(() => false)
-        ;(isIn ? done : not).push(one.summary)
-      }
-      for (const { id, name } of change.outs) ((await goesOut(token, id).catch(() => false)) ? out : not).push(name)
-      note(`Google Calendar: ${[...done, ...out.map((name) => `${name} taken out`)].join(', ') || 'nothing changed'}`)
+      for (const one of change.puts) if (await goesIn(token, one).catch(() => false)) puts.push(one)
+      for (const one of change.outs) if (await goesOut(token, one.id).catch(() => false)) outs.push(one)
+      const wrong = await looksAgain(token, { puts, outs }, days)
+      const isDone = ({ id }: { id: string }) => wrong !== null && !wrong.has(id)
+      const [done, out] = [puts.filter(isDone).map(nameOf), outs.filter(isDone).map(nameOf)]
+      const kept = new Set([...puts, ...outs].filter((one) => wrong === null || isDone(one)).map(({ id }) => id))
+      const not = [...change.puts, ...change.outs].filter(({ id }) => !kept.has(id)).map(nameOf)
+      const unseen = wrong === null ? [...puts, ...outs].map(nameOf) : []
+      note(
+        `Google Calendar: ${[...done, ...out.map((name) => `${name} taken out`)].join(', ') || 'nothing seen there'}`,
+      )
       rest()
       tells(asked, 'yes')
       // What Google did not take can be tried again.
       if (not.length > 0) again()
-      tellsDone({ done, out, not, wasThere })
+      tellsDone({ done, out, not, unseen, wasThere })
     })
     .catch((error: unknown) => isNotDone(error, again))
 }
@@ -404,22 +438,35 @@ function isThereAlready(): void {
   )
 }
 const once = (names: readonly string[]): string => [...new Set(names)].join(', ')
-function tellsDone(of: { done: string[]; out: string[]; not: string[]; wasThere: boolean }): void {
-  const { wasThere } = of
-  const [names, gone, missing] = [once(of.done), once(of.out), once(of.not)]
-  const is = wasThere ? 'is changed in' : 'stands in'
+interface Done {
+  /** It stands there as it does here: it was read again. */
+  done: string[]
+  out: string[]
+  /** Google did not take it, or it stands there otherwise. */
+  not: string[]
+  /** Taken by Google, but it could not be read again. */
+  unseen: string[]
+  wasThere: boolean
+}
+function tellsDone(of: Done): void {
+  const [names, gone, missing, unseen] = [once(of.done), once(of.out), once(of.not), once(of.unseen)]
+  const is = of.wasThere ? 'is changed in' : 'stands in'
   saysIt(
     [
-      names !== '' && `This ${is} their Google Calendar now, and Google confirmed it: ${names}.`,
-      gone !== '' && `This is taken out of their Google Calendar, and Google confirmed it: ${gone}.`,
-      missing !== '' && `Google did not take this: ${missing}. Say that too, and that they can press again.`,
+      names !== '' && `This ${is} their Google Calendar now, and you read it again there: ${names}.`,
+      gone !== '' && `This is taken out of their Google Calendar, and you looked again there: ${gone}.`,
+      unseen !== '' &&
+        `Google took this, but you could not read it again there, so you have not seen it: ${unseen}. Say that honestly.`,
+      missing !== '' &&
+        `This does not stand there as it does here: ${missing}. Say that too, and that they can press again.`,
       'Say so in one short sentence.',
     ]
       .filter(Boolean)
       .join(' '),
     [
-      names !== '' && `It’s in your Google Calendar: ${names}.`,
-      missing !== '' && `Google didn’t take: ${missing}. You can press again.`,
+      names !== '' && `It’s in your Google Calendar, I’ve checked: ${names}.`,
+      unseen !== '' && `Google took it, but I couldn’t look again: ${unseen}.`,
+      missing !== '' && `This isn’t there as it should be: ${missing}. You can press again.`,
       gone !== '' && `It’s taken out of your Google Calendar: ${gone}.`,
     ]
       .filter(Boolean)

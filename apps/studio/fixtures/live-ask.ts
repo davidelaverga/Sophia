@@ -1,6 +1,7 @@
 // What the live space (live-self.ts) asks of the server on this computer (live/server.mjs): what was meant, the letter, and the voice.
 import type { Paragraph } from '../src/next/self/things/letter.ts'
 import type { Who } from '../src/next/self/types.ts'
+import type { OneTrip } from './live-one-trip.ts'
 import type { Facts, WayAsked } from './live-route-rules.ts'
 import type { Words } from './live-words.ts'
 import { beginsAsking } from './live-work.ts'
@@ -111,6 +112,8 @@ export interface WayTold extends WayAsked {
   at: number | null
   after: number | null
   most: number | null
+  /** The latest hour by the clock. */
+  until: number | null
   /** Whether they would leave the motorway for a stop. */
   detour: 'none' | 'short' | 'unknown'
   ask: string
@@ -140,6 +143,11 @@ export interface Option {
   /** On a way: so many hours after they set off, and so much longer the way takes with it. */
   after?: number | null
   adds?: number | null
+  /** What takes place at its hour: when it begins and is over, in hours of that day, which go on counting after midnight. */
+  begins?: number | null
+  ends?: number | null
+  /** The part of it that is at the hour they asked for. */
+  fits?: { from: number; until: number | null } | null
 }
 export interface Options {
   title: string
@@ -152,10 +160,14 @@ export interface Options {
   /** What has to be known before any are looked for, and what could be answered. */
   ask?: string
   answers?: readonly string[]
+  /** On which way they stop there. */
+  way?: 'there' | 'back'
   /** So many stops were found that are further off the way than they said. */
   further?: number
   /** Fewer than two were found, and it was looked for once more and further around. */
   wider?: boolean
+  /** Just this lies there to choose from already, and nothing was looked for again. */
+  isThere?: boolean
   /** One that was looked up because they asked of it, and not found to choose from. */
   isAnswer?: boolean
 }
@@ -359,6 +371,31 @@ export interface Retrip {
   by: 'car' | 'train' | 'none'
   where: string
 }
+/* ── What their words change in a trip (live/changes.mjs) ── */
+export interface ToldChange {
+  do: 'set' | 'shift' | 'add' | 'remove' | 'calendar' | 'undo'
+  /** Which part of it. */
+  id: string
+  what: 'start' | 'end' | 'length' | 'arrive' | 'name' | 'place' | 'night' | 'none'
+  hour: number | null
+  minute: number | null
+  day: 'that day' | 'night after' | 'next day' | 'none'
+  how: 'exactly' | 'earliest' | 'latest' | 'none'
+  minutes: number | null
+  text: string
+  /** One of those before them. */
+  option: string
+  because: string
+}
+export interface ChangesTold {
+  asked: readonly string[]
+  changes: readonly ToldChange[]
+  question: string
+  /** Something has to be found first. */
+  seeks: string
+  /** All of the day is to be thought over. */
+  anew: boolean
+}
 export interface PlanBlock {
   id: string
   name: string
@@ -390,6 +427,10 @@ export interface Planned {
   found: Found
   /** What of their hours doesn't go together. */
   but?: string
+  /** A trip is kept here, once: all the rest of a plan is only made from it (live-one-view.ts). */
+  one?: OneTrip | undefined
+  /** The words that made it what it is now. */
+  words?: string
   /** For a week of one's own: what it is made of. */
   own?: { state: WeekState; is: WeekIs; week: { from: number; to: number } }
 }
@@ -405,6 +446,17 @@ export interface Move {
   ask: string
 }
 /* ── A week of one's own (live/week.mjs, live-week-rules.ts) ── */
+/** A part of a day away as it stands in the week, in hours of the day they set off: after midnight they go on counting. */
+export interface Leg {
+  id: string
+  name: string
+  is: 'there' | 'outing' | 'back'
+  from: number
+  len: number
+  note: string
+  source: string
+  stops?: readonly OnWay[]
+}
 /** One thing that belongs in it, however often. */
 export interface Entry {
   id: string
@@ -429,24 +481,10 @@ export interface Entry {
   anyway: boolean
   /** What had to be guessed of it, such as morning or evening. */
   took: string
-  /** Looked up: how long one way takes, what it is, and where from. */
-  drive?: number | null
-  /** The way home, where that takes another time. */
-  back?: number | null
-  /** Who stays the night goes home on the next day: at that hour, counted from the day before. */
-  backAt?: number | null
-  /** They are there so many hours before it begins. */
-  early?: number
-  /** What they go there for, each with its own hours, counted from when the first begins; where it is a whole day out, it is one. */
-  things?: readonly { name: string; after: number; len: number; place?: string; source?: string }[]
-  /** The way home begins so many hours after the first, on the same evening; without it, as soon as all is over. */
-  homeAfter?: number
-  /** Where they stop on the way there, and on the way back. */
-  stops?: Readonly<Record<'there' | 'back', readonly OnWay[]>>
+  /** A day away that was looked up: every part of the one trip as it stands there (live-one-view.ts). It is changed there, and only seen here. */
+  planned?: readonly Leg[]
   /** They said themselves when they have to be there, or when it begins. */
   isTheirs?: boolean
-  /** When the day there begins, as it was planned (live-trip.ts); an hour of theirs counts before it. */
-  at?: number | null
   what?: string
   /** What one does there, with its hours: the day itself is planned by itself, and is told here as it stands there. */
   steps?: string
@@ -601,6 +639,7 @@ export interface Answers {
   spots: Compared
   ways: Pick<Compared, 'spots' | 'looked'>
   retrip: Retrip
+  changes: ChangesTold
   map: { key: string }
   /** Asked for in a window of the computer; whether Google takes the key. */
   connects: { isThere: boolean; takes: 'yes' | 'part' | 'no'; says: string }
@@ -612,8 +651,6 @@ export interface Answers {
   way: { facts: Facts | null }
   stops: Options
   options: Options
-  /** The same day with other ways, and what can’t be so any more. */
-  settles: { plan: Planned; wrong: readonly string[] }
   site: Page & { found: boolean; isOfficial: boolean }
   calendar: { file: string }
   voice: { sdp: string; call: string }
@@ -668,7 +705,7 @@ const PATIENCE = {
   way: 15_000,
   stops: 75_000,
   options: 75_000,
-  settles: 8000,
+  changes: 20_000,
   site: 60_000,
 }
 const isTimed = (what: string): what is keyof typeof PATIENCE => what in PATIENCE

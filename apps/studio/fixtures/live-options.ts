@@ -7,6 +7,8 @@ import { now } from '../src/next/self/store.ts'
 import { make, Sheet } from '../src/next/self/things/thing.ts'
 import type { Space } from '../src/next/self/types.ts'
 import { asksLong, type Option, type Options, type Tell } from './live-ask.ts'
+import { isIn, type Before } from './live-one-asked.ts'
+import { whenOf, type OneTrip, type Taken } from './live-one-trip.ts'
 import { later } from './live-later.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
@@ -16,7 +18,8 @@ import { link } from './live-plan-card.ts'
 import { hasGoogle } from './live-connected.ts'
 import { loadsPlaces } from './live-trip-map.ts'
 
-type Chosen = (option: Option, card: LiveOptions) => void
+/** What becomes of the one they take; with the words they said for it, where it wasn’t pressed. */
+type Chosen = (option: Option, card: LiveOptions, latest: string) => void
 interface Is {
   options: Options
   /** The one they took. */
@@ -66,10 +69,10 @@ export class LiveOptions extends Sheet<Is> {
     return this.is.options.options.find((o) => o.id === id) ?? null
   }
   /** Pressed or said: it is that one. */
-  takesIt(o: Option): void {
-    this.takes(o, this)
+  takesIt(o: Option, latest = ''): void {
+    this.takes(o, this, latest)
   }
-  chooses(id: string): void {
+  chooses(id: string | null): void {
     this.becomes({ ...this.is, chosen: id })
   }
   private becomes(is: Is): void {
@@ -226,10 +229,6 @@ export const optionCalled = (name: string): Option | null =>
   cards()
     .flatMap(({ options }) => options.options)
     .findLast((o) => isCalled(name, o)) ?? null
-/** Two that were found for the same: taking the one leaves the other. */
-export const isInstead = (one: string, other: string): boolean =>
-  cards().some(({ options: { options } }) => [one, other].every((name) => options.some((o) => isCalled(name, o))))
-
 let many = 0
 /** Seen next to each other as soon as they are there; false where nothing was found. */
 export function showsOptions(is: Options, takes: Chosen): LiveOptions | null {
@@ -295,16 +294,78 @@ export function chosenSoFar(isNew = false): { says: string; isWritten: () => voi
   }
 }
 
+/* ── Those a trip can take ── */
+export interface Choosable extends Before {
+  option: Option
+  card: LiveOptions
+}
+const HOUR = 60
+const inMinutes = (hours: number): number => Math.round(hours * HOUR)
+const maybe = (hours: number | null | undefined): number | null =>
+  hours === null || hours === undefined ? null : inMinutes(hours)
+const span = (from: number | null, until: number | null) => (from === null ? null : { from, until })
+/** As a trip has it: with its hours where it is something that begins, and with how far it is where it is a stop. */
+const takenAs = ({ name, venue, town, source, after, begins, ends, fits, ...is }: Option): Taken => ({
+  name,
+  place: venue,
+  town,
+  source,
+  after: maybe(after),
+  adds: maybe(is.adds),
+  own: span(maybe(begins), maybe(ends)),
+  fits: fits ? span(inMinutes(fits.from), maybe(fits.until)) : null,
+})
+const hoursSaid = ({ from, until }: NonNullable<Taken['own']>): string =>
+  `from ${whenOf(from)}${until === null ? '' : ` to ${whenOf(until)}`}`
+/** What is known of it, for whoever has to understand what they say of it. */
+function saysOf({ is: { own, fits } }: Pick<Before, 'is'>, { what, facts }: Option, { rows, seeks }: Options): string {
+  return [
+    what.replace(/\.$/u, ''),
+    ...rows.flatMap((row, i) => (facts[i] ? [`${row}: ${facts[i] ?? ''}`] : [])),
+    own ? `it goes on ${hoursSaid(own)}` : '',
+    fits ? `what of it fits “${seeks}”: ${hoursSaid(fits)}` : '',
+  ]
+    .filter(Boolean)
+    .join('; ')
+}
+/** Found lately, for a stop or for something to go to; the newest last. */
+const LATELY = 3
+export const choosable = (): Choosable[] =>
+  cards()
+    .filter(({ options: { for: goes } }) => goes === 'stop' || goes === 'trip')
+    .slice(-LATELY)
+    .flatMap((card) => card.options.options.map((option) => ({ card, option })))
+    .map(({ card, option }, i) => {
+      const { options, chosen, id: of } = card
+      const is = takenAs(option)
+      const as = options.seeks || options.title
+      const says = saysOf({ is }, option, options)
+      const isStop = options.for === 'stop'
+      const way = options.way ?? 'there'
+      return { id: `o${String(i + 1)}`, of, is, isStop, way, as, says, isTaken: chosen === option, card, option }
+    })
+/** What stands in the trip is the one they took, here as well; and what is out of it again is not taken any more. */
+export function showsTaken(was: OneTrip, one: OneTrip): void {
+  for (const it of choosable()) {
+    if (isIn(one, it) && !it.isTaken) it.card.chooses(it.option.id)
+    else if (it.isTaken && isIn(was, it) && !isIn(one, it) && it.card.chosen === it.option) it.card.chooses(null)
+  }
+}
+
 /* ── What they take ── */
+let intoTrip: Goes = () => false
 let intoPlan: (says: string) => boolean = () => false
-/** Told how something they chose comes into their plan (live-self.ts). */
-export const optionsGo = (into: typeof intoPlan): void => {
-  intoPlan = into
+type Goes = (option: Option, latest: string) => boolean
+/** Told how something they chose comes into the trip that lies there (live-trip.ts), or into another plan of theirs (live-self.ts). */
+export const optionsGo = (into: { trip?: Goes; plan?: typeof intoPlan }): void => {
+  intoTrip = into.trip ?? intoTrip
+  intoPlan = into.plan ?? intoPlan
 }
 /** Taken for itself, or for the plan that lies there. */
-function takesOne(o: Option, card: LiveOptions): void {
+function takesOne(o: Option, card: LiveOptions, latest: string): void {
   const { id, name, source } = o
   const was = card.chosen
+  if (card.options.for === 'trip' && intoTrip(o, latest)) return
   card.chooses(id)
   card.keep('you', `You took ${name}`)
   note(`You took ${name}`)
@@ -323,10 +384,10 @@ function takesOne(o: Option, card: LiveOptions): void {
   )
 }
 /** By voice: the one they mean, or it is asked. */
-export function takesOption(id: string | null): void {
+export function takesOption(id: string | null, latest = ''): void {
   const card = optionsNow()
   const o = card?.one(id) ?? null
-  if (card && o) return card.takesIt(o)
+  if (card && o) return card.takesIt(o, latest)
   rest()
   const names = (card?.options.options ?? []).map(({ name }) => name)
   saysIt(
@@ -357,13 +418,21 @@ function asksFirst(latest: string, memory: () => string, { ask: question = '', a
     question,
   )
 }
+/** Asked for once more, and found already: nothing is looked for a second time. */
+function showsAgain(card: LiveOptions): void {
+  isAsked = false
+  rest()
+  opens(card.id)
+  note(`Found already: ${card.name}`)
+  tellsOptions(card, 'Which one do you like?')
+}
 export function wantsOptions(latest: string, memory: () => string): void {
   orSays(
     'find some to compare',
     () => wantsOptions(latest, memory),
     async (a) => {
       hers('check', 'is finding some to compare')
-      const asked = { lines: lines(), latest, memory: memory(), asked: isAsked }
+      const asked = { lines: lines(), latest, memory: memory(), asked: isAsked, open: optionsNow() !== null }
       const is = await waits(a, (signal) =>
         asksLong(
           'options',
@@ -381,6 +450,8 @@ export function wantsOptions(latest: string, memory: () => string): void {
       )
       if (is.for === 'stop') return later(() => onTheWay(latest, is.seeks))
       await untilQuiet(a)
+      const there = is.isThere ? optionsNow() : null
+      if (there) return showsAgain(there)
       if (is.ask) return asksFirst(latest, memory, is)
       isAsked = false
       rest()

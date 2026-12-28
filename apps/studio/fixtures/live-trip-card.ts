@@ -6,9 +6,11 @@ import type { Space, Who } from '../src/next/self/types.ts'
 import type { Compared, Connection, PlanBlock, Planned, Sky, Source, Spot, Trip, Wants, Way } from './live-ask.ts'
 import { leftOpen, understood } from './live-brief.ts'
 import { legsOf } from './live-legs.ts'
-import { stopsSaid } from './live-news.ts'
+import { stopsSaid, toYou } from './live-news.ts'
+import { HOME, WAY, type Done, type OneTrip } from './live-one-trip.ts'
+import { planOf } from './live-one-view.ts'
 import { hourOf } from './live-sky.ts'
-import { LivePlan, link, openOn } from './live-plan-card.ts'
+import { LivePlan, link, openOn, planIn } from './live-plan-card.ts'
 import { TripMap, type Mark } from './live-trip-map.ts'
 import { chooses, comparedInWords, factsOf, isNear, took } from './live-trip-rules.ts'
 import { clock } from './live-week-rules.ts'
@@ -23,6 +25,8 @@ export interface Presses {
   photos: (card: LiveTrip) => void
   /** It goes into their calendar here, or that is opened where it stands there already. */
   calendar: (card: LiveTrip) => void
+  /** One part of it dragged to another hour, where it is seen in their week; hours of that day, and after midnight they go on. */
+  moves: (card: LiveTrip, id: string, hour: number) => void
   /** Something she understood isn't right. */
   understood: (card: LiveTrip, what: string) => void
 }
@@ -131,6 +135,34 @@ export class LiveTrip extends LivePlan {
   get chosen(): Spot | null {
     return this.is.found.spot ?? null
   }
+  /** The trip itself: all that is seen here of its hours is made from it (live-one-view.ts). */
+  get kept(): OneTrip | null {
+    return this.is.one ?? null
+  }
+  /** As it was made from the trip: nothing here is moved by itself. */
+  override get whole(): Planned {
+    return this.is
+  }
+  /** What was done until now, each with how it was before and the words it was done for. */
+  get log(): Done[] {
+    const its = this.versions.slice(0, this.at + 1).flatMap(({ is }) => {
+      const plan = planIn(is)
+      return plan?.one ? [{ one: plan.one, words: plan.words ?? '' }] : []
+    })
+    return its.slice(1).flatMap(({ one, words }, i) => {
+      const before = its[i]
+      return before && before.one !== one ? [{ before: before.one, after: one, words }] : []
+    })
+  }
+  /** Which part they are at just now, as the trip calls it: "this" is that one. */
+  get pointedAt(): string | null {
+    const step = document.activeElement?.closest<HTMLElement>('.live-trip-steps > li')
+    const id = step && this.el.contains(step) ? (step.dataset['b'] ?? null) : null
+    return id === 'there' ? WAY : id === 'back' ? HOME : id
+  }
+  movesTo(id: string, hour: number): void {
+    this.presses.moves(this, id, hour)
+  }
   /** Which day it is. */
   get date(): string {
     return this.is.days[0]?.date ?? ''
@@ -141,16 +173,18 @@ export class LiveTrip extends LivePlan {
   takesPlaces(compared: Compared, spot: Spot | null): void {
     const { found, ...is } = this.whole
     const { spot: _spot, ways: _ways, sky: _sky, ...rest } = found
-    this.becomes({
-      ...is,
-      blocks: spot !== null && spot.town === found.spot?.town ? is.blocks : [],
+    const { one, ...without } = is
+    const plan: Planned = {
+      ...without,
       found: {
         ...rest,
         compared,
         ...(spot && { spot, place: spot.name, sky: spot.sky }),
         ...(spot?.way && { ways: { ...spot.way, looked: compared.looked } }),
       },
-    })
+    }
+    const isSame = spot !== null && spot.town === found.spot?.town
+    this.becomes(one && isSame ? planOf(one, plan) : { ...plan, blocks: [] })
   }
   override becomes(plan: Planned): void {
     super.becomes(plan)
@@ -187,13 +221,6 @@ export class LiveTrip extends LivePlan {
     const left = open.map((what) => pressOf(`not settled: ${what}`, () => this.presses.understood(this, what)))
     for (const one of left) one.dataset['open'] = ''
     this.brief.replaceChildren(make('b', {}, 'What I understood'), ...its, ...left)
-  }
-  /** What they want of it is something else now, before the plan of it is. */
-  wants(is: Wants): void {
-    const { found } = this.is
-    if (found.compared) this.is = { ...this.is, found: { ...found, compared: { ...found.compared, wants: is } } }
-    this.trip = { ...this.trip, wants: is }
-    this.draws()
   }
   /** It stands in their week. */
   isIn(isThere: boolean): void {
@@ -336,7 +363,7 @@ export class LiveTrip extends LivePlan {
   }
   protected override besides(): readonly (Node | string)[] {
     const { compared, spot } = this.is.found
-    if (this.is.but) return [make('b', {}, this.is.but)]
+    if (this.is.but) return [make('b', {}, toYou(this.is.but))]
     if (!compared || !spot) return []
     const is = chooses(compared)
     return is.but !== '' && is.spot?.id === spot.id ? [make('b', {}, is.but)] : []

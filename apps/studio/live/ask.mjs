@@ -1,6 +1,7 @@
 // Everything that asks a model something for the live space: what was meant, the letter, a change to it, an answer in writing, and the voice.
 // The key is read by the server and passed in; it never reaches the page. Astra writes, answers and thinks out a picture; Sunburst paints it;
 // Sol looks things up on the web; Luna only decides, looks and phrases a note.
+import { changer } from './changes.mjs'
 import { saidOf } from './mail.mjs'
 import { datesOf } from './now.mjs'
 import { painter } from './paint.mjs'
@@ -461,6 +462,7 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
   return {
     ...planner({ shaped, searched, talk, models: MODEL, travel, note, waysOf: trips.waysOf }),
     ...trips,
+    changes: changer({ shaped, talk, model: MODEL.decides }),
     ...weeks({ shaped, talk, model: MODEL.decides }),
     ...seer({ shaped, searched, talk, model: MODEL.decides, travel, seenOnly, key: maps, note, reckoned }),
     ...chooser({

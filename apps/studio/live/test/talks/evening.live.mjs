@@ -15,7 +15,7 @@ const wrong = await talks(
   [
     {
       says: 'I’d like to insert three gym workouts from Monday to Wednesday. Let’s put them in the late morning.',
-      so: { 'three workouts are in the week': has(/Monday to Wednesday|Monday, Tuesday and Wednesday/u) },
+      so: { 'three workouts are in the week': ({ week }) => week.filter((one) => /workout/iu.test(one)).length === 3 },
     },
     {
       says: 'Then on Thursday we have the New Year’s Eve dinner at Ada’s. It’s at seven in the evening, in Ancona, and we drive there from Genoa.',

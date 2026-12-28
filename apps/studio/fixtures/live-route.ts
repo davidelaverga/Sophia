@@ -3,10 +3,10 @@
 import { adds, asks, hers, note, opens, rest } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now } from '../src/next/self/store.ts'
-import { ask, asksLong, type Option, type Wants, type WayTold } from './live-ask.ts'
-import { withStop } from './live-brief.ts'
+import { ask, asksLong, type Option, type WayTold } from './live-ask.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
+import { changed, thereOf } from './live-one-trip.ts'
 import { showsOptions, tellsOptions, tellsSearch, type LiveOptions } from './live-options.ts'
 import { endsOf, factsSaid, goesTo, LiveRoute, placeOfStep, stopsOf, wayOfTrip } from './live-route-card.ts'
 import { full, isAsLong, isSameWay, short, wayInWords, type Facts, type WayAsked } from './live-route-rules.ts'
@@ -57,13 +57,13 @@ const whenOf = (trip: LiveTrip | null, way: WayAsked): { date: string; leaves: n
   const block = isBack ? blocks.findLast(({ kind }) => kind === 'back') : blocks.find(({ kind }) => kind === 'there')
   return { date: trip.date, leaves: block?.from ?? null }
 }
-const stopsFor = ({ breaks }: Wants): number => breaks.reduce((sum, b) => sum + (b.way === 'there' ? b.len : 0), 0)
 /** When they would set off with that stop: who has to be there at an hour leaves earlier by as long as it takes. */
 function setsOff(trip: LiveTrip | null, way: WayAsked, seeks: string): { date: string; leaves: number | null } {
   const is = whenOf(trip, way)
-  const wants = trip?.compared?.wants
-  if (!wants || is.leaves === null || wants.isExact || wayIn(trip, way) !== 'there') return is
-  return { ...is, leaves: is.leaves + stopsFor(wants) - stopsFor(withStop(wants, { place: '?', seeks, way: 'there' })) }
+  if (!trip?.kept || wayIn(trip, way) !== 'there') return is
+  const more = changed(trip.kept, [{ do: 'stop', way: 'there', name: seeks || 'Stop', len: null, at: null }])
+  const there = 'wrong' in more ? null : thereOf(more.trip)
+  return there ? { ...is, leaves: there.from / 60 } : is
 }
 const reckons = async (card: LiveRoute, way: WayAsked, a: Going): Promise<Facts | null> =>
   (await waits(a, (signal) => ask('way', { way, ...whenOf(card.trip, way) }, signal))).facts
@@ -221,12 +221,12 @@ function tellsWay(
   )
 }
 /* ── A stop on the way ── */
-const NO_STOP = { seeks: '', at: null, after: null, most: null, detour: 'unknown' } as const
+const NO_STOP = { seeks: '', at: null, after: null, most: null, until: null, detour: 'unknown' } as const
 type OnWayTo = 'there' | 'back'
 /** How a stop comes into the trip itself (live-trip.ts): the map only shows what stands there. */
 interface Stops {
   can: (trip: LiveTrip) => boolean
-  at: (trip: LiveTrip, stop: Option, seeks: string, way: OnWayTo) => void
+  at: (trip: LiveTrip, stop: Option, latest: string) => void
   are: (trip: LiveTrip, way: OnWayTo, names: readonly string[]) => void
 }
 let stops: Stops = { can: () => false, at: () => undefined, are: () => undefined }
@@ -314,27 +314,30 @@ async function looksForStops(card: LiveRoute, is: WayTold, a: Going): Promise<vo
     `You are looking for ${is.seeks || 'a nice stop'} ${where} now, on the web, near where they are at that time. It takes about half a minute. Say so in a few words.`,
     `I’m looking for a stop ${where}.`,
   )
-  const { seeks, at, after, most } = is
-  const asked = { way, seeks, at, after, most, detour, ...setsOff(card.trip, way, seeks) }
+  const { seeks, at, after, most, until } = is
+  const asked = { way, seeks, at, after, most, until, detour, ...setsOff(card.trip, way, seeks) }
   const found = await waits(a, (signal) => asksLong('stops', asked, tellsSearch, signal))
   await untilQuiet(a)
   rest()
-  const some = showsOptions(found, (one, options) => stopsAt(card, one, options))
+  const to = wayIn(card.trip, way)
+  const some = showsOptions({ ...found, ...(to && { way: to }) }, (one, options, latest) =>
+    stopsAt(card, one, options, latest),
+  )
   if (some) return tellsOptions(some, 'Which one shall I put into the trip?')
   foundNoStop(card, is, detour, found.further)
 }
 /** Taken: it stands in the trip, in the week and on the map; where there is no trip, on the map alone. */
-function stopsAt(card: LiveRoute, one: Option, options: LiveOptions): void {
+function stopsAt(card: LiveRoute, one: Option, options: LiveOptions, latest: string): void {
   const way = wayIn(card.trip, card.way)
   options.chooses(one.id)
   options.keep('you', `You took ${one.name}`)
   if (card.trip && way !== null && stops.can(card.trip)) {
     opens(card.trip.id)
-    return stops.at(card.trip, one, options.options.seeks, way)
+    return stops.at(card.trip, one, latest)
   }
   orSays(
     'put the stop on the way',
-    () => stopsAt(card, one, options),
+    () => stopsAt(card, one, options, latest),
     async (a) => {
       hers('check', 'is looking at the way')
       const by = card.way.by === 'train' ? 'car' : card.way.by

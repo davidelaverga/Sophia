@@ -112,36 +112,3 @@ export function leftOpen(wants: Wants): string[] {
       : '',
   ].filter((one) => one !== '')
 }
-const bones = ({ size, arriveBy, leave, isExact, nights, homeFrom, backBy, breaks, things, by, limit }: Wants) =>
-  JSON.stringify([
-    [size, arriveBy, leave, isExact, nights, homeFrom, backBy, by, limit],
-    breaks.map(({ len, way, place }) => [len, way, place.toLowerCase()]),
-    things.map(({ from, len }) => [from, len]),
-  ])
-/** Only the stops on the way are different. */
-export const isSameButStops = (a: Wants, b: Wants): boolean =>
-  isSameBrief({ ...a, breaks: [] }, { ...b, breaks: [] }) && !isSameBrief(a, b)
-/** Whether something of it is different, apart from how it is called. */
-export const isSameBrief = (a: Wants, b: Wants): boolean => bones(a) === bones(b)
-
-/* ── A stop on the way ── */
-const MEALS = /\b(?:lunch|dinner|supper|breakfast|brunch|coffee)\b/iu
-/** The place they chose for a stop: it is where they have the break they spoke of, or in place of another that was found for the same. */
-export function withStop(
-  wants: Wants,
-  { place, seeks, way }: { place: string; seeks: string; way: Break['way'] },
-  isInstead: (one: string, other: string) => boolean = () => false,
-): Wants {
-  const meal = MEALS.exec(seeks)?.[0].toLowerCase()
-  const called = meal === undefined ? 'Stop' : `${meal.charAt(0).toUpperCase()}${meal.slice(1)}`
-  const isFor = (b: Break) => b.way === way && (b.place === '' || b.place === place || isInstead(b.place, place))
-  const at = wants.breaks.findIndex(isFor)
-  const was = wants.breaks[at]
-  if (!was) {
-    const len = meal === undefined || meal === 'coffee' ? 0.5 : 0.75
-    return { ...wants, breaks: [...wants.breaks, { name: called, len, way, place }] }
-  }
-  const isPlain = /^(?:break|stop|pause|rest)$/iu.test(was.name)
-  const one: Break = { name: isPlain && meal !== undefined ? called : was.name, len: was.len, way, place }
-  return { ...wants, breaks: wants.breaks.map((b, i) => (i === at ? one : b)) }
-}

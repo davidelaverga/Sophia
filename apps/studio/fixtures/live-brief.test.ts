@@ -1,16 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { PlanBlock, Planned, Wants } from './live-ask.ts'
-import {
-  asksOf,
-  isHomeGuessed,
-  isSameBrief,
-  isSameButStops,
-  leftOpen,
-  opens,
-  understood,
-  withStop,
-} from './live-brief.ts'
+import { asksOf, isHomeGuessed, leftOpen, opens, understood } from './live-brief.ts'
 import { newsOf, waySaid } from './live-news.ts'
 
 const dinner = { name: 'Dinner at Ada’s', from: 19, usual: 20, len: null, usualLen: 3, isHome: true, place: '' }
@@ -83,11 +74,6 @@ describe('what she understood', () => {
   it('leaves open what nobody said', () => {
     assert.deepEqual(leftOpen(said), ['when you go home'])
     assert.deepEqual(leftOpen({ ...said, nights: 'one', homeFrom: 10 }), [])
-  })
-  it('is another one once an hour, a break or the night is', () => {
-    assert.equal(isSameBrief(said, { ...said, what: 'Dinner' }), true)
-    assert.equal(isSameBrief(said, { ...said, breaks: [] }), false)
-    assert.equal(isSameBrief(said, { ...said, nights: 'one' }), false)
   })
 })
 
@@ -179,27 +165,6 @@ describe('a stop they chose on the way', () => {
       newsOf(planned(wants(), there), planned(is, there))[0] ?? '',
       /noted as your stop, but .* no hour yet/u,
     )
-  })
-  it('is the break they spoke of, or in place of the one that was found for the same', () => {
-    const plain = wants({ breaks: stop })
-    const taken = withStop(plain, { place: 'Area Esino Est', seeks: 'lunch', way: 'there' })
-    assert.deepEqual(taken.breaks, [{ name: 'Lunch', len: 0.75, way: 'there', place: 'Area Esino Est' }])
-    const again = withStop(taken, { place: 'Area Conero Ovest', seeks: 'lunch', way: 'there' }, () => true)
-    assert.deepEqual(
-      again.breaks.map(({ place }) => place),
-      ['Area Conero Ovest'],
-    )
-    const both = withStop(taken, { place: 'Bologna', seeks: '', way: 'there' })
-    assert.deepEqual(
-      both.breaks.map(({ name, place, len }) => [name, place, len]),
-      [
-        ['Lunch', 'Area Esino Est', 0.75],
-        ['Stop', 'Bologna', 0.5],
-      ],
-    )
-    assert.equal(isSameButStops(plain, taken), true)
-    assert.equal(isSameButStops(plain, { ...taken, arriveBy: 18 }), false)
-    assert.equal(isSameButStops(plain, plain), false)
   })
 })
 

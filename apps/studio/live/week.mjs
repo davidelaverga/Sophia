@@ -41,6 +41,7 @@ Mornings and evenings: work from nine to six is 9 to 18. "Thursday at 7:15", sai
 "outs": the ids of single parts of the calendar that go, while the others of that entry stay. Only what the latest words ask for.
 An entry with "isGoogles" stands in their Google Calendar: you can look at it, and nobody can change it here. It is never given in "entries", "gone", "puts" or "outs". Only if the latest words want such a one moved, changed or taken out, say so in "ask", with its name, such as "The dentist is in your Google Calendar, and I can only look at it. Would you like to change it there?" Every entry without that mark is changed and taken out here as any other, also if it was put into their Google Calendar from here.
 "trip": the id of an outing, if the latest words are about that outing by itself: how far it may be, by what they go there, which place, another one, what there is to do, more details, or to see it. Also if they tell of something else they go to there, in that same town and on that same day or in the night after it, such as a party after the dinner, or until when they stay at it: that belongs to the outing, and is no entry by itself. Then its entry is given again only if its day, its hours or where they set off from is different. Otherwise empty.
+An entry with "isPlanned" is an outing that was planned already: when they set off, how long the way takes, the stops, everything they do there and its hours stand in the plan of that day, and only there. Whatever the latest words say of any of that, an hour included, is "trip" with its id and nothing else: it is not given in "entries", and none of its parts is ever in "puts" or "outs". It is given in "entries" once more only if it goes to another day, if they set off from another place, or if they travel by other means, and then as it stands but for that. If it is not to be at all any more, it is in "gone".
 "start": a date, only if they say that another week than the marked one is meant as their week: its first day. What is to go along to that week is given again in "entries" with its new days. Otherwise empty; one thing in another week is no reason.
 "ask": only if something they said cannot be written down at all without knowing more, such as which of two things they mean, or if a day and its date do not go together: the one short question. A missing hour, a missing room or a place that is still open is not that: it is asked by itself. Otherwise empty.
 If the latest words change nothing in the week, all of it is empty.`
@@ -126,11 +127,13 @@ export function weeks({ shaped, talk, model, now = () => new Date() }) {
       // And nothing is said to be Google's that isn't: what was put there from here can be changed there from here as well.
       const looked = entries.filter((e) => e.isGoogles).map(({ name }) => name.toLowerCase())
       const isOfTheirs = (says) => looked.some((name) => says.toLowerCase().includes(name))
+      // Nor is anything asked of Google's where the latest words were about something else, and that was done.
+      const isDone = is.entries.length + is.gone.length + is.puts.length + is.outs.length > 0
       const ids = new Set(entries.map(({ id }) => id))
       let free = Math.max(0, ...entries.map(({ id }) => (id.startsWith('e') ? Number(id.slice(1)) || 0 : 0)))
       return {
         ...is,
-        ask: !/google/iu.test(is.ask) || isOfTheirs(is.ask) ? is.ask : '',
+        ask: !/google/iu.test(is.ask) || (isOfTheirs(is.ask) && !isDone) ? is.ask : '',
         start: /^\d{4}-\d\d-\d\d$/u.test(is.start) && is.start !== days[week.from].date ? is.start : '',
         entries: is.entries
           .filter(({ id }) => !isGoogles(id))

@@ -36,16 +36,31 @@ const ASKED = [
   'stops',
   'options',
   'way',
-  'settles',
+  'changes',
   'promised',
   'look',
   'weather',
 ]
 
+/** In the page: what stands on the day that was planned last and in the week, each with its hour, whether that is open or lies below. */
+function standing() {
+  const textOf = (el, name) => el.querySelector(name)?.textContent.trim() ?? ''
+  const days = [...document.querySelectorAll('.live-trip')]
+  const day = [...(days.at(-1)?.querySelectorAll('.live-trip-steps li[data-b]') ?? [])].map((el) => {
+    const when = el.querySelector('.live-trip-when')
+    return `${when.firstChild.textContent} ${textOf(el, 'b')} (${textOf(when, 'small')})`
+  })
+  const week = [...document.querySelectorAll('.live-week .self-block')].flatMap((el) => {
+    const legs = [...el.querySelectorAll('.live-leg')].map(({ title }) => title)
+    return legs.length > 0 ? legs : [`${textOf(el, 'strong')} ${textOf(el, '.self-when')}`]
+  })
+  return { day, week }
+}
+
 /**
  * Holds a talk. Each turn is `{ her, says, soon, waits, pause, presses, so }`: what Sophia says before it, the words (none where only she
  * speaks), after how long it goes on without waiting for the work behind it, how long at most that may take, how long nobody says anything then,
- * which buttons are pressed then, and what has to be so afterwards, each by its name. Gives back how much of that wasn't.
+ * which buttons are pressed then, and what has to be so afterwards, each by its name and told from what is seen then. Gives back how much of that wasn't.
  */
 export async function talks(turns, { before = async () => {}, pictures = null } = {}) {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
@@ -103,7 +118,9 @@ export async function talks(turns, { before = async () => {}, pictures = null } 
     const open = classes.split(' ').findLast((one) => one.startsWith('live-')) ?? ''
     console.log('       open:', open)
     if (pictures) await page.screenshot({ path: join(pictures, `${n}.png`) })
-    return { told: sent.join('\n'), choices, cards: cards.join('\n'), options, open, isAtWork: isAtWork > 0 }
+    const { day, week } = await page.evaluate(standing)
+    console.log('       the day:', day.join(' | '), '\n       the week:', week.join(' | '))
+    return { told: sent.join('\n'), choices, cards: cards.join('\n'), options, open, isAtWork: isAtWork > 0, day, week }
   }
   try {
     await page.goto(HOME)

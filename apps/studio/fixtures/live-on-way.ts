@@ -1,6 +1,9 @@
-// Where a stop is on its way: after how long they get there, and how long all of it takes then. That is reckoned (live/see.mjs), and what isn't
-// found out has no hour. The place itself was chosen among some (live-options.ts), or named.
-import { ask, type Break, type Compared, type Spot, type Wants } from './live-ask.ts'
+// How long the way takes with the stops they want on it, and after how long they come to each: that is reckoned by a map (live/see.mjs), and
+// written into the one trip (live-one-trip.ts). What isn't found out has no hour. The place itself was chosen among some (live-options.ts),
+// or named.
+import { ask } from './live-ask.ts'
+import { homeOf, stopsOn, thereOf, type OneTrip, type Stop, type Way } from './live-one-trip.ts'
+import { toFive, upToFive } from './live-one-view.ts'
 import { optionCalled } from './live-options.ts'
 import { full, type Facts, type WayAsked } from './live-route-rules.ts'
 
@@ -9,60 +12,60 @@ const addresses = new Map<string, string>()
 export const isAt = (place: string, address: string): void => {
   addresses.set(place.toLowerCase(), address)
 }
-function addressOf({ place, at }: Break): string {
-  if (at) return full(place, at.town)
+function addressOf({ place, town }: Stop): string {
+  if (town !== '') return full(place, town)
   const found = optionCalled(place)
   return addresses.get(place.toLowerCase()) ?? (found ? full(found.name, found.town) : place)
 }
 const townIn = (address: string): string => address.split(',').slice(1).join(',').trim()
-/** So much longer with it, it is another place that is called the same. */
-const TOO_FAR = 1.5
+/** So many minutes longer with it, it is another place that is called the same. */
+const TOO_FAR = 90
+const HOUR = 60
 
-type Placed = Omit<Break, 'at'>
-/** Each stop with its hour, one after another, as the parts of the way come. */
-function placed(its: readonly Placed[], stops: readonly string[], facts: Facts, key: string): Break[] {
+export interface Ends {
+  home: string
+  /** Where they go, as a map finds it. */
+  there: string
+  date: string
+}
+type Run = <T>(is: (signal: AbortSignal) => Promise<T>) => Promise<T>
+/** The same way on the same day is asked once, whatever hour they leave: a trip that is moved by ten minutes stays as long as it is. */
+const known = new Map<string, Facts>()
+async function factsOf(way: WayAsked, date: string, leaves: number | null, run: Run): Promise<Facts | null> {
+  const key = [way.from, way.to, date, ...way.stops].join('|')
+  const was = known.get(key)
+  if (was) return was
+  const { facts } = await run((signal) => ask('way', { way, date, leaves }, signal))
+  if (facts) known.set(key, facts)
+  return facts
+}
+/** Each with its hour, one after another, as the parts of the way come. */
+function placed(its: readonly Stop[], stops: readonly string[], { legs = [], hours }: Facts, drive: number): Stop[] {
   let after = 0
-  return its.map((b, i) => {
-    after += facts.legs?.[i] ?? 0
-    const source = optionCalled(b.place)?.source ?? ''
-    return { ...b, at: { town: townIn(stops[i] ?? ''), source, after, of: facts.hours, km: facts.km, key } }
+  // Going round to one of them makes the drive longer, and never shorter.
+  const adds = Math.max(0, upToFive(hours * HOUR) - drive)
+  return its.map((stop, i) => {
+    after += legs[i] ?? 0
+    const isLast = i === its.length - 1
+    return { ...stop, town: townIn(stops[i] ?? ''), after: toFive(after * HOUR), adds: isLast ? adds : 0 }
   })
 }
-interface Day {
-  date: string
-  /** When they set off as it is planned now. */
-  sets: number | null
+const leavesAt = (is: Way | null): number | null => (is ? is.from / HOUR : null)
+async function reckons(one: OneTrip, way: Stop['way'], { home, there, date }: Ends, run: Run): Promise<Stop[]> {
+  const its = stopsOn(one, way).filter(({ place }) => place !== '')
+  const drive = one.drive[way]
+  if (its.length === 0 || drive === null) return its
+  const [from, to] = way === 'back' ? [there, home] : [home, there]
+  const stops = its.map(addressOf)
+  const leaves = leavesAt(way === 'back' ? homeOf(one) : thereOf(one))
+  const facts = await factsOf({ from, to, stops, by: 'car', without: [] }, date, leaves, run)
+  const isOnIt = facts?.legs?.length === its.length + 1 && facts.hours * HOUR - drive < TOO_FAR
+  return facts && isOnIt ? placed(its, stops, facts, drive) : its
 }
-type OfWay = Day & { way: Break['way'] }
-type Run = <T>(is: (signal: AbortSignal) => Promise<T>) => Promise<T>
-/** That way as it is asked for, and when they set off on it. */
-function wayWith({ wants, home }: Compared, spot: Spot, its: readonly Break[], { sets, way }: OfWay) {
-  const ends = [home?.name ?? wants.home, full(spot.name, spot.town)]
-  const [from = '', to = ''] = way === 'back' ? ends.toReversed() : ends
-  const asked: WayAsked = { from, to, stops: its.map(addressOf), by: 'car', without: [] }
-  return { asked, leaves: way === 'back' ? wants.homeFrom : (wants.leave ?? sets) }
-}
-async function reckons(compared: Compared, spot: Spot, day: OfWay, run: Run): Promise<readonly Break[]> {
-  const { wants } = compared
-  const its = wants.breaks.filter((b) => b.way === day.way && b.place !== '')
-  const { asked, leaves } = wayWith(compared, spot, its, day)
-  const { from, to, stops } = asked
-  const key = [from, to, day.date, wants.leave, wants.homeFrom, ...its.map(({ place }) => place)].join('|')
-  if (its.every(({ at }) => at?.key === key)) return its
-  const { facts } = await run((signal) => ask('way', { way: asked, date: day.date, leaves }, signal))
-  const bare = its.map(({ at: _at, ...b }) => b)
-  const isOnIt = facts?.legs?.length === its.length + 1 && facts.hours - (spot.way?.hours ?? 0) < TOO_FAR
-  return facts && isOnIt ? placed(bare, stops, facts, key) : bare
-}
-const hasStops = ({ by, breaks }: Wants): boolean => by === 'car' && breaks.some(({ place }) => place !== '')
-/** The same with every stop where it is on the way to that place. */
-export async function onTheWay(compared: Compared, spot: Spot, day: Day, run: Run): Promise<Compared> {
-  const { wants } = compared
-  if (!hasStops(wants)) return compared
-  const all = await Promise.all(
-    (['there', 'back'] as const).map((way) => reckons(compared, spot, { ...day, way }, run)),
-  )
-  const named = all.flat()
-  const same = (b: Break) => named.find((one) => b.place !== '' && one.way === b.way && one.place === b.place)
-  return { ...compared, wants: { ...wants, breaks: wants.breaks.map((b) => same(b) ?? b) } }
+/** The same trip with every stop where it is on the way. */
+export async function onTheWay(one: OneTrip, ends: Ends, run: Run): Promise<OneTrip> {
+  if (one.trains) return one
+  const all = await Promise.all((['there', 'back'] as const).map((way) => reckons(one, way, ends, run)))
+  const its = new Map(all.flat().map((stop) => [stop.id, stop]))
+  return { ...one, parts: one.parts.map((part) => its.get(part.id) ?? part) }
 }

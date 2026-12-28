@@ -1,12 +1,19 @@
 // The rules of a plan, without a model: what can't be is found here (two things at once, a place that is closed, something before one has
 // got there), what is certain of each part is marked, and it is written as a calendar file. Pure.
-import { breaksOn, isTooLate, lenOf, staysOver, stopsOn } from './brief.mjs'
+import { breaksOn, lenOf, staysOver, stopsOn } from './brief.mjs'
 
 const quarter = (hour) => Math.round(hour * 4) / 4
 export const clock = (hour) => {
   const all = Math.round(hour * 60)
   // An evening that goes on after midnight still belongs to its day: 25 is one o'clock.
   return `${String(all === 1440 ? 24 : Math.floor(all / 60) % 24)}:${String(all % 60).padStart(2, '0')}`
+}
+/** Whoever is there before the hour has time to park. */
+const BEFORE = 0.25
+/** Nobody is hours late on purpose: what begins at its hour stays there, and that it doesn't go together is said. */
+function isTooLate({ things, leave, isExact }, len) {
+  const begins = things.find((t) => t.from !== null)?.from ?? null
+  return isExact && leave !== null && begins !== null && leave + len > begins + 0.02 && begins - BEFORE - len >= 5
 }
 const NUMBERS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ')
 /** Whether that hour was named: as a number or in words, by twelve or by twenty-four, or as a part of the next one ("quarter to nine"). */

@@ -23,9 +23,12 @@ const WHICH = `Somebody wants to choose between several of a kind, and sees them
 "where": the town or the region, with its country, for a place. Take it from the trip that lies there, if they mean that one. Empty for a product.
 "names": those they named, or that were found or spoken of before, if just these are to be compared; at most four. Empty if they are still to be found.
 "many": how many they want to see, 3 if they did not say, never more than 4.
+"day": the date it is for, such as "2027-01-02": the one they named, otherwise the day of the trip or the plan that lies there, if it is for that; what is after midnight belongs to the evening before, so for the night of the 31st it is the 31st, also from midnight on. Empty if it is for no certain day, such as a product.
+"hours": from when until when it has to be, if they said so, as hours of that day which go on counting after midnight: 19.5 is half past seven in the evening, 24 is midnight and 25.5 half past one in that night. "Something after midnight" is from 24 on, "until two at most" is until 26. null for what they did not say.
 "rows": three or four things that decide between such options, each in one to three words, the most telling first, such as "Price", "Kitchen", "Parking", "Battery". What they said matters to them comes first. For something that has its hour, such as a party or a concert, "Begins" is one of them. Never a rating.
 "for": "stop" if it is where they stop on the way while they drive from one place to another, to eat, to rest or to look at something: "lunch an hour after we leave", "a place to stop on the way there"; "trip" if the one they choose belongs in the day away or the plan that lies there, such as where they eat that evening or an event they go to; "none" otherwise.
-"ask": one short question, only where something they have not said decides which options are right at all, so that without it they would most likely be the wrong ones: who a present is for, or whether a hotel has to take the dog they spoke of. Empty if they said enough to look for some, if it is only one more thing to know, if options that differ in it can be compared, such as a price, or if such a question was asked before. Mostly it is empty. "answers": two or three short answers to it, each in at most five words as they would say it; none without a question.`
+"ask": one short question, only where something they have not said decides which options are right at all, so that without it they would most likely be the wrong ones: who a present is for, or whether a hotel has to take the dog they spoke of. Empty if they said enough to look for some, if it is only one more thing to know, if options that differ in it can be compared, such as a price, or if such a question was asked before. Mostly it is empty. "answers": two or three short answers to it, each in at most five words as they would say it; none without a question.
+"isThere": whether what their latest words want lies there to choose from already, under "Next to each other to choose from". true if they only name once more what those were found for, or ask which ones there are: then those are shown again, for a second search would only find the same. false if none lie there, if they want others, more or another kind, or say something of place, day, hour, price or kind that those were not found for.`
 
 const OPTIONS = `You find real options somebody can choose between, on the web, and give back only what you have seen on a page. They are seen next to each other, so each answers the same questions, in the same order.
 "name": what it is called, without its town. "town": how a map finds it: its town and its country; empty for a product.
@@ -34,9 +37,11 @@ An event is the whole of it: a night with several acts, in one square or put on 
 "what": one sentence of at most 14 words on what it is.
 "facts": one answer for each question, in the order of the questions, each at most 7 words and as a page says it, such as "€18 to €30" or "Seafood, local wines". An empty string where you did not see it: never guess.
 "best": what it has that the others don’t have, in at most 9 words, such as "The only one with a view of the sea". Empty if nothing sets it apart.
-"but": what of all they said it does not meet, in at most 10 words, such as "Begins an hour before midnight" or "Not confirmed for 31 December". Empty if it meets everything. That you did not find something they never asked for, such as a price, does not belong there.
+"but": what of all they said it does not meet, in at most 10 words, such as "Half an hour from the town" or "Not confirmed for 31 December". Empty if it meets everything. An event that goes on at the hour they asked for meets that, however early it begins. That you did not find something they never asked for, such as a price, does not belong there.
+"begins" and "ends": only for an event, from when until when all of it goes on, as hours of the day they asked for which go on counting after midnight: 17 to 28 is from five in the afternoon until four in that night. Only as a page says it, null if none does, and null for everything else.
+"can": "no" if a page says that they can't have it: it is on another day, sold out or fully booked, cancelled, closed on that day or at that hour, or only for others; and "no" for what they said they don't want. "yes" otherwise.
 "source": the address of the page that says it, exactly as you saw it: its own page rather than a portal.
-What they said holds: an hour, a day, a price, a place. Something "after midnight" begins at 0:00 or later, and what begins at 23:00 is not it.
+What they said holds: an hour, a day, a price, a place. For something "after midnight" take what goes on after midnight, also if it begins before; what is over by then is not it.
 Take options that really differ from each other. If names are given, take just these. Search a few times and well, rather than often.`
 const ON_WAY = `Somebody drives from one place to another and wants to stop on the way. The options are near where they are at that time of the drive. Never one near where they set off or where they are going, unless the drive is short. "what" says for each whether it is right on the motorway or in which town it lies. "on": "motorway" only for a service area or rest area that one drives into straight from the motorway, in the direction they drive, without taking an exit; "off" for everything else, also for an outlet, a shopping centre or a restaurant right beside an exit; "unknown" if you can't tell. If the day is given, take only what is open on that day at about that hour, as far as a page says it: never one whose page says that it is closed then, or that what is offered is for other days.`
 
@@ -47,9 +52,58 @@ const DETOUR = {
     'A short detour is fine: the options lie on that way or at most fifteen minutes from it. If there is a service area on the motorway at that time that is good for it, it is one of them.',
 }
 
-const its = { name: text, town: text, venue: text, what: text, facts: list(text), best: text, but: text, source: text }
+const maybe = (is) => ({ anyOf: [is, { type: 'null' }] })
+const hour = maybe({ type: 'number' })
+const its = {
+  name: text,
+  town: text,
+  venue: text,
+  what: text,
+  facts: list(text),
+  best: text,
+  but: text,
+  begins: hour,
+  ends: hour,
+  can: one('yes', 'no'),
+  source: text,
+}
 const OPTION = obj(its)
 const STOP = obj({ ...its, on: one('motorway', 'off', 'unknown') })
+
+/* ── Something that has its day and its hours ── */
+/** For which day it is, and what of its night is the next date already: a page has it by its date. */
+function dayLine({ day = '', hours }) {
+  if (!/^\d{4}-\d\d-\d\d$/u.test(day)) return ''
+  const next = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+  const isNight = (hours?.from ?? 0) >= 24
+  return `\nThe day: ${dayOf(day)}, and no other${isNight ? `: the night that begins on that evening, so after midnight it is ${dayOf(next)}` : ''}.`
+}
+/** The first hours of a day are the night of the evening before, and what is over before it began is over on the next day. */
+function hoursOf({ begins = null, ends = null }) {
+  const from = begins !== null && begins < 6 ? begins + 24 : begins
+  const until = ends !== null && ends <= (from ?? 6) ? ends + 24 : ends
+  return { begins: from, ends: until }
+}
+/** What of it is at the hours they asked for; nothing where it is over before, or begins only after. */
+export function fitsIn({ begins, ends }, { from = null, until = null }) {
+  if (from === null && until === null) return { fits: null, isOut: false }
+  const isOut =
+    (from !== null && ends !== null && ends <= from) || (until !== null && begins !== null && begins >= until)
+  const first = Math.max(begins ?? from ?? 0, from ?? 0)
+  const last = Math.min(ends ?? Infinity, until ?? Infinity)
+  const fits =
+    isOut || (begins === null && from === null) ? null : { from: first, until: last === Infinity ? null : last }
+  return { fits, isOut }
+}
+/** They would come to it hours after it began, and no page says that it still goes on then. */
+const mayBeOver = ({ begins, ends, fits }) =>
+  fits !== null && ends === null && begins !== null && fits.from - begins > 2
+function atTheirHours(o, hours) {
+  const its = hoursOf(o)
+  const { fits, isOut } = fitsIn(its, hours)
+  const is = { ...o, ...its, fits }
+  return { isOut, is: { ...is, but: o.but || (mayBeOver(is) ? 'No page says whether it still goes on then' : '') } }
+}
 
 /* ── A stop ── */
 const clock = (hour) => {
@@ -86,16 +140,23 @@ export function intoWay({ seeks = '', at = null, after = null, most = null, leav
 const FAR = { none: 0.2, short: 0.35 }
 /** What they said of when they want to stop is met, give or take a few minutes. */
 const LATE = 0.08
-const lateBy = (after, most) =>
-  after === null || most === null || after <= most + LATE
-    ? ''
-    : `${said(after)} after you leave, and you wanted ${said(most)} at most`
+const isLate = (after, most) => after !== null && most !== null && after > most + LATE
+/** Said as they said it: by the clock, or by how long after they leave. */
+const lateBy = (after, most, until, leaves) => {
+  if (!isLate(after, most)) return ''
+  return until === null
+    ? `${said(after)} after you leave, and you wanted ${said(most)} at most`
+    : `At about ${clock(leaves + after)}, and you wanted ${clock(until)} at the latest`
+}
 /** «1 h 40». */
 function said(hours) {
   const all = Math.round(hours * 12) * 5
   const [h, m] = [Math.floor(all / 60), all % 60]
   return [h > 0 && `${String(h)} h`, m > 0 && `${String(m)}${h > 0 ? '' : ' minutes'}`].filter(Boolean).join(' ')
 }
+/** «0:00 to 4:00». */
+const atYours = (fits) =>
+  fits ? (fits.until === null ? `from ${clock(fits.from)}` : `${clock(fits.from)} to ${clock(fits.until)}`) : ''
 /** Driving into a service area and out again takes up to five minutes: more, and there is an exit or a turn, for it is on the other side of the road. */
 const ACROSS = 0.1
 const across = ({ adds, on }) =>
@@ -152,8 +213,11 @@ export function chooser({
       note(
         `Left out, from no page that was seen: ${unseen.map(({ name, source }) => `${name} (${source})`).join(', ')}`,
       )
+    const cant = is.options.filter(({ can }) => can === 'no')
+    if (cant.length > 0) note(`Left out, not to be had then: ${cant.map(({ name }) => name).join(', ')}`)
     const ends = (says) => says.trim().replace(/\.$/u, '')
-    return is.options.slice(0, 4).map((o) => ({
+    const some = is.options.filter(({ can }) => can !== 'no').slice(0, 4)
+    return some.map(({ can: _, ...o }) => ({
       ...o,
       best: ends(o.best),
       name: o.name.trim().slice(0, 60),
@@ -163,7 +227,7 @@ export function chooser({
     }))
   }
   /** One is no choice: looked for once more, in other places and on other pages. */
-  async function wider(wanted, first, isPlace, signal, came) {
+  async function wider(seeks, first, isPlace, signal, came) {
     came({ tell: { wider: true } })
     const has =
       first.length > 0
@@ -172,9 +236,9 @@ export function chooser({
     const where = isPlace
       ? ' Look in the towns around too, up to about 40 minutes away by car, and on the pages of the towns, of their tourist offices and of the local papers. For one in another town, "but" says which town and about how far.'
       : ' Search with other words and on other pages.'
-    const content = `${wanted.content}\n${has}${where}`
+    const content = `${seeks.content}\n${has}${where}`
     try {
-      return await finds('options', { ...wanted, content }, signal, came)
+      return await finds('options', { ...seeks, content }, signal, came)
     } catch (error) {
       if (signal?.aborted || first.length === 0) throw error
       note(`Not looked for once more: ${error.message}`)
@@ -191,7 +255,7 @@ export function chooser({
   }
   /** The service areas on their side of the road, the nearest first to where they want to stop. */
   async function besideIt({ way, facts, line, into, most, moment }, signal) {
-    const late = (after) => (lateBy(after, most) === '' ? 0 : 1)
+    const late = (after) => Number(isLate(after, most))
     const near = (await areas({ line, hours: facts.hours }, signal))
       .toSorted((a, b) => late(a.after) - late(b.after) || Math.abs(a.after - into) - Math.abs(b.after - into))
       .slice(0, 9)
@@ -206,29 +270,37 @@ export function chooser({
   }
   const numbered = (all) => all.map(({ at: _, ...o }, i) => ({ ...o, id: `o${String(i + 1)}` }))
 
+  /** What they want to choose from, as the talk has it. */
+  const wanted = ({ lines, latest, memory }, signal) =>
+    shaped('options wanted', {
+      model,
+      rules: WHICH,
+      content: `It is ${clockOf(now())}.\nWhat lies on the table:\n${memory || 'nothing'}\n\nThe conversation:\n${talk(lines)}\n\nTheir latest words: "${latest}"`,
+      schema: obj({
+        title: text,
+        kind: one('place', 'event', 'product', 'other'),
+        seeks: text,
+        where: text,
+        names: list(text),
+        many: { type: 'integer' },
+        day: text,
+        hours: obj({ from: hour, until: hour }),
+        rows: list(text),
+        for: one('stop', 'trip', 'none'),
+        ask: text,
+        answers: list(text),
+        isThere: { type: 'boolean' },
+      }),
+      most: 900,
+      keep: 0.004,
+      signal,
+    })
+
   return {
+    wanted,
     /** Some of a kind to choose from: what is looked for is understood from the talk. */
-    async options({ lines, latest, memory, asked = false }, signal, came = () => {}) {
-      const is = await shaped('options wanted', {
-        model,
-        rules: WHICH,
-        content: `It is ${clockOf(now())}.\nWhat lies on the table:\n${memory || 'nothing'}\n\nThe conversation:\n${talk(lines)}\n\nTheir latest words: "${latest}"`,
-        schema: obj({
-          title: text,
-          kind: one('place', 'event', 'product', 'other'),
-          seeks: text,
-          where: text,
-          names: list(text),
-          many: { type: 'integer' },
-          rows: list(text),
-          for: one('stop', 'trip', 'none'),
-          ask: text,
-          answers: list(text),
-        }),
-        most: 900,
-        keep: 0.004,
-        signal,
-      })
+    async options({ lines, latest, memory, asked = false, open = false }, signal, came = () => {}) {
+      const is = await wanted({ lines, latest, memory }, signal)
       const rows = is.rows
         .map((row) => row.trim().slice(0, 24))
         .filter(Boolean)
@@ -237,33 +309,60 @@ export function chooser({
       const told = { title: is.title, seeks: is.seeks, kind: is.kind, for: is.for, rows, options: [] }
       // Where they stop on a drive is looked for by where they are then, and that is another search; and one question may come before any.
       if (is.for === 'stop') return told
+      if (is.isThere && open) return { ...told, isThere: true }
       if (is.ask.trim() !== '' && !asked && names.length === 0)
         return { ...told, ask: is.ask.trim(), answers: is.answers.slice(0, 3) }
       came({ tell: { begins: true } })
-      const wanted = {
+      const seeks = {
         rules: OPTIONS,
-        content: `It is ${clockOf(now())}.\nWhat they choose: ${is.title}\nWhat is looked for: ${is.seeks}${is.where ? `\nWhere: ${is.where}` : ''}`,
+        content: `It is ${clockOf(now())}.\nWhat they choose: ${is.title}\nWhat is looked for: ${is.seeks}${is.where ? `\nWhere: ${is.where}` : ''}${dayLine(is)}`,
         rows,
         names,
         many: Math.min(4, Math.max(2, is.many)),
       }
-      const good = (all) => all.filter(({ source }) => source !== '')
-      const isPlace = is.kind === 'place' || is.kind === 'event'
-      const first = good(await finds('options', wanted, signal, came))
-      const more = first.length < 2 && names.length === 0 ? good(await wider(wanted, first, isPlace, signal, came)) : []
+      const isEvent = is.kind === 'event'
+      const isPlace = is.kind === 'place' || isEvent
+      const good = (all) => {
+        const seen = all.filter(({ source }) => source !== '')
+        if (!isEvent) return seen
+        const each = seen.map((o) => atTheirHours(o, is.hours ?? {}))
+        const out = each.filter(({ isOut }) => isOut)
+        if (out.length > 0) note(`Left out, not at that hour: ${out.map(({ is: { name } }) => name).join(', ')}`)
+        return each.filter(({ isOut }) => !isOut).map(({ is: o }) => o)
+      }
+      const first = good(await finds('options', seeks, signal, came))
+      const more = first.length < 2 && names.length === 0 ? good(await wider(seeks, first, isPlace, signal, came)) : []
       const some = [...first, ...more.filter(({ name }) => !first.some((o) => o.name === name))]
-      const all = await Promise.all(
-        some.slice(0, 4).map((o) => looksAt(o, { isPlace, isEvent: is.kind === 'event' }, signal)),
-      )
-      return { ...told, wider: first.length < 2 && names.length === 0, options: numbered(all) }
+      const all = await Promise.all(some.slice(0, 4).map((o) => looksAt(o, { isPlace, isEvent }, signal)))
+      // Asked for by the hour, each says first what of it is at that hour.
+      const isTimed = all.some(({ fits }) => fits)
+      const options = isTimed ? all.map((o) => ({ ...o, facts: [atYours(o.fits), ...o.facts] })) : all
+      return {
+        ...told,
+        rows: [...(isTimed ? ['At your hour'] : []), ...rows],
+        wider: first.length < 2 && names.length === 0,
+        options: numbered(options),
+      }
     },
     /** Where they could stop on the way, near where they are at that hour: when they would be there and how much longer it takes is reckoned. */
     async stops(
-      { way, seeks, at = null, after: wanted = null, most = null, detour = 'none', date = '', leaves = null },
+      {
+        way,
+        seeks,
+        at = null,
+        after: wanted = null,
+        most: longest = null,
+        until = null,
+        detour = 'none',
+        date = '',
+        leaves = null,
+      },
       signal,
       came = () => {},
     ) {
       const sets = leaves ?? 9
+      // The latest hour by the clock is so many hours after they set off as well.
+      const most = longest ?? (until === null ? null : until - sets)
       const moment = date === '' ? null : momentOf(date, sets)
       const { facts, line } = await reckoned(way, moment, signal)
       const into = facts && intoWay({ seeks, at, after: wanted, most, leaves: sets, hours: facts.hours })
@@ -315,7 +414,7 @@ export function chooser({
         all = [...all, ...more.filter(({ name }) => !all.some((o) => o.name === name))]
       }
       // What comes at the time they wanted is before what comes later, or what may be across the road.
-      const missed = (o) => Number(lateBy(o.after, most) !== '') + Number(across(o) !== '')
+      const missed = (o) => Number(isLate(o.after, most)) + Number(across(o) !== '')
       const off = all.filter((o) => !isFine(o))
       const onIt = all
         .filter(isFine)
@@ -337,7 +436,7 @@ export function chooser({
             ...o,
             after,
             adds,
-            but: lateBy(after, most) || across({ adds, on }) || o.but,
+            but: lateBy(after, most, until, sets) || across({ adds, on }) || o.but,
             // What sets it apart is said of it next to others.
             best: onIt.length === 1 ? '' : o.best,
             facts: [

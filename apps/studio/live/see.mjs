@@ -34,7 +34,7 @@ Start from the way that is open, if there is one, and change only what their lat
 "without": what the way has to avoid: "motorway", "tolls", "ferry". They may take one of these back.
 "does": "way" if the map should show it like that; "stops" if they ask where they could stop, eat, rest or see something on the way, without naming a place, or want other places for that than those that were found: then "seeks" says what for in a few words, such as "a place for coffee with a view" or "lunch"; "unclear" if it cannot be known from where or to where: then "ask" is one short question.
 "what": what is different from the way that is open, in three to eight words, such as "Without the motorway", "With a stop in Mondovì" or "By train"; for a new one "The way to" and the place.
-"at": the hour at which they want to stop, if they said one, as a number such as 14.5, otherwise null. "after": so many hours after they set off, if they said it like that: "about an hour after we leave" is 1, "between one hour and one and a half" is 1.25, otherwise null. "most": no later than so many hours after they set off, if they said so: "one hour, one and a half at most" is 1.5, otherwise null.
+"at": the hour at which they want to stop, if they said one, as a number such as 14.5, otherwise null. "after": so many hours after they set off, if they said it like that: "about an hour after we leave" is 1, "between one hour and one and a half" is 1.25, otherwise null. "most": no later than so many hours after they set off, if they said so: "one hour, one and a half at most" is 1.5, otherwise null. "until": the latest hour by the clock, if they said one: "between two and half past two" is "at" 14.25 and "until" 14.5, "by one at the latest" is 13; otherwise null.
 "detour": by car, whether they would leave the motorway for a stop, from the whole talk and not only from their latest words. "none" if they said that it has to be on the motorway itself, or that they want no detour; "short" if they said that a detour is fine, or want something that is only found off the motorway, such as a certain town, a beach or a trattoria in a village; "unknown" as long as they said nothing of it, which is most often so: that they want lunch, or want to be quick, says neither.
 Give empty strings and lists for what does not apply.`
 
@@ -375,6 +375,7 @@ export function seer({
           at: maybe,
           after: maybe,
           most: maybe,
+          until: maybe,
           detour: one('none', 'short', 'unknown'),
           ask: text,
           what: text,

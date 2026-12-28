@@ -128,6 +128,12 @@ export function newsOf(was: Planned, is: Planned): string[] {
   const out = old.filter((b) => !sameOne(now, b)).map(({ name }) => `${name} is out.`)
   return [...wayNews(was, is), ...notReckoned(was, is), ...changed, ...out].filter((one) => one !== '')
 }
+/** What is told to her of them, as it is said to them. */
+export const toYou = (says: string): string =>
+  says
+    .replaceAll(/\bThey\b/gu, 'You')
+    .replaceAll(/\bthey\b/gu, 'you')
+    .replaceAll(/\btheir\b/gu, 'your')
 /** Not more than one can listen to. */
 export const shortly = (news: readonly string[], most = 4): string =>
   [...news.slice(0, most), ...(news.length > most ? ['And some smaller things are different.'] : [])].join(' ')
