@@ -1,7 +1,7 @@
 // A weekend, a trip or a day, planned from what a person said: what is known of it, what there really is there (looked up on the web, each
 // with where it stands), and the days themselves. What was not found out is never passed off as if it was: a train's time is made up here
 // and says so, and a place whose hours nobody found is marked as not checked.
-import { briefLines, conflictOf, onlyThat } from './brief.mjs'
+import { briefLines } from './brief.mjs'
 import { looker } from './look.mjs'
 import { clockOf } from './now.mjs'
 import { asLines, faults, hoursOf, isNamed, settledPlan, skyLine, waysLines } from './plan-rules.mjs'
@@ -202,12 +202,6 @@ const foundLines = ({ places, weather, travel, ways, sky, spot, compared, wants 
     .filter(Boolean)
     .join('\n')
 
-const NOTHING_FOUND = {
-  why: '',
-  travel: { hours: null, says: '', source: '' },
-  weather: { says: '', isForecast: false, source: '' },
-  places: [],
-}
 export function planner({ shaped, searched, talk, models, travel, waysOf, note = () => {}, now = () => new Date() }) {
   const today = () => now().toLocaleDateString('en-CA')
   const thinks = (what, rules, content, schema, signal, more = {}) =>
@@ -256,8 +250,7 @@ export function planner({ shaped, searched, talk, models, travel, waysOf, note =
     )
     const best = again.wrong.length < first.wrong.length ? again : first
     // What still can't be is left out, rather than shown as if it could.
-    const is = settledPlan(best.plan, { found, days, was, said, strict: true })
-    return days.length > 1 ? is : { ...is, but: conflictOf(found.compared?.wants, is.blocks) }
+    return settledPlan(best.plan, { found, days, was, said, strict: true })
   }
 
   return {
@@ -299,8 +292,6 @@ export function planner({ shaped, searched, talk, models, travel, waysOf, note =
     /** What there is, from the web; what it does meanwhile is told on the way. */
     async found({ trip, spot = null }, signal, came = () => {}) {
       const days = daysOf(trip)
-      // Who goes for one thing only wants no places looked up.
-      if (spot && trip.wants?.size === 'only') return { ...NOTHING_FOUND, spot, sky: spot.sky, place: spot.name, days }
       const { is, seen } = await searched(
         'find',
         {
@@ -331,26 +322,11 @@ export function planner({ shaped, searched, talk, models, travel, waysOf, note =
       }
     },
     plan({ trip, found, lines }, signal) {
-      const wants = found.compared?.wants
-      if (wants?.size === 'only') {
-        const is = settledPlan(onlyThat(wants, found.ways, found.place), { found, days: found.days })
-        return { ...is, but: conflictOf(wants, is.blocks) }
-      }
       return planned(
         PLAN,
         `${about({ trip: { ...trip, where: found.place || trip.where, isPlace: true }, days: found.days })}\n\n${foundLines(found, found.days)}\n\nThe conversation:\n${talk(lines)}`,
         { found, days: found.days, lines, signal },
       )
-    },
-    /** The same day with other ways, such as one with a stop: reckoned without a model, and with what can't be so any more. */
-    settles({ plan, found }) {
-      const { title, why, days, blocks } = plan
-      const its = blocks.map((b) => ({ ...b, said: b.state === 'said' }))
-      const is = settledPlan({ title, why, blocks: its }, { found, days, was: plan })
-      return {
-        plan: { ...is, but: days.length > 1 ? '' : conflictOf(found.compared?.wants, is.blocks) },
-        wrong: faults(is),
-      }
     },
     /** What they want different, understood; done here only where it takes more than a move. */
     async moves({ plan, latest, lines, pressed }, signal) {

@@ -58,6 +58,8 @@ interface Kept extends Spot {
 }
 const NOTHING: Spot = { id: '', day: 0, from: 0, sure: true }
 const isKept = (spot: Spot): spot is Kept => 'plan' in spot
+/** The plan that a version of a card has in it. */
+export const planIn = ([first]: readonly Spot[]): Planned | null => (first && isKept(first) ? first.plan : null)
 
 export const link = (url: string): HTMLElement =>
   make('a', { href: url, target: '_blank', rel: 'noreferrer noopener' }, new URL(url).hostname.replace(/^www\./u, ''))
@@ -396,9 +398,9 @@ export class LivePlan extends Weekend {
     return [NOTHING, ...this.blocks].map(({ id, day, from, sure }) => ({ id, day, from, sure, plan }))
   }
   protected override puts(is: readonly Spot[]): void {
-    const [first] = is
-    if (first && isKept(first)) {
-      this.becomes(first.plan)
+    const plan = planIn(is)
+    if (plan) {
+      this.becomes(plan)
       this.allArrive()
     }
     super.puts(is)

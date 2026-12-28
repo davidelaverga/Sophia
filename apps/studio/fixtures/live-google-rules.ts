@@ -161,7 +161,7 @@ export function eventsOf(plan: Planned, key: string, timeZone: string, isOut: (i
 }
 /** «Drive to Ancona: Sat 2 Jan, 12:45 to 18:30», for them to see what would go there. */
 export function eventSaid({ summary, start, end }: GInsert): string {
-  const date = 'date' in start ? start.date : start.dateTime.slice(0, 10)
+  const date = dateOf({ start })
   const day = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', {
     weekday: 'short',
     day: 'numeric',
@@ -174,12 +174,19 @@ export function eventSaid({ summary, start, end }: GInsert): string {
       : ', all day'
   return `${summary}: ${day.replace(',', '')}${hours}`
 }
+const isAt = (put: GInsert['start'], now: GEvent['start']): boolean =>
+  'date' in put
+    ? now?.date === put.date
+    : now?.dateTime !== undefined && new Date(now.dateTime).getTime() === new Date(put.dateTime).getTime()
 /** They have moved it in Google itself since it was put there. */
-export function isMovedThere({ start }: GInsert, now: GEvent): boolean {
-  if ('date' in start) return now.start?.date !== start.date
-  const at = now.start?.dateTime
-  return at === undefined || new Date(at).getTime() !== new Date(start.dateTime).getTime()
-}
+export const isMovedThere = ({ start, end }: GInsert, now: GEvent): boolean =>
+  !isAt(start, now.start) || !isAt(end, now.end)
+/** Read again after it was put there: it has that name and those hours, and nothing less counts as being in. */
+export const standsAsPut = (put: GInsert, now: GEvent | undefined): boolean =>
+  now !== undefined && now.status !== 'cancelled' && now.summary === put.summary && !isMovedThere(put, now)
+/** The day it begins on, as it was put there. */
+export const dateOf = ({ start }: Pick<GInsert, 'start'>): string =>
+  'date' in start ? start.date : start.dateTime.slice(0, 10)
 /** Which parts of a week are Google's. */
 export const outOf =
   (entries: readonly Entry[]) =>

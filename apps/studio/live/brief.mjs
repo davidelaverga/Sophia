@@ -1,6 +1,6 @@
 // What somebody wants of a day away, written down before anything is planned: what it is for, when they have to be there, whether they stop
-// on the way or stay the night. What was not said stays open, and is asked where it would change the plan (fixtures/live-brief.ts). Who goes
-// for one thing only gets that and the way to it, reckoned here without a model: no hour in it is anybody's guess. Rules, and one question.
+// on the way or stay the night. What was not said stays open, and is asked where it would change the plan (fixtures/live-brief.ts). What is
+// made of it, and every change after that, is the one trip in the page (fixtures/live-one-trip.ts). Rules, and one question.
 import { clockOf } from './now.mjs'
 
 const text = { type: 'string' }
@@ -78,8 +78,10 @@ const WANTED = obj({
 
 const BYS = new Set(['car', 'train'])
 const quarter = (hour) => Math.round(hour * 4) / 4
+/** To the minute, as it was said: twenty to one is twenty to one. */
+const toMinute = (hour) => Math.round(hour * 60) / 60
 const hourOf = (hour, most = 30) =>
-  hour === null || !Number.isFinite(hour) || hour < 0 || hour > most ? null : quarter(hour)
+  hour === null || !Number.isFinite(hour) || hour < 0 || hour > most ? null : toMinute(hour)
 /** Who has named one thing and no wish goes for that; who leaves all of it to her wants a day there. */
 function sizeOf({ size, wishes, free }, things) {
   if (size !== 'unknown') return size
@@ -170,7 +172,7 @@ export function settledBrief(written, trip = {}, before = {}) {
       name: t.name.trim().slice(0, 60),
       from: hourOf(t.from),
       usual: hourOf(t.usual) ?? 12,
-      len: t.len === null || !(t.len > 0) ? null : Math.min(12, quarter(t.len) || 0.25),
+      len: t.len === null || !(t.len > 0) ? null : Math.min(12, toMinute(t.len) || 0.25),
       usualLen: Math.max(0.5, Math.min(8, quarter(t.usualLen) || 1)),
       isHome: t.isHome,
       place: t.isHome ? '' : (t.place ?? '').trim().slice(0, 60),
@@ -194,7 +196,7 @@ export function settledBrief(written, trip = {}, before = {}) {
     breaks: is.breaks
       .filter(({ len }) => len > 0)
       .slice(0, 4)
-      .map((b) => ({ ...b, name: b.name.trim().slice(0, 40) || 'Break', len: Math.min(6, quarter(b.len) || 0.25) }))
+      .map((b) => ({ ...b, name: b.name.trim().slice(0, 40) || 'Break', len: Math.min(6, toMinute(b.len) || 0.25) }))
       .map((b) => foundAt(b, before.was)),
   }
 }
@@ -285,126 +287,6 @@ export function briefLines(wants) {
     .join('\n')
 }
 
-/* ── For one thing only ── */
-const block = (is) => ({
-  id: 'new',
-  note: '',
-  by: 'none',
-  said: false,
-  look: 'own',
-  day: 0,
-  place: null,
-  train: null,
-  ...is,
-})
-/** Whoever is there before the hour has time to park. */
-const BEFORE = 0.25
-/** The last train that gets there in time, or the first that goes when they want to leave. */
-function trainFor(all, { from = null, by = null }) {
-  const some = all.filter(
-    (t) => (from === null || t.leaves - t.before >= from - 0.02) && (by === null || t.arrives + t.after <= by + 0.02),
-  )
-  const last = by !== null
-  return some.toSorted((a, b) => (last ? b.leaves - a.leaves : a.leaves - b.leaves))[0] ?? null
-}
-/** Nobody is hours late on purpose: what begins at its hour stays there, and that it doesn't go together is said. */
-export function isTooLate({ things, leave, isExact }, len) {
-  const begins = things.find((t) => t.from !== null)?.from ?? null
-  return isExact && leave !== null && begins !== null && leave + len > begins + 0.02 && begins - BEFORE - len >= 5
-}
-/** The way there: so that they are there when they want to be, and never before they can set off. */
-function thereOf(wants, ways, first) {
-  const { arriveBy, leave, isExact } = wants
-  const begins = first ? (first.from ?? first.usual) : null
-  const target = arriveBy ?? (begins === null ? null : begins - BEFORE)
-  if (ways.by === 'train') {
-    const it = trainFor(ways.trains.there, { from: leave, by: target }) ?? trainFor(ways.trains.there, { from: leave })
-    return it && { from: it.leaves, len: it.arrives - it.leaves, train: it.id }
-  }
-  const len = lenOf(wants, ways.hours, 'there')
-  if (isExact || target === null) {
-    const from = leave ?? 9
-    return { from: isTooLate(wants, len) ? target - len : from, len }
-  }
-  return { from: Math.max(target - len, leave ?? 0, 5), len }
-}
-function backOf(wants, ways, ends) {
-  const { nights, homeFrom, backBy } = wants
-  // Where nobody knows yet when they go home, no way home is made up.
-  if (nights === 'unknown' && homeFrom === null && backBy === null) return null
-  const night = nights === 'one' ? 24 : 0
-  if (nights === 'one' && homeFrom === null && backBy === null) return null
-  const len = ways.by === 'car' ? lenOf(wants, ways.hours, 'back') : ways.hours
-  const from = homeFrom === null ? (backBy === null ? ends : backBy + night - len) : homeFrom + night
-  if (ways.by === 'car') return { from: Math.max(from, ends), len }
-  const it = trainFor(ways.trains.back, { from: Math.max(from, ends), by: backBy === null ? null : backBy + night })
-  return it && { from: it.leaves, len: it.arrives - it.leaves, train: it.id }
-}
-/** The things one after another, each at its hour, or as soon as they are there. */
-function thingsOf(wants, arrives) {
-  const its = []
-  let free = arrives
-  for (const [i, t] of wants.things.entries()) {
-    const from = Math.max(t.from ?? (i === 0 ? t.usual : free), Math.ceil(free * 4 - 0.01) / 4)
-    const next = wants.things.slice(i + 1).find((o) => o.from !== null)?.from ?? null
-    const last = i === wants.things.length - 1
-    const until = last && wants.nights !== 'one' && wants.homeFrom !== null ? wants.homeFrom : next
-    const len = t.len ?? (until !== null && until > from ? Math.min(t.usualLen, until - from) : t.usualLen)
-    its.push(
-      block({
-        name: t.name,
-        note: t.place ?? '',
-        source: t.source ?? '',
-        kind: 'thing',
-        look: 'own',
-        from,
-        len: Math.max(0.5, len),
-      }),
-    )
-    free = from + len
-  }
-  return its
-}
-/** Only what they go for, and the way there and back, as far as that is known. */
-export function onlyThat(wants, ways, place = wants.where) {
-  const there = ways && thereOf(wants, ways, wants.things[0])
-  const gets = there ? there.from + there.len : 0
-  const things = thingsOf(wants, gets)
-  const ends = things.length > 0 ? Math.max(...things.map((b) => b.from + b.len)) : gets
-  const back = there && backOf(wants, ways, ends)
-  const by = ways?.by ?? 'none'
-  const name = by === 'train' ? 'Train' : 'Drive'
-  return {
-    title: wants.what || (place ? `To ${place}` : 'The day'),
-    why: '',
-    blocks: [
-      ...(there ? [block({ name: place ? `${name} to ${place}` : `${name} there`, kind: 'there', by, ...there })] : []),
-      ...things,
-      ...(back ? [block({ name: 'Way home', kind: 'back', by, ...back })] : []),
-    ],
-  }
-}
-/** What of their hours doesn't go together, in one sentence; empty where all of it does. */
-export function conflictOf(wants, blocks) {
-  if (!wants) return ''
-  const there = blocks.find(({ kind }) => kind === 'there')
-  const gets = there ? there.from + there.len : null
-  const first = wants.things.find((t) => t.from !== null)
-  const leaves = there ? `Leaving at ${said(there.from)}` : ''
-  const withStop = breaksOn(wants, 'there') > 0 ? ' with the stop' : ''
-  if (first && there && wants.isExact && wants.leave > there.from + 0.02)
-    return `Leaving at ${said(wants.leave)} is too late for “${first.name}” at ${said(first.from)}, for the way takes ${minutes(there.len)}. For now it stands there with leaving at ${said(there.from)}.`
-  if (gets !== null && first && gets > first.from + 0.02)
-    return `${leaves}${withStop}, they get there at ${said(gets)}, and “${first.name}” begins at ${said(first.from)}.`
-  if (gets !== null && wants.arriveBy !== null && gets > wants.arriveBy + 0.02)
-    return `${leaves}${withStop}, they get there at ${said(gets)} and not by ${said(wants.arriveBy)}.`
-  const back = blocks.findLast(({ kind }) => kind === 'back')
-  if (there?.by === 'train' && !back && (wants.nights === 'none' || wants.homeFrom !== null))
-    return 'There is no train home at that hour.'
-  if (back && wants.backBy !== null && wants.nights !== 'one' && back.from + back.len > wants.backBy + 0.02)
-    return `They are home at ${said(back.from + back.len)} and not by ${said(wants.backBy)}.`
-  return ''
-}
 /** Until when the sky of that day matters to them: as long as what they do goes on, also into the night after it. */
 export const skyFor = (wants) => ({
   from: 7,

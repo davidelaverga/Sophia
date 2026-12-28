@@ -17,7 +17,7 @@ import { LivePlan } from './live-plan-card.ts'
 import { besidesBy, opensRoute, routeNow } from './live-route.ts'
 import { LiveRoute, wayOfTrip } from './live-route-card.ts'
 import { wayInWords } from './live-route-rules.ts'
-import { asksHome, changedBy } from './live-trip.ts'
+import { asksHome, changedBy, changesTrip } from './live-trip.ts'
 import { LiveTrip } from './live-trip-card.ts'
 import { LiveWeather } from './live-weather-card.ts'
 import { LiveWeek } from './live-week-card.ts'
@@ -248,8 +248,16 @@ function asksNext(week: LiveWeek, card: LiveTrip): readonly [string, string] {
     ? ['', '']
     : [` ${google}`, now().choices.length > 0 ? ' Shall it go into your Google Calendar too?' : '']
 }
-/** What was planned stands in their week afterwards, and that is looked at before it is said. False where there is nothing to put there. */
-export function intoWeek(id: string | null): boolean {
+/** Said: whatever else they want of it in the same breath is part of it, and it stands in their week as it is then. */
+export function wantsInto(id: string | null, latest: string): boolean {
+  const card = tripFor(id)
+  if (!card || card.versions.length === 0) return false
+  changesTrip(card, latest, { isForWeek: true })
+  return true
+}
+/** What was planned stands in their week afterwards, and that is looked at before it is said; `news` is what is another way in it since.
+ *  False where there is nothing to put there. */
+function intoWeek(id: string | null, news = ''): boolean {
   const card = tripFor(id)
   if (!card || card.versions.length === 0) return false
   const is = entersWeek(card)
@@ -265,9 +273,10 @@ export function intoWeek(id: string | null): boolean {
   void until(() => isSeen(is.week.id)).then((isThere) => {
     note(`In the week: ${is.says}`)
     const [aloud, written] = asksNext(is.week, card)
+    const first = news === '' ? '' : `This is different now: ${news} Say that first, with exactly these hours. `
     saysIt(
-      `${isThere ? 'Their week is open in front of them, and this stands in it now' : 'This stands in their week now'}: ${is.says} Say in one short sentence that it is in their calendar here, and when.${aloud}`,
-      `It’s in your week: ${is.says}${written}`,
+      `${first}${isThere ? 'Their week is open in front of them, and this stands in it now' : 'This stands in their week now'}: ${is.says} Say in one short sentence that it is in their calendar here, and when.${aloud}`,
+      `${news === '' ? '' : `${news} `}It’s in your week: ${is.says}${written}`,
     )
   })
   return true
@@ -360,4 +369,4 @@ besidesBy((trip, route) => {
   return [press]
 })
 // Pressed on the trip, or agreed to: the same as when it is said.
-changedBy({ enters: (card) => void intoWeek(card.id) })
+changedBy({ enters: (card, news) => void intoWeek(card.id, news) })

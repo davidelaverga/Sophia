@@ -3,54 +3,72 @@
 // and for an outing in their week, meanwhile. "One hour at most", "the second one" or "by train" make another choice of what is known.
 import { adds, asks, hers, note, nowSays, opens, rest } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
+import { now, type Act } from '../src/next/self/store.ts'
 import {
   ask,
-  asksLong,
-  type Break,
   type Compared,
   type Connection,
-  type Found,
   type Option,
   type PlanBlock,
   type Planned,
   type Retrip,
   type Spot,
-  type Tell,
   type Trip,
   type Wants,
 } from './live-ask.ts'
-import { isHomeGuessed, isSameBrief, isSameButStops, opens as openFor, understood, withStop } from './live-brief.ts'
+import { isHomeGuessed, opens as openFor, understood } from './live-brief.ts'
 import { tellsOf } from './live-carry.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { later } from './live-later.ts'
 import { lines } from './live-lines.ts'
-import { newsOf, shortly, waySaid } from './live-news.ts'
-import { isAt, onTheWay } from './live-on-way.ts'
-import { chosenSoFar, isInstead } from './live-options.ts'
-import { pageOf } from './live-pages.ts'
+import { newsOf, shortly, toYou, waySaid } from './live-news.ts'
+import { becomes, type Became } from './live-one-asked.ts'
+import {
+  changed,
+  HOME,
+  homeOf,
+  newlyWrong,
+  stopsOn,
+  thereOf,
+  things,
+  WAY,
+  whenOf,
+  type Change,
+  type OneTrip,
+  type Taken,
+} from './live-one-trip.ts'
+import { inMinutes, planOf, toFive, wantsOf, WHOLE } from './live-one-view.ts'
+import { changesOf, taking } from './live-one-words.ts'
+import { choosable, optionsGo, showsTaken } from './live-options.ts'
 import { wantsPhotos } from './live-photos.ts'
 import { opensRoute, routeFollows, stopsBy } from './live-route.ts'
 import { full, short } from './live-route-rules.ts'
 import { LiveTrip } from './live-trip-card.ts'
 import { chooses, factsOf, isNear, isRight, took, type Choice } from './live-trip-rules.ts'
+import {
+  anew,
+  dayAt,
+  finds,
+  isHeard,
+  reckons,
+  seenAs,
+  thereFor,
+  type Came,
+  type Run,
+  type There,
+} from './live-trip-there.ts'
 import { clock } from './live-week-rules.ts'
-import type { Act } from '../src/next/self/store.ts'
 import { pause, stopper, type Going } from './self-act.ts'
-
-/** What asks for something that takes a while: in the foreground it can be stopped, meanwhile it goes with what it is for. */
-export type Run = <T>(is: (signal: AbortSignal) => Promise<T>) => Promise<T>
-type Came = (tell: Tell) => void
 
 let many = 0
 export function opensTrip(trip: Trip, days: Planned['days']): LiveTrip {
   many += 1
   const card = new LiveTrip(space, `trip-${String(many)}`, trip, days, {
     spot: (is, id) => goesInstead(is, id),
-    train: (is, way, train) => {
-      if (!takesTrain(is, way, train)) steps(is, trainAsked(way, train))
-    },
+    train: (is, way, train) => takesTrain(is, way, train),
     route: opensRoute,
     calendar: (is) => enters(is),
+    moves: movesTo,
     understood: (_is, what) => asksInstead(what),
     photos: ({ chosen }) => {
       if (chosen) wantsPhotos(`Show me real photos of ${full(chosen.name, chosen.town)}`, () => '')
@@ -66,147 +84,6 @@ function asksInstead(what: string): void {
     `“${what.charAt(0).toUpperCase()}${what.slice(1)}”: what should it be instead?`,
   )
 }
-/** What was found of each place there, on that day: gone back to, it isn't looked for again. */
-const known = new WeakMap<LiveTrip, Map<string, Found>>()
-const keyOf = (card: LiveTrip, spot: Spot, { size }: Wants): string =>
-  `${card.date} ${spot.town}${size === 'only' ? ' only' : ''}`
-
-/** The trip as it is known now that one place is it. */
-const tripTo = (card: LiveTrip, { wants }: Compared, spot: Spot): Trip => ({
-  ...card.trip,
-  where: spot.name,
-  isPlace: true,
-  from: wants.home,
-  by: wants.by,
-  wishes: wants.wishes,
-  wants,
-})
-/* ── What they want of it, as far as they have said it ── */
-/** So much they had said when it was written down last. */
-const heard = new WeakMap<LiveTrip, number>()
-const saidSoFar = (): number => lines().filter(({ who }) => who === 'you').length
-async function briefFor(trip: Trip, was: Wants | null, signal: AbortSignal): Promise<Wants> {
-  // What stands there already may have been given up since: only what is new is told again.
-  const chose = chosenSoFar(was !== null)
-  const is = await ask('brief', { trip, lines: lines(), was, chose: chose.says }, signal)
-  chose.isWritten()
-  // What was found on a page is still from there once it is part of the day.
-  const things = is.things.map((t) => {
-    const source = t.isHome ? '' : pageOf(t.name, t.place)
-    return source === '' ? t : { ...t, source }
-  })
-  return { ...is, things }
-}
-export const hears = (trip: Trip, was: Wants | null, run: Run): Promise<Wants> =>
-  run((signal) => briefFor(trip, was, signal))
-/** Said something more since: that counts as well, before the day is planned. */
-async function stillSo(card: LiveTrip, compared: Compared, run: Run): Promise<Compared> {
-  if (heard.get(card) === saidSoFar()) return compared
-  heard.set(card, saidSoFar())
-  const { home, by, where, isFixed } = compared.wants
-  const wants = await hears(card.trip, compared.wants, run)
-  // The places were compared for that start and that way of travelling: another one is a change of its own.
-  return { ...compared, wants: { ...wants, home, by, where, isFixed } }
-}
-/** The places it could be, and what is so of each. */
-export async function finds(card: LiveTrip, run: Run, came: Came, trip: Trip = card.trip): Promise<Compared> {
-  heard.set(card, saidSoFar())
-  return run((signal) => asksLong('spots', { trip, lines: lines(), wants: trip.wants ?? null }, came, signal))
-}
-/** From here on what they say no longer reaches the plan that is being made: until then it is made from the whole talk. */
-const planning = new WeakSet<LiveTrip>()
-export const isBeingPlanned = (card: LiveTrip): boolean => planning.has(card)
-/** The day there: what there is, and then the plan of it. */
-export async function dayAt(
-  card: LiveTrip,
-  was: Compared,
-  spot: Spot,
-  { run, came, change = '', before = null }: { run: Run; came: Came; change?: string; before?: Wants | null },
-): Promise<Planned> {
-  const so = await stillSo(card, was, run)
-  const sets = card.whole.blocks.find(({ kind }) => kind === 'there')?.from ?? null
-  const compared = await onTheWay(so, spot, { date: card.date, sets }, run)
-  const trip = tripTo(card, compared, spot)
-  const all = known.get(card) ?? new Map<string, Found>()
-  known.set(card, all)
-  const key = keyOf(card, spot, compared.wants)
-  const is = all.get(key) ?? (await run((signal) => asksLong('found', { trip, spot }, came, signal)))
-  all.set(key, is)
-  const { ways: _ways, ...others } = is
-  const found: Found = {
-    ...others,
-    spot,
-    sky: spot.sky,
-    compared,
-    ...(spot.way && { ways: { ...spot.way, looked: compared.looked } }),
-  }
-  planning.add(card)
-  try {
-    // A day that stands there already stays as it is, except for what they want different.
-    if (change === '' || !isPlannedDay(card, spot, compared.wants))
-      return await run((signal) => ask('plan', { trip, found, lines: lines() }, signal))
-    return await changedDay({ plan: { ...card.whole, found }, change, before }, { run, came })
-  } finally {
-    planning.delete(card)
-  }
-}
-/** Only a stop on the way is different: the rest stays as it is, where that goes. Anything else is thought over. */
-async function changedDay(
-  { plan, change, before }: { plan: Planned; change: string; before: Wants | null },
-  { run, came }: { run: Run; came: Came },
-): Promise<Planned> {
-  const { found } = plan
-  if (before && found.compared && isSameButStops(before, found.compared.wants)) {
-    const is = await run((signal) => ask('settles', { plan, found }, signal))
-    if (is.wrong.length === 0) return is.plan
-  }
-  return run((signal) => asksLong('replan', { plan, latest: change, lines: lines(), search: '' }, came, signal))
-}
-/** Something stands there already that a model has to keep; what is only for one thing is reckoned anew. */
-const isPlannedDay = (card: LiveTrip, spot: Spot, { size }: Wants): boolean =>
-  size !== 'only' && card.chosen?.town === spot.town && card.whole.blocks.length > 0
-
-/* ── A stop on the way ── */
-/** The day as it stands, with other stops on the way: the trip, its week and its map have them at once, and then it is said. */
-function restops(card: LiveTrip, what: string, wanted: (wants: Wants) => Wants): void {
-  orSays(
-    'put the stop into the trip',
-    () => restops(card, what, wanted),
-    async (a) => {
-      const { compared, chosen } = card
-      if (!compared || !chosen) return rest()
-      hers('check', `is putting that into the trip`)
-      card.show(card.versions.length - 1)
-      const is: Compared = { ...compared, wants: wanted(compared.wants) }
-      await goesTo(card, is, { spot: chosen, isWhole: true, but: '' }, a, { why: what, change: what })
-    },
-  )
-}
-const canStop = ({ compared, chosen, versions }: LiveTrip): boolean =>
-  compared?.wants.by === 'car' && chosen !== null && versions.length > 0
-stopsBy({
-  can: canStop,
-  at: (card: LiveTrip, { name, town }: Option, seeks: string, way) => {
-    isAt(name, full(name, town))
-    restops(card, `A stop at ${name}`, (wants) => withStop(wants, { place: name, seeks, way }, isInstead))
-  },
-  /** On the map they are these now: what is no longer among them is out, and what is new comes in. */
-  are: (card, way, names) => {
-    const its = names.map((name) => ({ place: short(name), address: name }))
-    for (const { place, address } of its) isAt(place, address)
-    restops(
-      card,
-      its.length > 0 ? `A stop at ${its.map(({ place }) => place).join(' and ')}` : 'No stop on the way',
-      (wants) => {
-        const isIn = (b: Break) => b.way !== way || b.place === '' || its.some(({ place }) => place === b.place)
-        const left = { ...wants, breaks: wants.breaks.filter(isIn) }
-        const news = its.filter(({ place }) => !left.breaks.some((b) => b.way === way && b.place === place))
-        return news.reduce<Wants>((is, { place }) => withStop(is, { place, seeks: '', way }, isInstead), left)
-      },
-    )
-  },
-})
-
 /* ── While they look on ── */
 const stopIt = (then: () => void) => stopper('the day', 'What was found is kept.', [{ label: 'Go on', run: then }])
 const inFront =
@@ -252,7 +129,11 @@ interface Goes {
   /** What it is called where nothing else is to be said of it. */
   why?: string
   /** What they said, where it is a change of the day that stands there. */
-  change?: string
+  words?: string
+  /** The trip as it goes there: with what else they wanted of it in the same breath. */
+  one?: OneTrip | null
+  /** What they do there is thought out as a whole, for these words. */
+  change?: string | null
 }
 /** What she says as soon as it is known which place it is. */
 function saysWhich(compared: Compared, spot: Spot, but: string): void {
@@ -275,18 +156,17 @@ async function goesTo(
   compared: Compared,
   { spot, but }: Choice,
   a: Going,
-  { why = 'Planned again', change = '' }: Goes = {},
+  { why = 'Planned again', words = '', one = card.kept, change = null }: Goes = {},
 ): Promise<void> {
   const isNew = card.versions.length === 0
   const [was, isOther] = [card.whole, spot?.id !== card.chosen?.id]
-  const before = was.found.compared?.wants ?? null
   card.takesPlaces(compared, spot)
   if (!spot) return foundNone(but)
   hers('think', `is planning the day in ${spot.name}`, { acts: [stopIt(() => goesInstead(card, spot.id))] })
   if (isNews(compared, isNew, isOther)) saysWhich(compared, spot, but)
-  const is = await dayAt(card, compared, spot, { run: inFront(a), came: tellsFind(card), change, before })
+  const is = await dayAt(card, compared, spot, { run: inFront(a), came: tellsFind(card), one, change })
   await untilQuiet(a)
-  card.becomes(is)
+  card.becomes({ ...is, words })
   await arrives(card, a)
   routeFollows(card)
   if (isNew) return isThere(card, '')
@@ -358,36 +238,31 @@ function staysOpen(): void {
 }
 /** The hour of the way home is theirs now. */
 function leavesThen(card: LiveTrip): void {
-  const back = card.whole.blocks.findLast(({ kind }) => kind === 'back')
-  if (!card.compared || !back) return rest()
-  card.wants({ ...card.compared.wants, homeFrom: back.from })
-  note(`They set off for home at ${clock(back.from)}`)
-  rest()
+  const back = card.kept && homeOf(card.kept)
+  if (!back) return rest()
+  settles(card, { do: 'home', is: { at: back.from, isExact: true } }, `You set off for home at ${whenOf(back.from)}`)
   const [aloud, written] = asksThen(card)
   saysIt(`That is right for them. Say so in a few words.${aloud}`, `Good.${written}`)
 }
-/** It begins as soon as the last thing there is over, and is looked up for that hour. */
-function goesHome(card: LiveTrip): void {
-  orSays(
-    'plan the way home',
-    () => goesHome(card),
-    async (a) => {
-      const { compared } = card
-      if (compared) await otherwise(card, { ...compared, wants: { ...compared.wants, nights: 'none' } }, '', a)
-    },
-  )
-}
+/** It begins as soon as the last thing there is over. */
+const goesHome = (card: LiveTrip): void => changesBy(card, [{ do: 'night', is: 'home' }], 'You go home that night')
 function staysThere(card: LiveTrip): void {
-  if (!card.compared) return rest()
-  card.wants({ ...card.compared.wants, nights: 'one' })
-  card.keep('sophia', 'You stay the night')
-  note('They stay the night')
-  rest()
+  settles(card, { do: 'night', is: 'stays' }, 'You stay the night')
   const [aloud, written] = asksThen(card)
   saysIt(
     `It is noted: they stay the night, and when they go home the next day is still open. Say so in one short sentence.${aloud}`,
     `You stay the night, then. When you go home the next day is still open.${written}`,
   )
+}
+/** Only settled now, and nothing is at another hour for it. */
+function settles(card: LiveTrip, change: Change, what: string): void {
+  rest()
+  const is = card.kept && changed(card.kept, [change])
+  if (!is || 'wrong' in is) return
+  card.becomes({ ...planOf(is.trip, card.whole), words: what })
+  card.allArrive()
+  card.keep('you', what)
+  note(what)
 }
 /** They wanted it in their calendar before there was a plan of it: then it goes there as soon as it is made, and nobody is asked again. */
 let isWanted = false
@@ -400,7 +275,7 @@ function asksThen(card: LiveTrip): readonly [string, string] {
   if (but !== '')
     return [
       ` This doesn’t go together: ${but} Say so honestly, and ask what should give way.`,
-      ` ${but} What should give way?`,
+      ` ${toYou(but)} What should give way?`,
     ]
   const home = [asksHome, asksWhen, asksBack].map((is) => is(card)).find(([aloud]) => aloud !== '') ?? ['', '']
   if (home[0] !== '' || isInWeek(card)) return home
@@ -451,88 +326,321 @@ async function tellsNews(card: LiveTrip, news: string): Promise<void> {
   )
 }
 
-/* ── Changed as it is said ── */
-let steps: (card: LiveTrip, latest: string) => void = () => undefined
+/* ── Changed ── */
 let elsewhere: (card: LiveTrip, latest: string) => boolean = () => false
-let enters: (card: LiveTrip) => void = () => undefined
+let enters: (card: LiveTrip, news?: string) => void = () => undefined
 let isInWeek: (card: LiveTrip) => boolean = () => false
-/** What changes within the day is a plan's (live-plan.ts), and what is about the rest of their days is their week's (live-week.ts). */
+let looksFor: (latest: string) => void = () => undefined
+/** What is about the rest of their days is their week's (live-week.ts), and what has to be found first is looked for (live-self.ts). */
 export const changedBy = (by: {
-  steps?: typeof steps
   elsewhere?: typeof elsewhere
-  /** It goes into their calendar (live-table.ts), or stands there already. */
+  /** It goes into their calendar (live-table.ts), or stands there already; with what is new in it. */
   enters?: typeof enters
   isInWeek?: typeof isInWeek
+  looksFor?: typeof looksFor
 }): void => {
-  steps = by.steps ?? steps
   elsewhere = by.elsewhere ?? elsewhere
   enters = by.enters ?? enters
   isInWeek = by.isInWeek ?? isInWeek
+  looksFor = by.looksFor ?? looksFor
 }
-export function changesTrip(card: LiveTrip, latest: string): void {
-  if (!card.compared) return steps(card, latest)
+/** The trip as it stands, and what is known of the place; null where no day is planned there yet. */
+function standing(card: LiveTrip): (There & { one: OneTrip }) | null {
+  card.show(card.versions.length - 1)
+  const { kept: one, compared, chosen } = card
+  return one && compared && chosen
+    ? { ...thereFor(card, compared, chosen), one: { ...one, inWeek: isInWeek(card) } }
+    : null
+}
+type Standing = NonNullable<ReturnType<typeof standing>>
+interface New {
+  words: string
+  /** What it is called where no hour is another one. */
+  why: string
+  /** They want it in their calendar now, or to see that it stands there. */
+  isForWeek?: boolean
+  /** Why not all they asked for was done. */
+  left?: readonly string[] | undefined
+}
+/** It is that trip now: seen here, on its map and in their week, and only then is it said. */
+async function becomesNow(card: LiveTrip, at: Standing, one: OneTrip, is: New, a: Going): Promise<void> {
+  const before = card.whole
+  await untilQuiet(a)
+  card.becomes({ ...seenAs(card, at, one), words: is.words })
+  await arrives(card, a)
+  routeFollows(card)
+  showsTaken(at.one, one)
+  const left = is.left ?? []
+  const news = [
+    shortly(newsOf(before, card.whole)),
+    left.length > 0 && `Not all of it could be done: ${left.join(' ')}`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  if (!one.inWeek || (isInWeek(card) && is.isForWeek !== true)) return isAnew(card, news, is.why)
+  if (news !== '') {
+    card.keep('sophia', news)
+    note(news)
+  }
+  rest()
+  enters(card, news)
+}
+/** What they want can't be, and nothing is changed: that is said with the hours it is about, and what should give way is theirs to say. */
+function saysWrong(wrong: readonly string[], question: string, instead: readonly Act[] = []): void {
+  const [why, asked] = [wrong.join(' '), question || 'What should give way?']
+  note(toYou(why), 'no')
+  rest()
+  if (instead.length > 0) asks(instead)
+  saysIt(
+    `What they want can’t be like that, and nothing was changed: ${why} Say so honestly in one or two short sentences, with exactly these hours, and ask: “${asked}”`,
+    `${toYou(why)} ${asked}`,
+  )
+}
+/** These changes and no others, reckoned and looked at. */
+async function tried(at: Standing, changes: readonly Change[], a: Going) {
+  const is = changed(at.one, changes)
+  if ('wrong' in is) return { one: at.one, wrong: is.wrong }
+  const one = await waits(a, (signal) => reckons(at, is.trip, at.one, (run) => run(signal)))
+  return { one, wrong: newlyWrong(at.one, one) }
+}
+/** Who set an hour for leaving may leave earlier for it: that is offered, and never just done. */
+async function leavesInstead(card: LiveTrip, at: Standing, changes: readonly Change[], why: string, a: Going) {
+  if (!at.one.leave?.isExact) return []
+  const all: Change[] = [...changes, { do: 'leave', is: null }]
+  const { one, wrong } = await tried(at, all, a)
+  const there = wrong.length === 0 ? thereOf(one) : null
+  if (!there) return []
+  return [
+    { label: `Leave at ${whenOf(there.from)} for it`, run: () => changesBy(card, all, why) },
+    { label: 'Leave it as it was', quiet: true, run: rest },
+  ]
+}
+/** Pressed, and so for certain: done as it is, and nobody has to understand it. */
+function changesBy(card: LiveTrip, changes: readonly Change[], why: string): void {
   orSays(
     'change the day',
-    () => changesTrip(card, latest),
+    () => changesBy(card, changes, why),
     async (a) => {
-      hers('think', 'is looking at your day')
-      const { compared } = card
-      if (!compared) return
-      card.show(card.versions.length - 1)
-      const asked = {
-        latest,
-        lines: lines(),
-        wants: compared.wants,
-        spots: card.inOrder(compared),
-        chosen: card.chosen?.id ?? '',
-        plan: card.inWords,
-      }
-      const [is, wants] = await waits(a, (signal) =>
-        Promise.all([ask('retrip', asked, signal), briefFor(card.trip, compared.wants, signal)]),
-      )
-      heard.set(card, saidSoFar())
-      if (is.does === 'week' && elsewhere(card, latest)) return
-      opens(card.id)
-      await does(card, { ...compared, wants }, { is, latest, was: compared.wants }, a)
+      const at = standing(card)
+      if (!at) return rest()
+      hers('check', 'is putting that into the trip')
+      const { one, wrong } = await tried(at, changes, a)
+      if (wrong.length > 0) return saysWrong(wrong, '', await leavesInstead(card, at, changes, why, a))
+      await becomesNow(card, at, one, { words: why, why }, a)
     },
   )
 }
+/** Another train of those that were looked up. */
+export const takesTrain = (card: LiveTrip, { kind }: PlanBlock, { leaves }: Connection): void => {
+  const is = { at: inMinutes(leaves), isExact: true }
+  const [change, what]: [Change, string] =
+    kind === 'there' ? [{ do: 'leave', is }, 'You leave'] : [{ do: 'home', is }, 'You go back']
+  changesBy(card, [change], `${what} at ${clock(leaves)}`)
+}
+
+/** Dragged in their week: the way sets off then, what they go there for begins then, and a day with a program goes along as one. */
+function movesTo(card: LiveTrip, id: string, from: number): void {
+  if (!card.kept) return
+  const [at, its] = [toFive(inMinutes(from)), things(card.kept)]
+  const by = at - (its[0]?.from ?? at)
+  const ways: Readonly<Record<string, string>> = { there: WAY, back: HOME }
+  const changes: Change[] =
+    id === WHOLE ? its.map((t) => ({ do: 'shift', id: t.id, by })) : [{ do: 'start', id: ways[id] ?? id, at }]
+  const name = its.find((t) => t.id === id)?.name ?? (id === 'back' ? 'the way home' : 'the trip')
+  changesBy(card, changes, `You moved ${name} to ${whenOf(at)}`)
+}
+
+/* ── One of those that were found ── */
+/** One they took goes into the trip that lies there: pressed as it is, and said with whatever else they said. */
+function takesFound(card: LiveTrip, option: Option, latest: string): void {
+  opens(card.id)
+  if (latest !== '') return changesTrip(card, latest, { takes: option })
+  const all = choosable()
+  const [one, it] = [card.kept, all.find((o) => o.option === option)]
+  if (!one || !it) return changesTrip(card, `We take ${option.name}.`, { takes: option })
+  const is = changesOf({ changes: [taking(it, one, all)] }, one, all)
+  if ('wrong' in is) return saysWrong(is.wrong, '')
+  changesBy(card, is.changes, it.isStop ? `A stop at ${option.name}` : `You took ${option.name}`)
+}
+const isPlanned = ({ chosen, versions, kept }: LiveTrip): boolean =>
+  chosen !== null && versions.length > 0 && kept !== null
+/** The trip that one of them would be for: the one that is open, or else the last. */
+export function tripNow(): LiveTrip | null {
+  const all = now().things.filter((one) => one instanceof LiveTrip && isPlanned(one))
+  const is = all.find(({ id }) => id === now().open) ?? all.at(-1)
+  return is instanceof LiveTrip ? is : null
+}
+optionsGo({
+  trip: (option, latest) => {
+    const card = tripNow()
+    if (card) takesFound(card, option, latest)
+    return card !== null
+  },
+})
+stopsBy({
+  can: (card) => isPlanned(card) && card.compared?.wants.by === 'car',
+  at: takesFound,
+  /** On the map they are these now: what is no longer among them is out, and what is new comes in. */
+  are: (card, way, names) => {
+    if (!card.kept) return
+    const placed = stopsOn(card.kept, way).filter(({ place }) => place !== '')
+    const gone = placed.filter(({ place }) => !names.some((name) => short(name) === place))
+    const news = names.filter((name) => !placed.some(({ place }) => place === short(name)))
+    const changes = news.map((name, i): Change => {
+      const [to, was] = [namedAt(name), gone[i]]
+      return was ? { do: 'place', id: was.id, to } : { do: 'stop', way, name: 'Stop', len: null, at: to }
+    })
+    const out = gone.slice(news.length).map(({ id }): Change => ({ do: 'remove', id }))
+    const what = names.length > 0 ? `A stop at ${names.map(short).join(' and ')}` : 'No stop on the way'
+    changesBy(card, [...changes, ...out], what)
+  },
+})
+/** «Area Conero Ovest, Osimo»: how it is called, and where a map finds it. */
+const namedAt = (address: string): Taken => ({
+  name: short(address),
+  place: '',
+  town: address.split(',').slice(1).join(',').trim(),
+  source: '',
+})
+
+/* ── Changed as it is said ── */
+interface How {
+  /** The one they took of those that were found. */
+  takes?: Option
+  isForWeek?: boolean
+}
 interface Said {
+  /** What it means for which place it is, and how they get there. */
   is: Retrip
+  /** What it means for everything else. */
+  now: Became
   latest: string
-  /** What they wanted before. */
-  was: Wants
+  how: How
 }
-async function does(card: LiveTrip, compared: Compared, said: Said, a: Going): Promise<void> {
-  const { is, latest } = said
-  const { wants } = compared
-  if (is.does === 'choose') return takes(card, compared, compared.spots.find(({ id }) => id === is.id) ?? null, a)
-  if (is.does === 'limit') return within(card, { ...compared, wants: { ...wants, limit: is.limit } }, a)
-  if (is.does === 'search') return searches(card, is.where, wants, a)
-  if (is.does === 'by' && is.by !== 'none')
-    return otherwise(card, { ...compared, wants: { ...wants, by: is.by } }, latest, a)
-  return withinIt(card, compared, said, a)
-}
-/** The place, the way and the means stay: its hours, breaks or the night are different, or something within the day. */
-async function withinIt(card: LiveTrip, compared: Compared, { is, latest, was }: Said, a: Going): Promise<void> {
-  const wants = { ...compared.wants, by: was.by, limit: was.limit }
-  // What they said of its hours, breaks or the night holds, whatever else they meant.
-  const isAsBefore = isSameBrief(is.does === 'plan' ? { ...wants, size: was.size } : wants, was)
-  if (!isAsBefore) return otherwise(card, { ...compared, wants }, latest, a)
-  if (is.does === 'plan' || is.does === 'times' || is.does === 'only') {
-    // Something comes into it that they want besides: from then on it is a day, and no longer reckoned from one thing.
-    card.wants({ ...wants, size: is.does === 'plan' ? 'day' : wants.size })
-    return steps(card, latest)
+/** Both are understood from the same words at once: another place or other means, and what is another way within the trip. */
+async function understands(card: LiveTrip, at: Standing, latest: string, how: How, signal: AbortSignal): Promise<Said> {
+  const run: Run = (is) => is(signal)
+  const options = choosable()
+  const { compared, spot, one } = at
+  const asked = {
+    latest,
+    lines: lines(),
+    wants: compared.wants,
+    spots: card.inOrder(compared),
+    chosen: spot.id,
+    plan: card.inWords,
   }
-  rest()
-  saysIt(
-    `They see the day already, and nothing was changed. If they asked something, answer it from what stands there. Otherwise take it kindly, in a few words.\n\n${card.inWords}`,
-    'It’s all there.',
+  const [is, became] = await Promise.all([
+    ask('retrip', asked, signal),
+    becomes(
+      {
+        one,
+        day: card.whole.days[0]?.name ?? '',
+        log: card.log,
+        options,
+        lines: lines(),
+        latest,
+        ...(card.pointedAt !== null && { pressed: card.pointedAt }),
+        takes: options.find(({ option }) => option === how.takes) ?? null,
+        isForWeek: how.isForWeek === true,
+      },
+      (wish) => ask('changes', wish, signal),
+      (now1, was) => reckons(at, now1, was, run),
+    ),
+  ])
+  return { is, now: became, latest, how }
+}
+export function changesTrip(card: LiveTrip, latest: string, how: How = {}): void {
+  orSays(
+    'change the day',
+    () => changesTrip(card, latest, how),
+    async (a) => {
+      hers('think', 'is looking at your day')
+      const at = standing(card)
+      const { compared, chosen } = card
+      if (!at) {
+        // No day stands there yet: it is planned from all they have said.
+        if (!compared) return rest()
+        return goesTo(card, compared, chosen ? { spot: chosen, isWhole: true, but: '' } : chooses(compared), a)
+      }
+      const said = await waits(a, (signal) => understands(card, at, latest, how, signal))
+      isHeard(card)
+      if (isForDays(said, at) && elsewhere(card, latest)) return
+      opens(card.id)
+      await does(card, at, said, a)
+    },
   )
 }
+const isAsBefore = ({ now: { one } }: Said, at: Standing): boolean => one === at.one
+/** About another day, or something else in their days. */
+const isForDays = (said: Said, at: Standing): boolean =>
+  said.is.does === 'week' && said.how.isForWeek !== true && isAsBefore(said, at)
+/** Another place or other means come first: the trip goes along, with what else they said of it. */
+function movesIt(card: LiveTrip, { compared, spot }: Standing, { is, now: { one }, latest }: Said, a: Going) {
+  const { wants, spots } = compared
+  const other = is.does === 'choose' ? spots.find(({ id }) => id === is.id && id !== spot.id) : undefined
+  if (other) return takes(card, compared, other, a, { one, words: latest })
+  if (is.does === 'by' && is.by !== 'none' && is.by !== wants.by)
+    return otherwise(card, { ...compared, wants: { ...wants, by: is.by } }, { one, words: latest }, a)
+  return null
+}
+/** How far it may be, or that it should be somewhere else: only where nothing within the trip was meant. */
+function looksElsewhere(card: LiveTrip, { compared }: Standing, { is }: Said, a: Going) {
+  const { wants } = compared
+  if (is.does === 'limit') return within(card, { ...compared, wants: { ...wants, limit: is.limit } }, a)
+  return is.does === 'search' ? searches(card, is.where, wants, a) : null
+}
+/** All of the day is thought over: they said so, or they want something within it that no single change is. */
+function isThoughtOver(said: Said, at: Standing): boolean {
+  const { asked, seeks, question, anew: isWhole } = said.now.told
+  const isMore = said.is.does === 'plan' && at.one.size === 'day' && asked.length > 0 && seeks === '' && question === ''
+  return isWhole || (isMore && isAsBefore(said, at))
+}
+async function does(card: LiveTrip, at: Standing, said: Said, a: Going): Promise<void> {
+  const { now: is, latest, how } = said
+  const isForWeek = how.isForWeek === true || is.told.changes.some((one) => one.do === 'calendar')
+  const moves = movesIt(card, at, said, a)
+  if (moves) return moves
+  if (is.wrong.length > 0) return saysWrong(is.wrong, is.told.question)
+  const goes = isAsBefore(said, at) ? looksElsewhere(card, at, said, a) : null
+  if (goes) return goes
+  if (isThoughtOver(said, at)) {
+    const whole = { spot: at.spot, isWhole: true, but: '' }
+    return goesTo(card, at.compared, whole, a, { words: latest, one: is.one, change: latest })
+  }
+  // What has to be found first is looked for as soon as the rest is done.
+  if (is.told.seeks !== '') later(() => looksFor(latest))
+  if (!isAsBefore(said, at)) {
+    const why = is.told.asked.join('; ') || 'As you said'
+    return becomesNow(card, at, is.one, { words: latest, why, isForWeek, left: is.left }, a)
+  }
+  rest()
+  if (is.told.seeks !== '') return
+  if (isForWeek) return enters(card)
+  saysSame(card, is)
+}
+/** Nothing is another way: it is so already, or something has to be known first, or they only talked. */
+function saysSame(card: LiveTrip, { told: { asked, question } }: Pick<Became, 'told'>): void {
+  if (question !== '')
+    return saysIt(
+      `Nothing was changed yet, for you need to know one thing first. Ask only this, in one short sentence: “${question}”`,
+      question,
+    )
+  const [aloud, written] =
+    asked.length === 0
+      ? [
+          'They see the day already, and nothing was changed. If they asked something, answer it from what stands there. Otherwise take it kindly, in a few words.',
+          'It’s all there.',
+        ]
+      : [
+          `Nothing was changed. You understood that they want this: ${asked.join('; ')}. Hold it against the day as it stands: if it is like that already, say so with its hour. If it is not, say honestly that you did not get it done, and ask in one short question how they mean it.`,
+          `It stands there like this: ${waySaid(card.whole)}`,
+        ]
+  saysIt(`${aloud}\n\n${card.inWords}`, written)
+}
+
 /** The one they have chosen, by voice or by a press. */
-async function takes(card: LiveTrip, compared: Compared, spot: Spot | null, a: Going): Promise<void> {
-  if (!spot) return rest()
+async function takes(card: LiveTrip, compared: Compared, spot: Spot, a: Going, by: Goes = {}): Promise<void> {
   if (spot.id === card.chosen?.id) {
     rest()
     return saysIt('That is the one it is planned for already. Say so in a few words.', 'That’s the one it is.')
@@ -542,9 +650,8 @@ async function takes(card: LiveTrip, compared: Compared, spot: Spot | null, a: G
     !isNear(spot, wants) && spot.way && `It takes ${took(spot.way.hours)}.`,
     isRight(spot, wants) === false && `By the forecast it doesn’t have enough ${wants.needs}.`,
   ].filter((one) => typeof one === 'string')
-  return goesTo(card, compared, { spot, isWhole: lacks.length === 0, but: lacks.join(' ') }, a, {
-    why: `${spot.name} instead`,
-  })
+  const choice = { spot, isWhole: lacks.length === 0, but: lacks.join(' ') }
+  return goesTo(card, compared, choice, a, { ...by, why: `${spot.name} instead` })
 }
 export function goesInstead(card: LiveTrip, id: string): void {
   const { compared } = card
@@ -648,43 +755,23 @@ async function searches(card: LiveTrip, where: string, wants: Wants, a: Going): 
   })
   return goesTo(card, is, chooses(is), a, { why: `${where || 'Another place'} instead` })
 }
-/** By other means, at other hours or on another day: what is so of each is asked anew, and it stays the same place as long as that goes. */
-async function otherwise(card: LiveTrip, compared: Compared, latest: string, a: Going): Promise<void> {
+/** By other means: how long the way takes, or which trains go, is asked anew, and it stays the same place as long as that goes. */
+async function otherwise(card: LiveTrip, compared: Compared, by: Goes, a: Going): Promise<void> {
   hers('check', compared.wants.by === 'train' ? 'is looking up trains' : 'is looking up the way')
-  const is = await anew(card, compared, inFront(a))
+  const wants = by.one ? wantsOf(by.one, compared.wants) : compared.wants
+  const is = await anew(card, { ...compared, wants }, inFront(a))
   const spot = is.spots.find(({ id }) => id === card.chosen?.id)
-  const { by } = is.wants
+  const what = wants.by === 'train' ? 'trains' : 'way'
   if (!is.spots.some(({ way }) => way !== null)) {
     rest()
     return saysIt(
-      `You found no ${by === 'train' ? 'trains' : 'way'} for that, so nothing was changed. Say so honestly in one sentence, and ask whether it should stay as it is.`,
-      `I found no ${by === 'train' ? 'trains' : 'way'} for that. The day is as it was.`,
+      `You found no ${what} for that, so nothing was changed. Say so honestly in one sentence, and ask whether it should stay as it is.`,
+      `I found no ${what} for that. The day is as it was.`,
     )
   }
   const same = spot?.way ? { spot, isWhole: true, but: '' } : chooses(is)
-  const why = compared.wants.by === card.compared?.wants.by ? 'At other hours' : `By ${by}`
-  return goesTo(card, is, same, a, { why, change: latest })
+  return goesTo(card, is, same, a, { ...by, why: `By ${wants.by}` })
 }
-export async function anew(card: LiveTrip, compared: Compared, run: Run): Promise<Compared> {
-  const { wants, home, spots } = compared
-  const is = await run((signal) => ask('ways', { trip: card.trip, wants, home, spots }, signal))
-  return { ...compared, ...is }
-}
-/** Another train of those that were looked up; false where the rest of the day doesn't go with it. */
-export function takesTrain(card: LiveTrip, way: PlanBlock, train: Connection): boolean {
-  const { leaves, arrives: gets, id, changes } = train
-  const says = `${train.rides.map(({ line }) => line).join(', ')}, ${changes === 0 ? 'direct' : `${String(changes)} change${changes > 1 ? 's' : ''}`}`
-  const to = { day: way.day, from: leaves, len: gets - leaves }
-  if (!card.goes(way.id, to, { state: 'looked', train: id, note: says })) return false
-  const what = `${way.kind === 'there' ? 'You leave' : 'You go back'} at ${clock(leaves)}`
-  card.allArrive()
-  card.keep('you', what)
-  note(what)
-  return true
-}
-/** In words, for whoever fits the rest of the day round it. */
-export const trainAsked = ({ kind }: PlanBlock, { id, leaves }: Connection): string =>
-  `Take the train ${id} at ${clock(leaves)} ${kind === 'there' ? 'there' : 'back'}, and fit the rest of the day round it.`
 /** She offers to show it, where it was made meanwhile. */
 export const showsTrip = (card: LiveTrip): void => {
   opens(card.id)

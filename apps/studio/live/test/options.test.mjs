@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import { lenOf, settledBrief, skyFor, stopsOn } from '../brief.mjs'
 import { wayside } from '../areas.mjs'
 import { isOut, looker, pictureIn, pictureOf } from '../look.mjs'
-import { chooser, intoWay } from '../options.mjs'
+import { chooser, fitsIn, intoWay } from '../options.mjs'
 import { settledPlan } from '../plan-rules.mjs'
 import { pointOn, pointsOf } from '../see.mjs'
 import { takes } from '../table.mjs'
@@ -20,6 +20,20 @@ const thinks = (by) =>
       { probabilities: Object.entries(all).map(([value, probability]) => ({ value, probability })) },
     ]),
   )
+
+/** What is understood of what they want to choose from. */
+const WHICH = {
+  title: 'Tonight',
+  kind: 'event',
+  seeks: 'a party',
+  where: 'Ancona',
+  names: [],
+  many: 3,
+  rows: ['Begins'],
+  for: 'trip',
+  ask: '',
+  answers: [],
+}
 
 describe('a stop on the way', () => {
   const wants = {
@@ -221,6 +235,90 @@ describe('some next to each other', () => {
     const then = await by(['Da Leo'], undefined, open).options({ lines: [], latest: '', asked: true })
     assert.deepEqual([then.ask, then.options.length], [undefined, 1])
   })
+  const night = { kind: 'event', hours: { from: 24, until: null } }
+  const event = (name, begins, ends, more = {}) => ({
+    name,
+    town: 'Ancona, Italy',
+    venue: '',
+    what: 'Music.',
+    facts: [],
+    best: '',
+    but: '',
+    begins,
+    ends,
+    can: 'yes',
+    source: 'https://example.org/',
+    ...more,
+  })
+  /** What is seen of these events by somebody who asked for some after midnight. */
+  const after = async (events, told = night, more = {}) => {
+    const seen = []
+    const is = await chooser({
+      shaped: () => Promise.resolve({ ...WHICH, ...told }),
+      searched: (_what, { content }) => {
+        seen.push(content)
+        return Promise.resolve({ is: { options: seen.length === 1 ? events : [] }, seen: new Set() })
+      },
+      talk: () => '',
+      model: 'm',
+      travel: { locates: () => Promise.resolve(null) },
+      reckoned: () => Promise.resolve({ facts: null, line: '' }),
+      seenOnly: (url) => url,
+      get: () => Promise.resolve(page('<head></head>')),
+    }).options({ lines: [], latest: '', ...more })
+    return { is, many: seen.length, asked: seen[0] ?? '' }
+  }
+  it('has the hours of an event that they asked for, and leaves out what is over by then', async () => {
+    const { is } = await after([event('Night of Songs', 17, 4), event('Gala', 19, 23), event('Late Set', 0.5, 5)])
+    assert.deepEqual(
+      is.options.map(({ name, begins, ends, fits }) => [name, begins, ends, fits]),
+      [
+        ['Night of Songs', 17, 28, { from: 24, until: 28 }],
+        ['Late Set', 24.5, 29, { from: 24.5, until: 29 }],
+      ],
+    )
+    assert.deepEqual(
+      [is.rows[0], is.options.map(({ facts }) => facts[0])],
+      ['At your hour', ['0:00 to 4:00', '0:30 to 5:00']],
+    )
+  })
+  it('says honestly where no page tells whether it still goes on then', async () => {
+    const { is } = await after([event('Night of Songs', 17, null), event('Midnight Dance', 24, null)])
+    assert.deepEqual(
+      is.options.map(({ but, fits }) => [but, fits?.from]),
+      [
+        ['No page says whether it still goes on then', 24],
+        ['', 24],
+      ],
+    )
+  })
+  it('looks for that night, and not for the one it is now', async () => {
+    const { asked } = await after([event('Dance', 22, 28)], { ...night, day: '2026-12-31' })
+    assert.match(asked, /The day: Thursday, 31 December 2026, and no other.*Friday, 1 January 2027/u)
+  })
+  it('never offers what is sold out, cancelled or not wanted', async () => {
+    const { is } = await after([
+      event('Gala', 22, 27, { can: 'no' }),
+      event('Late Set', 23, 29),
+      event('Dance', 22, 28),
+    ])
+    assert.deepEqual(
+      is.options.map(({ name }) => name),
+      ['Late Set', 'Dance'],
+    )
+  })
+  it('looks for nothing a second time that lies there already', async () => {
+    const again = { ...night, isThere: true }
+    const [there, gone] = [await after([], again, { open: true }), await after([event('Dance', 22, 28)], again)]
+    assert.deepEqual([there.is.isThere, there.many], [true, 0])
+    assert.ok(gone.many > 0)
+  })
+  it('keeps its own hours where they asked for none', () => {
+    assert.deepEqual(fitsIn({ begins: 21, ends: 26 }, {}), { fits: null, isOut: false })
+    assert.deepEqual(fitsIn({ begins: null, ends: null }, { from: 24 }).fits, { from: 24, until: null })
+    assert.deepEqual(fitsIn({ begins: 21, ends: null }, { until: 24 }).fits, { from: 21, until: 24 })
+    assert.equal(fitsIn({ begins: 25, ends: 28 }, { from: 20, until: 24 }).isOut, true)
+  })
   const way = { from: 'Genoa', to: 'Ancona', stops: [], by: 'car', without: [] }
   /** So many hours there, and so much longer with it, for each by its name. */
   const drive =
@@ -251,20 +349,8 @@ describe('some next to each other', () => {
   })
   it('looks once more and further around where fewer than two were found, and says so', async () => {
     const asked = []
-    const which = {
-      title: 'Tonight',
-      kind: 'event',
-      seeks: 'a party',
-      where: 'Ancona',
-      names: [],
-      many: 3,
-      rows: ['Begins'],
-      for: 'trip',
-      ask: '',
-      answers: [],
-    }
     const is = await chooser({
-      shaped: () => Promise.resolve(which),
+      shaped: () => Promise.resolve(WHICH),
       searched: (_what, { content }) => {
         asked.push(content)
         return Promise.resolve(found(asked.length === 1 ? ['Winter Night'] : ['Winter Night', 'Harbour Party']))
@@ -336,6 +422,16 @@ describe('some next to each other', () => {
         ['Area Conero Ovest', ''],
         ['Area Esino Est', '1 h 40 after you leave, and you wanted 1 h 30 at most'],
       ],
+    )
+    const byClock = await by(Object.keys(all), drive(all), { on }).stops({
+      way,
+      seeks: 'lunch',
+      until: 14.5,
+      leaves: 13,
+    })
+    assert.deepEqual(
+      byClock.options.map(({ but }) => but),
+      ['', 'At about 14:40, and you wanted 14:30 at the latest'],
     )
     assert.equal(intoWay({ after: 1.25, most: 1.5, seeks: 'lunch', leaves: 9, hours: 5 }), 1.25)
   })

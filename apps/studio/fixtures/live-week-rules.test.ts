@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Entry, Part, WeekState } from './live-ask.ts'
-import { beside, clock, laid, moved, thingOf } from './live-week-rules.ts'
+import type { Entry, Leg, Part, WeekState } from './live-ask.ts'
+import { beside, clock, laid, legOf, moved } from './live-week-rules.ts'
 
 const entry = (id: string, name: string, is: Partial<Entry>): Entry => ({
   id,
@@ -23,17 +23,32 @@ const entry = (id: string, name: string, is: Partial<Entry>): Entry => ({
   took: '',
   ...is,
 })
+/** A part of a planned day, from one hour to another. */
+const leg = (id: string, name: string, from: number, until: number): Leg => ({
+  id,
+  name,
+  is: id === 'there' || id === 'back' ? id : 'outing',
+  from,
+  len: until - from,
+  note: '',
+  source: '',
+})
 void it('a long drive is not cut by what is at the same time: they stand beside each other', () => {
-  const away = entry('e1', 'Dinner', { kind: 'outing', days: [3], by: 'car', at: 19, len: 2, drive: 5.75, back: null })
+  const away = entry('e1', 'Dinner', {
+    kind: 'outing',
+    days: [3],
+    by: 'car',
+    planned: [leg('there', 'Drive', 13.25, 19), leg('t1', 'Dinner', 19, 21)],
+  })
   const call = entry('e2', 'Call', { days: [3], from: 16 })
   const is = laid({ entries: [away, call], put: {}, out: [] }, { week: { from: 0, to: 6 } })
   assert.deepEqual(
     is.parts.map(({ id }) => id),
-    ['e1-there', 'e2-3', 'e1-main'],
+    ['e1-there', 'e2-3', 'e1-t1'],
   )
   assert.ok(is.parts.every(({ id }) => !id.includes('~')))
   const places = beside(is.parts)
-  assert.deepEqual([places.get('e1-there')?.of, places.get('e2-3')?.of, places.get('e1-main')?.of], [2, 2, 1])
+  assert.deepEqual([places.get('e1-there')?.of, places.get('e2-3')?.of, places.get('e1-t1')?.of], [2, 2, 1])
 })
 /** A full week: work, four workouts, three meetings, a dinner and a hike. */
 const work = entry('e5', 'Work', { days: [0, 1, 2, 3, 4], from: 9, len: 9 })
@@ -42,7 +57,13 @@ const tuesday = entry('e2', 'Meeting', { days: [1], from: 19 })
 const thursday = entry('e6', 'Meeting', { days: [3], from: 19.25 })
 const saturday = entry('e7', 'Meeting', { days: [5], from: 15 })
 const dinner = entry('e3', 'Dinner with Sam', { kind: 'flexible', look: 'eat', from: 20, len: 2 })
-const hike = entry('e4', 'Hike', { kind: 'outing', look: 'out', days: [6], len: 5, by: 'car', drive: 1.25 })
+const hike = entry('e4', 'Hike', {
+  kind: 'outing',
+  look: 'out',
+  days: [6],
+  by: 'car',
+  planned: [leg('there', 'Drive', 8.25, 9.5), leg('main', 'Hike', 9.5, 14.5), leg('back', 'Way home', 14.5, 15.75)],
+})
 const WEEK = { week: { from: 0, to: 6 } }
 const week = (...entries: Entry[]): WeekState => ({ entries, put: {}, out: [] })
 const at = (parts: readonly Part[], id: string) =>
@@ -125,10 +146,14 @@ describe('a week', () => {
       )
     const into = moved(whole, is, own, { day: 1, from: 10, len: 1 })
     assert.equal('with' in into && into.with?.entry, 'e5')
-    // The whole outing goes along with its way.
-    const later = moved(whole, is, 'e4-there', { day: 6, from: 9.25, len: 1.25 })
-    assert.ok('week' in later)
-    assert.deepEqual(at(laid(later.week, WEEK).parts, 'e4'), ['6 9:15-10:30', '6 10:30-15:30', '6 15:30-16:45'])
+    // A planned day goes to another one as it is, whichever part of it is moved, and never onto something else.
+    const sunday = { ...whole, entries: whole.entries.filter(({ id }) => id === 'e4' || id === 'e7') }
+    const alone = laid(sunday, WEEK)
+    const earlier = moved(sunday, alone, 'e4-back', { day: 2, from: 9.25, len: 1.25 })
+    assert.ok('week' in earlier)
+    assert.deepEqual(at(laid(earlier.week, WEEK).parts, 'e4'), ['2 8:15-9:30', '2 9:30-14:30', '2 14:30-15:45'])
+    const onto = moved(sunday, alone, 'e4-main', { day: 5, from: 9.5, len: 5 })
+    assert.equal('with' in onto && onto.with?.entry, 'e7')
     // What only found room makes way for what is put there.
     const where = is.parts.find((p) => p.entry === 'e3')
     const put = moved(whole, is, 'e7-5', { day: where?.day ?? 0, from: where?.from ?? 0, len: 1 })
@@ -192,12 +217,8 @@ describe('a day away that is planned', () => {
     kind: 'outing',
     look: 'eat',
     days: [5],
-    at: 18.5,
-    len: 3,
     by: 'car',
-    drive: 5.75,
-    back: null,
-    what: 'Dinner at Ada’s',
+    planned: [leg('there', 'Drive', 12.75, 18.5), leg('t1', 'Dinner at Ada’s', 18.5, 21.5)],
   })
   it('stands at its hours, and no way home is made up for it', () => {
     const { parts, open } = laid(week(dinnerAway), WEEK)
@@ -205,14 +226,16 @@ describe('a day away that is planned', () => {
     assert.deepEqual(at(parts, 'e8'), ['5 12:45-18:30', '5 18:30-21:30'])
   })
   it('may go on after midnight', () => {
-    const { parts, open } = laid(week({ ...dinnerAway, len: 7.5 }), WEEK)
+    const [there] = dinnerAway.planned ?? []
+    const planned = [...(there ? [there] : []), leg('t1', 'Dinner at Ada’s', 18.5, 26)]
+    const { parts, open } = laid(week({ ...dinnerAway, planned }), WEEK)
     assert.deepEqual(open, [])
     assert.deepEqual(at(parts, 'e8'), ['5 12:45-18:30', '5 18:30-2:00'])
   })
   it('is not pushed out by something at the same time: both stand there, and it is asked', () => {
     const { parts, open } = laid(week(dinnerAway, saturday), WEEK)
     assert.deepEqual(at(parts, 'e7'), ['5 15:00-16:00'])
-    assert.ok(parts.some((p) => p.id === 'e8-main' && p.from === 18.5))
+    assert.ok(parts.some((p) => p.id === 'e8-t1' && p.from === 18.5))
     assert.deepEqual(
       open.map(({ entry: id, why, with: other }) => [id, why, other?.entry]),
       [['e8', 'both', 'e7']],
@@ -227,32 +250,24 @@ describe('a day away for one thing, and what comes after it', () => {
     look: 'out',
     days: [3],
     by: 'car',
-    at: 19,
-    len: 3,
-    drive: 5.5,
-    early: 0.5,
-    back: null,
-    things: [
-      { name: 'Dinner at Ada’s', after: 0, len: 3 },
-      { name: 'Party', after: 5.5, len: 3.5 },
-    ],
+    planned: [leg('there', 'Drive', 13, 18.5), leg('t1', 'Dinner at Ada’s', 19, 22), leg('t2', 'Party', 24.5, 28)],
   })
   const ids = (state: WeekState) => laid(state, WEEK).parts.map(({ id, day, from, len }) => [id, day, from, from + len])
-  it('has the dinner at its own hour, the way before it, and the party by itself', () => {
+  it('has every part at the hour it has in the trip, and nothing that isn’t in it', () => {
     assert.deepEqual(ids(week(party)), [
       ['e8-there', 3, 13, 18.5],
-      ['e8-main', 3, 19, 22],
-      ['e8-also1', 3, 24.5, 28],
+      ['e8-t1', 3, 19, 22],
+      ['e8-t2', 3, 24.5, 28],
     ])
-    assert.equal(thingOf(party, 'e8-main'), 'Dinner at Ada’s')
-    assert.equal(thingOf(party, 'e8-also1'), 'Party')
-    assert.equal(thingOf(hike, 'e4-main'), null)
+    assert.equal(legOf(party, 'e8-t1')?.name, 'Dinner at Ada’s')
+    assert.equal(legOf(party, 'e8-t2~2')?.name, 'Party')
+    assert.equal(legOf(gym, 'e1-0'), null)
   })
-  it('goes home when all of it is over, or at the hour that was planned', () => {
-    const home = (is: Partial<Entry>) => ids(week({ ...party, back: 5, ...is })).at(-1)
-    assert.deepEqual(home({}), ['e8-back', 3, 28, 33])
-    assert.deepEqual(home({ homeAfter: 9.5 }), ['e8-back', 3, 28.5, 33.5])
-    assert.deepEqual(home({ backAt: 34 }), ['e8-back', 4, 10, 15])
+  it('goes home in the night that belongs to that evening, or on the next day', () => {
+    const home = (from: number) =>
+      ids(week({ ...party, planned: [...(party.planned ?? []), leg('back', 'Way home', from, from + 5)] })).at(-1)
+    assert.deepEqual(home(28.5), ['e8-back', 3, 28.5, 33.5])
+    assert.deepEqual(home(34), ['e8-back', 4, 10, 15])
   })
 })
 describe('what has no hour yet', () => {
@@ -260,8 +275,8 @@ describe('what has no hour yet', () => {
     laid(week(entry('e1', name, { days: [2], len: 2, ...is })), WEEK).parts.find(({ is: what }) => what !== 'there')
       ?.from
   it('is at the hour such a thing usually has: nobody has dinner in the morning', () => {
-    assert.equal(on('New Year’s Eve dinner', { kind: 'outing', drive: 5 }), 19)
+    assert.equal(on('New Year’s Eve dinner', { kind: 'outing' }), 19)
     assert.equal(on('Lunch with Ada', { kind: 'flexible' }), 12.5)
-    assert.equal(on('Hike', { kind: 'outing', drive: 1 }), 9.5)
+    assert.equal(on('Hike', { kind: 'outing' }), 9.5)
   })
 })

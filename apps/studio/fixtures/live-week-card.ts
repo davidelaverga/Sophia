@@ -6,14 +6,15 @@ import type { Block, Fits, Move, Refused } from '../src/next/self/things/weekend
 import type { WeekendContent } from '../src/next/self/things/weekend.ts'
 import type { Space } from '../src/next/self/types.ts'
 import type { LiveTrip } from './live-trip-card.ts'
-import type { AllDay, Entry, OnWay, Part, PlanBlock, Planned, Put, Room, Trip, WeekIs, WeekState } from './live-ask.ts'
+import type { AllDay, Entry, Part, PlanBlock, Planned, Put, Room, Trip, WeekIs, WeekState } from './live-ask.ts'
 import { isGoogles } from './live-google-rules.ts'
 import { withLegs } from './live-legs.ts'
 import { stopsSaid } from './live-news.ts'
+import { WHOLE } from './live-one-view.ts'
 import { after, link, LivePlan } from './live-plan-card.ts'
 import { dateOf, firstSeen, hourOf, type Around } from './live-week-days.ts'
 import { Frame } from './live-week-frame.ts'
-import { beside, clock, EMPTY, entryOf, laid, moved, NIGHT, thingAt, thingOf, type Span } from './live-week-rules.ts'
+import { bare, beside, clock, EMPTY, entryOf, laid, legOf, moved, NIGHT, type Span } from './live-week-rules.ts'
 
 const NONE: WeekIs = { parts: [], open: [], allDay: [] }
 const NO_WEATHER = { says: '', isForecast: false, source: '' }
@@ -29,13 +30,11 @@ const LOWEST = 0.5
 const nameOf = (e: Entry, { id, is }: Part): string => {
   if (is === 'there') return `${WAY[e.by]} there`
   if (is === 'back') return `${WAY[e.by]} back`
-  return (is === 'outing' ? thingOf(e, id) : null) ?? e.name
+  return (is === 'outing' ? legOf(e, id)?.name : null) ?? e.name
 }
-/** What one does there is told beside it where it is one whole day; each thing with its own hours says it itself. */
-const noteOf = (e: Entry): string => ((e.things ?? []).length > 0 ? '' : (e.steps ?? e.what ?? ''))
 function stateOf(e: Entry, { id, is }: Part, { put }: WeekState): PlanBlock['state'] {
   if (is === 'there' || is === 'back') {
-    if (typeof e.at === 'number') return 'looked'
+    if (e.planned) return 'looked'
     return ['car', 'none', 'unknown'].includes(e.by) ? 'own' : 'simulated'
   }
   return is === 'set' ||
@@ -49,8 +48,10 @@ function stateOf(e: Entry, { id, is }: Part, { put }: WeekState): PlanBlock['sta
 const brief = (hour: number): string => clock(hour).replace(/:00$/u, '')
 /** What is done there: each thing with its own place and the page it is from, a whole day out with what it is made of. */
 function outingOf(e: Entry, id: string): Pick<PlanBlock, 'note' | 'source' | 'by'> {
-  const its = thingAt(e, id)
-  return { note: its?.place ?? noteOf(e), source: its?.source || (e.source ?? ''), by: 'none' }
+  const its = legOf(e, id)
+  // What one does there is told beside it where it is one whole day; each thing with its own hours says it itself.
+  const all = its && its.id !== WHOLE ? '' : (e.steps ?? e.what ?? '')
+  return { note: its?.note || all, source: its?.source || (e.source ?? ''), by: 'none' }
 }
 /** One part of an entry as the frame draws it: a way with its stops, or what is done there. */
 function blockOf(e: Entry, p: Part, state: WeekState): PlanBlock {
@@ -70,20 +71,20 @@ function blockOf(e: Entry, p: Part, state: WeekState): PlanBlock {
     open: null,
     source: '',
     ...(p.is === 'outing' && outingOf(e, p.id)),
-    ...(way && { stops: e.stops?.[way] ?? [] }),
+    ...(way && { stops: legOf(e, p.id)?.stops ?? [] }),
   }
 }
 /** « On the way there: Lunch at Area Conero Ovest from 14:15 to 15:00.» */
-const onIt = (at: Part | undefined, stops: readonly OnWay[] = [], to = 'there'): string =>
+const onIt = (e: Entry, at: Part | undefined, to = 'there'): string =>
   at
-    ? stopsSaid({ from: at.from, stops })
+    ? stopsSaid({ from: at.from, stops: legOf(e, at.id)?.stops ?? [] })
         .map((one) => ` On the way ${to}: ${one}.`)
         .join('')
     : ''
-const stopsIn = ({ stops }: Entry, there: Part | undefined, back: Part | undefined): string =>
-  `${onIt(there, stops?.there)}${onIt(back, stops?.back, 'home')}`
+const stopsIn = (e: Entry, there: Part | undefined, back: Part | undefined): string =>
+  `${onIt(e, there)}${onIt(e, back, 'home')}`
 const isGuessed = (e: Entry, { from }: { from: number }): boolean =>
-  e.kind === 'outing' && e.what === undefined && !e.lenSaid && e.from === from
+  e.kind === 'outing' && !e.planned && !e.lenSaid && e.from === from
 /** What goes on round something else in it is said as the one it is. */
 function timeOf(e: Entry, { id, from, len }: Part, parts: readonly Part[]): string {
   if (isGuessed(e, { from })) return `from ${clock(from)}`
@@ -296,9 +297,19 @@ export class LiveWeek extends LivePlan {
       why: 'I can only look at it here. Change it there, and I’ll read it again.',
     }
   }
+  /** Another hour is the trip's own to change, and is only seen here; its way home may also be on the day after. */
+  ofTrip(id: string, { day, from }: Pick<Put, 'day' | 'from'>): (() => void) | null {
+    const [e, b, trip] = [this.entry(id), this.one(id), this.trips.get(entryOf(id))]
+    const leg = e && legOf(e, id)
+    if (!leg || !b || !trip) return null
+    const since = day - (e.days[0] ?? 0)
+    const isSameDay = day === b.day || (leg.is === 'back' && (since === 0 || since === 1))
+    return isSameDay ? () => trip.movesTo(leg.id, since * 24 + from) : null
+  }
   protected override fit(to: Move): Fits | Refused {
     const no = this.onlySeen(to.id)
     if (no) return no
+    if (this.ofTrip(to.id, to)) return { no: false, moved: new Map() }
     const is = this.to(to.id, to)
     return 'week' in is ? { no: false, moved: new Map() } : this.no(to.id, is.with)
   }
@@ -306,6 +317,11 @@ export class LiveWeek extends LivePlan {
     const b = this.one(id)
     const to = { day: Math.max(0, Math.min(this.is.days.length - 1, day)), from }
     if (!b || (to.day === b.day && to.from === b.from)) return this.place()
+    const moves = this.ofTrip(id, to)
+    if (moves) {
+      this.place()
+      return moves()
+    }
     const is = this.to(id, to)
     const no = this.onlySeen(id)
     if (no || !('week' in is)) {
@@ -331,28 +347,31 @@ export class LiveWeek extends LivePlan {
         const whole = allDay.filter(({ entry }) => entry === e.id).map(({ day }) => day)
         if (whole.length > 0) return [[e.id, `${e.name}: ${this.daysSaid(whole)}, all day.`]]
         const its = parts.filter((p) => p.entry === e.id && !p.id.includes('~') && (p.is === 'set' || p.is === 'room'))
-        const [main, others] = [true, false].map((isFirst) =>
-          parts.filter((p) => p.entry === e.id && p.is === 'outing' && p.id.startsWith(`${e.id}-main`) === isFirst),
-        )
-        const times = Map.groupBy([...its, ...(main ?? [])], (p) => timeOf(e, p, parts))
+        const [begins, ...more] = parts.filter((p) => p.entry === e.id && p.is === 'outing')
+        const isFirst = (p: Part) => begins !== undefined && bare(p.id) === bare(begins.id)
+        const main = begins ? [begins, ...more.filter(isFirst)] : []
+        const times = Map.groupBy([...its, ...main], (p) => timeOf(e, p, parts))
         if (times.size === 0) return []
         const on = [...times].map(([time, some]) => `${this.daysSaid(some.map(({ day }) => day))}, ${time}`)
         const ways = parts.filter((p) => p.entry === e.id && (p.is === 'there' || p.is === 'back'))
         const [there, back] = [ways.find((p) => p.is === 'there'), ways.find((p) => p.is === 'back')]
-        const name = thingOf(e, `${e.id}-main`) ?? e.name
+        const name = (begins && legOf(e, begins.id)?.name) ?? e.name
+        const others = more.filter((p) => !isFirst(p))
         return [
           [
             e.id,
-            `${name}: ${on.join('; ')}${(others ?? []).map((p) => thenIn(e, p)).join('')}${this.waysSaid(there, back, e.early)}.${stopsIn(e, there, back)}`,
+            `${name}: ${on.join('; ')}${others.map((p) => thenIn(e, p)).join('')}${this.waysSaid(there, back, begins)}.${stopsIn(e, there, back)}`,
           ],
         ]
       }),
     )
   }
   /** «, leaving at 12:45 and home at 23:00», and where they stay the night, on which day. */
-  private waysSaid(there: Part | undefined, back: Part | undefined, early = 0): string {
+  private waysSaid(there: Part | undefined, back: Part | undefined, main: Part | undefined): string {
     if (!there) return ''
-    const arrives = early > 0 ? ` and there at ${clock(there.from + there.len)}` : ''
+    // Whoever is there before it begins is told when.
+    const isEarly = main !== undefined && (main.day - there.day) * 24 + main.from - there.from - there.len > 0.01
+    const arrives = isEarly ? ` and there at ${clock(there.from + there.len)}` : ''
     const leaves = `, leaving at ${clock(there.from)}${arrives}`
     if (!back) return `${leaves}, with no way home yet`
     const gets = back.from + back.len

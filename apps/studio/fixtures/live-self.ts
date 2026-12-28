@@ -54,7 +54,8 @@ import { awaitsWeek, emptyBy, goesLooking, isFilling, isOpenOuting, weekAsks } f
 import { isConnected, offersAdding, offersGoogle, readiesGoogle, wantsGoogle, withoutGoogles } from './live-google.ts'
 import { undoesRoute, wantsRoute } from './live-route.ts'
 import { LiveRoute } from './live-route-card.ts'
-import { asksWhich, followsTable, intoWeek, leavesTwo, opensOne, opensTwo, table, thingAt } from './live-table.ts'
+import { asksWhich, followsTable, leavesTwo, opensOne, opensTwo, table, thingAt, wantsInto } from './live-table.ts'
+import { changedBy, tripNow } from './live-trip.ts'
 import { LiveTrip } from './live-trip-card.ts'
 import { LiveWeather } from './live-weather-card.ts'
 import { LiveWeek } from './live-week-card.ts'
@@ -336,8 +337,8 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
   },
   google: () => wantsGoogle(),
   // The calendar is the one that lies here; a file for another is only made where they say so.
-  enter: (_part, _latest, { thing }) => {
-    if (intoWeek(thing)) return
+  enter: (_part, latest, { thing }) => {
+    if (wantsInto(thing, latest)) return
     // They only talked of it until now: it is planned first, as little as it needs.
     if (planNow()) return standsThere()
     wantsInWeek()
@@ -346,7 +347,7 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
   photos: (_part, latest, { isClose }) => wantsPhotos(latest, memory, isClose),
   route: (_part, latest) => wantsRoute(latest, memory),
   compare: (_part, latest) => wantsOptions(latest, memory),
-  choose: (_part, _latest, { option }) => takesOption(option),
+  choose: (_part, latest, { option }) => takesOption(option, latest),
   site: (_part, latest) => wantsPage(latest, memory),
   beside: (_part, _latest, is) => putsTwo(is),
   plan: (_part, latest) => {
@@ -573,15 +574,24 @@ function clears({ action, part }: Decided): void {
   if (action !== 'beside') leavesTwo()
   if (WAITS.has(action) && part !== PICTURE) dropsStopped()
 }
+/** What is about the trip is understood from all of their words at once: nothing of it is done a second time. */
+const OF_TRIP: ReadonlySet<Decided['action']> = new Set(['replan', 'enter', 'choose'])
+const isDoneWithIt = ({ action, also }: Decided): boolean =>
+  also !== null && OF_TRIP.has(action) && OF_TRIP.has(also) && tripNow() !== null
+/** What changes the trip comes before it goes anywhere. */
+const inOrder = (is: Decided): Decided =>
+  is.action === 'to_google' && is.also !== null && OF_TRIP.has(is.also)
+    ? { ...is, action: is.also, also: 'to_google' }
+    : is
 /** What else they wanted, said in the same breath: it comes as soon as the first is done, and is never lost. */
 function doesToo(is: Decided, latest: string): void {
   const { also } = is
-  if (also === null) return
+  if (also === null || isDoneWithIt(is)) return
   note(`Two things at once: does the other as well (${also.replace('_', ' ')})`)
   later(() => DOES[also](null, latest, { ...is, action: also, also: null, answer: null, part: null }))
 }
-function does(is: Decided, latest: string): boolean {
-  const { choices } = now()
+function does(decided: Decided, latest: string): boolean {
+  const [is, { choices }] = [inOrder(decided), now()]
   const answer = is.answer === null ? undefined : choices[is.answer]
   // The question may have gone by now, answered with a press.
   if (answer && now().choices.includes(answer)) {
@@ -1147,11 +1157,14 @@ export function startLive(server: SelfServer): void {
   freeBy(() => workNow() === null && !isUnfinished())
   hearsPresses()
   remembersBy(memory)
-  optionsGo((says) => {
-    if (!planNow()) return false
-    changesPlan(says)
-    return true
+  optionsGo({
+    plan: (says) => {
+      if (!planNow()) return false
+      changesPlan(says)
+      return true
+    },
   })
+  changedBy({ looksFor: (latest) => wantsOptions(latest, memory) })
   stopsGo((latest, seeks) => wantsRoute(latest, memory, seeks))
   emptyBy(() => !isConnected() && offersGoogle())
   watches((thing, what, all) => {

@@ -89,12 +89,12 @@ const ASKED = [
   'spots',
   'ways',
   'retrip',
+  'changes',
   'photos',
   'route',
   'way',
   'stops',
   'options',
-  'settles',
   'site',
   'embeds',
 ]

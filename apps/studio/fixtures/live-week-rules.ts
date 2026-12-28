@@ -1,7 +1,7 @@
 // Where everything in a week goes, without a model: what has its time stands there, a way out and back stays with what it is for, and what
 // only has to happen finds room round it, well spread. What finds none is not put anywhere: it is said, with why, and with the nearest place
 // it could have. Pure.
-import type { AllDay, Entry, Part, Put, Room, WeekIs, WeekState } from './live-ask.ts'
+import type { AllDay, Entry, Leg, Part, Put, Room, WeekIs, WeekState } from './live-ask.ts'
 
 export const clock = (hour: number): string => {
   const all = Math.round(hour * 60)
@@ -12,7 +12,7 @@ export const EMPTY: WeekState = { entries: [], put: {}, out: [] }
 
 /** The entry a part of the calendar belongs to: «e2-1», «e4-there», «e1-0~2». */
 export const entryOf = (id: string): string => id.split('-')[0] ?? id
-const bare = (id: string): string => id.split('~')[0] ?? id
+export const bare = (id: string): string => id.split('~')[0] ?? id
 /** What takes that long has room for something shorter in it, as a working day has for a meeting. */
 const LONG = 4
 const DAY = { from: 7, to: 24 }
@@ -34,12 +34,9 @@ const within = (a: Part, b: Part): boolean =>
 const clash = (a: Part, b: Part): boolean => over(a, b) && !within(a, b) && !within(b, a)
 const part = (e: Entry, id: string, at: Put, is: Part['is']): Part => ({ id, entry: e.id, ...at, is })
 
-/** «e2-also1»: the next thing they go there for. */
-const ALSO = 'also'
-/** What a part of a day away is called by itself: the dinner, and the party after it. */
-export const thingAt = ({ things = [] }: Entry, id: string): NonNullable<Entry['things']>[number] | null =>
-  things[Number(bare(id).split(`-${ALSO}`)[1] ?? 0)] ?? null
-export const thingOf = (e: Entry, id: string): string | null => thingAt(e, id)?.name ?? null
+/** What a part of a day away is in the trip itself: «e2-there», «e2-t1». */
+export const legOf = ({ id: entry, planned = [] }: Entry, id: string): Leg | null =>
+  planned.find((leg) => `${entry}-${leg.id}` === bare(id)) ?? null
 
 /* ── What has its time ── */
 /** Each day of it, and where it was put by itself. */
@@ -52,34 +49,20 @@ function setParts(e: Entry, { put, out }: WeekState): Part[] {
     return at ? [part(e, id, at, 'set')] : []
   })
 }
-/** With its way there and back, where that is known. Who planned no way home, because they stay or it is still open, has none here either. */
+/** Once it is planned, every part of the trip stands at the hour it has there, also on the next day; before that nobody makes a way up. */
 export function group(e: Entry, main: Put): Part[] {
-  const { drive } = e
-  const back = e.back === undefined ? drive : e.back
-  const { backAt, early = 0, things = [], homeAfter } = e
-  // The others go along with the first, each at its own hour.
-  const others = things
-    .slice(1)
-    .map(({ after, len }, i) =>
-      part(e, `${e.id}-${ALSO}${String(i + 1)}`, { ...main, from: main.from + after, len }, 'outing'),
-    )
-  const last = homeAfter === undefined ? Math.max(...[main, ...others].map(end)) : main.from + homeAfter
-  const home = backAt ? { day: main.day + Math.floor(backAt / 24), from: backAt % 24 } : { from: last }
-  return [
-    ...(drive ? [part(e, `${e.id}-there`, { ...main, from: main.from - early - drive, len: drive }, 'there')] : []),
-    part(e, `${e.id}-main`, main, 'outing'),
-    ...others,
-    ...(back ? [part(e, `${e.id}-back`, { ...main, ...home, len: back }, 'back')] : []),
-  ]
+  if (!e.planned) return [part(e, `${e.id}-main`, main, 'outing')]
+  return e.planned.map(({ id, is, from, len }) => {
+    // The night belongs to the evening before, and what comes after it to its own day.
+    const later = from < 0 || from >= NIGHT ? Math.floor(from / 24) : 0
+    return part(e, `${e.id}-${id}`, { day: main.day + later, from: from - later * 24, len }, is)
+  })
 }
 const inDay = (parts: readonly Part[], last = DAY.to): boolean =>
   parts.every((p) => (p.is === 'set' ? p.from >= 0 && end(p) <= NIGHT : p.from >= 5 && end(p) <= last))
 const isFree = (its: readonly Part[], taken: readonly Part[]): boolean =>
   !its.some((p) => taken.some((t) => over(p, t)))
 
-const isPlanned = ({ at }: Entry): boolean => (at ?? null) !== null
-/** Once it is planned it stands at the hours it was planned for, here as there: it isn't moved, and never left out. */
-const asPlanned = (e: Entry, day: number): Part[] => group(e, { day, from: e.from ?? e.at ?? 0, len: e.len })
 /** Nobody has dinner in the morning: where no hour was said yet, it is the one such a thing usually has. */
 const USUAL: readonly (readonly [RegExp, number])[] = [
   [/\b(?:dinner|supper)\b/iu, 19],
@@ -91,16 +74,17 @@ const usualFor = ({ name }: Entry): number | null => USUAL.find(([is]) => is.tes
 /** From the best hour on to those further from it. An hour that was said is that hour. */
 function hoursFor(e: Entry): number[] {
   if (e.from !== null) return [e.from]
-  const best = usualFor(e) ?? Math.max(9.5, 8 + (e.drive ?? 0))
+  const best = usualFor(e) ?? 9.5
   const all = [best, ...Array.from({ length: 73 }, (_, i) => 5 + i * STEP)]
   return all.toSorted((a, b) => Math.abs(a - best) - Math.abs(b - best))
 }
 /** An outing goes where the day leaves it whole; nearest to the hour that was said, or in the morning. */
 function outing(e: Entry, { put }: WeekState, taken: readonly Part[], days: Days): Part[] | null {
+  // As it is planned it stands here as well: it isn't moved, and never left out.
+  if (e.planned) return group(e, { day: e.days[0] ?? days.first, from: 0, len: e.len })
   const fixed = put[`${e.id}-main`]
   if (fixed) return group(e, fixed)
   const on = (e.days.length > 0 ? e.days : days.all).filter((day) => day >= days.first)
-  if (isPlanned(e) && on[0] !== undefined) return asPlanned(e, on[0])
   const tries = hoursFor(e)
   // Who goes out in the evening may be home in the night.
   const last = (e.from ?? usualFor(e) ?? 0) >= 17 ? NIGHT : DAY.to
@@ -365,12 +349,21 @@ const onDay = (e: Entry, id: string, day: number): Entry => ({
   ...e,
   days: [...new Set(e.days.map((one) => (`${e.id}-${String(one)}` === id ? day : one)))].toSorted((a, b) => a - b),
 })
-/** Its way goes along: whichever of the three is moved, all of it is. */
-function outingAt(e: Entry, { parts }: WeekIs, id: string, to: Put): { key: string; main: Put } {
-  const key = `${e.id}-main`
-  const [whole, at] = [key, id].map((one) => parts.find((p) => p.id === one))
-  const isWay = whole !== undefined && at !== undefined && id !== key
-  return { key, main: isWay ? { day: to.day, from: whole.from + (to.from - at.from), len: whole.len } : to }
+interface At {
+  now: Entry
+  parts: readonly Part[]
+  put: WeekState['put']
+}
+/** Whichever part of a planned day goes to another one, all of it does; another hour is the trip's own to change (live-trip.ts). */
+function wholeAt(e: Entry, { parts }: WeekIs, id: string, { day }: Put): At {
+  const first = (e.days[0] ?? 0) + day - (parts.find((p) => p.id === id)?.day ?? day)
+  return { now: { ...e, days: [first] }, parts: group(e, { day: first, from: 0, len: 0 }), put: {} }
+}
+/** That one by itself, at a quarter of an hour. */
+function aloneAt(e: Entry, id: string, { day, from, len }: Put): At | null {
+  const at = { day, from: Math.round(from * 4) / 4, len: Math.max(STEP, len) }
+  const parts = e.kind === 'outing' ? group(e, at) : [part(e, id, at, 'set')]
+  return inDay(parts) ? { now: e, parts, put: { [id]: at } } : null
 }
 /** One part elsewhere, by hand or by voice: the week as it is then, or what is there already. */
 export function moved(
@@ -385,19 +378,18 @@ export function moved(
   if (e?.kind === 'day')
     return { week: { ...week, entries: week.entries.map((one) => (one === e ? onDay(e, id, to.day) : one)) } }
   if (!e) return { with: null }
-  const there = { day: to.day, from: Math.round(to.from * 4) / 4, len: Math.max(STEP, to.len) }
-  const { key, main } = e.kind === 'outing' ? outingAt(e, is, own, there) : { key: own, main: there }
-  const parts = e.kind === 'outing' ? group(e, main) : [part(e, key, main, 'set')]
-  if (!inDay(parts, isPlanned(e) ? NIGHT : DAY.to)) return { with: null }
+  const goes = e.planned ? wholeAt(e, is, own, to) : aloneAt(e, own, to)
+  if (goes === null) return { with: null }
+  const { now, parts, put } = goes
   const firm = is.parts.filter((p) => p.entry !== e.id && (p.is !== 'room' || p.id in week.put))
-  const same = is.parts.filter((p) => p.entry === e.id && e.kind !== 'outing' && bare(p.id) !== key)
+  const same = is.parts.filter((p) => p.entry === e.id && e.kind !== 'outing' && bare(p.id) !== own)
   const other = [...firm, ...same].find((t) => parts.some((p) => (e.kind === 'set' ? clash(p, t) : over(p, t))))
   if (other && !anyway) return { with: other }
   return {
     week: {
       ...week,
-      put: { ...week.put, [key]: main },
-      entries: anyway ? week.entries.map((one) => (one === e ? { ...e, anyway } : one)) : week.entries,
+      put: { ...week.put, ...put },
+      entries: week.entries.map((one) => (one === e ? { ...now, anyway: anyway || e.anyway } : one)),
     },
   }
 }
