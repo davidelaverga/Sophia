@@ -94,6 +94,7 @@ const ASKED = [
   'photos',
   'route',
   'way',
+  'relief',
   'stops',
   'options',
   'site',

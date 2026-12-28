@@ -25,6 +25,9 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
   computer, which draws the map with it. Without it the way is OpenStreetMap's, the sky Open-Meteo's (which has the snow in either case), the
   way is drawn, and no train is known. The page then says "Google isn't connected" the whole time, with "Connect Google" beside it, which asks for the key again
   in a window of the Mac while the talk goes on. Places have no pictures then, and the hours of the way are only about so.
+  Without it a way is shown on a map of the page's own: the ground as high as it really is, from the open Terrain Tiles, cut out of wood along its
+  heights, with the way of OpenStreetMap laid over it (`live/relief.mjs`, `fixtures/land/relief.ts`), by car, on foot or by bike. Places are found by OpenStreetMap's own finder too, by
+  either of their names. Only the places of the way go to those services.
 - `GOOGLE_CLIENT_ID` is for the person's own Google Calendar: the public id of a web client in Google Cloud whose allowed origins are
   `http://localhost` and `http://localhost:4762`, with the Google Calendar API enabled and each tester on the list. It is no secret. Google's own window asks
   for the sign-in, once for looking and for writing, and opens only when a button is pressed: that is a rule of the browser. What it gives stays in the page's memory

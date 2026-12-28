@@ -129,6 +129,8 @@ export interface Mind {
 }
 export interface Tells {
   hostOf: (p: Piece) => HTMLElement | null
+  /** What was explained on it, in words; nothing where there is none of it yet. */
+  know: (p: Piece) => { words: string } | null
 }
 /** A box in which a whole page runs, locked in: it reaches neither this page nor the web. */
 export interface Stage {

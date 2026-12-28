@@ -1,6 +1,7 @@
 // What really is there, for them to look at: photos of a place with who took them, the way there on Google's own map, and the page
 // something is from. What they mean is written down by a model; the photos, the way and the page come from who has them, and what is not
 // found is said, never painted or made up.
+import { reliefer } from './relief.mjs'
 import { looker } from './look.mjs'
 import { momentOf } from './travel.mjs'
 
@@ -156,10 +157,11 @@ export function shareAt(line, at) {
   }
   return { share: gone === 0 ? 0 : best.gone / gone, off: best.off }
 }
-/** By car without Google: the drive OpenStreetMap knows, and about when one passes each stop. How much longer a stop makes it, it can't say. */
+/** Without Google: the way OpenStreetMap knows, and about when one passes each stop. How much longer a stop makes it, it can't say. */
 async function roughly(way, leaves, travel, signal) {
   const nothing = { facts: null, line: '' }
-  if (!travel || way.by !== 'car' || way.without.length > 0) return nothing
+  // It can't be told what to avoid, and knows no trains.
+  if (!travel || way.by === 'train' || way.without.length > 0) return nothing
   const [from, to, ...stops] = await Promise.all(
     [way.from, way.to, ...way.stops].map((is) =>
       typeof is === 'string'
@@ -168,7 +170,9 @@ async function roughly(way, leaves, travel, signal) {
     ),
   )
   if (!from || !to || stops.includes(null)) return nothing
-  const drive = await travel.drives(from, to, leaves, signal)
+  const drive = await (way.by === 'car'
+    ? travel.drives(from, to, leaves, signal)
+    : travel.goes(way.by, from, to, signal))
   if (!drive?.line) return nothing
   const on = stops.map((at) => shareAt(drive.line, at))
   if (on.some(({ off }) => off > OFF)) return nothing
@@ -237,6 +241,7 @@ export function seer({
   note = () => {},
   now = () => new Date(),
   reckoned = reckoner({ key, get, note, now, travel }),
+  relieved = reliefer({ get, note }),
 }) {
   const thinks = (what, rules, content, schema, signal) =>
     shaped(what, { model, rules, content, schema, most: 1600, keep: 0.004, signal })
@@ -391,6 +396,11 @@ export function seer({
     way: async ({ way, date = '', leaves = null }, signal) => ({
       facts: (await reckoned(way, date === '' ? now() : momentOf(date, leaves ?? 9), signal)).facts,
     }),
+    /** The ground that way goes over, as high as it really is, with the way on it: for a map of the page's own, where Google's can't stand. */
+    async relief({ way }, signal) {
+      const { facts, line } = await reckoned(way, now(), signal)
+      return { ground: await relieved(line, signal), facts }
+    },
     embeds: takesMap,
     /** The page they mean: one that is known, or else it is looked for. */
     async site({ lines, latest, memory, pages = [] }, signal, came = () => {}) {

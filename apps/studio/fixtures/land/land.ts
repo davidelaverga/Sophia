@@ -2,37 +2,16 @@
 // by on it. The leaves come up, the way is laid as it is spoken of, and one goes along it by hand. It snows on the pass, and it gets dark.
 import { Spring } from '../../src/next/self/spring.ts'
 import type { Figure } from '../../src/next/self/things/figure.ts'
-import { NO_COATS, rgb, type Rgb } from '../gears/finish.ts'
-import { board, plate, type Mesh } from '../gears/mesh.ts'
+import type { Rgb } from '../gears/finish.ts'
 import type { Made, Scene, Solid } from '../gears/painter.ts'
 import { Picture } from '../gears/picture.ts'
 import type { Point2 } from '../gears/shape.ts'
 import { smooth } from '../gears/stands.ts'
 import { highAt, HOME, LEAVES, longOf, onWay, PASS, RIVER, THERE, THICK, TREES, type WayId } from './ground.ts'
+import { BUS, CAR, DASH, EACH, GROUND, HERE, HILLS, SNOW, TREE, WATER, WAY_MADE } from './woods.ts'
 
 const BASE = 0.2
-const made = (colour: string, more: Partial<Made> & { dark?: string } = {}): Made => {
-  const { dark = colour, ...others } = more
-  const plain = { grain: 1, wood: 0, gloss: 0.06, clear: 0, flat: 0, ...NO_COATS }
-  return { colour: rgb(colour), deep: rgb(dark), ...plain, ...others }
-}
-const wood = (colour: string, dark: string, grain: number): Made => made(colour, { dark, grain, wood: 1, gloss: 0.1 })
-const GROUND = wood('#e6c496', '#cda06a', 0.62)
-const HILLS = [wood('#d3a672', '#b98a55', 0.9), wood('#b98253', '#9a663c', 1), wood('#9c6a45', '#7d5132', 1.1)]
-const SNOW = made('#f6f3ee')
-const WATER = made('#7fb2d6', { gloss: 0.7 })
-const TREE = made('#7c9a6c')
-const OF: Readonly<Record<WayId, Made>> = { train: made('#d8432f'), car: made('#3f4b63'), bus: made('#e8a52c') }
-const HERE = made('#d8432f', { gloss: 0.4 })
 
-const tile = (key: string, wide: number, tall: number, r: number): Mesh => ({
-  key,
-  points: () => plate(board(wide, tall, r)),
-})
-const DASH = tile('dash', 0.2, 0.1, 0.045)
-const CAR = tile('car', 0.38, 0.2, 0.08)
-const BUS = tile('bus', 0.62, 0.21, 0.07)
-const EACH = 0.29
 const FLAKES = 34
 const LONG_NIGHT: Rgb = [0.09, 0.12, 0.24]
 
@@ -139,7 +118,7 @@ export class Land implements Figure {
         over,
         there,
         lit: 0,
-        made: OF[this.way],
+        made: WAY_MADE[this.way],
       }
     })
     const end = (at: Point2, is: Made): Solid => {
@@ -158,7 +137,7 @@ export class Land implements Figure {
       if (k < 0) return []
       const at = onWay(this.way, k)
       const over = BASE + highAt(at) + 0.03
-      const is = this.way === 'train' ? HERE : OF[this.way]
+      const is = this.way === 'train' ? HERE : WAY_MADE[this.way]
       const mesh = this.way === 'bus' ? BUS : CAR
       return [{ what: 'mesh', mesh, ...at, scale: 1, tall: 0.2, over, there: smooth(k / 0.03), lit: 0, made: is }]
     })

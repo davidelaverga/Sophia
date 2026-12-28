@@ -15,6 +15,9 @@ const BUILT =
   /\b(?:prototype|simulat|design|explain|lesson|3d|report|package|teach|deeper|rover|sensor|run it|repair|rebuild|how (?:it|this) works)/iu
 const RULES = [
   [/^stop\b/iu, 'stop'],
+  [/\b(?:weather|rain|forecast)\b/iu, 'weather'],
+  [/\b(?:route|the way (?:from|to)|by (?:car|train))\b/iu, 'route'],
+  [/\b(?:photos?|look like)\b/iu, 'photos'],
   [BUILT, 'board'],
   [/\b(?:put it away|close it)\b/iu, 'close'],
   [/\b(?:show me|back to|open)\b/iu, 'show'],
@@ -35,6 +38,49 @@ function understood({ input, questions }) {
     )
     return answers(name, named?.value ?? has('none') ?? all[0])
   })
+}
+/** What is only written down by a model, and found out by a real service: where, when, and between which places. By the shape that is asked for. */
+const tomorrow = () => new Date(Date.now() + 864e5).toISOString().slice(0, 10)
+const WAY = {
+  stops: [],
+  without: [],
+  seeks: '',
+  at: null,
+  after: null,
+  most: null,
+  until: null,
+  detour: 'none',
+  ask: '',
+}
+const WRITES = {
+  // Only a sentence is wanted: it is what she was told there is to say.
+  text: (_latest, all) => ({
+    text: /there is to say now: (.*?)(?: What it shows| Say in one| Say so|"|$)/u.exec(all)?.[1] ?? 'I hear you.',
+  }),
+  'place,date,from,until': (latest) => ({
+    place: /\bin ([\p{L} ]+?)(?: tomorrow| today|[?.,]|$)/iu.exec(latest)?.[1] ?? '',
+    date: tomorrow(),
+    from: 9,
+    until: 21,
+  }),
+  'does,from,to,stops,by,without,seeks,at,after,most,until,detour,ask,what': (latest) => {
+    const [, from = '', to = ''] = /from ([\p{L} ]+?) to ([\p{L} ]+?)(?: by| on|[?.,]|$)/iu.exec(latest) ?? []
+    return { ...WAY, does: 'way', from, to, by: 'car', what: `The way to ${to}` }
+  },
+  'name,town,isPlace,searches,wish,others': (latest) => {
+    const name = /(?:photos of|does) ([\p{L} ]+?)(?: look|[?.,]|$)/iu.exec(latest)?.[1] ?? ''
+    return { name, town: name, isPlace: true, searches: [name], wish: '', others: [] }
+  },
+  picks: (_latest, all) => ({
+    picks: [...all.matchAll(/(c\d{4,}): ([^\\]{3,60})/gu)]
+      .slice(0, 6)
+      .map(([, id, says]) => ({ id, shows: 'it', says })),
+  }),
+}
+function written({ text, input }) {
+  const all = JSON.stringify(input)
+  const latest = /(?:latest words|What they ask): \\"(.*?)\\"/u.exec(all)?.[1] ?? ''
+  return WRITES[Object.keys(text?.format?.schema?.properties ?? {}).join()]?.(latest, all) ?? null
 }
 const passes = (req, res, body) => {
   const on = request(
@@ -61,19 +107,13 @@ createServer(async (req, res) => {
   }
   if (req.url?.startsWith('/responses')) {
     const asked = JSON.parse(body.toString())
-    const { properties } = asked.text?.format?.schema ?? {}
-    // Only a sentence is wanted: it is what she was told there is to say.
-    if (!asked.stream && properties && Object.keys(properties).join() === 'text') {
-      const [, told] =
-        /there is to say now: (.*?)(?: What it shows| Say in one| Say so|"|\\n|$)/u.exec(JSON.stringify(asked.input)) ??
-        []
-      const text = JSON.stringify({ text: told ?? 'I hear you.' })
+    const is = asked.stream ? null : written(asked)
+    if (is !== null)
       return says({
         status: 'completed',
         usage,
-        output: [{ type: 'message', content: [{ type: 'output_text', text }] }],
+        output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(is) }] }],
       })
-    }
   }
   return passes(req, res, body)
 }).listen(PORT, '127.0.0.1', () => console.log(`Stands in for the models at http://127.0.0.1:${String(PORT)}`))

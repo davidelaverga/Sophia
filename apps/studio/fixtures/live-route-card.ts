@@ -3,6 +3,7 @@
 import { opens } from '../src/next/self/acts.ts'
 import { make, Sheet } from '../src/next/self/things/thing.ts'
 import type { Space } from '../src/next/self/types.ts'
+import { Relief } from './land/relief.ts'
 import { ask, type PlanBlock } from './live-ask.ts'
 import {
   BY,
@@ -84,7 +85,7 @@ export class LiveRoute extends Sheet<RouteIs> {
   /** What the map shows now: it isn't loaded again for nothing. */
   private shown = ''
   /** Whether its map stands in the page, once that is known. */
-  readonly isOnMap = async (): Promise<boolean> => (await asked()).ok
+  readonly isOnMap = async (): Promise<boolean> => (await asked()).ok || (await this.carves(this.way)) !== null
 
   constructor(
     space: Space,
@@ -117,21 +118,21 @@ export class LiveRoute extends Sheet<RouteIs> {
   private fills(): void {
     const { way } = this.is
     this.heading.textContent = `${short(way.from)} to ${short(way.to)}`
-    const day = this.trip?.whole.days[0]?.name
-    this.sub.textContent = [
-      day,
-      wayInWords(way)
-        .replace(/^from .*? to .*?(?= (?:by|on) )/u, '')
-        .trim(),
-    ]
-      .filter(Boolean)
-      .join(', ')
+    this.saysHow('')
     this.fillsTools(way)
     this.steps.replaceChildren(...this.legs().map((leg) => leg.el))
     this.steps.hidden = this.steps.childElementCount === 0
     this.el.toggleAttribute('data-alone', this.steps.hidden)
     void this.maps(way)
     this.space.sized()
+  }
+  /** On what day and by what; and how long it takes, where the map itself doesn’t say it. */
+  private saysHow(takes: string): void {
+    const day = this.trip?.whole.days[0]?.name
+    const how = wayInWords(this.is.way)
+      .replace(/^from .*? to .*?(?= (?:by|on) )/u, '')
+      .trim()
+    this.sub.textContent = [day, how, takes].filter(Boolean).join(', ')
   }
   private chip(label: string, isOn: boolean, way: WayAsked, what: string): HTMLElement {
     const press = make('button', { type: 'button', 'aria-pressed': isOn ? 'true' : 'false' }, label)
@@ -203,12 +204,9 @@ export class LiveRoute extends Sheet<RouteIs> {
     if (this.is.way !== way) return
     if (!ok) {
       this.shown = ''
+      if (await this.isCarved(way)) return
       this.frame.replaceChildren(
-        make(
-          'p',
-          {},
-          `Google’s map can’t stand in the page: ${why === 'no key' ? 'the test was started without a key for it' : why}.`,
-        ),
+        make('p', {}, why === 'no key' ? withoutGoogle(way) : `Google’s map can’t stand in the page: ${why}.`),
         make('p', {}, 'The same way opens in Google Maps with a press on the link below.'),
       )
       return this.space.sized()
@@ -224,6 +222,70 @@ export class LiveRoute extends Sheet<RouteIs> {
       referrerpolicy: 'strict-origin-when-cross-origin',
     })
     this.frame.replaceChildren(map)
+  }
+
+  /* ── Without Google's map: the way over the real ground, cut out of wood ── */
+  private relief: Relief | null = null
+  private readonly names = [make('b', {}), make('b', { 'data-to': true })] as const
+  private carved: { way: WayAsked; is: Promise<Relief | null> } | null = null
+  private carves(way: WayAsked): Promise<Relief | null> {
+    if (this.carved?.way !== way) {
+      const says = `The way ${wayInWords(way)}, over the ground as high as it is there`
+      const is = ask('relief', { way }).then(
+        ({ ground, facts }) => {
+          if (this.is.way === way) this.is.facts ??= facts
+          return ground && new Relief(ground, says, way.by === 'car' ? 'car' : 'foot')
+        },
+        () => null,
+      )
+      this.carved = { way, is }
+    }
+    return this.carved.is
+  }
+  private async isCarved(way: WayAsked): Promise<boolean> {
+    const is = await this.carves(way)
+    if (this.is.way !== way) return true
+    this.relief = is
+    if (!is) {
+      this.whose.remove()
+      return false
+    }
+    const { facts } = this.is
+    if (facts) this.saysHow(`about ${took(facts.hours)} and ${String(facts.km)} km`)
+    const [from, to] = this.names
+    ;[from.textContent, to.textContent] = [short(way.from), short(way.to)]
+    this.frame.replaceChildren(make('div', { class: 'live-route-ground' }, is.el, from, to))
+    this.foot.prepend(this.whose)
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) is.stands()
+    else is.comes()
+    this.space.sized()
+    return true
+  }
+  /** Both are given to everyone, and it is said whose they are. */
+  private readonly whose = make(
+    'small',
+    { class: 'self-sub' },
+    make(
+      'a',
+      { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noreferrer noopener' },
+      '© OpenStreetMap',
+    ),
+    ', ',
+    make(
+      'a',
+      { href: 'https://registry.opendata.aws/terrain-tiles/', target: '_blank', rel: 'noreferrer noopener' },
+      'Terrain Tiles',
+    ),
+  )
+  draw(dt: number): void {
+    const { relief, names } = this
+    if (!relief?.el.isConnected) return
+    relief.draw(dt)
+    for (const [i, el] of names.entries()) {
+      const { x, y } = relief.placeOf(i === 0 ? 'from' : 'to')
+      el.style.left = `${String(x * 100)}%`
+      el.style.top = `${String(y * 100)}%`
+    }
   }
 
   /* ── In words ── */
@@ -247,9 +309,16 @@ export class LiveRoute extends Sheet<RouteIs> {
     return 'Tell me what should be different, or press it above the map.'
   }
 }
-/** «About 1 h 28 and 51 km, mostly over SS45.» */
-export const factsSaid = ({ hours, km, over }: Facts): string =>
-  `Google reckons about ${took(hours)} and ${String(km)} km for it${over === '' ? '' : `, mostly over ${over}`}.`
+/** Why there is nothing to look at: what is only known with Google connected. */
+const withoutGoogle = ({ by, without }: WayAsked): string => {
+  if (by === 'train') return 'I only know trains with Google connected.'
+  return without.length > 0
+    ? 'I can only leave out motorways and tolls with Google connected.'
+    : 'I couldn’t find that way on the map.'
+}
+/** «About 1 h 28 and 51 km, mostly over SS45», with whoever reckoned it: without its key it was never Google. */
+export const factsSaid = ({ hours, km, over, isRough }: Facts): string =>
+  `${isRough ? 'OpenStreetMap' : 'Google'} reckons about ${took(hours)} and ${String(km)} km for it${over === '' ? '' : `, mostly over ${over}`}.`
 /** Another thing is a press away from here. */
 export function goesTo(label: string, id: () => string | null): HTMLElement {
   const press = make('button', { type: 'button' }, label)

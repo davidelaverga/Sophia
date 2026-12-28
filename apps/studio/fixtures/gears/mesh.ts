@@ -8,7 +8,7 @@ export const FLOATS = 7
 type Vertex = readonly [x: number, y: number, z: number, edge: number, nx: number, ny: number, nz: number]
 type Ring = readonly Vertex[]
 
-const EDGE = 0.045
+export const EDGE = 0.045
 const ROUND = 4
 /** Two rings that go round together, as a band between them. */
 function band(a: Ring, b: Ring, out: number[], closes = true): void {

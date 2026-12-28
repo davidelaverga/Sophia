@@ -1,4 +1,5 @@
 // What the live space (live-self.ts) asks of the server on this computer (live/server.mjs): what was meant, the letter, and the voice.
+import type { Relieved } from './land/relief.ts'
 import type { Paragraph } from '../src/next/self/things/letter.ts'
 import type { Who } from '../src/next/self/types.ts'
 import type { OneTrip } from './live-one-trip.ts'
@@ -650,6 +651,7 @@ export interface Answers {
   photos: Seeing
   route: WayTold
   way: { facts: Facts | null }
+  relief: { ground: Relieved | null; facts: Facts | null }
   stops: Options
   options: Options
   site: Page & { found: boolean; isOfficial: boolean }
@@ -704,6 +706,7 @@ const PATIENCE = {
   photos: 40_000,
   route: 25_000,
   way: 15_000,
+  relief: 25_000,
   stops: 75_000,
   options: 75_000,
   changes: 20_000,

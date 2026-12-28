@@ -127,6 +127,36 @@ describe('who is asked', () => {
     const is = traveller({ key: '', get: answers({ 'geocoding-api': { results } }), now })
     assert.equal((await is.locates('Turin, Piedmont, Italy')).lat, 45)
   })
+  it('is a museum too, and a town by either of its names, only where they said it is', async () => {
+    const one = (name, city, country, lng, lat) => ({
+      properties: { name, city, country },
+      geometry: { coordinates: [lng, lat] },
+    })
+    const finds = (url) => ({
+      features: url.includes('Mario')
+        ? [one('Trattoria Da Mario', 'Frankfurt', 'Germany', 8.7, 50.2)]
+        : [one('Genoa', undefined, 'Italy', 8.93, 44.41)],
+    })
+    const results = [{ name: 'Florence', latitude: 43.8, longitude: 11.3, country: 'Italy' }]
+    const is = traveller({ key: '', get: answers({ photon: finds, 'geocoding-api': { results } }), now })
+    assert.equal((await is.locates('Genova, Italy')).lat, 44.41)
+    // It is in another town than they said: then the town they said is all that is known.
+    assert.equal((await is.locates('Trattoria da Mario, Florence')).lat, 43.8)
+  })
+  it('is reckoned on foot and by bike as well', async () => {
+    const asked = []
+    const get = async (url) => {
+      asked.push(url)
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ routes: [{ duration: 7200, distance: 9100, geometry: 'a' }] }),
+      }
+    }
+    const is = await traveller({ key: '', get, now }).goes('foot', { lat: 1, lng: 2 }, { lat: 3, lng: 4 })
+    assert.deepEqual([is.hours, is.km], [2, 9])
+    assert.match(asked[0], /routed-foot\/route\/v1\/driving\/2,1;4,3/u)
+  })
   it('is somebody else where Google refuses, and what it refuses is told without the key', async () => {
     const notes = []
     const is = traveller({ key: 'secret', get: answers(free), now, note: (what) => notes.push(what) })

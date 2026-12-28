@@ -30,6 +30,7 @@ const SAYS: Readonly<Record<string, string>> = {
   photos: 'Looking for real photos',
   route: 'Looking at the way',
   way: 'Looking up how long the way takes',
+  relief: 'Drawing the map',
   stops: 'Looking for a stop on the way',
   options: 'Finding out more about each of them',
   site: 'Finding the page',

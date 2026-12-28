@@ -1216,9 +1216,8 @@ export function startLive(server: SelfServer): void {
   followsWorks()
   void startBoard({
     writes,
-    phrases: (what) => {
-      const told = { lines: said.lines(), memory: `This is what there is to say now: ${what}` }
-      ask('answer', told).then(
+    answers: (known) => {
+      ask('answer', { lines: said.lines(), memory: known }).then(
         ({ text }) => writes(text),
         (e: unknown) => note(`Couldn’t say what came of it: ${whyOf(e)}`, 'no'),
       )

@@ -13,6 +13,8 @@ export interface Facts {
   over: string
   /** From stop to stop. */
   legs?: readonly number[]
+  /** Without Google: the drive OpenStreetMap knows, with no traffic. */
+  isRough?: boolean
 }
 
 const MODE = { car: 'driving', train: 'transit', foot: 'walking', bike: 'bicycling' } as const

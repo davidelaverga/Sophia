@@ -163,6 +163,15 @@ const around = ({ country, admin1, admin2, admin3, name }, parts) => {
   return parts.filter((part) => its.includes(part.toLowerCase())).length
 }
 
+/** The same of one that OpenStreetMap's finder gives. */
+const regionOf = ({ country, state, county, city, name }) => ({
+  country,
+  admin1: state,
+  admin2: county,
+  admin3: city,
+  name,
+})
+
 /** Why, in Google's one word for it, such as API_KEY_INVALID. */
 const reasonOf = (is) => is?.error?.details?.find(({ reason }) => reason)?.reason ?? is?.error?.status ?? ''
 
@@ -225,6 +234,15 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
             }
           )
         }),
+      // OpenStreetMap's own finder knows a museum or a square as well, and a town by either of its names; where it lies has to be as they said.
+      async () => {
+        const [, ...rest] = name.split(',').map((part) => part.trim())
+        const at = `https://photon.komoot.io/api/?limit=5&lang=en&q=${encodeURIComponent(name)}`
+        const { features = [] } = await asks('places', at, {}, signal)
+        const one = features.find(({ properties: is }) => around(regionOf(is), rest) === rest.length)
+        const [lng, lat] = one?.geometry.coordinates ?? []
+        return one ? { lat, lng, url: '' } : null
+      },
       async () => {
         // Its towns are known by their own name, and which of those with that name it is, by what is around it.
         const parts = name.split(',').map((part) => part.trim())
@@ -284,6 +302,14 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
         )
       },
     )
+  /** On foot or by bike, as OpenStreetMap's own servers reckon it. */
+  const goes = (by, from, to, signal) =>
+    either(async () => {
+      const at = `${String(from.lng)},${String(from.lat)};${String(to.lng)},${String(to.lat)}`
+      const url = `https://routing.openstreetmap.de/routed-${by}/route/v1/driving/${at}?overview=simplified&geometries=polyline`
+      const { routes: [one] = [] } = await asks(by, url, {}, signal)
+      return one && { hours: one.duration / 3600, km: Math.round(one.distance / 1000), line: one.geometry }
+    })
   /** The trains at that time, from Google's timetables; none where there is no key, or where it knows none. */
   async function trainsAt(from, to, date, when, signal) {
     const { routes = [] } = await google(
@@ -405,5 +431,5 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
     )
     return Object.fromEntries(all)
   }
-  return { locates, drives, trains, sky, checks, has: Boolean(key) }
+  return { locates, drives, goes, trains, sky, checks, has: Boolean(key) }
 }

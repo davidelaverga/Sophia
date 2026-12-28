@@ -15,8 +15,8 @@ type Line = ReturnType<typeof said.lines>[number]
 export interface Around extends Voice {
   /** She says it in writing, to whoever writes. */
   writes: (text: string) => void
-  /** She is told what there is to say, and says it in her own words. */
-  phrases: (what: string) => void
+  /** She answers what was said last in her own words, from what she is told here. */
+  answers: (known: string) => void
   lines: () => readonly Line[]
 }
 let board: Board | null = null
@@ -201,6 +201,14 @@ function thinks(what: string, run: Promise<Response>): void {
 /** The board it speaks of is this table, and what is done meanwhile waits by its name, under what is open. */
 const here = (says: string): string =>
   says.replace('waits in the project', 'waits below').replaceAll(/\b(on|to|from|at) the board\b/gu, '$1 the table')
+/** Written to, the board only makes things: what one asks about them is answered from what is known of the one that is open. */
+const ASKS_ALOUD = 'I answer questions by voice'
+function knownOf(p: Piece | null): string {
+  if (!p || !board) return 'Answer what they said yourself, briefly.'
+  const { pieces, tells } = board
+  const all = [pieces.stateOf(p), pieces.facts(p), tells.know(p)?.words ?? p.text ?? ''].filter(Boolean).join('\n')
+  return `Before them is “${nameOf(p)}”. This is all that is known of it, and nothing else may be claimed:\n${all.slice(0, 5000)}`
+}
 /** It is there from here on, where it runs on this computer. */
 export async function startBoard(is: Around): Promise<void> {
   if (!(await isThere())) return
@@ -210,14 +218,17 @@ export async function startBoard(is: Around): Promise<void> {
   const tells = pieces.io.news
   // What there is to say of what was done in it is told to her, and not to whoever reads.
   pieces.io.news = (p, text, kind) => {
-    if (!is.talking() && (kind === 'said' || kind === 'changed')) is.phrases(text)
+    if (!is.talking() && (kind === 'said' || kind === 'changed'))
+      is.answers(`This is what there is to say now: ${text}`)
     else tells(p, text, kind)
   }
   pieces.at.view = 'wall'
   pieces.io.changed = soon
   Object.assign(mind.io, {
     say: (text: string, who?: string) => {
-      if (who === undefined && !is.talking()) is.writes(here(text))
+      if (who !== undefined || is.talking()) return
+      if (text.startsWith(ASKS_ALOUD)) is.answers(knownOf(pieceOf(now().open)))
+      else is.writes(here(text))
     },
     view: brings,
     use: (p: Piece, steps: Parameters<LiveBoard['operates']>[0]) => card(p).operates(steps),
