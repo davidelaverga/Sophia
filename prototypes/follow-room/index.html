@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A room with Sophia</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>A room with Sophia</h1>
+    <button id="talk">Join the room</button>
+  </header>
+  <div class="desk">
+    <nav id="list" aria-label="In this room"></nav>
+    <div id="room" data-on="empty">
+      <section id="welcome">
+        <span class="light" aria-hidden="true"></span>
+        <h2>What is on your mind?</h2>
+        <p>Join and start wherever you are. Sophia listens, puts things on this stage while you talk, and follows what you look at and press.</p>
+        <div>
+          <button>I want to open a small café by the harbour</button>
+          <button>Show me three directions for a poster about the sea</button>
+          <button>How does the heart pump blood?</button>
+        </div>
+      </section>
+      <section id="board" aria-label="Design directions"></section>
+      <section id="stage" aria-label="The explanation" tabindex="0"><div id="view"></div></section>
+    </div>
+  </div>
+  <section class="bar">
+    <span id="orb" aria-hidden="true"></span>
+    <div>
+      <p id="heard"></p>
+      <p id="said" aria-live="polite"></p>
+    </div>
+    <form id="type"><input id="words" aria-label="Type instead of talking" placeholder="Or type here" autocomplete="off"><button>Send</button></form>
+  </section>
+  <details id="sees"><summary>What Sophia sees</summary><div id="mirror"></div></details>
+  <details><summary>What happened, and when</summary><ol id="log"></ol></details>
+  <audio id="sound" autoplay></audio>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>
