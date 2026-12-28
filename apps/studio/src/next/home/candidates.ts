@@ -1,0 +1,53 @@
+// The candidate: one thing Sophia could show on Home, built by code from records (pilot contract 04 §1). This module
+// holds the types only; it guarantees nothing about how candidates are built, ordered or drawn.
+import type { NeedAt } from '../../api/needs.ts'
+import type { View } from '../../app/route.ts'
+
+export type CandidateKind =
+  | 'decision'
+  | 'permission'
+  | 'guest'
+  | 'reply'
+  | 'mention' // from A15/A37 needs
+  | 'version-ready'
+  | 'approval-wanted'
+  | 'build-stage' // from the Finch journey
+  | 'room-live' // someone is in a project's room
+
+/** 'pill' | 'sentence' | 'media' | 'action' (02 §1.3). Set by rules from the kind and its data. */
+export type CardWeight = 'pill' | 'sentence' | 'media' | 'action'
+
+/** The whole action vocabulary of the pilot (04 §3). Adding one needs a goal. */
+export type ActionName =
+  | 'openFocus'
+  | 'closeFocus'
+  | 'openRecord'
+  | 'markSeen'
+  | 'joinRoom'
+  | 'openApproval'
+  | 'approveVersion'
+  | 'sendToBuild'
+  | 'pinComment'
+  | 'regenerate'
+  | 'tryAgain'
+
+export interface Candidate {
+  /** Stable for the life of the record: `${kind}:${recordId}`. Never reused. */
+  id: string
+  kind: CandidateKind
+  /** The record this came from; actions resolve their target from here, never from a spec. */
+  ref: { projectId: string | null; recordId: string; view: View; at?: NeedAt }
+  /** Who can see what this card says. */
+  scope: { kind: 'private' } | { kind: 'project'; title: string; sharedWith: number }
+  /** The sentence as parts, composed by sentence-view.ts from record fields only. */
+  sentence: readonly { text: string; strong?: true }[]
+  weight: CardWeight
+  state: { tone: 'ok' | 'wait' | 'stop'; words: string } | null
+  /** 0 to 2. */
+  evidence: readonly { label: string; sub: string; opens: ActionName }[]
+  /** 0 to 2. */
+  actions: readonly { name: ActionName; label: string; primary: boolean }[]
+  /** Facts the rules and the decide port may use. No free text from other people's messages. */
+  signals: { expiresAt: string | null; waitingSince: string | null; blocksOthers: boolean; mine: boolean }
+  source: 'live' | 'replayed' | 'simulated'
+}
