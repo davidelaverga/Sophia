@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { digest, validate } from './outline.ts'
+import type { Facts, Snapshot, Page } from './outline.ts'
+import { render } from './native.ts'
+
+export const designer = 'sophia-slides-designer-v1'
+export const reviewer = 'sophia-slides-review-v1'
+export type Grant = {
+  scope: string
+  actor: string
+  audience: string
+  attempt: string
+  role: string
+  epoch: number
+  allowed: boolean
+  remaining: number
+  candidate?: string
+}
+type RecordBody = {
+  attemptId: string
+  nativeSessionId: string
+  callId: string
+  expectedEntries: number
+  entries: { kind: string; body: string }[]
+}
+
+// Only the service can bind this envelope. No model-supplied path, audience or grant.
+export function proposal(binding: Grant, record: RecordBody, facts: Facts) {
+  assert(binding.role === designer && binding.allowed && binding.remaining > 0, 'no admission')
+  assert.equal(record.attemptId, binding.attempt)
+  assert.equal(record.nativeSessionId, 'sophia-' + binding.attempt)
+  assert(record.expectedEntries === 0 && record.entries.length === 1 && record.callId)
+  const item = record.entries[0]
+  const prefix = 'pptx-native-v1\n'
+  assert(item?.kind === 'contract' && item.body.startsWith(prefix) && Buffer.byteLength(item.body) <= 15016)
+  const slides: unknown = JSON.parse(item.body.slice(prefix.length))
+  assert(isPageList(slides))
+  return validate({ slides, facts, offsets: {} })
+}
+function gLimit(g: Grant) {
+  assert(Number.isSafeInteger(g.remaining))
+  return g.remaining
+}
+function owner(g: Grant) {
+  assert(g.actor && g.attempt && g.scope && g.audience && Number.isSafeInteger(g.epoch))
+  return digest([g.actor, g.scope, g.audience, g.role, g.attempt, g.epoch])
+}
+type Job = { operation: string; parent: string; input: Snapshot }
+export class SlideHost {
+  private db: DatabaseSync
+  private current: () => Grant
+  constructor(file: string, grant: () => Grant) {
+    this.current = grant
+    this.db = new DatabaseSync(file)
+    this.db.exec(`PRAGMA busy_timeout=1000;
+    CREATE TABLE IF NOT EXISTS jobs(
+      op TEXT PRIMARY KEY, actor TEXT, scope TEXT, parent TEXT, revision TEXT,
+      intent TEXT, state TEXT, file BLOB, sha TEXT, seq INTEGER UNIQUE);
+    CREATE UNIQUE INDEX IF NOT EXISTS writer ON jobs(scope) WHERE state IN ('saved','dispatched','held');
+    CREATE UNIQUE INDEX IF NOT EXISTS child ON jobs(scope,parent) WHERE state='ready';
+    CREATE TABLE IF NOT EXISTS fences(actor TEXT PRIMARY KEY);`)
+  }
+  close() {
+    this.db.close()
+  }
+  private atomic<T>(fn: () => T) {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = fn()
+      this.db.exec('COMMIT')
+      return result
+    } catch (e) {
+      this.db.exec('ROLLBACK')
+      throw e
+    }
+  }
+  private admit() {
+    const g = this.current()
+    assert(g.role === designer && g.allowed && g.remaining > 0, 'no grant')
+    const actor = owner(g)
+    assert(!this.db.prepare('SELECT 1 FROM fences WHERE actor=?').get(actor), 'stopped')
+    return { actor, scope: digest([g.scope, g.audience]) }
+  }
+  private check(job: Job, state: string) {
+    const { actor, scope } = this.admit()
+    const row = this.db
+      .prepare('SELECT * FROM jobs WHERE op=? AND actor=? AND scope=?')
+      .get(job.operation, actor, scope)
+    assert(
+      row && row.state === state && row.parent === job.parent && row.revision === digest(job.input),
+      'stale or uncertain',
+    )
+    return row
+  }
+  save(job: Job) {
+    validate(job.input)
+    assert(job.operation && job.operation.length <= 120)
+    return this.atomic(() => {
+      const { actor, scope } = this.admit()
+      const count = this.db.prepare('SELECT count(*) AS total FROM jobs WHERE actor=?').get(actor)
+      assert(count && Number(count.total) < gLimit(this.current()), 'attempt limit')
+      const head = this.db
+        .prepare("SELECT revision FROM jobs WHERE scope=? AND state='ready' ORDER BY seq DESC LIMIT 1")
+        .get(scope)
+      assert.equal(job.parent, head?.revision ?? '', 'stale parent')
+      const revision = digest(job.input)
+      assert.notEqual(revision, job.parent)
+      assert(
+        !this.db.prepare('SELECT 1 FROM jobs WHERE scope=? AND revision=? AND state=?').get(scope, revision, 'ready'),
+        'already retained',
+      )
+      this.db
+        .prepare("INSERT INTO jobs SELECT ?,?,?,?,?,?,'saved',NULL,NULL,coalesce(max(seq),0)+1 FROM jobs")
+        .run(job.operation, actor, scope, job.parent, revision, JSON.stringify(job.input))
+      return revision
+    })
+  }
+  dispatch(job: Job) {
+    this.atomic(() => {
+      this.check(job, 'saved')
+      this.db.prepare("UPDATE jobs SET state='dispatched' WHERE op=?").run(job.operation)
+    })
+  }
+  async produce(input: Job) {
+    const job = structuredClone(input)
+    this.dispatch(job)
+    const file = await render(job.input)
+    return this.atomic(() => {
+      this.check(job, 'dispatched')
+      const sha = digest(file)
+      this.db.prepare("UPDATE jobs SET state='ready',file=?,sha=? WHERE op=?").run(file, sha, job.operation)
+      return { operation: job.operation, parent: job.parent, revision: digest(job.input), sha }
+    })
+  }
+  control(operation: string, action: 'hold' | 'stop' | 'resume' | 'abandon') {
+    this.atomic(() => {
+      const g = this.current(),
+        actor = owner(g)
+      const row = this.db.prepare('SELECT state FROM jobs WHERE op=? AND actor=?').get(operation, actor)
+      assert(row && ['saved', 'held', 'dispatched'].includes(String(row.state)), 'terminal')
+      if (action === 'resume') {
+        this.admit()
+        assert.equal(row.state, 'held')
+      }
+      if (action === 'hold') assert.equal(row.state, 'saved', 'dispatched outcome uncertain')
+      if (action === 'stop') this.db.prepare('INSERT OR IGNORE INTO fences VALUES (?)').run(actor)
+      const state = { hold: 'held', stop: 'stopped', resume: 'saved', abandon: 'abandoned' }[action]
+      this.db.prepare('UPDATE jobs SET state=? WHERE op=?').run(state, operation)
+    })
+  }
+  status(op: string) {
+    assert(this.current().allowed)
+    const row = this.db
+      .prepare('SELECT state,revision,sha,parent,seq,intent FROM jobs WHERE op=? AND actor=?')
+      .get(op, owner(this.current()))
+    assert(row)
+    return {
+      ...row,
+      state: row.state,
+      funded: this.current().remaining > 0,
+      wake:
+        row.state === 'dispatched'
+          ? 'reconcile'
+          : row.state === 'held'
+            ? 'resume'
+            : row.state === 'saved'
+              ? 'dispatch'
+              : null,
+    }
+  }
+  read(op: string, sha: string) {
+    const g = this.current()
+    assert(g.allowed && (g.role === designer || (g.role === reviewer && g.candidate === sha)))
+    const row = this.db
+      .prepare("SELECT file FROM jobs WHERE op=? AND scope=? AND sha=? AND state='ready' AND (actor=? OR ?=1)")
+      .get(op, digest([g.scope, g.audience]), sha, owner(g), Number(g.role === reviewer))
+    assert(row?.file instanceof Uint8Array)
+    const bytes = Buffer.from(row.file)
+    assert.equal(digest(bytes), sha)
+    return bytes
+  }
+}
+function isPageList(value: unknown): value is Page[] {
+  return (
+    Array.isArray(value) && value.every((p: unknown) => typeof p === 'object' && p !== null && 'kind' in p && 'id' in p)
+  )
+}

@@ -1,0 +1,162 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { digest, validate, revise } from '../../renderers/web/deck/outline.ts'
+import { designer, reviewer, proposal, SlideHost } from '../../renderers/web/deck/host.ts'
+import { judged } from '../../renderers/web/deck/continuation.ts'
+const facts = {
+  source: 'synthetic',
+  headers: ['Group', 'Count'],
+  rows: [
+    { id: 'one', cells: ['A', 1] },
+    { id: 'two', cells: ['B', 2] },
+  ],
+  series: 1,
+  maximum: 5,
+}
+const slides = ['cover', 'figure', 'figure', 'figure', 'data', 'close'].map((kind, i) => ({
+  kind,
+  id: 'slide-' + i,
+  title: 'Sample',
+  lead: 'Compare groups',
+  notes: 'Check {two:1}',
+  ...(kind === 'data' ? {} : { art: [['legend', 'label', 30, 30, 300, 65, 'teal', 'Group', 20]] }),
+}))
+const snapshot = { slides, facts, offsets: {} }
+const grant = () => ({
+  scope: 'fixture',
+  actor: 'a',
+  audience: 'private',
+  role: designer,
+  attempt: 'unique',
+  epoch: 1,
+  remaining: 2,
+  allowed: true,
+})
+const job = { operation: 'op', parent: '', input: snapshot }
+const dbFile = () => join(mkdtempSync(join(tmpdir(), 'sc1-restart-')), 'trial.sqlite')
+
+test('S05 C05 C10 invalid data, bounds, stale revision, wrong role and partial patch fail closed', () => {
+  const before = digest(snapshot)
+  const move = { kind: 'move', id: 'slide-1', target: 'legend', dx: 24, dy: 1 }
+  const local = revise(snapshot, before, [move])
+  const row = { kind: 'row', id: 'two', cells: ['B', 4] }
+  const next = revise(local, digest(local), [row])
+  assert.equal(next.slides[1].art[0][2], 54)
+  assert.throws(() => revise(local, before, [row]))
+  assert.throws(() => revise(snapshot, before, [move, { ...row, cells: ['B', 800] }]))
+  assert.throws(() => revise(snapshot, before, [{ ...move, dx: 1e6 }]))
+  assert.throws(() => validate({ ...snapshot, path: '/tmp' }))
+  assert.throws(() => proposal({ ...grant(), role: reviewer }, {}, facts))
+  assert.throws(() =>
+    proposal(
+      grant(),
+      {
+        attemptId: 'unique',
+        nativeSessionId: 'sophia-unique',
+        callId: 'x',
+        expectedEntries: 0,
+        entries: [{ kind: 'contract', body: 'pptx-native-v1\n["bad file"]' }],
+      },
+      facts,
+    ),
+  )
+  assert.equal(digest(snapshot), before)
+})
+test('S04 S06 C11 durable saved and dispatched intent, duplicate, scope, hold, uncertain outcome and stop', () => {
+  const file = dbFile(),
+    g = grant()
+  const killAt = (step) => {
+    const code = `import {SlideHost} from './renderers/web/deck/host.ts';const host=new SlideHost(${JSON.stringify(file)},()=>${'(' + JSON.stringify(g) + ')'});host.${step}(${JSON.stringify(job)});process.kill(process.pid,'SIGKILL')`
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', code])
+    assert.equal(child.signal, 'SIGKILL', String(child.stderr))
+  }
+  killAt('save')
+  let h = new SlideHost(file, () => g)
+  assert.deepEqual(JSON.parse(h.status('op').intent), snapshot)
+  assert.equal(h.status('op').wake, 'dispatch')
+  assert.throws(() => h.save(job))
+  h.control('op', 'hold')
+  assert.throws(() => h.dispatch(job))
+  assert.equal(h.status('op').wake, 'resume')
+  h.control('op', 'resume')
+  h.close()
+  killAt('dispatch')
+  h = new SlideHost(file, () => g)
+  assert.equal(h.status('op').wake, 'reconcile')
+  assert.throws(() => h.dispatch(job))
+  assert.throws(() => h.save({ ...job, operation: 'duplicate' }))
+  g.scope = 'other'
+  assert.throws(() => h.status('op'))
+  g.scope = 'fixture'
+  h.control('op', 'stop')
+  h.close()
+  h = new SlideHost(file, () => g)
+  assert.throws(() => h.save({ ...job, operation: 'retry' }), /stopped/)
+  g.epoch++
+  g.remaining = 0
+  assert.throws(() => h.save(job), /no grant/)
+  g.remaining = 1
+  g.allowed = false
+  assert.throws(() => h.save(job), /no grant/)
+  h.close()
+})
+test('C18 stale version, withdrawal, unresolved findings, missing readback and praise do not close', () => {
+  const candidate = 'f'.repeat(40),
+    files = ['a'.repeat(64), 'b'.repeat(64)]
+  const panels = files.map((sha) => ({ sha, reviewer: 'separate', checked: true, objections: 0, withdrawn: false }))
+  const d = { actor: 'Davide', action: 'accept-design', current: true, packet: digest({ candidate, files, panels }) }
+  assert(judged(candidate, files, panels, d))
+  assert(!judged(candidate, files, panels, { ...d, action: 'great' }))
+  assert(!judged(candidate, files, panels, { ...d, current: false }))
+  assert(!judged(candidate, [...files].reverse(), panels, d))
+  for (const change of [{ withdrawn: true }, { objections: 1 }, { checked: false }]) {
+    const revised = [{ ...panels[0], ...change }, panels[1]]
+    assert(!judged(candidate, files, revised, { ...d, packet: digest({ candidate, files, panels: revised }) }))
+  }
+})
+test(
+  'C11 C13 late renderer cannot replace a retained file',
+  { skip: !process.env.SC1_NATIVE_REQUIRED && 'needs external PptxGenJS 4.0.1' },
+  async () => {
+    const g = grant(),
+      h = new SlideHost(':memory:', () => g)
+    h.save(job)
+    const receipt = await h.produce(job)
+    assert.equal(digest(h.read('op', receipt.sha)), receipt.sha)
+    const input = revise(snapshot, receipt.revision, [{ kind: 'text', id: 'slide-2', field: 'lead', value: 'Revised' }])
+    const second = { operation: 'two', input, parent: receipt.revision }
+    h.save(second)
+    const late = h.produce(second)
+    h.control('two', 'stop')
+    await assert.rejects(late, /stopped/)
+    assert.equal(h.status('two').sha, null)
+    assert.equal(digest(h.read('op', receipt.sha)), receipt.sha)
+    g.role = reviewer
+    g.candidate = 'bad'
+    assert.throws(() => h.read('op', receipt.sha))
+    g.candidate = receipt.sha
+    assert.equal(digest(h.read('op', receipt.sha)), receipt.sha)
+    assert.throws(() => h.save(second))
+    h.close()
+  },
+)
+test('a budget survives restart and repeated no-progress repairs park the scope', () => {
+  const g = grant(),
+    file = dbFile()
+  for (let n = 0; n < 3; n++) {
+    const h = new SlideHost(file, () => g)
+    const op = 'repair-' + n,
+      attempt = { ...job, operation: op }
+    if (n < 2) {
+      h.save(attempt)
+      h.dispatch(attempt)
+      assert.equal(h.status(op).wake, 'reconcile')
+      h.control(op, 'abandon')
+    } else assert.throws(() => h.save(attempt), /attempt limit/)
+    h.close()
+  }
+})
