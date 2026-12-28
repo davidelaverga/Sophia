@@ -127,10 +127,21 @@
 }
 .live-made-plan ol {
   flex: 1;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   align-content: center;
   gap: 34px 44px;
+}
+.live-made-plan[data-reads] ol {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  margin-top: 20px;
+}
+.live-made-plan[data-reads] li:not(:last-child) strong {
+  color: var(--self-soft);
+  font-weight: inherit;
 }
 .live-made-plan li {
   display: flex;
@@ -373,6 +384,9 @@
 }
 .live-made .paper > * {
   max-width: 68ch;
+}
+.live-made .paper > p + p {
+  margin-top: 12px;
 }
 .live-made .paper h2 {
   margin: 4px 0 14px;

@@ -1583,8 +1583,9 @@ button.hb-next {
 .hb-piece > ul > li > button:not(:has(> svg)),
 .hb-waits > .hb-more,
 .hb-invites {
-  transition: opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle)
-    var(--vn-motion-duration-panel-back);
+  transition:
+    opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) var(--vn-motion-duration-panel-back),
+    background var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
 }
 .hb[data-quiet]
   :is(

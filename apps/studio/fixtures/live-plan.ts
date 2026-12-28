@@ -22,6 +22,7 @@ import { newsOf, shortly } from './live-news.ts'
 import { tellsOf } from './live-carry.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { chosenSoFar } from './live-options.ts'
+import { plainly } from './live-draft-says.ts'
 import { lines } from './live-lines.ts'
 import { LivePlan } from './live-plan-card.ts'
 import { changesTrip, makesTrip, opensTrip } from './live-trip.ts'
@@ -258,7 +259,7 @@ function daysFrom(trip: Trip): Planned['days'] {
 }
 /** What it is at on the web is seen by her name, and what it has found on the card. */
 function finds(plan: LivePlan, { search, page, found }: Tell): void {
-  if (search) nowSays(`is searching for “${search.split(' ').slice(0, 7).join(' ')}”`)
+  if (search) nowSays(`is searching for “${plainly(search)}”`)
   if (page) nowSays(`is reading ${page}`)
   if (found) plan.findsOne(found)
 }

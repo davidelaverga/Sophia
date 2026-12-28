@@ -20,6 +20,7 @@ import { isHomeGuessed, opens as openFor, understood } from './live-brief.ts'
 import { tellsOf } from './live-carry.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { later } from './live-later.ts'
+import { plainly } from './live-draft-says.ts'
 import { lines } from './live-lines.ts'
 import { newsOf, shortly, toYou, waySaid } from './live-news.ts'
 import { becomes, type Became } from './live-one-asked.ts'
@@ -93,7 +94,7 @@ const inFront =
 export const tellsFind =
   (card: LiveTrip): Came =>
   ({ search, page, found }) => {
-    if (search) nowSays(`is searching for “${search.split(' ').slice(0, 7).join(' ')}”`)
+    if (search) nowSays(`is searching for “${plainly(search)}”`)
     if (page) nowSays(`is reading ${page}`)
     if (found) card.findsOne(found)
   }

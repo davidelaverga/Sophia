@@ -428,6 +428,7 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+  transition: background var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
 }
 .above-head button:hover {
   background: var(--paper);

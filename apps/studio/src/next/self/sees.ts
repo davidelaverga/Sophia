@@ -68,6 +68,18 @@ function washOf(image: string, { y, h }: Box, pen: Pen): CanvasGradient | null {
   wash.addColorStop(1, last)
   return wash
 }
+/** Which way it is turned, with all it is on that turns; null where nothing of that turns. */
+function turned({ transform }: CSSStyleDeclaration, on: DOMMatrix | null): DOMMatrix | null {
+  return transform === 'none' ? on : (on ?? new DOMMatrix()).multiply(new DOMMatrix(transform))
+}
+/** What is on it turns with it only where it says so. */
+const onwards = ({ transformStyle }: CSSStyleDeclaration, turns: DOMMatrix | null): DOMMatrix | null =>
+  transformStyle === 'preserve-3d' ? turns : null
+/** What only holds others may have no size of its own; what has one, and little, isn’t seen. */
+const isLittle = (size: number): boolean => size > 0 && size < LEAST
+/** The side of a card that is behind it: it is there, and isn’t what one sees. */
+const isBehind = ({ backfaceVisibility }: CSSStyleDeclaration, turns: DOMMatrix | null): boolean =>
+  backfaceVisibility === 'hidden' && turns !== null && turns.m33 < 0
 class Small {
   private readonly pen: Pen
   /** The paper things are on where nobody chose one: it is the page's own, and no colour of theirs. */
@@ -91,18 +103,18 @@ class Small {
     return this.pen.fillStyle === this.plain
   }
   /** Its ground, itself where it is a picture, and all that is on it, one over the other. */
-  draws(el: Element, seen = 1): void {
+  draws(el: Element, seen = 1, on: DOMMatrix | null = null): void {
     if (el.matches(NOT_ITS_OWN)) return
     const box = this.boxOf(el)
     const size = (box.w * box.h) / SIZE ** 2
-    // What only holds others may have no size of its own; what has one, and little, isn’t seen.
-    if (size > 0 && size < LEAST) return
+    if (isLittle(size)) return
     const style = getComputedStyle(el)
     const alpha = seen * Number(style.opacity)
-    if (style.display === 'none' || alpha < 0.05) return
+    const turns = turned(style, on)
+    if (style.display === 'none' || alpha < 0.05 || isBehind(style, turns)) return
     this.pen.globalAlpha = alpha
     if (size > 0 && style.visibility !== 'hidden') this.itself(el, box, style)
-    if (!isShown(el)) for (const child of el.children) this.draws(child, alpha)
+    if (!isShown(el)) for (const child of el.children) this.draws(child, alpha, onwards(style, turns))
   }
   private itself(el: Element, box: Box, { backgroundColor, backgroundImage, fill }: CSSStyleDeclaration): void {
     if (!el.matches(MARKED)) this.grounds(box, backgroundColor, backgroundImage)

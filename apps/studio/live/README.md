@@ -58,6 +58,15 @@ list of models, which costs nothing, and it says which model is not there for it
   written, paints over the design that was chosen, uncovers what has come, stands where she explains, and presses what she shows. Where she is comes from what
   the board tells; while it tells nothing she only thinks over the sheet.
 
+### Where she is
+
+What is looked for has its sheet from the first moment (`fixtures/live-draft.ts`): it comes out of her light, what she has searched, read and found is put down on
+it, and what it becomes grows out of it. Whatever comes on a sheet is uncovered as she gets there, and as she speaks she is at what she names
+(`fixtures/live-hand.ts`). What took her a while and came out as it was meant to makes her glad.
+
+Her words are here before her voice is: a line stays until the first word of the next is heard, and ends while it is still read at a glance
+(`fixtures/live-lines.ts`, `fixtures/live-line-full.ts`).
+
 ### Without a key
 
 `STAND_IN=/path/to/the/board/stand-in/fake-openai.mjs node live/test/stand-in.mjs` stands where the models are, for both programs, once they are started with

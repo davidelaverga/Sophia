@@ -186,6 +186,10 @@ export class Still extends Sheet<Shot | null> implements Picture {
 
   /* ── On a card its versions are the letter's ── */
   goesOnCard(): void {
+    // It was put away on its way there, and is in sight again: whoever looks at the card, or hears it, has it, as large as it is there.
+    this.picture.inert = false
+    this.picture.style.scale = ''
+    this.picture.style.transformOrigin = ''
     this.onCard = true
     this.fresh = true
   }

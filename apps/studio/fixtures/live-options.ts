@@ -11,6 +11,7 @@ import { isIn, type Before } from './live-one-asked.ts'
 import { whenOf, type OneTrip, type Taken } from './live-one-trip.ts'
 import { later } from './live-later.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
+import { plainly } from './live-draft-says.ts'
 import { lines } from './live-lines.ts'
 import { keepsPage } from './live-pages.ts'
 import { placeCard } from './live-photos.ts'
@@ -281,7 +282,7 @@ export function tellsOptions(card: LiveOptions, question: string): void {
 export const showsAnswer = (is: Options): LiveOptions | null => showsOptions(is, takesOne)
 export const tellsSearch = ({ search, page, found, wider }: Tell): void => {
   if (wider) nowSays('is looking once more, further around')
-  if (search) nowSays(`is searching for “${search.split(' ').slice(0, 7).join(' ')}”`)
+  if (search) nowSays(`is searching for “${plainly(search)}”`)
   if (page) nowSays(`is reading ${page}`)
   if (found) nowSays(`has found ${found}`)
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { chosen } from '../ask.mjs'
 import { photoOf, seer, wayAsked, reckoner } from '../see.mjs'
-import { hereFirst, inWords, questionsOf, tableOf, named } from '../table.mjs'
+import { hereFirst, inWords, questionsOf, tableOf, named, pictured } from '../table.mjs'
 
 const share = (name, all) => ({
   name,
@@ -277,4 +277,12 @@ it('the calendar is the one that lies here, until they name Google or say a plai
   assert.deepEqual(after('Can you put it on the calendar now?'), { action: 'enter', answer: null })
   for (const latest of ['Yes, please.', 'Put it in my Google Calendar', 'Yes, put it on the calendar'])
     assert.equal(after(latest).answer, 0, latest)
+})
+
+it('a card with a picture is two things, and the picture isn’t lost', () => {
+  const is = (yes) => ({ pictured: { probabilities: [{ value: 'yes', probability: yes }] } })
+  assert.equal(pictured(is(0.9), 'write'), 'picture')
+  assert.equal(pictured(is(0.3), 'write'), null)
+  // Said of the picture itself it is one wish.
+  assert.equal(pictured(is(0.9), 'picture'), null)
 })

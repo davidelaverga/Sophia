@@ -1,5 +1,6 @@
 // Where a piece of the board's stands, in few words: under it, by its name while it is put away, and for whoever decides what was meant. Only what was
 // really tried is said to work (live-board-types.ts). Pure.
+import { asSaid } from './live-draft-says.ts'
 import type { Piece, PieceVersion } from './live-board-types.ts'
 
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six']
@@ -36,7 +37,30 @@ const AT: Readonly<Record<string, string>> = {
 }
 export function atOf(p: Piece): string | null {
   if (p.changing.length > 0) return 'Changing it'
-  return p.state in AT ? (p.reading ?? AT[p.state] ?? '') : null
+  return p.state in AT ? (p.reading ? asSaid(p.reading) : (AT[p.state] ?? '')) : null
+}
+const SPECIALIST =
+  'A specialist works on it in the background, here a stand-in. The report comes in two or three minutes; go on with anything else.'
+/**
+ * What the board says, as it is said here: the board it speaks of is this table; who of her helpers does it is nothing the person has to know; and what is done
+ * meanwhile waits by its name under what is open, unless it is that.
+ */
+export function told(says: string, open: string | null): string {
+  const here = says
+    .replace(SPECIALIST, 'I’m working on it, and it takes a minute or two. We can go on with anything else meanwhile.')
+    .replace(' In this test page a stand-in does it, not the real one.', '')
+    .replace('waits in the project', 'waits below')
+    .replaceAll(/\b(on|to|from|at) the board\b/gu, '$1 the table')
+  return open !== null && here.includes(`“${open}”`) ? here.replace(' and waits below', '') : here
+}
+/** What it was at came out as it was meant to: only of that is she glad. */
+export function wentWell(p: Piece): boolean {
+  if (p.state === 'stopped' || p.lost) return false
+  const v = p.versions[p.now]
+  if (p.state === 'pick') return p.directions.some(({ picture64 }) => picture64 !== null)
+  // What isn't built has no ways to be tried: it is there, or it isn't.
+  if (!v) return p.state === 'ready' && p.kind !== 'proto'
+  return !v.unchecked && (v.ways ?? []).every(({ ok }) => ok)
 }
 function triedOf({ plan, ways }: PieceVersion): string {
   if (plan?.works === 'model') return 'Everything in it works'

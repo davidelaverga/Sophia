@@ -1,13 +1,13 @@
 // She builds, designs, teaches and explains here with the board's own program (live-board-loads.ts): what was meant is understood by it, and what it
 // makes lies on the same table as the letter and the trip, each a sheet (live-board-card.ts). Nothing of it is a script: what is not running on this
 // computer is not there, and is said not to be.
-import { adds, asks, note, opens, removes, thingOf } from '../src/next/self/acts.ts'
+import { adds, asks, glad, note, opens, removes, thingOf } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now, set, type Act } from '../src/next/self/store.ts'
 import type { Point } from '../src/next/self/types.ts'
 import { isThere, loads, type Voice } from './live-board-loads.ts'
 import { LiveBoard, type Hands } from './live-board-card.ts'
-import { atOf, kindOf, nameOf, type BoardKind } from './live-board-says.ts'
+import { atOf, kindOf, nameOf, told, wentWell, type BoardKind } from './live-board-says.ts'
 import type { Board, Piece, Round } from './live-board-types.ts'
 import type * as said from './live-lines.ts'
 import { begins, type AtWork } from './live-work.ts'
@@ -58,8 +58,10 @@ function working(p: Piece): void {
   const [at, is] = [atOf(p), works.get(p.id)]
   if (at !== null && !is) works.set(p.id, begins(nameOf(p)))
   if (at !== null) return works.get(p.id)?.step(at)
-  is?.ends()
+  if (!is) return
+  is.ends()
   works.delete(p.id)
+  if (wentWell(p)) glad()
 }
 /** Where her light is on the one that is open. */
 export const boardPlace = (): Point | null => cardOf(pieceOf(now().open))?.place ?? null
@@ -79,6 +81,7 @@ function sees(): void {
     working(p)
   }
   goesAlong()
+  comesUp()
   wonders()
 }
 const soon = (): void => {
@@ -139,6 +142,17 @@ function goesAlong(): void {
   front = at.focus
   if (at.view === 'open') brings()
 }
+/** What takes her a while and has the table to itself is seen from its first line; beside anything else it waits below, as the board means it to. */
+function comesUp(): void {
+  const { pieces, at } = board?.pieces ?? {}
+  const p = pieces?.findLast((one) => works.has(one.id))
+  if (!p || !at || now().open !== null || seen.has(p.id)) return
+  seen.add(p.id)
+  at.focus = front = p.id
+  brings()
+}
+/** Put away while she is at it, it stays there. */
+const seen = new Set<string>()
 let was: string | null = null
 /** Opened by hand, it goes on where it was; and with anything else open, none of its pieces is before them. */
 function follows(): void {
@@ -201,9 +215,10 @@ function thinks(what: string, run: Promise<Response>): void {
   const is = begins('Taking in what you said', true)
   void run.then((r) => r.clone().text()).finally(is.ends)
 }
-/** The board it speaks of is this table, and what is done meanwhile waits by its name, under what is open. */
-const here = (says: string): string =>
-  says.replace('waits in the project', 'waits below').replaceAll(/\b(on|to|from|at) the board\b/gu, '$1 the table')
+const here = (says: string): string => {
+  const p = pieceOf(now().open)
+  return told(says, p && nameOf(p))
+}
 /** Written to, the board only makes things: what one asks about them is answered from what is known of the one that is open. */
 const ASKS_ALOUD = 'I answer questions by voice'
 function knownOf(p: Piece | null): string {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { stepOf } from './live-draft-says.ts'
+import { asSaid, readsOf, stepOf } from './live-draft-says.ts'
 
 const says = (asked: string) => stepOf(`is searching for “${asked}”`)?.says
 test('what is searched for is told as anyone would say it', () => {
@@ -16,4 +16,19 @@ test('what she is at is a line of its own only where it tells something', () => 
   assert.equal(stepOf('is finding some to compare'), null)
   assert.equal(stepOf('is listening'), null)
   assert.equal(stepOf('is looking for real photos'), null)
+})
+
+test('what is read for something of the board’s is told the same way', () => {
+  assert.equal(
+    asSaid('Searching for site:pancanal.com how Panama Canal locks work gravity Gatun'),
+    'Searching for how Panama Canal locks work gravity Gatun',
+  )
+  assert.equal(asSaid('Searching for site:pancanal.com'), 'Searching for more')
+  assert.equal(asSaid('Reading pancanal.com'), 'Reading pancanal.com')
+  assert.deepEqual(readsOf(['Handing it over', 'Searching for tides', 'Reading noaa.gov', 'Writing the report']), [
+    'Searched for tides',
+    'Read noaa.gov',
+    'Writing the report',
+  ])
+  assert.deepEqual(readsOf([]), [])
 })

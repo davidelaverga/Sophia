@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { atOf, footOf, kindOf, nameOf, newsOf } from './live-board-says.ts'
+import { atOf, footOf, kindOf, nameOf, newsOf, told, wentWell } from './live-board-says.ts'
 import type { Piece, PieceVersion } from './live-board-types.ts'
 
 const piece = (is: Partial<Piece> = {}): Piece => ({
@@ -57,4 +57,22 @@ test('put away it says by its name that she is at it, and that it is there until
   assert.deepEqual(newsOf(piece({ state: 'painting' }), false), { says: 'Painting it', isReady: false })
   assert.deepEqual(newsOf(piece(), false), { says: 'Ready', isReady: true })
   assert.equal(newsOf(piece(), true), null)
+})
+
+test('she is glad of what came out as it was meant to, and of nothing else', () => {
+  assert.equal(wentWell(piece({ now: 0, versions: [version({ ways: [way(true), way(true)] })] })), true)
+  assert.equal(wentWell(piece({ now: 0, versions: [version({ ways: [way(true), way(false)] })] })), false)
+  assert.equal(wentWell(piece({ now: 0, versions: [version({ unchecked: 'No time' })] })), false)
+  assert.equal(wentWell(piece({ now: 0, versions: [version()], lost: { why: 'It stopped' } })), false)
+  assert.equal(wentWell(piece({ now: 0, versions: [version()], state: 'stopped' })), false)
+  assert.equal(wentWell(piece({ kind: 'explain' })), true)
+  assert.equal(wentWell(piece()), false)
+})
+
+test('what the board says is said as it is here', () => {
+  const done = 'The report “Tides” is finished and waits in the project.'
+  assert.equal(told(done, null), 'The report “Tides” is finished and waits below.')
+  assert.equal(told(done, 'Gears'), 'The report “Tides” is finished and waits below.')
+  assert.equal(told(done, 'Tides'), 'The report “Tides” is finished.')
+  assert.equal(told('Its plan comes on the board first.', null), 'Its plan comes on the table first.')
 })

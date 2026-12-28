@@ -599,7 +599,9 @@ function doesToo(is: Decided, latest: string): void {
   const { also } = is
   if (also === null || isDoneWithIt(is)) return
   note(`Two things at once: does the other as well (${also.replace('_', ' ')})`)
-  later(() => DOES[also](null, latest, { ...is, action: also, also: null, answer: null, part: null }))
+  // A card “with a picture of the sea” is one thing in the end: the picture goes on what was written.
+  const on = is.on || (also === PICTURE && is.action === 'write')
+  later(() => DOES[also](null, latest, { ...is, action: also, also: null, answer: null, part: null, on }))
 }
 /** What can be wished of any of the things that lie here: of one she built it is the board's. */
 const OF_ANY: ReadonlySet<Decided['action']> = new Set([

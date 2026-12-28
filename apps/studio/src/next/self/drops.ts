@@ -3,6 +3,8 @@
 
 /** Rounder than a card, and no higher than one line of a press with its room. */
 const [ROUND, HIGH, WIDE] = [11, 60, 460]
+/** So much longer a pill may get while the pointer is on it. */
+const SPARE = 48
 const SPACE = '.places, .live-connected'
 /** They answer in their own way: a sheet’s name comes up, a round one swells, what has a tip shows it; and a page in a page is not of this one. */
 const OWN = '.has-tip, .self-tab, .self-mic, .deep *, .stage *, [aria-disabled="true"], :disabled'
@@ -33,7 +35,8 @@ function pillAt(e: PointerEvent): HTMLElement | null {
 function from(el: HTMLElement, { clientX, clientY }: PointerEvent): void {
   const r = el.getBoundingClientRect()
   const [x, y] = [clientX - r.left, clientY - r.top]
-  const far = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))
+  // What it says may change under the pointer, and take more room: it is filled then too.
+  const far = Math.hypot(Math.max(x, r.width - x) + SPARE, Math.max(y, r.height - y))
   el.style.setProperty('--drop-x', `${x.toFixed(1)}px`)
   el.style.setProperty('--drop-y', `${y.toFixed(1)}px`)
   el.style.setProperty('--drop-r', `${far.toFixed(1)}px`)
@@ -48,13 +51,13 @@ export function drops(): () => void {
     from(el, e)
     // Where it begins is laid out first: from there it grows.
     el.getBoundingClientRect()
-    el.dataset['over'] = ''
+    el.dataset['dropping'] = ''
   }
   const goes = (e: PointerEvent) => {
-    const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-over]') : null
+    const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-dropping]') : null
     if (!el || (e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) return
     from(el, e)
-    delete el.dataset['over']
+    delete el.dataset['dropping']
   }
   document.addEventListener('pointerover', comes, { signal, passive: true })
   document.addEventListener('pointerout', goes, { signal, passive: true })

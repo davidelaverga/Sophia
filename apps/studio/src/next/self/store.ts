@@ -62,6 +62,8 @@ export interface Work {
   since: number
   /** She only takes in what was said: seen in her light, and not told. */
   isThought: boolean
+  /** It is done, and only its light goes out slowly: nothing is told of it. */
+  isOver?: boolean
 }
 export interface Done {
   what: string

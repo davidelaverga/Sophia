@@ -6,6 +6,7 @@ import { make } from '../src/next/self/things/thing.ts'
 import type { Point } from '../src/next/self/types.ts'
 import { on } from './live-board-hand.ts'
 import { nameOf } from './live-board-says.ts'
+import { asSaid, readsOf } from './live-draft-says.ts'
 import type { Control, Piece } from './live-board-types.ts'
 
 interface Row {
@@ -53,10 +54,12 @@ export class Plan {
     this.el.append(this.title, this.goal, this.list)
   }
   sees(p: Piece): void {
-    if (p.reading && p.reading !== this.read.at(-1)) this.read.push(p.reading)
+    const reading = p.reading ? asSaid(p.reading) : null
+    if (reading !== null && reading !== this.read.at(-1)) this.read.push(reading)
+    this.el.toggleAttribute('data-reads', p.kind === 'report')
     this.words = [nameOf(p), p.flow?.goal ?? '']
     this.goal.hidden = this.words[1] === ''
-    const rows = rowsOf(p, p.kind === 'report' ? this.read.slice(-6) : [])
+    const rows = rowsOf(p, p.kind === 'report' ? readsOf(this.read) : [])
     this.list.style.setProperty('--many', String(rows.length))
     for (const [i, row] of rows.entries()) this.row(i, row)
     for (const el of [...this.list.children].slice(rows.length)) el.remove()

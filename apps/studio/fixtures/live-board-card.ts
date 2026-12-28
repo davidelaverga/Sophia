@@ -14,6 +14,16 @@ const SIZE = { width: 1280, height: 800 }
 const WIDE = 960
 const STAYS = 2800
 const jpeg = (picture: string): string => `data:image/jpeg;base64,${picture}`
+/** What was written with one star on either side is said with weight, and the stars are no part of it. */
+function leans(paper: HTMLElement): void {
+  const walk = document.createTreeWalker(paper, NodeFilter.SHOW_TEXT)
+  const all: Text[] = []
+  while (walk.nextNode()) if (walk.currentNode instanceof Text) all.push(walk.currentNode)
+  for (const text of all) {
+    const parts = text.data.split(/\*(\S(?:[^*]*\S)?)\*/u)
+    if (parts.length > 1) text.replaceWith(...parts.map((part, i) => (i % 2 === 1 ? make('em', {}, part) : part)))
+  }
+}
 const isDocument = ({ kind }: Piece): boolean => kind === 'report' || kind === 'package'
 /** What can be pressed of a piece, and by whom it is done. */
 export interface Hands {
@@ -267,7 +277,11 @@ export class LiveBoard extends Sheet<number> {
   private written(p: Piece): void {
     this.once('plan', `${p.state} ${String(p.text?.length)}`, () => {
       const { papers } = this.board
-      this.on.replaceChildren(p.kind === 'report' ? papers.report(p) : papers.pack(p))
+      const paper = p.kind === 'report' ? papers.report(p) : papers.pack(p)
+      // Who of her helpers wrote it is nothing one has to know to read it.
+      if (p.kind === 'report') paper.querySelector('.note')?.remove()
+      leans(paper)
+      this.on.replaceChildren(paper)
       this.el.toggleAttribute('data-runs', true)
       this.space.sized()
     })

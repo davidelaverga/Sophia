@@ -1659,13 +1659,15 @@
   margin: 0 0 8px;
   font-size: var(--self-text-label);
 }
-@media (width < 700px) {
-  /* On a phone it has a line of its own over the page, which begins under it: it covers nothing. */
+@media (width < 1240px) {
+  /* Where the corner is no longer free beside the talk it has a line of its own over the page, which begins under it: it covers nothing. */
   .live-connected {
     inset: 54px 12px auto;
     grid-template-columns: 1fr auto;
     align-items: center;
+    width: fit-content;
     max-width: none;
+    margin-inline: auto;
     padding: 5px 6px 5px 14px;
   }
   .live-connected p span {
@@ -1678,4 +1680,19 @@
   body:has(> .live-connected) .self {
     top: 52px;
   }
+}
+@media (width < 700px) {
+  .live-connected {
+    width: auto;
+  }
+}
+
+/* A card is as tall as its picture asks for, however little is written on it: nothing of what was painted is cut off for that. */
+.self-letter.self-two:not([data-mini]) .self-flip {
+  display: grid;
+  aspect-ratio: 1360 / 864;
+}
+.self-letter.self-two:not([data-mini]) .self-back {
+  display: grid;
+  align-content: center;
 }

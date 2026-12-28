@@ -301,4 +301,20 @@ export const sentences = [
     'Okay, at the end, you can change it with I hope we keep pursuing our goals with the same passion and dedication as uh... we’ve been doing or something like this. Just find a way to make it uh... to make it work',
     ['change'],
   ],
+  // A picture for what is written, asked for in the same breath.
+  [
+    start,
+    'Write a short birthday card for my friend Ada, with a picture of the sea.',
+    ['write'],
+    undefined,
+    { also: 'picture' },
+  ],
+  [
+    start,
+    'Can you write a thank you note to my team and paint a snowy village for it?',
+    ['write'],
+    undefined,
+    { also: 'picture' },
+  ],
+  [start, 'Write a short birthday card for my friend Ada. She loves the sea.', ['write']],
 ]

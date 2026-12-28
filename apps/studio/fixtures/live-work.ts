@@ -72,6 +72,9 @@ export function begins(says: string, isThought = false): AtWork {
         if (running.delete(key)) tells()
         return
       }
+      const was = running.get(key)
+      if (was) running.set(key, { ...was, isOver: true })
+      tells()
       setTimeout(
         () => {
           running.delete(key)

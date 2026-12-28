@@ -121,7 +121,7 @@ function Said({ her, children }: SaidProps) {
 const AT_WORK: ReadonlySet<Mode> = new Set<Mode>(['write', 'think', 'check'])
 /** Of what runs, what the sentence by her name doesn't say already: that is the last that began. */
 const besides = (works: readonly Work[], her: HerIs | null): readonly Work[] => {
-  const all = works.filter(({ isThought }) => !isThought)
+  const all = works.filter(({ isThought, isOver }) => !isThought && !isOver)
   return her && AT_WORK.has(her.is) && her.name === 'Sophia' ? all.slice(0, -1) : all
 }
 /** Sooner than this nobody asks how long it takes. */

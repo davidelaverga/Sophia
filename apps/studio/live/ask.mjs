@@ -596,6 +596,7 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
             ]),
         ...table.questionsOf(things),
         table.alsoOf(choices.length > 0),
+        table.picturedOf(),
         choice('finished', 'Have they finished saying it, or are they still in the middle of it?', FINISHED),
         ...(has ? [...ofText(letter, picture), choice('on', 'If they want a picture, what is it for?', ON_TEXT)] : []),
         ...(picture
@@ -826,7 +827,7 @@ export function chosen(answers, choices, things = []) {
   const does = sure ? action.value : 'talk'
   return {
     action: does,
-    also: table.also(by, does, answer !== null),
+    also: table.also(by, does, answer !== null) ?? table.pictured(by, does),
     sure: action.probability,
     enough: enough >= SURE,
     part:

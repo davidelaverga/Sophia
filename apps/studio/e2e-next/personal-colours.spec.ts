@@ -123,6 +123,26 @@ test('many opened one after the other, and changed at once: the page is never qu
   expect(quickest).toBeLessThan(6)
 })
 
+test('of a card it is the side one sees, whichever way it is turned', async ({ context }) => {
+  const page = await open(context, 'self=table')
+  await send(page, 'Which paint is safe for him?')
+  await expect(now(page).last()).toContainText('no paint on the teeth', LONG)
+  await done(page)
+  const side = (turned: number, colour: string) =>
+    `<div style="position:absolute;inset:0;backface-visibility:hidden;transform:rotateY(${String(turned)}deg);background:${colour}"></div>`
+  const card = (turned: number) =>
+    `<div ${TALL}position:relative;transform-style:preserve-3d;transform:rotateY(${String(turned)}deg)">${side(180, '#2f62c8')}${side(0, '#fff')}</div>`
+  // Its written side is white, with the picture behind it.
+  await adds(page, card(0))
+  await page.waitForTimeout(1500)
+  expect((await tint(page)).opacity).toBeLessThan(0.02)
+  await takes(page)
+  await adds(page, card(180))
+  await opacity(page).toBeGreaterThan(0.12)
+  const { up } = await tint(page)
+  expect(up.indexOf(Math.max(...up))).toBe(2)
+})
+
 for (const hour of [11, 21])
   test(`all that is written on the page can be read over any of them, at ${String(hour)}`, async ({ context }) => {
     const page = await open(context, 'self=table', SIZES[0], hour)

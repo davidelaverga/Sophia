@@ -301,6 +301,13 @@ export function also(by, first, isAnswer) {
   const next = byLikely(by.action).find(({ value }) => !isOne(value) && value in ALSO)
   return next && next.probability >= 0.1 ? next.value : null
 }
+/** A card with a picture on it is one thing to who asks for it, and two to be done: asked by itself, so that nothing else is taken for it. */
+export const picturedOf = () =>
+  choice('pictured', 'If they want something written now, do they want a picture made for it as well?', {
+    yes: 'they ask for a picture, a painting or a drawing on it or with it',
+    no: 'they ask for no picture, or for nothing written; what somebody likes, or how a place is, is no wish for one',
+  })
+export const pictured = (by, first) => (first === 'write' && likely(by.pictured, 'yes') >= ANY.wish ? 'picture' : null)
 const PLAINLY = /^\W*(?:yes|yeah|yep|sure|ok(?:ay)?|please do|go ahead|do it|of course)\b[^.?!]{0,24}[.!]?\s*$/iu
 /** «Put it on the calendar» is the one that lies here: Google’s is meant only by who names it, or says a plain yes to it. */
 export function hereFirst(is, latest, choices) {

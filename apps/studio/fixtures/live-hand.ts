@@ -2,7 +2,7 @@
 // something of it has just come, and it is uncovered as she gets there; as she speaks she is at what she names (live-hand-says.ts). What the board makes tells
 // by itself where she is (live-board-card.ts), and so does the letter. Nothing here is known of any one of them.
 import { calm } from '../src/features/home/moves.ts'
-import { thingOf } from '../src/next/self/acts.ts'
+import { glad, thingOf } from '../src/next/self/acts.ts'
 import { now, set } from '../src/next/self/store.ts'
 import type { Point, Thing } from '../src/next/self/types.ts'
 import { boardPlace, isBoards } from './live-board.ts'
@@ -58,6 +58,23 @@ function goesTo(fresh: readonly HTMLElement[]): void {
     })
 }
 let worked = 0
+/** Since when she has been at it, and whether something of it has come: once all of it is there she is glad of it, if it took her a while. */
+let since: number | null = null
+let came = false
+const A_WHILE = 4000
+function isGladOf(): void {
+  if (isWorking()) {
+    since ??= performance.now()
+    worked = performance.now()
+    return
+  }
+  // Between one part of it and the next nothing goes on for a moment.
+  if (since === null || performance.now() - worked < 700) return
+  if (stops.some(({ at }) => performance.now() < at + STAYS)) return
+  if (came && worked - since > A_WHILE) glad()
+  since = null
+  came = false
+}
 /** What of it wasn't there before; whatever one opens or moves by hand is no work of hers. */
 function looks(thing: Thing): void {
   const all = piecesOf(thing.el)
@@ -66,6 +83,7 @@ function looks(thing: Thing): void {
   if (!before && thing.versions.length > 0) return
   const fresh = all.filter((el) => before?.has(keyOf(el)) !== true)
   if (fresh.length === 0 || performance.now() - worked > 600 || now().her?.at) return
+  came = true
   goesTo(fresh.slice(0, MANY))
 }
 /** Beside the beginning of it, and over a map as the way is laid. */
@@ -142,7 +160,7 @@ export function startHand(): void {
   window.setInterval(() => {
     const { open } = now()
     if (now().hand !== hand) set({ hand })
-    if (isWorking()) worked = performance.now()
+    isGladOf()
     const thing = open === null ? undefined : thingOf(open)
     if (!thing) return
     if (thing !== last) {
