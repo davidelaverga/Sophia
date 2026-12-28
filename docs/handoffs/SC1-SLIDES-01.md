@@ -21,3 +21,21 @@ Supply a local JSON object with brief, facts and scripted slides per the bundle 
 ## Decisions and outstanding obligations
 
 Native layout matched measured HTML on three stress pages with fewer dependencies. Use the SC1 reference policy through injection pending B's combined module. B regenerates combined identity. Preserve all earlier role checks. No Finch action or known pause receipt. No new spending authority. Real model inference, PowerPoint fidelity, independent review and Davide's decision require distinct evidence on the actual pair. Do not promote or substitute proof from a scripted run.
+
+## C-a3 live qualification and C-a4 local research replay
+
+Davide owns both decisions. Codex C worked on codex/slides-specialist-sc1 from 273c62f9d520b3276d0c15c5895a13e5ad353fc8. The Codex native session identity is unknown. The private evidence folder SC1-slides-research beside this checkout records the ending commit, tree, paths, observations and comparison. Leave the initial controls and live receipts frozen.
+
+### Outcome
+
+C-a3 ran the installed designer via research-sol-medium-v1 with gpt-6.1-sol and a brief, facts and conditions. The author chose all pages and drawing instructions. The operator requested one correction. The designer changed only the two overlong notes. The original deck file for judgment has SHA-256 b79e975fa6cf548d618c6bbd784f76451aa2aadb821e95f4b50e76fa97c613ae. File edits and workbook checks passed on a copy. The independent model review scored one tie and three losses against the four reference crops. Page 3 gives away the density prediction on page 5. The first design gate remains open. The earlier rover deck was scripted.
+
+C-a4 is a separate offline proof. SlideHost records the original goal, revision, proposal, evidence, selection and receipt in its existing operation. It isolates the failed constraint by validating a disposable diagnostic copy. It can select one revision of only the flagged notes. Additional geometry failure parks the branch. A separate Python reader follows slide order, notes, chart and workbook relationships on locally generated output. The host compares the observation with the bound input before retaining the file. The replay compares those same fields against the live package and checks draft, freeboard and rim arithmetic. A fresh export has its own byte identity. Only the local host chose this follow-up autonomously. Both model outputs are recordings. The reviewer remains inspection-only.
+
+### Evidence and remaining work
+
+Run `bash ../SC1-slides-research/run.sh` from the local checkout with Node 24, the immutable SC1 kit, original private inputs and pinned dependencies. It creates a new private directory. The portable entry point is `tests/support/slide-research-replay.mjs` with output directory, brief, rejected pages, revised pages and frozen PPTX as positional arguments. Use SC1_KIT for the kit root and SC1_PYTHON for the reader. No live credentials are needed. Source IDs SC1-01 through SC1-07 apply.
+
+The injected SC1 1.0.0 reference at shared/continuation.mjs matched 52 vectors. Shared digest d2be80d09cd5c7c5f7c59473f5d3300198adb0d8e0c6309d0d4ff679175e7816. B's commit and path remain unavailable. B owns combined identity. Fifteen focused cases passed including late Hold, Stop, stale revision, duplicate completion, authority loss, restart and contradictory workbook data. A held dispatch cannot spend a second revision. Uncertain work requires reconciliation. No scheduler, renderer, installed role or shared policy changed.
+
+The live meter reconciled USD 0.064231 of the authorized USD 5, with no pending holds. The replay used no paid calls. No retry or second live brief is authorized at this checkpoint. The next action is Davide's review of the exact live file, especially pages 3 and 5. Keep desktop PowerPoint save and reopen with workbook retention, a fresh unseen live brief, live autonomous selection and B integration open. No Finch action, verified pause, release, publication or deployment.

@@ -11,6 +11,7 @@ export function evaluate(policy: Policy, input: unknown) {
 
 export function projection(host: SlideHost, op: string, policy: Policy) {
   const status = host.status(op)
+  if (status.research) return projectResearch(op, status, policy)
   const node = { id: op, parent: 'slides', kind: 'execute', needs: [], state: 'open', rev: 1 }
   const root = { ...node, id: 'slides', parent: null, kind: 'parent' }
   const input = {
@@ -43,4 +44,37 @@ export function judged(candidate: string, files: string[], panels: Panel[], deci
     decision.action === 'accept-design' &&
     decision.packet === digest({ candidate, files, panels })
   )
+}
+
+function projectResearch(op: string, status: ReturnType<SlideHost['status']>, policy: Policy) {
+  if (!status.research) throw Error('missing research')
+  const { claim, result, failure } = status.research
+  const rev = claim.revision
+  const root = { id: 'slides', parent: null, kind: 'parent', needs: [], state: 'review', rev }
+  const child = {
+    id: op,
+    parent: root.id,
+    kind: 'execute',
+    needs: [],
+    rev,
+    state: failure || claim.next === 'park' ? 'blocked' : result ? 'verified' : 'open',
+    proof: result ? rev : null,
+    checked: !!result,
+    receipt: !!result && result.sha === status.sha,
+    objections: result ? 0 : 1,
+  }
+  return evaluate(policy, {
+    root: root.id,
+    nodes: [root, child],
+    returnTo: root.id,
+    uncertain: status.wake === 'reconcile',
+    uncertainId: op,
+    control: status.current && ['saved', 'ready', 'parked'].includes(String(status.state)) ? 'active' : 'fenced',
+    authorized: true,
+    persisted: true,
+    capable: true,
+    funded: status.funded,
+    writer: true,
+    slot: true,
+  })
 }

@@ -115,11 +115,12 @@ function shape(a: Shape, f: Facts) {
     assert.equal(a.length, 7)
   }
 }
+export const noteLimit = 850
 function page(p: Page, f: Facts) {
   const fields = 'id kind title lead notes'
   text(f, p.title, 94)
   text(f, p.lead, 160)
-  text(f, p.notes, 850)
+  text(f, p.notes, noteLimit)
   if (['cover', 'close', 'figure'].includes(p.kind)) {
     keys(p, fields + ' art')
     assert(Array.isArray(p.art) && p.art.length > 0 && p.art.length <= 40)
