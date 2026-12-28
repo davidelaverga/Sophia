@@ -97,9 +97,9 @@
     "source_commit": null,
     "source_commit_note": "a commit cannot contain its own id; the release tag records it, and `pnpm artifacts` proves a checkout reproduces the recorded archive bytes",
     "archive": "sophia-dsh-bundle-0.1.0.tgz",
-    "archive_sha256": "bfc13f0f1b0119c5540d0dac99f4d19c942d5bbbddc9568edbd0c2a8f8ce79a2",
-    "archive_integrity": "sha512-j0cgvUFptV6Jm2V1eu9wRTWeqIixkCbSRw1P7y2zgaEDaeJBooL/IdxO7dQFrh9O1cGmsuu8VOmLu/oxFZnTRw==",
-    "artifact_digest": "sha256:bfc13f0f1b0119c5540d0dac99f4d19c942d5bbbddc9568edbd0c2a8f8ce79a2",
+    "archive_sha256": "89eb14371617e6a42f658fa8e062a10725a888c9574c85656400ae5fe69f8b53",
+    "archive_integrity": "sha512-s/wV076uVY3G84DZn+Uj+uwIlCSLXBOUvVvnefPWTZ25e7ZHFwlk3UF4RNf39N3M2ZPhHI9gQOVCWceLtSFAYw==",
+    "artifact_digest": "sha256:89eb14371617e6a42f658fa8e062a10725a888c9574c85656400ae5fe69f8b53",
     "bridge_protocol_version": 1,
     "bridge_readiness": "ready only after hello, binding reconciliation and the service's ready acknowledgement; not_ready without a service binding (S1-03)"
   },
@@ -137,7 +137,9 @@
       "sophia-visual-review-v1",
       "sophia-source-review-v1",
       "sophia-static-design-v1",
-      "sophia-static-review-v1"
+      "sophia-static-review-v1",
+      "sophia-slides-designer-v1",
+      "sophia-slides-review-v1"
     ],
     "definition": "identity only: each preset composes no plugin (plugins: []). The bridge mounts the role's preset on create and resume, applies the role's tool policy, and records the preset with a digest of its definition and that policy in the attempt's execution identity (SMC-M02 G3). The gate requires exactly this roster, unbroadened. The SMC-M03 research presets compose their research tools from S4; the SDD-01 design presets get their design or review tools and their prompt sections and skills from the bridge, in the agent's own scope; the WBC-02 source-review preset gets its three review tools and its instruction from the bridge, in the agent's own scope."
   },
@@ -318,7 +320,9 @@
     "sophia-visual-review-v1": "research-sol-medium-v1",
     "sophia-source-review-v1": "source-review-luna-high-v1",
     "sophia-static-design-v1": "research-sol-medium-v1",
-    "sophia-static-review-v1": "research-sol-medium-v1"
+    "sophia-static-review-v1": "research-sol-medium-v1",
+    "sophia-slides-designer-v1": "research-sol-medium-v1",
+    "sophia-slides-review-v1": "research-sol-medium-v1"
   },
   "research_sources": {
     "decided": "2026-09-30 by Davide (owner), plan §2.6 and D1: Tavily Search and Jina Reader for the web pilot, each on its own key with a provider-side hard budget; keys pass to the runtime by reference only",
