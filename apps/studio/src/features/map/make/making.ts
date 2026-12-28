@@ -276,6 +276,8 @@ function approves({ approved, version, may }: Making): readonly Press[] {
   if (may.approve) return [{ act: 'approve', label: 'Approve it', first: false }]
   return may.who ? [{ act: 'tell', label: `Ask ${may.who} to approve it`, first: false }] : []
 }
+/** There is more of it than its picture. */
+const isUsed = ({ leaves }: Making): boolean => leaves?.some((l) => l.opens !== null || l.text !== null) ?? false
 /** Each is used as what it is. */
 const OPENS: Readonly<Record<Kind, string>> = { page: 'Open it', report: 'Read it', prototype: 'Try it' }
 const PRESSES: Partial<Record<Standing, (m: Making) => readonly Press[]>> = {
@@ -283,7 +285,7 @@ const PRESSES: Partial<Record<Standing, (m: Making) => readonly Press[]>> = {
   waiting: () => STOP,
   making: () => STOP,
   ready: (m) => [
-    { act: 'open', label: OPENS[m.kind], first: true },
+    { act: 'open', label: isUsed(m) ? OPENS[m.kind] : 'Zoom in', first: true },
     ...(m.places ? [{ act: 'change', label: 'Comment or change', first: false } as const] : []),
     ...approves(m),
     ...(m.past.length > 0 ? [{ act: 'compare', label: 'See what changed', first: false } as const] : []),

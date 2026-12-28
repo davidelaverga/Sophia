@@ -83,6 +83,16 @@ over: the room’s is another one. Nothing of the talk, the letter or the week i
 
 On a phone the board was only written on in the call, so whatever was made had an empty board there. It is written on now as soon as something that was made has it.
 
+## It is one page, and each thing on it knows how much room it has
+
+- **A sheet is laid out by its own width, and not by the window’s** (`container: sheet`): two beside each other are narrow on any screen. Three ways are columns where there is room, and lines where there isn’t.
+- **From one width to another its letters aren’t another size from one picture to the next.** How it was stays over how it is, exactly as large, and gives way in 0.3 seconds (`dissolves.ts`).
+- **Of many days, those that matter are read and the rest are only seen to be full or free** (`days.ts`). As her calendar comes, the new days open between those there were. Each has its name for whoever asks, also where there is no room to write it.
+- **What stands on the page itself is written darker than what stands on paper** (`--self-soft-page`), for the page takes any colour. Measured at the four sizes, by day and by night: nothing read is under 4.5.
+- **What is said in the room comes out of its foot**, as everything said there does, and one thing at a time: how the keys are found waits.
+- **Nothing is said twice.** Where a button has its word, the label over it is only its key. Whoever’s words are read isn’t also said to be there.
+- **The three ways set out together**, each as long as its hours say, and slower over the snow: one sees which is there first.
+
 ## The moments of each
 
 Begins; goes on while one talks; is ready, also while one is elsewhere; is used and changed by voice and by hand; fails, with what can be

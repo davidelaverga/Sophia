@@ -45,7 +45,7 @@ function along(far: number): Point2 {
 }
 const MARKS = 9
 const plain = (made: Omit<Made, 'top' | 'under'>): Made => ({ ...made, ...NO_COATS })
-const DARK = plain({ ...FINISHES.drawn.small, colour: rgb('#4b4660'), deep: rgb('#4b4660') })
+const DARK = plain({ ...FINISHES.drawn.small, colour: rgb('#7f78a8'), deep: rgb('#7f78a8') })
 const LIGHT = plain(FINISHES.drawn.board)
 
 export class Belt implements Figure {

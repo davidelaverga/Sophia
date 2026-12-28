@@ -1,5 +1,9 @@
 /* The person's own space, face to face (docs/plans/personal-face-to-face.md). Where each piece stands is the stage's (stage.ts): here is
    how it looks. Its paper, its ink and its evening are Home's (theme/board.css), and her light theme/self.css's. */
+/* What stands on the page, and what has no paper of its own. */
+.self :is(.self-her, .self-margin, .self-foot, .self-rest, .self-said, .self-trip, .self-works, .self-tries) {
+  --self-soft: var(--self-soft-page);
+}
 .self {
   position: absolute;
   inset: 0;
@@ -1074,8 +1078,15 @@ p:has(> .self-wrong) .self-w:hover {
 .self-thing[data-grows]:not([data-rolls]) {
   overflow: clip;
 }
-.self-thing[data-open] {
+.self-thing[data-open],
+.self-thing.self-was {
   z-index: 5;
+}
+/* How it was a moment ago, over how it is: the paper under it is there already (dissolves.ts). */
+.self-thing.self-was {
+  overflow: clip;
+  box-shadow: none;
+  pointer-events: none;
 }
 .self-thing:is([data-carried], [data-lands], [data-let-go]) {
   z-index: 8;
@@ -1431,8 +1442,9 @@ p:has(> .self-wrong) .self-w:hover {
 .self-margin[data-row] > .self-main {
   background: var(--hb-ink);
 }
-.self-margin[data-row] > .self-main {
-  background: var(--hb-ink);
+/* The way out is seen without looking for it, however much else there is. */
+.self-margin[data-row] > [data-closes] {
+  order: -1;
 }
 .self-rail {
   position: absolute;

@@ -1,7 +1,9 @@
 // A weekend Sophia plans, moved about by hand: what is taken goes with the hand and the rest of its day makes way for it already; where it
 // can't go, that is seen before it is let go, and said with why. With the keyboard the arrows do the same, half an hour or a day each.
+import { calm } from '../../../features/home/moves.ts'
 import type { Space, Who } from '../types.ts'
 import { make, Sheet, type About } from './thing.ts'
+import { dayAt, MANY, shortDay, tracksOf, type Tracks } from './days.ts'
 import {
   clock,
   dayName,
@@ -43,8 +45,8 @@ export interface WeekendContent extends About {
 export type Spot = Pick<Block, 'id' | 'day' | 'from' | 'sure'>
 
 const WIDE = 760
-/** Where a week and more of days are beside each other. */
-const MANY = { from: 6, wide: 1080 }
+/** Where many days are beside each other. */
+const MANY_WIDE = 1080
 /** How tall an hour is: by a finger, or by a pointer. */
 const hourTall = () => (window.innerWidth < 720 ? 39 : 30)
 const HEAD = 30
@@ -67,6 +69,9 @@ export class Weekend extends Sheet<readonly Spot[]> {
   private days: readonly string[] = []
   private hours: Hours = { from: 0, to: 24 }
   private all: Block[] = []
+  private tracks: Tracks = tracksOf(0, () => true)
+  /** Between many days those that matter are the wide ones, and of a block there is room for when it begins. */
+  private hasMany = false
   protected readonly tall: number
   private readonly els = new Map<string, HTMLElement>()
   private readonly there = new Set<string>()
@@ -94,21 +99,39 @@ export class Weekend extends Sheet<readonly Spot[]> {
     this.from.replaceChildren(make('p', { role: 'status' }, make('strong', {}, is.name), ` ${is.says}`), ...acts)
     this.space.sized()
   }
-  /** Some more days beside those there are: each part goes to where its day is by now. */
-  grows(is: Pick<WeekendContent, 'days' | 'hours' | 'blocks'>): void {
-    const isMany = is.days.length >= MANY.from
-    this.el.toggleAttribute('data-many', isMany)
-    if (isMany) this.wide = MANY.wide
+  /** Some more days beside those there are (`there`: which of them were there): each part goes to where its day is by now. */
+  grows(is: Pick<WeekendContent, 'days' | 'hours' | 'blocks'>, there: readonly number[]): void {
+    this.hasMany = is.days.length >= MANY
+    this.el.toggleAttribute('data-many', this.hasMany)
+    if (this.hasMany) this.wide = MANY_WIDE
     this.lays(is)
+    this.opens(there)
     this.space.sized()
+  }
+  /** The new days open between those there were: these are as wide as the week, and make way. */
+  private opens(there: readonly number[]): void {
+    if (calm()) return
+    const { style } = this.grid
+    const goes = style.gridTemplateColumns
+    style.transition = 'none'
+    style.gridTemplateColumns = this.days.map((_, i) => (there.includes(i) ? '1fr' : '0fr')).join(' ')
+    this.grid.getBoundingClientRect()
+    style.transition = ''
+    style.gridTemplateColumns = goes
   }
   /** The days and what is in them; a part that was there before is the same one, and goes to where it stands now. */
   protected lays({ days, hours, blocks }: Pick<WeekendContent, 'days' | 'hours' | 'blocks'>): void {
     this.days = days
     this.hours = hours
     this.all = blocks.map(({ note: _note, tint: _tint, sure, ...b }) => ({ ...b, sure: sure ?? b.kind !== 'train' }))
-    this.grid.replaceChildren(...days.map((day) => make('div', { class: 'self-day' }, make('h3', {}, day))), this.lay)
-    this.grid.style.gridTemplateColumns = `repeat(${String(days.length)}, 1fr)`
+    const isTheirs = (day: number) => blocks.some((b) => b.day === day && b.tint !== 'theirs')
+    this.tracks = tracksOf(days.length, (day) => !this.hasMany || isTheirs(day))
+    const heads = days.map((day) => {
+      const [long, short, rest] = shortDay(day)
+      return make('div', { class: 'self-day' }, make('h3', {}, make('span', { 'data-short': short }, long), ` ${rest}`))
+    })
+    this.grid.replaceChildren(...heads, this.lay)
+    this.grid.style.gridTemplateColumns = this.tracks.share.map((one) => `${one.toFixed(4)}fr`).join(' ')
     this.grid.style.height = `${String((hours.to - hours.from) * this.tall + HEAD)}px`
     for (const [id, el] of this.els) {
       if (blocks.some((b) => b.id === id)) continue
@@ -143,6 +166,10 @@ export class Weekend extends Sheet<readonly Spot[]> {
     return el
   }
 
+  /** Its days, by their names. */
+  get dayNames(): readonly string[] {
+    return this.days
+  }
   /** Everything there is in it, and where. */
   get blocks(): readonly Readonly<Block>[] {
     return this.all
@@ -183,23 +210,28 @@ export class Weekend extends Sheet<readonly Spot[]> {
 
   /* ── Where each stands ── */
   private spot(el: HTMLElement, { day, from, len }: Pick<Block, 'day' | 'from' | 'len'>): void {
-    const { gap } = this
-    el.style.left = `calc(${String(day)} * (100% + ${String(gap)}px) / ${String(this.days.length)})`
-    const many = this.days.length
-    el.style.width = `calc((100% - ${String((many - 1) * gap)}px) / ${String(many)} - 8px)`
+    // How far they are from each other is the sheet’s: less where it is narrow.
+    const [share, before] = [this.tracks.share[day] ?? 0, this.tracks.before[day] ?? 0]
+    const gap = this.gap === null ? 'var(--gap)' : `${String(this.gap)}px`
+    const all = `(100% - ${String(this.days.length - 1)} * ${gap})`
+    el.style.left = `calc(${before.toFixed(4)} * ${all} + ${String(day)} * ${gap})`
+    el.style.width = `calc(${share.toFixed(4)} * ${all} - var(--in, 8px))`
     el.style.top = this.topOf(from)
     el.style.height = `${String(len * this.tall - 3)}px`
   }
-  /** Between two days. */
-  protected get gap(): number {
-    return 12
+  /** Between two days, where that isn't the sheet's to say. */
+  protected get gap(): number | null {
+    return null
   }
   private topOf(from: number): string {
     return `${String((from - this.hours.from) * this.tall)}px`
   }
   protected says(id: string, when: string): void {
-    const el = this.els.get(id)?.querySelector('.self-when')
-    if (el) el.textContent = when
+    const [el, b] = [this.els.get(id), this.one(id)]
+    const at = el?.querySelector('.self-when')
+    if (at) at.textContent = when
+    // On a narrow day it is only seen to be there: its name is said all the same.
+    if (el && b && b.kind !== 'free') el.ariaLabel = `${b.name}, ${dayName(this.days, b.day)}, ${when}`
   }
   place(): void {
     for (const b of this.all) {
@@ -215,8 +247,7 @@ export class Weekend extends Sheet<readonly Spot[]> {
   }
   /** When it is, and how sure that is. */
   protected whenOf(b: Readonly<Block>): string {
-    // Between many days there is room for when it begins.
-    if (this.days.length >= MANY.from) return clock(b.from)
+    if (this.hasMany) return clock(b.from)
     return b.sure ? `${clock(b.from)} to ${clock(b.from + b.len)}` : `${clock(b.from)}, not checked`
   }
 
@@ -231,7 +262,8 @@ export class Weekend extends Sheet<readonly Spot[]> {
     const by = (m: PointerEvent) => ({ x: (m.clientX - e.clientX) / scale, y: (m.clientY - e.clientY) / scale })
     const at = (m: PointerEvent): Move => {
       const { x, y } = by(m)
-      const day = b.day + Math.round(x / (this.lay.offsetWidth / this.days.length))
+      const middle = el.offsetLeft + el.offsetWidth / 2 + x
+      const day = dayAt(this.tracks, middle / this.lay.offsetWidth)
       return within(this.plan, b, { id, day, from: b.from + Math.round(y / this.tall / 0.5) * 0.5 })
     }
     let far = false

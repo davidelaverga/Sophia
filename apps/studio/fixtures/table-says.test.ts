@@ -144,6 +144,20 @@ describe('what is said of what was made, and of what was read', () => {
   for (const [text, is] of SAID) it(`«${text}»`, () => assert.equal(means(text), is))
 })
 
+describe('a day of the week that is there', () => {
+  const days = ['Sat 9', 'Sun 10', 'Mon 11', 'Tue 12', 'Wed 13', 'Thu 14', 'Fri 15', 'Sat 16', 'Sun 17']
+  const SAID: readonly (readonly [string, string])[] = [
+    ['Move the gears to Friday', 'move make 6 0 null'],
+    ['Move the gears to Sunday', 'move make 1 0 null'],
+    ['Move the gears to the sixteenth', 'move make 7 0 null'],
+    ['Move the painting to Sunday the 17th', 'move paint 8 0 null'],
+    // It isn’t there, and isn’t guessed to be another.
+    ['Move the gears to the 25th', 'move make -1 0 null'],
+    ['Move the gears to Monday the 12th', 'move make -1 0 null'],
+  ]
+  for (const [text, is] of SAID) it(`«${text}»`, () => assert.equal(means(text, { days }), is))
+})
+
 describe('an address that is pasted', () => {
   it('is found with or without its beginning, and among other words', () => {
     assert.equal(linkIn('toymakers.example/small-hands Make it like that'), 'toymakers.example/small-hands')

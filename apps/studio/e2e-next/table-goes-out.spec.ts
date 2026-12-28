@@ -272,3 +272,63 @@ test('on a phone too it comes to its place on the board, and what is said of it 
   await expect(page.locator('.goes-along')).toHaveCount(0, { timeout: 9000 })
   await expect(page.getByRole('button', { name: /I have beech left over/u })).toBeVisible(LONG)
 })
+
+test('gone back before it was there, nothing of it is left on the page, and nothing is said of it', async ({
+  context,
+}) => {
+  const page = await open(context, 'self=table')
+  await built(page)
+  await send(page, 'Let’s show Tomás in the room')
+  await press(page, 'Show it there')
+  await page.waitForURL(/\/studio/u)
+  await page.goBack()
+  await expect(isOpen(page, 'toy')).toBeVisible(LONG)
+  await expect(page.locator('.goes-along')).toHaveCount(0)
+  await done(page)
+  await expect(now(page).last()).not.toContainText('Only the toy came with us')
+})
+
+test('what the letters were is gone once they are another size, and nothing is laid out over the rest', async ({
+  context,
+}) => {
+  const page = await open(context, 'self=table', SIZES[1])
+  await send(page, 'Tell Inés I’m bringing it, and find me a day to make it')
+  await expect(now(page).last()).toContainText('at 17:42', LONG)
+  await done(page)
+  await send(page, 'How do I get there?')
+  await press(page, 'Train')
+  await expect(page.locator('.self-from-where')).toContainText('Google Calendar isn’t connected.', LONG)
+  await done(page)
+  await press(page, 'Connect it')
+  await expect(page.locator('.self-day')).toHaveCount(9, LONG)
+  await done(page)
+  await expect(page.locator('.self-was')).toHaveCount(0)
+  await still(page)
+  // A day that matters is read; one that doesn’t is only seen to be there, and has its name all the same.
+  const wide = (day: number) =>
+    page
+      .locator('.self-day')
+      .nth(day)
+      .evaluate((el) => el.getBoundingClientRect().width)
+  expect(await wide(6)).toBeGreaterThan((await wide(1)) * 1.9)
+  await expect(page.getByRole('button', { name: 'Swim, Tue, 19:00' })).toBeVisible()
+  // And its days are known by their names.
+  await send(page, 'Move the gears to Sunday')
+  await expect(page.getByRole('button', { name: /^Make the gears, Sun/u })).toBeVisible(LONG)
+})
+
+test('no small label says again what is on its button', async ({ context }) => {
+  const page = await open(context, 'self=table')
+  await page.goto(page.url().replace('/personal', '/p/00000000-0000-4000-8000-0000000000aa/studio'))
+  const brief = page.locator('.panel-toggles').getByRole('button', { name: /Brief/u })
+  await brief.hover({ timeout: 30_000 })
+  const tip = brief.locator('.tip')
+  await expect(tip).toHaveCSS('opacity', '1')
+  expect(await tip.innerText()).toBe('B')
+  // Where there is only its icon, it says what it is.
+  await page.setViewportSize({ width: 860, height: 768 })
+  await expect(brief.locator(':scope > span:not(.tip, .sr-only)').first()).toBeHidden()
+  await page.mouse.move(300, 300)
+  await brief.hover()
+  await expect.poll(() => tip.innerText()).toContain('Brief')
+})

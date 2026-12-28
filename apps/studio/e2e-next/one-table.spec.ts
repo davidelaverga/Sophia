@@ -135,6 +135,23 @@ test('what she built is used by hand and by her, and each change is a version of
   await still(page)
 })
 
+test('what one takes while she moves it is one’s own: she lets go of it', async ({ context }) => {
+  const page = await open(context, 'self=table')
+  await built(page)
+  const toy = isOpen(page, 'toy')
+  await toy.getByRole('button', { name: '12', exact: true }).click()
+  await send(page, 'Turn it faster')
+  // She is on her way to 2 turns: just before she is there, the version before is looked at.
+  await page.waitForFunction(() =>
+    /^1\.[5-9] turns/u.test(document.querySelector('.self-works output')?.textContent ?? ''),
+  )
+  await page.evaluate(() => document.querySelector<HTMLElement>('[aria-label="The version before"]')?.click())
+  const was = await toy.locator('output').textContent()
+  await page.waitForTimeout(1200)
+  await expect(toy.locator('output')).toHaveText(was ?? '')
+  await expect(toy.locator('output')).not.toHaveText('2 turns a second')
+})
+
 test('a picture that is let go on the page is what the toy is made like', async ({ context }) => {
   const page = await open(context, 'self=table')
   await built(page)

@@ -35,7 +35,9 @@ export function comments(on: Sheet): Layer {
       const [line = ''] = column('', `${note.who}: “${note.text}”`, said, on).words.map((w) => w.text)
       const w = measure(line, size, 600) + 14 * s
       const x = Math.max(sheet.x, Math.min(disc.x + d - w, sheet.x + sheet.w - w))
-      const tag = { x, y: disc.y + d + 3 * s, w, h: 18 * s }
+      // Over the part, and not on it: what they speak of is seen as it is read. Where there is no room there it is under it.
+      const [above, below] = [part.y - 25 * s, part.y + part.h + 7 * s]
+      const tag = { x, y: above > sheet.y - 12 * s ? above : below, w, h: 18 * s }
       return layers([
         own,
         {

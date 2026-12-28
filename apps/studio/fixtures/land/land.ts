@@ -44,6 +44,8 @@ export class Land implements Figure {
   readonly snows = new Spring(0, 12, 7)
   readonly dark = new Spring(0, 14, 7.5)
   way: WayId
+  /** On its way by itself: how far, in how many seconds, and what is done once it is there. */
+  private trip: { k: number; seconds: number; there: () => void } | null = null
   private readonly picture: Picture
   private t = 0
   constructor(way: WayId, says: string) {
@@ -53,7 +55,23 @@ export class Land implements Figure {
   get el(): HTMLCanvasElement {
     return this.picture.el
   }
+  /** It sets out, and is there after so long: over the snow more slowly. */
+  leaves(seconds: number, there: () => void = () => undefined): void {
+    this.on.at(0.001)
+    this.trip = { k: 0.001, seconds, there }
+  }
+  private travels(dt: number): void {
+    const { trip } = this
+    if (!trip) return
+    const inSnow = this.snows.x > 0.3 && Math.abs(trip.k - 0.5) < 0.16
+    trip.k = Math.min(1, trip.k + (dt / trip.seconds) * (inSnow ? 0.45 : 1))
+    this.on.at(trip.k)
+    if (trip.k < 1) return
+    this.trip = null
+    trip.there()
+  }
   draw(dt: number): void {
+    this.travels(dt)
     this.t += this.snows.x > 0.01 ? dt : 0
     for (const one of [this.up, this.laid, this.on, this.snows, this.dark]) one.step(dt)
     this.picture.shows((ratio) => this.scene(ratio))

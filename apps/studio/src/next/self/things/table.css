@@ -538,6 +538,15 @@
 .self-thing[data-mini][data-ready] {
   box-shadow: var(--vn-shadow-self-ready);
 }
+/* Beside another one it is narrow: the picture is as high as it is wide, and no higher. */
+@container sheet (max-width: 560px) {
+  .self-explains .self-in {
+    padding: 24px 28px 20px;
+  }
+  .self-explains .self-figure {
+    height: min(46cqi, 34vh);
+  }
+}
 .self-thing[data-mini][data-called] {
   z-index: 3;
   box-shadow: var(--vn-shadow-self-called);

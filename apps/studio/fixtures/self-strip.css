@@ -19,6 +19,10 @@
 .tale:not([open]) {
   width: auto;
 }
+/* It is about the person’s own space: in a project it would only be over what is there. */
+:root:has(.shell) .tale {
+  display: none;
+}
 .tale summary {
   padding: 2px 6px;
   cursor: pointer;

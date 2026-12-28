@@ -121,8 +121,8 @@ export const WEEK: WeekendContent = {
   hours: { from: 9, to: 21 },
   wide: 640,
   blocks: [
-    { id: 'make', day: 0, from: 10, len: 3, name: 'Make the gears', note: 'Cut, sand, try' },
-    { id: 'paint', day: 0, from: 15, len: 1.5, name: 'Paint them', tint: 'mint' },
+    { id: 'make', day: 0, from: 10, len: 3, name: 'Make the gears', note: 'Cut, sand, try', home: true },
+    { id: 'paint', day: 0, from: 15, len: 1.5, name: 'Paint them', tint: 'mint', home: true },
     { id: 'train', day: 1, from: 17.7, len: 2.3, name: 'Train to Inés', kind: 'train', way: 'there', sure: true },
     { id: 'party', day: 2, from: 15, len: 3, name: 'Leo is seven', tint: 'cream' },
   ],

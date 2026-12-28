@@ -111,7 +111,7 @@
   display: none;
 }
 
-@media (max-width: 719px) {
+@container sheet (max-width: 620px) {
   .self-post .self-in {
     padding: 16px;
   }

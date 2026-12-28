@@ -133,15 +133,19 @@ async function moves(id: string, to: number, ms: number, a: Going): Promise<void
   const from = works.amount(id)
   herTo(() => works.knob(id))
   await pause(620, a)
-  const began = performance.now()
+  const [began, version] = [performance.now(), works.at]
+  // Moved by hand meanwhile, or looked at as it was before, it is theirs: she lets go of it.
+  let was = works.amount(id)
+  const isHers = () => works.at === version && works.amount(id) === was
   try {
-    for (let k = 0; k < 1; k = Math.min(1, (performance.now() - began) / ms)) {
-      works.uses(id, Math.round((from + (to - from) * k * k * (3 - 2 * k)) * 10) / 10)
+    for (let k = 0; k < 1 && isHers(); k = Math.min(1, (performance.now() - began) / ms)) {
+      was = Math.round((from + (to - from) * k * k * (3 - 2 * k)) * 10) / 10
+      works.uses(id, was)
       await pause(32, a)
     }
   } finally {
     // Whatever cuts in, it is as it was asked.
-    works.uses(id, to)
+    if (isHers()) works.uses(id, to)
   }
 }
 export async function turnsAt(to: number, a: Going): Promise<void> {

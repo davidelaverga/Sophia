@@ -45,6 +45,9 @@ function makesOptions(): Options {
     takes: (id) => {
       if (isWay(id)) follows('y15', (a) => goesBy(id, a))()
     },
+    over: (id) => {
+      if (isWay(id) && optionsNow()) goesOut(id, makesOptions())
+    },
   })
   adds(options)
   return options
@@ -57,6 +60,14 @@ async function laysOut(which: WayId, options: Options, a: Going): Promise<void> 
   options.comes(which)
   await pause(420, a)
   land.laid.to(1)
+}
+/** How long each is on its way, beside the others: as their hours are, so that one sees which is there first. */
+const LASTS: Readonly<Record<WayId, number>> = { train: 4.6, car: 4.7, bus: 9 }
+const beside = (at: { x: number; y: number } | null) => at && { x: at.x, y: at.y - 20 }
+const goesOut = (id: WayId, options: Options) =>
+  lands[id].leaves(LASTS[id], () => nudge(options.one(id)?.querySelector('dl > :nth-child(2)')))
+function setsOut(options: Options): void {
+  for (const { id } of places.WAYS_THERE) goesOut(id, options)
 }
 export async function goesThere(a: Going): Promise<void> {
   if (tripNow()) {
@@ -72,7 +83,8 @@ export async function goesThere(a: Going): Promise<void> {
     for (const { id } of places.WAYS_THERE) await laysOut(id, options, a)
     await pause(500, a)
   }
-  const to = (id: WayId) => () => herTo(() => lands[id].at('laid'))
+  setsOut(options)
+  const to = (id: WayId) => () => herTo(() => beside(lands[id].at('here')))
   await tells('z22', a, {
     train: to('train'),
     snow: () => {
@@ -106,6 +118,11 @@ export async function goesThere(a: Going): Promise<void> {
 }
 
 /* ── The one that is taken ── */
+/** By it, over its middle: what is written there is read as she speaks of it. */
+const over = (el: Element | null | undefined) => () => {
+  const r = el?.getBoundingClientRect()
+  return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top - 13 } : null
+}
 function makesTrip(): Trip {
   const is = tripNow()
   if (is) return is
@@ -145,6 +162,8 @@ export async function goesBy(by: WayId, a: Going): Promise<void> {
   if (by !== 'train') {
     trip.comes('sky')
     trip.keep('sophia', by === 'car' ? 'By car, over the pass' : 'By bus')
+    await pause(700, a)
+    await along(trip, 4200, a)
     if (by === 'car') hers('rest', 'would leave a little earlier: there’s snow')
     note(`Went over the way by ${by}`)
     return
@@ -153,10 +172,10 @@ export async function goesBy(by: WayId, a: Going): Promise<void> {
   await Promise.all([
     along(trip, 5200, a),
     tells('z23', a, {
-      home: () => points(trip.piece('stops').firstElementChild, 12),
+      home: () => herTo(over(trip.piece('stops').firstElementChild)),
       below: () => {
         trip.comes('sky')
-        points(trip.piece('sky').querySelector('li:nth-child(3)'), 6)
+        herTo(over(trip.piece('sky').querySelector('li:nth-child(3)')))
       },
     }),
   ])
@@ -259,7 +278,7 @@ async function grows(a: Going): Promise<void> {
     const tint = tintOf(one.id)
     return { ...one, day: places.DAY_OF[one.day] ?? one.day, ...(tint && { tint }) }
   })
-  week.grows({ days, hours, blocks: [...mine, ...blocks] })
+  week.grows({ days, hours, blocks: [...mine, ...blocks] }, places.DAY_OF)
   await pause(500, a)
   for (const { id } of blocks) {
     week.arrives(id)
@@ -275,13 +294,13 @@ async function movesTrain(a: Going): Promise<void> {
   await pause(500, a)
   await tells('z24', a, {
     dentist: () => {
-      points(week.blockEl('dentist'), -14)
+      points(week.blockEl('dentist'), 4)
       nudge(week.blockEl('dentist'))
     },
     next: () => {
       goes.leaves = places.NEXT_TRAIN
       week.sets('train', { from: places.NEXT_TRAIN })
-      points(week.blockEl('train'), -14)
+      points(week.blockEl('train'), 4)
     },
   }).finally(() => {
     goes.leaves = places.NEXT_TRAIN

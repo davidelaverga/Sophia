@@ -40,6 +40,7 @@ export const thereNow = (): There => ({
   speed: toyNow()?.amount('speed') ?? 0.6,
   teeth: toy.teeth,
   look: { small: toy.look.small, big: toy.look.big },
+  days: weekNow()?.dayNames,
 })
 
 /* ── Which one? ── */
@@ -73,8 +74,23 @@ function whenIs(): string {
   const block = weekNow()?.blocks.find(({ id }) => id === 'make')
   if (!block) return 'There’s no day for it yet.'
   const hour = `${String(Math.floor(block.from))}:${block.from % 1 === 0 ? '00' : '30'}`
-  return `${['Saturday the 9th', 'Friday the 15th', 'Saturday the 16th'][block.day] ?? 'That day'}, from ${hour}.`
+  return `${dayOf(block.day)}, from ${hour}.`
 }
+const WHOLE = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+/** «Sat 9», as one says it. */
+function dayOf(day: number): string {
+  const [name = '', nth = ''] = (weekNow()?.dayNames[day] ?? '').split(' ')
+  return `${WHOLE.find((one) => one.startsWith(name.slice(0, 3))) ?? 'That day'} the ${nth}th`
+}
+/** Those there are, where one is asked for that isn’t. */
+function daysThere(): string {
+  const all = (weekNow()?.dayNames ?? []).map((_, i) => dayOf(i))
+  const final = all.at(-1) ?? ''
+  return all.length > 5
+    ? `It goes from ${all[0] ?? ''} to ${final}.`
+    : `It has ${all.slice(0, -1).join(', ')} and ${final}.`
+}
+const clockOf = (hour: number) => `${String(Math.floor(hour))}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`
 const TELLS: Readonly<Record<Extract<Want, { does: 'tell' }>['what'], () => string>> = {
   size: () =>
     `The big one is ${String(across(24))} millimetres across, and the small one ${String(across(toy.teeth))}. All of it fits on a page.`,
@@ -84,7 +100,11 @@ const TELLS: Readonly<Record<Extract<Want, { does: 'tell' }>['what'], () => stri
     return `The small one goes round ${times === 2 ? 'twice' : `${String(times)} times`} for each turn of the big one.`
   },
   print: () => 'Yes. Each sheet fits on an ordinary page: print them at their real size, and not fitted to it.',
-  train: () => 'On Friday the 15th, at 17:42. It gets in at 20:00.',
+  train: () => {
+    const train = weekNow()?.blocks.find(({ id }) => id === 'train')
+    const leaves = train?.from ?? 17.7
+    return `On Friday the 15th, at ${clockOf(leaves)}. It gets in at ${clockOf(leaves + 2.3)}.`
+  },
   long: () =>
     `About ${toy.teeth > 10 ? 'three and a half' : toy.teeth < 10 ? 'two and a half' : 'three'} hours to cut and sand them.`,
   cost: () => 'I haven’t looked up what anything costs.',
@@ -174,7 +194,7 @@ async function movesBlock({ block, day, by, to }: Extract<Want, { does: 'move' }
   if (!week || !is) return
   opens('week')
   if (day === NOT_IN_PLAN) {
-    await writes('That day isn’t in this plan. It has Saturday the 9th, Friday the 15th and Saturday the 16th.', a)
+    await writes(`That day isn’t in this plan. ${daysThere()}`, a)
     return
   }
   hers('write', `is moving “${is.name}”`)

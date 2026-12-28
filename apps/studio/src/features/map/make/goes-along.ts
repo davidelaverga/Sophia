@@ -28,11 +28,14 @@ export function goesAlong(of: string, picture: HTMLCanvasElement): void {
   document.body.append(el)
   along = { of, el, from }
   waits = setTimeout(arrived, MOST)
+  // One went back, or somewhere else: it was going nowhere then. Not as one sets out.
+  setTimeout(() => window.addEventListener('popstate', arrived), 0)
 }
 export const alongNow = (): Along | null => along
 /** The place has it now: what was on its way goes from over it. */
 export function arrived(): void {
   clearTimeout(waits)
+  window.removeEventListener('popstate', arrived)
   const is = along
   along = null
   if (!is) return

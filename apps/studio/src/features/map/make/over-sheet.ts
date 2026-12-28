@@ -3,7 +3,7 @@
 import type { Box, Page, Row, Word } from '../set/ink.ts'
 import type { Known } from '../set/knows.ts'
 import { column, tagWord } from './column.ts'
-import { leafKey, placeKey, placeOf, SHEET_KEY, spreadOf, turnsTo, versionKey } from './doing.ts'
+import { commentKey, leafKey, placeKey, placeOf, SHEET_KEY, spreadOf, turnsTo, versionKey } from './doing.ts'
 import { isBook, round, type Rect } from './laid.ts'
 import { placed, type Sheet } from './on-sheet.ts'
 
@@ -90,6 +90,15 @@ export function notes(on: Sheet): Layer {
 const PAST = 54
 const elsewhereAt = ({ x, w }: Rect, wide: number, nth: number, s: number) =>
   nth % 2 === 0 ? x + w / 2 + PAST * s : x + w / 2 - PAST * s - wide
+/** Their words on that part are read just now, with their name: that they are at it isn’t said again. */
+const speaks = ({ m, over, doing }: Sheet, name: string, place: string): boolean =>
+  m.notes.some(
+    (n) =>
+      n.kind === 'comment' &&
+      n.who === name &&
+      n.place === place &&
+      (over === commentKey(n.id) || doing.comment === n.id),
+  )
 /** Whoever is at it has their name at what they point at; at another page, under the book, and a press goes there. */
 export function hands(on: Sheet): Layer {
   const { m, s, measure, laid } = on
@@ -107,12 +116,14 @@ export function hands(on: Sheet): Layer {
       const tag = at
         ? { x: at.x + at.w - wide + 5 * s, y: at.y + at.h - 6 * s, w: wide, h: 18 * s }
         : { x: elsewhereAt(open, wide, nth++, s), y: open.y + open.h + 1.5 * s, w: wide, h: 18 * s }
+      const own: readonly Box[] = at ? [{ id: `hand ${actor} on`, ...about(at, 2.5 * s), r: 8 * s, line: 'you' }] : []
+      if (speaks(on, name, id)) return { boxes: own, words: [], rows: [] }
       const box: Box = { id: `hand ${actor}`, ...tag, r: 9 * s, fill: 'you' }
       const word = tagWord(`hand ${actor}`, says, tag, size)
       if (!at)
         return { boxes: [box], words: [word], rows: [{ key: leafKey(leaf), ...tag, kind: 'part', look: 'rests' }] }
       return {
-        boxes: [{ id: `hand ${actor} on`, ...about(at, 2.5 * s), r: 8 * s, line: 'you' }, box],
+        boxes: [...own, box],
         words: [word],
         rows: [],
       }

@@ -43,6 +43,8 @@ export interface There extends Meant {
   teeth: number
   /** The paint there is on each; null where there is none. */
   look: Readonly<Record<PartId, string | null>>
+  /** The days of the week that is there, by their names. */
+  days?: readonly string[] | undefined
 }
 
 /* ── What is wanted, a kind to each ── */
@@ -146,11 +148,26 @@ const madeOf: Reads = (text) => {
     ? { does: 'made', of: a }
     : null
 }
-const DAYS: readonly (readonly [RegExp, number])[] = [
-  [/\b(?:9th|ninth|saturday)\b/u, 0],
-  [/\b(?:15th|fifteenth|friday)\b/u, 1],
-  [/\b(?:16th|sixteenth)\b/u, 2],
+/** The days there are until her calendar has more. */
+export const THREE_DAYS: readonly string[] = ['Saturday 9', 'Friday 15', 'Saturday 16']
+const WEEKDAY = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today)\b/u
+const NTH = /\b(\d{1,2})(?:st|nd|rd|th)\b/u
+const IN_WORDS = [
+  'ninth',
+  'tenth',
+  'eleventh',
+  'twelfth',
+  'thirteenth',
+  'fourteenth',
+  'fifteenth',
+  'sixteenth',
+  'seventeenth',
 ]
+const nthIn = (text: string): number | null => {
+  const word = IN_WORDS.findIndex((one) => new RegExp(`\\b${one}\\b`, 'u').test(text))
+  const said = NTH.exec(text)?.[1]
+  return said ? Number(said) : word < 0 ? null : word + 9
+}
 const BLOCKS: readonly (readonly [string, RegExp])[] = [
   ['paint', /\bpaint(?:ing)?\b/u],
   ['make', /\b(?:gears?|cut(?:ting)?|mak(?:e|ing))\b/u],
@@ -174,15 +191,22 @@ function hoursIn(text: string): number {
 }
 /** `NOT_IN_PLAN`: a day it speaks of, which isn’t one of those there. */
 export const NOT_IN_PLAN = -1
-const dayIn = (text: string): number | null =>
-  /\b(?:sunday|monday|tuesday|wednesday|thursday|tomorrow|today)\b/u.test(text)
-    ? NOT_IN_PLAN
-    : (DAYS.find(([is]) => is.test(text))?.[1] ?? null)
+function dayIn(text: string, days: readonly string[]): number | null {
+  const [weekday, nth] = [WEEKDAY.exec(text)?.[1], nthIn(text)]
+  if (!weekday && nth === null) return null
+  // By its name, its number, or both: the first there is of that name.
+  const at = days.findIndex(
+    (day) =>
+      (nth === null || day.endsWith(` ${String(nth)}`)) &&
+      (!weekday || day.slice(0, 3).toLowerCase() === weekday.slice(0, 3)),
+  )
+  return at < 0 ? NOT_IN_PLAN : at
+}
 const moves: Reads = (text, there) => {
   const isPlan = isOf(there, 'week') && /\b(?:do it|do that|start|begin|on)\b/u.test(text)
   if (!isPlan && !/\b(?:move|put|shift|earlier|later|bring|push|start (?:cutting|painting|making))\b/u.test(text))
     return null
-  const [day, by, hour] = [dayIn(text), hoursIn(text), hourIn(text)]
+  const [day, by, hour] = [dayIn(text, there.days ?? THREE_DAYS), hoursIn(text), hourIn(text)]
   if (day === null && by === 0 && hour === null) return null
   if (!there.has.includes('week')) return { does: 'missing', id: 'week' }
   return { does: 'move', block: BLOCKS.find(([, is]) => is.test(text))?.[0] ?? null, day, by, to: hour }

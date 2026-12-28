@@ -21,6 +21,8 @@
 :is(.places[data-face], .vh-home[data-boards]) {
   --self-scheme: light;
   --self-soft: var(--hb-soft);
+  /* On the page itself, which takes the colours of what is open: read over any of them, and under the shade of what stands on it. */
+  --self-soft-page: #45434d;
   --self-yours: #8f4714;
   --self-line: rgb(30 28 44 / 0.1);
   /* The person's own voice, as it is heard. */
@@ -150,6 +152,7 @@
 :is(.places[data-face], .vh-home[data-boards])[data-evening] {
   --self-scheme: dark;
   --self-soft: #b3aeab;
+  --self-soft-page: #c4bfbb;
   --self-yours: #f0a468;
   --self-line: rgb(255 255 255 / 0.12);
   --self-voice: #f0a468;

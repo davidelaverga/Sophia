@@ -4,6 +4,8 @@
 
 /* They are paper, and what is on them is set as on paper: not as the rest of the page is (app/theme.css). */
 .self-thing {
+  /* What is on it is by how wide it is, and not by how wide the window is: two of them beside each other are narrow in any. */
+  container: sheet / inline-size;
   position: absolute;
   left: 0;
   top: 0;
@@ -357,17 +359,39 @@
 .self-days {
   position: relative;
   display: grid;
+  --gap: 12px;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: var(--gap);
+  transition: grid-template-columns var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
 }
-.self-day {
-  border-radius: 16px;
+.self-weekend:not(.live-week) .self-day {
+  container: day / inline-size;
+  min-width: 0;
 }
 .self-day h3 {
   height: 30px;
   color: inherit;
   font-size: var(--self-text-label);
   font-weight: var(--self-strong);
+  white-space: nowrap;
+}
+/* Less room, less of its name; and in a sliver of a day only which one it is. */
+@container day (max-width: 92px) {
+  .self-day h3 span {
+    font-size: 0;
+  }
+  .self-day h3 span::after {
+    content: attr(data-short);
+    font-size: var(--self-text-note);
+  }
+}
+@container day (max-width: 38px) {
+  .self-day h3 {
+    text-align: center;
+  }
+  .self-day h3 span {
+    display: none;
+  }
 }
 .self-day::after {
   content: '';
@@ -409,6 +433,7 @@
     scale var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-arrives),
     top var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-word),
     left var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-word),
+    width var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-word),
     background var(--vn-motion-duration-self-word),
     box-shadow var(--vn-motion-duration-self-press);
 }
@@ -418,6 +443,19 @@
 }
 .self-block strong {
   font-weight: var(--self-strong);
+}
+/* What there is no room for goes to the next column, which is out of it: a line is there whole, or not at all. */
+.self-weekend:not(.live-week) .self-block:not([data-kind='free']) {
+  flex-flow: column wrap;
+  column-gap: 40px;
+}
+.self-weekend:not(.live-week) .self-block > * {
+  width: 100%;
+}
+/* A short one has its name and its hour, and less round them. */
+.self-weekend:not(.live-week, [data-many]) .self-block[data-short] {
+  padding-block: 4px;
+  line-height: 1.24;
 }
 /* With no room for all of it, what is said besides goes, and not half of it. */
 .self-block[data-short] em {
@@ -442,14 +480,18 @@
 /* What it rests on is said once, over it, with what can be done where that is missing. */
 .self-weekend .self-from-where {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
   margin-bottom: 14px;
   padding: 10px 10px 10px 16px;
   border-radius: 16px;
   background: var(--self-day);
   font-size: var(--self-text-label);
+}
+.self-from-where p {
+  flex: 1 1 200px;
 }
 .self-weekend .self-from-where[hidden] {
   display: none;
@@ -467,16 +509,27 @@
   white-space: nowrap;
 }
 .self-weekend[data-many] .self-days {
-  gap: 8px;
+  --gap: 7px;
+  --in: 4px;
 }
 .self-weekend[data-many] :is(.self-block, .self-day h3) {
   font-size: var(--self-text-note);
 }
 .self-weekend[data-many] .self-block {
+  container: block / inline-size;
   margin: 0 2px;
-  padding: 6px 8px;
+  padding: 6px;
 }
 /* An hour of one of many days has room for one line: its name, as far as it goes. */
+/* What there is no room to read is only seen to be there: it has its name for whoever asks (weekend.ts). */
+@container block (max-width: 26px) {
+  .self-block > * {
+    display: none;
+  }
+}
+.self-weekend[data-many] .self-block[data-line] .self-when {
+  display: none;
+}
 .self-weekend[data-many] .self-block[data-line] strong {
   flex: none;
   overflow: hidden;
@@ -659,7 +712,7 @@
     padding: 20px 14px;
   }
   .self-days {
-    gap: 8px;
+    --gap: 8px;
   }
   .self-blocks :is(.self-block, .self-ghost) {
     padding: 5px 7px;
@@ -678,5 +731,21 @@
   .self-made *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+/* Two beside each other, or a phone. */
+@container sheet (max-width: 560px) {
+  .self-weekend .self-in {
+    padding: 22px 16px;
+  }
+  .self-days {
+    --gap: 8px;
+  }
+  .self-weekend[data-many] .self-days {
+    --gap: 3px;
+  }
+  .self-weekend[data-many] .self-block {
+    padding: 5px;
+    border-radius: 8px;
   }
 }

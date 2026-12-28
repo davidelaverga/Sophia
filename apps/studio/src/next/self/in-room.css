@@ -1,29 +1,21 @@
-/* What she says to one alone as they come into a room (InRoom.tsx): under the board, with the measures that hold in all of the page (theme/panel.css), over nothing that is pressed. */
+/* What she says to one alone as they come into a room (InRoom.tsx): on the room's foot, which comes up under it (features/voice/Ledge.tsx), so it has no surface of
+   its own; and it is over nothing that is pressed. */
 .in-room {
-  position: fixed;
-  z-index: 6;
-  bottom: 132px;
+  position: absolute;
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + 14px);
   left: 50%;
+  z-index: 8;
   display: grid;
-  gap: 3px;
+  gap: 2px;
+  box-sizing: border-box;
   width: max-content;
-  max-width: min(560px, 100vw - 48px);
-  padding: 15px 24px 14px;
-  border-radius: 24px;
-  background: var(--panel-paper);
-  box-shadow: var(--vn-shadow-panel);
-  color: var(--panel-ink);
+  max-width: min(560px, 100% - 28px);
+  padding: 14px 26px 8px;
+  border-radius: 26px;
+  color: var(--text);
   text-align: center;
   pointer-events: none;
   translate: -50% 0;
-  animation: in-room-comes var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel) backwards;
-  transition:
-    opacity var(--vn-motion-duration-panel) var(--vn-motion-easing-panel),
-    translate var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel);
-}
-.in-room[data-goes] {
-  opacity: 0;
-  translate: -50% 8px;
 }
 .in-room p {
   margin: 0;
@@ -37,24 +29,18 @@
   transition: opacity var(--vn-motion-duration-panel) var(--vn-motion-easing-panel);
 }
 .in-room small {
-  color: var(--panel-soft);
+  color: var(--text-2);
   font-size: 13px;
 }
-@keyframes in-room-comes {
-  from {
-    opacity: 0;
-    translate: -50% 14px;
-  }
-}
-/* Over what is said of the thing, which is under its picture there. */
-@media (max-width: 719px) {
+/* On a phone what is said of the thing is where this comes: one after the other. */
+@media (max-width: 600px) {
   .in-room {
-    bottom: 372px;
-    padding: 12px 18px;
+    bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 18px);
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .in-room {
-    animation: none;
+  .in-room p {
+    font-size: 17px;
+  }
+  .room-stage:has(> .in-room) > .made-said {
+    visibility: hidden;
   }
 }

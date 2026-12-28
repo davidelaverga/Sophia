@@ -19,15 +19,17 @@ export interface OptionsContent extends About {
   /** Where what is said of them is from. */
   from: string
   takes: (id: string) => void
+  /** The pointer is over that one: it may show how it goes. */
+  over?: (id: string) => void
 }
 export class Options extends Sheet<string> {
   private readonly content: OptionsContent
   private readonly all = make('div', { class: 'self-options' })
   private taken = ''
 
-  constructor(space: Space, { options, asks, title, from, takes, ...about }: OptionsContent) {
+  constructor(space: Space, { options, asks, title, from, takes, over, ...about }: OptionsContent) {
     super(space, about, 'self-options-made', 980)
-    this.content = { ...about, options, asks, title, from, takes }
+    this.content = { ...about, options, asks, title, from, takes, ...(over && { over }) }
     this.all.style.setProperty('--many', String(options.length))
     this.all.append(...options.map((one) => this.option(one)))
     this.el.append(
@@ -40,6 +42,8 @@ export class Options extends Sheet<string> {
     const lines = says.map((is, i) => make('div', {}, make('dt', {}, asks[i] ?? ''), make('dd', {}, is)))
     button.append(make('div', { class: 'self-figure' }, figure.el), make('strong', {}, name), make('dl', {}, ...lines))
     button.addEventListener('click', () => takes(id))
+    // By a hand that only passes over it, and not by a finger that presses it.
+    button.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && this.content.over?.(id))
     return button
   }
   one(id: string): HTMLElement | null {

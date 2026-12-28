@@ -166,3 +166,27 @@ describe('where it is let go', () => {
   })
   it('tells the quarters as well', () => assert.equal(clock(8.25), '8:15'))
 })
+
+describe('what is done at home', () => {
+  const at = { day: 1, from: 17.5, len: 2.5 }
+  const week: Plan = {
+    days: ['Sat 9', 'Fri 15', 'Sat 16'],
+    hours: { from: 9, to: 21 },
+    blocks: [
+      { id: 'make', day: 0, from: 10, len: 3, name: 'Make the gears', home: true, sure: true },
+      { id: 'train', ...at, name: 'Train', kind: 'train', way: 'there', sure: true },
+    ],
+  }
+  it('is done before they leave, also on that day', () => {
+    assert.equal(fits(week, { id: 'make', day: 1, from: 10 }).no, false)
+  })
+  it('isn’t, once they have left', () => {
+    for (const late of [
+      { day: 1, from: 16 },
+      { day: 2, from: 10 },
+    ]) {
+      const is = fits(week, { id: 'make', ...late })
+      assert.equal(is.no && is.says, 'You’ll have left by then')
+    }
+  })
+})

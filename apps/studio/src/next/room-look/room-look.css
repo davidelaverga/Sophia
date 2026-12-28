@@ -680,3 +680,16 @@
 :is(.room-stage[data-set]:not([data-clear]), .map[data-office]) .ledge-goo > div {
   background: var(--vn-color-ledge-office);
 }
+
+/* What a control says in words isn't said again over it: only its key is there, and with no key there is nothing to say (packages/ui, Tip.tsx). */
+:root[data-next-room] .tip[data-said] {
+  & > span {
+    display: none;
+  }
+  &:has(kbd) {
+    padding: 5px 6px;
+  }
+  &:not(:has(kbd)) {
+    display: none;
+  }
+}

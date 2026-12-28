@@ -18,6 +18,8 @@ export interface Block {
   open?: readonly { day: number; from: number; until: number }[] | null | undefined
   /** For a way that is no train: how it is said that it begins and that one is there, and why it can't be moved by hand. */
   goes?: { leaves: string; arrives: string; why?: string | undefined } | undefined
+  /** It is done where they set out from, and not where they go to: before the train, or never. */
+  home?: boolean | undefined
   /** Its hour was looked up. */
   sure: boolean
 }
@@ -98,6 +100,17 @@ function closed(days: readonly string[], b: Block, { day, from }: Move): Refused
     )
   return null
 }
+/** They have left by then. */
+function gone({ days, blocks }: Plan, b: Block, { day, from }: Move): Refused | null {
+  const there = blocks.find((x) => x.way === 'there')
+  if (!there) return null
+  return day > there.day || (day === there.day && from + b.len > there.from)
+    ? no(
+        'You’ll have left by then',
+        `${there.goes?.leaves ?? 'The train leaves'} on ${dayName(days, there.day)} at ${clock(there.from)}. ${LEFT}`,
+      )
+    : null
+}
 /** One is still on the way there, or on the way home already. */
 function away({ days, blocks }: Plan, b: Block, { day, from }: Move): Refused | null {
   const [there, back] = [blocks.find((x) => x.way === 'there'), blocks.find((x) => x.way === 'back')]
@@ -114,7 +127,7 @@ function away({ days, blocks }: Plan, b: Block, { day, from }: Move): Refused | 
   return null
 }
 const refused = (plan: Plan, b: Block, to: Move): Refused | null =>
-  b.kind === 'train' ? leaves(b) : (closed(plan.days, b, to) ?? away(plan, b, to))
+  b.kind === 'train' ? leaves(b) : (closed(plan.days, b, to) ?? (b.home ? gone : away)(plan, b, to))
 
 /** What a move does to the rest, or why it can't be. */
 export function fits(plan: Plan, to: Move): Fits | Refused {

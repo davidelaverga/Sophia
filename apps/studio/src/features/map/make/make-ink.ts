@@ -100,6 +100,8 @@ export function choices(m: Making, doing: Doing): readonly { act: string; label:
     { act: 'rest', label: `Back to ${now}`, first: false },
   ]
 }
+/** Round its words, and from each to the next: the longest two there are beside each other fit on one line, and all of them on two. */
+const PRESS = { pad: 22, gap: 6 }
 /** From its left; what the line has no room for is under the rest. */
 function presses(m: Making, { doing, over }: Shown, { s, measure }: On, down: number): Layer {
   const size = 13.5 * s
@@ -109,11 +111,11 @@ function presses(m: Making, { doing, over }: Shown, { s, measure }: On, down: nu
     choices(m, doing)
       .filter(({ act }) => act !== 'compare')
       .map(({ act, label, first }): Layer => {
-        const w = measure(label, size, 500) + 26 * s
+        const w = measure(label, size, 500) + PRESS.pad * s
         if (x + w > (LEFT.x + LEFT.w) * s + 2) [x, y] = [LEFT.x * s, y + 38 * s]
         const look = lookFor(act, over)
         const at = { x, y, w, h: 32 * s }
-        x += w + 8 * s
+        x += w + PRESS.gap * s
         const ink = first || look !== 'rests' ? 'on' : 'ink'
         const middle = { x: at.x + w / 2, y: y + 20.6 * s, from: 'middle' } as const
         return {

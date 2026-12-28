@@ -2,6 +2,7 @@
 // too, and it is the same piece wherever it goes. React says what there is (SelfSpace.tsx); here is only where it is seen.
 import type { Item, Laid, Place } from './views.ts'
 import { calm } from '../../features/home/moves.ts'
+import { Dissolves } from './dissolves.ts'
 import { Dye } from './dye.ts'
 import { css, shown } from './hues.ts'
 import { BALL, CANVAS } from './orb.ts'
@@ -44,6 +45,8 @@ const SAID = '.self-line > *, .self-short, .self-why, .self-allow, .self-acts > 
 const ELSEWHERE = 90
 /** For so long what was pressed may become what one said. */
 const PRESSED = 400
+/** Narrower than that what is on it isn't read. */
+const READ = 240
 /** The key of what is on its way (conversation-view.ts), and how long it takes to go back. */
 export const SENDING = 'sending'
 const BACK = 460
@@ -97,6 +100,7 @@ export class Stage {
   private readonly scroll = new Spring(0, 130, 22)
   private readonly eye = new Eye()
   private readonly dye = new Dye()
+  private readonly was: Dissolves
 
   constructor(parts: Parts, live: Live) {
     this.parts = parts
@@ -106,6 +110,7 @@ export class Stage {
     this.says = new Turns(parts.her, SAID)
     this.offers = new Turns(parts.choices, 'button')
     this.does = new Turns(parts.margin, ':scope > *')
+    this.was = new Dissolves(parts.root)
     const follow = (e: PointerEvent) => {
       const { left, top } = parts.root.getBoundingClientRect()
       Object.assign(this.pointer, { x: e.clientX - left, y: e.clientY - top, on: e.pointerType !== 'touch' })
@@ -115,6 +120,7 @@ export class Stage {
       cancelAnimationFrame(this.frame)
       window.removeEventListener('pointermove', follow)
       this.presence.light.stop()
+      this.was.stops()
       this.lit.style.removeProperty('--feels')
     }
     this.frame = requestAnimationFrame((at) => this.step(at))
@@ -167,7 +173,11 @@ export class Stage {
     const comes = between((performance.now() - this.comes - 300) / 260)
     for (const item of items) this.placesOne(item, laid, 0, item.thing ? 1 : comes)
     const gone = new Set(items.map((item) => item.key))
-    for (const key of this.pos.keys()) if (!gone.has(key)) this.pos.delete(key)
+    for (const key of this.pos.keys()) {
+      if (gone.has(key)) continue
+      this.pos.delete(key)
+      this.was.ends(key)
+    }
     if (first) this.scroll.at(laid.roll?.to ?? 0)
   }
   /** What is by her name changes where it is; and with her elsewhere, it is said there. */
@@ -271,13 +281,15 @@ export class Stage {
     pos.to({ x, y, s, o, g: 1 })
   }
   /** What is on it is laid out for another width, or there is more of it or less: it goes there from as large as it was seen. */
-  private sized({ el, thing }: Item, pos: Pos): void {
+  private sized({ key, el, thing }: Item, pos: Pos): void {
     if (!thing) return
     const [wide, tall] = [el.offsetWidth, el.offsetHeight]
     const was = { wide: Number(el.dataset['wide'] ?? wide), tall: Number(el.dataset['tall'] ?? tall) }
     Object.assign(el.dataset, { wide: String(wide), tall: String(tall) })
     if (wide === 0 || tall === 0) return
     const seen = was.tall * pos.get('s') * pos.get('g')
+    // Only what is seen, and as large as it is read.
+    if (pos.get('o') > 0.3 && was.wide * pos.get('s') > READ) this.was.begins(key, el, was)
     if (Math.abs(was.wide - wide) > 1) pos.at({ s: (pos.get('s') * was.wide) / wide })
     // What has no paper is only smaller or larger: nothing of it is drawn out.
     const g = thing.keepsShape ? 1 : seen / (tall * pos.get('s'))
@@ -422,7 +434,8 @@ export class Stage {
     const seen = laid.at.has(item) || this.carried.has(item.key) ? o : goneBy(o)
     const tall = item.thing ? grows(item.el, pos.get('g')) : 1
     item.el.style.transform = to(x, y, s, s * tall)
-    item.el.style.opacity = String(seen)
+    const now = item.thing ? this.was.draws(item.key, item.el, { x: px(x), y: px(y), s, o: seen }, dt) : 1
+    item.el.style.opacity = String(seen * now)
     item.el.style.visibility = seen < 0.02 ? 'hidden' : ''
     if (!item.thing) return
     const tab = this.tabs.get(item.key)

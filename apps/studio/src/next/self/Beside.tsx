@@ -172,7 +172,7 @@ function Takes({ thing, page, taste }: { thing: Thing; page: boolean; taste: Tas
       {thing.at > 0 && thing.comparable && !faces && <Compares thing={thing} />}
       <Taken {...{ thing, last }} />
       {last && taste && <Looks thing={thing} taste={taste} />}
-      <button type="button" onClick={closes}>
+      <button type="button" data-closes onClick={closes}>
         {page ? 'Done' : 'Close'}
       </button>
       {last && !thing.compares && thing.how && <How thing={thing} faces={faces} />}

@@ -60,11 +60,11 @@ export const CALENDAR = {
   days: DAYS,
   hours: { from: 9, to: 22 },
   blocks: [
-    theirs('lunch', 1, 13, 2, 'Lunch with Ana'),
-    theirs('review', 2, 10, 1.5, 'Design review'),
-    theirs('swim', 3, 19, 1, 'Swimming'),
-    theirs('keys', 4, 17, 1, 'Keys to the flat'),
-    theirs('call', 5, 11, 1, 'Call with Tomás'),
+    theirs('lunch', 1, 13, 2, 'Lunch'),
+    theirs('review', 2, 10, 1.5, 'Demo'),
+    theirs('swim', 3, 19, 1, 'Swim'),
+    theirs('keys', 4, 17, 1, 'Keys'),
+    theirs('call', 5, 11, 1, 'Call'),
     theirs('dentist', 6, 16.5, 1, 'Dentist'),
   ],
 } satisfies Pick<WeekendContent, 'days' | 'hours' | 'blocks'>

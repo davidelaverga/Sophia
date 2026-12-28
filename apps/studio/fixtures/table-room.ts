@@ -3,7 +3,7 @@
 import { openMaking } from '../src/features/map/make/open.ts'
 import { goesAlong } from '../src/features/map/make/goes-along.ts'
 import { asksRoom } from '../src/app/passage.ts'
-import { asks, herTo, note, opens } from '../src/next/self/acts.ts'
+import { asks, herTo, note, opens, rest } from '../src/next/self/acts.ts'
 import { directorNow } from '../src/next/self/director.ts'
 import { now } from '../src/next/self/store.ts'
 import { PROJECT } from './data.ts'
@@ -32,15 +32,15 @@ function drawsIt(line: string, teeth: number) {
   }
 }
 async function pictureOf(line: string, teeth: number): Promise<string> {
-  const { el, ...rest } = { el: document.createElement('div'), figure: new Gears(line, ONBOARD, { teeth, says: '' }) }
+  const { el, ...toyIn } = { el: document.createElement('div'), figure: new Gears(line, ONBOARD, { teeth, says: '' }) }
   Object.assign(el.style, { position: 'fixed', left: '-9999px', top: '0' })
-  Object.assign(rest.figure.el.style, { width: `${String(TOY_SIZE.w)}px`, height: `${String(TOY_SIZE.h)}px` })
-  el.append(rest.figure.el)
+  Object.assign(toyIn.figure.el.style, { width: `${String(TOY_SIZE.w)}px`, height: `${String(TOY_SIZE.h)}px` })
+  el.append(toyIn.figure.el)
   document.body.append(el)
   // Its teeth stand as they did when it left: it is the same one.
-  rest.figure.turning.like(gears.toy.turning)
-  rest.figure.draw(0)
-  const blob = await new Promise<Blob | null>((done) => rest.figure.el.toBlob(done))
+  toyIn.figure.turning.like(gears.toy.turning)
+  toyIn.figure.draw(0)
+  const blob = await new Promise<Blob | null>((done) => toyIn.figure.el.toBlob(done))
   el.remove()
   return blob ? URL.createObjectURL(blob) : ''
 }
@@ -72,8 +72,13 @@ async function goes(a: Going): Promise<void> {
   asksRoom()
   window.history.pushState(null, '', `/p/${PROJECT}/studio${window.location.search}`)
   window.dispatchEvent(new PopStateEvent('popstate'))
-  await untilIs(isRoom, a, 15_000)
+  const isThere = await untilIs(isRoom, a, 15_000)
   await pause(2400, a)
+  // One went back meanwhile: it is said there, or not at all.
+  if (!isThere || !isRoom()) {
+    rest()
+    return
+  }
   await tells('z27', a)
   await pause(600, a)
   directorNow()?.ends()
