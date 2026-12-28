@@ -79,18 +79,59 @@ const stops = {
       id: 'options-1',
       kind: 'options',
       name: 'Lunch, on the way',
-      says: 'Next to each other: Area Esino Est, Area Conero Ovest, Trattoria da Leo',
+      says: 'Area Esino Est, Area Conero Ovest, Trattoria da Leo. Area Esino Est: the only one with a separate restaurant; There at: about 13:45; Detour: none, on the motorway; What there is: restaurant meals and a bar; Open that day: 11:00 to 15:00 | Area Conero Ovest: There at: about 14:05; Detour: none, on the motorway; What there is: a grill and a market | Trattoria da Leo: vegetarian menu; There at: about 14:20; Detour: 10 minutes; Price: about 25 euros',
       isOpen: true,
       choices: [
-        { id: 'o1', says: '1. Area Esino Est: a rest area with a self-service restaurant and a bar' },
-        { id: 'o2', says: '2. Area Conero Ovest: a rest area with grilled food and a view of the hills' },
-        { id: 'o3', says: '3. Trattoria da Leo: a family trattoria with a vegetarian menu, ten minutes from the way' },
+        { id: 'options-1/o1', says: '1. Area Esino Est: a rest area with a self-service restaurant and a bar' },
+        { id: 'options-1/o2', says: '2. Area Conero Ovest: a rest area with grilled food and a view of the hills' },
+        {
+          id: 'options-1/o3',
+          says: '3. Trattoria da Leo: a family trattoria with a vegetarian menu, ten minutes from the way',
+        },
       ],
     },
   ],
   lines: [
     you('Can you find a place for lunch on the way?'),
     her('Here are three: two rest areas, and a trattoria ten minutes away. Which one do you like?'),
+  ],
+}
+/** They asked something about one of them, and what was looked up for that lies open now: the ones to choose from lie below. */
+const asked = {
+  ...stops,
+  table: [
+    ...stops.table.map((one) => ({ ...one, isOpen: false, wasOpen: one.id === 'options-1' })),
+    {
+      id: 'options-2',
+      kind: 'answer',
+      name: 'Area Esino Est',
+      says: 'Area Esino Est: A rest area on the motorway with a playground.; Playground: yes, next to the restaurant',
+      isOpen: true,
+      choices: [],
+    },
+  ],
+  lines: [...stops.lines, you('Is there a playground at the first one?'), her('Yes, right next to the restaurant.')],
+}
+/** The night out is in the trip already. */
+const settled = {
+  ...stops,
+  open: 'plan',
+  table: [
+    ...on('trip', 'week', 'trip'),
+    {
+      id: 'options-1',
+      kind: 'options',
+      name: 'After midnight in Ancona',
+      says: 'Night on the Piazza Roma. Night on the Piazza Roma: free; At your hour: 0:30 to 2:00',
+      isOpen: false,
+      choices: [
+        { id: 'options-1/o1', says: '1. Night on the Piazza Roma: music in the square (taken already)', isTaken: true },
+      ],
+    },
+  ],
+  lines: [
+    you('The risk of rain is low, so let’s add the night on the piazza to our trip.'),
+    her('The night on the Piazza Roma is in your trip now, from half past midnight until two.'),
   ],
 }
 /** An evening far away for one thing, and a party that was only found until now. */
@@ -172,7 +213,7 @@ const onlyOne = {
       name: 'After midnight in Ancona',
       says: 'Next to each other: Night on the Piazza Roma',
       isOpen: true,
-      choices: [{ id: 'o1', says: '1. Night on the Piazza Roma: music in the square until two' }],
+      choices: [{ id: 'options-1/o1', says: '1. Night on the Piazza Roma: music in the square until two' }],
     },
   ],
   lines: [
@@ -521,9 +562,15 @@ export const atTheTable = [
     'Okay, we can then confirm and we can put it on the calendar',
     ['choose'],
     undefined,
-    { option: 'o1', also: 'enter' },
+    { option: 'options-1/o1', also: 'enter' },
   ],
-  [onlyOne, 'Good, we’ll go there. Add it to the calendar.', ['choose'], undefined, { option: 'o1', also: 'enter' }],
+  [
+    onlyOne,
+    'Good, we’ll go there. Add it to the calendar.',
+    ['choose'],
+    undefined,
+    { option: 'options-1/o1', also: 'enter' },
+  ],
   ...['Okay, back to the event.', 'Show me the event again', 'Go back'].map((said) => [
     rain,
     said,
@@ -533,7 +580,7 @@ export const atTheTable = [
   ]),
   [rain, 'Show me the day', ['show'], undefined, { thing: 'trip-1' }],
   [rain, 'And at five in the morning?', ['weather']],
-  [rain, 'Good, we go there then', ['choose'], undefined, { option: 'o1' }],
+  [rain, 'Good, we go there then', ['choose'], undefined, { option: 'options-1/o1' }],
   [onlyOne, 'I’m not sure about it yet.', ['talk', 'no'], undefined, { option: null }],
   [offeredGoogle, 'Okay, very good. Can you put it on the calendar now', ['enter']],
   [offeredGoogle, 'Yes, please.', ['Connect Google and put it there']],
@@ -541,17 +588,31 @@ export const atTheTable = [
   [present, 'Something to eat, she loves chocolate.', ['Something to eat', 'compare']],
   [present, 'She’s into gardening.', ['compare']],
   [stops, 'Any option should be on the highway, nothing that needs a detour. Remove the others.', ['route', 'compare']],
-  [stops, 'The second one', ['choose'], undefined, { option: 'o2' }],
-  [stops, 'Let’s stop at Area Conero Ovest', ['choose'], undefined, { option: 'o2' }],
-  [stops, 'The first one sounds good, put it in the plan', ['choose', 'replan'], undefined, { option: 'o1' }],
-  [stops, 'I’d like the one with the vegetarian menu', ['choose'], undefined, { option: 'o3' }],
+  [stops, 'The second one', ['choose'], undefined, { option: 'options-1/o2' }],
+  [stops, 'Let’s stop at Area Conero Ovest', ['choose'], undefined, { option: 'options-1/o2' }],
+  [stops, 'The first one sounds good, put it in the plan', ['choose', 'replan'], undefined, { option: 'options-1/o1' }],
+  [stops, 'I’d like the one with the vegetarian menu', ['choose'], undefined, { option: 'options-1/o3' }],
   [stops, 'Which of them is the cheapest?', ['talk']],
+  [stops, 'Which one has an actual restaurant inside?', ['talk'], undefined, { option: null }],
+  [stops, 'What time are we supposed to arrive at Area Esino Est?', ['talk'], undefined, { option: null }],
+  ...[
+    'Okay, that sounds like a reasonable option. Let’s add this stop along the way.',
+    'Good, we stop there then.',
+  ].map((said) => [asked, said, ['choose'], undefined, { option: 'options-1/o1' }]),
+  [settled, 'Okay, perfect. So our day is pretty much planned.', ['talk', 'no'], undefined, { option: null }],
+  [settled, 'Okay, perfect. Let’s add it to the calendar, please.', ['enter'], undefined, { option: null }],
   [stops, 'Do you have any others?', ['compare', 'route']],
   [stops, 'Show me others', ['compare', 'route']],
-  [stops, 'Take the first one', ['choose'], undefined, { option: 'o1' }],
+  [stops, 'Take the first one', ['choose'], undefined, { option: 'options-1/o1' }],
   [stops, 'None of them. We eat at home before we leave.', ['no', 'replan', 'talk'], undefined, { option: null }],
-  [stops, 'Okay, let’s have the lunch at the trattoria then', ['choose', 'replan'], undefined, { option: 'o3' }],
-  [stops, 'Is there a playground at the first one?', ['look_up', 'talk'], undefined, { option: null }],
+  [
+    stops,
+    'Okay, let’s have the lunch at the trattoria then',
+    ['choose', 'replan'],
+    undefined,
+    { option: 'options-1/o3' },
+  ],
+  [stops, 'Is there a playground at the first one?', ['look_up'], undefined, { option: null }],
   [stops, 'Back to the trip', ['show'], undefined, { thing: 'trip-1' }],
   [stops, 'Add it to my calendar', ['enter']],
 ]

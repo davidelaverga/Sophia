@@ -46,7 +46,7 @@ import { isMailOpen, readiesMail, showsBoth } from './live-mail.ts'
 import { listWords, memory, watches } from './live-memory.ts'
 import { followsGoogle, googleSaid, hasGoogle } from './live-connected.ts'
 import { hostOf, keepsPage, offersPage, wantsPage } from './live-pages.ts'
-import { LiveOptions, optionsGo, showsAnswer, stopsGo, takesOption, wantsOptions } from './live-options.ts'
+import { isSought, LiveOptions, optionsGo, showsAnswer, stopsGo, takesOption, wantsOptions } from './live-options.ts'
 import { wantsPhotos } from './live-photos.ts'
 import { LivePlan } from './live-plan-card.ts'
 import { movedByHand } from './live-carry.ts'
@@ -1130,7 +1130,7 @@ export function startLive(server: SelfServer): void {
       return true
     },
   })
-  changedBy({ looksFor: (latest) => wantsOptions(latest, memory) })
+  changedBy({ looksFor: (latest) => isSought(latest) || wantsOptions(latest, memory) })
   stopsGo((latest, seeks) => wantsRoute(latest, memory, seeks))
   emptyBy(() => !isConnected() && offersGoogle())
   watches((thing, what, all) => {

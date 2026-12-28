@@ -56,7 +56,7 @@ export const ACTIONS = {
   route:
     'They want to look at a way from one place to another: the route, the itinerary or the directions opened on the map, the map larger, how to get somewhere, another way without the motorway or tolls, where to stop, eat or rest on the way, or how that same way would be by car, by train or on foot. Not when the day itself is to be planned with a train or other hours.',
   compare:
-    'They want to choose between several of a kind and see them: some restaurants, hotels, towns, beaches, products or ideas found and put next to each other with photos and facts, such as “show me a few places for dinner there”, “what are the options for lunch?”, “I need a new bag, what could I buy for fifty euros?” or “compare these three”. Also when they want something found that they could go to, such as a concert or an event, or want others than those that lie there. Not for one answer to one question, and not for a stop on the way, such as lunch an hour after they leave: that is the route.',
+    'They want to choose between several of a kind and see them: some restaurants, hotels, towns, beaches, products or ideas found and put next to each other with photos and facts, such as “show me a few places for dinner there”, “what are the options for lunch?”, “I need a new bag, what could I buy for fifty euros?” or “compare these three”. Also when they want something found that they could go to, such as a concert or an event, or want others than those that lie there, or only such as fit what they say now, such as “the expensive ones can go”. Not for one answer to one question, and not for a stop on the way, such as lunch an hour after they leave: that is the route.',
   choose:
     'They take one of the options that lie next to each other, by its name, its number or what is said of it: “the second one”, “let’s take the one by the sea”, “we stop at Area Conero Ovest”, “put that one in the plan”.',
   site: 'They want the page of something opened, or its address: a website, a link, a menu, a booking page, or the source something is from.',
@@ -85,8 +85,8 @@ const LOOK = {
   neither: 'Nothing is to be looked at, or it is something that lies on the table already.',
 }
 const KNOWN = {
-  yes: 'Yes: it is a question about one of these things, such as when, where, how long, what it costs or what the weather is, they want nothing changed, and what stands there says it.',
-  no: 'No: they ask nothing, they want something changed, shown or made, or the answer has to be looked up elsewhere.',
+  yes: 'Yes: it is a question about one of these things, such as when, where, how long, what it costs or what the weather is, they want nothing changed, and the answer is written there.',
+  no: 'No: they ask nothing, they want something changed, shown or made, or the answer is not written there and has to be looked up elsewhere, such as whether one can park at a place where no word is said of parking.',
 }
 const choice = (name, instructions, choices) => ({
   type: 'choice',
@@ -96,14 +96,21 @@ const choice = (name, instructions, choices) => ({
 })
 const pairsOf = (table) =>
   table.slice(-6).flatMap((a, i, all) => all.slice(i + 1).map((b) => [`${a.id} + ${b.id}`, [a, b]]))
-/** Those that were found last. */
-const choicesOf = (table) => table.findLast(({ choices }) => choices?.length > 0)?.choices ?? []
+/** Those that are open to choose from, or else were found last. */
+const choosing = (table) => {
+  const some = table.filter(({ choices }) => choices?.length > 0)
+  return some.find(({ isOpen }) => isOpen) ?? some.at(-1)
+}
+const choicesOf = (table) => choosing(table)?.choices ?? []
+/** Each is told to whoever decides by its place alone: whose it is, only the table knows. */
+const nth = (i) => `o${String(i + 1)}`
+const optionAt = (table, value) => choicesOf(table).find((_, i) => nth(i) === value) ?? null
 export const questionsOf = (table) => [
   choice('look', 'If they want to see something: what would serve them now?', LOOK),
   ...(choicesOf(table).length > 0
     ? [
         choice('option', 'Do the latest words take one of these options, that it shall be this one? Which?', {
-          ...Object.fromEntries(choicesOf(table).map(({ id, says }) => [id, says])),
+          ...Object.fromEntries(choicesOf(table).map(({ says }, i) => [nth(i), says])),
           none: 'None: they only ask about one or speak of it, want others, want something about it to be different, or it is not clear which one.',
         }),
       ]
@@ -184,26 +191,30 @@ const NTH = ['first|1st|one|1', 'second|2nd|two|2', 'third|3rd|three|3', 'fourth
 const NOT_TAKEN = /\?|\b(?:not|than|except|instead of|without|show|see|open|tell|photos?|pictures?|about)\b|n[’']t\b/iu
 /** «The second one is good», while some lie open next to each other: which one that is needs nobody to guess. */
 export function named(answers, latest, table) {
-  const its = table.findLast(({ choices }) => choices?.length > 0)
+  const its = choosing(table)
   const some = NTH.flatMap((is, n) => (is.test(latest) ? [n] : []))
   const one = its?.choices[some[0]]
   if (!its?.isOpen || !one || some.length !== 1 || NOT_TAKEN.test(latest)) return answers
   const is = (name, value) => ({ name, value, probabilities: [{ value, probability: 1 }] })
   return [
     ...answers.filter(({ name }) => name !== 'option' && name !== 'action'),
-    is('option', one.id),
+    is('option', nth(some[0])),
     is('action', 'choose'),
   ]
 }
 /** The one they take. Said while it is clear which, it is that, whatever else it sounded like. */
 const TAKES = new Set(['choose', 'replan', 'enter', 'route', 'look_up', 'talk'])
-export function takes(by) {
+export function takes(by, table = []) {
   const [first] = byLikely(by.option)
   const heard = byLikely(by.action)[0]
-  if (!first || (first.value === 'none' && first.probability >= 0.5)) return { option: null, isTaken: false }
+  // What they took already is not taken again: then it is whatever else it sounded like.
+  const meant = optionAt(table, first?.value)
+  if (!first || meant?.isTaken || (first.value === 'none' && first.probability >= 0.5))
+    return { option: null, isTaken: false }
   const isChosen = heard?.value === 'choose'
   const isTaken = isChosen || (TAKES.has(heard?.value) && first.probability >= 0.55)
-  return { option: isTaken && first.probability >= (isChosen ? 0.45 : 0.55) ? first.value : null, isTaken }
+  const isClear = isTaken && first.probability >= (isChosen ? 0.45 : 0.55)
+  return { option: isClear ? (meant?.id ?? null) : null, isTaken }
 }
 /** One answer or several to choose from is looked for in the same way: heard as either, it is no talk, and several serve them as well. */
 const FINDS = ['compare', 'look_up']

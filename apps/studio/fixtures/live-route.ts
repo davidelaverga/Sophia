@@ -7,7 +7,7 @@ import { ask, asksLong, type Option, type WayTold } from './live-ask.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
 import { changed, thereOf } from './live-one-trip.ts'
-import { showsOptions, tellsOptions, tellsSearch, type LiveOptions } from './live-options.ts'
+import { seeksBy, showsOptions, tellsOptions, tellsSearch, type LiveOptions } from './live-options.ts'
 import { endsOf, factsSaid, goesTo, LiveRoute, placeOfStep, stopsOf, wayOfTrip } from './live-route-card.ts'
 import { full, isAsLong, isSameWay, short, wayInWords, type Facts, type WayAsked } from './live-route-rules.ts'
 import { LiveTrip } from './live-trip-card.ts'
@@ -133,7 +133,10 @@ export function wantsRoute(latest: string, memory: () => string, seeks = ''): vo
       if (told.does === 'unclear') return isUnclear(told)
       const is = seeks === '' ? told : { ...told, does: 'stops' as const, seeks: told.seeks || seeks }
       const card = there ?? opensNew(trip)
-      if (is.does === 'stops') return looksForStops(card, is, a)
+      if (is.does === 'stops') {
+        seeksBy(latest, true)
+        return looksForStops(card, is, a)
+      }
       await untilQuiet(a)
       if (goesIntoTrip(trip, is, isOpen)) return
       await shows(card, is, isOpen)
