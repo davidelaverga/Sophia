@@ -1,3 +1,4 @@
+import { LocalSlideAction, localSlideRequest } from './LocalSlideReturn.tsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { type KeyboardEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { WorkspaceActionReadinessV1 } from '@sophia/contracts'
@@ -297,7 +298,7 @@ function useSaveMessage(
   const run = (intent: MessageAsk) => (intent.liveSelection ? live.send(intent) : write.run(intent))
   const sending = useRef(false)
   /** The draft, or a quick ask's words (Sophia asked, the draft left as it is). */
-  const send = async (ask: MessageAsk, fromDraft: boolean) => {
+  const send = async (ask: MessageAsk, fromDraft: boolean, saved?: (id: string) => void) => {
     // Undefined too for an account forgotten meanwhile: its receipt never comes back into the cache.
     const intent = messageIntent(props, ask)
     if (sending.current || !maySend(intent)) return false
@@ -328,6 +329,7 @@ function useSaveMessage(
     }
     void queryClient.invalidateQueries({ queryKey: LISTS })
     onSent(sent)
+    saved?.(sent.message.id)
     // Asked of the view: this field may be gone by now, and the words written since are the view's.
     if (fromDraft) clearAcceptedDraft(sent.message.text ?? ask.text, clear, addressed ? mentions : null)
     return true
@@ -410,8 +412,7 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
     unavailable,
     admitted,
   } = admission
-  const replyAvailable = admission.canAsk
-  const canAsk = replyAvailable && simulation.available && !contextConflict
+  const canAsk = admission.canAsk && simulation.available && !contextConflict
   const passage = passageRetryReadiness(props, online, admitted)
   const allowed = pendingFinchRecovery(props)
     ? admitted && recoveringFinch(props)
@@ -453,6 +454,7 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
     live,
     mentions: mentions.controls,
     researchMentionFree: mentions.ids.length === 0,
+    local: { send, admitted, blocked: write.busy },
   }
 }
 
@@ -679,6 +681,7 @@ export function ConversationComposer(props: Props) {
     >
       {props.notice && <p className="conv-note conv-notice">{props.notice}</p>}
       <MessageSurface {...{ props, addressed, asks, write }} />
+      <SlideControl {...{ props, addressed, write }} />
       <LiveWorkAskControl action={write.live} />
       <ResearchControl {...{ props, write, addressed }} />
       {asks && !write.held && write.simulationUnavailable && (
@@ -691,6 +694,37 @@ export function ConversationComposer(props: Props) {
       )}
       <Note words={write.words} slow={slow} polite={write.polite} />
     </form>
+  )
+}
+
+function SlideControl({
+  props,
+  addressed,
+  write,
+}: {
+  props: Props
+  addressed: boolean
+  write: ReturnType<typeof useMessageWrite>
+}) {
+  const { send, admitted, blocked } = write.local
+  const text = props.draft.trim()
+  if (
+    !localSlideRequest(text) ||
+    addressed ||
+    !admitted ||
+    props.held ||
+    blocked ||
+    props.context.slot ||
+    props.mayAskFinch
+  )
+    return null
+  return (
+    <LocalSlideAction
+      projectId={props.projectId}
+      identity={props.identity}
+      conversationId={props.conversationId}
+      save={(saved) => send({ text, askSophia: false }, true, saved)}
+    />
   )
 }
 

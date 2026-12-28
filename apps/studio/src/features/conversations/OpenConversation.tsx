@@ -1,3 +1,4 @@
+import { LocalSlideReturn, localSlideRequest } from './LocalSlideReturn.tsx'
 // The open conversation (docs/plans/project-conversations.md), the middle pane (docs/plans/conversations-panes.md): its
 // head (who wrote there, its title, the way back on a phone, «Context» where the context is a panel), the report it
 // made as a strip, which opens in the document viewer, its messages oldest first in their own scroll (a page at a time:
@@ -997,11 +998,13 @@ function MessageItem(props: {
     >
       <MessageLead message={m} before={before} now={now} />
       <MessageBy message={m} me={me} now={now} />
-      {/* The turn (the bubble, the acts, the clock) is the acts' box: the thread's width, from the bubble's top line;
-          the name stays before it, so the acts never share its coordinates. */}
+      {/* The byline precedes the turn to keep its coordinates separate from the actions. */}
       <div className="conv-turn">
         <div className="conv-msg-body">
           <MessageWords words={words} sophia={sophia} withdrawn={m.withdrawn !== null} />
+          {m.author === 'member' && m.actorId === me && localSlideRequest(words) && (
+            <LocalSlideReturn key={m.id} messageId={m.id} {...props.withdraw} />
+          )}
           {sophia && at}
           <WorkMessageEvidence message={m} projectId={props.withdraw.projectId} onReadSource={props.onReadSource} />
           <ReplyOutcome ask={m.ask} projectId={props.withdraw.projectId} />

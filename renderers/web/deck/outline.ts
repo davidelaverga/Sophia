@@ -68,6 +68,7 @@ export type Facts = {
   series: number
   maximum: number
   visible?: number
+  exhibits?: 'optional'
 }
 type Bounds = [number, number, number, number]
 type TextBox = [...Bounds, number, Ink, 'left' | 'center' | 'right']
@@ -120,9 +121,26 @@ function unique(ids: string[]) {
 function range(x: unknown, max: number): asserts x is number {
   assert(typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max, 'outside layout or data bounds')
 }
+function factFields(f: Facts) {
+  keys(
+    f,
+    'source headers rows series maximum' +
+      (f.visible === undefined ? '' : ' visible') +
+      (f.exhibits === undefined ? '' : ' exhibits'),
+  )
+  if (Object.hasOwn(f, 'exhibits')) assert.equal(f.exhibits, 'optional')
+}
 function data(f: Facts) {
-  keys(f, 'source headers rows series maximum' + (f.visible === undefined ? '' : ' visible'))
+  factFields(f)
   label(f.source, 180)
+  if (f.exhibits && !f.rows.length) {
+    assert.deepEqual(f.rows, [])
+    assert.deepEqual(f.headers, [])
+    assert.equal(f.maximum, 0)
+    assert.equal(f.series, 0)
+    assert.equal(f.visible, undefined)
+    return
+  }
   assert(Array.isArray(f.headers) && f.headers.length >= 2 && f.headers.length <= 4)
   f.headers.forEach((h) => label(h, 22))
   assert(Array.isArray(f.rows) && f.rows.length >= 2 && f.rows.length <= 5)
@@ -295,7 +313,8 @@ function common(snapshot: Snapshot) {
   const { facts, slides } = snapshot
   assert(Buffer.byteLength(JSON.stringify(snapshot)) <= 24000)
   data(facts)
-  assert(Array.isArray(slides) && slides.length >= 6 && slides.length <= 8)
+  assert(Array.isArray(slides) && slides.length >= (facts.exhibits ? 3 : 6) && slides.length <= 8)
+  if (facts.exhibits) assert(slides.every((p) => p.layout && (facts.rows.length || p.kind !== 'data')))
   unique(slides.map((p) => p.id))
   slides.forEach((p) => page(p, facts))
 }
@@ -323,7 +342,9 @@ export function validate(snapshot: Snapshot) {
   for (const kind of ['cover', 'close']) assert.equal(slides.filter((p) => p.kind === kind).length, 1)
   assert(slides.some((p) => p.kind === 'figure'))
   for (const part of ['table', 'chart'] as const) {
-    assert.equal(slides.filter((p) => containsExhibit(p, part)).length, 1, 'expected one native ' + part)
+    const count = slides.filter((p) => containsExhibit(p, part)).length
+    if (snapshot.facts.exhibits === 'optional') assert(count <= 1, 'repeated native ' + part)
+    else assert.equal(count, 1, 'expected one native ' + part)
   }
   assert(Object.getPrototypeOf(offsets) === Object.prototype)
   for (const [id, delta] of Object.entries(offsets)) {

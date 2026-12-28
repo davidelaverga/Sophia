@@ -111,7 +111,12 @@ export class SlideHost {
     assert(job.operation && job.operation.length <= 120)
     return this.atomic(() => this.insert(job.operation, job.parent, job.input, 'saved'))
   }
-  private insert(operation: string, parent: string, input: Snapshot | Research, state: 'saved' | 'parked') {
+  private insert(
+    operation: string,
+    parent: string,
+    input: Snapshot | Research | { kind: 'conversation'; request: string },
+    state: 'saved' | 'parked',
+  ) {
     const { actor, scope } = this.admit()
     const count = this.db.prepare('SELECT count(*) AS total FROM jobs WHERE actor=?').get(actor)
     assert(count && Number(count.total) < gLimit(this.current()), 'attempt limit')
@@ -129,6 +134,65 @@ export class SlideHost {
       .prepare('INSERT INTO jobs SELECT ?,?,?,?,?,?,?,NULL,NULL,coalesce(max(seq),0)+1 FROM jobs')
       .run(operation, actor, scope, parent, revision, JSON.stringify(input), state)
     return revision
+  }
+  // Admission and readback use the same writer and fence as other private slide jobs.
+  reserveConversation(operation: string, parent: string, request: string) {
+    assert(/^[a-f0-9]{64}$/.test(operation) && /^[a-f0-9]{64}$/.test(request))
+    return this.atomic(() => this.insert(operation, parent, { kind: 'conversation', request }, 'saved'))
+  }
+  private admittedRequest(operation: string, state: string, request: string) {
+    const { actor, scope } = this.admit()
+    const row = this.db
+      .prepare('SELECT revision,intent,parent FROM jobs WHERE op=? AND actor=? AND scope=? AND state=?')
+      .get(operation, actor, scope, state)
+    const intent = { kind: 'conversation', request }
+    assert(row && row.intent === JSON.stringify(intent) && row.revision === digest(intent), 'stale conversation')
+    const last = this.db
+      .prepare("SELECT revision FROM jobs WHERE scope=? AND state='ready' ORDER BY seq DESC LIMIT 1")
+      .get(scope)
+    assert.equal(row.parent, last?.revision ?? '', 'stale parent')
+  }
+  dispatchConversation(operation: string, request: string) {
+    this.atomic(() => {
+      this.admittedRequest(operation, 'saved', request)
+      this.db.prepare("UPDATE jobs SET state='dispatched' WHERE op=?").run(operation)
+    })
+  }
+  async returnConversation(operation: string, request: string, input: Snapshot, stillCurrent: () => Promise<boolean>) {
+    const copy = validate(structuredClone(input))
+    assert.equal(copy.facts.exhibits, 'optional')
+    this.admittedRequest(operation, 'dispatched', request)
+    const file = await render(copy)
+    assert(await stillCurrent(), 'request changed')
+    return this.atomic(() => {
+      this.admittedRequest(operation, 'dispatched', request)
+      const revision = digest(copy)
+      const { scope } = this.admit()
+      assert(
+        !this.db.prepare("SELECT 1 FROM jobs WHERE scope=? AND state='ready' AND revision=?").get(scope, revision),
+        'duplicate revision',
+      )
+      this.db.prepare('UPDATE jobs SET revision=?,intent=? WHERE op=?').run(revision, JSON.stringify(copy), operation)
+      return this.retain(operation, file)
+    })
+  }
+  conversationJobs() {
+    const { actor, scope } = this.admit()
+    const rows = this.db
+      .prepare('SELECT op,parent,revision,state,sha,intent FROM jobs WHERE actor=? AND scope=? ORDER BY seq')
+      .all(actor, scope)
+    return rows.map((row) => {
+      const input: unknown = JSON.parse(String(row.intent))
+      assert.equal(digest(input), row.revision)
+      return {
+        operation: String(row.op),
+        state: String(row.state),
+        revision: String(row.revision),
+        parent: String(row.parent),
+        sha: row.sha ? String(row.sha) : '',
+        input,
+      }
+    })
   }
   // Optional local evidence port. One logical job and one existing scope writer.
   openResearch(operation: string, parent: string, pages: Page[]) {
