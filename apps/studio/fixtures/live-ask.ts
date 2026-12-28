@@ -48,6 +48,7 @@ export type Does =
   | 'look_up'
   | 'weather'
   | 'no'
+  | 'board'
   | 'elsewhere'
 export interface Decided {
   action: Does

@@ -6,6 +6,7 @@ import { direct, type Can, type Director } from '../src/next/self/director.ts'
 import { now, set, type Act } from '../src/next/self/store.ts'
 import { doing, isGoing, pause, stops, type Going } from './self-act.ts'
 import { ask, asksLong, whyOf, type Answers, type Decided, type Options } from './live-ask.ts'
+import { boardHears, boardTakes, boardWorks, hasBoard, isBoards, startBoard } from './live-board.ts'
 import './live.css'
 import { forgets, freeBy, isAwaited, later } from './live-later.ts'
 import * as said from './live-lines.ts'
@@ -315,6 +316,12 @@ function putsTwo({ pair, thing }: Decided): void {
   opensTwo([two[0], two[1]])
 }
 const ANOTHER = /\b(?:another|a new|a different|separate)\b[^.?!]*\b(?:plan|week|weekend|trip)\b/iu
+/** The board's program understands it, does it, and says what came of it. */
+function toBoard(latest: string): void {
+  const id = owed
+  owed = null
+  boardTakes(latest, id)
+}
 /** What is done for each thing that can be meant, with the part it is about and the words themselves. */
 type Doing = (part: string | null, latest: string, is: Decided) => void
 const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
@@ -396,6 +403,7 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
   stop: stopsWork,
   go_on: () => (isStopped() ? goesOnPainting() : isPlanning() ? goesOnPlanning() : goesOn()),
   remember: () => void remembers(),
+  board: (_part, latest) => toBoard(latest),
   no: notNow,
   elsewhere: (_part, latest) => {
     note('Asked for something that isn’t here yet', 'no')
@@ -473,7 +481,7 @@ const asksOther = (choices: readonly Act[]): boolean => questions() - (askedBefo
 const taken: object[] = []
 async function decides(latest: string): Promise<Decided> {
   const { choices, part } = now()
-  const working = workNow()
+  const working = workNow() ?? boardWorks()
   const [plan, list] = [planNow(), listNow()]
   const asked = {
     plan: plan && { title: plan.name, text: plan.inWords, isWeek: weekNow() !== null },
@@ -481,6 +489,7 @@ async function decides(latest: string): Promise<Decided> {
     open: now().open === null ? null : meant(null),
     table: table(),
     planning: planAsks() ?? (weekNow() ? weekAsks() : null),
+    builds: hasBoard(),
     lines: said.lines(),
     letter: paragraphsOf(letterNow()),
     part,
@@ -590,6 +599,25 @@ function doesToo(is: Decided, latest: string): void {
   note(`Two things at once: does the other as well (${also.replace('_', ' ')})`)
   later(() => DOES[also](null, latest, { ...is, action: also, also: null, answer: null, part: null }))
 }
+/** What can be wished of any of the things that lie here: of one she built it is the board's. */
+const OF_ANY: ReadonlySet<Decided['action']> = new Set([
+  'change',
+  'take_out',
+  'undo',
+  'choose',
+  'replan',
+  'go_on',
+  'words',
+  'elsewhere',
+])
+/** It is about something she built, or she is at it: the one they name, or the one that is open. */
+function isForBoard({ action, thing }: Decided): boolean {
+  if (!hasBoard()) return false
+  if (action === 'board') return true
+  if (action === 'stop') return workNow() === null && boardWorks() !== null
+  const is = isBoards(thing ?? now().open)
+  return is && (action === 'talk' || OF_ANY.has(action))
+}
 function does(decided: Decided, latest: string): boolean {
   const [is, { choices }] = [inOrder(decided), now()]
   const answer = is.answer === null ? undefined : choices[is.answer]
@@ -601,6 +629,12 @@ function does(decided: Decided, latest: string): boolean {
     // What it does may say nothing: she is told all the same.
     if (owed) tells('knows', `They mean: ${answer.label}. It is taken care of.`)
     doesToo(is, latest)
+    return true
+  }
+  if (isForBoard(is)) {
+    clears(is)
+    toBoard(latest)
+    isKept = true
     return true
   }
   isKnown = is.action === 'talk' && is.known
@@ -819,6 +853,7 @@ const hearing: voice.Hears = {
     if (who === 'sophia' && voice.isCut()) return
     if (who === 'sophia') countsQuestions()
     said.hears(who, delta, from, to)
+    boardHears(who, delta, from, to)
     if (who === 'sophia') return
     window.clearTimeout(silence)
     lastWord = performance.now()
@@ -1179,6 +1214,20 @@ export function startLive(server: SelfServer): void {
     if (voice.isTalking()) voice.tells('says', `${says} Say so in a few words.`)
   })
   followsWorks()
+  void startBoard({
+    writes,
+    phrases: (what) => {
+      const told = { lines: said.lines(), memory: `This is what there is to say now: ${what}` }
+      ask('answer', told).then(
+        ({ text }) => writes(text),
+        (e: unknown) => note(`Couldn’t say what came of it: ${whyOf(e)}`, 'no'),
+      )
+    },
+    lines: said.lines,
+    talking: voice.isTalking,
+    tell: (content, id, aloud) => voice.tells(aloud ? 'says' : 'knows', content, id),
+    steer: (content) => voice.tells('does', content),
+  })
   followsTable((says) => {
     if (voice.isTalking()) voice.tells('knows', says)
   })

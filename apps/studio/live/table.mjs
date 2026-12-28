@@ -17,6 +17,12 @@ const KIND = {
   links: 'the pages that were found, with their addresses',
   list: 'the list: an entry on it',
   mail: 'the finished card, with the mail it goes out with',
+  prototype: 'the prototype, something she built that works: it can be used, run and changed',
+  lesson: 'the lesson: a small model to try, with a question',
+  designs: 'the painted designs of something that is to be built, to choose from',
+  explanation: 'the explanation: its pages, its parts, its drawings',
+  report: 'the report, with what was read for it',
+  package: 'the package for a coding tool',
 }
 /** What it is for whoever changes, sends or takes back one of them. */
 const ABOUT = { text: 'letter', picture: 'picture', week: 'plan', trip: 'plan', plan: 'plan', list: 'list' }

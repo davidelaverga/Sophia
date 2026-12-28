@@ -7,6 +7,8 @@ import { Letter } from '../src/next/self/things/letter.ts'
 import { Checklist } from '../src/next/self/things/list.ts'
 import { make } from '../src/next/self/things/thing.ts'
 import type { Thing } from '../src/next/self/types.ts'
+import { boardLies } from './live-board.ts'
+import type { BoardKind } from './live-board-says.ts'
 import { offersLater, offersToo } from './live-google.ts'
 import { letterNow, saysIt } from './live-letter.ts'
 import { LiveOptions } from './live-options.ts'
@@ -37,6 +39,7 @@ export type Kind =
   | 'links'
   | 'list'
   | 'mail'
+  | BoardKind
 export interface On {
   id: string
   kind: Kind
@@ -89,6 +92,8 @@ function foundLies(thing: Thing): Lies | null {
 function lies(thing: Thing): Lies | null {
   const { name } = thing
   if (thing.id === 'finished') return { kind: 'mail', name, says: '' }
+  const built = boardLies(thing.id)
+  if (built) return built
   if (thing.versions.length === 0) return null
   if (thing instanceof LivePlan) return planLies(thing)
   if (thing instanceof Letter) return { kind: 'text', name, says: wordsOf(thing) }
@@ -159,6 +164,12 @@ export function called({ kind, name }: Pick<On, 'kind' | 'name'>): string {
     links: 'the pages',
     list: 'the list',
     mail: 'the finished card',
+    prototype: `“${name}”`,
+    lesson: `the lesson “${name}”`,
+    designs: `the designs for “${name}”`,
+    explanation: `the explanation “${name}”`,
+    report: `the report “${name}”`,
+    package: 'the package',
   }
   const lower = `${name.charAt(0).toLowerCase()}${name.slice(1)}`
   if (kind === 'trip') return `the day “${name}”`

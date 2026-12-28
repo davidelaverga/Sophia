@@ -9,6 +9,7 @@ import { createServer } from 'node:http'
 import { dirname, extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { asker } from './ask.mjs'
+import { boardPath, passes } from './board.mjs'
 import { asksKey } from './google-key.mjs'
 import { mailer } from './mail.mjs'
 import { calendarFile } from './plan-rules.mjs'
@@ -197,6 +198,8 @@ async function handles(req, res) {
       ? res.writeHead(302, { location: address }).end()
       : res.writeHead(403).end()
   const path = new URL(req.url ?? '/', address).pathname
+  const board = boardPath(req.method, path)
+  if (board !== null && (req.method === 'GET' || req.headers.origin === address)) return passes(req, res, board)
   if (req.method === 'GET' || req.method === 'HEAD') return serves(path, res)
   const what = /^\/live\/(\w+)$/u.exec(path)?.[1] ?? ''
   if (req.method !== 'POST' || !Object.hasOwn(answers, what) || req.headers.origin !== address)

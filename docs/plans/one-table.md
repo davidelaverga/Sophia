@@ -83,6 +83,16 @@ over: the room’s is another one. Nothing of the talk, the letter or the week i
 
 On a phone the board was only written on in the call, so whatever was made had an empty board there. It is written on now as soon as something that was made has it.
 
+## It runs on what there is
+
+`self=table` is a story: what is said in it was written, so that it can be looked at without a key. `self=live` is the same page with the real Sophia, and nothing in it
+is written beforehand. What is on the table there is made as it is asked for:
+
+- by the live space's own server (`live/README.md`): the letter and the card, the mail, the week, the trip, options, the route, photos, the weather, the calendar;
+- by the board's program (`prototypes/board`, joined by `fixtures/live-board.ts`): the prototype, the lesson, designs, the explanation, the report, the package.
+
+Only what goes from here into a project's room is still a story: there is no request for it yet.
+
 ## It is one page, and each thing on it knows how much room it has
 
 - **A sheet is laid out by its own width, and not by the window’s** (`container: sheet`): two beside each other are narrow on any screen. Three ways are columns where there is room, and lines where there isn’t.

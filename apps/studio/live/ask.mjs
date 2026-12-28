@@ -6,6 +6,7 @@ import { saidOf } from './mail.mjs'
 import { datesOf } from './now.mjs'
 import { painter } from './paint.mjs'
 import { planner, seenOnly } from './plan.mjs'
+import * as builder from './builds.mjs'
 import * as table from './table.mjs'
 import { wayside } from './areas.mjs'
 import { chooser } from './options.mjs'
@@ -139,6 +140,7 @@ const ACTIONS = {
   keep_idea: 'They are fine with what Sophia had thought of herself in the text, and it may stay.',
   undo: 'They want the last change taken back, or how it was before, or they liked the one before better.',
   ...table.ACTIONS,
+  ...builder.ACTIONS,
   close: 'They want what is open put away, or to go back to only talking.',
   stop: 'They tell Sophia to stop the work that is going on, or that it isn’t needed any more: “stop”, “leave it”, “never mind that”. Not when they ask whether she is doing something, what she is at, how far she is or how long it takes, nor when they only wait or wonder why nothing happens.',
   go_on: 'They want work that was stopped or broke off to go on.',
@@ -516,6 +518,7 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
         open,
         planning,
         table: all,
+        builds = false,
       },
       signal,
     ) {
@@ -538,9 +541,10 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
         stop: working,
         go_on: stopped,
         ...table.canOf(things, plan),
+        board: builds,
       }
       const input = [
-        `Sophia and one person talk, alone. She can write one text for them, such as a letter, with their own words, and change it.${has && !plan && !items ? '' : ' She can also paint a picture, show real photos of a place, open a route on the map or a page, plan a weekend or a day, keep a list, and look something up.'}`,
+        `Sophia and one person talk, alone. She can write one text for them, such as a letter, with their own words, and change it.${has && !plan && !items ? '' : ' She can also paint a picture, show real photos of a place, open a route on the map or a page, plan a weekend or a day, keep a list, and look something up.'}${builds ? builder.CAN : ''}`,
         `The conversation:\n${talk(lines)}`,
         has ? `The text that is there:\n${written(letter)}` : 'No text is there yet.',
         picture &&
@@ -566,6 +570,7 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
           'What do the latest words ask for? Only the latest words count; the conversation explains them.',
           {
             ...Object.fromEntries(Object.entries(ACTIONS).filter(([is]) => !(is in can) || can[is])),
+            ...(builds && { elsewhere: builder.ELSEWHERE }),
             ...(working && { talk: `${ACTIONS.talk}${WONDERS}` }),
             ...((has || working) && { write: ANOTHER }),
             ...(plan && { plan: ANOTHER_PLAN }),

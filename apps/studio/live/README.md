@@ -32,7 +32,35 @@ On a Mac, `start.command` asks for the key in a hidden window and opens the page
 - `LIMIT` is what it may spend each time it is started, in dollars (2 if nothing is said). A painted picture is about 5 cents, a planned weekend 15 to 30, most of it for the searches; a week a few cents, with an outing to look up about 10.
 - What was said and written is kept as text in `live/runs/` after a talk, with no sound. The folder is not committed.
 
+## Build, design and explain
+
+With the board's program (`prototypes/board`) on the same computer she can also build what one talks of: a prototype that works, a lesson to play with,
+designs to choose from, an explanation she leads through, a researched report, and the package for a coding tool. Each lies on the same table as the
+letter and the trip, and is spoken of, used and changed in the same way.
+
+```bash
+OPENAI_API_KEY=... SOPHIA_BOARD=/path/to/the/board node live/start.mjs   # both programs, and the page
+```
+
+On Windows `start.cmd` asks for the key in a window that doesn't show it: `start.cmd -Board C:\path\to\the\board`. The key is tried first by reading the
+list of models, which costs nothing, and it says which model is not there for it. It stays in the running programs.
+
+- The board runs as it is. Its page's parts are taken from it as they run (`fixtures/live-board-loads.ts`); nothing of it is copied here. What was meant is
+  first told apart from a letter or a trip here (`live/builds.mjs`), and then understood and done by the board.
+- The page asks only this server. It looks at who asks, passes on what is the board's (`live/board.mjs`), and the board goes on refusing everyone else.
+- Each keeps its own limit: `LIMIT` here, and `BOARD_LIMIT` for the board, 4 dollars if nothing is said.
+- A prototype runs in a frame that reaches nothing of the page. "Save as a file" keeps it as one page that opens on any computer.
+- Without the board all else works as it did, and she says that she can't build.
+
+### Without a key
+
+`STAND_IN=/path/to/the/board/stand-in/fake-openai.mjs node live/test/stand-in.mjs` stands where the models are, for both programs, once they are started with
+`OPENAI_BASE_URL=http://127.0.0.1:4783` and any key that starts with `sk-`. It shows that everything is joined, and nothing about how good what she makes is.
+
 ## Try
+
+- "Build me a small model of two gears I can turn", then "turn the small one faster", "make it out of wood", "how does it work?".
+- "Show me three ways my recipe page could look", "the second one, build it", "teach me how a sail works with something I can move".
 
 - "I want to write to my sister. We haven't really talked since August." Tell her two or three things, and say yes when she offers.
 - What is in your own words is marked. A thought of hers is marked as her idea, and she asks whether it may stay.
