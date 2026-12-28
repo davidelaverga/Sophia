@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p .",
     "test:browser": "playwright test",
-    "brand:assets": "node scripts/brand-assets.mjs"
+    "brand:assets": "node scripts/brand-assets.mjs",
+    "violet:tokens": "node scripts/violet-tokens.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",
