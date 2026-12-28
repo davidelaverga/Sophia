@@ -88,6 +88,10 @@ export interface Self {
   word: number | null
   things: readonly Thing[]
   open: string | null
+  /** Another one that is looked at with it, beside it. */
+  also: string | null
+  /** Of the ways that are asked, the one that is spoken of: it is the large one. Null where they are all alike. */
+  leads: string | null
   /** The part of it that is looked at. */
   part: string | null
   /** Everything that was said is seen, and not only now. */
@@ -126,6 +130,8 @@ const NEW: Self = {
   picks: [],
   heirs: {},
   open: null,
+  also: null,
+  leads: null,
   part: null,
   reads: false,
   spreads: false,

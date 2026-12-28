@@ -46,6 +46,12 @@ export interface Hour {
 /** It isn't as it was asked, and is left so for now: she was stopped, or couldn't go on; she will, later; or it is kept nowhere but here. */
 export type Rests = 'unfinished' | 'later' | 'unsaved'
 
+/** What is said of something by its name while it is put away: she is still at it, or it is there and wasn't seen yet. */
+export interface News {
+  says: string
+  isReady: boolean
+}
+
 /** Something she made, as the stage and what is beside it have it. */
 export interface Thing {
   readonly id: string
@@ -84,4 +90,7 @@ export interface Thing {
   stays: (rests: Rests | null) => void
   /** Drawn at every frame, for what lives. */
   draw?: (dt: number) => void
+  /** It has no paper: it stands on the page itself. */
+  readonly bare?: boolean
+  readonly news?: News | null
 }

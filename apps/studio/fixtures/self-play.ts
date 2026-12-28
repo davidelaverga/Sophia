@@ -3,6 +3,7 @@
 import { now } from '../src/next/self/store.ts'
 import { letterNow } from './self-letter.ts'
 import { seaNow } from './self-sea.ts'
+import { TABLE_STEPS } from './table-play.ts'
 
 class Over extends Error {}
 let on: object | null = null
@@ -41,7 +42,9 @@ const fire = (el: Element, type: string, x: number, y: number) =>
   )
 
 /** A hand that does what anyone would, and stops as soon as it isn't its turn. */
-class Player {
+/** So long after it did something the hand goes. */
+const RESTS = 1300
+export class Player {
   private readonly hand = handOf()
   private readonly mine: object
   constructor(mine: object) {
@@ -61,8 +64,13 @@ class Player {
       await this.wait(50)
     }
   }
+  private rests: ReturnType<typeof setTimeout> | undefined
+  /** With nothing to do it isn't there. */
   private at(x: number, y: number): void {
     this.hand.style.transform = `translate(${String(x)}px,${String(y)}px)`
+    clearTimeout(this.rests)
+    delete this.hand.dataset['rests']
+    this.rests = setTimeout(() => (this.hand.dataset['rests'] = ''), RESTS)
   }
   private async to(x: number, y: number): Promise<void> {
     this.hand.style.transition = 'transform 620ms cubic-bezier(.3,.7,.2,1)'
@@ -112,6 +120,54 @@ class Player {
     fire(el, 'pointerup', x + dx, y + dy)
     delete this.hand.dataset['down']
     await this.wait(300)
+  }
+  /** Round something, so many times: by its rim, as one turns a wheel. */
+  rounds = async (
+    at: () => { x: number; y: number } | null,
+    el: Element | null,
+    r: number,
+    times: number,
+  ): Promise<void> => {
+    const mid = at()
+    if (!mid || !el) return
+    const rim = (k: number) => ({ x: mid.x + r * Math.sin(k * 2 * Math.PI), y: mid.y - r * Math.cos(k * 2 * Math.PI) })
+    const from = rim(0)
+    await this.to(from.x, from.y)
+    this.hand.dataset['down'] = ''
+    this.hand.style.transition = 'none'
+    if (el instanceof HTMLElement) el.setPointerCapture = () => undefined
+    fire(el, 'pointerdown', from.x, from.y)
+    const steps = Math.round(times * 46)
+    for (let i = 1; i <= steps; i++) {
+      const { x, y } = rim(-(times * i) / steps)
+      this.at(x, y)
+      fire(el, 'pointermove', x, y)
+      await this.wait(16)
+    }
+    fire(el, 'pointerup', from.x, from.y)
+    delete this.hand.dataset['down']
+    await this.wait(200)
+  }
+  /** A value is moved by its knob. */
+  slides = async (input: HTMLInputElement | null, to: number, ms: number): Promise<void> => {
+    if (!input) return
+    const from = Number(input.value)
+    const at = (value: number) => {
+      const r = input.getBoundingClientRect()
+      const k = (value - Number(input.min)) / (Number(input.max) - Number(input.min))
+      return { x: r.left + 9 + (r.width - 18) * k, y: r.top + r.height / 2 }
+    }
+    await this.to(at(from).x, at(from).y)
+    this.hand.dataset['down'] = ''
+    this.hand.style.transition = 'none'
+    const steps = Math.round(ms / 20)
+    for (let i = 1; i <= steps; i++) {
+      input.value = String(from + (to - from) * (1 - (1 - i / steps) ** 2))
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      this.at(at(Number(input.value)).x, at(Number(input.value)).y)
+      await this.wait(20)
+    }
+    delete this.hand.dataset['down']
   }
   write = async (text: string): Promise<void> => {
     const field = await this.go(() => document.querySelector('#c-input'))
@@ -218,11 +274,11 @@ export function stopsPlaying(): void {
   document.querySelector('.tale-hand')?.remove()
 }
 /** Whether it came to its end. */
-export async function plays(): Promise<boolean> {
+export async function plays(which = 'tonight'): Promise<boolean> {
   const mine = {}
   on = mine
   try {
-    for (const step of STEPS) await step(new Player(mine))
+    for (const step of which === 'table' ? TABLE_STEPS : STEPS) await step(new Player(mine))
     return true
   } catch (e) {
     if (e instanceof Over) return false

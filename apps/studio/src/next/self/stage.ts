@@ -248,7 +248,16 @@ export class Stage {
     this.inherits(item.key, pos)
     this.seenAt(item.key, scrolls, pos.one('y'))
     this.grew(item, pos)
+    this.sized(item, pos)
     pos.to({ x, y, s, o })
+  }
+  /** What is on it is laid out for another width: it goes there from as wide as it was seen. */
+  private sized({ el, thing }: Item, pos: Pos): void {
+    if (!thing) return
+    const is = el.offsetWidth
+    const was = Number(el.dataset['wide'] ?? is)
+    el.dataset['wide'] = String(is)
+    if (is > 0 && Math.abs(was - is) > 1) pos.at({ s: (pos.get('s') * was) / is })
   }
   /** It comes out of another that is seen: it is there, as that is, and goes on from there. */
   private inherits(key: string, pos: Pos): void {

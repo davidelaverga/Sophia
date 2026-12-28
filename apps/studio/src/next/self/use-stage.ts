@@ -119,6 +119,8 @@ function asked(parts: Parts, self: Self, items: readonly Item[], { phone, works 
     margin,
     works,
     open: items.find((item) => item.key === self.open) ?? null,
+    also: items.find((item) => item.key === self.also) ?? null,
+    leads: self.leads,
     picks: self.picks.flatMap((key) => items.filter((item) => item.key === key)),
     up: self.up,
     calls: calledIn(parts, items, self.things),
@@ -138,28 +140,36 @@ function asked(parts: Parts, self: Self, items: readonly Item[], { phone, works 
 function shuts(el: HTMLElement, is: boolean): void {
   for (const one of el.children) if (one instanceof HTMLElement) one.inert = is
 }
+/** How each of them is just now, for the sheet: put away or not, the one at hand, the one by it, and the one that is spoken of. */
+function dressed(thing: Thing, tab: HTMLElement | null, is: { mini: boolean; called: boolean }): void {
+  const { open, also, lands } = now()
+  thing.el.toggleAttribute('data-mini', is.mini)
+  thing.el.toggleAttribute('data-open', open === thing.id)
+  thing.el.toggleAttribute('data-also', also === thing.id)
+  thing.el.toggleAttribute('data-lands', lands === thing.id)
+  thing.el.toggleAttribute('data-called', is.called)
+  thing.el.toggleAttribute('data-ready', is.mini && thing.news?.isReady === true)
+  if (tab) tab.hidden = !is.mini
+}
+interface Dressed {
+  laid: Laid
+  items: readonly Item[]
+  tabs: Map<string, HTMLElement>
+  calls: readonly string[]
+}
 /** What is put away has its name over it, as wide as it is seen; and each has its corners, whatever its size. */
-function dresses(
-  root: HTMLElement,
-  laid: Laid,
-  items: readonly Item[],
-  open: string | null,
-  tabs: Map<string, HTMLElement>,
-) {
+function dresses(root: HTMLElement, { laid, items, tabs, calls }: Dressed) {
   tabs.clear()
   for (const item of items) {
     const { key, thing } = item
     if (!thing) continue
     const place = laid.at.get(item)
     const [tab, mini] = [root.querySelector<HTMLElement>(`.self-tab[data-of='${key}']`), place?.mini === true]
-    thing.el.toggleAttribute('data-mini', mini)
+    dressed(thing, tab, { mini, called: calls.includes(key) })
     shuts(thing.el, mini || !place?.o)
-    thing.el.toggleAttribute('data-open', open === key)
-    thing.el.toggleAttribute('data-lands', now().lands === key)
     if (place?.s !== undefined) thing.el.style.setProperty('--r', `${String(15 / place.s)}px`)
     if (!tab) continue
     tabs.set(key, tab)
-    tab.hidden = !mini
     if (place?.s !== undefined) tab.style.width = `${String(thing.el.offsetWidth * place.s)}px`
   }
 }
@@ -269,7 +279,8 @@ export function useStage({ self, mode, near, evening, hidden }: Goes) {
     const held = parts.her.querySelector('.self-acts:hover') !== null
     const goes = laysOut(parts, seen, items, phone)
     const laid = (held || seen.talks) && seen.picks.length === 0 ? keeps(goes, last.current, held) : goes
-    dresses(parts.root, laid, items, seen.open, on.tabs)
+    const calls = seen.spreads ? calledIn(parts, items, seen.things) : []
+    dresses(parts.root, { laid, items, tabs: on.tabs, calls })
     names(parts.root, laid.rest)
     on.lays(laid, items, first.current)
     follows.current([...items.map(({ el }) => el), parts.her, parts.margin])

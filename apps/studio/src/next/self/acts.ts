@@ -103,24 +103,52 @@ export const adds = (thing: Thing): void => set({ things: [...now().things, thin
 export function removes(id: string): void {
   const { things, open } = now()
   thingOf(id)?.el.remove()
-  set({ things: things.filter((one) => one.id !== id), open: open === id ? null : open, part: null })
+  set({ things: things.filter((one) => one.id !== id), open: open === id ? null : open, also: null, part: null })
 }
 
 /** What is open can be changed by hand unless she is at it, or an earlier one of it is seen. */
 const byHand = (thing: Thing) => !busy() && thing.at === thing.versions.length - 1
+/** Put away it is as it is now, whichever of its versions was looked at. */
+function isAsNow(id: string | null): void {
+  const thing = thingOf(id)
+  if (thing && (thing.at < thing.versions.length - 1 || thing.compares)) thing.show(thing.versions.length - 1)
+}
 export function opens(id: string, looks = false): void {
+  if (now().open !== id) isAsNow(now().open)
   for (const one of now().things) one.open(one.id === id && byHand(one))
   const { reads } = now()
-  set({ open: id, part: null, looks, held: null, back: null, up: null, spreads: false, reads: looks && reads })
+  set({
+    open: id,
+    also: null,
+    part: null,
+    looks,
+    held: null,
+    back: null,
+    up: null,
+    spreads: false,
+    reads: looks && reads,
+  })
+}
+/** Two of them are looked at together: the one that is open, and that one beside it. */
+export function opensWith(id: string): void {
+  thingOf(id)?.open(!busy())
+  set({ also: id === now().open ? null : id, reads: false, spreads: false, up: null })
+}
+/** Of the two, that one is what is at hand now: each stays where it is. */
+export function turnsTo(id: string): void {
+  const { open, also } = now()
+  if (also !== id || open === null) return
+  set({ open: id, also: open, part: null })
 }
 export function closes(): void {
   const thing = thingOf(now().open)
   if (!thing || (busy() && thing.versions.length === 0)) return
   if (document.activeElement instanceof HTMLElement && thing.el.contains(document.activeElement))
     document.activeElement.blur()
-  if (thing.at < thing.versions.length - 1 || thing.compares) thing.show(thing.versions.length - 1)
+  isAsNow(thing.id)
   thing.open(false)
-  set({ open: null, part: null, looks: false, up: null })
+  thingOf(now().also)?.open(false)
+  set({ open: null, also: null, part: null, looks: false, up: null })
 }
 
 export const readsBack = (): void => {

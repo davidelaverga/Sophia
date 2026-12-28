@@ -1082,6 +1082,25 @@ p:has(> .self-wrong) .self-w:hover {
 .self-tab small:is([data-rests='unfinished'], [data-rests='unsaved']) {
   color: var(--self-yours);
 }
+/* She is at it behind the field: a little of her light by its name; and once it is there, all of it is lit until it is seen. */
+.self-tab small[data-news] i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--self-ball);
+  box-shadow: var(--vn-shadow-self-goes);
+}
+.self-tab small[data-news='goes'] i {
+  animation: self-goes var(--vn-motion-duration-self-waits) var(--vn-motion-easing-self-breathes) infinite;
+}
+.self-tab small[data-news='ready'] {
+  color: var(--hb-hers);
+}
+.self-tab small[data-news='ready'] i {
+  display: none;
+}
 .self-notes,
 .self-tab[data-of='notes'] {
   --of: var(--hb-note);

@@ -59,6 +59,9 @@
     0 4px 14px rgb(0 0 0 / 0.3);
   pointer-events: none;
 }
+.tale-hand[data-rests] {
+  opacity: 0;
+}
 .tale-hand[data-down] {
   background: rgb(23 22 28 / 0.62);
   scale: 0.8;

@@ -1,7 +1,7 @@
 // Something she made, on the stage: it draws itself (types.ts), and here it is hung there, with its name where it is put away. A press
 // opens it; it is taken by hand too (carry.ts).
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { answers, busy, opens } from './acts.ts'
+import { answers, busy, opens, turnsTo } from './acts.ts'
 import { carries } from './carry.ts'
 import type { Stage } from './stage.ts'
 import { isSample } from './samples.ts'
@@ -41,6 +41,7 @@ function hangs(
     const choice = now().choices[now().picks.indexOf(id)]
     if (choice) return answers(choice)
     if (now().open === id || !stage.current || isSample(id)) return
+    if (now().also === id) return turnsTo(id)
     if (!now().reads) carries(e, { id, stage: stage.current, el, tab, lays })
     else if (!busy()) opens(id, true)
   }
@@ -52,7 +53,7 @@ function hangs(
   }
   // Put away it is one press: what is in it isn't pressed until it is open.
   const holds = (e: Event) => {
-    if (now().open !== id && !now().reads) e.stopPropagation()
+    if (now().open !== id && now().also !== id && !now().reads) e.stopPropagation()
   }
   el.addEventListener('click', holds, { capture: true, signal })
 }
@@ -83,6 +84,12 @@ export function Paper({ thing, stage, lays, on }: Props) {
     >
       {thing.name}
       {thing.rests && <small data-rests={thing.rests}>{RESTS[thing.rests]}</small>}
+      {!thing.rests && thing.news && (
+        <small data-news={thing.news.isReady ? 'ready' : 'goes'}>
+          <i aria-hidden />
+          {thing.news.says}
+        </small>
+      )}
     </button>
   )
 }

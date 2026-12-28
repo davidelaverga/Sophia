@@ -1,6 +1,6 @@
 // By the simulated evening (self-story.ts), what is no part of Sophia: which evening it is, what is made to fail, and the evening played through.
 import { plugsBack, stops, tale } from './self-act.ts'
-import { goesOffline, nextDay, startStory, takes } from './self-story.ts'
+import { goesOffline, nextDay, startStory } from './self-story.ts'
 import { isPlaying, plays, stopsPlaying } from './self-play.ts'
 import { hasSound, setSound } from './self-voice.ts'
 import { heard } from '../src/next/self/sounds.ts'
@@ -59,6 +59,7 @@ function goesToNextDay(server: SelfServer): void {
 
 const groupsOf = (which: string, server: SelfServer): readonly (readonly Button[])[] => [
   [
+    { label: () => 'At the table', on: () => which === 'table', run: evening('table') },
     { label: () => 'The first time', on: () => which === 'first', run: evening('first') },
     { label: () => 'Tonight', on: () => which === 'tonight' && !another, run: evening('tonight') },
     { label: () => 'She learns my taste', on: () => which === 'taste', run: evening('taste') },
@@ -82,7 +83,7 @@ const groupsOf = (which: string, server: SelfServer): readonly (readonly Button[
     {
       label: () => (isPlaying() ? 'Stop playing' : 'Play it through'),
       on: isPlaying,
-      run: () => (isPlaying() ? stopsPlaying() : void plays()),
+      run: () => (isPlaying() ? stopsPlaying() : void plays(which)),
     },
     { label: () => 'Sound', on: hasSound, run: soundOn },
     {
@@ -120,8 +121,7 @@ const LONG = 20_000
 
 /** The evening is on, and by it, at the foot of the page, what it can be made to do. */
 export function startEvening(which: string, server: SelfServer): void {
-  startStory(which)
-  server.followedBy(takes)
+  server.followedBy(startStory(which))
   draws([...groupsOf(which, server), madeOf(), serverOf(server)])
 }
 /** The talk as it is served, and by it how its server can be made to fail. */

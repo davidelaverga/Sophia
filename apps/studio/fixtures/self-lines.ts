@@ -1,5 +1,7 @@
 // What is said aloud in the simulated evening (self-story.ts), each line with when each of its words comes (seconds), and how loud it is
 // thirty times a second, A to Z. Read by Kokoro's voices, on this computer (fixtures/voices/); made with the prototype's own maker.
+import { TABLE } from './table-lines.ts'
+
 export interface Line {
   text: string
   /** How long it takes, in seconds. */
@@ -8,6 +10,7 @@ export interface Line {
   loud: string
 }
 export const LINES = {
+  ...TABLE,
   m1: {
     text: 'I want to write to my sister. We haven’t really talked since August.',
     dur: 3.52,

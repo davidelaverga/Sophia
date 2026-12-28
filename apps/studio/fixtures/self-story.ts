@@ -29,6 +29,7 @@ import { changesPart, letterNow, offerLetter, partAloud, takesOut, writeLetter }
 import { LINES, type LineId } from './self-lines.ts'
 import { savesAgain, throwsAway } from './self-fails.ts'
 import { goesOn } from './self-next.ts'
+import { joinsTable, TABLE_GOES, tableCorrected, tableHints, takesOfTable, talksOfTable } from './table-story.ts'
 import { dressed, startTaste } from './self-taste.ts'
 import { joinsCard, offersSea, paintsSea } from './self-sea.ts'
 import { hush, loudness, sayLine } from './self-voice.ts'
@@ -42,7 +43,7 @@ const TALK: readonly (readonly [LineId, LineId])[] = [
 ]
 const nextLine = () => TALK[tale.talked]
 let can: Can | null = null
-/** The talk is of what Home has, or of what is to be done there, and not of her sister. */
+/** The talk is of what Home has, of what is to be done there, or of what is on the table, and not of her sister. */
 let ofHomes: (() => void) | null = null
 
 /* ── What she asks to keep, for another day ── */
@@ -243,13 +244,30 @@ const story: Director = {
   },
 }
 
-export function startStory(which: string): void {
+/** The evening at the table is told by its own story; how one talks, and what can go wrong with that, is the same. */
+const table: Director = {
+  ...story,
+  corrected: tableCorrected,
+  hints: tableHints,
+  joins: joinsTable,
+  goesOn: (id) => (thingOf(id)?.rests === 'unsaved' ? savesAgain(id) : TABLE_GOES[id]?.()),
+  throws: (id) => throwsAway(id, thingOf(id)?.name.toLowerCase() ?? 'it'),
+}
+/** What is written is followed by whichever story it is. */
+export function startStory(which: string): (text: string) => (() => void) | null {
+  if (which === 'table') {
+    ofHomes = talksOfTable
+    adds(new Checklist(space, FLAT))
+    direct(table)
+    return (text) => answered(text) ?? takesOfTable(text)
+  }
   if (which === 'taste') startTaste()
   ofHomes = which === 'day' || which === 'do' ? talksOfHome(which) : null
   Object.assign(goesOn, { weekend: plansWeekend, sea: offersSea, keep: offersKeep, train: checksTrain })
   if (which === 'many') startMany(space)
   if (which !== 'first') adds(new Checklist(space, FLAT))
   direct(story)
+  return takes
 }
 
 /* ── The day after ── */

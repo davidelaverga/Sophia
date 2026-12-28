@@ -1,0 +1,514 @@
+/* The things of the table (docs/plans/one-table.md): a page that explains, something to be tried, the ways it could look, what she built, what
+   she found out, and all that is needed to make it. What lives on them is a picture (figure.ts); here is only where it is and what is by it.
+   Where each of them stands is the stage's (../views.ts). */
+.self-made .self-figure {
+  position: relative;
+  line-height: 0;
+}
+.self-made .self-figure canvas {
+  width: 100%;
+  height: 100%;
+  cursor: inherit;
+}
+.self-made .self-figure[data-turns] {
+  cursor: grab;
+}
+.self-made .self-figure[data-turns][data-held] {
+  cursor: grabbing;
+}
+.self-made .self-sub {
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+}
+/* What is read off it: its name, and how much of it there is. */
+.self-made .self-reads {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+.self-made .self-reads dt {
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+}
+.self-made .self-reads dd {
+  font-size: var(--self-text-title);
+  font-weight: var(--self-strong);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── It explains ── */
+.self-explains .self-in {
+  position: relative;
+  z-index: 2;
+  padding: 34px 44px 28px;
+}
+.self-explains .self-figure {
+  height: min(310px, 36vh);
+  margin: 10px -12px 6px;
+}
+.self-explains h2 {
+  font-size: calc(var(--self-text-title) + 2px);
+}
+.self-explains .self-lead {
+  margin-top: 4px;
+  color: var(--self-soft);
+}
+/* Each piece of it comes as she gets there. */
+.self-explains .self-in > * {
+  opacity: 0;
+  translate: 0 14px;
+  transition:
+    opacity var(--vn-motion-duration-self-quote),
+    translate var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+}
+.self-explains .self-in > [data-on] {
+  opacity: 1;
+  translate: 0;
+}
+.self-explains footer {
+  display: grid;
+  gap: 6px;
+  margin-top: 26px;
+}
+.self-parts ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 -14px;
+  padding: 0;
+  list-style: none;
+}
+.self-made .self-parts button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 19px;
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+  font-weight: 500;
+  transition:
+    background var(--vn-motion-duration-self-press),
+    color var(--vn-motion-duration-self-press);
+}
+.self-made .self-parts button:hover {
+  background: var(--hb-press);
+  color: var(--hb-ink);
+}
+.self-made .self-parts button[aria-current] {
+  background: var(--self-day);
+  color: var(--hb-ink);
+  font-weight: var(--self-strong);
+}
+.self-made .self-parts button[data-done]::after {
+  content: '';
+  display: inline-block;
+  width: 13px;
+  height: 8px;
+  margin: 0 0 1px 8px;
+  background: currentcolor;
+  mask: var(--self-tick) no-repeat center / 16px;
+}
+
+/* ── It is tried ── */
+.self-thing:is(.self-tries, .self-works, .self-way) {
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.self-thing:is(.self-tries, .self-works, .self-way)[data-mini] {
+  overflow: hidden;
+  border-radius: var(--r, 74px);
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-away);
+}
+.self-tries .self-figure {
+  height: min(470px, 56vh);
+  margin: 0 -13% 0 -9%;
+}
+.self-tries[data-mini] .self-figure {
+  margin: 0;
+}
+.self-tries .self-reads {
+  padding: 0 24px;
+}
+.self-made .self-reads dd[data-asked] {
+  color: var(--hb-hers);
+}
+
+/* ── It works ── */
+.self-works .self-figure {
+  overflow: hidden;
+  height: min(474px, 53vh);
+  border-radius: 22px;
+  background: var(--self-day);
+  box-shadow: var(--vn-shadow-self-up);
+}
+.self-works[data-mini] .self-figure {
+  border-radius: 0;
+  box-shadow: none;
+}
+.self-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 26px;
+  padding: 22px 10px 4px;
+  opacity: 0;
+  translate: 0 14px;
+  transition:
+    opacity var(--vn-motion-duration-self-comes),
+    translate var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+}
+.self-works:not([data-made]) .self-controls {
+  pointer-events: none;
+}
+.self-works[data-made] .self-controls {
+  opacity: 1;
+  translate: 0;
+}
+.self-made .self-does {
+  min-height: 46px;
+  font-weight: var(--self-strong);
+}
+.self-made .self-does:first-child {
+  min-width: 96px;
+  padding: 0 24px;
+  border-radius: 23px;
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+  font-weight: 500;
+}
+.self-made .self-does:active {
+  scale: 0.96;
+}
+.self-value {
+  flex: 1 1 200px;
+}
+.self-value > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--self-text-label);
+  font-weight: 500;
+}
+.self-value output {
+  font-variant-numeric: tabular-nums;
+}
+.self-thing.self-works input[type='range'] {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 26px;
+  outline-offset: 0;
+  background: linear-gradient(
+      to right,
+      var(--hb-hers) calc(9px + (100% - 18px) * var(--v, 0)),
+      var(--self-track) calc(9px + (100% - 18px) * var(--v, 0))
+    )
+    no-repeat center / 100% 6px;
+  border-radius: 13px;
+  cursor: pointer;
+}
+.self-works input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--self-knob);
+  box-shadow: var(--vn-shadow-self-knob);
+}
+.self-works input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--self-knob);
+  box-shadow: var(--vn-shadow-self-knob);
+}
+.self-choice {
+  display: grid;
+  gap: 3px;
+  font-size: var(--self-text-label);
+  font-weight: 500;
+}
+.self-choice > div {
+  display: flex;
+  padding: 3px;
+  border-radius: 19px;
+  background: var(--self-track);
+}
+.self-made .self-choice button {
+  min-width: 38px;
+  min-height: 32px;
+  border-radius: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.self-made .self-choice button[aria-pressed='true'] {
+  background: var(--self-knob);
+  box-shadow: var(--vn-shadow-self-knob);
+  color: var(--self-train);
+  font-weight: var(--self-strong);
+}
+
+/* ── The ways it could look ── */
+.self-way .self-figure {
+  overflow: hidden;
+  height: 292px;
+  border-radius: 20px;
+  background: var(--self-sheet);
+  box-shadow: var(--vn-shadow-self-up);
+}
+.self-way p {
+  display: grid;
+  padding: 14px 4px 0;
+}
+.self-way p strong {
+  font-size: calc(var(--self-text-letter) + 1px);
+  font-weight: var(--self-strong);
+  letter-spacing: -0.016em;
+}
+.self-way p span {
+  color: var(--self-soft);
+}
+.self-ways-made .self-in {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  padding: 24px;
+}
+.self-made.self-ways-made button {
+  display: grid;
+  align-content: start;
+  text-align: left;
+}
+.self-ways-made .self-figure {
+  overflow: hidden;
+  aspect-ratio: 1.5;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--self-sheet);
+}
+.self-ways-made button[aria-pressed='true'] .self-figure {
+  box-shadow: var(--vn-shadow-self-chosen);
+}
+.self-ways-made strong {
+  font-weight: var(--self-strong);
+}
+.self-ways-made span {
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+}
+
+/* ── What she found out ── */
+.self-report .self-in {
+  position: relative;
+  z-index: 2;
+  padding: 36px 42px 32px;
+}
+.self-report .self-asked {
+  color: var(--self-soft);
+}
+.self-made.self-report h2 {
+  margin: 4px 0 20px;
+  font-size: calc(var(--self-text-title) + 6px);
+  line-height: 1.16;
+}
+.self-report :is(ul, ol) {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.self-report .self-points {
+  gap: 14px;
+}
+.self-report li strong {
+  display: block;
+  font-weight: var(--self-strong);
+}
+.self-report section {
+  margin-top: 26px;
+}
+.self-made :is(.self-report, .self-ready) h3,
+.self-report h3,
+.self-ready h3 {
+  margin-bottom: 8px;
+  color: inherit;
+  font-size: var(--self-text-label);
+  font-weight: var(--self-strong);
+}
+.self-report .self-sources {
+  gap: 5px;
+  font-size: var(--self-text-label);
+}
+.self-report .self-sources strong {
+  display: inline;
+  margin-right: 8px;
+  font-weight: 500;
+}
+.self-report .self-sources span {
+  color: var(--self-soft);
+}
+.self-report .self-sources [data-shut] strong {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+/* While she reads there is what was asked, and each page as she opens it. */
+.self-report :is(h2, .self-points, .self-sources li) {
+  transition: opacity var(--vn-motion-duration-self-comes);
+}
+.self-report:not([data-made]) :is(h2, .self-points, .self-sources li:not([data-on])) {
+  opacity: 0;
+}
+
+/* ── All that is needed to make it ── */
+.self-ready .self-in {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 0 34px;
+  padding: 34px 38px 34px;
+}
+.self-ready h2 {
+  grid-column: 1 / -1;
+  margin-bottom: 20px;
+}
+.self-ready .self-cuts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.self-ready .self-cuts button {
+  display: grid;
+  text-align: left;
+}
+.self-ready .self-cut {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.02;
+  margin-bottom: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  object-fit: contain;
+  background: var(--self-sheet);
+  box-shadow: var(--vn-shadow-self);
+  transition: scale var(--vn-motion-duration-self-press) var(--vn-motion-easing-self-press);
+}
+.self-ready .self-cuts button:hover .self-cut {
+  scale: 1.02;
+}
+.self-ready strong {
+  font-weight: var(--self-strong);
+}
+.self-ready :is(.self-cuts, .self-folder) span {
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+}
+.self-ready ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.self-ready .self-folder {
+  align-self: start;
+  padding: 20px 22px 22px;
+  border-radius: 18px;
+  background: var(--self-train);
+  color: var(--self-train-ink);
+}
+.self-ready .self-folder ul {
+  gap: 12px;
+}
+.self-ready .self-folder li strong {
+  display: block;
+}
+.self-ready .self-folder span {
+  color: inherit;
+  opacity: 0.72;
+}
+.self-ready :is(.self-cuts button, li) {
+  opacity: 0;
+  translate: 0 12px;
+  transition:
+    opacity var(--vn-motion-duration-self-quote),
+    translate var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+}
+.self-ready :is(.self-cuts button, li)[data-on] {
+  opacity: 1;
+  translate: 0;
+}
+
+/* ── A picture of it at the head of a letter ── */
+.self-letter > .self-figure {
+  z-index: 2;
+  overflow: hidden;
+  height: 232px;
+  background: var(--self-sheet);
+}
+.self-letter:has(> .self-figure) .self-in {
+  padding-top: 28px;
+}
+
+/* ── Two of them together, and one among all ── */
+.self[data-spreads] .self-made[data-mini] {
+  padding-top: var(--head, 0);
+}
+.self-thing[data-also] {
+  cursor: pointer;
+}
+.self-thing[data-mini][data-ready] {
+  box-shadow: var(--vn-shadow-self-ready);
+}
+.self-thing[data-mini][data-called] {
+  z-index: 3;
+  box-shadow: var(--vn-shadow-self-called);
+}
+
+@media (max-width: 719px) {
+  .self-explains .self-in {
+    padding: 22px 20px 18px;
+  }
+  .self-explains .self-figure {
+    height: 190px;
+  }
+  .self-explains footer {
+    margin-top: 14px;
+  }
+  .self-tries .self-figure {
+    height: 230px;
+    margin: 0 -6%;
+  }
+  .self-tries .self-reads {
+    padding: 0 6px;
+  }
+  .self-works .self-figure {
+    height: 218px;
+  }
+  .self-controls {
+    gap: 10px 18px;
+    padding: 14px 4px 2px;
+  }
+  .self-ways-made .self-in {
+    gap: 10px;
+    padding: 16px;
+  }
+  .self-report .self-in {
+    padding: 24px 22px;
+  }
+  .self-ready .self-in {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 22px 20px;
+  }
+  .self-ready h2 {
+    margin-bottom: 0;
+  }
+}
