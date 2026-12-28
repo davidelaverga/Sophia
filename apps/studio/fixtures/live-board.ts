@@ -71,7 +71,7 @@ function sees(): void {
     if (p && !pieces.includes(p)) removes(id)
   }
   for (const p of pieces) {
-    if (!cardOf(p)) adds(new LiveBoard(space, board, p, hands))
+    if (!cardOf(p)) adds(new LiveBoard(space, board, p, hands, before.has(p.id)))
     cardOf(p)?.sees(now().open === `board-${p.id}`)
     working(p)
   }
@@ -209,6 +209,26 @@ function knownOf(p: Piece | null): string {
   const all = [pieces.stateOf(p), pieces.facts(p), tells.know(p)?.words ?? p.text ?? ''].filter(Boolean).join('\n')
   return `Before them is “${nameOf(p)}”. This is all that is known of it, and nothing else may be claimed:\n${all.slice(0, 5000)}`
 }
+interface Last {
+  pieces: readonly { id: string; next?: unknown }[]
+  said: readonly object[]
+  project?: object
+}
+const isLast = (is: unknown): is is Last =>
+  typeof is === 'object' && is !== null && 'pieces' in is && Array.isArray(is.pieces) && 'said' in is
+/** What it made before stays on the table, put away, for whoever comes back: the board keeps it on this computer. */
+let before: ReadonlySet<string> = new Set()
+async function wasThere({ ui, mind, pieces }: Board): Promise<void> {
+  const last = await ui.ask('last', {}).catch(() => null)
+  if (!isLast(last) || last.pieces.length === 0) return
+  before = new Set(last.pieces.map(({ id }) => id))
+  // What was still to come then is no thought of today's: she takes it up again only where they do.
+  const quiet = last.pieces.map((one) => ({ ...one, next: [], settled: true, seen: true }))
+  mind.goBackTo({ ...last, pieces: quiet, project: { ...last.project, planned: [] } })
+  pieces.at.view = 'wall'
+  front = pieces.at.focus
+  soon()
+}
 /** It is there from here on, where it runs on this computer. */
 export async function startBoard(is: Around): Promise<void> {
   if (!(await isThere())) return
@@ -235,6 +255,7 @@ export async function startBoard(is: Around): Promise<void> {
     round: (p: Piece, what: object) => card(p).round(what),
     fresh: (p: Piece) => card(p).fresh(),
   })
+  await wasThere(board)
   window.setInterval(follows, 120)
   note('She can build, design and explain here')
   set({})

@@ -46,7 +46,8 @@ function asks(on: (what: string, run: Promise<Response>) => void): void {
   const [theirs, mine] = [window.fetch.bind(window), own()]
   window.fetch = (what, init) => {
     const path = typeof what === 'string' ? what : ''
-    if (path.startsWith('/board/')) return mine(path, init)
+    // The photos of an explanation have an address of their own there.
+    if (path.startsWith('/board/') || path.startsWith('/pictures/')) return mine(path, init)
     const [, asked] = /^\/api\/([a-z]+)$/u.exec(path) ?? []
     if (asked === undefined && !/^\/(?:icons\.json|kit3d\.js|fonts\/list\.json)$/u.test(path)) return theirs(what, init)
     const run = mine(`/board${path}`, init)

@@ -19,8 +19,8 @@ const PLAIN: Readonly<Record<BoardKind, string>> = {
   report: 'A report',
   package: 'A package',
 }
-/** Until it has a name of its own it is called what it is. */
-export const nameOf = (p: Piece): string => p.title || PLAIN[kindOf(p)]
+/** Until it has a name of its own it is called what it is built from, or what it is. */
+export const nameOf = (p: Piece): string => p.title || p.design?.name || PLAIN[kindOf(p)]
 
 /** What she is at with it. */
 const AT: Readonly<Record<string, string>> = {
@@ -38,8 +38,6 @@ export function atOf(p: Piece): string | null {
   if (p.changing.length > 0) return 'Changing it'
   return p.state in AT ? (p.reading ?? AT[p.state] ?? '') : null
 }
-/** What does not work of it, as it was found when it was tried. */
-export const faultOf = (broken: readonly string[]): string | null => broken[0] ?? null
 function triedOf({ plan, ways }: PieceVersion): string {
   if (plan?.works === 'model') return 'Everything in it works'
   const good = (ways ?? []).filter(({ ok }) => ok).length
@@ -49,17 +47,17 @@ function triedOf({ plan, ways }: PieceVersion): string {
 function builtSays(p: Piece, v: PieceVersion | null, broken: readonly string[]): string {
   if (p.lost) return `The next version couldn’t be built. ${p.lost.why}`
   if (!v) return ''
-  if (v.fresh) return 'You can try it already. I’m trying everything in it.'
+  if (v.fresh || p.state === 'testing') return 'You can try it already. I’m trying everything in it.'
   if (v.unchecked) return 'You can try it. I couldn’t finish checking it.'
-  const fault = faultOf(broken)
-  if (fault !== null) return `Something doesn’t work yet: ${fault}`
+  // What it is she has said already: it isn't said twice.
+  if (broken.length > 0) return 'Not all of it is right yet.'
   return (v.ways ?? []).length > 0 ? `${triedOf(v)}.` : ''
 }
 /** What is true of it now, said under it. */
 export function footOf(p: Piece, v: PieceVersion | null, broken: readonly string[]): string {
   if (p.state === 'stopped') return p.why.startsWith('while ') ? `It stopped ${p.why}` : p.why
-  const at = atOf(p)
-  if (at !== null && !v?.fresh) return `${at}…`
+  // What she is at stands by her name.
+  if (atOf(p) !== null && p.state !== 'testing') return ''
   if (p.kind === 'proto') return builtSays(p, v, broken)
   if (p.state === 'pick')
     return p.directions.length > 1 ? 'Press the one you want, or tell me.' : 'Press it to have it built.'

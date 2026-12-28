@@ -39,10 +39,7 @@ test('only what was tried is said to work', () => {
   assert.equal(says({ ways: [way(true)] }), 'The way through it works.')
   assert.equal(says({ ways: [way(true), way(true)] }), 'Both ways through it work.')
   assert.equal(says({ ways: [way(true), way(true), way(true)] }), 'All three ways through it work.')
-  assert.equal(
-    says({ ways: [way(true), way(false)] }, ['“Run” does nothing']),
-    'Something doesn’t work yet: “Run” does nothing',
-  )
+  assert.equal(says({ ways: [way(true), way(false)] }, ['“Run” does nothing']), 'Not all of it is right yet.')
 })
 
 test('what goes on with it is said, and that it stopped with why', () => {

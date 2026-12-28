@@ -66,6 +66,8 @@ export interface Piece {
   lines: readonly { text: string; from: 'person' | 'sophia' }[]
   directions: readonly Direction[]
   picked: number | null
+  /** The painting it is built from: of which piece, and which of its directions. */
+  design?: { p: string; n: number; name: string } | null
   versions: readonly PieceVersion[]
   now: number
   changing: readonly { words: string }[]
@@ -111,6 +113,8 @@ export interface Mind {
   }
   said: { push: (line: object) => unknown }
   type: (text: string) => Promise<void> | undefined
+  /** What was made the last time is there again, as it was. */
+  goBackTo: (last: object) => void
   handle: (id: string | null, words: string) => Promise<void>
   inform: () => void
   rounded: (p: Piece, was: string | null | undefined, now: string) => void
@@ -140,6 +144,7 @@ export interface Stage {
   is: (from: MessageEventSource | null) => boolean
 }
 export interface Ui {
+  ask: (what: string, body: object) => Promise<unknown>
   fonts: object
   stage: (device: string, size: { width: number; height: number }) => Stage
 }

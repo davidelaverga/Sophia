@@ -26,6 +26,12 @@ interface Said {
   model?: Model
 }
 
+/** One part of what it is going to be; and what of it is drawn as it will move. */
+interface Row {
+  is: Control['kind'] | 'screen' | null
+  name: string
+  more: string
+}
 /** What it can be used by, in a few words. */
 function rangeOf({ kind, min, max, unit = '', options = [] }: Control): string {
   if (kind === 'value') return `${String(min ?? '')} to ${String(max ?? '')} ${unit}`.trim()
@@ -57,11 +63,12 @@ export class LiveBoard extends Sheet<number> {
   private uses = 0
   private readonly used = new Map<number, (all: Used) => void>()
 
-  constructor(space: Space, board: Board, piece: Piece, hands: Hands) {
+  constructor(space: Space, board: Board, piece: Piece, hands: Hands, wasSeen = false) {
     super(space, { id: `board-${piece.id}`, name: nameOf(piece), file: 'Piece.txt' }, 'live-made', WIDE)
     this.board = board
     this.piece = piece
     this.hands = hands
+    this.wasSeen = wasSeen
     this.on.append(this.seen, this.plan)
     this.el.append(this.on, this.foot)
     window.addEventListener('message', (e: MessageEvent<Said>) => {
@@ -117,11 +124,21 @@ export class LiveBoard extends Sheet<number> {
     if (isDocument(p) && p.state === 'ready') return this.written(p)
     if (p.kind === 'picture' && this.version?.picture64) return this.painted(this.version.picture64)
     if (p.kind === 'proto' && this.version?.body !== undefined) return this.works(this.version)
+    if (this.isPainted(p)) return
     if (p.directions.length > 0) return this.once('plan', this.designsKey(p), () => this.designs(p))
     this.once('plan', this.planKey(p), () => this.planned(p))
   }
 
   /* ── What it is going to be ── */
+  /** The painting that was chosen stays where it is, and comes to life there. */
+  private isPainted({ design }: Piece): boolean {
+    const from = design ? this.board.pieces.pieces.find(({ id }) => id === design.p) : null
+    const picture = (design && from?.directions[design.n]?.picture64) ?? null
+    this.el.toggleAttribute('data-painted', picture !== null)
+    if (picture === null) return false
+    this.shot({ shot: picture, said: '' })
+    return true
+  }
   private planKey(p: Piece): string {
     const { flow } = p
     return JSON.stringify([p.title, p.words, p.lines, flow?.goal, flow?.controls, flow?.states.map((s) => s?.name)])
@@ -130,10 +147,10 @@ export class LiveBoard extends Sheet<number> {
     const { flow } = p
     const controls = (flow?.controls ?? []).filter((one) => one !== undefined)
     const states = (flow?.states ?? []).filter((one) => one !== undefined)
-    const all = [
-      ...p.lines.map(({ text }) => [text, '']),
-      ...controls.map((one) => [one.name, rangeOf(one)]),
-      ...(controls.length > 0 ? [] : states.map(({ name, sees }) => [name, sees])),
+    const all: readonly Row[] = [
+      ...p.lines.map(({ text }) => ({ is: null, name: text, more: '' })),
+      ...controls.map((one) => ({ is: one.kind, name: one.name, more: rangeOf(one) })),
+      ...(controls.length > 0 ? [] : states.map(({ name }) => ({ is: 'screen' as const, name, more: '' }))),
     ]
     this.plan.replaceChildren(
       make('h2', {}, p.title || p.words),
@@ -143,17 +160,15 @@ export class LiveBoard extends Sheet<number> {
   }
   /** What was there already stays as it is; only what is new comes. */
   private had = 0
-  private rows(all: readonly (readonly string[])[]): HTMLElement {
+  private rows(all: readonly Row[]): HTMLElement {
     const list = make('ol', {})
-    for (const [i, [name = '', more = '']] of all.entries())
-      list.append(
-        make(
-          'li',
-          { 'data-new': i >= this.had },
-          make('strong', {}, name),
-          more === '' ? null : make('span', {}, more),
-        ),
-      )
+    list.style.setProperty('--many', String(all.length))
+    for (const [i, { is, name, more }] of all.entries()) {
+      const drawn = is === null ? null : make('i', { 'data-is': is, 'aria-hidden': 'true' })
+      drawn?.style.setProperty('--nth', String(i))
+      const words = make('div', {}, make('strong', {}, name), more === '' ? null : make('span', {}, more))
+      list.append(make('li', { 'data-new': i >= this.had }, drawn, words))
+    }
     this.had = all.length
     return list
   }
@@ -167,12 +182,16 @@ export class LiveBoard extends Sheet<number> {
     ])
   }
   private designs(p: Piece): void {
-    this.plan.dataset['many'] = String(p.directions.length)
-    this.plan.replaceChildren(
-      make('h2', {}, p.title || p.words),
-      make('div', { class: 'live-made-designs' }, ...p.directions.map((d, i) => this.design(p, d, i))),
-    )
+    const all = p.directions.map((d, i) => this.design(p, d, i))
+    this.plan.replaceChildren(make('h2', {}, p.title || p.words), make('div', { class: 'live-made-designs' }, ...all))
+    this.leads(all, Math.min(this.led, all.length - 1))
     this.space.sized()
+  }
+  /** One of them has the room, and the others give way to whichever is looked at. */
+  private led = 0
+  private leads(all: readonly HTMLElement[], n: number): void {
+    this.led = Math.max(0, n)
+    for (const [i, one] of all.entries()) one.toggleAttribute('data-leads', i === this.led)
   }
   private design(p: Piece, { name, idea, picture64, error }: Direction, n: number): HTMLElement {
     const picture = picture64 === null ? make('i', {}) : make('img', { src: jpeg(picture64), alt: '' })
@@ -183,6 +202,9 @@ export class LiveBoard extends Sheet<number> {
       make('strong', {}, name),
       make('span', { class: 'self-sub' }, error === null ? idea : 'This one couldn’t be painted.'),
     )
+    const comes = () => this.leads([...(button.parentElement?.querySelectorAll('button') ?? [])], n)
+    button.addEventListener('pointerenter', comes)
+    button.addEventListener('focus', comes)
     button.addEventListener('click', () => this.looksAt(n))
     return button
   }
@@ -285,27 +307,35 @@ export class LiveBoard extends Sheet<number> {
   }
   /** Where something of it is not as it should be, what can be done about it. */
   private mends(p: Piece, v: PieceVersion | null, broken: readonly string[]): HTMLElement | null {
-    if (v?.unchecked) return this.press('Check it again', this.hands.again)
-    if (p.state === 'stopped' || p.lost) return this.press('Try again', this.hands.again)
-    return p.state === 'ready' && broken.length > 0 ? this.press('Repair it', this.hands.repairs) : null
+    if (v?.unchecked) return this.press('Check it again', this.hands.again, true)
+    if (p.state === 'stopped' || p.lost) return this.press('Try again', this.hands.again, true)
+    return p.state === 'ready' && broken.length > 0 ? this.press('Repair it', this.hands.repairs, true) : null
   }
   private drawsLooked(p: Piece, n: number): void {
     this.foot.replaceChildren(
       make('p', {}, p.directions[n]?.idea ?? ''),
-      this.press('Build this one', () => {
-        this.looksAt(null)
-        this.hands.picks(p, n)
-      }),
+      this.press(
+        'Build this one',
+        () => {
+          this.looksAt(null)
+          this.hands.picks(p, n)
+        },
+        true,
+      ),
       p.directions.length > 1 ? this.press('See them all', () => this.looksAt(null)) : '',
     )
   }
-  private press(label: string, does: (is: Piece) => void): HTMLElement {
-    const button = make('button', { type: 'button' }, label)
+  private press(label: string, does: (is: Piece) => void, isFirst = false): HTMLElement {
+    const button = make('button', { type: 'button', 'data-first': isFirst }, label)
     button.addEventListener('click', () => does(this.piece))
     return button
   }
   private download(name: string): HTMLElement {
-    return make('a', { href: `/board/packages/${name}.zip`, download: `${name}.zip` }, 'Download the folder')
+    return make(
+      'a',
+      { 'data-first': true, href: `/board/packages/${name}.zip`, download: `${name}.zip` },
+      'Download the folder',
+    )
   }
 
   /* ── It is used, by hand and by her ── */

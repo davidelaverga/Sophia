@@ -55,6 +55,10 @@
   opacity: 1;
 }
 
+/* A page that is read has more height than one that is used: its drawings are seen whole. */
+.live-made:is([data-kind='explanation'], [data-kind='report'], [data-kind='package']) > .live-made-on {
+  aspect-ratio: 1.34;
+}
 /* What she explains is written in the letters of this page. */
 .live-made .deep {
   font: inherit;
@@ -83,18 +87,37 @@
   opacity: 0;
   visibility: hidden;
 }
+/* The chosen painting is there from the first moment, and her light goes over it for as long as she is at it. */
+.live-made[data-painted] .live-made-plan {
+  opacity: 0;
+  visibility: hidden;
+}
+.live-made[data-painted][data-busy]:not([data-runs]) .live-made-on::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 38%, var(--hb-paper) 50%, transparent 62%) 150% 0 / 300% 100%;
+  opacity: 0.38;
+  animation: live-made-paints 3.4s linear infinite;
+}
 .live-made-plan h2 {
   font-size: calc(var(--self-text-title) + 8px);
 }
 .live-made-plan ol {
+  flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 22px 36px;
-  margin-top: 30px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-content: center;
+  gap: 34px 44px;
 }
 .live-made-plan li {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.live-made-plan li strong,
+.live-made-plan li span {
+  display: block;
 }
 .live-made-plan li strong {
   font-weight: var(--self-strong);
@@ -106,41 +129,194 @@
 .live-made-plan li[data-new] {
   animation: self-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes) both;
 }
+/* What each part will be, drawn small and moving as it will: a value slides, a choice goes from one to the next, a button is pressed, and one goes
+   through the screens. It says that it is being made, and is nothing to press. */
+.live-made-plan li i {
+  flex: none;
+  position: relative;
+  width: 64px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--self-day);
+}
+.live-made-plan li i::before,
+.live-made-plan li i::after {
+  content: '';
+  position: absolute;
+}
+.live-made-plan i[data-is='value']::before {
+  inset: 20px 11px;
+  border-radius: 2px;
+  background: var(--self-soft);
+  opacity: 0.35;
+}
+.live-made-plan i[data-is='value']::after {
+  left: 10px;
+  top: 15px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--hb-hers);
+  animation: live-made-slides 3.6s ease-in-out calc(var(--nth) * -0.9s) infinite alternate;
+}
+.live-made-plan i[data-is='choice']::before {
+  inset: 13px 9px;
+  border-radius: 9px;
+  background: var(--self-soft);
+  opacity: 0.22;
+}
+.live-made-plan i[data-is='choice']::after {
+  left: 11px;
+  top: 15px;
+  width: 20px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--hb-hers);
+  animation: live-made-chooses 3.2s ease-in-out calc(var(--nth) * -0.7s) infinite alternate;
+}
+.live-made-plan i[data-is='do']::after {
+  inset: 13px 14px;
+  border-radius: 9px;
+  background: var(--hb-hers);
+  animation: live-made-presses 2.6s ease-in-out calc(var(--nth) * 0.5s) infinite;
+}
+.live-made-plan i[data-is='screen']::before {
+  inset: 9px 12px;
+  border-radius: 5px;
+  background: var(--self-soft);
+  opacity: 0.22;
+}
+.live-made-plan i[data-is='screen']::after {
+  inset: 9px 12px;
+  border-radius: 5px;
+  background: var(--hb-hers);
+  opacity: 0;
+  animation: live-made-goes calc(var(--many) * 0.9s) linear calc(var(--nth) * 0.9s) infinite;
+}
+@keyframes live-made-slides {
+  to {
+    translate: 30px 0;
+  }
+}
+@keyframes live-made-chooses {
+  0%,
+  30% {
+    translate: 0;
+  }
+  70%,
+  100% {
+    translate: 22px 0;
+  }
+}
+@keyframes live-made-presses {
+  0%,
+  70%,
+  100% {
+    scale: 1;
+  }
+  80% {
+    scale: 0.84;
+  }
+}
+@keyframes live-made-goes {
+  0%,
+  20% {
+    opacity: 1;
+  }
+  30%,
+  100% {
+    opacity: 0;
+  }
+}
+/* Once the thing itself is there nothing of it moves on behind it. */
+.live-made:is([data-runs], [data-mini], :not([data-busy])) .live-made-plan i::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-made-plan i::after {
+    animation: none;
+  }
+}
 
-/* ── Designs, to choose from ── */
+/* ── Designs, to choose from: one of them has the room, and gives way to whichever is looked at ── */
+.live-made-plan:has(.live-made-designs) {
+  padding: 30px 32px 26px;
+}
 .live-made-designs {
   flex: 1;
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  align-content: center;
-  gap: 26px;
+  display: flex;
+  gap: 14px;
+  min-height: 0;
+  margin-top: 14px;
 }
 .live-made-designs button {
-  display: grid;
-  align-content: start;
-  gap: 4px;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   text-align: left;
+  transition: flex-grow var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+}
+.live-made-designs button[data-leads] {
+  flex-grow: 4;
 }
 .live-made-canvas {
+  flex: 1;
+  position: relative;
   overflow: hidden;
-  aspect-ratio: 1.6;
-  margin-bottom: 10px;
-  border-radius: 14px;
+  min-height: 0;
+  margin-bottom: 12px;
+  border-radius: 16px;
   background: var(--self-day);
-  transition: translate var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
 }
-.live-made-designs button:enabled:hover .live-made-canvas {
-  translate: 0 -5px;
-}
-.live-made-canvas img {
+.live-made-canvas > * {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+}
+.live-made-canvas img {
   object-fit: cover;
+  object-position: 50% 0;
   animation: self-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes) both;
 }
+/* She is painting there. */
+.live-made-canvas i {
+  background: linear-gradient(100deg, transparent 30%, var(--self-soft) 50%, transparent 70%) 150% 0 / 300% 100%;
+  opacity: 0.16;
+  animation: live-made-paints 2.4s linear infinite;
+}
+@keyframes live-made-paints {
+  to {
+    background-position: -50% 0;
+  }
+}
 .live-made-designs strong {
+  overflow: hidden;
   font-weight: var(--self-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* What it is about is said of the one that is looked at; its line is kept free, so that nothing jumps. */
+.live-made-designs .self-sub {
+  height: 1.5em;
+  overflow: hidden;
+  opacity: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: opacity var(--vn-motion-duration-self-comes);
+}
+.live-made-designs button[data-leads] .self-sub {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-made-designs button {
+    transition: none;
+  }
+  .live-made-canvas i,
+  .live-made .live-made-on::after {
+    animation: none;
+  }
 }
 
 /* One of them, as large as there is room: only then it is taken. */
@@ -218,15 +394,17 @@
   }
   .live-made-plan ol {
     grid-template-columns: 1fr;
-    gap: 14px;
-    margin-top: 18px;
+    gap: 16px;
   }
   .live-made-designs {
-    grid-auto-flow: row;
-    grid-auto-rows: max-content;
-    align-content: start;
-    gap: 20px;
-    overflow-y: auto;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .live-made-designs button:not([data-leads]) :is(strong, .self-sub) {
+    display: none;
+  }
+  .live-made-plan:has(.live-made-designs) {
+    padding: 22px 20px;
   }
   .live-made .paper {
     padding: 26px 24px 30px;
@@ -244,8 +422,18 @@
   color: var(--self-soft-page);
   font-size: var(--self-text-label);
 }
-.live-made-foot :is(button, a) {
+.self-thing .live-made-foot :is(button, a) {
+  flex: none;
   min-height: 36px;
   color: var(--hb-ink);
   font-weight: var(--self-strong);
+  text-decoration: none;
+}
+/* What most want to do with it next. */
+.self-thing .live-made-foot [data-first] {
+  padding: 0 18px;
+  border-radius: 18px;
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+  line-height: 36px;
 }
