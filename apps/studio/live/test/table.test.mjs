@@ -55,7 +55,7 @@ describe('a real photo or a painting', () => {
 describe('one of those that lie next to each other', () => {
   const some = ['a', 'b', 'c'].map((id) => ({ id, says: id }))
   const lying = [{ id: 'options-1', kind: 'options', name: 'Lunch', says: '', isOpen: true, choices: some }]
-  const heard = [share('action', { replan: 0.87 }), share('option', { none: 0.6, b: 0.4 })]
+  const heard = [share('action', { replan: 0.87 }), share('option', { none: 0.6, o2: 0.4 })]
   const is = (latest, table_ = lying) => {
     const { action, option } = chosen(named(heard, latest, table_), [], table_)
     return [action, option]
@@ -68,6 +68,16 @@ describe('one of those that lie next to each other', () => {
     for (const latest of ['Is the second one open?', 'Not the second one', 'Show me the first one', 'The fourth one'])
       assert.equal(is(latest)[0], 'replan')
     assert.equal(is('The second one is good', [{ ...lying[0], isOpen: false }])[0], 'replan')
+  })
+  it('is one of those that are open, also where others were found later', () => {
+    const later = { ...lying[0], id: 'options-2', isOpen: false, choices: [{ id: 'x', says: 'x' }] }
+    assert.deepEqual(is('The first one, please', [lying[0], later]), ['choose', 'a'])
+  })
+  it('is not taken again once it is in: then it is whatever else it sounded like', () => {
+    const taken = [{ ...lying[0], choices: [{ id: 'a', says: 'a', isTaken: true }, some[1]] }]
+    const said = [share('action', { choose: 0.7, talk: 0.25 }), share('option', { o1: 0.9, none: 0.1 })]
+    const { action, option } = chosen(said, [], taken)
+    assert.deepEqual([action, option], ['talk', null])
   })
 })
 describe('what is heard as either of two', () => {

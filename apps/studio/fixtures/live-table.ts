@@ -46,7 +46,7 @@ export interface On {
   /** It was open before what is open now: most go back to that. */
   wasOpen?: boolean
   /** What there is to choose from in it. */
-  choices?: readonly { id: string; says: string }[]
+  choices?: readonly { id: string; says: string; isTaken?: boolean }[]
 }
 /** The picture where it is a side of the card, the way of a trip and the week around it that nobody opened yet: no things by themselves. */
 const PICTURE = 'picture-side'
@@ -78,7 +78,7 @@ function foundLies(thing: Thing): Lies | null {
     return {
       kind: thing.options.isAnswer ? 'answer' : 'options',
       name,
-      says: thing.options.options.map((o) => (thing.options.isAnswer ? o.what : o.name)).join(', '),
+      says: thing.inShort,
       choices: thing.choices,
     }
   if (thing instanceof LiveWeather)

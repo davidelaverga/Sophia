@@ -764,7 +764,7 @@ export function chosen(answers, choices, things = []) {
   const { action: seen, isClose } = table.looksAt(by)
   if (seen) by.action = seen
   if (by.action) by.action = table.enters(table.finds(by.action))
-  const { option, isTaken } = table.takes(by)
+  const { option, isTaken } = table.takes(by, things)
   // A change is one of whatever they speak of.
   const { about, aboutSure, known, ...meant } = table.meantOf(by, things)
   const of = aboutSure >= 0.5 ? about : null

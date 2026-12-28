@@ -58,11 +58,11 @@ function standing() {
 }
 
 /**
- * Holds a talk. Each turn is `{ her, says, soon, waits, pause, presses, so }`: what Sophia says before it, the words (none where only she
+ * Holds a talk, with some of what would be looked up `given`. Each turn is `{ her, says, soon, waits, pause, presses, so }`: what Sophia says before it, the words (none where only she
  * speaks), after how long it goes on without waiting for the work behind it, how long at most that may take, how long nobody says anything then,
  * which buttons are pressed then, and what has to be so afterwards, each by its name and told from what is seen then. Gives back how much of that wasn't.
  */
-export async function talks(turns, { before = async () => {}, pictures = null } = {}) {
+export async function talks(turns, { before = async () => {}, pictures = null, given = {} } = {}) {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: process.env.TZ })
   const began = Date.now()
@@ -74,6 +74,11 @@ export async function talks(turns, { before = async () => {}, pictures = null } 
     if (what === 'voice') return route.fulfill({ json: { sdp: 'v=0', call: 'c' } })
     if (what === 'goes') return route.fulfill({ json: { ok: true, known: true } })
     if (what === 'ended' || what === 'keep') return route.fulfill({ json: {} })
+    if (what in given) {
+      // Nothing is found on the web at once.
+      await page.waitForTimeout(6000)
+      return route.fulfill({ body: JSON.stringify(given[what]) }).catch(() => {})
+    }
     if (!ASKED.includes(what)) return route.continue()
     const asked = Date.now()
     const response = await route.fetch({ timeout: 200_000 }).catch(() => null)
@@ -131,7 +136,9 @@ export async function talks(turns, { before = async () => {}, pictures = null } 
       .first()
       .waitFor()
     await page.waitForTimeout(1000)
-    for (const [i, { her = '', says = '', soon = 0, waits = 0, pause = 0, presses = [], so = {} }] of turns.entries()) {
+    // TURNS=8 holds only the first eight of them.
+    const some = turns.slice(0, Number(process.env.TURNS ?? turns.length))
+    for (const [i, { her = '', says = '', soon = 0, waits = 0, pause = 0, presses = [], so = {} }] of some.entries()) {
       if (her !== '') {
         tells('<<', her)
         await page.evaluate((words) => globalThis.V.says(words), her)

@@ -53,7 +53,21 @@ const wrong = await talks(
       },
     },
     {
-      says: 'The first one is fine. Put it in the plan.',
+      says: 'What time would we get to the first one?',
+      waits: 20_000,
+      so: {
+        'what stands there is not looked up once more': ({ told, options }) =>
+          !/You looked it up/u.test(told) && options.length >= 2,
+      },
+    },
+    {
+      says: 'Is there a playground at the first one?',
+      waits: 40_000,
+      so: { 'what is not known yet is looked up': has(/You looked it up/u) },
+    },
+    {
+      // What was looked up lies open now, about the same place: it is no other one.
+      says: 'Okay, that sounds like a reasonable option. Let’s add this stop along the way.',
       waits: 40_000,
       so: {
         'the lunch is in the drive, and they still get there at half past six': has(

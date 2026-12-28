@@ -65,8 +65,9 @@ export class LiveOptions extends Sheet<Is> {
   get chosen(): Option | null {
     return this.is.options.options.find(({ id }) => id === this.is.chosen) ?? null
   }
-  one(id: string | null): Option | null {
-    return this.is.options.options.find((o) => o.id === id) ?? null
+  /** Its number is the first or the second of its card; among all that lie there it is told by both. */
+  idOf({ id }: Option): string {
+    return `${this.id}/${id}`
   }
   /** Pressed or said: it is that one. */
   takesIt(o: Option, latest = ''): void {
@@ -181,13 +182,23 @@ export class LiveOptions extends Sheet<Is> {
     this.space.sized()
   }
   /** Each with its number, for whoever has to know which one is meant. */
-  get choices(): { id: string; says: string }[] {
+  get choices(): { id: string; says: string; isTaken: boolean }[] {
     const { isAnswer, for: goes } = this.is.options
     if (isAnswer && goes !== 'trip') return []
     return this.is.options.options.map((o, i) => ({
-      id: o.id,
+      id: this.idOf(o),
       says: `${String(i + 1)}. ${o.name}: ${o.what}${o.id === this.is.chosen ? ' (taken already)' : ''}`,
+      isTaken: o.id === this.is.chosen,
     }))
+  }
+  /** What stands there, name by name, so that a question about one of them is answered from here and not looked up once more. */
+  get inShort(): string {
+    const { rows, options, isAnswer } = this.is.options
+    const each = options.map((o) => {
+      const facts = rows.flatMap((row, n) => (o.facts[n] ? [`${row}: ${o.facts[n] ?? ''}`] : []))
+      return `${o.name}: ${[isAnswer ? o.what : o.best, ...facts].filter(Boolean).join('; ')}`
+    })
+    return `${isAnswer ? '' : `${options.map(({ name }) => name).join(', ')}. `}${each.join(' | ')}`
   }
   get inWords(): string {
     const { title, rows, options } = this.is.options
@@ -217,9 +228,11 @@ export class LiveOptions extends Sheet<Is> {
 }
 
 const cards = (): LiveOptions[] => now().things.filter((one) => one instanceof LiveOptions)
-/** Those that are open, or were found last. */
-export const optionsNow = (): LiveOptions | null =>
-  cards().find(({ id }) => id === now().open) ?? cards().at(-1) ?? null
+/** Those one can choose from: the ones that are open, or were found last. What only answers a question is none of them. */
+export function optionsNow(): LiveOptions | null {
+  const all = cards().filter(({ choices }) => choices.length > 0)
+  return all.find(({ id }) => id === now().open) ?? all.at(-1) ?? null
+}
 const isCalled = (name: string, { name: is }: Option): boolean => {
   const [a, b] = [plain(name), plain(is)]
   return a !== '' && b !== '' && (a === b || a.includes(b) || b.includes(a))
@@ -385,11 +398,12 @@ function takesOne(o: Option, card: LiveOptions, latest: string): void {
 }
 /** By voice: the one they mean, or it is asked. */
 export function takesOption(id: string | null, latest = ''): void {
-  const card = optionsNow()
-  const o = card?.one(id) ?? null
-  if (card && o) return card.takesIt(o, latest)
+  const is = cards()
+    .flatMap((card) => card.options.options.map((o) => ({ card, o })))
+    .find(({ card, o }) => card.idOf(o) === id)
+  if (is) return is.card.takesIt(is.o, latest)
   rest()
-  const names = (card?.options.options ?? []).map(({ name }) => name)
+  const names = (optionsNow()?.options.options ?? []).map(({ name }) => name)
   saysIt(
     names.length === 0
       ? 'There is nothing to choose from yet. Say so in one short sentence, and offer to look for some.'
@@ -426,7 +440,14 @@ function showsAgain(card: LiveOptions): void {
   note(`Found already: ${card.name}`)
   tellsOptions(card, 'Which one do you like?')
 }
+/** Said once, it is looked for once, also where more than one part of her heard it as something to find. */
+let sought = { latest: '', isStop: false }
+export const isSought = (latest: string): boolean => latest !== '' && latest === sought.latest
+export function seeksBy(latest: string, isStop: boolean): void {
+  if (isStop || !isSought(latest)) sought = { latest, isStop }
+}
 export function wantsOptions(latest: string, memory: () => string): void {
+  seeksBy(latest, false)
   orSays(
     'find some to compare',
     () => wantsOptions(latest, memory),
@@ -448,7 +469,7 @@ export function wantsOptions(latest: string, memory: () => string): void {
           signal,
         ),
       )
-      if (is.for === 'stop') return later(() => onTheWay(latest, is.seeks))
+      if (is.for === 'stop') return isSought(latest) && sought.isStop ? rest() : later(() => onTheWay(latest, is.seeks))
       await untilQuiet(a)
       const there = is.isThere ? optionsNow() : null
       if (there) return showsAgain(there)

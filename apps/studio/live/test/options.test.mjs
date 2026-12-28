@@ -460,15 +460,16 @@ describe('some next to each other', () => {
     )
   })
   it('one is taken where it is clear which, and only spoken of otherwise', () => {
-    assert.deepEqual(takes(thinks({ action: { replan: 0.8, choose: 0.2 }, option: { o2: 0.9, none: 0.1 } })), {
-      option: 'o2',
+    const lie = [{ choices: ['options-1/o1', 'options-1/o2'].map((id) => ({ id, says: id })) }]
+    assert.deepEqual(takes(thinks({ action: { replan: 0.8, choose: 0.2 }, option: { o2: 0.9, none: 0.1 } }), lie), {
+      option: 'options-1/o2',
       isTaken: true,
     })
-    assert.deepEqual(takes(thinks({ action: { choose: 0.7 }, option: { none: 0.6, o1: 0.4 } })), {
+    assert.deepEqual(takes(thinks({ action: { choose: 0.7 }, option: { none: 0.6, o1: 0.4 } }), lie), {
       option: null,
       isTaken: false,
     })
-    assert.deepEqual(takes(thinks({ action: { weather: 0.9 }, option: { o1: 0.95 } })), {
+    assert.deepEqual(takes(thinks({ action: { weather: 0.9 }, option: { o1: 0.95 } }), lie), {
       option: null,
       isTaken: false,
     })
