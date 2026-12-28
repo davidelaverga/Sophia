@@ -175,6 +175,8 @@ function listen(tell: () => void) {
   }
 }
 export const useSelf = (): Self => useSyncExternalStore(listen, now, now)
+/** Told at once of whatever is another, before it is seen; it may be asked no more of. */
+export const follows = listen
 
 let keys = 0
 export const newKey = (): string => {

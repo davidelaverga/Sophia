@@ -7,6 +7,8 @@ import { now, set, type Act } from '../src/next/self/store.ts'
 import { doing, isGoing, pause, stops, type Going } from './self-act.ts'
 import { ask, asksLong, whyOf, type Answers, type Decided, type Options } from './live-ask.ts'
 import { boardHears, boardTakes, boardWorks, hasBoard, isBoards, startBoard } from './live-board.ts'
+import { drafts, startDrafts } from './live-draft.ts'
+import { startHand } from './live-hand.ts'
 import './live.css'
 import { forgets, freeBy, isAwaited, later } from './live-later.ts'
 import * as said from './live-lines.ts'
@@ -650,6 +652,7 @@ function does(decided: Decided, latest: string): boolean {
   }
   clears(is)
   run(is.part, latest, is)
+  drafts(is.action)
   isKept = true
   doesToo(is, latest)
   return true
@@ -1214,6 +1217,8 @@ export function startLive(server: SelfServer): void {
     if (voice.isTalking()) voice.tells('says', `${says} Say so in a few words.`)
   })
   followsWorks()
+  startHand()
+  startDrafts()
   void startBoard({
     writes,
     answers: (known) => {

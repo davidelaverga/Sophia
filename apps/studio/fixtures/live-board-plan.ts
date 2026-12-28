@@ -5,6 +5,7 @@ import { calm } from '../src/features/home/moves.ts'
 import { make } from '../src/next/self/things/thing.ts'
 import type { Point } from '../src/next/self/types.ts'
 import { on } from './live-board-hand.ts'
+import { nameOf } from './live-board-says.ts'
 import type { Control, Piece } from './live-board-types.ts'
 
 interface Row {
@@ -53,7 +54,7 @@ export class Plan {
   }
   sees(p: Piece): void {
     if (p.reading && p.reading !== this.read.at(-1)) this.read.push(p.reading)
-    this.words = [p.title || p.words, p.flow?.goal ?? '']
+    this.words = [nameOf(p), p.flow?.goal ?? '']
     this.goal.hidden = this.words[1] === ''
     const rows = rowsOf(p, p.kind === 'report' ? this.read.slice(-6) : [])
     this.list.style.setProperty('--many', String(rows.length))

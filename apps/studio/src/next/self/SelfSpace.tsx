@@ -1,12 +1,13 @@
 // The person's own space, face to face with Sophia (docs/plans/personal-face-to-face.md): what there is to see and to press. Where each piece
 // stands and how it goes there is the stage's (use-stage.ts); what is served, its words and its writes are the personal space's own.
-import { useMemo, useRef, type MouseEvent, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type MouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { daysOf, type Row } from '../../features/personal/conversation-view.ts'
 import { FindLens } from '../../features/personal/Find.tsx'
 import type { SelfSpaceProps } from '../../features/personal/face/self-props.ts'
 import { answers, goesTo, opens, readsBack, spreads, toNow } from './acts.ts'
 import { Beside } from './Beside.tsx'
+import { drops } from './drops.ts'
 import { Foot } from './Foot.tsx'
 import { HerCard } from './HerCard.tsx'
 import { NOTES } from './notes.ts'
@@ -27,6 +28,7 @@ import { useWheel } from './use-wheel.ts'
 import '../theme/self.css'
 import './things/things.css'
 import './self.css'
+import './pills.css'
 
 const dayOf = (when: Date) =>
   when.toDateString() === new Date().toDateString()
@@ -196,6 +198,7 @@ export function SelfSpace(props: SelfSpaceProps) {
   const { is: mode, near } = her ?? UNSAID
   useSounds(is, near, mode)
   const { refs, stage, last, lays } = useStage({ self, mode, near, evening: props.evening, hidden: props.hidden })
+  useEffect(drops, [])
   const hints = useHints(refs.foot, !AT_REST.has(mode) || is.choices.length > 0)
   const elsewhere = page || self.spreads
   useWheel(refs.root, last, needsAll || !more)

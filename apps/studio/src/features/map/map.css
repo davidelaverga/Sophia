@@ -1698,6 +1698,9 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition:
+    background var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
 }
 .land-more:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--sophia) 14%, transparent);

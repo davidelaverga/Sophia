@@ -1,0 +1,45 @@
+/* What is still to come, on its own sheet (live-draft.ts). */
+.live-draft-in {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 380px;
+  padding: 40px 46px 34px;
+}
+.live-draft h2 {
+  font-size: calc(var(--self-text-title) + 2px);
+}
+.live-draft ul {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.live-draft li {
+  overflow: hidden;
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-draft li[data-is='found'] {
+  color: var(--hb-ink);
+  font-size: var(--self-text-read);
+  font-weight: var(--self-strong);
+}
+.live-draft-gap {
+  flex: 1;
+  min-height: 110px;
+}
+/* It is another thing by now, and that one stands where it stood. */
+.live-draft[data-gone] {
+  visibility: hidden;
+}
+@media (width < 700px) {
+  .live-draft-in {
+    min-height: 300px;
+    padding: 26px 24px;
+  }
+}

@@ -669,10 +669,6 @@ p:has(> .self-wrong) .self-w:hover {
   background: var(--hb-ink);
   color: var(--hb-on-ink);
 }
-:is(.self-acts, .self-choices) button:not([data-first]):hover,
-.self .c3-starters button:hover {
-  background: var(--hb-press);
-}
 .self-choices {
   position: absolute;
   top: 0;
@@ -1019,9 +1015,6 @@ p:has(> .self-wrong) .self-w:hover {
   white-space: nowrap;
   animation: self-comes var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-word) backwards;
 }
-.self-hints button:hover {
-  background: var(--hb-press);
-}
 .self-turn.self-turn {
   position: absolute;
   top: 0;
@@ -1057,9 +1050,6 @@ p:has(> .self-wrong) .self-w:hover {
 /* Out over the canvas its name is where it says it itself, and no more of it is covered. */
 .self[data-spreads] .self-tab.self-tab {
   height: 27px;
-}
-.self-turn.self-turn:hover {
-  background: var(--hb-act-over);
 }
 .self-turn.self-turn[data-back] {
   padding: 0 16px;

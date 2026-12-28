@@ -1,0 +1,64 @@
+/* A pill under the pointer (drops.ts): a drop comes in where the pointer does and fills it, it rises a little, and goes down under the press. The same for every
+   one of the space, light or dark. */
+:root [data-drop][data-drop][data-drop] {
+  isolation: isolate;
+  overflow: clip;
+  transition:
+    translate var(--vn-motion-duration-self-lifts) var(--vn-motion-easing-self-press),
+    scale var(--vn-motion-duration-self-press) var(--vn-motion-easing-self-press);
+}
+[data-dropped] {
+  position: relative;
+}
+[data-drop]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: var(--drop-y);
+  left: var(--drop-x);
+  width: calc(2 * var(--drop-r));
+  height: calc(2 * var(--drop-r));
+  margin: calc(-1 * var(--drop-r)) 0 0 calc(-1 * var(--drop-r));
+  border-radius: 50%;
+  background: var(--self-drop);
+  scale: 0;
+  transition: scale var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-goes);
+}
+[data-drop='dark']::before {
+  background: var(--self-drop-dark);
+}
+[data-over]::before {
+  scale: 1.04;
+}
+:root [data-drop][data-drop][data-drop][data-over] {
+  translate: 0 -2px;
+}
+:root [data-drop][data-drop][data-drop]:active {
+  translate: none;
+  scale: 0.96;
+}
+/* What is chosen already is filled. */
+[data-drop][aria-pressed='true']::before {
+  display: none;
+}
+/* What only has words answers with its line, and moves a little to where it goes. */
+.self-margin button:not(.self-main, .self-vers button) {
+  transition:
+    translate var(--vn-motion-duration-self-lifts) var(--vn-motion-easing-self-press),
+    text-decoration-color var(--vn-motion-duration-self-press);
+}
+@media (hover: hover) {
+  .self-margin:not([data-row]) button:not(.self-main, .self-vers button):hover {
+    translate: 3px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root [data-drop][data-drop][data-drop],
+  [data-drop]::before {
+    transition: none;
+  }
+  :root [data-drop][data-drop][data-drop][data-over],
+  .self-margin:not([data-row]) button:not(.self-main, .self-vers button):hover {
+    translate: none;
+  }
+}

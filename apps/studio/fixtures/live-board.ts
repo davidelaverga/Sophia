@@ -62,7 +62,7 @@ function working(p: Piece): void {
   works.delete(p.id)
 }
 /** Where her light is on the one that is open. */
-const hand = (): Point | null => cardOf(pieceOf(now().open))?.place ?? null
+export const boardPlace = (): Point | null => cardOf(pieceOf(now().open))?.place ?? null
 let asked = 0
 function sees(): void {
   asked = 0
@@ -80,7 +80,6 @@ function sees(): void {
   }
   goesAlong()
   wonders()
-  if (now().hand !== hand) set({ hand })
 }
 const soon = (): void => {
   asked ||= requestAnimationFrame(sees)

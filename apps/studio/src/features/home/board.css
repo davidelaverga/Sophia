@@ -627,6 +627,7 @@ textarea.hb-field {
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+  transition: background var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
 }
 .hb-own button:hover {
   background: var(--hb-own-over);
@@ -927,6 +928,7 @@ textarea.hb-field {
 }
 button.hb-next {
   cursor: pointer;
+  transition: background var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
 }
 .hb-today li button:hover {
   background: var(--hb-day-wash);
