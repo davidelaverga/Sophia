@@ -120,13 +120,17 @@ function tools(service, { role = designer, images = fakeImages(), route = async 
 test('the registry defines both design profiles with separate, review-only reviewers', () => {
   assert.deepEqual([...DESIGN_ROLES.keys()].sort(), [
     'sophia-html-designer-v1',
+    'sophia-slides-designer-v1',
+    'sophia-slides-review-v1',
     'sophia-static-design-v1',
     'sophia-static-review-v1',
     'sophia-visual-review-v1',
   ])
   for (const [id, role] of DESIGN_ROLES) {
     const tools = [...roleOf(id).nativeTools].sort()
-    if (role.family === 'design_review') {
+    if (id === 'sophia-slides-review-v1') {
+      assert.deepEqual(tools, ['review_inspect_render'])
+    } else if (role.family === 'design_review') {
       assert.deepEqual(tools, ['review_inspect_render', 'review_read_context', 'review_read_reference', 'review_submit_result'], id)
     } else {
       assert.equal(tools.some((name) => name.startsWith('review_')), false, id)

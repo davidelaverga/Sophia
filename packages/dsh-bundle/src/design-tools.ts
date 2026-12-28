@@ -493,6 +493,22 @@ export function designTools(deps: DesignToolDeps): ToolDefinition[] {
     },
   })
 
+  // A proposal is a work record. Only the opted-in, attempt-bound local host may compile it.
+  const proposeSlides = defineTool({
+    name: 'design_propose_slides',
+    description: 'Record one pptx-native-v1 outline against the frozen brief. A record is not a render or approval.',
+    parameters: { outline: { type: 'string', required: true, description: 'JSON slide list per the slide skill, at most 15000 bytes.' } },
+    output: { schema: { type: 'json' }, render: plain },
+    async execute(args, exec): Promise<Json> {
+      const session = sessionOf(exec)
+      if (Buffer.byteLength(args.outline) > 15000 || !Array.isArray(JSON.parse(args.outline))) throw new Error('Invalid slide list')
+      return guarded(async () => asJson(await deps.client.designRecord({
+        ...ids(session), callId: callKeyOf(exec.callId), expectedEntries: 0,
+        entries: [{ kind: 'contract', body: 'pptx-native-v1\n' + args.outline }],
+      }, exec.signal)))
+    },
+  })
+
   const writeSource = defineTool({
     name: 'design_write_source',
     description:
@@ -720,6 +736,7 @@ export function designTools(deps: DesignToolDeps): ToolDefinition[] {
     designReadContext,
     readReferenceTool('design_read_reference', true),
     recordWork,
+    proposeSlides,
     writeSource,
     patchSource,
     render,

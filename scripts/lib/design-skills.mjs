@@ -18,6 +18,9 @@ const DONOR_ROOT = 'plugins-dist/design-engine/raven_design/skills'
 
 /** Prompt sections: the pack's runtime candidates, byte for byte. */
 const PROMPTS = [
+  ...['designer', 'review'].map((role) => ({
+    id: 'sophia-slides-' + role, path: 'sophia-slides-' + role + '-v1/SYSTEM.md', source: 'docs/missions/SC1-SLIDES-01/' + role + '.md',
+  })),
   { id: 'sophia-html-designer', path: 'prompts/HTML_DESIGNER_SYSTEM.v1.md', source: 'docs/missions/2026-10-04-native-design/runtime/HTML_DESIGNER_SYSTEM.v1.md' },
   { id: 'sophia-html-procedure', path: 'prompts/HTML_DESIGN_PROCEDURE.v1.md', source: 'docs/missions/2026-10-04-native-design/runtime/HTML_DESIGN_PROCEDURE.v1.md' },
   { id: 'sophia-visual-reviewer', path: 'prompts/VISUAL_REVIEWER_SYSTEM.v1.md', source: 'docs/missions/2026-10-04-native-design/runtime/VISUAL_REVIEWER_SYSTEM.v1.md' },
@@ -136,6 +139,11 @@ export function buildSkillsManifest() {
   }
   for (const [id, view] of Object.entries(VIEWS)) skills.push(viewEntry(id, view))
   for (const [id, file] of Object.entries(STATIC_WORKFLOW)) skills.push(staticWorkflowEntry(id, file))
+  for (const role of ['designer', 'review']) {
+    const id = 'sophia-slides-' + role + '-v1'
+    const path = id + '/SKILL.md'
+    skills.push({ id, path, sha256: sha256(readFileSync(join(SKILLS_DIR, path))), source: 'docs/missions/SC1-SLIDES-01/' + role + '.md' })
+  }
   references.sort((a, b) => a.id.localeCompare(b.id))
   return { schema: 'sophia.design-skills.v1', donor: DONOR, notice: 'RAVEN-NOTICE.md', promptSections, skills, references }
 }

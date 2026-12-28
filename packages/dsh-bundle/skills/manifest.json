@@ -8,6 +8,18 @@
   "notice": "RAVEN-NOTICE.md",
   "promptSections": [
     {
+      "id": "sophia-slides-designer",
+      "path": "sophia-slides-designer-v1/SYSTEM.md",
+      "sha256": "8d6d9927f47c30695568ca20942a5f9523d1600b05dfd3c8811f21238a1a8293",
+      "source": "docs/missions/SC1-SLIDES-01/designer.md"
+    },
+    {
+      "id": "sophia-slides-review",
+      "path": "sophia-slides-review-v1/SYSTEM.md",
+      "sha256": "dbe0a197dabe748614b865ce6250ad8591d904dade7c94f389b4c7ab9e0f52bf",
+      "source": "docs/missions/SC1-SLIDES-01/review.md"
+    },
+    {
       "id": "sophia-html-designer",
       "path": "prompts/HTML_DESIGNER_SYSTEM.v1.md",
       "sha256": "aac435f98f58bdd2774633e81bd01e2b956e3d0176469412c31d7dd54cb358d3",
@@ -84,6 +96,18 @@
       "path": "sophia-static-workflow-v1/REVIEW.md",
       "sha256": "80571a857d6550636d799f4eb9e5b4f2581ab200dc05642a9a8528063df91b7b",
       "source": "docs/coordination/SDD-01/RAVEN_STATIC_WORKFLOW_PARITY.md"
+    },
+    {
+      "id": "sophia-slides-designer-v1",
+      "path": "sophia-slides-designer-v1/SKILL.md",
+      "sha256": "2ee3b99981c64d40d03c8d510837e041fb8e2ad5218a166577983da7c5db6b97",
+      "source": "docs/missions/SC1-SLIDES-01/designer.md"
+    },
+    {
+      "id": "sophia-slides-review-v1",
+      "path": "sophia-slides-review-v1/SKILL.md",
+      "sha256": "6a4ec52e2774b61aadeb6d4d3cf9e6329fb6b6d48343f97bfe9c94c69bb8696d",
+      "source": "docs/missions/SC1-SLIDES-01/review.md"
     }
   ],
   "references": [

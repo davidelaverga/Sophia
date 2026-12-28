@@ -197,6 +197,77 @@
         "web/precedents/*"
       ],
       "image_input": true
+    },
+    {
+      "id": "sophia-slides-designer-v1",
+      "family": "slide_design",
+      "task_kind": "design",
+      "outputs": [
+        "pptx"
+      ],
+      "route": "research-sol-medium-v1",
+      "native_tools": [
+        "design_propose_slides",
+        "design_inspect_render"
+      ],
+      "output_profile": "pptx-native-v1",
+      "admission": {
+        "required": [
+          "brief"
+        ],
+        "optional_preferences": []
+      },
+      "admission_policy": "slides-design-v1",
+      "source_policy": "frozen-package-v1",
+      "continuation_owner": "sophia_episode",
+      "workflow": false,
+      "peer": false,
+      "raw_host_shell": false,
+      "prompt_sections": [
+        "sophia-slides-designer"
+      ],
+      "skills": [
+        "sophia-slides-designer-v1"
+      ],
+      "references": [
+        "critique/gallery/page-01"
+      ],
+      "image_input": true
+    },
+    {
+      "id": "sophia-slides-review-v1",
+      "family": "slide_review",
+      "task_kind": "design_review",
+      "outputs": [
+        "review"
+      ],
+      "route": "research-sol-medium-v1",
+      "native_tools": [
+        "review_inspect_render"
+      ],
+      "output_profile": "pptx-review-v1",
+      "admission": {
+        "required": [
+          "candidate"
+        ],
+        "optional_preferences": []
+      },
+      "admission_policy": "slides-review-v1",
+      "source_policy": "frozen-package-v1",
+      "continuation_owner": "sophia_episode",
+      "workflow": false,
+      "peer": false,
+      "raw_host_shell": false,
+      "prompt_sections": [
+        "sophia-slides-review"
+      ],
+      "skills": [
+        "sophia-slides-review-v1"
+      ],
+      "references": [
+        "critique/gallery/page-01"
+      ],
+      "image_input": true
     }
   ]
 }
