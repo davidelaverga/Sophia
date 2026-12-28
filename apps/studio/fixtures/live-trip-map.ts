@@ -3,6 +3,7 @@
 import { make } from '../src/next/self/things/thing.ts'
 import type { At } from './live-ask.ts'
 import { ask } from './live-ask.ts'
+import { groundOf, whoseGround, WoodMap, type Named } from './live-ground.ts'
 import { points, type LatLng } from './live-trip-rules.ts'
 
 export interface Mark {
@@ -158,15 +159,38 @@ export class TripMap {
   shows(view: View): void {
     this.view = view
     if (view.marks.length === 0) return this.el.replaceChildren()
-    if (!this.sheet) this.draws()
+    if (!this.sheet && !this.wood) this.el.replaceChildren(make('div', { class: 'live-ground' }))
     void theirs().then((is) => {
       // Meanwhile it may show another one.
-      if (is && !refused && this.view === view) this.maps(is, view)
+      if (this.view !== view) return
+      if (is && !refused) this.maps(is, view)
+      else void this.carves(view)
     })
+  }
+  /** Without Google it is the real ground all the same, cut out of wood; only where that doesn't come it is a drawing. */
+  private wood: WoodMap | null = null
+  private async carves(view: View): Promise<void> {
+    const { ground } = await groundOf({
+      line: view.line,
+      marks: view.marks.map(({ at: { lat, lng } }) => ({ lat, lng })),
+    })
+    if (this.view !== view) return
+    if (!ground) return this.draws()
+    const named = view.marks.map(({ sign, name, isChosen }): Named => {
+      if (sign === '') return { is: 'from', name }
+      return isChosen ? { is: 'to', name } : { is: 'other', name: sign }
+    })
+    this.wood = new WoodMap(ground, 'The way there, over the ground as high as it is', named)
+    this.wood.el.addEventListener('click', this.pressed)
+    this.el.replaceChildren(this.wood.el, whoseGround())
+  }
+  draw(dt: number): void {
+    this.wood?.draw(dt)
   }
   private draws(): void {
     if (!this.view || this.view.marks.length === 0) return
     this.sheet = null
+    this.wood = null
     const why = refused ? 'Google’s map didn’t take the key (Maps JavaScript API). ' : ''
     const says = make('p', {}, `${why}A drawing of the way, not a map.`)
     const is = drawing(this.view)
@@ -174,6 +198,7 @@ export class TripMap {
     this.el.replaceChildren(is, says)
   }
   private maps(is: Google, { marks, line }: View): void {
+    this.wood = null
     if (!this.sheet) {
       const on = make('div', { class: 'live-trip-sheet' })
       this.el.replaceChildren(on)

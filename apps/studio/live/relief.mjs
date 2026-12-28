@@ -126,14 +126,21 @@ export const reliefer = ({ get = fetch, note = () => {} } = {}) => {
     }
     return { ...is, rgb: kept.get(key) }
   }
-  /** Nothing where there is no line, or the ground did not come: the way can still be told. */
-  return async (line, signal) => {
+  /** The ground a way is on, with the places of that day; those are its two ends where none are told. Nothing where there is nowhere to show, or the
+   * ground did not come: the way can still be told. */
+  return async (line, signal, marks = []) => {
     const points = pointsOf(line)
-    if (points.length < 2) return null
-    const piece = pieceOf(points)
+    const all = [...points, ...marks]
+    if (all.length < 2) return null
+    const piece = pieceOf(all)
     try {
       const tiles = await Promise.all(tilesOf(piece).map((one) => tile(one, signal)))
-      return { ...GRID, high: gridOf(piece, tiles), line: lineIn(piece, points) }
+      return {
+        ...GRID,
+        high: gridOf(piece, tiles),
+        line: lineIn(piece, points),
+        marks: lineIn(piece, marks.length > 0 ? marks : [points[0], points.at(-1)]),
+      }
     } catch (error) {
       if (signal?.aborted) throw error
       note(`The ground did not come: ${error.message}`)

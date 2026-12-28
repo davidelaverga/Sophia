@@ -91,6 +91,8 @@ test('the ground comes with the way on it; where it doesn’t come, nothing is m
   assert.ok(asked.every((url) => /\/terrarium\/\d+\/\d+\/\d+\.png$/u.test(url)))
   assert.equal(is.high.length, GRID.wide * GRID.tall)
   assert.ok(is.high.every((high) => high === 120))
+  // Its places are the ends of the way, unless others are told.
+  assert.deepEqual(is.marks, [is.line[0], is.line.at(-1)])
   assert.equal(await reliefer()(''), null)
   const gone = reliefer({ get: async () => ({ ok: false, status: 503 }) })
   assert.equal(await gone('_p~iF~ps|U_ulLnnqC_mqNvxq`@'), null)

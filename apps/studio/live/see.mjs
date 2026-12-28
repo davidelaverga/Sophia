@@ -397,9 +397,9 @@ export function seer({
       facts: (await reckoned(way, date === '' ? now() : momentOf(date, leaves ?? 9), signal)).facts,
     }),
     /** The ground that way goes over, as high as it really is, with the way on it: for a map of the page's own, where Google's can't stand. */
-    async relief({ way }, signal) {
-      const { facts, line } = await reckoned(way, now(), signal)
-      return { ground: await relieved(line, signal), facts }
+    async relief({ way = null, line = '', marks = [] }, signal) {
+      const is = way ? await reckoned(way, now(), signal) : { facts: null, line }
+      return { ground: is.line || marks.length > 0 ? await relieved(is.line, signal, marks) : null, facts: is.facts }
     },
     embeds: takesMap,
     /** The page they mean: one that is known, or else it is looked for. */

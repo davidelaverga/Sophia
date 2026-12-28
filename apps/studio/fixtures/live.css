@@ -707,6 +707,19 @@
   width: 100%;
   height: auto;
 }
+.live-trip-map:has(.live-ground) {
+  background: none;
+  border-radius: 0;
+}
+.live-trip-map .live-ground {
+  aspect-ratio: 1.7;
+  height: auto;
+  cursor: pointer;
+}
+.live-ground-whose {
+  color: var(--self-soft);
+  font-size: var(--self-text-tiny);
+}
 .live-trip-map > p {
   padding: 0 14px 9px;
   color: var(--self-soft);
@@ -1091,7 +1104,7 @@
 .live-photos:not([data-shown]) .live-photos-google {
   pointer-events: none;
 }
-.live-route-map:has(.live-route-ground) {
+.live-route-map:has(.live-ground) {
   position: relative;
   height: auto;
   max-height: clamp(280px, calc(100vh - 470px), 560px);
@@ -1103,15 +1116,15 @@
   height: auto;
   padding-bottom: 24px;
 }
-.live-route-ground {
+.live-ground {
   position: relative;
   height: 100%;
 }
-.live-route-ground canvas {
+.live-ground canvas {
   width: 100%;
   height: 100%;
 }
-.live-route-ground b {
+.live-ground b {
   position: absolute;
   padding: 3px 10px;
   border-radius: 12px;
@@ -1124,7 +1137,7 @@
   translate: -50% 14px;
   pointer-events: none;
 }
-.self-thing .live-route-foot small a {
+.self-thing .live-ground-whose a {
   min-height: 0;
   margin: 0;
   padding: 0;

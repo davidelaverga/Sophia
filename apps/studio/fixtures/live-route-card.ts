@@ -3,7 +3,6 @@
 import { opens } from '../src/next/self/acts.ts'
 import { make, Sheet } from '../src/next/self/things/thing.ts'
 import type { Space } from '../src/next/self/types.ts'
-import { Relief } from './land/relief.ts'
 import { ask, type PlanBlock } from './live-ask.ts'
 import {
   BY,
@@ -16,6 +15,7 @@ import {
   type Facts,
   type WayAsked,
 } from './live-route-rules.ts'
+import { groundOf, whoseGround, WoodMap } from './live-ground.ts'
 import type { LiveTrip } from './live-trip-card.ts'
 import { took } from './live-trip-rules.ts'
 import { clock } from './live-week-rules.ts'
@@ -225,67 +225,38 @@ export class LiveRoute extends Sheet<RouteIs> {
   }
 
   /* ── Without Google's map: the way over the real ground, cut out of wood ── */
-  private relief: Relief | null = null
-  private readonly names = [make('b', {}), make('b', { 'data-to': true })] as const
-  private carved: { way: WayAsked; is: Promise<Relief | null> } | null = null
-  private carves(way: WayAsked): Promise<Relief | null> {
-    if (this.carved?.way !== way) {
-      const says = `The way ${wayInWords(way)}, over the ground as high as it is there`
-      const is = ask('relief', { way }).then(
-        ({ ground, facts }) => {
-          if (this.is.way === way) this.is.facts ??= facts
-          return ground && new Relief(ground, says, way.by === 'car' ? 'car' : 'foot')
-        },
-        () => null,
-      )
-      this.carved = { way, is }
-    }
+  private wood: WoodMap | null = null
+  private carved: { way: WayAsked; is: Promise<WoodMap | null> } | null = null
+  private carves(way: WayAsked): Promise<WoodMap | null> {
+    if (this.carved?.way !== way) this.carved = { way, is: this.cuts(way) }
     return this.carved.is
   }
+  private async cuts(way: WayAsked): Promise<WoodMap | null> {
+    const { ground, facts } = await groundOf({ way })
+    if (this.is.way === way) this.is.facts ??= facts
+    const says = `The way ${wayInWords(way)}, over the ground as high as it is there`
+    const ends = [
+      { is: 'from', name: short(way.from) },
+      { is: 'to', name: short(way.to) },
+    ] as const
+    return ground && new WoodMap(ground, says, ends, way.by === 'car' ? 'car' : 'foot')
+  }
+  private readonly whose = whoseGround()
   private async isCarved(way: WayAsked): Promise<boolean> {
     const is = await this.carves(way)
     if (this.is.way !== way) return true
-    this.relief = is
-    if (!is) {
-      this.whose.remove()
-      return false
-    }
+    this.wood = is
+    this.whose.remove()
+    if (!is) return false
     const { facts } = this.is
     if (facts) this.saysHow(`about ${took(facts.hours)} and ${String(facts.km)} km`)
-    const [from, to] = this.names
-    ;[from.textContent, to.textContent] = [short(way.from), short(way.to)]
-    this.frame.replaceChildren(make('div', { class: 'live-route-ground' }, is.el, from, to))
+    this.frame.replaceChildren(is.el)
     this.foot.prepend(this.whose)
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) is.stands()
-    else is.comes()
     this.space.sized()
     return true
   }
-  /** Both are given to everyone, and it is said whose they are. */
-  private readonly whose = make(
-    'small',
-    { class: 'self-sub' },
-    make(
-      'a',
-      { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noreferrer noopener' },
-      '© OpenStreetMap',
-    ),
-    ', ',
-    make(
-      'a',
-      { href: 'https://registry.opendata.aws/terrain-tiles/', target: '_blank', rel: 'noreferrer noopener' },
-      'Terrain Tiles',
-    ),
-  )
   draw(dt: number): void {
-    const { relief, names } = this
-    if (!relief?.el.isConnected) return
-    relief.draw(dt)
-    for (const [i, el] of names.entries()) {
-      const { x, y } = relief.placeOf(i === 0 ? 'from' : 'to')
-      el.style.left = `${String(x * 100)}%`
-      el.style.top = `${String(y * 100)}%`
-    }
+    this.wood?.draw(dt)
   }
 
   /* ── In words ── */

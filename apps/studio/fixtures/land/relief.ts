@@ -15,9 +15,14 @@ export interface Relieved {
   wide: number
   tall: number
   high: readonly number[]
-  /** The way over it, 0…1 each way from the north-west. */
-  line: readonly (readonly [number, number])[]
+  /** The way over it, 0…1 each way from the north-west; nothing where no way is known. */
+  line: readonly Spot[]
+  /** The places of it, as many as were asked for: the two ends of the way, or all that lie on a day. */
+  marks: readonly Spot[]
 }
+export type Spot = readonly [number, number]
+/** What a place is to that way: where one sets off, where one goes, or another that could be. */
+export type Peg = 'from' | 'to' | 'other'
 const SIZE: Point2 = { x: 9.35, y: 5.5 }
 const BASE = 0.16
 const THICK = 0.12
@@ -40,8 +45,14 @@ export class Relief implements Figure {
   private readonly hasSea: boolean
   private readonly base: Mesh
   private readonly by: 'car' | 'foot'
-  constructor({ line, ...ground }: Relieved, says: string, by: 'car' | 'foot' = 'car') {
+  private readonly pegs: readonly (Point2 & { is: Peg })[]
+  constructor(
+    { line, marks, ...ground }: Relieved,
+    says: string,
+    { by, pegs }: { by: 'car' | 'foot'; pegs: readonly Peg[] },
+  ) {
     this.by = by
+    this.pegs = marks.map(([x, y], i) => ({ x, y, is: pegs[i] ?? 'other' }))
     many += 1
     const key = `relief${String(many)}`
     this.ground = { ...ground, size: SIZE }
@@ -151,22 +162,23 @@ export class Relief implements Figure {
         made: WAY_MADE.car,
       }
     })
-    const end = (k: number, made: Made): Solid => ({
+    const ends = this.pegs.map(({ is, ...at }): Solid => ({
       what: 'peg',
-      ...this.onWay(k),
+      ...this.at(at),
+      over: this.overAt(at),
       turn: 0,
-      scale: 0.72,
+      scale: is === 'other' ? 0.5 : 0.72,
       tall: 0.24,
       there: smooth(this.up.x * 2 - 0.9),
       lit: 0,
-      made,
-    })
-    return [...dashes, end(0, SNOW), end(1, HERE)]
+      made: { from: SNOW, to: HERE, other: WAY_MADE.car }[is],
+    }))
+    return this.line.length > 1 ? [...dashes, ...ends] : ends
   }
   private goes(): readonly Solid[] {
     const k = this.on.x
     // It is there: the peg says so by itself.
-    if (k <= 0.002 || k >= 0.985) return []
+    if (k <= 0.002 || k >= 0.985 || this.line.length < 2) return []
     const is = this.onWay(k)
     const there = smooth(Math.min(k, 0.985 - k) / 0.03)
     if (this.by === 'foot')
@@ -176,8 +188,8 @@ export class Relief implements Figure {
     ]
   }
   /** In the picture, 0…1: for a name to stand by it. */
-  placeOf(what: 'from' | 'to'): Point2 {
-    const { x, y } = this.onWay(what === 'from' ? 0 : 1)
-    return this.picture.place(x, y, BASE)
+  placeOf([x, y]: Spot): Point2 {
+    const at = this.at({ x, y })
+    return this.picture.place(at.x, at.y, BASE)
   }
 }

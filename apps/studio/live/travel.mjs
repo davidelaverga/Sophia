@@ -236,8 +236,10 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
         }),
       // OpenStreetMap's own finder knows a museum or a square as well, and a town by either of its names; where it lies has to be as they said.
       async () => {
-        const [, ...rest] = name.split(',').map((part) => part.trim())
-        const at = `https://photon.komoot.io/api/?limit=5&lang=en&q=${encodeURIComponent(name)}`
+        // Said twice, as the town of a place that is the town itself, it is still the town.
+        const parts = [...new Set(name.split(',').map((part) => part.trim()))]
+        const rest = parts.slice(1)
+        const at = `https://photon.komoot.io/api/?limit=5&lang=en&q=${encodeURIComponent(parts.join(', '))}`
         const { features = [] } = await asks('places', at, {}, signal)
         const one = features.find(({ properties: is }) => around(regionOf(is), rest) === rest.length)
         const [lng, lat] = one?.geometry.coordinates ?? []

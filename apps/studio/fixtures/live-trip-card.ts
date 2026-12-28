@@ -190,6 +190,9 @@ export class LiveTrip extends LivePlan {
     super.becomes(plan)
     this.draws()
   }
+  draw(dt: number): void {
+    this.map.draw(dt)
+  }
   private draws(): void {
     const { found, blocks } = this.is
     const { compared, spot, ways } = found
