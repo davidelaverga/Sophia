@@ -48,6 +48,7 @@ print('Two downloads agree with receipts. Only slide 3 changed visually. The Swi
 print('Changed ZIP parts',changed)
 print('Original museum file',sha(original))
 for f in files:print(f.name,sha(f))
-assert (out/'reopened-1.pptx').read_bytes()==files[0].read_bytes()
+for version, file in enumerate(files, 1):
+    assert (out/f'reopened-{version}.pptx').read_bytes() == file.read_bytes()
 assert [item['status'] for item in proof['trace'] if item['action']=='adverse check']==[200,409,409,409,409]
-print('Reloaded original matches. Duplicate replay and four rejection receipts verified.')
+print('Both reloaded files match. Duplicate replay and four rejection receipts verified.')

@@ -681,7 +681,7 @@ export function ConversationComposer(props: Props) {
     >
       {props.notice && <p className="conv-note conv-notice">{props.notice}</p>}
       <MessageSurface {...{ props, addressed, asks, write }} />
-      <SlideControl {...{ props, addressed, write }} />
+      {import.meta.env.DEV && <SlideControl {...{ props, addressed, write }} />}
       <LiveWorkAskControl action={write.live} />
       <ResearchControl {...{ props, write, addressed }} />
       {asks && !write.held && write.simulationUnavailable && (

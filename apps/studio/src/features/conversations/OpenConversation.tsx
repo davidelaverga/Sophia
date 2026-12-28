@@ -1002,7 +1002,7 @@ function MessageItem(props: {
       <div className="conv-turn">
         <div className="conv-msg-body">
           <MessageWords words={words} sophia={sophia} withdrawn={m.withdrawn !== null} />
-          {m.author === 'member' && m.actorId === me && localSlideRequest(words) && (
+          {import.meta.env.DEV && m.author === 'member' && m.actorId === me && localSlideRequest(words) && (
             <LocalSlideReturn key={m.id} messageId={m.id} {...props.withdraw} />
           )}
           {sophia && at}

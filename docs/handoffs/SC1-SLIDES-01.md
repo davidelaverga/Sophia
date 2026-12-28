@@ -84,3 +84,29 @@ Append --review to the launcher to leave the synthetic browser at the conversati
 ## Local two-turn authorization
 
 SC1-SLIDES-01, Davide, Codex C, native session id unknown. Start a2c75cef1d300b168386e5ea719bcadc025f1225. For this single private run Davide authorized a fresh brief and one targeted edit under the existing cumulative USD 5 ceiling. The signed local Studio route accepts an injected provider in its test harness. Default launch still uses the archived replay. The Marlow Picture House case supplies story facts and checks one final title color change after the designer returns the complete revision. The designer chooses both colors. No runtime, role, archive, scheduler or production config change. The external operator binds the installed archive, limits the existing ledger to four requests at USD 0.84 maximum each without retries and keeps funding outside the app. Preserve receipts under sibling SC1-slides-app-live. Browser and file evidence, spending and any hold must be checked there before claiming success. The control service and actor remain disposable. Stop at Davide’s judgment.
+
+## Hardening from dc6c3765278aa1a47b764682c0ce70d2f720e212
+
+Davide requested a draft review. Codex C, native session ID unknown. No new generation. The original signed local Studio test used a real installed designer with four live requests, a disposable control service and a scripted browser. Its color-only edit is Marlow v2. Both recorded decks and their original ledgers stay private and unchanged. The new operator revisions are offline corrections. They were never sent as new live chat turns.
+
+[Separate reviewer’s exact-file findings](../missions/SC1-SLIDES-01/hardening-review.md) cover normal and no-Avenir renders at 1280 × 720, a second Marlow fallback, native scope, chart cells and plotted quantities. Marlow v3 fits its existing cover title on two lines. Calder v4 separates the branch and fox labels, moves the two marker endpoints inside the correct rings and makes total pane counts the headline on slide 5. The percentage comparisons remain separate. The source, native table, chart cache and workbook agree. The operator rendered the corrected snapshots, retained only the changed slide parts and preserved the original workbook bytes, notes and unrelated parts. The exact PowerPoints, both font profiles and source inputs stay outside Git. Desktop PowerPoint unverified on this Mac. Save As, Edit Data, close and reopen in that app remain open. Davide retains design judgment.
+
+### Smallest handoff to Claude B
+
+Use commit eede11862cedbd033e129e437d8d0dd1a5d6364e on the C starting commit. The only runtime change in this delta is in renderers/web/deck/host.ts. The accompanying adapter and tests are local fixtures. The result is a synchronous read on an already authenticated SlideHost.
+
+```ts
+const { operation, parent, revision, sha } = host.handback(operationId, expectedParentRevision)
+```
+
+The root parent is the empty string. Resolve the current grant and goal before reading. Match the retained operation and parent to the caller’s scoped, persisted request. The transaction verifies the latest ready snapshot and file bytes. Re-reading yields the same receipt. Keep the existing domain consumer’s deduplication by scoped operation, reject changed receipt content, and recheck the goal revision and authority at application. No notification or dispatch occurs on read. A pending, stale, fenced or unauthorized result cannot be handed back. Older downloads use host.read with the pinned hash. Use status and reconcile for dispatched work, never blind retry. Keep the existing injected continuation policy. No B pin was supplied for this isolated rehearsal. B owns combined identity regeneration and integration. No production Work adapter or cross-service exactly-once claim.
+
+Run the following offline from the C checkout with the private operator paths above. SC1_PROOF holds original and candidate folders, each with the named PowerPoints and normal, absent and Marlow portable PDF exports. SC1_SOURCE names the frozen fictional museum request JSON. The checker uses pypdfium2 and Pillow.
+
+```sh
+node tests/support/slide-app/check-build.mjs
+SC1_NATIVE_REQUIRED=1 NODE_PATH="$SC1_MODULES" node --test tests/integration/slide*.test.mjs tests/support/slide-app/marlow.test.mjs
+"$SC1_PYTHON" tests/support/slide-app/check-hardening.py "$SC1_PROOF" "$SC1_SOURCE"
+```
+
+The local control is development-only. A production build initially retained inert rehearsal strings. Both JSX entry points now require the compile-time development flag. The production check deliberately sets both rehearsal flags and scans every generated JavaScript chunk. No fixture server, provider or local operation is installed in product dispatch.
