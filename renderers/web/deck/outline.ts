@@ -290,17 +290,38 @@ function page(p: Page, f: Facts) {
     assert(['data', 'levels'].includes(p.kind))
   }
 }
-export function validate(snapshot: Snapshot) {
+function common(snapshot: Snapshot) {
   keys(snapshot, 'facts slides offsets')
-  const { facts, slides, offsets } = snapshot
+  const { facts, slides } = snapshot
   assert(Buffer.byteLength(JSON.stringify(snapshot)) <= 24000)
   data(facts)
   assert(Array.isArray(slides) && slides.length >= 6 && slides.length <= 8)
   unique(slides.map((p) => p.id))
+  slides.forEach((p) => page(p, facts))
+}
+
+// Only for private comparison. This can never pass the complete-deck gate.
+export function validateStudies(snapshot: Snapshot) {
+  common(snapshot)
+  assert.deepEqual(snapshot.offsets, {})
+  assert.deepEqual(
+    snapshot.slides.map((p) => p.kind),
+    ['cover', 'figure', 'cover', 'figure', 'cover', 'figure'],
+    'expected three cover/figure pairs',
+  )
+  assert(
+    snapshot.slides.every((p) => p.layout),
+    'studies need full layouts',
+  )
+  return snapshot
+}
+
+export function validate(snapshot: Snapshot) {
+  common(snapshot)
+  const { slides, offsets } = snapshot
   assert(slides[0]?.kind === 'cover' && slides.at(-1)?.kind === 'close')
   for (const kind of ['cover', 'close']) assert.equal(slides.filter((p) => p.kind === kind).length, 1)
   assert(slides.some((p) => p.kind === 'figure'))
-  slides.forEach((p) => page(p, facts))
   for (const part of ['table', 'chart'] as const) {
     assert.equal(slides.filter((p) => containsExhibit(p, part)).length, 1, 'expected one native ' + part)
   }

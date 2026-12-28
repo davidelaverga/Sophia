@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { digest, validate } from './outline.ts'
+import { digest, validate, validateStudies } from './outline.ts'
 import type { Facts, Snapshot, Page } from './outline.ts'
 import { projection } from './continuation.ts'
 import { investigate, corrected, checkFile } from './research.ts'
@@ -29,7 +29,7 @@ type RecordBody = {
 }
 
 // Only the service can bind this envelope. No model-supplied path, audience or grant.
-export function proposal(binding: Grant, record: RecordBody, facts: Facts) {
+function admitted(binding: Grant, record: RecordBody, facts: Facts) {
   assert(binding.role === designer && binding.allowed && binding.remaining > 0, 'no admission')
   assert.equal(record.attemptId, binding.attempt)
   assert.equal(record.nativeSessionId, 'sophia-' + binding.attempt)
@@ -39,7 +39,13 @@ export function proposal(binding: Grant, record: RecordBody, facts: Facts) {
   assert(item?.kind === 'contract' && item.body.startsWith(prefix) && Buffer.byteLength(item.body) <= 15016)
   const slides: unknown = JSON.parse(item.body.slice(prefix.length))
   assert(isPageList(slides))
-  return validate({ slides, facts, offsets: {} })
+  return { slides, facts, offsets: {} }
+}
+export function proposal(binding: Grant, record: RecordBody, facts: Facts) {
+  return validate(admitted(binding, record, facts))
+}
+export function studyProposal(binding: Grant, record: RecordBody, facts: Facts) {
+  return validateStudies(admitted(binding, record, facts))
 }
 function gLimit(g: Grant) {
   assert(Number.isSafeInteger(g.remaining))

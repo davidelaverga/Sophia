@@ -298,3 +298,40 @@ for k in ('ppt/slides/slide2.xml','ppt/slides/slide5.xml',next(k for k in z.name
    assert(xml.stdout.includes(type==='line'?'<c:lineChart>':'<c:barDir val="'+(type==='bar'?'bar':'col')+'"'))
  }
 })
+
+test('private directions require varied studies and an inspected choice before comparison',
+ {skip:process.env.SC1_NATIVE_REQUIRED!=='1'},async()=>{
+ const {studyProposal}=await import('../../renderers/web/deck/host.ts')
+ const {render,renderStudies}=await import('../../renderers/web/deck/native.ts')
+ const {directions,selectDirection,continuity}=await import('../../renderers/web/deck/directions.ts')
+ const pages=Array.from({length:6},(_,i)=>{
+ const j=Math.floor(i/2)
+ return {...structuredClone(slides[0]),id:'study-'+i,kind:i%2?'figure':'cover',layout:{background:'white',font:['Arial','Georgia','Menlo'][j],title:[60,140,1100,110,40,'navy',['left','center','right'][j]],lead:[60,350,930,100,20,'teal','center']}}
+ })
+ const record={attemptId:'unique',nativeSessionId:'sophia-unique',callId:'study',expectedEntries:0,entries:[{kind:'contract',body:'pptx-native-v1\n'+JSON.stringify(pages)}]}
+ const input=studyProposal(grant(),record,facts)
+ assert.throws(()=>studyProposal({...grant(),role:reviewer},record,facts))
+ assert.throws(()=>studyProposal({...grant(),allowed:false},record,facts))
+ assert.throws(()=>proposal(grant(),record,facts))
+ await assert.rejects(render(input))
+ await assert.rejects(renderStudies(snapshot))
+ assert((await renderStudies(input)).length>1000)
+ const same=structuredClone(input)
+ same.slides[2].layout.title=same.slides[0].layout.title
+ same.slides[2].layout.background='coral'
+ assert.throws(()=>directions(same),/arrangements/)
+ const panels=['a','b','c'].map(digest)
+ const proof={study:digest(input),panels,inputImages:panels,request:digest('q'),response:digest('r')}
+ const report='CHOOSE C\n'+ 'Offline selection check only. '.repeat(5)
+ for(const change of [{study:digest('stale')},{inputImages:panels.slice(1)},{panels:[...panels.slice(1),panels[2]]},{inputImages:[...panels,digest('extra')]}])assert.throws(()=>selectDirection(input,report,{...proof,...change}))
+ assert.throws(()=>selectDirection(input,'No choice',proof))
+ const choice=selectDirection(input,report,proof)
+ assert.equal(choice.chosen.id,'C')
+ assert.equal(choice.accepted,false)
+ const deck=structuredClone(snapshot)
+ deck.slides[0]=pages[4]
+ assert.equal(continuity(input,choice,deck).layout,true)
+ deck.slides[0]=pages[0]
+ assert.equal(continuity(input,choice,deck).typography,false)
+ assert.throws(()=>continuity(input,{...choice,chosen:{...choice.chosen,id:'B'}},deck))
+})

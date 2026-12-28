@@ -10,7 +10,7 @@
     {
       "id": "sophia-slides-designer",
       "path": "sophia-slides-designer-v1/SYSTEM.md",
-      "sha256": "9b6aa7ec497fcf8bae204a9a70000ddc801a7e3eb32dd8551afc258575bdb169",
+      "sha256": "7db660d4a8fff33311906a2295e3b68accb463bc829c20a902ab03c44f58204e",
       "source": "docs/missions/SC1-SLIDES-01/designer.md"
     },
     {
@@ -100,7 +100,7 @@
     {
       "id": "sophia-slides-designer-v1",
       "path": "sophia-slides-designer-v1/SKILL.md",
-      "sha256": "746379a933d75819d8a5f10e8d25b04fba48e5aeb1246301ba58e3c5f1d0bb6f",
+      "sha256": "1e13c72f1b06ca3f9dceb98e19845f8e3416bceff03709cb68fa99337a8a3659",
       "source": "docs/missions/SC1-SLIDES-01/designer.md"
     },
     {

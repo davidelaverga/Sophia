@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { containsExhibit, expand, inks, rgb, validate } from './outline.ts'
+import { containsExhibit, expand, inks, rgb, validate, validateStudies } from './outline.ts'
 import type { Facts, Page, Snapshot, Ink, Layout, Weight } from './outline.ts'
 type Rect = [number, number, number, number]
 interface Slide {
@@ -242,7 +242,12 @@ function compose(deck: Deck, p: Page, snapshot: Snapshot) {
   s.addNotes(expand(f, p.notes) + '\n\nSource: ' + f.source)
 }
 export async function render(snapshot: Snapshot) {
-  const safe = validate(structuredClone(snapshot))
+  return writeNative(validate(structuredClone(snapshot)))
+}
+export async function renderStudies(snapshot: Snapshot) {
+  return writeNative(validateStudies(structuredClone(snapshot)))
+}
+async function writeNative(safe: Snapshot) {
   const Pptx: unknown = requireHost('pptxgenjs')
   assert(isWriter(Pptx))
   const deck = new Pptx()
