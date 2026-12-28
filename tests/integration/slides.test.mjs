@@ -160,3 +160,20 @@ test('a budget survives restart and repeated no-progress repairs park the scope'
     h.close()
   }
 })
+
+test(
+  'C07 the writer declares only masters present in its archive',
+  { skip: !process.env.SC1_NATIVE_REQUIRED && 'requires pinned operator renderer' },
+  async () => {
+    const h = new SlideHost(':memory:', grant)
+    h.save(job)
+    const { sha } = await h.produce(job)
+    const { createRequire } = await import('node:module')
+    const zip = await createRequire(import.meta.url)('jszip').loadAsync(h.read(job.operation, sha))
+    const xml = await zip.file('[Content_Types].xml').async('string')
+    const masters = [...xml.matchAll(/PartName="\/(ppt\/slideMasters\/[^"]+)"/g)].map((m) => m[1])
+    assert.deepEqual(masters, ['ppt/slideMasters/slideMaster1.xml'])
+    for (const part of masters) assert(zip.file(part))
+    h.close()
+  },
+)

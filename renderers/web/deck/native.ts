@@ -190,5 +190,46 @@ export async function render(snapshot: Snapshot) {
   for (const page of safe.slides) compose(deck, page, safe)
   const bytes = await deck.write({ outputType: 'nodebuffer', compression: true })
   assert(Buffer.isBuffer(bytes) && bytes.length < 4000000 && bytes.readUInt32LE(0) === 0x04034b50)
-  return bytes
+  return reconcileMasters(bytes, safe.slides.length)
+}
+
+interface Archive {
+  file(name: string): { async(type: 'string'): Promise<string> } | null
+  file(name: string, value: string): void
+  generateAsync(options: object): Promise<Buffer>
+}
+interface ZipReader {
+  version: string
+  loadAsync(data: Buffer): Promise<Archive>
+}
+function isZip(value: unknown): value is ZipReader {
+  return (
+    typeof value === 'function' &&
+    'version' in value &&
+    value.version === '3.10.1' &&
+    'loadAsync' in value &&
+    typeof value.loadAsync === 'function'
+  )
+}
+
+// 4.0.1 emits a master override per slide but writes a single master. Repair
+// only its redundant declarations on our own bounded output, never imported bytes.
+async function reconcileMasters(bytes: Buffer, count: number) {
+  const zip: unknown = requireHost('jszip')
+  assert(isZip(zip), 'expected jszip 3.10.1')
+  const archive = await zip.loadAsync(bytes)
+  const types = '[Content_Types].xml'
+  const manifest = await archive.file(types)?.async('string')
+  assert(manifest && archive.file('ppt/slideMasters/slideMaster1.xml'))
+  const master =
+    /<Override PartName="\/(ppt\/slideMasters\/slideMaster\d+\.xml)" ContentType="application\/vnd\.openxmlformats-officedocument\.presentationml\.slideMaster\+xml"\/>/g
+  const cleaned = manifest.replace(master, (declaration: string, path: string) =>
+    archive.file(path) ? declaration : '',
+  )
+  assert.equal(cleaned.match(master)?.length, 1)
+  assert.equal(cleaned.match(/PartName="\/ppt\/slides\/slide\d+\.xml"/g)?.length, count)
+  for (const [, part] of cleaned.matchAll(/<Override PartName="\/([^"]+)"/g))
+    assert(part && archive.file(part), 'missing declared part')
+  archive.file(types, cleaned)
+  return archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }

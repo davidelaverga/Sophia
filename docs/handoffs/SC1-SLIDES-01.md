@@ -8,7 +8,7 @@ The designer proposes a bounded outline via the existing work record. An explici
 
 ## Evidence and reproduction
 
-Use the repository pins, frozen installation, build, contracts:check, artifacts and check. Keep runtime homes and evidence private. PptxGenJS 4.0.1 must be provisioned by the operator on NODE_PATH for the native runs. See SC1-01 through SC1-04. From this checkout run the following in a fresh trial directory's environment.
+Use the repository pins, frozen installation, build, contracts:check, artifacts and check. Keep runtime homes and evidence private. PptxGenJS 4.0.1 and JSZip 3.10.1 must be provisioned by the operator on NODE_PATH for the native runs. See SC1-01 through SC1-04. From this checkout run the following in a fresh trial directory's environment.
 
 ~~~sh
 pnpm exec tsc -p renderers/web/deck
