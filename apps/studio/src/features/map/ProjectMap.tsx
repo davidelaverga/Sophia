@@ -79,6 +79,8 @@ export interface ProjectMapProps {
   order: Order
   /** Turns to the section's own page; absent on the map, whose list is its own. */
   onList?: (() => void) | undefined
+  /** That page is over it (studio/FullView.tsx): this puts it away. */
+  onUncover?: (() => void) | undefined
   /** A task is about to be gone to in Tasks, where its own page has all of it. */
   onTask: () => void
   /** Out of the project, to where all of them are. */
@@ -453,17 +455,19 @@ const beyondOf = (at: At, press: (to: Where) => void, onProjects: () => void): W
 function useFoot(stage: RefObject<HTMLElement | null>, props: StageProps) {
   const size = useSize(stage)
   const table = useTable(props)
-  const listing = useList(size)
+  const listing = useList(size, props.onUncover !== undefined)
   return { size, table, ...listing, pages: usePages(freeOf(size, table.figures, listing.list !== undefined)) }
 }
 
 /** As a list, how much of the stage it has, and what goes under the window; kept from one section to the next. */
-function useList(size: Size | null) {
+function useList(size: Size | null, covered: boolean) {
   const roll = useRef<HTMLDivElement>(null)
   const [listed, setListed] = useState(false)
   const width = size?.w
-  const list = useMemo(() => (listed && width !== undefined ? rowsIn(width) : undefined), [listed, width])
-  return { roll, list, turn: () => setListed(!listed) }
+  // Under its own page it is the room, and a list again as that goes.
+  const rows = listed && !covered
+  const list = useMemo(() => (rows && width !== undefined ? rowsIn(width) : undefined), [rows, width])
+  return { roll, list, listed, turn: () => setListed(!listed) }
 }
 
 /** The pieces as they are set out, and what the field's words find and leave of them. */
@@ -481,7 +485,7 @@ function useStage(props: StageProps) {
   const { order, snapshot } = props
   const stage = useRef<HTMLElement>(null)
   const { where, go } = useWhere(order)
-  const { size, table, pages, list, roll, turn } = useFoot(stage, props)
+  const { size, table, pages, list, listed, roll, turn } = useFoot(stage, props)
   const sought = useSought(props, { where, size, pages, list, seats: table.seats })
   const { charted, tasks, changes, news, seek, setWords, pointed, goal, setPointed, shown, stands } = sought
   const { islands, chart } = charted
@@ -516,6 +520,7 @@ function useStage(props: StageProps) {
     ...seen,
     ...field,
     list,
+    listed,
     roll,
     turn,
     tasks,
@@ -608,9 +613,11 @@ const isFloor = (at: EventTarget) =>
   at instanceof Element && !at.closest('button, a, input, [data-own], .map-field, .map-top')
 
 /** The room round it is the way to the other sections, while nothing of this one is open. */
-const Places = ({ stage, on: { chart, at } }: { stage: RefObject<HTMLElement | null>; on: OnStage }) => (
-  <RoomPlaces stage={stage} isRoom={onFloor} busy={!chart.lies || at.land !== null || at.spot !== null} />
-)
+const Places = (props: { stage: RefObject<HTMLElement | null>; on: OnStage; covered: boolean }) => {
+  const { chart, at } = props.on
+  const busy = props.covered || !chart.lies || at.land !== null || at.spot !== null
+  return <RoomPlaces stage={props.stage} isRoom={onFloor} busy={busy} />
+}
 
 const onFloor = ({ target }: PointerEvent) => target !== null && isFloor(target)
 
@@ -657,6 +664,12 @@ function useInRoom(on: OnStage) {
 /** The floor around a page is the way back from it, as it is from a sheet; and the table around a pile that is open. */
 const isLeft = ({ at, chart }: OnStage, target: EventTarget) =>
   (at.spot?.page === true || (chart.above !== undefined && chart.above.open !== null)) && isFloor(target)
+/** Beside all of a section, which is over it, the room is the way back from that. */
+function goesBack(on: OnStage, { onUncover }: StageProps, target: EventTarget): void {
+  if (!onUncover) {
+    if (isLeft(on, target)) on.out()
+  } else if (isFloor(target)) onUncover()
+}
 
 /** The goal whose pile one has gone down to; with a task of it open, that has the column and its own way out. */
 const nearOf = ({ at, chart }: OnStage): GoalNow | null => (at.spot ? null : (chart.above?.open?.goal ?? null))
@@ -670,13 +683,15 @@ const asksBy = (
 function Stage(props: StageProps) {
   const on = useStage(props)
   const { stage, chart, at, work, press } = on
-  const keys = useMapKeys(stage, chart, at, on.leave)
   const waits = useWaits(chart)
   useInRoom(on)
   useFlat(on.model, props.onFlat)
   const { asking, ask } = useAsked(props, on)
   const acting = actingOf(props)
   const isPageOpen = at.spot?.page === true
+  const covered = props.onUncover !== undefined
+  // Under its own page Esc is that one's.
+  const keys = useMapKeys(stage, chart, at, covered ? null : on.leave)
   // In a list its page goes with the rows.
   const rolls = chart.look?.rolls === true
   const side = <Side on={on} {...props} />
@@ -689,10 +704,9 @@ function Stage(props: StageProps) {
       {...layOf(chart)}
       {...waits}
       {...stateOf(on)}
+      data-covered={covered ? '' : undefined}
       onKeyDown={keys}
-      onClick={(e) => {
-        if (isLeft(on, e.target)) on.out()
-      }}
+      onClick={(e) => goesBack(on, props, e.target)}
     >
       <Model on={on} />
       <Roll on={on}>
@@ -719,10 +733,10 @@ function Stage(props: StageProps) {
         identity={props.identity}
       />
       <Under projectId={props.projectId} identity={props.identity} />
-      <Foot {...{ on, asking }} order={props.order} onList={props.onList} onAsk={asksBy(props, ask)} />
+      <Foot {...props} {...{ on, asking }} onAsk={asksBy(props, ask)} />
       {!(rolls && isPageOpen) && side}
       <Around3 on={on} {...props} />
-      <Places stage={stage} on={on} />
+      <Places {...{ stage, on, covered }} />
     </section>
   )
 }
@@ -867,16 +881,23 @@ function Lands({ on, acting }: { on: OnStage; acting: Acting }) {
 }
 
 /** The foot of the section: how it looks, the room in the middle, and the field; one surface under all three. */
-function Foot({ on, order, onList, asking, onAsk }: Pick<StageProps, 'order' | 'onList'> & FieldProps) {
+function Foot({
+  on,
+  order,
+  onList,
+  onUncover,
+  asking,
+  onAsk,
+}: Pick<StageProps, 'order' | 'onList' | 'onUncover'> & FieldProps) {
   const { table } = on
   const small = useMedia(SMALL)
   const inCall = table.seats.some((s) => s.voice !== null)
   return (
     <>
       <SectionLedge />
-      <AsWhat {...{ on, order, onList }} />
+      <AsWhat {...{ on, order, onList, onUncover }} />
       <Here who={inCall || small ? null : table.who} />
-      <Field {...{ on, asking, onAsk }} />
+      <Field {...{ on, asking, onAsk, onUncover }} />
     </>
   )
 }
@@ -885,17 +906,23 @@ function Foot({ on, order, onList, asking, onAsk }: Pick<StageProps, 'order' | '
  * The same pieces as a list or as they stand; and the section's own page, with all that can be done there: from a list, and from
  * a canvas with nothing on it, since not all there is is drawn (a research that failed isn't).
  */
-function AsWhat({ on, order, onList }: { on: OnStage } & Pick<StageProps, 'order' | 'onList'>) {
+function AsWhat({
+  on,
+  order,
+  onList,
+  onUncover,
+}: { on: OnStage } & Pick<StageProps, 'order' | 'onList' | 'onUncover'>) {
   const { chart, list, islands, tasks } = on
   const bare = chart.lands.length === 0
   const turns = !bare || list !== undefined || islands.length > 0
-  const page = list || (bare && tasks.state !== 'reading') ? onList : undefined
+  // Over it, its own page is put away by what it came out of.
+  const page = onUncover ?? (list || (bare && tasks.state !== 'reading') ? onList : undefined)
   if (!turns && !page) return null
   return (
     <div className="map-as" data-own>
-      {turns && <Turns {...{ on, order }} />}
+      {turns && <Turns {...{ on, order, onUncover }} />}
       {page && (
-        <button type="button" className="map-as-all" onClick={page}>
+        <button type="button" className="map-as-all" aria-expanded={onUncover ? true : undefined} onClick={page}>
           Full view
         </button>
       )}
@@ -903,15 +930,26 @@ function AsWhat({ on, order, onList }: { on: OnStage } & Pick<StageProps, 'order
   )
 }
 
-function Turns({ on: { list, turn, islands }, order }: { on: OnStage } & Pick<StageProps, 'order'>) {
+function Turns({
+  on: { listed, turn, islands },
+  order,
+  onUncover,
+}: { on: OnStage } & Pick<StageProps, 'order' | 'onUncover'>) {
   const world = useWorld()
   // Only where there is a room here to open, or to be in again.
   const room = hasRoom(order, islands.length) && world !== 'none'
   return (
     <>
       {room && <ModeSwitch />}
-      <button type="button" className="pill" onClick={turn}>
-        {list ? 'As a map' : 'As a list'}
+      <button
+        type="button"
+        className="pill"
+        onClick={() => {
+          onUncover?.()
+          turn()
+        }}
+      >
+        {listed ? 'As a map' : 'As a list'}
       </button>
     </>
   )
@@ -921,13 +959,25 @@ interface FieldProps {
   on: OnStage
   asking: ReturnType<typeof useAsk>['asking']
   onAsk: ((question: string, goalId: string | null) => unknown) | undefined
+  onUncover?: (() => void) | undefined
 }
 
 /** The one field beside the map; a question asked inside a goal is about that goal. */
-function Field({ on, asking, onAsk }: FieldProps) {
+function Field({ on, asking, onAsk, onUncover }: FieldProps) {
   const field = useRef<HTMLInputElement>(null)
   const goal = on.at.land?.island.goal ?? null
-  useCommands([{ id: 'map-find', words: 'Find on the map', group: 'do', key: '/', run: () => field.current?.focus() }])
+  // All of a section has a search of its own, and the key is that one's while it is open.
+  useCommands(
+    [{ id: 'map-find', words: 'Find on the map', group: 'do', key: '/', run: () => field.current?.focus() }],
+    onUncover === undefined,
+  )
+  // What is looked for is in the room: the page over it goes as one begins.
+  useEffect(() => {
+    const el = field.current
+    if (!onUncover || !el) return undefined
+    el.addEventListener('focus', onUncover)
+    return () => el.removeEventListener('focus', onUncover)
+  }, [onUncover])
   return (
     <MapField
       {...{ field, asking }}

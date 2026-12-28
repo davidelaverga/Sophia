@@ -68,11 +68,12 @@ const against = (panel: HTMLElement) => {
   return { x, y }
 }
 
+const staysOpen = (kind: Taken['kind']) => kind === 'beside' || kind === 'full'
 /** The page it takes over from, if there is one: that one's copy is not seen from now on. */
 function tookOver(kind: Taken['kind']): Left | null {
   const before = left
-  // What stands beside the page is no page of a panel: neither goes on from the other.
-  if (!before || kind === 'beside' || before.kind === 'beside') return null
+  // What stands beside the page, or is all of a section, is no page of a panel: neither goes on from the other.
+  if (!before || staysOpen(kind) || staysOpen(before.kind)) return null
   left = null
   cancelAnimationFrame(before.frame)
   before.copy.style.visibility = 'hidden'
@@ -270,7 +271,11 @@ export class Surface {
       this.undone()
       return
     }
-    if (left) away(left)
+    if (left) {
+      // Closed in the same breath, that one had no time to say that it is gone.
+      if (left.copy.dataset['goes'] === undefined) takes(null, left.kind)
+      away(left)
+    }
     const paper = paperIn()
     const words = wordsOf(this.panel, this.to)
     const { scrollTop } = this.panel

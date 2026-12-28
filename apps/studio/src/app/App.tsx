@@ -19,9 +19,9 @@ import { forgetPendingUnlock } from './provider-leave.ts'
 import { opensJoinPage, type BuildReviewAddress } from './route.ts'
 import { legalDoc } from './legal.ts'
 import { forgetViewerDrafts } from '../features/studio/viewer-state.ts'
-import { LegalPage } from './Legal.tsx'
+import { LegalPage, Plain } from './Legal.tsx'
 import { signOutForgetting } from './sign-out.ts'
-import { Centered, HomeLink, LinkOffer, SignIn } from './SignIn.tsx'
+import { Centered, HomeLink, LinkOffer, Quiet, SignIn } from './SignIn.tsx'
 import { useOpening } from './useOpening.ts'
 import { useProjectRoute } from './useProjectRoute.ts'
 import { LoadFailed } from './LoadFailed.tsx'
@@ -29,7 +29,7 @@ import { NewVersion } from './NewVersion.tsx'
 import { NEXT } from './next.ts'
 import { ownedBy, wordsOnlyOf } from './own-things.ts'
 import { loadSignedIn, warmSignedIn } from './signed-in-load.ts'
-import { leaveFirstGround, WAY, type WayInProps } from './way.ts'
+import { leaveFirstGround, Stands, WAY, type CenteredProps, type PaperProps, type WayInProps } from './way.ts'
 
 // Invitation links are a separate door: their page loads only when someone opens one.
 const JoinFlow = lazy(() => import('../features/access/JoinFlow.tsx').then((m) => ({ default: m.JoinFlow })))
@@ -56,6 +56,18 @@ const WayIn =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy<ComponentType<WayInProps>>(() => import('../next/way-in/WayIn.tsx').catch(() => ({ default: NoWay })))
     : null
+// And what every page beside it stands on (docs/plans/old-look.md): an invitation, a door that is closed, a load that failed; and the terms, a paper
+// to read. One that can't be fetched is today's page.
+const Standing =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy<ComponentType<CenteredProps>>(() => import('../next/way-in/Standing.tsx').catch(() => ({ default: Quiet })))
+    : null
+const LegalPaper =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy<ComponentType<PaperProps>>(() => import('../next/way-in/Paper.tsx').catch(() => ({ default: Plain })))
+    : null
+/** Where the pilot is on and has its way in, and not on a build that only could. */
+const BESIDE = NEXT && WAY
 // The signed-in Studio is its own chunk (docs/plans/signed-in-later.md): a sign-in page never downloads it.
 const Studio = lazy(() => loadSignedIn().then((m) => ({ default: m.Studio })))
 
@@ -317,9 +329,11 @@ function useWay(ownPage: boolean) {
   const onHere = useCallback(() => setStands('here'), [])
   const onNone = useCallback(() => setStands('none'), [])
   const on = WAY && WayIn !== null && stands !== 'none' && !ownPage && authMode === 'supabase'
+  // A page of its own that stands on that same ground takes it away once it is there (next/way-in/Standing.tsx, Paper.tsx).
+  const goesOn = ownPage && BESIDE
   useLayoutEffect(() => {
-    if (!on) leaveFirstGround()
-  }, [on])
+    if (!on && !goesOn) leaveFirstGround()
+  }, [on, goesOn])
   return { on, here: stands === 'here', onHere, onNone }
 }
 
@@ -400,7 +414,7 @@ function AppBody() {
   const leaveSession = leave(signOut)
   const leaveEverywhere = leave(signOutEverywhere)
 
-  if (legal) return <LegalPage doc={legal} />
+  if (legal) return <LegalPage doc={legal} On={BESIDE && LegalPaper ? LegalPaper : undefined} />
   // An invitation link works before, during and after sign-in: it handles its own. A sign-in link's question
   // ("Continue as …?") still comes first there, so the session it carries is accepted or declined, never lost.
   if (joinPage) {
@@ -446,7 +460,9 @@ export function App() {
           <PilotLook />
         </Suspense>
       )}
-      <AppBody />
+      <Stands value={BESIDE ? Standing : null}>
+        <AppBody />
+      </Stands>
       <NewVersion signal={newVersion} />
     </>
   )

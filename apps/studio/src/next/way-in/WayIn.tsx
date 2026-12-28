@@ -1,21 +1,12 @@
 // The way in as one moment (docs/plans/one-moment.md): on Home's own ground, her one light beside the one piece there is. It asks
 // where the email goes, then for its code, then says what is being opened, and is still that same piece as Home takes it from
 // where it stands. It is over whatever opens under it until then; in any other place it goes, and her light into that place's mark.
-// Home's own sheets, in the order Home has them: what is here first is first there too.
-import '../theme/violet.css'
-import '../theme/field.css'
-import '../theme/orb.css'
-import '../home/home.css'
-import '../theme/board.css'
-import '../home/board-page.css'
-import '../home/dock.css'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { accountOf } from '../../app/auth-callback.ts'
 import { sendMagicLink, verifyEmailCode, type AuthState } from '../../app/auth.ts'
 import type { WayInProps } from '../../app/way.ts'
-import { Mark } from '../../app/Mark.tsx'
 import { herIs } from '../../app/one-take.ts'
-import { openWay, whereLeft, type At, type Rects } from '../../app/passage.ts'
+import { openWay, whereLeft, type Rects } from '../../app/passage.ts'
 import { askedAs, remembered, rememberIfAsked } from '../../app/remembered.ts'
 import { isEvening } from '../../app/time-words.ts'
 import { useMedia } from '../../app/useMedia.ts'
@@ -24,9 +15,10 @@ import { figureStudio } from '../../features/figure/studio.ts'
 import { shortName } from '../../features/voice/room-view.ts'
 import { Piece } from './Piece.tsx'
 import { HerLight, type Mood } from './HerLight.tsx'
-import { her, inStep, OWN, says } from './her.ts'
+import { middle, useMood } from './slot.ts'
+import { her, inStep, says } from './her.ts'
 import type { Ports } from './use-door.ts'
-import './way-in.css'
+import { Ground } from './Ground.tsx'
 
 type Props = WayInProps & { ports?: Ports }
 
@@ -38,16 +30,9 @@ const PORTS: Ports = {
   },
   verify: verifyEmailCode,
 }
-const REST: Mood = { mode: 'rest', attention: null }
 /** Where her light goes in a place that isn't Home: its own mark. */
 const MARK = '.topbar .umbral, .places-bar .umbral, .vp-brand .umbral, .screen-mark .umbral'
 const GOES = 420
-
-/** The middle of a light: it is as high as it is wide, whatever it is in. */
-const middle = (el: Element | null): At | null => {
-  const at = el?.getBoundingClientRect()
-  return at && at.width > 0 ? { x: at.x + at.width / 2, y: at.y + at.width / 2, size: at.width } : null
-}
 
 const isIn = (auth: AuthState) => auth.status === 'signed_in' && auth.identity.role !== 'guest'
 
@@ -155,42 +140,6 @@ function useAhead(begun: boolean) {
   }, [begun])
 }
 
-function useMood(page: RefObject<HTMLElement | null>) {
-  const [mood, setMood] = useState<Mood>(REST)
-  // She is beside the piece, and by as much as it asks.
-  const slot = useCallback(() => {
-    const at = middle(page.current?.querySelector('.wi-at') ?? null)
-    return at ?? { x: window.innerWidth / 2, y: window.innerHeight * 0.4, size: OWN * 1.4 }
-  }, [page])
-  return { mood, setMood, slot }
-}
-
-function Page({
-  children,
-  page,
-  evening,
-}: {
-  children: ReactNode
-  page: RefObject<HTMLElement | null>
-  evening: boolean
-}) {
-  return (
-    <main ref={page} data-next className="vh-home wi" data-boards data-evening={evening || undefined} data-content>
-      <div className="vh-page" data-board>
-        <div className="vh-top">
-          <div className="vp-top">
-            <span className="vp-brand">
-              <Mark size={24} />
-              <span className="vp-brand-word">Sophia</span>
-            </span>
-          </div>
-        </div>
-        {children}
-      </div>
-    </main>
-  )
-}
-
 function Way({ auth, home, ended, onAccept, onDecline, ports = PORTS, onOver }: Props & { onOver: () => void }) {
   const page = useRef<HTMLElement>(null)
   const inside = isIn(auth)
@@ -207,9 +156,9 @@ function Way({ auth, home, ended, onAccept, onDecline, ports = PORTS, onOver }: 
     <>
       {/* First: whatever comes out of her needs her to be there. */}
       <HerLight from={whereLeft} {...{ mood, slot, page }} />
-      <Page {...{ page, evening }}>
+      <Ground {...{ page, evening }}>
         <Piece {...{ auth, home, ended, narrow, onAccept, onDecline, ports }} onMood={setMood} />
-      </Page>
+      </Ground>
     </>
   )
 }

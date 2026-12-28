@@ -66,6 +66,8 @@ const FEATURES = new Set([
   'features/home/Person.tsx',
   'features/home/Marks.tsx',
   'features/home/moves.ts',
+  // What stands beside the way in is one of those pieces, by itself (docs/plans/old-look.md).
+  'features/home/pieces.ts',
   // What Home says that the records already had (docs/plans/what-sophia-knows.md): read and worded as today's Studio does.
   'features/home/briefs.ts',
   'features/home/given.ts',
@@ -230,8 +232,13 @@ describe('what reaches the pilot', () => {
         /import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy(?:<[^(]+>)?\(\(\) =>\s*import\('\.\.\/next\//g,
       ) ?? []
     const asked = text.match(/import\('\.\.\/next\/[^']+'\)/g) ?? []
-    // The sign-in page downloads the look and the way in, and nothing else of the pilot.
-    assert.deepEqual(asked, ["import('../next/room-look/RoomLook.tsx')", "import('../next/way-in/WayIn.tsx')"])
+    // The sign-in page downloads the look and the way in, and nothing else of the pilot; a page beside it, what that stands on.
+    assert.deepEqual(asked, [
+      "import('../next/room-look/RoomLook.tsx')",
+      "import('../next/way-in/WayIn.tsx')",
+      "import('../next/way-in/Standing.tsx')",
+      "import('../next/way-in/Paper.tsx')",
+    ])
     assert.equal(guarded.length, asked.length)
   })
 

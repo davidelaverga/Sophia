@@ -14,7 +14,7 @@ const pilot = (() => {
     return false
   }
 })()
-if (pilot && !/^\/(join|terms|privacy|build-review)(\/|$)/i.test(location.pathname)) {
+if (pilot) {
   const hour = new Date().getHours()
   const evening = location.pathname === '/' && (hour >= 19 || hour < 6)
   document.documentElement.dataset.way = evening ? 'evening' : 'day'

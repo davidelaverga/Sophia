@@ -6,8 +6,9 @@ import type { Box } from './place.ts'
 export interface Taken {
   to: Box
   from: Box | null
-  /** A menu, which takes little, or a page of its own; or what stands beside the page and is read with it (useBeside.ts). */
-  kind: 'menu' | 'page' | 'beside'
+  /** A menu, which takes little, or a page of its own; what stands beside the page and is read with it (useBeside.ts); or all of a section,
+   * which one stays in and opens the others from (features/studio/FullView.tsx). */
+  kind: 'menu' | 'page' | 'beside' | 'full'
   /** It stands in the middle of the window: there is no side to go to. */
   middle?: boolean
 }
@@ -22,9 +23,10 @@ const [WIDE, MENU] = [0.72, 'menu']
 /** What is read instead of the page, and what is read beside it: the page makes room for either, and says nothing only for the first. */
 let now: Taken | null = null
 let beside: Taken | null = null
+let full: Taken | null = null
 const told = new Set<(taken: Taken | null) => void>()
 
-export const taken = (): Taken | null => now
+export const taken = (): Taken | null => now ?? full
 
 export function takes(next: Taken | null, kind: Taken['kind'] = next?.kind ?? 'page'): void {
   const root = document.documentElement
@@ -33,12 +35,18 @@ export function takes(next: Taken | null, kind: Taken['kind'] = next?.kind ?? 'p
     sidesTo(root)
     return
   }
+  if (kind === 'full') {
+    full = next
+    root.toggleAttribute('data-full', next !== null)
+    for (const tell of told) tell(taken())
+    return
+  }
   if (next === now) return
   now = next
   if (next) root.dataset[MARK] = next.kind
   else delete root.dataset[MARK]
   sidesTo(root)
-  for (const tell of told) tell(next)
+  for (const tell of told) tell(taken())
 }
 
 const atASide = (one: Taken | null): Box | null =>
@@ -65,7 +73,7 @@ export const onTaken = (tell: (taken: Taken | null) => void) => {
 const COMES_BACK = 420
 /** Whether what is written on the page says nothing: while there is a panel, and until the page is back where it was. */
 export function useQuiet(): boolean {
-  const is = useSyncExternalStore(onTaken, () => now !== null)
+  const is = useSyncExternalStore(onTaken, () => taken() !== null)
   const [quiet, setQuiet] = useState(is)
   if (is && !quiet) setQuiet(true)
   useEffect(() => {

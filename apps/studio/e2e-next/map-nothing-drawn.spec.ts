@@ -13,12 +13,14 @@ for (const [goal, fx] of [
     const page = await signedIn(context, ON)
     await page.goto(WORK + fx)
     await expect(page.getByText('No tasks yet.')).toBeVisible({ timeout: 20_000 })
-    await page.getByRole('button', { name: 'Full view' }).click({ timeout: 5_000 })
+    await page.getByRole('button', { name: 'Full view', exact: true }).click({ timeout: 5_000 })
     const failed = page.getByRole('button', { name: /Research report/u })
     await expect(failed).toContainText('Failed')
     await expect(failed).toContainText('Sophia could not finish it.')
-    await page.getByRole('button', { name: 'As a map' }).click()
-    await expect(page.getByRole('button', { name: 'Full view' })).toBeVisible()
+    // Its page is a sheet over the canvas (studio/FullView.tsx), which is there again as that goes.
+    await page.getByRole('button', { name: 'Close the full view' }).click()
+    await expect(failed).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Full view', exact: true })).toBeFocused()
   })
 
 test('while its tasks are on their way nobody says there are none, nor offers what is there instead', async ({

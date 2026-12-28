@@ -1,0 +1,232 @@
+/* What the pages beside the way in say and ask (Standing.tsx), in the words and presses the sign-in has (way-in.css): one line of ink, what it means under it,
+   and each press as wide as the piece. And a paper to read (Paper.tsx). */
+.wi .wi-own > * {
+  position: relative;
+}
+/* There is only this on the page: it stands where one looks first. */
+.wi .vh-page[data-board]:has(.wi-own) > .wi-hb.hb {
+  margin-top: max(12px, 11vh);
+}
+.wi .wi-own > p {
+  margin: 10px 0 0;
+  color: var(--hb-soft);
+  font-size: 15px;
+  line-height: 22px;
+  text-wrap: pretty;
+}
+.wi .wi-own > p > strong {
+  color: var(--hb-ink);
+  font-weight: 500;
+}
+.wi .wi-own > p.join-waited {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.wi .wi-own > p.join-session {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--hb-act);
+  color: var(--hb-ink);
+  font-size: 14.5px;
+}
+.wi .wi-own > p.form-error {
+  color: var(--hb-stop);
+}
+.wi .wi-own :is(.pill, .ghost) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  min-height: 52px;
+  margin-top: 10px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--hb-act);
+  box-shadow: none;
+  color: var(--hb-ink);
+  font-size: 15.5px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--vn-motion-duration-enter),
+    color var(--vn-motion-duration-enter);
+}
+.wi .wi-own > p + :is(.pill, .ghost),
+.wi .wi-own > :is(form, .identity-grid) {
+  margin-top: 22px;
+}
+.wi .wi-own :is(.pill, .ghost):hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hb-press);
+}
+.wi .wi-own .pill.primary:not(:disabled, [aria-disabled='true']) {
+  background: var(--hb-ink);
+  color: var(--hb-paper);
+}
+.wi .wi-own .pill:is(:disabled, [aria-disabled='true']) {
+  background: var(--hb-act);
+  color: var(--hb-soft);
+  opacity: 1;
+  cursor: default;
+}
+.wi .wi-own :is(.pill, .ghost, .text-button):focus-visible {
+  outline: 2px solid var(--hb-hers);
+  outline-offset: 3px;
+}
+/* What one writes, and under it what sends it. */
+.wi .wi-own > form.field {
+  display: grid;
+  gap: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.wi .wi-own > form.field > input {
+  width: 100%;
+  height: 52px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--hb-act);
+  color: var(--hb-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.wi .wi-own > form.field > input::placeholder {
+  color: var(--hb-soft);
+}
+.wi .wi-own > form.field > input:focus-visible {
+  outline: none;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-board-field-on);
+}
+.wi .wi-own .text-button {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hb-soft);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.wi .wi-own > .text-button {
+  display: block;
+  margin: 12px auto 0;
+}
+.wi .wi-own .text-button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--hb-ink);
+}
+.wi .wi-own a:not(.pill) {
+  color: inherit;
+}
+
+/* ── A paper to read: the terms, and what is done with what one says ── */
+.wi-paper {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 760px;
+  margin: 14px auto 0;
+  padding: 52px 60px 56px;
+  border-radius: 30px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-board);
+  color: var(--hb-ink);
+  font-size: 16px;
+  line-height: 26px;
+}
+.wi .wi-paper h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.032em;
+  line-height: 40px;
+}
+.wi .wi-paper .legal-updated {
+  margin: 8px 0 0;
+  color: var(--hb-soft);
+  font: 400 15px / 22px var(--sans);
+  letter-spacing: 0;
+}
+.wi .wi-paper section {
+  margin-top: 36px;
+}
+.wi .wi-paper h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.016em;
+  line-height: 26px;
+}
+.wi .wi-paper :is(p, ul) {
+  margin: 0 0 12px;
+  color: var(--hb-ink);
+  font-size: 16px;
+  line-height: 26px;
+  text-wrap: pretty;
+}
+.wi .wi-paper ul {
+  padding-left: 20px;
+}
+.wi .wi-paper li + li {
+  margin-top: 6px;
+}
+.wi .wi-paper li::marker {
+  color: var(--hb-soft);
+}
+.wi .wi-paper a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+.wi-goes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  width: 100%;
+  max-width: 760px;
+  margin: 18px auto 0;
+}
+.wi .wi-goes a {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-board);
+  color: var(--hb-ink);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: box-shadow var(--vn-motion-duration-enter);
+}
+.wi .wi-goes a:hover {
+  box-shadow: var(--vn-shadow-board-up);
+}
+.wi .wi-goes a:focus-visible {
+  outline: 2px solid var(--hb-hers);
+  outline-offset: 3px;
+}
+@media (max-width: 680px) {
+  .wi-paper {
+    margin-top: 6px;
+    padding: 34px 24px 38px;
+    border-radius: 26px;
+  }
+  .wi .wi-paper h1 {
+    font-size: 29px;
+    line-height: 34px;
+  }
+  .wi-goes {
+    padding-bottom: 20px;
+  }
+}

@@ -1,8 +1,7 @@
 // Sign-in screens: Supabase magic link, dev identities, or a configuration hint. Each is a quiet room
 // with Sophia's light at rest above the words.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Field } from '@sophia/ui'
-import type { LightMode } from '../features/light/engine.ts'
 import type { Point } from '../features/light/motion.ts'
 import { SophiaLight } from '../features/light/SophiaLight.tsx'
 import { LINK_SLOW } from './auth-callback.ts'
@@ -20,40 +19,26 @@ import { CODE_NOT_CONFIRMED, FIRST_EMAIL_NOT_CONFIRMED } from './auth-words.ts'
 import { SENT_HOW, SENT_TO } from './auth-words.ts'
 import { endsWithin } from './deadline.ts'
 import { AUTH_LIMIT_MS, sendInTime, useSendAgain } from './send-again.ts'
+import { leaveFirstGround, Stands, type CenteredProps, type ScreenLight } from './way.ts'
 
 /** Auth served by the local Supabase stack: sign-in emails land in Mailpit, not a real inbox. */
 const LOCAL_AUTH = /^http:\/\/(127\.0\.0\.1|localhost):54321/.test(import.meta.env.VITE_SUPABASE_URL ?? '')
 const MAILPIT_URL = 'http://127.0.0.1:54324'
 
-/**
- * What the light does on a quiet screen: rests, by default; listens to whoever writes, leaning towards them; thinks
- * while something goes; and, once they are through, condenses into the mark (`formed`, from where they wrote).
- */
-export interface ScreenLight {
-  mode: LightMode
-  attention: Point | null
-  pull?: Point | null
-  formed?: { from: Point | null }
-  /** A guest waits at the door: she breathes deeper and slower (guest-light-opens.md). */
-  waiting?: boolean
-}
-
 const AT_REST: ScreenLight = { mode: 'rest', attention: null }
 
-export function Centered({
-  title,
-  above,
-  children,
-  busy,
-  light = AT_REST,
-}: {
-  title: string
-  /** A label over the title, read before it (the guest's wait: how long, guest-wait-says-more.md). */
-  above?: React.ReactNode
-  children?: React.ReactNode
-  busy?: boolean
-  light?: ScreenLight
-}) {
+/** A page of one thing to read and do. With the pilot on it stands on Home's ground, in the one piece the sign-in is (docs/plans/old-look.md). */
+export function Centered(props: CenteredProps) {
+  const On = useContext(Stands) ?? Quiet
+  return (
+    <Suspense fallback={null}>
+      <On {...props} />
+    </Suspense>
+  )
+}
+
+export function Quiet({ title, above, children, busy, light = AT_REST }: CenteredProps) {
+  useLayoutEffect(leaveFirstGround, [])
   return (
     <main className="screen" aria-busy={busy} data-content>
       <SophiaLight

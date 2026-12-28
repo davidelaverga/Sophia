@@ -71,6 +71,8 @@ export function whereLeft(): At | null {
   left = null
   return at && { x: at.x, y: at.y, size: at.size }
 }
+/** Nothing has her yet from where she was left. */
+export const isLeft = (): boolean => left !== null
 /** Longer than that, it wasn't from there that one came. */
 const FRESH = 1500
 /** The same, where one has only just left it, and it wasn't one of these. */

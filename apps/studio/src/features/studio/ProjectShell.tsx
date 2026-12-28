@@ -44,6 +44,8 @@ import { sendingOf } from '../voice/CallSwitches.tsx'
 import { useFigureParts } from '../voice/figures.tsx'
 import { MiniDock, RoomSwitches } from '../voice/MiniDock.tsx'
 import { StopLooking } from '../voice/SophiaControls.tsx'
+import { grows } from '../../app/panel/worn.ts'
+import { FullView } from './FullView.tsx'
 import { useSlot } from '../voice/pill-slot.ts'
 import { CallPill, CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
 import { CallInReach } from '../../app/call-in-reach.tsx'
@@ -983,7 +985,7 @@ function PilotLoop({ projectId, identity, membership, background, routed, explor
   )
 }
 
-/** Where a view is drawn: on the project's one canvas, as an order of it, or on its own page. */
+/** Where a view is drawn: on the project's one canvas, as an order of it, or on its own page; in the pilot's look that is a sheet over it. */
 interface Canvas {
   /** The order of the canvas on screen; null where the view has its page. */
   order: Order | null
@@ -991,6 +993,8 @@ interface Canvas {
   toPage: () => void
   tasksAsPage: () => void
   toCanvas: (() => void) | null
+  /** Its page is over the canvas, which is there behind it. */
+  covered: boolean
   onFlat: () => void
 }
 
@@ -1003,8 +1007,10 @@ function useCanvas(view: View): Canvas {
   const onFlat = useCallback(() => setFlat(true), [])
   const order = ProjectMap && isOrder(view) ? view : null
   const paged = order !== null && (pages.has(view) || (flat && order !== 'map'))
+  const covered = paged && !flat && grows()
   return {
-    order: paged ? null : order,
+    order: paged && !covered ? null : order,
+    covered,
     toPage: () => setPages(new Set([...pages, view])),
     tasksAsPage: () => setPages(new Set([...pages, 'work'])),
     toCanvas: paged && !flat ? () => setPages(new Set([...pages].filter((v) => v !== view))) : null,
@@ -1238,7 +1244,17 @@ function pageClass(view: View, work: boolean, plans: BodyProps['plans'], { order
  */
 function PageBody({ canvas, panel, ...props }: BodyProps & { canvas: Canvas; panel: RoomPanel }) {
   // One canvas from section to section: it stays, and its pieces take each one's order.
-  if (canvas.order) return <OnCanvas {...{ ...props, ...canvas, panel }} order={canvas.order} />
+  if (canvas.order)
+    return (
+      <>
+        <OnCanvas {...{ ...props, ...canvas, panel }} order={canvas.order} />
+        {canvas.covered && canvas.toCanvas && (
+          <FullView name={VIEW_LABEL[props.view]} onClose={canvas.toCanvas}>
+            <PageOf {...props} />
+          </FullView>
+        )}
+      </>
+    )
   return (
     <>
       <PageOf {...props} />
@@ -1294,12 +1310,14 @@ function Behind({ drawn, view, projectId, identity, room, snapshot, board, onSho
 /** The project's canvas (docs/plans/project-map.md), in this section's order: a prototype behind its flag, and its own chunk. */
 function OnCanvas(props: BodyProps & Canvas & { order: Order; panel: RoomPanel }) {
   if (!ProjectMap) return null
-  const { order, toPage, tasksAsPage, onFlat, projectId, identity, snapshot, membership, board } = props
+  const { order, toPage, toCanvas, covered, tasksAsPage, onFlat, projectId, identity, snapshot, membership, board } =
+    props
   return (
     <ProjectMap.Part
       {...{ order, projectId, identity, snapshot, onFlat }}
       key={projectId}
       onList={order === 'map' ? undefined : toPage}
+      onUncover={covered && toCanvas ? toCanvas : undefined}
       onTask={tasksAsPage}
       onProjects={props.onWork}
       room={props.room}

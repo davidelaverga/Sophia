@@ -13,7 +13,8 @@ import { SIGN_OUT_FAILED } from '../../app/sign-out.ts'
 import { useDocumentTitle } from '../../app/document-title.ts'
 import { devIdentities, type Identity } from '../../app/dev-identity.ts'
 import { sendInTime } from '../../app/send-again.ts'
-import { Centered, CodeForm, HomeLink, LegalLine, SlowNote, type ScreenLight } from '../../app/SignIn.tsx'
+import { Centered, CodeForm, HomeLink, LegalLine, SlowNote } from '../../app/SignIn.tsx'
+import type { ScreenLight } from '../../app/way.ts'
 import {
   acceptFailure,
   askAgainIn,
