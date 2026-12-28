@@ -93,4 +93,6 @@ export interface Thing {
   /** It has no paper: it stands on the page itself. */
   readonly bare?: boolean
   readonly news?: News | null
+  /** Where it came onto the page, for what wasn’t made there. */
+  readonly cameFrom?: Point | null
 }

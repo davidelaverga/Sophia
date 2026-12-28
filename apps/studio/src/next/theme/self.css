@@ -97,6 +97,7 @@
   /* What she built stands on a table of its own light. */
   --self-track: rgb(30 28 44 / 0.12);
   --self-knob: #ffffff;
+  --self-knob-ink: #1b1a20;
   --self-sheet: #ffffff;
   --vn-shadow-self-unsure: inset 0 0 0 2px var(--hb-stop);
   --vn-shadow-self-no: inset 0 0 0 2px var(--hb-stop), var(--vn-shadow-self-up);

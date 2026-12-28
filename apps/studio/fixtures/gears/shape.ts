@@ -39,6 +39,11 @@ function rounded(all: readonly Point2[], times: number): readonly Point2[] {
 }
 const at = (r: number, angle: number): Point2 => ({ x: r * Math.cos(angle), y: r * Math.sin(angle) })
 
+/** How many round holes there is room for between its axle and its teeth, how far out, and how large. */
+function holesOf(teeth: number, root: number): readonly [many: number, ring: number, r: number] {
+  if (teeth > 16) return [6, root * 0.635, 0.44]
+  return teeth < 8 ? [0, 0, 0] : [4, root * 0.655, root * 0.23]
+}
 export function cut(teeth: number): Cut {
   const pitch = (teeth * TOOTH) / 2
   const [tip, root] = [pitch + TOOTH * 0.92, pitch - TOOTH * 1.05]
@@ -47,13 +52,12 @@ export function cut(teeth: number): Cut {
   const outline = Array.from({ length: teeth }, (_, i) =>
     FLANK.map(([along, to]) => at(far[to], (i + along) * step)),
   ).flat()
-  const isBig = teeth > 16
-  const [many, ring, r] = isBig ? [6, pitch * 0.579, 0.44] : [4, pitch * 0.547, 0.179 * pitch]
+  const [many, ring, r] = holesOf(teeth, root)
   const holes = Array.from({ length: many }, (_, i) => ({ ...at(ring, ((i * 2 + 1) * Math.PI) / many), r }))
   return {
     teeth,
     outline: rounded(outline, 2),
-    holes: [{ x: 0, y: 0, r: isBig ? 0.15 : 0.13 }, ...holes],
+    holes: [{ x: 0, y: 0, r: teeth > 16 ? 0.15 : 0.13 }, ...holes],
     root,
     pitch,
     tip,

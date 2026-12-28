@@ -794,6 +794,28 @@ p:has(> .self-wrong) .self-w:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.self-bring {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--self-soft);
+}
+.self-bring:hover {
+  background: var(--hb-press);
+  color: var(--hb-ink);
+}
+/* Something is written: what is there then is how it is sent. */
+.self-foot:has(textarea:not(:placeholder-shown)) .self-bring {
+  visibility: hidden;
+}
+.self[data-brings] .self-foot .message-bar.message-bar {
+  box-shadow: var(--vn-shadow-self-field);
+}
 .places .self .self-foot .message-bar .send.send {
   flex: none;
   width: 44px;

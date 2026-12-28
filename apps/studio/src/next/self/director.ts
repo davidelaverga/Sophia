@@ -1,6 +1,8 @@
 // Whoever tells the person's own space what goes on beyond what is served there: her voice, and the things she makes. Neither is served
 // today (docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md, 17 and 18), so in the app there is nobody here, and nothing of it is shown;
 // the pilot's fixture page has one, simulated (fixtures/self-story.ts).
+import type { Point } from './types.ts'
+
 /** What the space can do for whoever tells it. */
 export interface Can {
   /** Keep that in the person's notes; whether it is kept. */
@@ -33,6 +35,8 @@ export interface Director {
   throws: (id: string) => void
   /** The picture was let go on the letter. */
   joins: () => void
+  /** A picture was brought, and where it was let go; without it nothing can be. */
+  brings?: (file: File, at: Point | null) => void
   /** What the person said that a part of something comes from, in their words. */
   from: (part: string) => string | null
 }

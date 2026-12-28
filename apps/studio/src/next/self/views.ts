@@ -1,6 +1,7 @@
 // Where everything in the person's own space stands (docs/plans/personal-face-to-face.md): face to face, which is now; and everything that
 // was said and made, as one page. The same pieces are in both, each with a place of its own. It reads how large they are, and moves
 // nothing (stage.ts does).
+import { TWO } from './acts.ts'
 import type { Thing, Who } from './types.ts'
 
 export type Size = 'said' | 'big' | 'middle' | 'small' | 'read'
@@ -179,7 +180,11 @@ const shows = (el: HTMLElement) => el.childElementCount > 0
 const natural = (thing: Thing, c: Asked) => (c.phone ? c.w - 28 : thing.wide)
 
 const isAway = (c: Asked, item: Item) =>
-  item.thing !== null && !item.sample && !isOpen(c, item) && c.also?.key !== item.key && !isAsked(c, item)
+  item.thing !== null &&
+  !item.sample &&
+  !isOpen(c, item) &&
+  !(c.w >= TWO && c.also?.key === item.key) &&
+  !isAsked(c, item)
 /** Put away, so wide and so high, with its name over it. */
 function away(c: Asked, item: Item, wide: number, tall: number): number {
   const w = item.thing ? natural(item.thing, c) : wide
@@ -583,8 +588,6 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
     margin: { x: x0 + col + 40 + sheet + 26, y: y + 4, w: mar, row: false, scrolls: false, least: 0 },
   }
 }
-/** Narrower than this, one is looked at at a time. */
-const TWO = 1000
 /** She and what is said at the left, as beside something open: how wide that is, and where what is said ends. */
 function atLeft(c: Asked, { floor, now }: Standing, { x, w, y }: { x: number; w: number; y: number }) {
   const at = new Map<Item, Place>()
@@ -608,10 +611,10 @@ function atLeft(c: Asked, { floor, now }: Standing, { x, w, y }: { x: number; w:
 const leftOf = (c: Asked) => ({ pad: Math.max(24, c.w * 0.035), w: clamp(c.w * 0.2, 210, 290) })
 
 /** What is laid there is as wide as that, and as large; how high it is. */
-function fitsIn(item: Item, thing: Thing, wide: number): number {
-  item.el.style.width = `${String(thing.wide)}px`
+function fitsIn(item: Item, own: number, wide: number): number {
+  item.el.style.width = `${String(own)}px`
   item.el.style.maxHeight = ''
-  return (item.el.offsetHeight * wide) / thing.wide
+  return (item.el.offsetHeight * wide) / own
 }
 /** The ways something could look: the one that is spoken of is large, and the others by it, one under the other; on a phone, in a line. */
 function led(c: Asked, standing: Standing): Laid {
@@ -625,15 +628,15 @@ function led(c: Asked, standing: Standing): Laid {
   const small = room.w * 0.36
   // As large as leaves room for the others by it.
   let large = room.w - small - 32
-  if (first?.thing) large *= Math.min(1, room.h / fitsIn(first, first.thing, large))
+  if (first?.thing) large *= Math.min(1, room.h / fitsIn(first, first.thing.wide, large))
   const x0 = x + Math.max(0, (c.w - x - pad - large - 32 - small) / 2)
   const put = (item: Item, wide: number, left: number, top: number) => {
     if (!item.thing) return 0
-    const h = fitsIn(item, item.thing, wide)
+    const h = fitsIn(item, item.thing.wide, wide)
     at.set(item, { x: left, y: top, s: wide / item.thing.wide, o: 1 })
     return h
   }
-  const tall = first?.thing ? fitsIn(first, first.thing, large) : 0
+  const tall = first?.thing ? fitsIn(first, first.thing.wide, large) : 0
   const top = Math.max(14, (room.h - tall) * 0.3)
   if (first) put(first, large, x0, top)
   let y = top
@@ -642,6 +645,8 @@ function led(c: Asked, standing: Standing): Laid {
   for (const [item, place] of left.at) at.set(item, place)
   return { ...left, at, foot, over, papers: shelf, align: 'left', margin: null, roll: null }
 }
+/** Half as wide, what is on it is a little smaller, and is still read. */
+const SMALLER = 0.72
 /** She says it over them, the one that is spoken of is across, and the others are under it. */
 function ledInLine(c: Asked, standing: Standing, first: Item | undefined, others: readonly Item[]): Laid {
   const { at, foot, over, floor, now, shelf } = standing
@@ -657,8 +662,8 @@ function ledInLine(c: Asked, standing: Standing, first: Item | undefined, others
   }
   const asks = shows(c.choices) ? c.choices.offsetHeight + 12 : 0
   const half = (w - 12) / 2
-  const rest = Math.max(0, ...others.map((item) => (item.thing ? fitsIn(item, item.thing, half) : 0)))
-  const whole = first?.thing ? fitsIn(first, first.thing, w) : 0
+  const rest = Math.max(0, ...others.map((item) => (item.thing ? fitsIn(item, half / SMALLER, half) : 0)))
+  const whole = first?.thing ? fitsIn(first, first.thing.wide, w) : 0
   const k = Math.min(1, Math.max(0.5, (floor - y - asks - 12) / (whole + rest + 12)))
   if (first?.thing) at.set(first, { x: 16 + (w - w * k) / 2, y, s: (w * k) / first.thing.wide, o: 1 })
   y += whole * k + 12
@@ -667,7 +672,7 @@ function ledInLine(c: Asked, standing: Standing, first: Item | undefined, others
       at.set(item, {
         x: 16 + (w - w * k) / 2 + i * (half + 12) * k,
         y,
-        s: (half * k) / item.thing.wide,
+        s: SMALLER * k,
         o: 1,
       })
   y += rest * k + 10

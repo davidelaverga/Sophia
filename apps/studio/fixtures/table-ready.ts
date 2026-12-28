@@ -12,24 +12,29 @@ const lands = (els: readonly (Element | undefined)[]) => () => {
   for (const el of els) el?.toggleAttribute('data-on', true)
   points(els.at(-1), 8)
 }
+/** It is a drawing where it stands, before it is one on paper; and behind the field it is the toy again. */
+async function liesDown(a: Going): Promise<void> {
+  const [figure, was] = [gears.toy, toy.finish]
+  if (now().open !== 'toy') {
+    opens('toy')
+    hers('write', 'is getting it ready to build')
+    await pause(900, a)
+  }
+  hers('write', 'is turning it back into a drawing', { at: on(figure, 'big') })
+  figure.drives = null
+  toyNow()?.going('turn', false)
+  figure.goes({ ...DRAWN, wide: ONBOARD.wide })
+  figure.isMadeOf('drawn')
+  const back = () => {
+    figure.goes(ONBOARD)
+    figure.isMadeOf(was)
+  }
+  await pause(1300, a).finally(() => setTimeout(back, 900))
+}
 export async function readies(a: Going): Promise<void> {
   if (!readyNow() && !(await begins({ what: 'the sheets', goesOn: follows('y8', readies) }, a))) return
-  const figure = gears.toy
   const isNew = readyNow() === null
-  if (isNew && toyNow() && now().open === 'toy') {
-    hers('write', 'is turning it back into a drawing', { at: on(figure, 'big') })
-    figure.drives = null
-    toyNow()?.going('turn', false)
-    const was = toy.finish
-    figure.goes({ ...DRAWN, wide: ONBOARD.wide })
-    figure.isMadeOf('drawn')
-    await pause(1200, a).finally(() =>
-      setTimeout(() => {
-        figure.goes(ONBOARD)
-        figure.isMadeOf(was)
-      }, 900),
-    )
-  }
+  if (isNew && toyNow()) await liesDown(a)
   const ready = makesReady()
   set({ heirs: { ready: 'toy' } })
   opens('ready')

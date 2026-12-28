@@ -422,3 +422,45 @@ The pilot was walked on the real API, PostgreSQL, LiveKit and the rehearsing bri
 - **Needed.** The question about what the work is for, which the plan has (`purpose`), and what it reads and costs apart, as facts: `question: 'Check what patients expect before we choose a booking tool?'` and
   `facts: ['Reads 1 source', 'Up to $0.50']`. The pilot has a place for facts under a question already.
 - **Open for the owner.** The words. Whatever they are, they say what is spent before it is.
+
+## At the table (27 December 2026)
+
+One talk in which all of it is made and used ([one-table.md](../../plans/one-table.md)). It is built, and simulated on the fixture page (`self=table`). These are what the page would be told
+for it to be real. Where the prototype `learn-without-breaks` already has a shape for it, that shape is asked for as it is.
+
+### 26. What is on the table, and what goes on with it
+
+- **What the person gets.** All that was made in a talk is there by its name, in every state it can be in, on every device; and what she is at goes on whatever else is said.
+- **Needed.** One list of what was made with a person, each `{ id, kind, name, state, version, versions, madeFrom, step }`. `kind`: `explanation`, `lesson`, `ways`, `prototype`, `report`, `package`, `letter`, `week`.
+  `state`: `making`, `ready`, `unfinished`, `failed`, with why, and what can be done. `madeFrom`: the one it came out of, for on the page the one becomes the other. `step`: what she is at just now, in a few plain
+  words («is cutting the board», «Page 2 of 6»).
+- **And as it goes**: `began`, `step`, `piece` (a part of it is there), `ready`, `broke`, `changed`, in their order, and the same again for a page that comes back.
+- **Why the page needs `piece`.** A painting takes 30 seconds and a prototype three minutes. What is there of it is shown as it comes, and talk goes on over it.
+
+### 27. An explanation, and all of its subject
+
+- **Needed.** For a page: `title`, `lead`, the picture that moves, what is read off it (`reads: [{ name, is }]`) and what it rests on. For the subject: `parts: [{ id, name, state: 'done' | 'here' | 'next' }]`. Asking for
+  a part is one write, the same as saying it.
+- **As she speaks**, what each of her lines points at and sets (`SAY` with its `part` and `set`, as the prototype has it), so that her light is there as she says it.
+
+### 28. Something that works: what it is used by, and where that is
+
+- **What the person gets.** Whatever they can move by hand, Sophia can move too, and is seen to.
+- **Needed.** `controls: [{ name, kind: 'value' | 'do', min, max, step, unit, options, start, does }]` and `shows: [{ key, what }]`, as the prototype’s plan has them. The page draws the controls.
+- **Between the page and what runs in its frame**: `set(name, value)`, `do(name)` and, back, `now({ name: value })`. Nothing else goes either way. A lesson has the same, and its question with its answers, which of them
+  is right, and why.
+- **That it works is said once it was tried**, and what was put right is told (`check: { tried, repaired: [...], left: [...] }`): the page says «It sticks. The teeth are too wide, so I’m trimming them», and not only that
+  it is ready.
+
+### 29. The ways it could look
+
+- **Needed.** Each as it comes, with a name and one line, and which of them she would take. The one that is chosen is kept as chosen, and the others too: another of them can be taken later, as a new version.
+
+### 30. What she finds out meanwhile
+
+- **Needed.** The question, how many pages there are to read and which she is at, those that could not be opened with why, and then the answer first, what follows from it, and each source. That it is ready is told once,
+  between two parts of the talk, and shown until it is opened.
+
+### 31. All that is needed to make it
+
+- **Needed.** The files, each with a name and what it is, to be taken one by one or all together; and the words for a coding tool, to be copied. The page says that nothing was sent, so nothing may be.

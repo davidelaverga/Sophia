@@ -85,6 +85,11 @@ export function gear({ outline, holes, root }: Cut): Float32Array {
   band(feet.map(up), inner.map(up), out)
   const [axle, ...others] = holes
   if (!axle) return new Float32Array(out)
+  if (others.length === 0) {
+    // Nothing but its axle: its face is one ring.
+    const near = feet.map(({ x, y }) => ({ x: (x / foot) * (axle.r + EDGE), y: (y / foot) * (axle.r + EDGE) }))
+    band(near.map(up), feet.map(up), out)
+  }
   for (const hole of others) {
     slice(hole, axle.r + EDGE, foot * 1.002, Math.PI / others.length, out)
     edge(round(hole), out)

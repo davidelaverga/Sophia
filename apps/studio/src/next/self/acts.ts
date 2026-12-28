@@ -129,8 +129,14 @@ export function opens(id: string, looks = false): void {
     reads: looks && reads,
   })
 }
-/** Two of them are looked at together: the one that is open, and that one beside it. */
+/** Narrower than this, one is looked at at a time (views.ts). */
+export const TWO = 1000
+/** Two of them are looked at together: the one that is open, and that one beside it; where there is no room for both, that one. */
 export function opensWith(id: string): void {
+  if (window.innerWidth < TWO) {
+    opens(id)
+    return
+  }
   thingOf(id)?.open(!busy())
   set({ also: id === now().open ? null : id, reads: false, spreads: false, up: null })
 }

@@ -148,6 +148,32 @@ export class Player {
     delete this.hand.dataset['down']
     await this.wait(200)
   }
+  /** A picture is brought from outside of the page, and let go there. */
+  lets = async (file: File, to: { x: number; y: number }): Promise<void> => {
+    const held = document.createElement('img')
+    held.className = 'tale-held'
+    held.alt = ''
+    held.src = URL.createObjectURL(file)
+    this.hand.append(held)
+    await this.to(window.innerWidth + 60, window.innerHeight * 0.7)
+    this.hand.dataset['down'] = ''
+    await this.wait(60)
+    this.hand.style.transition = 'transform 1100ms cubic-bezier(.3,.7,.2,1)'
+    this.at(to.x, to.y)
+    const page = document.querySelector('.self')
+    const data = new DataTransfer()
+    data.items.add(file)
+    const does = (type: string) =>
+      page?.dispatchEvent(
+        new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true, clientX: to.x, clientY: to.y }),
+      )
+    does('dragover')
+    await this.wait(1250)
+    does('drop')
+    held.remove()
+    delete this.hand.dataset['down']
+    await this.wait(500)
+  }
   /** A value is moved by its knob. */
   slides = async (input: HTMLInputElement | null, to: number, ms: number): Promise<void> => {
     if (!input) return

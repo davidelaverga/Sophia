@@ -97,6 +97,30 @@ export function Hearing({ muted, deaf }: Mine) {
   )
 }
 
+/** A picture is brought from here too: let go anywhere on the page it is the same. */
+function Bring() {
+  const file = useRef<HTMLInputElement>(null)
+  const takes = () => {
+    const picture = file.current?.files?.[0]
+    if (picture) directorNow()?.brings?.(picture, null)
+    if (file.current) file.current.value = ''
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="self-bring has-tip"
+        aria-label="Bring a picture"
+        onClick={() => file.current?.click()}
+      >
+        <Icon name="plus" />
+        <Tip label="Bring a picture" side="top" align="end" />
+      </button>
+      <input ref={file} type="file" accept="image/*" hidden onChange={takes} />
+    </>
+  )
+}
+
 interface Props extends Mine {
   foot: RefObject<HTMLDivElement | null>
   composer: ReactNode
@@ -136,6 +160,7 @@ export function Foot({ foot, composer, talks, muted, deaf }: Props) {
           )}
         </div>
       )}
+      {director?.brings && composer && <Bring />}
     </div>
   )
 }

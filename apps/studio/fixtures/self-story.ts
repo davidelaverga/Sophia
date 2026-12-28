@@ -29,6 +29,7 @@ import { changesPart, letterNow, offerLetter, partAloud, takesOut, writeLetter }
 import { LINES, type LineId } from './self-lines.ts'
 import { savesAgain, throwsAway } from './self-fails.ts'
 import { goesOn } from './self-next.ts'
+import { brings } from './table-brings.ts'
 import { joinsTable, TABLE_GOES, tableCorrected, tableHints, takesOfTable, talksOfTable } from './table-story.ts'
 import { dressed, startTaste } from './self-taste.ts'
 import { joinsCard, offersSea, paintsSea } from './self-sea.ts'
@@ -250,6 +251,7 @@ const table: Director = {
   corrected: tableCorrected,
   hints: tableHints,
   joins: joinsTable,
+  brings: (file, at) => void brings(file, at),
   goesOn: (id) => (thingOf(id)?.rests === 'unsaved' ? savesAgain(id) : TABLE_GOES[id]?.()),
   throws: (id) => throwsAway(id, thingOf(id)?.name.toLowerCase() ?? 'it'),
 }

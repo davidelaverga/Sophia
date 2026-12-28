@@ -1,0 +1,227 @@
+// The evening at the table (docs/plans/one-table.md): two gears explained, tried, painted, built, used, put in a letter and in the week, and made
+// ready to cut out. Each part is asked for in writing, by itself or after another, and used by hand; nothing on the page lies on anything else.
+// What she says and makes is simulated (fixtures/table-story.ts).
+import { expect, test, type Page } from '@playwright/test'
+import { her, now, open, press, reads, send, SIZES, still } from './self-support.ts'
+
+test.setTimeout(120_000)
+const LONG = { timeout: 45_000 }
+const wrong = (page: Page, name: string) =>
+  page.evaluate((is) => {
+    ;[...document.querySelectorAll<HTMLElement>('.tale button')].find((one) => one.textContent === is)?.click()
+  }, name)
+const tab = (page: Page, of: string) => page.locator(`.self-tab[data-of="${of}"]`)
+const isOpen = (page: Page, id: string) => page.locator(`.self-thing[data-id="${id}"][data-open]`)
+const reading = (page: Page, id: string, name: string) => isOpen(page, id).locator(`dd[data-of="${name}"]`)
+/** She is done, and waits for whatever comes next. */
+const done = (page: Page) => expect(her(page)).toContainText(/is here|is listening/u, LONG)
+const built = async (page: Page, words = 'Build me the wood one'): Promise<void> => {
+  await send(page, words)
+  await expect(now(page).last()).toContainText('Try it yourself', LONG)
+  await done(page)
+}
+
+for (const size of [SIZES[0], SIZES[2], SIZES[3]])
+  test(`it is explained, and tried by one’s own hand, at ${String(size.width)}`, async ({ context }) => {
+    const page = await open(context, 'self=table', size)
+    await send(page, 'Explain how two gears turn each other')
+    await expect(reading(page, 'gears', 'Big gear')).toHaveText('0.4 turns', LONG)
+    await done(page)
+    await still(page)
+    // Any part of the subject is a press away, on the same page.
+    await press(page, 'Fast or strong')
+    await expect(isOpen(page, 'gears').locator('h2')).toHaveText('The small one is fast, the big one is strong')
+    await expect(isOpen(page, 'gears').locator('[aria-current]')).toHaveText('Fast or strong')
+    await done(page)
+    await press(page, 'How many turns')
+    await press(page, 'Five times too')
+    await expect(her(page)).toContainText('waits for you to turn it')
+    await still(page)
+    // By the keyboard, as by the pointer.
+    const gear = isOpen(page, 'turns').getByRole('slider', { name: 'Turn the small gear' })
+    await gear.focus()
+    for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowRight')
+    await expect(reading(page, 'turns', 'Big gear')).toHaveText('2.1 turns')
+    await expect(now(page).last()).toContainText('less than half as far', LONG)
+    await press(page, 'Twelve teeth')
+    await expect(now(page).last()).toContainText('Not quite', LONG)
+    await done(page)
+    await still(page)
+  })
+
+test('the small gear goes with the hand that turns it, and the big one with that', async ({ context }) => {
+  const page = await open(context, 'self=table')
+  await send(page, 'Let me try that myself')
+  await press(page, 'About twice')
+  await expect(her(page)).toContainText('waits for you to turn it')
+  const box = await isOpen(page, 'turns').locator('canvas').boundingBox()
+  if (!box) throw new Error('No gears')
+  // The small one is at the left, a third of the way.
+  const mid = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.42 }
+  await page.mouse.move(mid.x, mid.y - 60)
+  await page.mouse.down()
+  for (let i = 1; i <= 24; i++)
+    await page.mouse.move(mid.x + 60 * Math.sin((i * Math.PI) / 12), mid.y - 60 * Math.cos((i * Math.PI) / 12))
+  await page.mouse.up()
+  await expect(reading(page, 'turns', 'Small gear')).not.toHaveText('0 turns')
+  await press(page, 'Turn it for me')
+  await expect(reading(page, 'turns', 'Small gear')).toHaveText('5 turns', LONG)
+  await expect(now(page).last()).toContainText('you saw that before you counted it', LONG)
+})
+
+for (const size of [SIZES[0], SIZES[3]])
+  test(`the one she speaks of is the large one, and the one that is chosen is built, at ${String(size.width)}`, async ({
+    context,
+  }) => {
+    const page = await open(context, 'self=table', size)
+    await send(page, 'Show me three ways it could look')
+    const wide = (id: string) =>
+      page
+        .locator(`.self-way:has(canvas[aria-label="The toy in ${id}"])`)
+        .evaluate((el) => el.getBoundingClientRect().width)
+    await expect.poll(async () => (await wide('card')) > (await wide('wood')) * 1.4, LONG).toBe(true)
+    await expect(her(page)).toContainText('waits for your answer', LONG)
+    await expect.poll(async () => (await wide('wood')) > (await wide('card')) * 1.4).toBe(true)
+    await still(page)
+    await press(page, 'Card')
+    // What she looks up meanwhile grows behind the field, and says when it is there.
+    if (size.width > 700) await expect(tab(page, 'paint')).toContainText(/Page \d of 6/u, LONG)
+    await expect(now(page).last()).toContainText('It sticks', LONG)
+    await expect(now(page).last()).toContainText('Try it yourself', LONG)
+    await done(page)
+    await still(page)
+    await expect(page.locator('.self-way')).toHaveCount(0)
+    if (size.width > 700) await expect(tab(page, 'paint')).toContainText('Ready', LONG)
+  })
+
+test('what she built is used by hand and by her, and each change is a version of it', async ({ context }) => {
+  const page = await open(context, 'self=table')
+  await built(page)
+  const toy = isOpen(page, 'toy')
+  await toy.getByRole('slider', { name: 'Speed' }).fill('1.2')
+  await expect(toy.locator('output')).toHaveText('1.2 turns a second')
+  await toy.getByRole('button', { name: '12', exact: true }).click()
+  await expect(toy.getByRole('button', { name: '12', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await send(page, 'Make the small one red')
+  await expect(page.locator('.self-margin')).toContainText('The small one is red', LONG)
+  // Only what was asked is another.
+  await expect(toy.locator('output')).toHaveText('1.2 turns a second')
+  await done(page)
+  await send(page, 'Turn it faster')
+  await expect(toy.locator('output')).toHaveText('2 turns a second', LONG)
+  await expect(page.locator('.self-margin')).toContainText('Version 3 of 3', LONG)
+  await press(page, 'The version before')
+  await expect(toy.locator('output')).toHaveText('1.2 turns a second')
+  // Put away, it is as it is now, whichever of its versions was looked at.
+  await press(page, 'Close')
+  await tab(page, 'toy').click()
+  await expect(page.locator('.self-margin')).toContainText('Version 3 of 3')
+  await expect(toy.locator('output')).toHaveText('2 turns a second')
+  await press(page, 'Stop it')
+  await expect(toy.getByRole('button', { name: 'Turn it', exact: true })).toBeVisible()
+  await still(page)
+})
+
+test('a picture that is let go on the page is what the toy is made like', async ({ context }) => {
+  const page = await open(context, 'self=table')
+  await built(page)
+  // A yellow boat on a blue sea.
+  await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    Object.assign(canvas, { width: 200, height: 150 })
+    const pen = canvas.getContext('2d')
+    if (!pen) throw new Error('Nothing to draw with')
+    pen.fillStyle = '#3f7fd0'
+    pen.fillRect(0, 0, 200, 150)
+    pen.fillStyle = '#e8b020'
+    pen.fillRect(80, 60, 44, 30)
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok))
+    const data = new DataTransfer()
+    data.items.add(new File(blob ? [blob] : [], 'His boat.png', { type: 'image/png' }))
+    const at = { bubbles: true, cancelable: true, clientX: 900, clientY: 400, dataTransfer: data }
+    document.querySelector('.self')?.dispatchEvent(new DragEvent('drop', at))
+  })
+  await expect(page.locator('.self-brought')).toBeVisible()
+  await still(page)
+  await send(page, 'Make the small one like that')
+  await expect(page.locator('.self-margin')).toContainText('The small one is the colour of His boat', LONG)
+  await expect(tab(page, 'brought-1')).toHaveText('His boat')
+  // What it is made of goes on into what it is built by.
+  await done(page)
+  await send(page, 'Get it ready to build')
+  await expect(now(page).last()).toContainText('Nothing was sent', LONG)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await press(page, 'Copy')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('#e8b020')
+})
+
+test('it breaks off, can’t be saved and can’t be changed, and there is a way on from each', async ({ context }) => {
+  const page = await open(context, 'self=table')
+  await wrong(page, 'Break it halfway')
+  await send(page, 'Build me the wood one')
+  await expect(her(page)).toContainText('couldn’t finish the toy', LONG)
+  await still(page)
+  await wrong(page, 'Fail to save it')
+  await press(page, 'Go on from there')
+  await expect(her(page)).toContainText('couldn’t save the toy', LONG)
+  await press(page, 'Save it again')
+  await expect(now(page).last()).toContainText('Try it yourself', LONG)
+  await done(page)
+  await wrong(page, 'Fail to change it')
+  await send(page, 'Make the small one red')
+  await expect(her(page)).toContainText('It’s just as it was.', LONG)
+  await press(page, 'Try again')
+  await expect(page.locator('.self-margin')).toContainText('The small one is red', LONG)
+})
+
+for (const size of [SIZES[0], SIZES[1], SIZES[3]])
+  test(`the letter and the week are read together where there is room, at ${String(size.width)}`, async ({
+    context,
+  }) => {
+    const page = await open(context, 'self=table', size)
+    await send(page, 'Tell Inés I’m bringing it, and find me a day to make it')
+    await expect(now(page).last()).toContainText('at 17:42', LONG)
+    await done(page)
+    await still(page)
+    const lies = (id: string) => page.locator(`.self-thing[data-id="${id}"]:not([data-mini])`)
+    const [letter, week] = [lies('letter'), lies('week')]
+    await expect(week).toBeVisible()
+    if (size.width < 1000) return
+    await expect(letter).toBeVisible()
+    // A day is moved in the one while the other is there.
+    const make = week.locator('[data-b="make"]')
+    await make.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(make).toContainText('11:00 to 14:00')
+    await expect(letter).toBeVisible()
+  })
+
+test('it is ready to be cut out, at its real size, and nothing was sent', async ({ context }) => {
+  const page = await open(context, 'self=table')
+  await send(page, 'Get it ready to build')
+  await expect(now(page).last()).toContainText('Nothing was sent', LONG)
+  await done(page)
+  await still(page)
+  const comes = page.waitForEvent('download')
+  await page.getByRole('button', { name: /^Save Big gear, 24 teeth/u }).click()
+  const file = await comes
+  expect(file.suggestedFilename()).toBe('Big gear, 24 teeth.svg')
+  const { least, where } = await reads(page)
+  expect(least, where).toBeGreaterThan(4.4)
+})
+
+test('all of it is found by its name', async ({ context }) => {
+  const page = await open(context, 'self=table')
+  await send(page, 'Which paint is safe for him?')
+  await expect(isOpen(page, 'paint')).toContainText('Look for EN 71-3 on the tin.')
+  await expect(now(page).last()).toContainText('leave the teeth bare', LONG)
+  await built(page)
+  await send(page, 'Where’s the one about the paint?')
+  const paint = page.locator('.self-thing[data-id="paint"]')
+  await expect(paint).toHaveAttribute('data-called', '', LONG)
+  await done(page)
+  await still(page)
+  await tab(page, 'paint').click()
+  await expect(isOpen(page, 'paint')).toBeVisible()
+  await still(page)
+})

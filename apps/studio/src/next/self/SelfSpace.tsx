@@ -22,6 +22,7 @@ import { useKeys } from './use-keys.ts'
 import { useStage } from './use-stage.ts'
 import { useTold } from './use-told.ts'
 import { useKept } from './use-kept.ts'
+import { useBrings } from './use-brings.ts'
 import { useWheel } from './use-wheel.ts'
 import '../theme/self.css'
 import './things/things.css'
@@ -199,6 +200,7 @@ export function SelfSpace(props: SelfSpaceProps) {
   const elsewhere = page || self.spreads
   useWheel(refs.root, last, needsAll || !more)
   useKept(refs.root)
+  useBrings(refs.root, props)
   useBegins(props, stage)
   useKeys(props.covered || props.hidden || needsAll)
   return (

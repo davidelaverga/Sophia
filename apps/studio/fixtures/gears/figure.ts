@@ -52,7 +52,15 @@ export const FINISHES = {
     peg: of('#ffffff', { gloss: 0.6 }),
   },
 } as const satisfies Record<string, Finish>
-export type FinishId = keyof typeof FINISHES
+const own = new Map<string, Finish>()
+/** By its name; or by a colour, for the small one of the wooden toy in that. */
+export function finishOf(id: string): Finish {
+  const known = Object.entries(FINISHES).find(([name]) => name === id)?.[1]
+  if (known) return known
+  const is = own.get(id) ?? { ...FINISHES.red, small: of(id, { gloss: 0.3 }) }
+  own.set(id, is)
+  return is
+}
 
 /** Between two of them, so far. */
 const mixed = (a: Made, b: Made, k: number): Made => {
@@ -97,6 +105,7 @@ export const LYING: Pose = { lift: 1, tilt: 0.86, board: 0, shadow: 1, wide: 8.4
 export const ONBOARD: Pose = { lift: 0.72, tilt: 0, board: 1, shadow: 0, wide: 8.9, x: 0, y: -0.02, fits: 1 }
 
 const CLAMP = 2
+const AWAY = 0.6
 export class Gears {
   readonly el: HTMLCanvasElement
   teeth: number
@@ -126,12 +135,12 @@ export class Gears {
   private see: readonly number[] = []
   private drawn = ''
 
-  constructor(finish: FinishId, pose: Pose, { teeth = 10, says }: { teeth?: number; says: string }) {
+  constructor(finish: string, pose: Pose, { teeth = 10, says }: { teeth?: number; says: string }) {
     this.el = document.createElement('canvas')
     this.el.role = 'img'
     this.el.ariaLabel = says
     this.teeth = teeth
-    this.finish = FINISHES[finish]
+    this.finish = finishOf(finish)
     this.from = this.finish
     const spring = (key: keyof Pose) => new Spring(pose[key], 34, 11.6)
     this.pose = {
@@ -166,8 +175,8 @@ export class Gears {
     const y = from(small.y, mine.top + mine.height / 2)
     this.goes({ ...DRAWN, wide, x, y, fits: 0 }, true)
   }
-  isMadeOf(finish: FinishId, still = false): void {
-    const next = FINISHES[finish]
+  isMadeOf(finish: string, still = false): void {
+    const next = finishOf(finish)
     if (next === this.finish) return
     const k = this.dye.x
     const now = (is: 'small' | 'big' | 'board' | 'peg') => mixed(this.from[is], this.finish[is], Math.min(1, k))
@@ -209,7 +218,8 @@ export class Gears {
     const { clientWidth: wide, clientHeight: tall } = this.el
     const painter = painterNow()
     if (!painter || wide === 0) return
-    const dpr = Math.min(CLAMP, window.devicePixelRatio || 1)
+    // Put away it is small, and drawn as small.
+    const dpr = this.el.closest('[data-mini]') ? AWAY : Math.min(CLAMP, window.devicePixelRatio || 1)
     const [w, h] = [Math.round(wide * dpr), Math.round(tall * dpr)]
     const scene = this.scene(w / h)
     this.see = seenFrom(scene.eye, w / h)

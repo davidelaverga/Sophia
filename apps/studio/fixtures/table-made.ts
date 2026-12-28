@@ -2,6 +2,7 @@
 import { adds, thingOf } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now } from '../src/next/self/store.ts'
+import { Brought } from '../src/next/self/things/brought.ts'
 import { Explains } from '../src/next/self/things/explains.ts'
 import type { Figure } from '../src/next/self/things/figure.ts'
 import { Letter } from '../src/next/self/things/letter.ts'
@@ -11,7 +12,7 @@ import { Tries } from '../src/next/self/things/tries.ts'
 import { Ways, type WayContent } from '../src/next/self/things/ways.ts'
 import { Weekend } from '../src/next/self/things/weekend.ts'
 import { Works } from '../src/next/self/things/works.ts'
-import { DRAWN, Gears, LYING, ONBOARD, type FinishId } from './gears/figure.ts'
+import { DRAWN, Gears, LYING, ONBOARD } from './gears/figure.ts'
 import { FROM, LARGE, LETTER, PAGES, PARTS, readyWith, REPORT, SMALL, WEEK, type PartId } from './table-content.ts'
 
 /** By its kind, whoever made it. */
@@ -26,10 +27,13 @@ export const toyNow = (): Works | null => made('toy', Works)
 export const reportNow = (): Report | null => made('paint', Report)
 export const letterNow = (): Letter | null => made('letter', Letter)
 export const weekNow = (): Weekend | null => made('week', Weekend)
+/** The last picture that was brought. */
+export const broughtNow = (): Brought | null =>
+  now().things.findLast((one): one is Brought => one instanceof Brought) ?? null
 export const readyNow = (): Ready | null => made('ready', Ready)
 
 /** What the evening knows of the toy: what Mara found out, chose and asked for goes on into all that comes after. */
-export const toy = { teeth: 10, finish: 'wood' as FinishId, trims: false }
+export const toy = { teeth: 10, finish: 'wood' }
 
 export const gears = {
   page: new Gears('drawn', DRAWN, { says: 'Two gears, a small one and a big one, that touch' }),
@@ -41,9 +45,22 @@ const says = (n: number) => {
   return `${String(all)} ${all === 1 ? 'turn' : 'turns'}`
 }
 
+const EIGHTH = Math.PI / 4
+const KEYS: Readonly<Record<string, number>> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
 /** Turned by hand: the small one goes with the pointer round its middle, and goes on a little once it is let go. */
 function turned(figure: Gears, el: HTMLElement): void {
   el.toggleAttribute('data-turns', true)
+  el.tabIndex = 0
+  el.role = 'slider'
+  el.ariaLabel = 'Turn the small gear'
+  el.ariaValueText = says(0)
+  el.addEventListener('keydown', (e) => {
+    const by = KEYS[e.key]
+    if (by === undefined || figure.built < 1) return
+    e.preventDefault()
+    figure.turn += by * EIGHTH
+    el.ariaValueText = says(figure.turns.small)
+  })
   el.addEventListener('pointerdown', (e) => {
     const mid = figure.at('small')
     if (!mid || e.button !== 0 || figure.built < 1) return
@@ -171,7 +188,6 @@ export function makesWays(takes: (id: WayId) => void): Ways {
   return ways
 }
 
-const FINISH = (id: string): FinishId => (['red', 'card', 'clear'] as const).find((one) => one === id) ?? 'wood'
 export function makesToy(): Works {
   const is = toyNow()
   if (is) return is
@@ -216,7 +232,7 @@ export function makesToy(): Works {
       toyNow()?.uses('speed', 0.6)
     },
     onFinish: (finish) => {
-      toy.finish = FINISH(finish)
+      toy.finish = finish
       figure.isMadeOf(toy.finish)
     },
   })
@@ -256,16 +272,12 @@ export function makesWeek(): Weekend {
   if (!weekNow()) adds(week)
   return week
 }
+const madeOf = (finish: string): string => {
+  if (finish.startsWith('#')) return `wood, with the small one in ${finish}, from the picture`
+  return finish === 'red' ? 'wood, with the small one red' : finish
+}
 export function makesReady(): Ready {
-  const of = {
-    wood: 'wood',
-    red: 'wood, with the small one red',
-    card: 'card',
-    clear: 'clear plastic',
-    clay: '',
-    drawn: '',
-  }
-  const ready = readyNow() ?? new Ready(space, readyWith(toy.teeth, of[toy.finish]))
+  const ready = readyNow() ?? new Ready(space, readyWith(toy.teeth, madeOf(toy.finish)))
   if (!readyNow()) adds(ready)
   return ready
 }

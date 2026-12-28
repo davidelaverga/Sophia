@@ -59,6 +59,15 @@
     0 4px 14px rgb(0 0 0 / 0.3);
   pointer-events: none;
 }
+.tale-held {
+  position: absolute;
+  top: -58px;
+  left: -78px;
+  width: 180px;
+  border-radius: 12px;
+  opacity: 0.94;
+  box-shadow: 0 18px 44px -10px rgb(30 28 44 / 0.4);
+}
 .tale-hand[data-rests] {
   opacity: 0;
 }

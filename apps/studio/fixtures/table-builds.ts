@@ -6,7 +6,10 @@ import { wayOf } from '../src/next/self/things/ways.ts'
 import { ONBOARD } from './gears/figure.ts'
 import { pause, stopper, tale, tells, writes, type Going } from './self-act.ts'
 import { begins, breaks, breaksOff, keptSafe, slowly, type Making } from './self-fails.ts'
+import { LINES } from './self-lines.ts'
+import { takenFrom } from './table-brings.ts'
 import {
+  broughtNow,
   gears,
   isTurning,
   makesToy,
@@ -135,10 +138,12 @@ export async function assembles(a: Going): Promise<void> {
   works.going('turn', true)
   works.ready(true)
   works.keep('sophia', 'As you chose it')
-  if (!keptSafe(TOY, () => rest())) return
+  if (keptSafe(TOY, follows('y4', showsToy))) await showsToy(a)
+}
+async function showsToy(a: Going): Promise<void> {
   glad()
   note('Built the toy, and trimmed its teeth so that it turns')
-  await tells('z9', a, { turns: () => herTo(on(figure, 'big')) })
+  await tells('z9', a, { turns: () => herTo(on(gears.toy, 'big')) })
 }
 /** Another of the ways is taken for the one there is: another version of it, and what was before is kept. */
 async function remakes(way: WayId, a: Going): Promise<void> {
@@ -171,34 +176,80 @@ async function moves(id: string, to: number, ms: number, a: Going): Promise<void
   }
   works.uses(id, to)
 }
-export async function changesToy(a: Going): Promise<void> {
+/** What of it is asked: its colour, how fast it goes, or both. */
+const SPEEDS = [
+  { is: /fast|quick/iu, to: 2, says: 'is turning it faster' },
+  { is: /slow/iu, to: 0.4, says: 'is turning it slower' },
+] as const
+const turnsOn = (): void => {
+  const works = makesToy()
+  gears.toy.drives = works.amount('speed')
+  works.going('turn', true)
+}
+async function turnsAt({ to, says }: (typeof SPEEDS)[number], a: Going): Promise<void> {
+  const works = makesToy()
+  if (!isTurning()) turnsOn()
+  hers('write', says, { at: () => works.knob('speed') })
+  await moves('speed', to, 1000, a)
+  await pause(900, a)
+}
+const middle = () => {
+  const r = broughtNow()?.picture.getBoundingClientRect()
+  return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null
+}
+/** Like what was brought: its colour is taken from there, and is on the small one. */
+async function takesColour(a: Going, isSaid: boolean): Promise<string | null> {
+  const works = makesToy()
+  hers('check', 'is looking at your picture', { at: middle })
+  const taken = await takenFrom()
+  await pause(700, a)
+  if (!taken) {
+    await writes('I can’t tell which colour you mean. Which one is it?', a)
+    return null
+  }
+  herTo(taken.at)
+  const dyes = () => {
+    herTo(on(gears.toy, 'small'))
+    works.isMadeOf(taken.color)
+  }
+  await pause(500, a)
+  if (isSaid) await tells('z10', a, { red: () => herTo(taken.at), kite: dyes })
+  dyes()
+  await pause(isSaid ? 500 : 1300, a)
+  opens('toy')
+  return `the small one is the colour of ${broughtNow()?.name ?? 'the picture'}`
+}
+async function reds(a: Going): Promise<string> {
+  hers('write', 'is painting it red', { at: on(gears.toy, 'small') })
+  makesToy().isMadeOf('red')
+  await pause(1300, a)
+  return 'the small one is red'
+}
+export async function changesToy(a: Going, said: string = LINES.y5.text): Promise<void> {
   const works = makesToy()
   opens('toy')
-  if (tale.unchanged) return cantChange()
-  await tells('z10', a, {
-    red: () => {
-      herTo(on(gears.toy, 'small'))
-      works.isMadeOf('red')
-    },
-  })
-  works.isMadeOf('red')
-  if (!isTurning()) {
-    works.uses('speed', works.amount('speed'))
-    gears.toy.drives = works.amount('speed')
-    works.going('turn', true)
+  if (tale.unchanged) return cantChange(said)
+  const speed = SPEEDS.find(({ is }) => is.test(said))
+  const what: string[] = []
+  if (/kite|like (?:it|this|that)|colou?r of|picture/iu.test(said)) {
+    const is = await takesColour(a, speed !== undefined)
+    if (is === null) return
+    what.push(is)
+  } else if (/\bred\b/iu.test(said)) what.push(await reds(a))
+  if (speed) {
+    await turnsAt(speed, a)
+    what.push(`it goes ${speed.to > 1 ? 'faster' : 'slower'}`)
   }
-  hers('write', 'is turning it faster', { at: () => works.knob('speed') })
-  await moves('speed', 2, 1000, a)
-  await pause(900, a)
-  works.keep('sophia', 'The small one is red, and it goes faster')
-  note('Made the small one red, and turned the speed up to 2 turns a second')
+  const done = what.join(', and ')
+  works.keep('sophia', done.charAt(0).toUpperCase() + done.slice(1))
+  note(`Changed the toy: ${done}`)
 }
-function cantChange(): void {
+function cantChange(said: string): void {
   tale.unchanged = false
   note('Couldn’t change the toy: the service she makes it with didn’t answer', 'no')
   hers('stuck', 'couldn’t change it', {
     short: 'It’s just as it was.',
     why: 'The service she makes it with didn’t answer.',
-    acts: [{ label: 'Try again', run: follows('y5', changesToy) }, quietly('Leave it', rest)],
+    acts: [{ label: 'Try again', run: follows('y5', (b) => changesToy(b, said)) }, quietly('Leave it', rest)],
   })
 }

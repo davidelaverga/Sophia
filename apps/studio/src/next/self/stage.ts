@@ -268,6 +268,11 @@ export class Stage {
   /** What she makes comes out of her light; what is said, from a little under its place. */
   private bornAt(item: Item, at: { x: number; y: number; o: number; s: number }, first: boolean) {
     if (first) return at
+    const from = item.thing?.cameFrom
+    if (from) {
+      const { left, top } = this.parts.root.getBoundingClientRect()
+      return { x: from.x - left - 90, y: from.y - top - 66, s: 0.4, o: 1 }
+    }
     if (item.thing && !item.apart) return { x: this.orb.get('x'), y: this.orb.get('y'), s: 0.03, o: 0.4 }
     // What one writes leaves the field it was written in.
     if (item.key === SENDING) return { ...at, y: this.foot.get('y') - 8, o: 0.3 }

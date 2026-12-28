@@ -49,7 +49,7 @@ const STEPS: readonly Step[] = [
   },
   {
     says: 'y5',
-    is: /\bred\b|faster|quicker/iu,
+    is: /\bred\b|kite|like (?:it|this|that)|colou?r|fast|quick|slow/iu,
     run: changesToy,
     waits: { for: hasLookedBack, most: 5200 },
   },

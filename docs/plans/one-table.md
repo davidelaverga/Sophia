@@ -51,4 +51,4 @@ long, can’t be changed, can’t be saved.
 
 All that is said and found, the times things take (a painting takes about 30 seconds, a prototype 3 minutes), the voice, the paper on
 paint, the days and the train. The gears are drawn by the page (`fixtures/gears/`), and what is cut along is their real outline. What the
-backend would have to give is in `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`, request 22.
+backend would have to give is in `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`, requests 26 to 31.
