@@ -246,3 +246,55 @@ test(
     h.close()
   },
 )
+
+test('independent typography, custom inks and split native exhibits survive readback',
+ {skip: process.env.SC1_NATIVE_REQUIRED !== '1'},async()=>{
+ const {render}=await import('../../renderers/web/deck/native.ts')
+ const {checkFile}=await import('../../renderers/web/deck/research.ts')
+ const {inspect}=await import('../support/slide-observer.mjs')
+ const next=structuredClone(snapshot)
+ const page=next.slides
+ for (const p of page) {
+   p.lead=''
+   p.layout={font:'Didot',titleStyle:'italic',bodyFont:'Gill Sans',background:'#130c2D',title:[50,36,1180,200,101,'#FAF4EB','center']}
+ }
+ page[0].art=[]
+ page[1].art=[['caption','label',70,380,940,120,'#BcDAff','Note',40,['Menlo','regular','right']],['block','roundRect',70,510,200,56,'#F45863']]
+ page[2].kind='data'
+ Object.assign(page[2].layout,{chart:[100,240,980,410],accent:'#ab1234',chartType:'bar',surface:'#FFFFEE',foreground:'#191915'})
+ Object.assign(page[4].layout,{table:[120,260,910,352],header:'#BDEE20',headerText:'#150040',surface:'#FFFFFF',foreground:'#191915'})
+ for (const change of [
+  p=>p[0].layout.background='#123',
+  p=>p[1].art[0][9][0]='../font.ttf',
+  p=>p[1].art[0][9][1]='ultra',
+  p=>p[1].art[0][9][2]='bottom',
+  p=>p[1].layout.bodyFont='file://invalid',
+  p=>p[2].layout.chartType='pie',
+  p=>p[2].layout.foreground='#1234567',
+  p=>p[3].layout.table=[10,20,500,310],
+  p=>p[3].kind='data',
+  p=>p[3].lead='missing rectangle',
+  p=>delete p[4].layout.table,
+  p=>{p[3].kind='data';p[3].layout.table=[10,20,500,310]}
+ ]){
+   const bad=structuredClone(next)
+   change(bad.slides)
+   assert.throws(()=>validate(bad))
+ }
+ for(const type of ['bar','column','line']){
+   page[2].layout.chartType=type
+   const bytes=await render(next)
+   const seen=inspect(bytes)
+   assert.equal(seen.chartPage,3)
+   assert.equal(seen.dataPage,5)
+   checkFile(next,digest(bytes),seen)
+   assert.throws(()=>checkFile(next,digest(bytes),{...seen,chartPage:4}))
+   const xml=spawnSync(process.env.SC1_PYTHON||'python3',['-I','-c',`import io, sys, zipfile
+z = zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))
+for k in ('ppt/slides/slide2.xml','ppt/slides/slide5.xml',next(k for k in z.namelist() if k.startswith('ppt/charts/chart') and k.endswith('.xml'))):
+    print(z.read(k).decode())`],{input:bytes,encoding:'utf8'})
+   assert.equal(xml.status,0,xml.stderr)
+   for(const attr of ['Didot','Menlo','Gill Sans','130C2D','BCDAFF','AB1234','BDEE20','i="1"','algn="ctr"','algn="r"','roundRect'])assert(xml.stdout.includes(attr),attr)
+   assert(xml.stdout.includes(type==='line'?'<c:lineChart>':'<c:barDir val="'+(type==='bar'?'bar':'col')+'"'))
+ }
+})

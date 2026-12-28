@@ -53,6 +53,7 @@ for number, entry in enumerate(xml(deck, root).findall('.//{*}sldId'), 1):
     rel, = [r for r in rels if r.get('Type').endswith('/notesSlide') and not r.get('TargetMode')]
     notes = xml(deck, path.normpath(path.join(path.dirname(part), rel.get('Target'))))
     page['notes'], = [text(s) for s in notes.findall('.//{*}sp') if s.find('.//{*}ph[@type="body"]') is not None]
+    page.setdefault('lead', '')
     pages.append(page)
     for tbl in slide.findall('.//{*}tbl'):
         tables.append((number, [[text(c) for c in r.findall('{*}tc')] for r in tbl.findall('{*}tr')]))
@@ -60,8 +61,6 @@ for number, entry in enumerate(xml(deck, root).findall('.//{*}sldId'), 1):
 
 (data_page, table), = tables
 (chart_page, chart_part), = charts
-if data_page != chart_page:
-    raise ValueError('table and graph separated')
 chart = xml(deck, chart_part)
 series, = chart.findall('.//{*}ser')
 external, = chart.findall('.//{*}externalData')
@@ -78,4 +77,4 @@ for row in xml(book, 'xl/worksheets/sheet1.xml').findall('.//{*}row'):
     workbook.append(cells)
 json.dump(dict(sha=hashlib.sha256(data).hexdigest(), pages=pages, dataPage=data_page,
                table=table, categories=cache('cat'), values=list(map(float, cache('val'))),
-               workbook=workbook), sys.stdout)
+               workbook=workbook, **({'chartPage':chart_page} if chart_page != data_page else {})), sys.stdout)

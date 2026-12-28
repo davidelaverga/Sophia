@@ -97,9 +97,9 @@
     "source_commit": null,
     "source_commit_note": "a commit cannot contain its own id; the release tag records it, and `pnpm artifacts` proves a checkout reproduces the recorded archive bytes",
     "archive": "sophia-dsh-bundle-0.1.0.tgz",
-    "archive_sha256": "ca30123d6ec748195f108e455aadef7bc0a5ebaa8f2be90e63d10490d3ed411f",
-    "archive_integrity": "sha512-9Sh0upiRvTduetmNwYnN4OhV0zeztyuFq8Ra78K8HxH/lIRw+oFJxSyrZdLgSk/xUdxWVT7TLTXebIs0p6qwYA==",
-    "artifact_digest": "sha256:ca30123d6ec748195f108e455aadef7bc0a5ebaa8f2be90e63d10490d3ed411f",
+    "archive_sha256": "82bdff213be3778038826f7d7424edb6f32b62072c18826524e6e0c64c1b12b1",
+    "archive_integrity": "sha512-KlfEcd9/LDNVTFOpQ1HjCCEAlw9z/o5+nlkeabJns1VqH8Cm5Veyyd6iaII/7bw2w5GrDu8rS8LVyahDTMq90g==",
+    "artifact_digest": "sha256:82bdff213be3778038826f7d7424edb6f32b62072c18826524e6e0c64c1b12b1",
     "bridge_protocol_version": 1,
     "bridge_readiness": "ready only after hello, binding reconciliation and the service's ready acknowledgement; not_ready without a service binding (S1-03)"
   },

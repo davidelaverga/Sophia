@@ -20,12 +20,46 @@ export const inks = {
   ink: '20232B',
   sand: 'F4E1BE',
 }
-export type Ink = keyof typeof inks
+export type Ink = keyof typeof inks | `#${string}`
+function isCustom(ink: Ink): ink is `#${string}` {
+  return ink.startsWith('#')
+}
+export function rgb(ink: Ink) {
+  if (isCustom(ink)) return ink.slice(1).toUpperCase()
+  return inks[ink]
+}
+const faces = [
+  'Arial',
+  'Arial Black',
+  'Arial Narrow',
+  'Avenir Next',
+  'Avenir Next Condensed',
+  'Baskerville',
+  'Courier New',
+  'Didot',
+  'Futura',
+  'Georgia',
+  'Gill Sans',
+  'Helvetica Neue',
+  'Impact',
+  'Menlo',
+  'Optima',
+  'Palatino',
+  'Rockwell',
+  'Times New Roman',
+  'Trebuchet MS',
+  'Verdana',
+] as const
+type Face = (typeof faces)[number]
+export type Weight = 'regular' | 'bold' | 'italic' | 'boldItalic'
+type Align = 'left' | 'center' | 'right'
+const weights = ['regular', 'bold', 'italic', 'boldItalic']
+const alignments = ['left', 'center', 'right']
 type Base = [number, number, number, number, Ink]
 type Shape =
-  | [string, 'label', ...Base, string, number]
+  | [string, 'label', ...Base, string, number, [Face, Weight, Align]?]
   | [string, 'polygon', ...Base, [number, number][]]
-  | [string, 'rect' | 'ellipse', ...Base]
+  | [string, 'rect' | 'ellipse' | 'roundRect' | 'triangle' | 'chevron', ...Base]
 type Row = { id: string; cells: (string | number)[] }
 export type Facts = {
   source: string
@@ -40,8 +74,16 @@ type TextBox = [...Bounds, number, Ink, 'left' | 'center' | 'right']
 export type Layout = {
   background: Ink
   title: TextBox
-  lead: TextBox
-  font: 'Arial' | 'Georgia' | 'Verdana'
+  lead?: TextBox
+  font: Face
+  bodyFont?: Face
+  titleStyle?: Weight
+  leadStyle?: Weight
+  chartType?: 'column' | 'bar' | 'line'
+  surface?: Ink
+  foreground?: Ink
+  header?: Ink
+  headerText?: Ink
   table?: Bounds
   chart?: Bounds
   accent?: Ink
@@ -121,36 +163,80 @@ function bounds(rect: unknown, height = 720) {
   assert(w > 0 && h > 0, 'empty rectangle')
 }
 function inkName(v: unknown) {
-  assert(typeof v === 'string' && Object.hasOwn(inks, v), 'unknown ink')
+  assert(typeof v === 'string' && (Object.hasOwn(inks, v) || /^#[a-fA-F0-9]{6}$/.test(v)), 'unknown ink')
+}
+function checkTypography(l: Layout) {
+  inkName(l.background)
+  assert(faces.includes(l.font), 'unsupported title font')
+  if (l.bodyFont !== undefined) assert(faces.includes(l.bodyFont), 'unsupported body font')
+  for (const style of [l.titleStyle, l.leadStyle])
+    if (style !== undefined) assert(weights.includes(style), 'text style')
 }
 function checkLayout(p: Page, l: Layout) {
   const exhibit = p.kind === 'data'
   assert(exhibit || ['cover', 'figure', 'close'].includes(p.kind), 'layout unavailable for generated pages')
-  keys(l, 'background title lead font' + (exhibit ? ' table chart accent' : ''))
-  inkName(l.background)
-  assert(['Arial', 'Georgia', 'Verdana'].includes(l.font), 'unsupported title font')
+  const optional = [
+    'bodyFont',
+    'titleStyle',
+    'leadStyle',
+    ...(exhibit ? ['table', 'chart', 'accent', 'chartType', 'surface', 'foreground', 'header', 'headerText'] : []),
+  ]
+  const fields = [
+    'background',
+    'title',
+    'font',
+    ...(p.lead === '' ? [] : ['lead']),
+    ...optional.filter((k) => Object.hasOwn(l, k)),
+  ]
+  keys(l, fields.join(' '))
+  checkTypography(l)
   for (const name of ['title', 'lead'] as const) {
     const t = l[name]
+    if (name === 'lead' && p.lead === '') continue
     assert(Array.isArray(t))
     assert.equal(t.length, 7, 'text box needs seven values')
     bounds(t.slice(0, 4))
-    assert(Number.isInteger(t[4]) && t[4] >= 14 && t[4] <= 82, 'text size')
+    assert(Number.isInteger(t[4]) && t[4] >= 14 && t[4] <= 132, 'text size')
     inkName(t[5])
-    assert(['left', 'center', 'right'].includes(t[6]), 'alignment')
+    assert(alignments.includes(t[6]), 'alignment')
   }
   if (exhibit) checkDataAreas(l)
 }
+export function containsExhibit(p: Page, part: 'chart' | 'table') {
+  return p.kind === 'data' && (!p.layout || p.layout[part] !== undefined)
+}
 function checkDataAreas(l: Layout) {
-  bounds(l.table)
-  bounds(l.chart)
-  inkName(l.accent)
-  assert(
-    l.table && l.chart && l.table[2] >= 480 && l.table[3] >= 180 && l.chart[2] >= 360 && l.chart[3] >= 220,
-    'data areas too small',
-  )
-  const [x, y, w, h] = l.table,
-    [a, b, c, d] = l.chart
+  assert(l.table !== undefined || l.chart !== undefined, 'empty exhibit')
+  for (const ink of [l.accent, l.surface, l.foreground, l.header, l.headerText]) if (ink !== undefined) inkName(ink)
+  if (l.chartType !== undefined) assert(l.chart && ['column', 'bar', 'line'].includes(l.chartType), 'chart type')
+  if (l.table !== undefined) {
+    bounds(l.table)
+    assert(l.table[2] >= 480 && l.table[3] >= 180, 'table area too small')
+  }
+  if (l.chart !== undefined) {
+    bounds(l.chart)
+    inkName(l.accent)
+    assert(l.chart[2] >= 360 && l.chart[3] >= 220, 'chart area too small')
+  }
+  if (l.table && l.chart) separate(l.table, l.chart)
+}
+function separate([x, y, w, h]: Bounds, [a, b, c, d]: Bounds) {
   assert(x + w <= a || a + c <= x || y + h <= b || b + d <= y, 'chart and table overlap')
+}
+function checkLabel(length: number, style: unknown, size: number, full: boolean) {
+  assert(length === 9 || (full && length === 10))
+  assert(Number.isInteger(size) && size >= 14 && size <= (full ? 132 : 36))
+  if (length === 10) {
+    assert(Array.isArray(style))
+    const parts: unknown[] = style
+    assert.deepEqual(parts.length, 3)
+    assert(
+      faces.some((x) => x === parts[0]) &&
+        weights.some((x) => x === parts[1]) &&
+        alignments.some((x) => x === parts[2]),
+      'label style',
+    )
+  }
 }
 function shape(a: Shape, f: Facts, full: boolean) {
   assert(Array.isArray(a))
@@ -158,9 +244,8 @@ function shape(a: Shape, f: Facts, full: boolean) {
   bounds([x, y, w, h], full ? 720 : 400)
   inkName(ink)
   if (kind === 'label') {
-    assert.equal(a.length, 9)
+    checkLabel(a.length, a[9], size, full)
     text(f, v, 82, full)
-    assert(Number.isInteger(size) && size >= 14 && size <= (full ? 72 : 36))
   } else if (kind === 'polygon') {
     assert.equal(a.length, 8)
     assert(Array.isArray(v) && v.length >= 3 && v.length <= 24)
@@ -170,22 +255,25 @@ function shape(a: Shape, f: Facts, full: boolean) {
       range(point[1], h)
     }
   } else {
-    assert(['rect', 'ellipse'].includes(kind))
+    assert(['rect', 'ellipse', ...(full ? ['roundRect', 'triangle', 'chevron'] : [])].includes(kind))
     assert.equal(a.length, 7)
   }
 }
 function checkArt(p: Page, f: Facts) {
-  assert(Array.isArray(p.art) && (p.art.length > 0 || p.kind === 'data') && p.art.length <= 40)
+  assert(Array.isArray(p.art) && (p.art.length > 0 || !!p.layout) && p.art.length <= 40)
   unique(['title', 'lead', ...(p.kind === 'data' ? ['table', 'series'] : []), ...p.art.map((a) => a[0])])
   p.art.forEach((a) => shape(a, f, !!p.layout))
 }
 export const noteLimit = 850
-function page(p: Page, f: Facts) {
-  const fields = 'id kind title lead notes' + (p.layout ? ' layout' : '')
+function checkCopy(p: Page, f: Facts) {
   if (p.layout) checkLayout(p, p.layout)
   text(f, p.title, 94, !!p.layout)
-  text(f, p.lead, 160, !!p.layout)
+  if (!p.layout || p.lead !== '') text(f, p.lead, 160, !!p.layout)
   text(f, p.notes, noteLimit)
+}
+function page(p: Page, f: Facts) {
+  const fields = 'id kind title lead notes' + (p.layout ? ' layout' : '')
+  checkCopy(p, f)
   if (['cover', 'close', 'figure'].includes(p.kind) || (p.layout && p.kind === 'data' && p.art !== undefined)) {
     keys(p, fields + ' art')
     checkArt(p, f)
@@ -210,9 +298,12 @@ export function validate(snapshot: Snapshot) {
   assert(Array.isArray(slides) && slides.length >= 6 && slides.length <= 8)
   unique(slides.map((p) => p.id))
   assert(slides[0]?.kind === 'cover' && slides.at(-1)?.kind === 'close')
-  for (const kind of ['cover', 'close', 'data']) assert.equal(slides.filter((p) => p.kind === kind).length, 1)
+  for (const kind of ['cover', 'close']) assert.equal(slides.filter((p) => p.kind === kind).length, 1)
   assert(slides.some((p) => p.kind === 'figure'))
   slides.forEach((p) => page(p, facts))
+  for (const part of ['table', 'chart'] as const) {
+    assert.equal(slides.filter((p) => containsExhibit(p, part)).length, 1, 'expected one native ' + part)
+  }
   assert(Object.getPrototypeOf(offsets) === Object.prototype)
   for (const [id, delta] of Object.entries(offsets)) {
     const p = slides.find((s) => id === s.id + '.title')

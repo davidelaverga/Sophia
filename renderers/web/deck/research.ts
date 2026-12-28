@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { digest, expand, noteLimit, validate } from './outline.ts'
+import { containsExhibit, digest, expand, noteLimit, validate } from './outline.ts'
 import type { Facts, Page, Snapshot } from './outline.ts'
 
 // Service inputs. The proposal contributes pages only. One local six-page experiment.
@@ -12,6 +12,7 @@ export type Observation = {
   pages: { title: string; lead: string; notes: string }[]
   table: string[][]
   dataPage: number
+  chartPage?: number
   categories: string[]
   values: number[]
   workbook: (string | number)[][]
@@ -82,6 +83,8 @@ export function corrected(r: Research, pages: Page[]) {
 export function checkFile(input: Snapshot, sha: string, observation: Observation) {
   const { facts: f, slides } = input
   const rows = f.rows.map((r) => r.cells)
+  const dataPage = slides.findIndex((p) => containsExhibit(p, 'table')) + 1
+  const chartPage = slides.findIndex((p) => containsExhibit(p, 'chart')) + 1
   const expected = {
     sha,
     pages: slides.map((p) => ({
@@ -89,7 +92,8 @@ export function checkFile(input: Snapshot, sha: string, observation: Observation
       lead: expand(f, p.lead),
       notes: expand(f, p.notes) + '\n\nSource: ' + f.source,
     })),
-    dataPage: slides.findIndex((p) => p.kind === 'data') + 1,
+    dataPage,
+    ...(chartPage === dataPage ? {} : { chartPage }),
     table: [f.headers, ...rows].map((row) => row.slice(0, f.visible ?? row.length).map(String)),
     categories: rows.map((row) => row[0]),
     values: rows.map((row) => row[f.series]),
