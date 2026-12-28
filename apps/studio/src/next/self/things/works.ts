@@ -1,6 +1,6 @@
 // Something she built that works (docs/plans/one-table.md): what it shows, and under it what it is used by. The same controls are used by hand
 // and by Sophia, who goes to the one she means and moves it there; so what she does is seen, and can be done again. Each change that was asked
-// for is a version of it. What it can be used by is said as Davide's plans of a prototype say it: a value, a choice, or something to do.
+// for is a version of it. What it can be used by is said as the plan of a prototype says it: a value, a choice, or something to do.
 import type { Space } from '../types.ts'
 import type { Figure } from './figure.ts'
 import { make, Sheet, type About } from './thing.ts'
