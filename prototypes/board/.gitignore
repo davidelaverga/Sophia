@@ -1,0 +1,15 @@
+# Built from src/ and other people's work, which the README says how to get.
+/public/tell.js
+/public/tell.css
+/public/kit3d.js
+/public/icons.json
+/repo-prompt.txt
+/fonts/
+/licences/
+# Pictures of the app as it looks today. They are not public.
+/public/house/app-*.jpg
+# What a run leaves behind: recorded words, pictures, packages and costs.
+/runs/
+/packages/
+/pictures/
+*.log

@@ -16,7 +16,9 @@
     "packages/dsh-bundle/**",
     "apps/execution-host/**",
     "scripts/**/*.mjs",
-    "tests/**"
+    "tests/**",
+    // Kept for reference, not part of the product.
+    "prototypes/**"
   ],
   "rules": {
     "eqeqeq": "error",

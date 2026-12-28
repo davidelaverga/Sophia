@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>One project with Sophia, a test in Luis's room</title>
+<link rel="stylesheet" href="/tell.css">
+<link rel="stylesheet" href="/room.css">
+</head>
+<body data-view="room" data-room="office">
+<div id="scene" aria-hidden="true"><img id="place" src="/house/office.jpg" alt=""></div>
+<header id="top">
+  <span class="mark"><i></i>Sophia</span>
+  <nav aria-label="Where you are"><b>Studio</b><span>Map</span><span>Goals</span><span>Tasks</span><span>Knowledge</span></nav>
+  <span class="sim" title="The room is a still picture. Only the board, the bar below and Sophia are real here.">Simulated room</span>
+</header>
+<main id="board" aria-label="The board"></main>
+<section id="wall" aria-label="All pieces side by side" hidden><div id="plane"></div></section>
+<section id="alone" aria-label="The project" hidden></section>
+<div id="orb" data-is="still"><button type="button" aria-label="Talk with Sophia"><i></i></button><span id="orb-says">Sophia</span></div>
+<div id="saying" role="status" aria-live="polite" hidden></div>
+<div id="tray" hidden></div>
+<footer id="bar">
+  <div class="seg" role="group" aria-label="The room"><button type="button" data-room="office">Office</button><button type="button" data-room="clear">Clear</button></div>
+  <button type="button" id="talk" class="talk"><span data-ui="mic"></span><b>Talk with Sophia</b></button>
+  <form id="type"><input id="words" autocomplete="off" aria-label="Say it in your own words" placeholder="Or write to Sophia"><button type="submit" class="round" aria-label="Send"><span data-ui="arrow-up"></span></button></form>
+  <button type="button" id="bring" class="plain"><span data-ui="paperclip"></span><b>Bring something</b></button>
+  <div class="seg" role="group" aria-label="How close"><button type="button" data-view="room">Room</button><button type="button" data-view="wall">Side by side</button><button type="button" data-view="open">Project</button></div>
+</footer>
+<input type="file" id="files" accept="image/*,application/pdf,.docx,.pptx,.xlsx,.md,.txt,.csv,.json,.html,.yml,.yaml,.ts,.tsx,.js,.jsx,.mjs,.py,.sql,.css" multiple hidden>
+<audio id="sound" autoplay></audio>
+<div id="painting" role="dialog" aria-modal="true" aria-label="A painting, large" hidden></div>
+<script type="module" src="/room.js"></script>
+</body>
+</html>

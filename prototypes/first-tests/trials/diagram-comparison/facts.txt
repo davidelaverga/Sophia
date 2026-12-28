@@ -1,0 +1,11 @@
+Omi is an open-source AI wearable (repository BasedHardware/omi). Facts, from docs.omi.me (Backend Deep Dive; Listen + Pusher Pipeline):
+- Wearable (firmware in omi/firmware/) records speech and connects to the phone app over Bluetooth Low Energy.
+- Phone app (Flutter, app/) streams audio to the backend over one WebSocket: endpoint /v4/listen, binary PCM16LE frames; query has uid, language, sample_rate, codec. Transcript segments and events (JSON) come back on the same connection.
+- Backend (Python, FastAPI, backend/routers/transcribe.py) checks the Firebase token, creates a stub conversation in Firestore (status in_progress), opens a WebSocket to Deepgram (speech to text) and one to the Pusher service, then tells the client "ready".
+- Audio is forwarded to Deepgram; segments come back, are written to Firestore and sent to the app.
+- After 120 s without speech the conversation ends: backend sets status processing and sends opcode 104 (process_conversation) to Pusher.
+- Pusher calls OpenAI (title, overview, category, action items, memories), writes the result to Firestore (status completed), saves the embedding to the vector index, and answers the backend with opcode 201. The backend sends memory_created to the app.
+- Pusher also batches audio every 60 s and uploads it to Google Cloud Storage, only if private cloud sync is on.
+- Speaker identification: an embedding API returns a 256-number voice print; compared with stored people, distance below 0.45 is a match.
+- If Pusher is down, requests wait in a buffer (up to 100 per session), reconnect with growing pauses, 6 attempts, then degraded mode; buffered requests are sent again on reconnect.
+- Reading back: mobile and desktop apps, Developer API, MCP server for AI agents, webhooks for installed apps.
