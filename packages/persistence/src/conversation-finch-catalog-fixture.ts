@@ -341,6 +341,57 @@ const retainedB2Functions = [
   ],
 ] as const
 
+const retainedB2RecoveryFunctions = [
+  [
+    'sophia.close_retained_b2_recovery(uuid,uuid,uuid,uuid)',
+    '41c8d7290f77f54cc0605be77519fc269fdd052d39025a6bc9237c0b797a9d47',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.enroll_retained_b2_recovery(uuid,uuid,uuid,uuid,timestamp with time zone)',
+    '1928caa373497e46e16c9098a604f99b165ce8168ff9bd12db9c3a8d2d521533',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.keep_retained_b2_recovery()',
+    'dd5c19fa9b32bddf0370c2a66738eed26f0a091c49fdbb6ba19ef36438dfdeae',
+    false,
+    'v',
+    'pg_catalog',
+    false,
+  ],
+  [
+    'sophia.lock_retained_b2_closed_grant(uuid,uuid,uuid)',
+    'e89a86a74a6dd0d38238149fbc7923b47dfede88d5b0b97d7fe76c1cf99e588c',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.retained_b2_recovery_approval(sophia.retained_b2_digest_grants)',
+    'abd4ffe5ad780416f7d7b98caa58e7b5f80d6d8efb9def4eb07d851c65f23b97',
+    false,
+    's',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.retained_b2_recovery_work(uuid,uuid,text,text)',
+    '63101778da904975c51c0fab2ae2c56f7201969cce422710f61ba0a3599c7aa2',
+    true,
+    'v',
+    'pg_catalog, sophia',
+    true,
+  ],
+] as const
+
 type RoutineIdentity = {
   signature: string
   definition: string
@@ -381,9 +432,10 @@ export async function assertFinchRoutines(prior: Awaited<ReturnType<typeof sophi
     ...solAddedFunctions,
     ...researchDeliveryFunctions,
     ...retainedB2Functions,
+    ...retainedB2RecoveryFunctions,
     [RESEARCH_SENDER_TURN_SIGNATURE, RESEARCH_SENDER_TURN_DEFINITION_SHA256, true, 'v', 'pg_catalog, sophia', false],
   ] as const) {
-    assert.equal(expected.has(signature), false, `${signature} must be new in 0209 through 0214`)
+    assert.equal(expected.has(signature), false, `${signature} must be new in 0209 through 0215`)
     expected.set(signature, {
       digest,
       owner,

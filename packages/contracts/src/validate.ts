@@ -81,6 +81,8 @@ import {
   validateRetainedB2DigestReceipt,
   validateRetainedB2DigestReview,
   validateRetainedB2DigestView,
+  validateRetainedB2RecoveryReceipt,
+  validateRetainedB2RecoveryStatus,
   validateSourcedExplorePair,
   validateSourcedExploreInput,
   validateSourcedExploreInputReceipt,
@@ -154,6 +156,8 @@ export const parseNativeInteractiveExploreSession = parser(
 export const parseRetainedB2DigestReceipt = parser('RetainedB2DigestReceipt', validateRetainedB2DigestReceipt)
 export const parseRetainedB2DigestReview = parser('RetainedB2DigestReview', validateRetainedB2DigestReview)
 export const parseRetainedB2DigestView = parser('RetainedB2DigestView', validateRetainedB2DigestView)
+export const parseRetainedB2RecoveryReceipt = parser('RetainedB2RecoveryReceipt', validateRetainedB2RecoveryReceipt)
+export const parseRetainedB2RecoveryStatus = parser('RetainedB2RecoveryStatus', validateRetainedB2RecoveryStatus)
 export const parseSourcedExplorePair = parser('SourcedExplorePair', validateSourcedExplorePair)
 export const parseSourcedExploreInput = parser('SourcedExploreInput', validateSourcedExploreInput)
 export const parseSourcedExploreInputReceipt = parser('SourcedExploreInputReceipt', validateSourcedExploreInputReceipt)

@@ -34,6 +34,7 @@ import { HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { HeldStartRetry, NewConversation } from './NewConversation.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
 import { pilotConversation, simulatedWork, useCreativeFlowPilot } from '../../app/creative-flow-pilot.ts'
+import { retainedB2Enabled } from './RetainedB2.tsx'
 import { FINCH_WORK_REPLY_READY, finchDiscovery, sameFinchWork, workReplyReadiness } from './finch-work-reply.ts'
 import { ADDRESSED_CONVERSATION_INPUTS } from '../../app/vision.ts'
 import { WorkPassageQuestion } from './WorkPassageQuestion.tsx'
@@ -413,7 +414,7 @@ function useFinchReplyScope(props: MiddleProps) {
     reason,
     recovering,
     active: !props.fenced && reader.settled,
-    reviewEnabled: import.meta.env.VITE_SOPHIA_RETAINED_B2 === '1',
+    reviewEnabled: retainedB2Enabled,
     adminWriter: reader.adminWriter,
     selected: !!shown && !props.start.starting,
   })

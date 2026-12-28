@@ -11,7 +11,12 @@ import {
 } from '../../api/retained-b2.ts'
 import { saveBlob } from '../artifacts/download.ts'
 import { assembleB2Transfer, samePacket, verifyReviewPacket, type ReviewPacket } from './retained-b2-packet.ts'
+import { B2Panel, B2File, useOperation } from './B2Controls.tsx'
+import { B2Recovery } from './B2Recovery.tsx'
 import './retained-b2.css'
+
+const recoveryOnly = import.meta.env.VITE_SOPHIA_RETAINED_B2_RECOVERY === '1'
+export const retainedB2Enabled = recoveryOnly || import.meta.env.VITE_SOPHIA_RETAINED_B2 === '1'
 
 export function RetainedB2(props: Omit<RetainedWork, 'current'> & { access: (() => boolean) | undefined }) {
   const { access, ...address } = props
@@ -22,7 +27,8 @@ export function RetainedB2(props: Omit<RetainedWork, 'current'> & { access: (() 
     setCredential({ token: props.token, generation: credential.generation + 1 })
     return null
   }
-  if (!access) return null
+  if (!access || !retainedB2Enabled) return null
+  if (recoveryOnly) return <B2Recovery key={scope} work={{ ...address, current: access }} />
   return (
     <CurrentReview
       key={scope}
@@ -71,50 +77,11 @@ function CurrentReview({ work, ...attempt }: { work: RetainedWork } & AttemptSta
 type ReviewProps = { work: RetainedWork; review: RetainedB2DigestReview; checking: boolean; refresh: () => void }
 
 function ReviewPanel(props: ReviewProps & AttemptState) {
-  const [open, setOpen] = useState(false)
-  useEffect(() => {
-    const close = () => setOpen(false)
-    window.addEventListener('pagehide', close)
-    return () => window.removeEventListener('pagehide', close)
-  }, [])
   return (
-    <details
-      className="retained-b2"
-      open={open}
-      onToggle={(event) => {
-        if (event.target === event.currentTarget) setOpen(event.currentTarget.open)
-      }}
-    >
-      <summary>{props.review.receipt ? 'Sealed B2 transfer' : 'Review retained B2'}</summary>
-      {open && <ReviewActions {...props} />}
-    </details>
+    <B2Panel title={props.review.receipt ? 'Sealed B2 transfer' : 'Review retained B2'}>
+      <ReviewActions {...props} />
+    </B2Panel>
   )
-}
-
-type Issue = 'file' | 'download' | null
-
-function useOperation(work: RetainedWork, review: RetainedB2DigestReview) {
-  const [busy, setBusy] = useState(false)
-  const [issue, setIssue] = useState<Issue>(null)
-  const active = useRef<AbortController | null>(null)
-  useLayoutEffect(() => () => active.current?.abort(), [])
-  const run = async (failure: Issue, operation: (signal: AbortSignal) => Promise<() => void>) => {
-    if (active.current || !currentReview(review, work)) return
-    const controller = new AbortController()
-    active.current = controller
-    setBusy(true)
-    setIssue(null)
-    try {
-      const finish = await operation(controller.signal)
-      if (!controller.signal.aborted && currentReview(review, work)) finish()
-    } catch {
-      if (!controller.signal.aborted) setIssue(failure)
-    } finally {
-      active.current = null
-      if (!controller.signal.aborted) setBusy(false)
-    }
-  }
-  return { run, busy, issue }
 }
 
 function usePacketActions({ work, review, checking, refresh, attempted, startAttempt }: ReviewProps & AttemptState) {
@@ -123,7 +90,7 @@ function usePacketActions({ work, review, checking, refresh, attempted, startAtt
   useLayoutEffect(() => {
     latestReview.current = review
   }, [review])
-  const { run, busy, issue } = useOperation(work, review)
+  const { run, busy, issue } = useOperation(() => currentReview(review, work))
   const matched = packet && samePacket(packet, work, review) ? packet : undefined
   const select = (file: File) =>
     void run('file', async (signal) => {
@@ -177,23 +144,9 @@ function ReviewActions(props: ReviewProps & AttemptState) {
 }
 
 function ChoosePacket({ busy, select }: { busy: boolean; select: (file: File) => void }) {
-  const inputId = useId()
   return (
     <>
-      <label htmlFor={inputId}>Choose your private B2 review file</label>
-      <input
-        id={inputId}
-        className="b2-packet"
-        type="file"
-        accept=".json,application/json"
-        disabled={busy}
-        onChange={(event) => {
-          const { files } = event.currentTarget
-          const file = files?.length === 1 ? files.item(0) : null
-          event.currentTarget.value = ''
-          if (file) select(file)
-        }}
-      />
+      <B2File busy={busy} select={select} label="Choose your private B2 review file" />
       <p>Studio checks the file on this device. Keep it to reopen the transfer.</p>
       {busy && <p role="status">Verifying the review file…</p>}
     </>

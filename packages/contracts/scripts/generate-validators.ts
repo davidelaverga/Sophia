@@ -100,6 +100,8 @@ const EXPORTS = [
   'RetainedB2DigestReceipt',
   'RetainedB2DigestReview',
   'RetainedB2DigestView',
+  'RetainedB2RecoveryReceipt',
+  'RetainedB2RecoveryStatus',
   'SourcedExplorePair',
   'SourcedExploreInput',
   'SourcedExploreInputReceipt',

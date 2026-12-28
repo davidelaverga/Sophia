@@ -36,7 +36,7 @@ import {
   type ReadPages,
 } from './conversation-list.ts'
 import { KNOWLEDGE_WORK, usesAddressedInput } from '../../app/vision.ts'
-import { RetainedB2 } from './RetainedB2.tsx'
+import { RetainedB2, retainedB2Enabled } from './RetainedB2.tsx'
 import { ConversationComposer } from './ConversationComposer.tsx'
 import { HeldConversationRetry, HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { useComposerMentions } from './composer-mentions.tsx'
@@ -319,7 +319,7 @@ function ReadOnlyFooter({
 }
 
 function retainedReview(props: Props, read: ReturnType<typeof useTranscript>, current: boolean) {
-  if (import.meta.env.VITE_SOPHIA_RETAINED_B2 !== '1') return null
+  if (!retainedB2Enabled) return null
   const allowed =
     current && read.isFetchedAfterMount && read.isSuccess && settled(read) && visible(read, props.deniedAt)
   return (

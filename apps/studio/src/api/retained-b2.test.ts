@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import type { RetainedB2DigestReview } from '@sophia/contracts'
-import { approveB2, currentReview, readB2, readB2ForDownload } from './retained-b2.ts'
+import {
+  approveB2,
+  currentReview,
+  readB2,
+  readB2ForDownload,
+  readB2Recovery,
+  recoveryAttempt,
+  recoverB2,
+} from './retained-b2.ts'
 
 const scope = { projectId: randomUUID(), actorId: randomUUID(), conversationId: randomUUID() }
 const work = { ...scope, token: 'fixture', current: () => true }
@@ -148,4 +156,103 @@ test('export refuses a changed seal, digest, version, expiry, consent or current
   await assert.rejects(readB2ForDownload(exactWork, sealed, signal))
   await assert.rejects(readB2ForDownload(exactWork, sealed, signal))
   assert.equal(network.mock.callCount(), 11)
+})
+
+const permit = {
+  versionId: review.versionId,
+  packageSha256,
+  recoveryExpiresAt: new Date(Date.now() + 300000).toISOString(),
+  consumed: false,
+}
+const recovered = {
+  versionId: review.versionId,
+  packageSha256,
+  recoveryExpiresAt: permit.recoveryExpiresAt,
+  viewed: true,
+  expiresAt: new Date(Date.now() - 10000).toISOString(),
+  receipt: { ...receipt, sealedAt: new Date(Date.now() - 20000).toISOString() },
+}
+
+test('recovery sends no file or consent and requires the original tab key after an ambiguous response', async (t) => {
+  const values = new Map<string, string>()
+  const storage = {
+    getItem: (name: string) => values.get(name) ?? null,
+    setItem: (name: string, value: string) => {
+      values.set(name, value)
+    },
+  }
+  const route = `/api/v1/projects/${scope.projectId}/explore/retained-b2-digest/${scope.conversationId}/recovery`
+  const keys: string[] = []
+  t.mock.method(globalThis, 'fetch', (url: string, init: RequestInit) => {
+    assert.equal(new URL(url, 'http://localhost').pathname, route)
+    assert.equal(init.body, undefined)
+    assert.equal(init.cache, 'no-store')
+    assert.equal(init.credentials, 'omit')
+    assert.equal(init.redirect, 'error')
+    const headers = new Headers(init.headers)
+    assert.equal(headers.get('Authorization'), 'Bearer fixture')
+    assert.equal(headers.has('Content-Type'), false)
+    const key = headers.get('Idempotency-Key')
+    if (!init.method) {
+      assert.equal(key, null)
+      return Promise.resolve(reply({ ...permit, consumed: keys.length > 0 }))
+    }
+    assert.equal(init.method, 'POST')
+    assert.ok(key && /^[a-f0-9]{64}$/u.test(key))
+    keys.push(key)
+    return keys.length === 1 ? Promise.reject(new Error('lost acknowledgement')) : Promise.resolve(reply(recovered))
+  })
+  assert.deepEqual(await readB2Recovery(work, signal), permit)
+  const key = recoveryAttempt(storage, 'slot', false)
+  await assert.rejects(recoverB2(work, permit, key, signal), /lost acknowledgement/u)
+  assert.deepEqual(keys, [key])
+  const same = await readB2Recovery(work, signal)
+  assert.ok(same.consumed)
+  assert.throws(() => recoveryAttempt(storage, 'other', true))
+  const original = recoveryAttempt(storage, 'slot', same.consumed)
+  assert.deepEqual(await recoverB2(work, same, original, signal), recovered)
+  assert.deepEqual(keys, [key, key])
+  assert.deepEqual([...values.values()], [key])
+  values.set('slot', 'bad')
+  assert.throws(() => recoveryAttempt(storage, 'slot', true))
+  assert.throws(() => recoveryAttempt({ ...storage, setItem: () => {} }, 'empty', false))
+})
+
+test('recovery refuses stale or changed authority, malformed stamps, missing cache protections and a different packet', async (t) => {
+  const key = 'a'.repeat(64)
+  const network = t.mock.method(globalThis, 'fetch', () => Promise.resolve(reply(recovered)))
+  const expired = { ...permit, recoveryExpiresAt: new Date(0).toISOString() }
+  await assert.rejects(recoverB2(work, expired, key, signal))
+  await assert.rejects(recoverB2(work, permit, '', signal))
+  await assert.rejects(recoverB2({ ...work, current: () => false }, permit, key, signal))
+  await assert.rejects(recoverB2(work, permit, key, AbortSignal.abort()))
+  assert.equal(network.mock.callCount(), 0)
+  for (const changed of [
+    { ...recovered, versionId: randomUUID() },
+    { ...recovered, packageSha256: 'c'.repeat(64) },
+    { ...recovered, recoveryExpiresAt: review.expiresAt },
+    { ...recovered, viewed: false },
+    { ...recovered, receipt: null },
+    { ...recovered, receipt: { ...receipt, packageSha256: 'b'.repeat(64) } },
+    { ...recovered, expiresAt: new Date(0).toISOString() },
+    { ...recovered, other: true },
+    { ...recovered, receipt: { ...recovered.receipt, extra: true } },
+  ]) {
+    network.mock.mockImplementation(() => Promise.resolve(reply(changed)))
+    await assert.rejects(recoverB2(work, permit, key, signal))
+  }
+  network.mock.mockImplementation(() => Promise.resolve(reply({ ...permit, receipt })))
+  await assert.rejects(readB2Recovery(work, signal))
+  network.mock.mockImplementation(() => Promise.resolve(reply(expired)))
+  await assert.rejects(readB2Recovery(work, signal))
+  network.mock.mockImplementation(() => Promise.resolve(Response.json(recovered)))
+  await assert.rejects(recoverB2(work, permit, key, signal))
+  network.mock.mockImplementation(() => Promise.resolve(new Response(null, { status: 403 })))
+  await assert.rejects(recoverB2(work, permit, key, signal))
+  let active = true
+  network.mock.mockImplementation(() => {
+    active = false
+    return Promise.resolve(reply(recovered))
+  })
+  await assert.rejects(recoverB2({ ...work, current: () => active }, permit, key, signal))
 })
