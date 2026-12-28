@@ -17,6 +17,14 @@ let now: Pressable | null = null
 export function offer(next: Pressable | null): void {
   now = next
 }
+/** The middle of what has that key on the board, in metres of the room: for whoever shows how it is pressed. */
+export function whereIs(key: RegExp): { x: number; y: number; z: number } | null {
+  const row = now?.rows.find((r) => key.test(r.key))
+  if (!now || !row) return null
+  const { w, h } = now.size
+  const [across, down] = [(row.x + row.w / 2) / w, (row.y + row.h / 2) / h]
+  return { x: (across - 0.5) * BOARD.w, y: BOARD.y, z: BOARD.z + (0.5 - down) * BOARD.h }
+}
 
 /** Where a way from the eye comes to the board, in its own pixels. Pure. */
 export function onPage({ from: [x, y, z], way: [a, b, c] }: Ray, { w, h }: Size): { x: number; y: number } | null {

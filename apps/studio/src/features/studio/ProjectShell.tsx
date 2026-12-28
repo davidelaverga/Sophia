@@ -130,6 +130,16 @@ const SectionStage =
       )
     : null
 
+// What Sophia still says to the one who comes from their own space (docs/plans/one-table.md): the pilot's, and its own chunk.
+const InRoom =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy(() =>
+        import('../../next/self/InRoom.tsx')
+          .then((m) => ({ default: m.InRoom }))
+          .catch(() => ({ default: () => null })),
+      )
+    : null
+
 // The Invite sheet (and its QR encoder) loads the first time someone opens it.
 const InviteSheet = lazy(() => import('../access/InviteSheet.tsx').then((m) => ({ default: m.InviteSheet })))
 
@@ -192,7 +202,7 @@ function OpeningNote({ loaded, blocked }: { loaded: boolean; blocked: Blocked | 
  */
 interface UnderProps {
   /** The shell's own: its project, viewer and view, and whether it opened to join its call (Join the room, Rejoin). */
-  shell: Pick<Props, 'projectId' | 'identity' | 'view' | 'onShow' | 'joinOnOpen'>
+  shell: Pick<Props, 'projectId' | 'identity' | 'view' | 'onShow' | 'joinOnOpen' | 'background'>
   loaded: boolean
   blocked: Blocked | null
   /** Its call: a project kept out of sight (`background`) is always in one, so that says nothing here either. */
@@ -215,6 +225,11 @@ function UnderTheBar({ shell, loaded, blocked, room, snapshot }: UnderProps) {
         atUpdates={view === 'updates'}
         onUpdates={() => onShow('updates')}
       />
+      {InRoom && NEXT && !blocked && !shell.background && (
+        <Suspense fallback={null}>
+          <InRoom />
+        </Suspense>
+      )}
       {open ? (
         <WelcomeBand projectId={projectId} identity={identity} snapshot={snapshot} onGoals={() => onShow('goals')} />
       ) : (

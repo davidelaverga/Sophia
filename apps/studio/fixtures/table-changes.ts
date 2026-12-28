@@ -15,7 +15,7 @@ import { toy } from './table-toy.ts'
 const partsOf = (which: Which): readonly PartId[] => (which === 'both' ? ['small', 'big'] : [which])
 const NAMED = { small: 'the small one', big: 'the big one', both: 'both of them' } as const
 /** Its look, but for that. */
-const wears = (next: Partial<Look>) => makesToy().isMadeOf(written({ ...toy.look, ...next }))
+export const puts = (next: Partial<Look>) => makesToy().isMadeOf(written({ ...toy.look, ...next }))
 /** One more version, as it is said beside it. */
 export function kept(what: string): void {
   makesToy().keep('sophia', what.charAt(0).toUpperCase() + what.slice(1))
@@ -47,7 +47,7 @@ const FLOWS = 1100
 async function paint(which: Which, hex: string | null, a: Going): Promise<void> {
   const parts = partsOf(which)
   herTo(on(gears.toy, parts[0] ?? 'small'))
-  wears(Object.fromEntries(parts.map((part) => [part, hex])))
+  puts(Object.fromEntries(parts.map((part) => [part, hex])))
   await pause(FLOWS, a)
 }
 const says = ({ which, colour }: Painted): string => {
@@ -121,7 +121,7 @@ export async function paints(
   gears.toy.points = null
   // Whatever was said over, it is as it was asked.
   for (const { which, colour } of all)
-    wears(Object.fromEntries(partsOf(which).map((part) => [part, hexOf(colour, taken)])))
+    puts(Object.fromEntries(partsOf(which).map((part) => [part, hexOf(colour, taken)])))
   opens('toy')
   kept(saysAll(all))
 }
@@ -175,7 +175,7 @@ export async function makesIn(base: Look['base'], a: Going): Promise<void> {
   hers('write', `is making it in ${base === 'clear' ? 'clear plastic' : base}`, { at: on(gears.toy, 'big') })
   gears.toy.goes(ONBOARD)
   await pause(420, a)
-  wears({ base, small: null, big: null })
+  puts({ base, small: null, big: null })
   await pause(1300, a)
   kept(base === 'clear' ? 'in clear plastic' : `in ${base}`)
 }
@@ -183,6 +183,6 @@ export async function makesIn(base: Look['base'], a: Going): Promise<void> {
 export function baresTeeth(): boolean {
   const { small, big, bare } = toy.look
   if (bare) return false
-  wears({ bare: true })
+  puts({ bare: true })
   return small !== null || big !== null
 }

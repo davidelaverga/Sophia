@@ -37,17 +37,16 @@ export class Explains extends Sheet<ExplainsPage> {
   private readonly parts: HTMLElement
   private readonly pieces: Readonly<Record<Piece, HTMLElement>>
   private readonly done = new Set<string>()
+  private readonly list = make('ol')
+  private readonly onPart: (id: string) => void
 
   constructor(space: Space, { figure, parts, page, from, onPart, ...about }: ExplainsContent) {
     super(space, about, 'self-explains', WIDE)
     this.figure = figure
     this.page = page
-    const all = parts.map(({ id, name }) => {
-      const button = make('button', { type: 'button', 'data-part': id }, name)
-      button.addEventListener('click', () => onPart(id))
-      return make('li', {}, button)
-    })
-    this.parts = make('nav', { class: 'self-parts', 'aria-label': 'All of it' }, make('ol', {}, ...all))
+    this.onPart = onPart
+    this.parts = make('nav', { class: 'self-parts', 'aria-label': 'All of it' }, this.list)
+    for (const part of parts) this.has(part)
     this.pieces = {
       title: make('header', {}, this.heading, this.lead),
       figure: make('div', { class: 'self-figure' }, figure.el),
@@ -56,6 +55,14 @@ export class Explains extends Sheet<ExplainsPage> {
     }
     this.el.append(make('div', { class: 'self-in' }, ...Object.values(this.pieces)))
     this.puts(page)
+  }
+
+  /** The subject has that part too: what was asked about it makes it grow. */
+  has({ id, name }: SubjectPart, isNew = false): void {
+    if (this.list.querySelector(`[data-part="${CSS.escape(id)}"]`)) return
+    const button = make('button', { type: 'button', 'data-part': id, 'data-new': isNew }, name)
+    button.addEventListener('click', () => this.onPart(id))
+    this.list.append(make('li', {}, button))
   }
 
   /* ── As she leads through it ── */
@@ -83,6 +90,11 @@ export class Explains extends Sheet<ExplainsPage> {
   }
   get part(): string {
     return this.page.part
+  }
+  /** The first part one hasn’t been through; null once there is none. */
+  get next(): string | null {
+    const all = [...this.list.querySelectorAll('button')].map((one) => one.dataset['part'] ?? '')
+    return all.find((id) => id !== this.page.part && !this.done.has(id)) ?? null
   }
   private marks(): void {
     for (const button of this.parts.querySelectorAll('button')) {

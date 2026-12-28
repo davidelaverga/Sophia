@@ -31,6 +31,8 @@ import type { Under } from '../call/shown.ts'
 import { useShown, type Shares, type Shown } from '../call/use-shown.ts'
 import { OfMade } from '../make/OfMade.tsx'
 import { UnderHere } from '../make/Under.tsx'
+import { Arrives } from '../make/Arrives.tsx'
+import { useOpenMaking } from '../make/open.ts'
 import { useMade, type Made } from '../make/use-made.ts'
 import { useKnows, type Project } from './use-knows.ts'
 import './meeting-board.css'
@@ -340,10 +342,17 @@ function underOf(open: Made['open'], head: string | null, said: Said, all: reado
   return { text: head ?? said.text, says: null, why: all[0]?.why ?? 'rest' }
 }
 
+/** On a phone too the board is written on in the call, and as soon as something that was made has it. */
+function useHas(call: KnowingProps['call']): boolean {
+  const open = useOpenMaking()
+  return open !== null || call !== null
+}
+
 function Knowing({ stage, said: is, on, project, call, shown }: KnowingProps) {
-  const [talks, people] = [call !== null, call?.people ?? NOBODY]
+  const people = call?.people ?? NOBODY
+  const has = useHas(call)
   const [over, onOver] = useState<string | null>(null)
-  const made = useMade(project, over, useBoardSize(on, talks), shown.has)
+  const made = useMade(project, over, useBoardSize(on, has), shown.has)
   const { knows, said, head: came, rest, asked, all, over: ended, onDecided } = useSaid(project, call, is, made.lines)
   const { here, flights, land } = useLanded(asked, people, stage)
   const room = useRoom(asked.length > 0, came !== null)
@@ -369,7 +378,7 @@ function Knowing({ stage, said: is, on, project, call, shown }: KnowingProps) {
     over,
     made: shown.page(under, over) ?? made.page,
   }
-  const { page, size } = useInk(stage, written, { on, talks, tells: made.tells + shown.tells })
+  const { page, inked, size } = useInk(stage, written, { on, has, tells: made.tells + shown.tells })
   const onAt = ({ x }: { x: number }) => made.wipe(x)
   const pressed = (key: string) => void (shown.press(key) || onPress(key))
   useOffered(page && { rows: page.rows, size, onPress: pressed, onOver, onAt })
@@ -388,6 +397,7 @@ function Knowing({ stage, said: is, on, project, call, shown }: KnowingProps) {
           />
         </OfBoard>
       )}
+      <Arrives open={made.open} page={inked} size={size} />
       <OnTheirWay {...{ page, size, land }} flights={flights.filter((f) => kept.has(f.one.id))} />
     </>
   )
@@ -434,7 +444,7 @@ function Quiet({
   const { page, size } = useInk(
     stage,
     { ...written, made: shown.page(under, over) },
-    { on, talks: shown.has, tells: shown.tells },
+    { on, has: shown.has, tells: shown.tells },
   )
   useOffered(shown.has && page ? { rows: page.rows, size, onPress: shown.press, onOver } : null)
   return shown.has ? <OfShown {...{ shown, under, onOver, people }} /> : null

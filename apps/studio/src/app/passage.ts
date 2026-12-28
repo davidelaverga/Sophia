@@ -81,13 +81,18 @@ export function justLeft(but: readonly Left['of'][] = []): At | null {
   return whereLeft()
 }
 
-/** Home was asked for, and nothing else took one there: what one leaves may go on until it is. */
+/** Home was asked for, or a project’s room, and nothing else took one there: what one leaves may go on until it is. */
 const ASKED = 400
-let asked = -Infinity
+const asked = { home: -Infinity, room: -Infinity }
+const isAsked = (what: keyof typeof asked): boolean => performance.now() - asked[what] < ASKED
 export const asksHome = (): void => {
-  asked = performance.now()
+  asked.home = performance.now()
 }
-export const isAskedHome = (): boolean => performance.now() - asked < ASKED
+export const asksRoom = (): void => {
+  asked.room = performance.now()
+}
+export const isAskedHome = (): boolean => isAsked('home')
+export const isAskedRoom = (): boolean => isAsked('room')
 
 /** How often what it waits for is looked for, and no longer than this in all. */
 const [LOOKS, WAITS] = [40, 1600]

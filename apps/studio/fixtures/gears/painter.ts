@@ -2,7 +2,7 @@
 // picture takes its own from there. So there are as many pictures of the two gears as one likes, and one thing that draws them.
 import { program, type Program } from '../../src/features/map/scene/gl.ts'
 import { DARK, FRAGMENT, GROUND, VERTEX } from './shader.ts'
-import { board, disc, FLOATS, gear, plate } from './mesh.ts'
+import { board, disc, FLOATS, gear, plate, type Mesh } from './mesh.ts'
 import type { Coat } from './finish.ts'
 import { cutOf } from './shape.ts'
 
@@ -22,8 +22,10 @@ export interface Made {
   under: Coat
 }
 export interface Solid {
-  what: 'gear' | 'board' | 'peg' | 'dot'
+  what: 'gear' | 'board' | 'peg' | 'dot' | 'mesh'
   teeth?: number
+  /** Another shape than those, where it is a `mesh`. */
+  mesh?: Mesh
   x: number
   y: number
   turn: number
@@ -121,11 +123,11 @@ function points(what: Solid['what'] | 'ground', teeth: number): Float32Array {
 }
 function shapes(gl: WebGL2RenderingContext) {
   const made = new Map<string, Shape>()
-  return (what: Solid['what'] | 'ground', teeth = 0): Shape => {
-    const key = `${what}${String(teeth)}`
+  return (what: Solid['what'] | 'ground', teeth = 0, mesh?: Mesh): Shape => {
+    const key = mesh?.key ?? `${what}${String(teeth)}`
     const is = made.get(key)
     if (is) return is
-    const [all, vao] = [points(what, teeth), gl.createVertexArray()]
+    const [all, vao] = [mesh?.points() ?? points(what, teeth), gl.createVertexArray()]
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW)
@@ -236,7 +238,7 @@ class Painter {
     const { gl } = this
     gl.uniform4f(on.at('u_put'), one.x, one.y, one.turn, one.scale)
     gl.uniform2f(on.at('u_tall'), one.tall, one.over)
-    this.draw(this.shape(one.what, one.teeth))
+    this.draw(this.shape(one.what, one.teeth, one.mesh))
   }
   private puts(on: Program, one: Solid): void {
     const { gl } = this

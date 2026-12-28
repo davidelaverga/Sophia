@@ -38,10 +38,13 @@ export async function explains(a: Going): Promise<void> {
   page.comes('parts')
   note('Explained how two gears turn each other')
 }
+/** What grew later is told here by who made it grow (table-grows.ts), so that neither reads the other in a circle. */
+export const parts: { three: (a: Going) => Promise<void> } = { three: () => Promise.resolve() }
 /** What of the subject was asked for by its name on the page. */
-function goesToPart(id: PartId): void {
+export function goesToPart(id: PartId): void {
   if (id === 'turns') return follows('y2', tries)()
   if (id === 'cut') return follows('y8', readies)()
+  if (id === 'three') return follows('y12', (a) => parts.three(a))()
   follows('y1', id === 'push' ? explains : saysStrong)()
 }
 const saysStrong = async (a: Going): Promise<void> => {
@@ -105,7 +108,8 @@ export async function tries(a: Going): Promise<void> {
   lesson.asks(LARGE, false)
   if (guess === 'right') glad()
   await tells(guess === 'right' ? 'z3' : 'z3w', a, { twice: () => points(lesson.readingOf(LARGE), 26) })
-  lesson.keep('sophia', 'Five turns of the small one')
+  await another(figure, a)
+  lesson.keep('sophia', 'Five turns, and three turns for one')
   pageNow()?.went('turns')
   note(guess === 'right' ? 'You guessed right: about twice' : 'You saw how far the big one goes')
 }
@@ -135,4 +139,25 @@ async function turnsFive(figure: Gears, shows: boolean, a: Going): Promise<void>
   turning.held = false
   turning.goesRound(way * (FIVE - small()), takes / 1000)
   await pause(takes + 60, a)
+}
+/** What was understood is used on another one: which has to have how many teeth. */
+const OTHERS: readonly (readonly [string, number])[] = [
+  ['Six teeth', 6],
+  ['Eight teeth', 8],
+  ['Twelve teeth', 12],
+]
+async function another(figure: Gears, a: Going): Promise<void> {
+  const { turning } = figure
+  await tells('z4', a, { small: () => herTo(on(figure, 'small')) })
+  const teeth = (await asksOne(OTHERS, a)) ?? 8
+  hers('write', 'is trying it', { at: on(figure, 'small') })
+  turning.hasTeeth(teeth)
+  await pause(520, a)
+  turning.counts()
+  turning.goesRound(3, 2.6)
+  await pause(2700, a)
+  if (teeth === 8) glad()
+  await tells(teeth === 8 ? 'z5' : 'z5w', a, { 'twenty-four': () => herTo(on(figure, 'big')) })
+  turning.hasTeeth(8)
+  note('Eight teeth: exactly three turns for one')
 }

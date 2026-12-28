@@ -1,13 +1,13 @@
 // What the person's own space (SelfSpace.tsx) takes from what is served and from what goes on here: the notes as a paper, what is new, what could be written, and how one comes and goes.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { drawsAgain, hasHer } from '../../app/one-take.ts'
-import { isAskedHome } from '../../app/passage.ts'
+import { isAskedHome, isAskedRoom } from '../../app/passage.ts'
 import { fromHome, leavesFace } from '../../features/personal/face/from-home.ts'
 import { seesMade } from '../../features/personal/face/making.ts'
 import type { SelfSpaceProps } from '../../features/personal/face/self-props.ts'
 import { closes, opens, thingOf } from './acts.ts'
 import { directorNow } from './director.ts'
-import { carriesHome } from './elsewhere.ts'
+import { carriesHome, carriesToRoom } from './elsewhere.ts'
 import { bare } from './bare.ts'
 import { NOTES, notesPaper } from './notes.ts'
 import { knows, lookOf, TASTE, type Taste } from './taste.ts'
@@ -130,8 +130,9 @@ export function useBegins({ hidden, rows, write }: SelfSpaceProps, stage: Return
     return () => {
       seen?.()
       // She hears nobody who isn't here; on Home one goes on being with her. Not where React only takes it up again.
-      const home = isAskedHome()
+      const [home, room] = [isAskedHome(), isAskedRoom()]
       gone.current = setTimeout(() => {
+        if (room) return carriesToRoom()
         if (!selfNow().talks) return
         if (home) carriesHome()
         else directorNow()?.ends()

@@ -23,6 +23,8 @@ export type Want =
   | { does: 'teeth'; teeth: number | null }
   | { does: 'speed'; to: number }
   | { does: 'turn' | 'stop' | 'again' | 'close' | 'all' | 'dislike' | 'thanks' | 'hello' }
+  /** How it works is shown; what is another than before is said; what was read goes into it; and the subject goes on. */
+  | { does: 'show' | 'changed' | 'learn' | 'next' }
   /** By so many versions; null: to the first one. */
   | { does: 'undo'; by: number | null }
   | { does: 'made'; of: Base }
@@ -32,7 +34,7 @@ export type Want =
   | { does: 'missing'; id: string }
   | { does: 'move'; block: string | null; day: number | null; by: number; to: number | null }
   | { does: 'letter'; how: 'warmer' | 'shorter' }
-  | { does: 'tell'; what: 'size' | 'stuck' | 'turns' | 'print' | 'train' | 'cost' | 'long' | 'teeth' | 'when' | 'send' }
+  | { does: 'tell'; what: 'size' | 'stuck' | 'turns' | 'print' | 'train' | 'cost' | 'long' | 'teeth' | 'when' }
 /** What there is on the table, as far as what is said may be about it. */
 export interface There extends Meant {
   open: string | null
@@ -81,7 +83,8 @@ const shades: Reads = (text, there) => {
 const teeth: Reads = (text, there) => {
   if (!/\bteeth\b|\btooth\b/u.test(text) || /\b(?:why|paint)\b|\?$/u.test(text)) return null
   // «The small one» is no number of them: it is the word before.
-  const said = numberIn(/(\S+) (?:teeth|tooth)\b/u.exec(text)?.[1] ?? '')
+  const said =
+    numberIn(/(\S+) (?:teeth|tooth)\b/u.exec(text)?.[1] ?? '') ?? numberIn(/\bteeth to (\S+)/u.exec(text)?.[1] ?? '')
   if (said !== null) return { does: 'teeth', teeth: said }
   const by = /\b(?:more|extra)\b/u.test(text) ? 2 : /\b(?:less|fewer)\b/u.test(text) ? -2 : 0
   return { does: 'teeth', teeth: by === 0 ? null : there.teeth + by }
@@ -100,7 +103,7 @@ const SPEEDS: readonly (readonly [RegExp, (speed: number) => number])[] = [
   [/\b(?:slow|slower|slowly)\b/u, LESS],
 ]
 const speeds: Reads = (text, { speed }) => {
-  const said = /\bturns? (?:a|per) second\b/u.test(text) ? numberIn(text) : null
+  const said = /\bturns? (?:a|per) second\b|\bspeed (?:to|at)\b/u.test(text) ? numberIn(text) : null
   if (said !== null) return to(said)
   const by = SPEEDS.find(([is]) => is.test(text))?.[1]
   return by && !text.endsWith('?') ? to(by(speed)) : null
@@ -137,7 +140,8 @@ function compares(text: string): Want | null {
 const madeOf: Reads = (text) => {
   const all = basesIn(text)
   const [a] = all
-  if (!a || all.length > 1 || text.endsWith('?')) return null
+  // A card one sends is no card one cuts.
+  if (!a || all.length > 1 || text.endsWith('?') || /\b(?:letter|postcard|a card)\b/u.test(text)) return null
   return /\b(?:make|build|in|of|take|want|back to|prefer|go with|the|if|about)\b/u.test(text)
     ? { does: 'made', of: a }
     : null
@@ -200,7 +204,6 @@ const ASKS: readonly (readonly [Extract<Want, { does: 'tell' }>['what'], RegExp]
   ['turns', /\bhow (?:many times|often|far)\b|\bhow many turns\b/u],
   ['teeth', /\bhow many teeth\b/u],
   ['train', /\b(?:when|what time|what day|which day)\b.*\b(?:train|leave|travel|arrive)\b/u],
-  ['send', /\b(?:send|post|mail)\b/u],
   ['when', /\bwhen (?:am|do|will|can|should) i\b|\bwhich day\b|\bwhat day\b/u],
   ['long', /\bhow long\b/u],
   ['cost', /\b(?:cost|costs|price|how much|expensive|cheap)\b/u],
@@ -230,6 +233,18 @@ const dislikes: Reads = (text) =>
     ? { does: 'dislike' }
     : null
 
+/** What is asked of what was made, and of what was read. */
+const ABOUT_IT: readonly (readonly ['show' | 'changed' | 'learn' | 'next', RegExp])[] = [
+  ['show', /\bshow (?:me|us) how (?:it|this|that) works\b|\bhow does (?:it|this) work\b|\bdemonstrate\b/u],
+  ['changed', /\bwhat(?:'s| has| is)? (?:changed|different|new)\b|\bwhat did you change\b/u],
+  ['learn', /\b(?:these|those|the|your) learnings?\b|\bwhat you (?:learn|read|found) there\b/u],
+  ['next', /\b(?:continue|go on|carry on) with the (?:lesson|subject)\b|\b(?:the )?next part\b/u],
+]
+const abouts: Reads = (text) => {
+  const does = ABOUT_IT.find(([, is]) => is.test(text))?.[0]
+  return does ? { does } : null
+}
+
 /** What is only said, and asks for nothing. */
 const kindly: Reads = (text) => {
   if (
@@ -242,7 +257,7 @@ const kindly: Reads = (text) => {
 }
 
 /** One that can only be one thing comes before one that may be several. */
-const FIRST: readonly Reads[] = [kindly, dislikes, goesBack, asks, letters, moves, opens]
+const FIRST: readonly Reads[] = [kindly, abouts, dislikes, goesBack, asks, letters, moves, opens]
 const READS: readonly Reads[] = FIRST.concat(teeth, madeOf, runs, speeds, shades, paints)
 /** All of it, in the order it is said; null where a part of it isn’t understood, for it isn’t done by halves. */
 export function wants(said: string, there: There): readonly Want[] | null {

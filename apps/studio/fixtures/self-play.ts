@@ -217,6 +217,7 @@ export class Player {
     }
     await this.wait(260)
     field.form?.requestSubmit()
+    field.blur()
     await this.wait(200)
   }
 }

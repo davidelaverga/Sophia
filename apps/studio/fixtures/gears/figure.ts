@@ -3,7 +3,8 @@
 // made of is finish.ts’s, and how it turns turning.ts’s; here is how it is seen, and where on the page each of the two is.
 import { Spring } from '../../src/next/self/spring.ts'
 import { FINISHES, lookFrom, mixed, NO_COATS, Paint, type Finish, type PartId, type Piece } from './finish.ts'
-import { painterNow, placeIn, seenFrom, type Scene, type Solid } from './painter.ts'
+import { painterNow, placeIn, seenFrom, type Scene } from './painter.ts'
+import { numbersOf } from './picture.ts'
 import { BIG, cutOf, pathOf } from './shape.ts'
 import { standing, TALL } from './stands.ts'
 import { Turning } from './turning.ts'
@@ -54,6 +55,9 @@ export class Gears {
   private readonly pose: Readonly<Record<keyof Pose, Spring>>
   private readonly paint = { small: new Paint('small'), big: new Paint('big') }
   private readonly up = { small: new Spring(0, 190, 19), big: new Spring(0, 190, 19) }
+  /** A third one after them, and the handle the small one has. */
+  readonly third = new Spring(0, 44, 11)
+  private readonly holds = new Spring(0, 60, 12)
   /** Paint is seen on the toy, and not on a drawing of it. */
   private coated = true
   /** How long the picture is put together or painted, and to where. */
@@ -106,9 +110,13 @@ export class Gears {
   /** A drawing, clay, or a look of the toy (finish.ts), with the paint there is on each. */
   isMadeOf(line: string, still = false): void {
     const look = isBefore(line) ? null : lookFrom(line)
-    if (look) for (const which of ['small', 'big'] as const) this.paint[which].is(look[which], look.bare, still)
     this.coated = look !== null
-    const next = FINISHES[isBefore(line) ? line : lookFrom(line).base]
+    this.holds[still ? 'at' : 'to'](look?.handle ? 1 : 0)
+    if (look) for (const which of ['small', 'big'] as const) this.paint[which].is(look[which], look.bare, still)
+    this.dyes(FINISHES[isBefore(line) ? line : lookFrom(line).base], still)
+  }
+  /** From what it is made of by now, however far that had come. */
+  private dyes(next: Finish, still: boolean): void {
     if (next === this.finish) return
     const k = Math.min(1, this.dye.x)
     const [from, to] = [this.from, this.finish]
@@ -157,7 +165,7 @@ export class Gears {
   private lives(dt: number): void {
     this.turning.step(dt)
     this.comesOn(dt)
-    for (const one of [...Object.values(this.pose), this.dye]) one.step(dt)
+    for (const one of [...Object.values(this.pose), this.dye, this.third, this.holds]) one.step(dt)
     for (const which of ['small', 'big'] as const) {
       this.paint[which].step(dt, this.turning.teeth)
       this.up[which].to(this.points === which ? 1 : 0).step(dt)
@@ -192,6 +200,8 @@ export class Gears {
         is,
         lift: Math.max(0, lift.x),
         board: Math.max(0, board.x),
+        third: this.third.x,
+        handle: this.holds.x,
         up: { small: this.up.small.x, big: this.up.big.x },
         coats: this.coated ? { small: small.coats, big: big.coats } : { small: NO_COATS, big: NO_COATS },
         dot: { ...FINISHES.clear.peg, flat: is('big').flat, ...NO_COATS },
@@ -233,7 +243,7 @@ export class Gears {
     return placeIn(this.see, x, y, z)
   }
   /** On the page: where the two touch, the middle of one of them, or where it is being painted. */
-  at(what: 'meets' | PartId | 'brush' | 'board'): { x: number; y: number } | null {
+  at(what: 'meets' | PartId | 'third' | 'brush' | 'board'): { x: number; y: number } | null {
     const r = this.el.getBoundingClientRect()
     if (r.width === 0 || this.see.length === 0) return null
     if (what === 'brush') {
@@ -242,7 +252,8 @@ export class Gears {
     }
     if (what === 'board') return { x: r.left + r.width * 0.1, y: r.top + r.height * 0.86 }
     const { pair, teeth } = this.turning
-    const x = what === 'meets' ? pair.small.x + cutOf(teeth).pitch : pair[what].x
+    const mid = { ...pair, third: { x: 2 * pair.big.x - pair.small.x } }
+    const x = what === 'meets' ? pair.small.x + cutOf(teeth).pitch : mid[what].x
     const on = this.place(x, 0, TALL * this.pose.lift.x)
     return { x: r.left + on.x * r.width, y: r.top + on.y * r.height }
   }
@@ -266,22 +277,3 @@ export class Gears {
 }
 const SLANT = 0.22
 const LINE = '#a49dc0'
-const numbersOf = ({ x, y, turn, scale, tall, over, there, lit, made, teeth = 0 }: Solid) => [
-  x,
-  y,
-  turn,
-  scale,
-  tall,
-  over,
-  there,
-  lit,
-  teeth,
-  ...made.colour,
-  made.wood,
-  made.clear,
-  made.flat,
-  ...made.top.colour,
-  made.top.upTo,
-  ...made.under.colour,
-  made.under.upTo,
-]

@@ -1,0 +1,134 @@
+/* A card, both its sides at once, and the mail it goes by (docs/plans/one-table.md). */
+.self-post .self-in {
+  position: relative;
+  z-index: 2;
+  padding: 26px;
+}
+.self-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+.self-sides > * {
+  aspect-ratio: 1.42;
+  border-radius: 16px;
+  box-shadow: var(--vn-shadow-self-up);
+}
+.self-post .self-sides .self-figure {
+  overflow: hidden;
+  background: var(--self-day);
+}
+/* Large, as on a card; and with a little of its own shade under it, for any picture may be behind it. */
+.self-made .self-lettering {
+  position: absolute;
+  width: max-content;
+  max-width: 88%;
+  padding: 2px 8px;
+  border-radius: 10px;
+  color: var(--self-lettering);
+  font-size: clamp(24px, 3.2vw, 46px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  text-align: center;
+  text-shadow: var(--vn-shadow-self-lettering);
+  text-wrap: balance;
+  cursor: grab;
+  translate: -50% -50%;
+}
+.self-lettering:empty {
+  visibility: hidden;
+}
+.self-side-back {
+  overflow: hidden;
+  padding: 26px 28px;
+  background: var(--self-day);
+  opacity: 0;
+  translate: -26px 0;
+  transition:
+    opacity var(--vn-motion-duration-self-quote),
+    translate var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+}
+.self-side-back[data-on] {
+  opacity: 1;
+  translate: 0;
+}
+.self-made .self-side-back p + p {
+  margin-top: 10px;
+}
+
+/* ── It goes to somebody ── */
+.self-mail {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+  animation: self-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes) backwards;
+}
+.self-mail[hidden] {
+  display: none;
+}
+.self-mail > :not(.self-goes-by) {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--self-day);
+}
+.self-mail > * > span {
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+}
+.self-mail b {
+  font-weight: var(--self-strong);
+}
+.self-mail b span {
+  margin-left: 10px;
+  color: var(--self-soft);
+  font-weight: 400;
+}
+.self-goes-by {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+.self-goes-by p {
+  flex: 1;
+}
+.self-made .self-goes-by button {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 22px;
+  font-weight: var(--self-strong);
+}
+.self-made .self-goes-by .self-main {
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+}
+.self-made .self-goes-by button[hidden] {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .self-post .self-in {
+    padding: 16px;
+  }
+  .self-sides {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .self-side-back {
+    padding: 18px 20px;
+  }
+  /* There is no room for all of it: whom it goes to and how it goes come first, as in any mail. */
+  .self-post .self-in {
+    display: flex;
+    flex-direction: column;
+  }
+  .self-mail {
+    order: -1;
+    margin: 0 0 16px;
+  }
+}

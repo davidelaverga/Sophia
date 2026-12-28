@@ -11,14 +11,27 @@ import type { Toy } from './table-toy.ts'
 
 export const SMALL = 'Small gear'
 export const LARGE = 'Big gear'
-export type PartId = 'push' | 'turns' | 'strong' | 'cut'
+export type PartId = 'push' | 'turns' | 'strong' | 'cut' | 'three'
 export const PARTS: readonly (SubjectPart & { id: PartId })[] = [
   { id: 'push', name: 'How they push' },
   { id: 'turns', name: 'How many turns' },
   { id: 'strong', name: 'Fast or strong' },
   { id: 'cut', name: 'Cutting them out' },
 ]
-export const PAGES: Readonly<Record<'push' | 'strong', ExplainsPage>> = {
+/** It wasn’t part of it until it was asked for. */
+export const THREE: SubjectPart & { id: PartId } = { id: 'three', name: 'Three in a row' }
+export const FIRST = 'First'
+export const LAST = 'Last'
+export const PAGES: Readonly<Record<'push' | 'strong' | 'three', ExplainsPage>> = {
+  three: {
+    part: 'three',
+    title: 'The last one turns like the first',
+    lead: 'The one in the middle only passes it on.',
+    reads: [
+      { name: FIRST, is: '0 turns' },
+      { name: LAST, is: '0 turns' },
+    ],
+  },
   push: {
     part: 'push',
     title: 'Why one gear turns the other',
@@ -183,6 +196,7 @@ export function readyWith({ teeth, look }: Toy): ReadyContent {
     gets: [
       'Beech or birch, 12 mm thick',
       `Two dowels, ${String(DOWEL)} mm`,
+      ...(look.handle ? ['A round stick for the handle, 16 mm'] : []),
       ...(isPainted ? [`Paint with EN 71-3 on the tin${look.bare ? ', and none for the teeth' : ''}`] : []),
     ],
     files: [

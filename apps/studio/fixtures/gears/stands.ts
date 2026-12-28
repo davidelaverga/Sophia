@@ -2,6 +2,7 @@
 // and the dot on each that lets one count how far it went. As it is put together, each piece comes down to where it is; and the one that is
 // pointed at comes up a little.
 import type { Coat, PartId, Piece } from './finish.ts'
+import { strip, type Mesh } from './mesh.ts'
 import type { Made, Solid } from './painter.ts'
 import { BIG, cutOf, type Pair, type Point2 } from './shape.ts'
 
@@ -22,6 +23,9 @@ export interface Standing {
   board: number
   /** How large the small one is, for it may have just come. */
   grown: number
+  /** How much there is of a third one, as large as the small one, at the other side of the big one; and of the small one’s handle. 0…1. */
+  third: number
+  handle: number
   /** How much each is pointed at, 0…1. */
   up: Readonly<Record<PartId, number>>
   is: (what: Piece) => Omit<Made, 'top' | 'under'>
@@ -95,8 +99,56 @@ function turning(is: Standing, which: PartId): readonly Solid[] {
     },
   ]
 }
+/** Between its teeth and those of the big one there is as much room as at the other side: it is turned half round. */
+function third(is: Standing): readonly Solid[] {
+  if (is.third < 0.01) return []
+  const { small, big } = is.pair
+  const [x, there, turn] = [2 * big.x - small.x, smooth(is.third), is.angles.small + Math.PI]
+  const [r, tall] = [cutOf(is.teeth).pitch - 0.13, TALL * is.lift]
+  const round = turn + Math.PI / 2 - Math.PI / is.teeth
+  const made = { ...is.is('small'), top: NO, under: NO }
+  const at = { over: (1 - there) * ABOVE * is.lift, there, lit: 0, scale: 0.82 + 0.18 * there }
+  return [
+    { what: 'gear', teeth: is.teeth, x, y: small.y, turn, tall, made, ...at },
+    {
+      what: 'dot',
+      x: x + r * Math.cos(round),
+      y: small.y + r * Math.sin(round),
+      turn: 0,
+      tall: 0.03,
+      made: is.dot,
+      ...at,
+      over: at.over + tall,
+    },
+  ]
+}
+/** An arm from its middle, and something to hold at the end of it: it goes round with the small one. */
+const ARM = 0.66
+const HOLDS: Mesh = {
+  key: 'arm',
+  points: () =>
+    strip(
+      Array.from({ length: 9 }, (_, i) => ({ x: (ARM * i) / 8, y: 0 })),
+      0.27,
+    ),
+}
+function handle(is: Standing): readonly Solid[] {
+  if (is.handle < 0.01 || is.built < 1) return []
+  const [there, a, at] = [smooth(is.handle), is.angles.small + 0.5, is.pair.small]
+  const over = BASE * Math.min(1, is.board) + TALL * is.lift + is.up.small * RISES + (1 - there) * 1.4
+  const made = { ...is.is('peg'), top: NO, under: NO }
+  const one = { there, lit: 0, made }
+  const end = { x: at.x + ARM * Math.cos(a), y: at.y + ARM * Math.sin(a) }
+  return [
+    { what: 'mesh', mesh: HOLDS, ...at, turn: a, scale: 1, tall: 0.11, over, ...one },
+    { what: 'peg', ...at, turn: 0, scale: 0.86, tall: 0.17, over, ...one },
+    { what: 'peg', ...end, turn: a, scale: 0.92, tall: 0.62, over: over + 0.05, ...one },
+  ]
+}
 export const standing = (is: Standing): readonly Solid[] => [
   ...onBoard(is),
   ...turning(is, 'big'),
   ...turning(is, 'small'),
+  ...third(is),
+  ...handle(is),
 ]

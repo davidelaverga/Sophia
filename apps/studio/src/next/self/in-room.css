@@ -1,0 +1,60 @@
+/* What she says to one alone as they come into a room (InRoom.tsx): under the board, with the measures that hold in all of the page (theme/panel.css), over nothing that is pressed. */
+.in-room {
+  position: fixed;
+  z-index: 6;
+  bottom: 132px;
+  left: 50%;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  max-width: min(560px, 100vw - 48px);
+  padding: 15px 24px 14px;
+  border-radius: 24px;
+  background: var(--panel-paper);
+  box-shadow: var(--vn-shadow-panel);
+  color: var(--panel-ink);
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: in-room-comes var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel) backwards;
+  transition:
+    opacity var(--vn-motion-duration-panel) var(--vn-motion-easing-panel),
+    translate var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel);
+}
+.in-room[data-goes] {
+  opacity: 0;
+  translate: -50% 8px;
+}
+.in-room p {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 580;
+  line-height: 1.35;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.in-room .self-w {
+  transition: opacity var(--vn-motion-duration-panel) var(--vn-motion-easing-panel);
+}
+.in-room small {
+  color: var(--panel-soft);
+  font-size: 13px;
+}
+@keyframes in-room-comes {
+  from {
+    opacity: 0;
+    translate: -50% 14px;
+  }
+}
+/* Over what is said of the thing, which is under its picture there. */
+@media (max-width: 719px) {
+  .in-room {
+    bottom: 372px;
+    padding: 12px 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .in-room {
+    animation: none;
+  }
+}

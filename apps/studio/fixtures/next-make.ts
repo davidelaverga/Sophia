@@ -8,6 +8,7 @@ import { personId } from './fake-people.ts'
 import { FLOW } from './next-make-flow.ts'
 import { PAGE_THING } from './next-make-page.ts'
 import { REPORT } from './next-make-report.ts'
+import { brought, isToyThere, TOY } from './next-make-toy.ts'
 import { changed, type Mask, type Thing, type Times } from './next-make-thing.ts'
 
 const BASE = `/api/v1/projects/${PROJECT}/makings`
@@ -159,6 +160,9 @@ function hears(world: World, now: number) {
 
 /** When it began and ended, and how long the last one took. */
 function timed(world: World, is: string, now: number) {
+  // What was brought was made somewhere else: how long that took isn't said here.
+  if (world.of === TOY && world.version < 2)
+    return { beganAt: null, endedAt: iso(world.shown), heardAt: iso(now), lastMs: null }
   const fails = (world.begun ?? 0) + world.of.first.fails
   const ended = is === 'ready' ? world.shown : is === 'failed' ? fails : world.stopped
   return { beganAt: iso(world.begun), endedAt: iso(ended), heardAt: iso(now), lastMs: world.lasted }
@@ -281,9 +285,14 @@ function pressed(world: World, does: string, init: RequestInit | undefined): Res
 
 /** The answer to what this asks for, or null for any other request. */
 export function startMake(fx: ReadonlySet<string>) {
-  const all = (fx.has('make=many') ? [PAGE_THING, REPORT, FLOW] : [PAGE_THING]).map((of) => worldOf(of, fx))
+  const all = !fx.has('make')
+    ? []
+    : (fx.has('make=many') ? [PAGE_THING, REPORT, FLOW] : [PAGE_THING]).map((of) => worldOf(of, fx))
   return (pathname: string, method: string, init?: RequestInit): Promise<Response> | null => {
-    if (!fx.has('make') || !pathname.startsWith(BASE)) return null
+    // What was brought from the evening at the table is there from then on (table-room.ts), as it was then.
+    if (isToyThere() && all.every(({ of }) => of !== TOY))
+      all.unshift({ ...worldOf(TOY, fx), begun: brought.when, tries: 1 })
+    if (all.length === 0 || !pathname.startsWith(BASE)) return null
     if (pathname === BASE && method === 'GET')
       return Promise.all(all.map((one) => told(one, fx))).then((makings) => json({ makings }))
     const [id, does = ''] = pathname.slice(BASE.length + 1).split('/')

@@ -4,9 +4,10 @@ import { asks, closes, hers, note, opens, rest, spreads } from '../src/next/self
 import { now, set } from '../src/next/self/store.ts'
 import { doing, pause, points, writes, type Going } from './self-act.ts'
 import { changesPart } from './self-letter.ts'
-import { across } from './table-content.ts'
+import { across, PARTS, THREE } from './table-content.ts'
 import { builds, compares, showsWays } from './table-builds.ts'
-import { explains, tries } from './table-explains.ts'
+import { explains, goesToPart, tries } from './table-explains.ts'
+import { learns } from './table-link.ts'
 import { tellsInes } from './table-goes.ts'
 import { readies } from './table-ready.ts'
 import { cuts, makesIn, paints, turnsAt } from './table-changes.ts'
@@ -22,6 +23,7 @@ import {
   turnsOn,
   waysNow,
   weekNow,
+  pageNow,
 } from './table-made.ts'
 import { pointedNow } from './table-hands.ts'
 import { follow, settles } from './table-knows.ts'
@@ -88,7 +90,6 @@ const TELLS: Readonly<Record<Extract<Want, { does: 'tell' }>['what'], () => stri
   cost: () => 'I haven’t looked up what anything costs.',
   teeth: () => `The big one has 24, and the small one ${String(toy.teeth)}.`,
   when: whenIs,
-  send: () => 'I don’t send anything. You can copy the letter, or save it, and send it yourself.',
 }
 
 /** What each of them is about: with nothing open, that is what one sees as she says it. */
@@ -102,7 +103,6 @@ const ABOUT: Readonly<Record<keyof typeof TELLS, string>> = {
   cost: 'toy',
   teeth: 'toy',
   when: 'week',
-  send: 'letter',
 }
 /** It isn’t there yet: she says that, and can make it. */
 interface Makes {
@@ -135,6 +135,34 @@ async function missing(id: string, a: Going): Promise<void> {
 }
 
 /* ── One of them ── */
+/** She uses it, and one sees by what: each control she moves is one that can be moved by hand. */
+async function showsHow(a: Going): Promise<void> {
+  opens('toy')
+  if (!isTurning()) turnsOn()
+  await turnsAt(1.4, a)
+  await writes('You turn the small one, and the big one follows it, slower and stronger.', a)
+  await turnsAt(0.6, a)
+}
+/** How it was is seen for a moment, and then how it is. */
+async function saysChanged(a: Going): Promise<void> {
+  const thing = now().things.find(({ id }) => id === now().open) ?? toyNow()
+  const [at, is] = [thing?.versions.length ?? 0, thing?.versions.at(-1)]
+  if (!thing || !is || at < 2) return writes('Nothing yet: it’s still as I made it.', a)
+  opens(thing.id)
+  thing.show(at - 2)
+  hers('check', 'is showing you the one before')
+  await pause(1500, a).finally(() => thing.show(at - 1))
+  await writes(`${is.what}. That’s all that is different from the one before.`, a)
+}
+/** The first part of the subject one hasn’t been through. */
+async function nextPart(a: Going): Promise<void> {
+  const page = pageNow()
+  if (!page) return explains(a)
+  const { next } = page
+  if (next === null) return writes('That was all of it. Ask me something about it, and it grows.', a)
+  const part = [...PARTS, THREE].find(({ id }) => id === next)
+  if (part) goesToPart(part.id)
+}
 type Kind = Want['does']
 type Does = { [K in Kind]: (want: Extract<Want, { does: K }>, a: Going) => Promise<void> | void }
 const needsToy = async (a: Going): Promise<void> => {
@@ -211,6 +239,13 @@ const DOES: Does = {
     note(`Went back to an earlier version of ${thing.name.toLowerCase()}`)
     await pause(700, a)
   },
+  show: async (_, a) => {
+    await needsToy(a)
+    await showsHow(a)
+  },
+  changed: (_, a) => saysChanged(a),
+  learn: (_, a) => learns(a),
+  next: (_, a) => nextPart(a),
   thanks: (_, a) => writes('You’re welcome.', a),
   hello: (_, a) => writes('I’m here.', a),
   close: () => closes(),

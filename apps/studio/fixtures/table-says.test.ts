@@ -1,6 +1,7 @@
 // What is meant by what is said at the table (table-says.ts): by what is there, and never something else than was asked.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { linkIn } from './table-addresses.ts'
 import { wants, type There, type Want } from './table-says.ts'
 
 const HAS = ['toy', 'ways', 'paint', 'letter', 'week', 'ready', 'gears', 'flat', 'brought']
@@ -126,5 +127,30 @@ describe('what is said of all the rest', () => {
   })
   it('is not done in part: where one of two things isn’t understood, neither is', () => {
     assert.equal(means('Make the big one blue, and call my sister'), null)
+  })
+})
+
+describe('what is said of what was made, and of what was read', () => {
+  const SAID: readonly (readonly [string, string | null])[] = [
+    ['Set the speed to 2 and run it.', 'speed 2; turn'],
+    ['Show me how it works.', 'show'],
+    ['What changed from before?', 'changed'],
+    ['Remake the prototype with these learnings.', 'learn'],
+    ['Continue with the lesson.', 'next'],
+    // A card one sends is no card one cuts, and nothing that is said sends it.
+    ['Make the letter a card, with his name on the front.', null],
+    ['Send it to Inés.', null],
+  ]
+  for (const [text, is] of SAID) it(`«${text}»`, () => assert.equal(means(text), is))
+})
+
+describe('an address that is pasted', () => {
+  it('is found with or without its beginning, and among other words', () => {
+    assert.equal(linkIn('toymakers.example/small-hands Make it like that'), 'toymakers.example/small-hands')
+    assert.equal(linkIn('Look at https://github.com/sophia/toy'), 'https://github.com/sophia/toy')
+  })
+  it('is none where a sentence only ends and another begins', () => {
+    assert.equal(linkIn('Make it blue.And turn it'), null)
+    assert.equal(linkIn('It leaves at 17.42, doesn’t it?'), null)
   })
 })

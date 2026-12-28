@@ -89,6 +89,8 @@
   --vn-shadow-self-chosen: 0 0 0 3px var(--hb-paper), 0 0 0 5px var(--hb-ink);
   --vn-shadow-self-chosen-night: 0 0 0 3px var(--self-night), 0 0 0 5px var(--self-night-ink);
   --vn-shadow-self-edge: inset 0 0 0 1px var(--self-line);
+  /* What is on a calendar of theirs: paper, with an edge on any ground. */
+  --vn-shadow-self-theirs: var(--vn-shadow-self-edge), 0 3px 10px -4px rgb(30 28 44 / 0.2);
   /* One that is there and wasn't seen yet, and the one that is spoken of among all. */
   --vn-shadow-self-ready: 0 0 0 3px rgb(125 104 236 / 0.42), var(--vn-shadow-self);
   --vn-shadow-self-called: 0 0 0 4px rgb(125 104 236 / 0.5), var(--vn-shadow-self-up);
@@ -99,6 +101,14 @@
   --self-knob: #ffffff;
   --self-knob-ink: #1b1a20;
   --self-sheet: #ffffff;
+  /* The sky of an hour, as it is drawn small; and words on a picture, which may be any. */
+  --self-sun: #f0ac3c;
+  --self-moon: #8d93c9;
+  --self-cloud: #b3bccd;
+  --self-rain: #5b8fd6;
+  --self-snow: #7fa9dc;
+  --self-lettering: #ffffff;
+  --vn-shadow-self-lettering: 0 1px 2px rgb(20 14 10 / 0.55), 0 3px 18px rgb(20 14 10 / 0.5);
   --vn-shadow-self-unsure: inset 0 0 0 2px var(--hb-stop);
   --vn-shadow-self-no: inset 0 0 0 2px var(--hb-stop), var(--vn-shadow-self-up);
   --vn-shadow-self-ghost: inset 0 0 0 1.5px var(--self-yours);

@@ -16,7 +16,21 @@ import { DRAWN, Gears, LYING, ONBOARD } from './gears/figure.ts'
 import { lookFrom } from './gears/finish.ts'
 import { byHand, countOf } from './table-hands.ts'
 import { lookLine, toy, toyIs } from './table-toy.ts'
-import { FROM, LARGE, LETTER, PAGES, PARTS, readyWith, REPORT, SMALL, WEEK, type PartId } from './table-content.ts'
+import {
+  FIRST,
+  FROM,
+  LARGE,
+  LAST,
+  LETTER,
+  PAGES,
+  PARTS,
+  readyWith,
+  REPORT,
+  SMALL,
+  THREE,
+  WEEK,
+  type PartId,
+} from './table-content.ts'
 
 /** By its kind, whoever made it. */
 function made<T>(id: string, kind: new (...args: never[]) => T): T | null {
@@ -60,6 +74,9 @@ export function makesPage(onPart: (id: PartId) => void): Explains {
       const { small, big } = figure.turning.turns
       page.says(SMALL, countOf(small))
       page.says(LARGE, countOf(big))
+    } else if (page?.part === 'three') {
+      page.says(FIRST, countOf(figure.turning.turns.small))
+      page.says(LAST, countOf(figure.turning.turns.small))
     } else {
       const times = `${String(Math.round((24 / figure.turning.teeth) * 10) / 10)}×`
       page?.says('Slower', times)
@@ -69,7 +86,7 @@ export function makesPage(onPart: (id: PartId) => void): Explains {
   const about = { id: 'gears', name: 'How gears turn', file: 'How gears turn.txt' }
   const parts = { parts: PARTS, page: PAGES.push, from: FROM }
   const onAny = (id: string) => {
-    const part = PARTS.find((one) => one.id === id)?.id
+    const part = [...PARTS, THREE].find((one) => one.id === id)?.id
     if (part) onPart(part)
   }
   const page = new Explains(space, { ...about, ...parts, figure: seen(figure, reads), onPart: onAny })

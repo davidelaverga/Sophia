@@ -42,7 +42,8 @@ export abstract class Sheet<Is> implements Thing {
   readonly id: string
   name: string
   readonly el: HTMLElement
-  readonly wide: number
+  /** How wide it is laid out; more of it can need more. */
+  wide: number
   readonly made: Date
   readonly versions: Version<Is>[] = []
   at = -1

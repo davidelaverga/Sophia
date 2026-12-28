@@ -46,6 +46,28 @@ export function comesHome(turn: number): void {
   const { live, choices } = now()
   tells({ turn, lines: live.length - (choices.length > 0 ? 1 : 0) })
 }
+/**
+ * She goes with one into a project's room as far as what she says of what was brought there, and no further: others are there, and the talk of the room is
+ * another one. From which line on it is said there.
+ */
+let inRoom: number | null = null
+const GOES_ALONG = 20_000
+export function carriesToRoom(): void {
+  inRoom = now().live.length
+  tells(null)
+  clearTimeout(waits)
+  waits = setTimeout(leavesRoom, GOES_ALONG)
+}
+export const useInRoom = (): number | null => useSyncExternalStore(listen, () => inRoom)
+/** It was said, or one goes on from there: she hears nobody then. */
+export function leavesRoom(): void {
+  if (inRoom === null) return
+  if (now().talks) directorNow()?.ends()
+  clearTimeout(waits)
+  inRoom = null
+  tells(null)
+}
+
 /** It is there to be seen. */
 export const isShown = (): void => {
   seen = true
@@ -86,5 +108,6 @@ export const looksNow = (): Looks | null => looks
 goesWithAccount(() => {
   clearTimeout(waits)
   since = null
+  inRoom = null
   looks = null
 })

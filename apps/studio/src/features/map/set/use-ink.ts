@@ -55,10 +55,10 @@ function useFonts(): boolean {
   return fonts
 }
 
-/** How large the board is for someone at their seat; nothing where it isn't written on. */
-export function useBoardSize(on: boolean, talks: boolean): Size {
+/** How large the board is for someone at their seat; nothing where it isn't written on: a phone's only is where it `has` something of its own. */
+export function useBoardSize(on: boolean, has: boolean): Size {
   const place = useSetPlace()
-  const board = on && place && (place.which === 'wide' || talks) ? place : null
+  const board = on && place && (place.which === 'wide' || has) ? place : null
   const { w, h } = board ? boardOn(board) : { w: 0, h: 0 }
   return useMemo(() => ({ w: Math.round(w), h: Math.round(h) }), [w, h])
 }
@@ -114,15 +114,15 @@ function useLooks(tells: string): Looks {
   return looks
 }
 
-/** The page of the board, and it written there for as long as this is shown; `talks`: in the call it is on a phone's too. */
+/** The page of the board, and it written there for as long as this is shown; `inked`: the same on a phone too, where nothing is pressed on it. */
 export function useInk(
   stage: Stage,
   written: Written,
-  { on, talks, tells = '' }: { on: boolean; talks: boolean; tells?: string },
-): { page: Page | null; size: Size } {
+  { on, has, tells = '' }: { on: boolean; has: boolean; tells?: string },
+): { page: Page | null; inked: Page | null; size: Size } {
   const world = useWorld()
   const place = useSetPlace()
-  const size = useBoardSize(on, talks)
+  const size = useBoardSize(on, has)
   const fonts = useFonts()
   const [page, setPage] = useState<Page | null>(null)
   // What something she makes says of itself is in `tells`: the page of it is worked out when it is written.
@@ -172,5 +172,6 @@ export function useInk(
       roomNow()?.scene.writes(null)
     }
   }, [stage, shows, reads])
-  return { page: shows && reads ? page : null, size }
+  const inked = shows ? page : null
+  return { page: reads ? inked : null, inked, size }
 }

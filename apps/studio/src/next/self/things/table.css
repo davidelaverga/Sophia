@@ -110,7 +110,7 @@
 }
 
 /* ── It is tried ── */
-.self-thing:is(.self-tries, .self-works, .self-way) {
+.self-thing:is(.self-tries, .self-works, .self-way, .self-trip) {
   overflow: visible;
   border-radius: 0;
   background: none;
@@ -120,7 +120,7 @@
     background-color var(--vn-motion-duration-self-comes),
     box-shadow var(--vn-motion-duration-self-comes);
 }
-.self-thing:is(.self-tries, .self-works, .self-way)[data-mini] {
+.self-thing:is(.self-tries, .self-works, .self-way, .self-trip)[data-mini] {
   overflow: hidden;
   border-radius: var(--r, 74px);
   background-color: var(--hb-paper);
@@ -203,7 +203,7 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.self-thing.self-works input[type='range'] {
+.self-thing:is(.self-works, .self-trip) input[type='range'] {
   appearance: none;
   display: block;
   width: 100%;
@@ -218,7 +218,7 @@
   border-radius: 13px;
   cursor: pointer;
 }
-.self-works input[type='range']::-webkit-slider-thumb {
+:is(.self-works, .self-trip) input[type='range']::-webkit-slider-thumb {
   appearance: none;
   width: 18px;
   height: 18px;
@@ -226,7 +226,7 @@
   background: var(--self-knob);
   box-shadow: var(--vn-shadow-self-knob);
 }
-.self-works input[type='range']::-moz-range-thumb {
+:is(.self-works, .self-trip) input[type='range']::-moz-range-thumb {
   width: 18px;
   height: 18px;
   border: 0;

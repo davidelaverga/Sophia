@@ -1,0 +1,16 @@
+/* What someone brings into the room, on its way (goes-along.ts, Arrives.tsx): over both places, and under what is pressed. It is on neither of them, so it has
+   the measures that hold on all of the page (next/theme/panel.css). */
+.goes-along {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  border-radius: 22px;
+  box-shadow: var(--vn-shadow-panel);
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+.goes-along[data-there] {
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-panel) var(--vn-motion-easing-panel);
+}

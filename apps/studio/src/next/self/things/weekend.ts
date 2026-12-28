@@ -20,7 +20,14 @@ export type BlockContent = Omit<Block, 'sure'> & {
   sure?: boolean
   note?: string
   /** What it is on: a day out, or one there is little of. */
-  tint?: 'mint' | 'cream'
+  tint?: 'mint' | 'cream' | 'theirs'
+}
+/** Where its days are from: a calendar of theirs, there or missing. */
+export interface Source {
+  name: string
+  says: string
+  isThere?: boolean
+  acts?: readonly { label: string; run: () => void }[]
 }
 export interface WeekendContent extends About {
   /** Where, with whom and when. */
@@ -36,11 +43,15 @@ export interface WeekendContent extends About {
 export type Spot = Pick<Block, 'id' | 'day' | 'from' | 'sure'>
 
 const WIDE = 760
+/** Where a week and more of days are beside each other. */
+const MANY = { from: 6, wide: 1080 }
 /** How tall an hour is: by a finger, or by a pointer. */
 const hourTall = () => (window.innerWidth < 720 ? 39 : 30)
 const HEAD = 30
 /** What is said of one besides its name and its hour has room only in one as tall as this. */
 const ROOM = 60
+/** And under this there is room for its name on one line. */
+const LINE = 42
 /** Further than this it is a drag, and not a press. */
 const DRAG = 4
 const ARROWS: ReadonlyMap<string, { day: number; from: number }> = new Map([
@@ -61,13 +72,35 @@ export class Weekend extends Sheet<readonly Spot[]> {
   private readonly there = new Set<string>()
   protected readonly grid = make('div', { class: 'self-days' })
   private readonly lay = make('div', { class: 'self-blocks' })
+  private readonly from = make('div', { class: 'self-from-where', hidden: true })
 
   constructor(space: Space, content: WeekendContent) {
     super(space, content, 'self-weekend', content.wide ?? WIDE)
     this.tall = content.tall ?? hourTall()
     const words = [make('h2', {}, content.name), make('p', { class: 'self-sub' }, content.of)]
-    this.el.append(make('div', { class: 'self-in' }, ...words, this.grid))
+    this.el.append(make('div', { class: 'self-in' }, ...words, this.from, this.grid))
     this.lays(content)
+  }
+  /** What it rests on, and what can be done where that is missing; null where there is nothing to say of it. */
+  restsOn(is: Source | null): void {
+    this.from.hidden = is === null
+    if (!is) return
+    const acts = (is.acts ?? []).map(({ label, run }) => {
+      const button = make('button', { type: 'button' }, label)
+      button.addEventListener('click', run)
+      return button
+    })
+    this.from.toggleAttribute('data-there', is.isThere === true)
+    this.from.replaceChildren(make('p', { role: 'status' }, make('strong', {}, is.name), ` ${is.says}`), ...acts)
+    this.space.sized()
+  }
+  /** Some more days beside those there are: each part goes to where its day is by now. */
+  grows(is: Pick<WeekendContent, 'days' | 'hours' | 'blocks'>): void {
+    const isMany = is.days.length >= MANY.from
+    this.el.toggleAttribute('data-many', isMany)
+    if (isMany) this.wide = MANY.wide
+    this.lays(is)
+    this.space.sized()
   }
   /** The days and what is in them; a part that was there before is the same one, and goes to where it stands now. */
   protected lays({ days, hours, blocks }: Pick<WeekendContent, 'days' | 'hours' | 'blocks'>): void {
@@ -176,11 +209,14 @@ export class Weekend extends Sheet<readonly Spot[]> {
       el.toggleAttribute('data-on', this.there.has(b.id))
       el.toggleAttribute('data-unsure', !b.sure)
       el.toggleAttribute('data-short', b.len * this.tall < ROOM)
+      el.toggleAttribute('data-line', b.len * this.tall < LINE)
       this.says(b.id, this.whenOf(b))
     }
   }
   /** When it is, and how sure that is. */
   protected whenOf(b: Readonly<Block>): string {
+    // Between many days there is room for when it begins.
+    if (this.days.length >= MANY.from) return clock(b.from)
     return b.sure ? `${clock(b.from)} to ${clock(b.from + b.len)}` : `${clock(b.from)}, not checked`
   }
 

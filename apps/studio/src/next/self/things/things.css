@@ -435,6 +435,55 @@
   background: var(--self-note);
   box-shadow: var(--vn-shadow-self-edge);
 }
+.self-blocks .self-block[data-tint='theirs'] {
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-theirs);
+}
+/* What it rests on is said once, over it, with what can be done where that is missing. */
+.self-weekend .self-from-where {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 16px;
+  background: var(--self-day);
+  font-size: var(--self-text-label);
+}
+.self-weekend .self-from-where[hidden] {
+  display: none;
+}
+.self-from-where strong {
+  font-weight: var(--self-strong);
+}
+.self-made .self-from-where button {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+  font-weight: var(--self-strong);
+  white-space: nowrap;
+}
+.self-weekend[data-many] .self-days {
+  gap: 8px;
+}
+.self-weekend[data-many] :is(.self-block, .self-day h3) {
+  font-size: var(--self-text-note);
+}
+.self-weekend[data-many] .self-block {
+  margin: 0 2px;
+  padding: 6px 8px;
+}
+/* An hour of one of many days has room for one line: its name, as far as it goes. */
+.self-weekend[data-many] .self-block[data-line] strong {
+  flex: none;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .self-blocks .self-block[data-kind='train'] {
   background: var(--self-train);
   color: var(--self-train-ink);

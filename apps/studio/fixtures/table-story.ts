@@ -16,6 +16,13 @@ import { follow, settles } from './table-knows.ts'
 import { wants } from './table-says.ts'
 import { clean } from './table-words.ts'
 import { explains, tries } from './table-explains.ts'
+import { goesThere, looksAtWeek, wayAsked } from './table-away.ts'
+import { makesCard, postNow, readiesMail } from './table-card.ts'
+import { talkOf } from './table-chat.ts'
+import { besideABelt, threeInARow } from './table-grows.ts'
+import { showsInRoom } from './table-room.ts'
+import { linkIn } from './table-addresses.ts'
+import { brings, linkNow, readsLink } from './table-link.ts'
 import { finds, tellsInes } from './table-goes.ts'
 import { tellsPaint, tellsReady } from './table-looks.ts'
 import { readies } from './table-ready.ts'
@@ -56,32 +63,88 @@ async function cutsAgain(a: Going): Promise<void> {
   settles()
   await tells('z18', a, { sheet: tab('ready'), half: tab('week') })
 }
+/** She answers, and nothing on the table is another by it. */
+const onlyTalks = async (a: Going): Promise<void> => {
+  await tells('z28', a)
+}
 const NOTHING = /(?!)/u
 const STEPS: readonly Step[] = [
   { says: 'y1', is: /\bexplain\b|\bhow .*gears?.* (?:work|turn)|something that turns|turns seven/iu, run: explains },
   { says: 'y2', is: /\btry (?:it|that|this)?\s?(?:for )?myself|\blet me try|\bin 3d\b|\bteach me/iu, run: tries },
-  { says: 'y3', is: /\bways\b|could look|designs?\b|directions?\b/iu, run: showsWays },
+  { says: 'y12', is: /\bthree (?:gears|of them)\b|\b(?:a )?third (?:gear|one)\b/iu, run: threeInARow },
+  { says: 'y13', is: /\b(?:belt|chain|pulleys?)\b/iu, run: besideABelt },
+  { says: 'y3', is: /\bways\b(?! there)|could look|designs?\b|directions?\b/iu, run: showsWays },
   {
     says: 'y4',
     is: /\bbuild (?:me|it|the|a)\b|\bprototype\b|\bmake (?:me )?(?:the|a) toy\b/iu,
     run: (a, said) => builds(named(said))(a),
+  },
+  {
+    says: 'y14',
+    is: /\b(?:will he|he.?ll) like\b/iu,
+    run: onlyTalks,
     waits: { for: () => broughtNow() !== null, most: 8000 },
   },
   { says: 'y5', is: NOTHING, run: likeHisKite, waits: { for: hasLookedBack, most: 5200 } },
-  { says: 'y10', is: NOTHING, run: (a) => turnsAt(2, a) },
-  { says: 'y6', is: /\bwhich paint|\bsafe\b.*\bpaint|\bpaint\b.*\bsafe|look up/iu, run: tellsPaint },
+  {
+    says: 'y10',
+    is: NOTHING,
+    run: (a) => turnsAt(2, a),
+    // A page is brought by hand, for an address isn’t said aloud.
+    waits: { for: () => !brings.link || linkNow() !== null, most: 16_000 },
+  },
+  { says: 'y6', is: /\bwhich paint|\bsafe\b.*\bpaint|\bpaint\b.*\bsafe|look up|\breport\b/iu, run: tellsPaint },
   {
     says: 'y7',
     is: /\btell in[eé]s|\bwrite (?:to|a letter)|\bfind (?:me )?a day|\bwhen (?:can|do|should) i\b/iu,
     run: tellsInes,
     waits: { for: () => (weekNow()?.versions.length ?? 0) > 1, most: 4200 },
   },
+  {
+    says: 'y15',
+    is: /\bhow (?:do|can|should) (?:i|we) (?:get|go)\b|\bways there\b|\btrain or\b/iu,
+    run: async (a) => {
+      await goesThere(a)
+      await looksAtWeek(a)
+    },
+  },
+  {
+    says: 'y16',
+    is: /\b(?:post|birthday )?card\b.*\b(?:letter|front|name|picture)\b|\bletter\b.*\bcard\b|\bpostcard\b/iu,
+    run: makesCard,
+  },
+  {
+    says: 'y17',
+    is: /\bsend\b|\be-?mail\b/iu,
+    run: readiesMail,
+    waits: { for: () => postNow()?.goes === 'gone', most: 6500 },
+  },
   { says: 'y8', is: /\bready\b|\bpackage\b|\b(?:draw|make|print) .*sheets?\b|\bprepare it\b|claude/iu, run: readies },
   { says: 'y11', is: NOTHING, run: cutsAgain },
-  { says: 'y9', is: NOTHING, run: finds },
+  { says: 'y9', is: NOTHING, run: finds, waits: { for: () => false, most: 2600 } },
+  {
+    says: 'y18',
+    is: /\b(?:in|to|into) the (?:room|project)\b|\bshow (?:it to )?(?:tom[aá]s|the team|everyone|the others)\b/iu,
+    run: showsInRoom,
+  },
 ]
 /** What is said may have a word of several: the one it can only be comes first. */
-const FIRST: readonly LineId[] = ['y7', 'y8', 'y6', 'y3', 'y4', 'y2', 'y1']
+const FIRST: readonly LineId[] = [
+  'y18',
+  'y17',
+  'y16',
+  'y15',
+  'y12',
+  'y13',
+  'y14',
+  'y7',
+  'y8',
+  'y6',
+  'y3',
+  'y4',
+  'y2',
+  'y1',
+]
 /** One of its lines, however it ends. */
 const exactly = (text: string): Step | undefined => STEPS.find(({ says }) => clean(LINES[says].text) === clean(text))
 const begun = (text: string): Step | undefined =>
@@ -119,17 +182,23 @@ export const tableCorrected = (): void => doing(goesOn)
  * of its parts begun. Where it is none of that she doesn’t do something else: she says what she can.
  */
 export function takesOfTable(text: string): (() => void) | null {
-  const line = exactly(text)
+  // What goes out to others is asked before anything else, or it would only be opened.
+  const line = exactly(text) ?? STEPS.find(({ says, is }) => says === 'y18' && is.test(text))
   const said = line ? null : wants(text, thereNow())
   // What isn’t there yet is begun where it is asked for, and only then said not to be there.
   const step = line ?? (said === null || said[0]?.does === 'missing' ? begun(text) : undefined)
   const meant = step ? null : said
+  const [link, chat] = [linkIn(text), talkOf(clean(text))]
+  const way = line ? null : wayAsked(clean(text))
   return act(async (a) => {
     await thinks(a, 420)
-    if (step) {
+    if (link) await readsLink(link, a)
+    else if (way) await way(a)
+    else if (step) {
       went.add(step.says)
       await step.run(a, text)
     } else if (meant) await does(meant, a)
+    else if (chat) await chat(a)
     else {
       // With all of it spread out, what she says would be under it.
       toNow()

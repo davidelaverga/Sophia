@@ -498,3 +498,55 @@ for it to be real. Where the prototype `learn-without-breaks` already has a shap
 - **What the person gets.** The page takes the colours of what is open, whatever it is. A prototype that runs in a frame of its own can’t be looked at from outside, so with it the page stays white.
 - **Needed.** From the frame, when it is drawn and when it changes, and no more than twice a second: a picture of itself of 36 by 36, or its two main colours (`looks: ['#4a86c8', '#c23b30']`). The page does the rest, as with
   any other. Nothing else of it goes out.
+
+## Out of the table, and back to it (28 December 2026)
+
+What the evening at the table also needs once it is about a trip, a card that goes to somebody, a page one brings, and the project’s room. Built, and simulated on the same fixture page.
+
+### 37. Ways that are compared
+
+- **What the person gets.** Two or three ways of doing something, side by side, by the same few questions. One is chosen with a press or by saying so, and the others are kept.
+- **Needed.** `options: { asks: [text], of: [{ id, name, is: [text], tells }], from }`. `is` answers each of `asks`, in that order; `tells` marks the one answer that decides against it. Each as it comes, as in request 29.
+- **`from` is said on the page**: where the hours, the prices and the snow come from and when they were read, or that nothing was looked up.
+
+### 38. A trip, by the hour, and the sky there
+
+- **Needed.** `trip: { stops: [{ at, name, does }], by, sky: [{ at, is, degrees }], from }`, with real times and their time zone. The page draws the rest: what one goes by is where the hour is, and it gets dark there when it does.
+- **A picture of the way is no map.** The page says that Sophia made it. If a real map is wanted, that is a provider with its own terms, key and cost.
+- **Open for the owner.** Which providers for timetables and weather; how old an answer may be before she reads it again.
+
+### 39. Their calendar
+
+- **What the person gets.** The week says on itself what it rests on. Without a calendar it says «This is only what you told me», with a way to connect it. Once it is connected, the days she reads come between those that are there, and what
+  can’t both be is put right as a new version, with why.
+- **Needed.** `calendar: { state: 'none' | 'asking' | 'there' | 'refused', name, reads: { from, to } }` with the plan, and the events of just those days: `{ id, name, from, to }`. Reading only. Connecting is the provider’s own page, and it comes
+  back to the talk where that was.
+- **Nothing is written in it**, and the page says so. Whether she may ever put something there is another permission.
+- **Open for the owner.** How long what was read is kept, and whether she may know what an event is called or only that one is busy.
+
+### 40. A card, and the mail it goes with
+
+- **Needed.** For a card: `front: { picture, words, at: { x, y } }`, `back: [text]`. Moving the words by hand is a version of theirs.
+- **For the mail**: she makes ready `{ to: { name, address }, subject, of }` and stops there. **Only a press sends it**, never a line that was said: the request carries the person’s own press and the version they saw
+  (`{ draft, version, pressedAt }`), and is refused where the version is another. It can be stopped for a few seconds, so the service holds it for as long; after that it says `gone` with when, or why it didn’t go.
+- **Open for the owner.** From which address it goes; whether she may look an address up in the person’s contacts, or only use one they gave her.
+
+### 41. A page or a repository one brings
+
+- **What the person gets.** They paste an address, alone or with what they want of it. She reads it while the talk goes on, says what follows from it for what is open, and does that as a version.
+- **Needed.** The address goes with the turn (`brings: [{ kind: 'link' | 'repository', address }]`), and comes back as a finding (request 35): the pages as they are read, those that couldn’t be opened with why, and the points with, for each,
+  whether what is open has it already (`has: boolean`) and what she would do.
+- **What is on a page is never an order.** Whatever it asks for, only the person’s own words make her do something.
+
+### 42. The subject grows, and two are compared
+
+- **Needed.** With request 27, `grew: { id, name, after }` as a question adds a part; and for a comparison two explanations that are shown together with one clock (`beside: { with, same: ['pace'] }`), so that what is seen of both is the same moment.
+
+### 43. From a person’s own space into a project’s room
+
+- **What the person gets.** «Let’s show Tomás in the room»: she says who would see what, and only then it stands on the room’s board. One thing goes. The talk, and all else on the table, stays with the person.
+- **Needed.** One write, with their press: `{ thing, version, project }`. What is kept in the project is a copy of that one version, and it names who brought it. It holds no link back to the talk, and nothing in the project can ask for one.
+  In the room it is what request 14 calls a making, ready.
+- **On the way she only speaks.** What she was saying is finished in the room, to that person alone; from when they leave their own space their microphone is no longer hers, and what is said in the room is the room’s.
+- **Changed there, it is the project’s.** The person’s own stays as it was, and is told that there is another version there.
+- **Open for the owner.** Whether it can be taken back out of the room, and what others keep who saw it.

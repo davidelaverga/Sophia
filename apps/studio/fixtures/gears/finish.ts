@@ -58,15 +58,23 @@ export interface Look {
   big: string | null
   /** Its teeth have no paint on them, whatever is painted. */
   bare: boolean
+  /** The small one has a handle to be turned by. */
+  handle: boolean
 }
-export const PLAIN: Look = { base: 'wood', small: null, big: null, bare: false }
-export const written = ({ base, small, big, bare }: Look): string =>
-  [base, small && `small:${small}`, big && `big:${big}`, bare && 'bare'].filter(Boolean).join(' ')
+export const PLAIN: Look = { base: 'wood', small: null, big: null, bare: false, handle: false }
+export const written = ({ base, small, big, bare, handle }: Look): string =>
+  [base, small && `small:${small}`, big && `big:${big}`, bare && 'bare', handle && 'handle'].filter(Boolean).join(' ')
 export function lookFrom(line: string): Look {
   const [base = 'wood', ...others] = line.split(' ')
   const paint = (of_: PartId) => others.find((one) => one.startsWith(`${of_}:`))?.slice(of_.length + 1) ?? null
   const known = (['card', 'clear'] as const).find((one) => one === base) ?? 'wood'
-  return { base: known, small: paint('small'), big: paint('big'), bare: others.includes('bare') }
+  return {
+    base: known,
+    small: paint('small'),
+    big: paint('big'),
+    bare: others.includes('bare'),
+    handle: others.includes('handle'),
+  }
 }
 
 /* ── The paint on one of them ── */

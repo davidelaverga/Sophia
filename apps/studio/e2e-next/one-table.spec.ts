@@ -42,7 +42,9 @@ for (const size of [SIZES[0], SIZES[2], SIZES[3]])
     await gear.focus()
     for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowRight')
     await expect(reading(page, 'turns', 'Big gear')).toHaveText('2.1 turns')
-    await expect(now(page).last()).toContainText('less than half as far', LONG)
+    await expect(now(page).last()).toContainText('exactly three turns', LONG)
+    await press(page, 'Eight teeth')
+    await expect(reading(page, 'turns', 'Big gear')).toHaveText('1 turn', LONG)
     await done(page)
     await still(page)
   })
@@ -64,7 +66,9 @@ test('the small gear goes with the hand that turns it, and the big one with that
   await expect(reading(page, 'turns', 'Small gear')).not.toHaveText('0 turns')
   await press(page, 'Turn it for me')
   await expect(reading(page, 'turns', 'Small gear')).toHaveText('5 turns', LONG)
-  await expect(now(page).last()).toContainText('you saw that before you counted it', LONG)
+  await expect(
+    page.locator('.self-said').filter({ hasText: 'you saw that before you counted it' }).last(),
+  ).toBeAttached(LONG)
 })
 
 for (const size of [SIZES[0], SIZES[3]])
