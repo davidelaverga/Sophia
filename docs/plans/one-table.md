@@ -12,7 +12,7 @@ is safe; takes its colour from a picture of his kite; writes to his mother and f
 It is the same two gears all the way. The drawing on the page rises and is the model one turns; the picture that is chosen is what the toy is
 built on; the toy is at the head of the letter; and it lies down again as the sheets one cuts along. Nothing is swapped for another thing.
 
-`/personal?work=lost&clean=1&scene=1&fx=map,map=many,map=at-11,self=table`, then Simulation, “Play it through”.
+`/personal?demo=1&work=lost&clean=1&scene=1&fx=map,map=many,map=at-17,self=table`, then Simulation, “Play it through”; or write any of it.
 
 ## The rules
 
