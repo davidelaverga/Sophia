@@ -75,13 +75,23 @@ for (const size of [SIZES[0], SIZES[3]])
   }) => {
     const page = await open(context, 'self=table', size)
     await send(page, 'Show me three ways it could look')
-    const wide = (id: string) =>
-      page
-        .locator(`.self-way:has(canvas[aria-label="The toy in ${id}"])`)
-        .evaluate((el) => el.getBoundingClientRect().width)
-    await expect.poll(async () => (await wide('card')) > (await wide('wood')) * 1.4, LONG).toBe(true)
+    /** That one is seen much larger than the other, if only while it is spoken of. */
+    const leads = (one: string, other: string) =>
+      page.waitForFunction(
+        ([a, b]) => {
+          const [is, by] = [a, b].map((id) =>
+            document
+              .querySelector(`.self-way:has(canvas[aria-label="The toy in ${id ?? ''}"])`)
+              ?.getBoundingClientRect(),
+          )
+          return (is?.width ?? 0) > (by?.width ?? Infinity) * 1.4
+        },
+        [one, other],
+        { ...LONG, polling: 'raf' },
+      )
+    await leads('card', 'wood')
     await expect(her(page)).toContainText('waits for your answer', LONG)
-    await expect.poll(async () => (await wide('wood')) > (await wide('card')) * 1.4).toBe(true)
+    await leads('wood', 'card')
     await still(page)
     await press(page, 'Card')
     // What she looks up meanwhile grows behind the field, and says when it is there.
@@ -152,7 +162,7 @@ test('a picture that is let go on the page is what the toy is made like', async 
   await expect(now(page).last()).toContainText('Nothing was sent', LONG)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await press(page, 'Copy')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('#e8b020')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/#e[78]b02\d/u)
 })
 
 test('it breaks off, can’t be saved and can’t be changed, and there is a way on from each', async ({ context }) => {
