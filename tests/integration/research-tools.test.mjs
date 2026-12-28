@@ -41,6 +41,8 @@ test('a research attempt reads its task, writes a draft and pays for each model 
       ['sophia-html-designer-v1', 'research-sol-medium-v1'],
       ['sophia-research-md-v1', 'research-sol-medium-v1'],
       ['sophia-research-pdf-v1', 'research-sol-medium-v1'],
+      ['sophia-slides-designer-v1', 'research-sol-medium-v1'],
+      ['sophia-slides-review-v1', 'research-sol-medium-v1'],
       ['sophia-source-review-v1', 'source-review-luna-high-v1'],
       // Private readiness includes the opt-in M3 producer pair. This research attempt still uses its own role.
       ['sophia-static-design-v1', 'research-sol-medium-v1'],
