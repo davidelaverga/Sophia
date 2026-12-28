@@ -167,11 +167,30 @@ function fitted(items: readonly Item[], heights: readonly number[], room: number
   const hers = items.findLastIndex(({ who }) => who === 'sophia')
   const [el, h = 0] = [items[hers]?.el, all[hers]]
   if (!el || more() <= 0) return all
-  all[hers] = Math.min(h, Math.max(SEEN, h - more()))
+  // No line of it is cut through: it is rolled by whole ones.
+  const line = Number.parseFloat(getComputedStyle(el.querySelector('p') ?? el).lineHeight) || 1
+  all[hers] = Math.min(h, Math.max(1, Math.floor(Math.max(SEEN, h - more()) / line)) * line)
   el.style.maxHeight = `${String(all[hers])}px`
   el.toggleAttribute('data-rolls', true)
   el.scrollTop = wasAt.get(el) ?? 0
   return all
+}
+/** Nobody’s words: what there is to begin with. */
+const isBegin = (item: Item): boolean => item.who === null
+/** Rather said smaller than cut; and where there is no room even so, what there is to begin with is out of the way: one has begun. */
+function wholeIn(
+  now: readonly Item[],
+  room: number,
+  tall: (item: Item, isSmall: boolean) => number,
+): readonly number[] {
+  const isOver = (all: readonly number[]) => all.reduce((n, h) => n + h + GAP, 0) > room
+  for (const item of now) if (isBegin(item)) item.el.removeAttribute('data-away')
+  const whole = now.map((item) => tall(item, false))
+  if (!isOver(whole)) return whole
+  const small = now.map((item) => tall(item, true))
+  if (!isOver(small)) return small
+  for (const item of now) if (isBegin(item)) item.el.toggleAttribute('data-away', true)
+  return small.map((h, i) => (now[i] && isBegin(now[i]) ? -GAP : h))
 }
 /** What is by her name is as it will be seen before it is measured. */
 function sets(her: HTMLElement, align: Laid['align'], width: string): void {
@@ -439,14 +458,22 @@ function alone(c: Asked, { at, foot, shelf, over, floor, now: all }: Standing): 
   const now = saysOf(c, all)
   const w = Math.min(c.w - (c.phone ? 44 : 120), 760)
   const long = now.some((item) => item.long)
-  const sizeOf = (item: Item): Size => (item.who === 'sophia' ? (long ? 'read' : 'big') : 'said')
-  const whole = now.map((item) => measure(item.el, w, sizeOf(item)))
+  const sizeOf = (item: Item, isSmall: boolean): Size =>
+    item.who === 'sophia' ? (long || isSmall ? 'read' : 'big') : 'said'
   sets(c.her, 'center', '')
   c.choices.style.width = `${String(w)}px`
-  const choices = shows(c.choices) ? c.choices.offsetHeight + 24 : 0
   const [room, card] = [floor - 20, c.her.offsetHeight + 22]
   const [least, most] = [isLow(c) ? 20 : c.phone ? 34 : 46, c.phone ? 66 : 96]
-  const heights = fitted(now, whole, room - card - choices - 2 * least - 34)
+  const its = shows(c.choices) ? c.choices.offsetHeight + 24 : 0
+  // Where one writes so much that there is no room for them, what there is to begin with is out of the way: one has begun.
+  const choices = its > room - card - 2 * least - 34 - SEEN ? 0 : its
+  c.choices.toggleAttribute('data-away', its > 0 && choices === 0)
+  const has = room - card - choices - 2 * least - 34
+  const heights = fitted(
+    now,
+    wholeIn(now, has, (item, isSmall) => measure(item.el, w, sizeOf(item, isSmall))),
+    has,
+  )
   const words = heights.reduce((n, h) => n + h + GAP, 0) + choices
   const r = clamp((room - words - card - 40) / 2, least, most)
   const top = Math.max(10, (room - words - card - 2 * r - 24) * 0.46)
@@ -568,8 +595,11 @@ function aside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid 
 
 /** The way to everything stands over the field: where nothing is put away, it would be on the sheet. */
 const overField = ({ more }: Asked, shelf: number) => (more && shelf === 0 ? OVER - 18 : 0)
-/** From where she begins to under the lights round her, beside a card. */
-const ROUND_HER = 70
+/** How large it is said at the side of a sheet. */
+const sideSize = ({ who, long }: Item, isSmall: boolean): Size =>
+  who === 'sophia' && !long && !isSmall ? 'middle' : 'small'
+/** What is said begins under her light, with some room for its glow. */
+const UNDER_HER = 62
 /** Something is open: it has the middle, she and what is said stand at its left, and what one can do with it at its right. */
 function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid {
   const { open } = c
@@ -588,18 +618,17 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
   rolls(c.margin, isLow(c) ? floor - y : null)
   sets(c.her, 'left', `${String(col - 74)}px`)
   c.choices.style.width = `${String(col)}px`
-  // Under the lights that go round her, which are seen as far as this.
-  let down = from + Math.max(ROUND_HER, c.her.offsetHeight + 18)
+  let down = from + Math.max(UNDER_HER, c.her.offsetHeight + 18)
   const says = saysOf(c, now)
-  const whole = says.map((item) => measure(item.el, col, item.who === 'sophia' && !item.long ? 'middle' : 'small'))
   const asks = shows(c.choices) ? c.choices.offsetHeight + 16 : 0
-  const heights = fitted(says, whole, room - down - asks)
+  const has = room - down - asks
+  const whole = wholeIn(says, has, (item, isSmall) => measure(item.el, col, sideSize(item, isSmall)))
+  const heights = fitted(says, whole, has)
   for (const [i, item] of says.entries()) {
     at.set(item, { x: x0, y: down, o: 1 })
     down += (heights[i] ?? 0) + GAP
   }
   return {
-    // There is room round her for the lights that go there while she is at work.
     orb: { x: x0 + 26, y: from + 24, r: 22 },
     her: { x: x0 + 70, y: from + 6 },
     at,
@@ -624,7 +653,7 @@ function atLeft(c: Asked, { floor, now }: Standing, { x, w, y, asks: isUnder = t
   const at = new Map<Item, Place>()
   sets(c.her, 'left', `${String(w - 74)}px`)
   c.choices.style.width = `${String(w)}px`
-  let down = y + Math.max(ROUND_HER, c.her.offsetHeight + 18)
+  let down = y + Math.max(UNDER_HER, c.her.offsetHeight + 18)
   const says = saysOf(c, now)
   const whole = says.map((item) => measure(item.el, w, item.who === 'sophia' && !item.long ? 'middle' : 'small'))
   const asks = isUnder && shows(c.choices) ? c.choices.offsetHeight + 16 : 0

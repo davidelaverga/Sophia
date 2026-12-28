@@ -237,3 +237,12 @@ function foundNone(card: LivePhotos, is: Seeing, before: string | null): void {
     `I found no real photo of ${is.name || 'it'} that I can show.${why}${link}`,
   )
 }
+/** The same ones as before the page was left (live-kept.ts). */
+export function photosAgain(is: Seeing): LivePhotos {
+  many += 1
+  const card = new LivePhotos(space, `photos-${String(many)}`)
+  adds(card)
+  void card.becomes(is)
+  card.keep('sophia', 'As you left it')
+  return card
+}

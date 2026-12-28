@@ -39,12 +39,17 @@ export class LiveWeather extends Sheet<Weather> {
     this.short.textContent = `${is.short.charAt(0).toUpperCase()}${is.short.slice(1)}.`
     const each = is.hours.length > MANY ? is.hours.filter((_, i) => i % 2 === 0) : is.hours
     this.hours.replaceChildren(...each.map((one) => hourOf(one, true)))
-    const at = new Date()
+    const at = new Date(this.toldAt || Date.now())
+    // Kept from another day, it says so: a forecast grows old.
+    const day =
+      at.toDateString() === new Date().toDateString()
+        ? ''
+        : ` on ${at.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')}`
     const { source } = is
     this.foot.replaceChildren(
       'Forecast: ',
       source ? make('a', { href: source.url, target: '_blank', rel: 'noreferrer noopener' }, source.name) : '',
-      `, looked up at ${clock(at.getHours() + at.getMinutes() / 60)}.`,
+      `, looked up${day} at ${clock(at.getHours() + at.getMinutes() / 60)}.`,
     )
     this.space.sized()
   }
@@ -77,10 +82,20 @@ let many = 0
 export function showsWeather(is: Weather): LiveWeather {
   const there = cardOf(is)
   const card = there ?? new LiveWeather(`weather-${String((many += 1))}`)
-  card.becomes(is)
   card.toldAt = Date.now()
+  card.becomes(is)
   if (!there) adds(card)
   opens(card.id)
+  card.keep('sophia', `The forecast for ${is.when}`)
+  return card
+}
+/** The same forecast as before the page was left, with when it was looked up (live-kept.ts). */
+export function weatherAgain(is: Weather, toldAt: number): LiveWeather {
+  many += 1
+  const card = new LiveWeather(`weather-${String(many)}`)
+  card.toldAt = toldAt
+  card.becomes(is)
+  adds(card)
   card.keep('sophia', `The forecast for ${is.when}`)
   return card
 }

@@ -39,6 +39,29 @@ export function atOf(p: Piece): string | null {
   if (p.changing.length > 0) return 'Changing it'
   return p.state in AT ? (p.reading ? asSaid(p.reading) : (AT[p.state] ?? '')) : null
 }
+/** A piece as it was kept (live-board.ts): only what tells whether there is anything of it. */
+export interface KeptPiece {
+  id: string
+  kind?: string
+  state?: string
+  versions?: readonly unknown[]
+  directions?: readonly unknown[]
+  text?: string
+  pages?: { pages?: readonly unknown[] } | null
+}
+/** The page was left before there was anything of it. Nothing of that comes back: the board could say nothing of it, and would then fail at all that is asked. */
+export function hasAny({ kind, state, versions = [], directions = [], text = '', pages }: KeptPiece): boolean {
+  if (kind === 'explain') return (pages?.pages?.length ?? 0) > 0
+  return state !== 'stopped' || versions.length > 0 || directions.length > 0 || text !== ''
+}
+/** What went wrong inside a program is no reason anyone understands. */
+const INSIDE =
+  /undefined|\bnull\b|is not (?:a function|defined|iterable)|JSON|token|Failed to fetch|NetworkError|reading '/iu
+const FAILED = 'That did not work. '
+const plainly = (says: string): string =>
+  says.startsWith(FAILED) && INSIDE.test(says)
+    ? 'That didn’t work, and nothing was changed. Try it once more, or say it another way.'
+    : says
 const SPECIALIST =
   'A specialist works on it in the background, here a stand-in. The report comes in two or three minutes; go on with anything else.'
 /**
@@ -46,7 +69,7 @@ const SPECIALIST =
  * meanwhile waits by its name under what is open, unless it is that.
  */
 export function told(says: string, open: string | null): string {
-  const here = says
+  const here = plainly(says)
     .replace(SPECIALIST, 'I’m working on it, and it takes a minute or two. We can go on with anything else meanwhile.')
     .replace(' In this test page a stand-in does it, not the real one.', '')
     .replace('waits in the project', 'waits below')

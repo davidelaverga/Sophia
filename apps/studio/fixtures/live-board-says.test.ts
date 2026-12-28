@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { atOf, footOf, kindOf, nameOf, newsOf, told, wentWell } from './live-board-says.ts'
+import { atOf, footOf, hasAny, kindOf, nameOf, newsOf, told, wentWell } from './live-board-says.ts'
 import type { Piece, PieceVersion } from './live-board-types.ts'
 
 const piece = (is: Partial<Piece> = {}): Piece => ({
@@ -75,4 +75,18 @@ test('what the board says is said as it is here', () => {
   assert.equal(told(done, 'Gears'), 'The report “Tides” is finished and waits below.')
   assert.equal(told(done, 'Tides'), 'The report “Tides” is finished.')
   assert.equal(told('Its plan comes on the board first.', null), 'Its plan comes on the table first.')
+})
+
+test('of what was hardly begun nothing comes back', () => {
+  assert.equal(hasAny({ id: '1', kind: 'explain', state: 'stopped', pages: { pages: [] } }), false)
+  assert.equal(hasAny({ id: '1', kind: 'explain', state: 'ready', pages: { pages: [{}] } }), true)
+  assert.equal(hasAny({ id: '1', kind: 'proto', state: 'stopped' }), false)
+  assert.equal(hasAny({ id: '1', kind: 'proto', state: 'stopped', versions: [{}] }), true)
+  assert.equal(hasAny({ id: '1', kind: 'report', state: 'ready', text: 'Tides' }), true)
+})
+test('what went wrong inside a program isn’t read out', () => {
+  const inside = "That did not work. Cannot read properties of undefined (reading 'part')"
+  assert.match(told(inside, null), /^That didn’t work, and nothing was changed/u)
+  const reason = 'That did not work. The limit for today is reached.'
+  assert.equal(told(reason, null), reason)
 })

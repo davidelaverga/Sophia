@@ -127,6 +127,19 @@ describe('who is asked', () => {
     const is = traveller({ key: '', get: answers({ 'geocoding-api': { results } }), now })
     assert.equal((await is.locates('Turin, Piedmont, Italy')).lat, 45)
   })
+  it('is in the country they named, in whatever language, or nowhere', async () => {
+    const abroad = [{ name: 'Génova', latitude: 4.2, longitude: -75.8, country: 'Colombia', country_code: 'CO' }]
+    const home = [{ name: 'Genoa', latitude: 44.4, longitude: 8.9, country: 'Italy', country_code: 'IT' }]
+    const finds = (results) => traveller({ key: '', get: answers({ 'geocoding-api': { results } }), now })
+    assert.equal(await finds(abroad).locates('Génova, Italia'), null)
+    assert.equal((await finds([...abroad, ...home]).locates('Génova, Italia')).lat, 44.4)
+    // No country was named: the larger of them.
+    const two = [
+      { name: 'Springfield', latitude: 1, longitude: 1, country: 'United States', population: 60_000 },
+      { name: 'Springfield', latitude: 2, longitude: 2, country: 'United States', population: 160_000 },
+    ]
+    assert.equal((await finds(two).locates('Springfield')).lat, 2)
+  })
   it('is a museum too, and a town by either of its names, only where they said it is', async () => {
     const one = (name, city, country, lng, lat) => ({
       properties: { name, city, country },

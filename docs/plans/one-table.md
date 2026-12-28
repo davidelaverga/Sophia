@@ -136,3 +136,18 @@ what its tests are about (`table-says.test.ts`).
 All that is said and found, the times things take (a painting takes about 30 seconds, a prototype 3 minutes), the voice, the paper on
 paint, the days, the train, the snow, the sky, the calendar, the page that is pasted, the mail (nothing is sent) and who is in the room. The gears are drawn by the page (`fixtures/gears/`), and what is cut along is their real outline. What the
 backend would have to give is in `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`, requests 26 to 43.
+
+## Her work is seen from within
+
+For a day two lights went round her while anything ran (c79a6d938), so that one saw that she goes on with something while she talks. They are gone, by Luis's
+decision of 28 December 2026, and nothing takes their place round her:
+
+- A line drawn round her takes from her what makes her clean. The rings that come and go with a voice stay: they are the voice.
+- It said again what is said better now. Her light goes over the sheet as she makes it, and by her name stands what she is at.
+- It was the only sign of one state, that something runs while she rests, speaks or listens; and a ring looks the same whatever it is she does.
+
+So it is told by the glass itself. At work it turns from its heart, and more of a colour runs through it: blue as she thinks, turquoise as she looks something up,
+warm as she makes something. While she rests she has that colour altogether; while she speaks or listens it runs through the colour of that. What is wrong is never
+coloured over: with no connection, or a microphone that was lost, she looks as that does.
+
+Each step of a talk changes her for the eye: `feels.test.ts` measures it, for speaking and waiting for an answer had come to look the same.

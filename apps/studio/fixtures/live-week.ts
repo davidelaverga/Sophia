@@ -914,3 +914,21 @@ changedBy({
     weekOfTrip(card) !== null ||
     now().things.some((one) => one instanceof LiveWeek && one.versions.length > 0 && dayIn(one, card) >= 0),
 })
+/** The same week as before the page was left, with the trips that are days of it (live-kept.ts). */
+export function weekAgain(is: Planned): LiveWeek {
+  many += 1
+  const week = is.own?.week ?? { from: 0, to: is.days.length - 1 }
+  const plan = opensWeek(space, `week-${String(many)}`, { days: is.days, week })
+  adds(plan)
+  plan.becomes(is)
+  for (const card of now().things.filter((one) => one instanceof LiveTrip)) {
+    const e = plan.state.entries.find(({ kind, days }) => kind === 'outing' && days[0] === dayIn(plan, card))
+    if (!e || trips.has(card)) continue
+    trips.set(card, { week: plan, entry: e.id })
+    plan.trips.set(e.id, card)
+    card.follows = () => follows(card)
+  }
+  plan.allArrive()
+  plan.keep('sophia', 'As you left it')
+  return plan
+}

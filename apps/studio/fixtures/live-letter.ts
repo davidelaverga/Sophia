@@ -239,22 +239,28 @@ export function moves(id: string, step: -1 | 1): void {
   set({ part: id })
 }
 
-/** Written from what was said until now; stopped on the way, it goes on from there. */
-export function writesLetter(words: string): void {
-  wish = words
+function opensNew(is: Omit<Content, 'id'>): Letter {
   many += 1
-  const content: Content = {
-    id: `letter-${String(many)}`,
-    name: 'A letter',
-    file: 'A letter.txt',
-    card: 'A card.png',
-    paragraphs: [],
-  }
+  const content: Content = { ...is, id: `letter-${String(many)}` }
   const letter = new Letter(space, content)
   contents.set(letter, content)
   letter.emptied = (id) => emptied(letter, id)
   letter.sends = true
   adds(letter)
+  return letter
+}
+/** The same letter as before the page was left (live-kept.ts). */
+export function letterAgain(name: string, paragraphs: readonly Paragraph[]): Letter {
+  const letter = opensNew({ name, file: `${name}.txt`, card: `${name}.png`, paragraphs })
+  letter.named(name)
+  letter.keep('sophia', 'As you left it')
+  letter.show(0)
+  return letter
+}
+/** Written from what was said until now; stopped on the way, it goes on from there. */
+export function writesLetter(words: string): void {
+  wish = words
+  const letter = opensNew({ name: 'A letter', file: 'A letter.txt', card: 'A card.png', paragraphs: [] })
   // It is the one they are at from here on, whichever was open.
   opens(letter.id)
   goesOn()

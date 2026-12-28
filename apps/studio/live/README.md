@@ -67,6 +67,16 @@ it, and what it becomes grows out of it. Whatever comes on a sheet is uncovered 
 Her words are here before her voice is: a line stays until the first word of the next is heard, and ends while it is still read at a glance
 (`fixtures/live-lines.ts`, `fixtures/live-line-full.ts`).
 
+### What a person finds
+
+- **It is kept.** What she made and what was said stay in this browser (`fixtures/live-kept.ts`, IndexedDB `sophia-table`), and what the board makes in its own `runs/last.json`. Loaded
+  again, the table is as it was left; what she was at says that it broke off, with a press to begin again. Anything can be thrown away, by a press or by
+  saying so, and brought back until something else happens (`fixtures/live-away.ts`).
+- **In their language.** Her own sentences are written in English here; whoever writes in another one has them in that (`fixtures/live-language.ts`).
+- **The town they mean.** It is looked for by its English name and its country, and both stand on the sheet: Genoa, Italy.
+- **It can be stopped,** from the sheet itself, and begun again.
+- **No program's error is ever read out** (`told` in `fixtures/live-board-says.ts`).
+
 ### Without a key
 
 `STAND_IN=/path/to/the/board/stand-in/fake-openai.mjs node live/test/stand-in.mjs` stands where the models are, for both programs, once they are started with

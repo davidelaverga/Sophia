@@ -312,7 +312,7 @@ const NEAR = 3600
 function Count({ length }: { length: number }) {
   const over = length - MOST
   return (
-    <span id="c-count" className={`c3-count${over >= 0 ? ' full' : ''}`}>
+    <span id="c-count" className={`c3-count${over >= 0 ? ' at-most' : ''}`}>
       {length.toLocaleString('en-US')} / {MOST.toLocaleString('en-US')}
       {over > 0 ? ` · ${over.toLocaleString('en-US')} over` : over === 0 && ' · the most one message holds'}
     </span>

@@ -11,6 +11,10 @@ import { drafts, startDrafts } from './live-draft.ts'
 import { startHand } from './live-hand.ts'
 import './live.css'
 import { forgets, freeBy, isAwaited, later } from './live-later.ts'
+import { awayBy, awayWords, throwsAway } from './live-away.ts'
+import { isDrawnAsked } from './live-drawn.ts'
+import { comesBack } from './live-kept.ts'
+import { isEnglish } from './live-language.ts'
 import * as said from './live-lines.ts'
 import {
   changes,
@@ -119,9 +123,18 @@ function writes(text: string): void {
     if (shown >= words.length) clearInterval(more)
   }, EACH)
 }
+/** What she says of her own is in English here: whoever writes to her in another language has it in that. */
+function saysWritten(written: string): void {
+  if (isEnglish(said.turns().at(-1)?.text ?? '')) return writes(written)
+  const only = `This is all there is to say now, and nothing else: “${written}” Say exactly that in the language they write in, with every name and number as it is.`
+  ask('answer', { lines: said.lines(), memory: only }).then(
+    ({ text }) => writes(text),
+    () => writes(written),
+  )
+}
 saysBy((aloud, written) => {
   if (voice.isTalking()) tells('says', aloud)
-  else if (written !== '') writes(written)
+  else if (written !== '') saysWritten(written)
 })
 
 /* ── By her name: what goes on, where no work of hers says it ── */
@@ -202,7 +215,8 @@ async function remembers(): Promise<void> {
     sayNow(`You could not keep it. ${why} Say so in one sentence.`, `I couldn’t keep that. ${why}`)
   }
 }
-const sayNow = (aloud: string, written: string): void => (voice.isTalking() ? tells('says', aloud) : writes(written))
+const sayNow = (aloud: string, written: string): void =>
+  voice.isTalking() ? tells('says', aloud) : saysWritten(written)
 
 /** What of a card is not the text. */
 const PICTURE = 'picture'
@@ -220,7 +234,8 @@ function out(part: string | null, latest: string): void {
   // A sentence or a thought of it: what is left has to read well.
   else changes(latest, null)
 }
-function stopsWork(): void {
+/** Pressed, it is said by her name already, and not once more. */
+function stopsWork(isPressed = false): void {
   leavesWish()
   if (isPainting()) {
     stopsPainting()
@@ -229,20 +244,27 @@ function stopsWork(): void {
   forgets()
   stops()
   note('You stopped her', 'stop')
-  hers('stopped', 'stopped: you asked her to', {
-    short: 'What there is of it is kept.',
-    acts: isPlanning()
-      ? [
-          { label: 'Go on', run: goesOnPlanning },
-          { label: 'Leave it', quiet: true, run: leaves },
-        ]
-      : [
-          { label: 'Go on', run: goesOn },
-          { label: 'Leave it', quiet: true, run: rest },
-        ],
-  })
-  sayNow('The work is stopped, and what there is of it is kept. Say so in a few words.', 'Stopped.')
+  hers('stopped', 'stopped: you asked her to', isPlanning() || isUnfinished() ? keptSoFar() : nothingYet())
+  if (!isPressed) sayNow('The work is stopped, and nothing of theirs was lost. Say so in a few words.', 'Stopped.')
 }
+const keptSoFar = () => ({
+  short: 'What there is of it is kept.',
+  acts: isPlanning()
+    ? [
+        { label: 'Go on', run: goesOnPlanning },
+        { label: 'Leave it', quiet: true, run: leaves },
+      ]
+    : [
+        { label: 'Go on', run: goesOn },
+        { label: 'Leave it', quiet: true, run: rest },
+      ],
+})
+/** What they asked for last, to be begun once more: nothing of it was there to go on with. */
+let onceMore: (() => void) | null = null
+const nothingYet = () => ({
+  short: 'Nothing was changed.',
+  acts: [...(onceMore ? [{ label: 'Start again', run: onceMore }] : []), { label: 'Leave it', quiet: true, run: rest }],
+})
 /** A postcard, as they called it just now or right before, is one of the letter that is there. */
 const isPostcard = (): boolean =>
   said
@@ -402,7 +424,7 @@ const DOES: Readonly<Record<Exclude<Decided['action'], 'talk'>, Doing>> = {
     closes()
     sayNow('It is put away, and they can open it again below. Say so in a few words.', 'Put away. You find it below.')
   },
-  stop: stopsWork,
+  stop: () => stopsWork(),
   go_on: () => (isStopped() ? goesOnPainting() : isPlanning() ? goesOnPlanning() : goesOn()),
   remember: () => void remembers(),
   board: (_part, latest) => toBoard(latest),
@@ -578,7 +600,14 @@ function isOfWeek(latest: string): boolean {
 /** What they asked last stands beside them: it is answered from there. */
 let isKnown = false
 /** Understood, and done where there is something to do; whether there was. */
-const understands = async (latest: string): Promise<boolean> => does(await decides(latest), latest)
+const understands = async (latest: string): Promise<boolean> =>
+  awayWords(latest) || drawsIt(latest) || does(await decides(latest), latest)
+function drawsIt(latest: string): boolean {
+  if (!hasBoard() || !isDrawnAsked(latest)) return false
+  toBoard(latest)
+  isKept = true
+  return true
+}
 /** What was asked or stood side by side until now makes room for it. */
 function clears({ action, part }: Decided): void {
   set({ choices: [] })
@@ -622,6 +651,15 @@ function isForBoard({ action, thing }: Decided): boolean {
   const is = isBoards(thing ?? now().open)
   return is && (action === 'talk' || OF_ANY.has(action))
 }
+/** It is begun, and can be begun once more where it is stopped before there is anything of it. */
+function startsOn(action: Decided['action'], run: () => void): void {
+  const starts = () => {
+    run()
+    drafts(action)
+  }
+  if (action !== 'stop') onceMore = starts
+  starts()
+}
 function does(decided: Decided, latest: string): boolean {
   const [is, { choices }] = [inOrder(decided), now()]
   const answer = is.answer === null ? undefined : choices[is.answer]
@@ -653,8 +691,7 @@ function does(decided: Decided, latest: string): boolean {
     return true
   }
   clears(is)
-  run(is.part, latest, is)
-  drafts(is.action)
+  startsOn(is.action, () => run(is.part, latest, is))
   isKept = true
   doesToo(is, latest)
   return true
@@ -1094,7 +1131,8 @@ async function answersIn(text: string, a: Going): Promise<void> {
     })
     writes(is)
     rest()
-    offered()
+    // Once she is done with it: until then nothing is offered.
+    window.setTimeout(offered)
   } catch (e) {
     if (a.over) throw e
     const why = whyOf(e)
@@ -1155,6 +1193,7 @@ const live: Director = {
   dressed: () => undefined,
   goesOn: () => undefined,
   throws: () => undefined,
+  away: throwsAway,
   loud: voice.loudness,
   hints: () => {
     const { open, part } = now()
@@ -1189,6 +1228,15 @@ function hearsPresses(): void {
   )
 }
 
+/** The table as it was left, and her light and the sheets that are still to come on it. */
+function laysTable(): void {
+  awayBy((says) => {
+    if (voice.isTalking()) voice.tells('says', says)
+  })
+  void comesBack((wish) => doing((a) => answersIn(wish, a)))
+  startHand()
+  startDrafts(() => stopsWork(true))
+}
 /** The space is the real Sophia's from here on. */
 export function startLive(server: SelfServer): void {
   server.followedBy(takes)
@@ -1219,10 +1267,9 @@ export function startLive(server: SelfServer): void {
     if (voice.isTalking()) voice.tells('says', `${says} Say so in a few words.`)
   })
   followsWorks()
-  startHand()
-  startDrafts()
+  laysTable()
   void startBoard({
-    writes,
+    writes: saysWritten,
     answers: (known) => {
       ask('answer', { lines: said.lines(), memory: known }).then(
         ({ text }) => writes(text),

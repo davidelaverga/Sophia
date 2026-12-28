@@ -158,14 +158,33 @@ export function openSky(is, date, when = BY_DAY) {
 }
 
 /** How much of what was said to be around it is around that one. */
-const around = ({ country, admin1, admin2, admin3, name }, parts) => {
-  const its = [country, admin1, admin2, admin3, name].filter(Boolean).join(' ').toLowerCase()
-  return parts.filter((part) => its.includes(part.toLowerCase())).length
+/** Without its accents: the same town is written with them in one language, and without in another. */
+const plain = (words) => words.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase()
+const around = ({ country, code, admin1, admin2, admin3, name }, parts) => {
+  const its = plain([country, ...calledIn(code), admin1, admin2, admin3, name].filter(Boolean).join(' '))
+  return parts.filter((part) => its.includes(plain(part))).length
 }
+/** What people call a country in their own language: «Italia» and «Italien» are Italy, and no other place. */
+const COUNTRIES = ['en', 'es', 'it', 'fr', 'de', 'pt', 'nl'].map(
+  (of) => new Intl.DisplayNames([of], { type: 'region' }),
+)
+const calledIn = (code) => (/^[a-z]{2}$/iu.test(code ?? '') ? COUNTRIES.map((all) => all.of(code.toUpperCase())) : [])
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+/** Every country by all of those names. */
+const NAMED = new Set(
+  LETTERS.flatMap((a) => LETTERS.flatMap((b) => COUNTRIES.map((all) => all.of(a + b))))
+    .filter((name) => name && name.length > 2)
+    .map((name) => plain(name)),
+)
+/** They named a country, and it isn’t there: a town of that name, and not the one they mean. */
+const isAbroad = (is, parts) =>
+  Boolean(is.country) &&
+  parts.some((part) => NAMED.has(plain(part)) && around({ country: is.country, code: is.code }, [part]) === 0)
 
 /** The same of one that OpenStreetMap's finder gives. */
-const regionOf = ({ country, state, county, city, name }) => ({
+const regionOf = ({ country, countrycode, state, county, city, name }) => ({
   country,
+  code: countrycode,
   admin1: state,
   admin2: county,
   admin3: city,
@@ -251,7 +270,13 @@ export function traveller({ key, get = globalThis.fetch, note = () => {}, now = 
         for (const part of parts.slice(0, 3)) {
           const at = `https://geocoding-api.open-meteo.com/v1/search?count=10&name=${encodeURIComponent(part)}`
           const { results = [] } = await asks('geocoding', at, {}, signal)
-          const [one] = results.toSorted((a, b) => around(b, parts) - around(a, parts))
+          // One of that name in another country is not the one they mean: then it is not known.
+          const rest = parts.filter((other) => other !== part)
+          const [one] = results
+            .map((is) => ({ ...is, code: is.country_code }))
+            .filter((is) => !isAbroad(is, parts))
+            .map((is) => ({ ...is, near: around(is, rest) }))
+            .toSorted((a, b) => b.near - a.near || (b.population ?? 0) - (a.population ?? 0))
           if (one) return { lat: one.latitude, lng: one.longitude, url: '' }
         }
         return null

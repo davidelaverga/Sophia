@@ -8,7 +8,7 @@ import { ask, paints, whyOf, type Lettering, type Scene, type Seen } from './liv
 import { letterNow, paragraphsOf, saysIt, waits } from './live-letter.ts'
 import { isAwaited } from './live-later.ts'
 import { lines } from './live-lines.ts'
-import { imageOf, Still } from './live-still.ts'
+import { imageOf, Still, type Shot } from './live-still.ts'
 import { handOf } from './live-words.ts'
 import { by, doing, pause, stopper, type Going } from './self-act.ts'
 
@@ -401,4 +401,19 @@ export function undoesPicture(): boolean {
     'It’s as it was before.',
   )
   return true
+}
+
+/** The same picture as before the page was left, by itself or on the other side of that letter (live-kept.ts). */
+export async function pictureAgain(name: string, shot: Omit<Shot, 'image'>, letter: Letter | null): Promise<Still> {
+  many += 1
+  const still = new Still(space, `picture-${String(many)}`)
+  const [image] = await Promise.all([imageOf(shot.data), shot.words && handOf(shot.words.hand)])
+  still.named(name)
+  still.is({ ...shot, image })
+  still.keep('sophia', still.says)
+  if (letter) {
+    letter.join(still)
+    letter.keep('sophia', 'As you left it')
+  } else adds(still)
+  return still
 }

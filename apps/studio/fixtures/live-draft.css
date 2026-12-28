@@ -1,7 +1,16 @@
-/* What is still to come, on its own sheet (live-draft.ts). */
+/* What is still to come, on its own sheet (live-draft.ts), with what stops it under it. */
+.live-draft {
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
 .live-draft-in {
   position: relative;
   z-index: 2;
+  border-radius: 26px;
+  background:
+    radial-gradient(circle 260px at var(--ox, -300px) var(--oy, -300px), var(--self-lit), transparent), var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-up);
   display: flex;
   flex-direction: column;
   min-height: 380px;

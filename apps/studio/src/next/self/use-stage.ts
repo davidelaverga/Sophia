@@ -6,7 +6,7 @@ import { thingOf } from './acts.ts'
 import { directorNow } from './director.ts'
 import type { Near } from '../../features/personal/face/told.ts'
 import { SENDING, Stage, type Parts } from './stage.ts'
-import { now, workOf, type Mode, type Self } from './store.ts'
+import { now, runsOf, workOf, type Mode, type Self } from './store.ts'
 import { called } from './named.ts'
 import { NOTES } from './notes.ts'
 import { isSample } from './samples.ts'
@@ -249,6 +249,7 @@ const REST = {
   muted: false,
   glad: 0,
   works: 0,
+  runs: null,
   heirs: {},
 } as const
 const loud = () => directorNow()?.loud() ?? 0
@@ -265,6 +266,7 @@ const toldOf = (self: Self) => ({
   muted: self.talks && self.muted,
   glad: self.glad,
   works: workOf(self),
+  runs: runsOf(self),
   heirs: self.heirs,
 })
 export function useStage({ self, mode, near, evening, hidden }: Goes) {

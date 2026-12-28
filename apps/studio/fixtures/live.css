@@ -1609,7 +1609,8 @@
 /* Google isn't there: that stays in sight, out of the way of everything else, and its press is quieter than those of the talk (live-connected.ts). */
 /* It stands beside the space, which has these from its theme. */
 .live-connected {
-  --self-drop: light-dark(#dcd6f3, #504e60);
+  --self-drop: light-dark(#dcd6f3, #cfc8ee);
+  --self-drop-dark: light-dark(#5a4fa0, #56526e);
   --vn-motion-duration-self-flies: 450ms;
   --vn-motion-duration-self-lifts: 250ms;
   --vn-motion-duration-self-press: 200ms;

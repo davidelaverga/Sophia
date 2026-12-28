@@ -487,3 +487,12 @@ export function wantsOptions(latest: string, memory: () => string): void {
     },
   )
 }
+/** The same ones as before the page was left (live-kept.ts). */
+export function optionsAgain(is: Options, chosen: string | null): LiveOptions {
+  many += 1
+  const card = new LiveOptions(space, `options-${String(many)}`, is, takesOne)
+  card.chooses(chosen)
+  adds(card)
+  card.keep('sophia', 'As you left it')
+  return card
+}

@@ -783,3 +783,11 @@ export const offersTrip = (card: LiveTrip): void =>
     { label: 'Show me the day', run: () => showsTrip(card) },
     { label: 'Later', quiet: true, run: rest },
   ])
+/** The same trip as before the page was left (live-kept.ts). */
+export function tripAgain(trip: Trip, plan: Planned): LiveTrip {
+  const card = opensTrip(trip, plan.days)
+  card.becomes(plan)
+  card.allArrive()
+  card.keep('sophia', 'As you left it')
+  return card
+}

@@ -59,3 +59,12 @@ export function undoesList(): void {
   rest()
   saysIt('The last change to the list is taken back. Say so in a few words.', 'The list is as it was before.')
 }
+/** The same list as before the page was left (live-kept.ts). */
+export function listAgain(name: string, items: Checklist['items']): Checklist {
+  again += 1
+  const id = `list-kept-${String(again)}`
+  const list = new Checklist(space, { id, name, file: `${name}.txt`, items, what: 'The list' })
+  adds(list)
+  return list
+}
+let again = 0

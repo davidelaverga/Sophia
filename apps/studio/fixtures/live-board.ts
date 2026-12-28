@@ -7,7 +7,7 @@ import { now, set, type Act } from '../src/next/self/store.ts'
 import type { Point } from '../src/next/self/types.ts'
 import { isThere, loads, type Voice } from './live-board-loads.ts'
 import { LiveBoard, type Hands } from './live-board-card.ts'
-import { atOf, kindOf, nameOf, told, wentWell, type BoardKind } from './live-board-says.ts'
+import { atOf, hasAny, kindOf, nameOf, told, wentWell, type BoardKind, type KeptPiece } from './live-board-says.ts'
 import type { Board, Piece, Round } from './live-board-types.ts'
 import type * as said from './live-lines.ts'
 import { begins, type AtWork } from './live-work.ts'
@@ -63,6 +63,16 @@ function working(p: Piece): void {
   works.delete(p.id)
   if (wentWell(p)) glad()
 }
+/** What was thrown away: the board has it still, and it lies here no more. */
+const away = new Set<string>()
+export const boardAway = (): readonly string[] => [...away]
+export function shows(id: string, isHere: boolean): void {
+  const its = id.replace(/^board-/u, '')
+  if (its === id) return
+  if (isHere) away.delete(its)
+  else away.add(its)
+  soon()
+}
 /** Where her light is on the one that is open. */
 export const boardPlace = (): Point | null => cardOf(pieceOf(now().open))?.place ?? null
 let asked = 0
@@ -75,7 +85,7 @@ function sees(): void {
     const p = pieceOf(id)
     if (p && !pieces.includes(p)) removes(id)
   }
-  for (const p of pieces) {
+  for (const p of pieces.filter(({ id }) => !away.has(id))) {
     if (!cardOf(p)) adds(new LiveBoard(space, board, p, hands, before.has(p.id)))
     cardOf(p)?.sees(now().open === `board-${p.id}`)
     working(p)
@@ -228,7 +238,7 @@ function knownOf(p: Piece | null): string {
   return `Before them is “${nameOf(p)}”. This is all that is known of it, and nothing else may be claimed:\n${all.slice(0, 5000)}`
 }
 interface Last {
-  pieces: readonly { id: string; next?: unknown }[]
+  pieces: readonly (KeptPiece & { next?: unknown })[]
   said: readonly object[]
   project?: object
 }
@@ -241,7 +251,7 @@ async function wasThere({ ui, mind, pieces }: Board): Promise<void> {
   if (!isLast(last) || last.pieces.length === 0) return
   before = new Set(last.pieces.map(({ id }) => id))
   // What was still to come then is no thought of today's: she takes it up again only where they do.
-  const quiet = last.pieces.map((one) => ({ ...one, next: [], settled: true, seen: true }))
+  const quiet = last.pieces.filter(hasAny).map((one) => ({ ...one, next: [], settled: true, seen: true }))
   mind.goBackTo({ ...last, pieces: quiet, project: { ...last.project, planned: [] } })
   pieces.at.view = 'wall'
   front = pieces.at.focus

@@ -11,6 +11,7 @@ interface Said {
   who: Who
   key: string | null
   text: string
+  at: Date
 }
 interface Growing {
   /** Known once it is on the page. */
@@ -43,8 +44,8 @@ const textOf = ({ key, text }: Said): string =>
   now()
     .live.find((one) => one.key === key)
     ?.words.join(' ') ?? text
-function adds(who: Who, key: string | null, text: string): Said {
-  const one = { id: `${who === 'you' ? 'm' : 's'}${String((many += 1))}`, who, key, text }
+function adds(who: Who, key: string | null, text: string, at = new Date()): Said {
+  const one = { id: `${who === 'you' ? 'm' : 's'}${String((many += 1))}`, who, key, text, at }
   said.push(one)
   return one
 }
@@ -66,6 +67,21 @@ export function lastOf(who: Who): string {
 }
 /** What the person said aloud last, to be put right. */
 export const lastHeard = (): string | null => said.findLast((one) => one.who === 'you' && one.key !== null)?.key ?? null
+/** What was said before the page was left stands there again, with its hour (live-kept.ts). */
+export interface Before {
+  who: Who
+  text: string
+  at: Date
+}
+export const linesKept = (): readonly Before[] =>
+  said.flatMap((one) => (textOf(one) === '' ? [] : [{ who: one.who, text: textOf(one), at: one.at }]))
+export function saidAgain(all: readonly Before[]): void {
+  for (const { who, text, at } of all) {
+    const key = says(who, text, null, true)
+    set({ live: now().live.map((one) => (one.key === key ? { ...one, at } : one)) })
+    adds(who, key, text, at)
+  }
+}
 /** Said at once and whole: by a press, or in writing. */
 export const wasSaid = (who: Who, text: string, key: string | null = null): void => void adds(who, key, text)
 

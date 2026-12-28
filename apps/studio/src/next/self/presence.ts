@@ -2,7 +2,7 @@
 // and how near she is. Where she is on the page is told by whoever draws it.
 import { calm } from '../../features/home/moves.ts'
 import type { Near } from '../../features/personal/face/told.ts'
-import { FELT, feelingOf, gestureOf, type Feeling, type Gesture } from './feels.ts'
+import { FELT, feelingOf, gestureOf, type Feeling, type Gesture, type Runs } from './feels.ts'
 import { BALL, Orb, type Mood } from './orb.ts'
 import { Springs } from './spring.ts'
 import type { Mode } from './store.ts'
@@ -20,6 +20,8 @@ export interface Lives {
   glad: number
   /** How much runs just now, whatever else she does: nothing, a thought, or work. */
   works: number
+  /** And what of: its colour is seen in her. */
+  runs: Runs
 }
 export interface Stands {
   x: number
@@ -73,6 +75,7 @@ export class Presence {
   private well = -Infinity
   private shook = -Infinity
   private feeling: Feeling = 'calm'
+  private runs: Runs = null
   /** How she stands: a little lower, or larger, than where she is; it goes back by itself. */
   private readonly stands = new Springs({ y: 0, r: 0 }, 62, 9.5)
   private breath = 0
@@ -107,14 +110,15 @@ export class Presence {
   }
   /** What she feels now, and what that does to her. */
   private feels(now: number): void {
-    const { mode, near, muted } = this.live
-    const is = feelingOf(mode, near, muted)
+    const { mode, near, muted, runs } = this.live
+    const is = feelingOf(mode, near, muted, runs)
     // What went well is seen before she goes on, unless something is wrong by then.
     const feeling = now - this.well < GLAD && !WRONG.has(is) ? 'glad' : is
-    if (feeling === this.feeling) return
+    if (feeling === this.feeling && runs === this.runs) return
     const gesture = gestureOf(this.feeling, feeling)
     this.feeling = feeling
-    this.light.feels(feeling, calm())
+    this.runs = runs
+    this.light.feels(feeling, runs, calm())
     if (gesture) this.does(gesture)
   }
   private does(gesture: Gesture): void {

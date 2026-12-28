@@ -362,3 +362,10 @@ export function undoesRoute(card: LiveRoute): void {
     `It’s the way ${wayInWords(card.way)} again.`,
   )
 }
+/** The same way as before the page was left; of that trip, where it was one of a trip (live-kept.ts). */
+export function routeAgain(way: WayAsked, facts: LiveRoute['facts'], trip: LiveTrip | null): LiveRoute {
+  const card = opensNew(trip)
+  card.becomes(way, facts)
+  card.keep('sophia', 'As you left it')
+  return card
+}

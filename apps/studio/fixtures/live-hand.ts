@@ -62,6 +62,7 @@ let worked = 0
 let since: number | null = null
 let came = false
 const A_WHILE = 4000
+const ENDS_BADLY: ReadonlySet<string> = new Set(['stopped', 'stuck', 'offline', 'yours'])
 function isGladOf(): void {
   if (isWorking()) {
     since ??= performance.now()
@@ -71,7 +72,7 @@ function isGladOf(): void {
   // Between one part of it and the next nothing goes on for a moment.
   if (since === null || performance.now() - worked < 700) return
   if (stops.some(({ at }) => performance.now() < at + STAYS)) return
-  if (came && worked - since > A_WHILE) glad()
+  if (came && worked - since > A_WHILE && !ENDS_BADLY.has(now().her?.is ?? '')) glad()
   since = null
   came = false
 }
@@ -83,7 +84,8 @@ function looks(thing: Thing): void {
   if (!before && thing.versions.length > 0) return
   const fresh = all.filter((el) => before?.has(keyOf(el)) !== true)
   if (fresh.length === 0 || performance.now() - worked > 600 || now().her?.at) return
-  came = true
+  // What is still to come is none of it.
+  if (thing.own !== true) came = true
   goesTo(fresh.slice(0, MANY))
 }
 /** Beside the beginning of it, and over a map as the way is laid. */

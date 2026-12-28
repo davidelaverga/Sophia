@@ -175,8 +175,26 @@ function Takes({ thing, page, taste }: { thing: Thing; page: boolean; taste: Tas
       <button type="button" data-closes onClick={closes}>
         {page ? 'Done' : 'Close'}
       </button>
-      {last && !thing.compares && thing.how && <How thing={thing} faces={faces} />}
+      {last && <Last thing={thing} faces={faces} />}
     </>
+  )
+}
+/** Of how it is now, and not of an earlier version. */
+const Last = ({ thing, faces }: { thing: Thing; faces: boolean }) => (
+  <>
+    <Away id={thing.id} />
+    {!thing.compares && thing.how && <How thing={thing} faces={faces} />}
+  </>
+)
+/** Where it is kept it can be thrown away. */
+function Away({ id }: { id: string }) {
+  const away = directorNow()?.away
+  return (
+    away && (
+      <button type="button" onClick={() => away(id)}>
+        Throw it away
+      </button>
+    )
   )
 }
 function Compares({ thing }: { thing: Thing }) {

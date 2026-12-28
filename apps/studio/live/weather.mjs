@@ -6,14 +6,15 @@ const text = { type: 'string' }
 const number = { type: 'number' }
 
 const WHERE = `Somebody asks what the weather will be like, and you write down where and when they mean, so that a weather service can be asked. The latest words count; the conversation and what lies beside them explain “there”, “that night” or “at that time”.
-"place": the town, as a map finds it, with its country if you know it, such as "Ancona, Italy". For a place within a town, the town. If they name none, it is where the outing they are speaking of goes, or else the last town they spoke of for that. Empty only if no town can be told from all of this.
+"place": the town by its English name, whatever language they speak: "Genoa" for "Génova". For a place within a town, the town. If they name none, it is where the outing they are speaking of goes, or else the last town they spoke of for that. Empty only if no town can be told from all of this.
+"near": the one name that tells which town of that name it is: its country, such as "Italy"; in the United States its state, such as "Illinois". Where they do not say, it is the one the conversation is about, or else the largest of them.
 "date": the day on which those hours begin, as YYYY-MM-DD. What is after midnight belongs to the next date: one in the night after New Year’s Eve is January 1. Without a word about the day, it is the day of the outing they are speaking of, or else today.
 "from" and "until": the hours they mean, 0 to 23 for "from"; "until" goes on counting past midnight, so that ten in the evening until two is 22 and 26. An hour by itself is that hour and the next two. "In the morning" is 7 to 12, "in the afternoon" 12 to 18, "in the evening" 18 to 23, "at night" 22 to 30. A whole day, or no word about the hour, is 8 to 22.`
 
 const SCHEMA = {
   type: 'object',
-  properties: { place: text, date: text, from: number, until: number },
-  required: ['place', 'date', 'from', 'until'],
+  properties: { place: text, near: text, date: text, from: number, until: number },
+  required: ['place', 'near', 'date', 'from', 'until'],
   additionalProperties: false,
 }
 const said = (hour) => `${String(Math.floor(hour) % 24)}:00`
@@ -79,14 +80,20 @@ export const weatherer = ({ shaped, talk, travel, model, now = () => new Date() 
       keep: 0.001,
       signal,
     })
-    const [place, date] = [is.place.trim(), isDate(is.date) ? is.date : '']
-    if (place === '' || date === '') return { place, day: '', when: '', says: '', short: '', source: null, hours: [] }
+    // Which of that name it is stands with it: whoever meant another one sees it.
+    const place = [is.place.split(',')[0], is.near]
+      .map((one) => one.trim())
+      .filter(Boolean)
+      .join(', ')
+    const date = isDate(is.date) ? is.date : ''
+    if (is.place.trim() === '' || date === '')
+      return { place, day: '', when: '', says: '', short: '', source: null, hours: [] }
     const { from, until } = hoursMeant(is)
     const at = await travel.locates(place, signal)
     const sky = at && (await travel.sky(at, date, signal, { from, to: until - 1 }))
     const hours = sky?.hours ?? []
     return {
-      place: place.split(',')[0],
+      place,
       day: dayOf(date),
       when: `${said(from)} to ${said(until)}`,
       says: hours.length > 0 ? skyInWords(hours) : '',

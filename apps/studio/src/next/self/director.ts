@@ -33,6 +33,8 @@ export interface Director {
   /** What was left as it was is gone on with, saved again, or thrown away. */
   goesOn: (id: string) => void
   throws: (id: string) => void
+  /** Something that is whole is thrown away, and can be brought back. */
+  away?: (id: string) => void
   /** The picture was let go on the letter. */
   joins: () => void
   /** A picture was brought, and where it was let go; without it nothing can be. */

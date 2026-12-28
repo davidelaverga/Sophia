@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { goesWithAccount } from '../../app/own-things.ts'
 import type { Near } from '../../features/personal/face/told.ts'
+import type { Runs } from './feels.ts'
 import type { Taste } from './taste.ts'
 import type { Thing, Where, Who } from './types.ts'
 
@@ -62,6 +63,8 @@ export interface Work {
   since: number
   /** She only takes in what was said: seen in her light, and not told. */
   isThought: boolean
+  /** She looks something up, or reads; otherwise she makes something. */
+  looks?: boolean
   /** It is done, and only its light goes out slowly: nothing is told of it. */
   isOver?: boolean
 }
@@ -157,6 +160,12 @@ const NEW: Self = {
   turn: 0,
 }
 /** How much runs, for her light: a thought is less than work. */
+/** What she is at with the last of it that isn’t over, by its colour. */
+export function runsOf({ works }: Pick<Self, 'works'>): Runs {
+  const last = works.findLast(({ isThought, isOver }) => !isThought && !isOver)
+  if (last) return last.looks ? 'looksUp' : 'makes'
+  return works.some(({ isOver }) => !isOver) ? 'thinks' : null
+}
 export const workOf = ({ works }: Pick<Self, 'works'>): number =>
   works.length === 0 ? 0 : works.every(({ isThought }) => isThought) ? 0.6 : 1
 let self: Self = NEW

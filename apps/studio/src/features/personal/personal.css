@@ -2338,7 +2338,7 @@
   font: var(--type-label) / var(--lh-small) var(--mono);
   font-variant-numeric: tabular-nums;
 }
-.places .ps-composer .c3-count.full {
+.places .ps-composer .c3-count.at-most {
   color: var(--warm);
 }
 /* A note kept: a small light flies from its turn to the notes' count, which brightens as it lands. */

@@ -79,16 +79,16 @@ const VIOLET = 287
 export const FELT: Readonly<Record<Feeling, Felt>> = {
   calm: felt({ is: VIOLET, runs: 312 }, { ...HEART, out: true, takes: 1.5 }, [6.4, 0.012]),
   // Turquoise, from the person, who is below her.
-  takesIn: felt({ is: 272, runs: 205 }, { ...BELOW, out: true, takes: 1.1 }, [5.2, 0.014]),
-  thinks: felt({ is: 263, runs: 285, light: -0.03 }, { ...ABOVE, out: true, takes: 1.3 }, [7.2, 0.01]),
-  speaks: felt({ is: 302, runs: 348 }, { ...HEART, out: true, takes: 0.9 }, [4.8, 0.008]),
+  takesIn: felt({ is: 276, runs: 196, light: -0.025 }, { ...BELOW, out: true, takes: 1.1 }, [5.2, 0.014]),
+  thinks: felt({ is: 258, runs: 278, light: -0.03 }, { ...ABOVE, out: true, takes: 1.3 }, [7.2, 0.01]),
+  speaks: felt({ is: 303, runs: 352, light: -0.01 }, { ...HEART, out: true, takes: 0.9 }, [4.8, 0.008]),
   // Warm, as by a lamp.
-  makes: felt({ is: 322, runs: 48, full: 0.92, soft: 0.8 }, { ...HEART, out: true, takes: 1.2 }, [5.6, 0.01]),
-  looksUp: felt({ is: 242, runs: 200 }, { ...ABOVE, out: true, takes: 1.1 }, [5.6, 0.01]),
-  asks: felt({ is: 296, runs: 18, soft: 0.8 }, { ...BELOW, out: true, takes: 1.2 }, [5.6, 0.016]),
+  makes: felt({ is: 325, runs: 40, full: 0.97, soft: 0.95 }, { ...HEART, out: true, takes: 1.2 }, [5.6, 0.01]),
+  looksUp: felt({ is: 244, runs: 188 }, { ...ABOVE, out: true, takes: 1.1 }, [5.6, 0.01]),
+  asks: felt({ is: 297, runs: 2, light: 0.045 }, { ...BELOW, out: true, takes: 1.2 }, [5.6, 0.016]),
   troubled: felt({ is: 322, runs: 42, full: 0.5, light: -0.03 }, { ...ABOVE, out: true, takes: 1.4 }, [7.6, 0.008]),
   startled: felt({ is: 14, runs: 345 }, { ...BELOW, out: true, takes: 0.75 }, [3.8, 0.02]),
-  hushed: felt({ is: 312, runs: 345, full: 0.45 }, { ...BELOW, out: true, takes: 1 }, [6.8, 0.008]),
+  hushed: felt({ is: 300, runs: 325, full: 0.4, light: 0.03 }, { ...BELOW, out: true, takes: 1 }, [6.8, 0.008]),
   faint: felt({ is: 258, runs: 230, full: 0.4 }, { ...ABOVE, out: false, takes: 0.9 }, [6.8, 0.008]),
   // It leaves her from the edge in, and comes back from the heart out.
   gone: felt({ is: VIOLET, runs: VIOLET, full: 0.09 }, { ...HEART, out: false, takes: 1.6 }, [8.6, 0.006]),
@@ -109,12 +109,28 @@ const BY_MODE: Readonly<Record<Mode, Feeling>> = {
   stopped: 'calm',
   yours: 'startled',
 }
+/** What she works at meanwhile, whatever else she does. */
+export type Runs = 'thinks' | 'looksUp' | 'makes' | null
+/** What she does besides working: only then is the work told by a colour of its own, that runs through hers. */
+const BESIDES: ReadonlySet<Feeling> = new Set<Feeling>(['takesIn', 'speaks', 'asks', 'hushed', 'glad'])
+/** So much of what she is goes over to it. */
+const SOME = 0.4
+export function colorsOf(feeling: Feeling, runs: Runs): Palette {
+  const { colors } = FELT[feeling]
+  if (runs === null || !BESIDES.has(feeling)) return colors
+  const [deep, mid, lit] = colors
+  const [, its, , through] = FELT[runs].colors
+  const some = (at: 0 | 1 | 2) => mid[at] + (its[at] - mid[at]) * SOME
+  return [deep, [some(0), some(1), some(2)], lit, through]
+}
 /** What goes on is felt; and before that, that she isn't reached, or isn't heard. */
-export function feelingOf(mode: Mode, near: Near, muted: boolean): Feeling {
+export function feelingOf(mode: Mode, near: Near, muted: boolean, runs: Runs = null): Feeling {
   if (near === 'far') return 'gone'
   if (near === 'weak') return 'faint'
   if (muted && (mode === 'rest' || mode === 'listen')) return 'hushed'
-  return BY_MODE[mode]
+  const is = BY_MODE[mode]
+  // She works though nothing else goes on: that is what is seen.
+  return is === 'calm' && runs !== null ? runs : is
 }
 
 /* ── What it does to her, once: how she stands, and how that goes back to rest ── */

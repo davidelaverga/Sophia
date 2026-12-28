@@ -10,6 +10,7 @@ import './live-draft.css'
 import { isGoing } from './self-act.ts'
 
 const WIDE = 720
+let stops: () => void = () => undefined
 /** So many lines are read at once: what was read before is over. */
 const LINES = 6
 class Draft extends Sheet<string> {
@@ -20,7 +21,12 @@ class Draft extends Sheet<string> {
   constructor(on: Space, id: string, is: Drafted) {
     super(on, { id, name: DRAFTS[is], file: 'Draft.txt' }, 'live-draft', WIDE)
     const gap = make('div', { class: 'live-draft-gap' })
-    this.el.append(make('div', { class: 'live-draft-in' }, make('h2', {}, this.name), this.list, gap))
+    const stop = make('button', { type: 'button' }, 'Stop')
+    stop.addEventListener('click', () => stops())
+    this.el.append(
+      make('div', { class: 'live-draft-in' }, make('h2', {}, this.name), this.list, gap),
+      make('div', { class: 'live-made-foot' }, stop),
+    )
   }
   /** She is at the next: what stood by her name until now is done, and is put down. */
   goesOn(says: string): void {
@@ -92,5 +98,8 @@ export function drafts(what: string): void {
     }, EACH)
   }, SOON)
 }
-/** From here on what opens while she is at one comes out of it. */
-export const startDrafts = (): void => void follows(becomes)
+/** From here on what opens while she is at one comes out of it. `by` lets go of all she is at. */
+export function startDrafts(by: () => void): void {
+  stops = by
+  follows(becomes)
+}

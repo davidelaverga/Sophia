@@ -475,3 +475,11 @@ export function toCalendar(): void {
     `It’s saved as a calendar file. Open it, and it goes into your calendar.${not === '' ? '' : ` Not in it: ${not}`}`,
   )
 }
+/** The same plan as before the page was left (live-kept.ts). */
+export function planAgain(trip: Trip, plan: Planned): LivePlan {
+  const card = opensNew(trip)
+  card.becomes(plan)
+  card.allArrive()
+  card.keep('sophia', 'As you left it')
+  return card
+}

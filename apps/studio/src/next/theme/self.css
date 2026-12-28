@@ -170,7 +170,8 @@
   --self-came: rgb(150 130 255 / 0.2);
   --self-day: rgb(255 255 255 / 0.06);
   --self-track: rgb(255 255 255 / 0.18);
-  --self-drop: color-mix(in oklab, var(--hb-hers) 34%, var(--hb-paper));
+  /* A light pill has dark words by night as well: what fills it stays light. */
+  --self-drop: color-mix(in oklab, var(--hb-hers) 34%, var(--hb-ink));
   --self-drop-dark: color-mix(in oklab, var(--hb-hers) 40%, var(--hb-paper));
   --self-peach: #4a3a32;
   --self-mint: #2e4038;

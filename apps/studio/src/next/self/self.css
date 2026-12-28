@@ -99,6 +99,10 @@
   overflow-wrap: anywhere;
   will-change: transform;
 }
+/* For want of room it is out of the way, and there again with it. */
+:is(.self-said, .self-choices)[data-away] {
+  visibility: hidden;
+}
 /* For want of room: of what one said oneself its first lines are seen, and what she says rolls where it is. */
 .self-said[data-cut] {
   cursor: pointer;
@@ -581,7 +585,7 @@ p:has(> .self-wrong) .self-w:hover {
     scale: 1.14;
   }
 }
-/* What else runs just now, whoever speaks: that she is at work is seen in the lights that go round her (orb.ts), and nothing is drawn under her name. */
+/* What else runs just now, whoever speaks: that she is at work is seen within her (feels.ts), and nothing is drawn round her or under her name. */
 .self-runs {
   flex: 1 0 100%;
   display: grid;

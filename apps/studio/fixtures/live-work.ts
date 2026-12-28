@@ -35,6 +35,8 @@ const SAYS: Readonly<Record<string, string>> = {
   options: 'Finding out more about each of them',
   site: 'Finding the page',
 }
+/** She looks something up, by what is said of it; whatever else it is, she makes something. */
+const isLooking = (says: string): boolean => /^(?:Looking|Searching|Reading|Finding|Asking)\b/u.test(says)
 let many = 0
 const running = new Map<string, Work>()
 const tells = (): void => set({ works: [...running.values()] })
@@ -56,7 +58,7 @@ export function begins(says: string, isThought = false): AtWork {
   const since = performance.now()
   let isOver = false
   const puts = (step: string): void => {
-    running.set(key, { key, says, step, since, isThought })
+    running.set(key, { key, says, step, since, isThought, looks: isLooking(step || says) })
     tells()
   }
   if (isThought) setTimeout(() => !isOver && puts(''), SHORT)

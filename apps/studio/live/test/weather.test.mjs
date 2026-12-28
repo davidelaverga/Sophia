@@ -46,13 +46,16 @@ function service({ refuses = [] } = {}) {
   return { asked, travel: traveller({ key: 'test', get, now }) }
 }
 const asks = (travel, is) =>
-  weatherer({ shaped: async () => is, talk: () => '', travel, model: 'test', now }).weather({ lines: [], latest: '' })
+  weatherer({ shaped: async () => ({ near: '', ...is }), talk: () => '', travel, model: 'test', now }).weather({
+    lines: [],
+    latest: '',
+  })
 
 describe('the weather, wherever they ask for it', () => {
   it('has the hours after midnight, from Google, with the chance of rain', async () => {
     const { asked, travel } = service()
-    const is = await asks(travel, { place: 'Ancona, Italy', date: '2027-01-01', from: 0, until: 5 })
-    assert.deepEqual([is.place, is.day, is.when], ['Ancona', 'Friday 1 January', '0:00 to 5:00'])
+    const is = await asks(travel, { place: 'Ancona', near: 'Italy', date: '2027-01-01', from: 0, until: 5 })
+    assert.deepEqual([is.place, is.day, is.when], ['Ancona, Italy', 'Friday 1 January', '0:00 to 5:00'])
     assert.deepEqual(
       is.hours.map((one) => one.hour),
       [0, 1, 2, 3, 4],
