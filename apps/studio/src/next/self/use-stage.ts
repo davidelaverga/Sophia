@@ -259,7 +259,7 @@ const toldOf = (self: Self) => ({
   // Only of what she made: one’s notes and what one brought are one’s own.
   gives: [self.leads, self.open, self.also].flatMap((id) => thingOf(id) ?? []).filter(({ own }) => !own),
   loud,
-  at: () => now().her?.at?.() ?? null,
+  at: () => now().her?.at?.() ?? now().hand?.() ?? null,
   close: self.her?.is === 'write' && self.open === 'letter',
   tried: self.tried,
   muted: self.talks && self.muted,

@@ -75,6 +75,8 @@ export interface Self {
   her: HerIs | null
   /** All that runs just now; what stands by her name is one of it, if she is at one. */
   works: readonly Work[]
+  /** Where her light is at something, whoever speaks meanwhile; what is told of her comes before it. */
+  hand: Where | null
   choices: readonly Act[]
   live: readonly Live[]
   /** How the person likes things; null where that isn't kept. */
@@ -123,6 +125,7 @@ const NEW: Self = {
   whose: null,
   her: null,
   works: [],
+  hand: null,
   choices: [],
   live: [],
   fixing: null,

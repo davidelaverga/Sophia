@@ -25,7 +25,8 @@ export async function followsGoogle(told: (says: string) => void): Promise<void>
   note('Google isn’t connected', 'no')
   const says = make('p', { role: 'status' }, IS, make('span', {}, SO))
   const press = make('button', { type: 'button' }, CONNECTS)
-  const el = make('div', { class: 'live-connected' }, says, press)
+  // It has that corner: the tip for the keys waits for its turn there.
+  const el = make('div', { class: 'live-connected', 'data-guide': 'held' }, says, press)
   press.addEventListener('click', () => {
     press.disabled = true
     says.textContent = 'A window on this computer asks for the key.'

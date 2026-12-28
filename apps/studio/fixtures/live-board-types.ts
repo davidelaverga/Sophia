@@ -75,6 +75,8 @@ export interface Piece {
   /** What is being read for it. */
   reading?: string | null
   guess?: number | 'skip' | undefined
+  /** So many signs of its page are written by now. */
+  grown?: number
   model?: Model | null
   stage?: string | null
   lost?: { why: string } | null

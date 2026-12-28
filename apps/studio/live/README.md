@@ -54,6 +54,9 @@ list of models, which costs nothing, and it says which model is not there for it
 - Each keeps its own limit: `LIMIT` here, and `BOARD_LIMIT` for the board, 4 dollars if nothing is said.
 - A prototype runs in a frame that reaches nothing of the page. "Save as a file" keeps it as one page that opens on any computer.
 - Without the board all else works as it did, and she says that she can't build.
+- Her light is the hand that works, as in the story (`fixtures/live-board-hand.ts`): she writes the name of it, goes to each part as so much of its page is
+  written, paints over the design that was chosen, uncovers what has come, stands where she explains, and presses what she shows. Where she is comes from what
+  the board tells; while it tells nothing she only thinks over the sheet.
 
 ### Without a key
 

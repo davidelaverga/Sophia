@@ -2,13 +2,17 @@
 // first word on, as large as it will be: first what it is going to be, each part as it is known, and then the thing itself in the same place.
 // What was built runs in a frame that reaches nothing of this page; how it looked where it was tried lies under it, and the page takes its colour there.
 import { make, saveFile, Sheet } from '../src/next/self/things/thing.ts'
-import type { News, Space } from '../src/next/self/types.ts'
+import type { News, Point, Space } from '../src/next/self/types.ts'
+import { Designs } from './live-board-designs.ts'
+import { alive, Brush, on, ONE_LIGHT, shareOf, toldOn, triesAt, uncovers, writtenOn } from './live-board-hand.ts'
+import { Plan } from './live-board-plan.ts'
 import { atOf, footOf, kindOf, nameOf, newsOf } from './live-board-says.ts'
-import type { Board, Control, Direction, Model, Piece, PieceVersion, Stage, Step, Used } from './live-board-types.ts'
+import type { Board, Model, Piece, PieceVersion, Stage, Step, Used } from './live-board-types.ts'
 import './live-board.css'
 
 const SIZE = { width: 1280, height: 800 }
 const WIDE = 960
+const STAYS = 2800
 const jpeg = (picture: string): string => `data:image/jpeg;base64,${picture}`
 const isDocument = ({ kind }: Piece): boolean => kind === 'report' || kind === 'package'
 /** What can be pressed of a piece, and by whom it is done. */
@@ -24,18 +28,8 @@ interface Said {
   used?: number
   done?: Used
   model?: Model
-}
-
-/** One part of what it is going to be; and what of it is drawn as it will move. */
-interface Row {
-  is: Control['kind'] | 'screen' | null
-  name: string
-  more: string
-}
-/** What it can be used by, in a few words. */
-function rangeOf({ kind, min, max, unit = '', options = [] }: Control): string {
-  if (kind === 'value') return `${String(min ?? '')} to ${String(max ?? '')} ${unit}`.trim()
-  return kind === 'choice' ? options.join(', ') : ''
+  /** Where on it she presses something; null once she has. */
+  light?: Point | null
 }
 
 async function inlined(file: string): Promise<string> {
@@ -53,7 +47,8 @@ export class LiveBoard extends Sheet<number> {
   private readonly board: Board
   private readonly hands: Hands
   private readonly on = make('div', { class: 'live-made-on' })
-  private readonly plan = make('div', { class: 'live-made-plan' })
+  private readonly plan = new Plan()
+  private readonly designs = new Designs((n) => this.looksAt(n))
   private readonly seen = make('img', { class: 'live-made-seen', alt: '', hidden: true })
   private readonly foot = make('footer', { class: 'live-made-foot' })
   private stage: Stage | null = null
@@ -69,7 +64,7 @@ export class LiveBoard extends Sheet<number> {
     this.piece = piece
     this.hands = hands
     this.wasSeen = wasSeen
-    this.on.append(this.seen, this.plan)
+    this.on.append(this.seen, this.plan.el)
     this.el.append(this.on, this.foot)
     window.addEventListener('message', (e: MessageEvent<Said>) => {
       if (e.data.studio === 1 && this.stage?.is(e.source) === true) this.hears(e.data)
@@ -87,6 +82,7 @@ export class LiveBoard extends Sheet<number> {
   /** It has gone on: what is another is drawn, and nothing else. */
   sees(isOpen: boolean): void {
     const { piece: p } = this
+    this.isOpen = isOpen
     this.wasSeen ||= isOpen && atOf(p) === null
     this.el.dataset['kind'] = kindOf(p)
     this.el.toggleAttribute('data-busy', this.board.pieces.busy(p))
@@ -124,89 +120,32 @@ export class LiveBoard extends Sheet<number> {
     if (isDocument(p) && p.state === 'ready') return this.written(p)
     if (p.kind === 'picture' && this.version?.picture64) return this.painted(this.version.picture64)
     if (p.kind === 'proto' && this.version?.body !== undefined) return this.works(this.version)
-    if (this.isPainted(p)) return
-    if (p.directions.length > 0) return this.once('plan', this.designsKey(p), () => this.designs(p))
-    this.once('plan', this.planKey(p), () => this.planned(p))
+    if (!this.isPainted(p)) this.planned(p)
+  }
+  /** What it is going to be; and where it is painted first, the designs to choose from. */
+  private planned(p: Piece): void {
+    this.plan.sees(p)
+    if (p.directions.length === 0) return
+    this.designs.sees(p, this.isOpen)
+    if (this.designs.el.isConnected) return
+    this.plan.el.append(this.designs.el)
+    this.space.sized()
   }
 
   /* ── What it is going to be ── */
-  /** The painting that was chosen stays where it is, and comes to life there. */
+  /** The painting that was chosen stays where it is, and comes to life there: a drawing of it, painted as the page is written. */
+  private brush: Brush | null = null
   private isPainted({ design }: Piece): boolean {
     const from = design ? this.board.pieces.pieces.find(({ id }) => id === design.p) : null
     const picture = (design && from?.directions[design.n]?.picture64) ?? null
     this.el.toggleAttribute('data-painted', picture !== null)
     if (picture === null) return false
     this.shot({ shot: picture, said: '' })
-    return true
-  }
-  private planKey(p: Piece): string {
-    const { flow } = p
-    return JSON.stringify([p.title, p.words, p.lines, flow?.goal, flow?.controls, flow?.states.map((s) => s?.name)])
-  }
-  private planned(p: Piece): void {
-    const { flow } = p
-    const controls = (flow?.controls ?? []).filter((one) => one !== undefined)
-    const states = (flow?.states ?? []).filter((one) => one !== undefined)
-    const all: readonly Row[] = [
-      ...p.lines.map(({ text }) => ({ is: null, name: text, more: '' })),
-      ...controls.map((one) => ({ is: one.kind, name: one.name, more: rangeOf(one) })),
-      ...(controls.length > 0 ? [] : states.map(({ name }) => ({ is: 'screen' as const, name, more: '' }))),
-    ]
-    this.plan.replaceChildren(
-      make('h2', {}, p.title || p.words),
-      flow?.goal ? make('p', { class: 'self-sub' }, flow.goal) : '',
-      this.rows(all),
-    )
-  }
-  /** What was there already stays as it is; only what is new comes. */
-  private had = 0
-  private rows(all: readonly Row[]): HTMLElement {
-    const list = make('ol', {})
-    list.style.setProperty('--many', String(all.length))
-    for (const [i, { is, name, more }] of all.entries()) {
-      const drawn = is === null ? null : make('i', { 'data-is': is, 'aria-hidden': 'true' })
-      drawn?.style.setProperty('--nth', String(i))
-      const words = make('div', {}, make('strong', {}, name), more === '' ? null : make('span', {}, more))
-      list.append(make('li', { 'data-new': i >= this.had }, drawn, words))
+    if (!this.brush && this.board.pieces.busy(this.piece)) {
+      this.brush = new Brush(jpeg(picture))
+      this.on.append(this.brush.el)
     }
-    this.had = all.length
-    return list
-  }
-
-  /* ── Designs, to choose from ── */
-  private designsKey(p: Piece): string {
-    return JSON.stringify([
-      p.title,
-      p.picked,
-      p.directions.map((d) => [d.name, d.picture64?.length, d.error, Boolean(d.busy)]),
-    ])
-  }
-  private designs(p: Piece): void {
-    const all = p.directions.map((d, i) => this.design(p, d, i))
-    this.plan.replaceChildren(make('h2', {}, p.title || p.words), make('div', { class: 'live-made-designs' }, ...all))
-    this.leads(all, Math.min(this.led, all.length - 1))
-    this.space.sized()
-  }
-  /** One of them has the room, and the others give way to whichever is looked at. */
-  private led = 0
-  private leads(all: readonly HTMLElement[], n: number): void {
-    this.led = Math.max(0, n)
-    for (const [i, one] of all.entries()) one.toggleAttribute('data-leads', i === this.led)
-  }
-  private design(p: Piece, { name, idea, picture64, error }: Direction, n: number): HTMLElement {
-    const picture = picture64 === null ? make('i', {}) : make('img', { src: jpeg(picture64), alt: '' })
-    const button = make(
-      'button',
-      { type: 'button', disabled: picture64 === null, 'aria-pressed': String(p.picked === n) },
-      make('span', { class: 'live-made-canvas' }, picture),
-      make('strong', {}, name),
-      make('span', { class: 'self-sub' }, error === null ? idea : 'This one couldn’t be painted.'),
-    )
-    const comes = () => this.leads([...(button.parentElement?.querySelectorAll('button') ?? [])], n)
-    button.addEventListener('pointerenter', comes)
-    button.addEventListener('focus', comes)
-    button.addEventListener('click', () => this.looksAt(n))
-    return button
+    return true
   }
   /** One of them is looked at large; it is only built once that is said there. */
   private looked: number | null = null
@@ -241,8 +180,53 @@ export class LiveBoard extends Sheet<number> {
     this.stage ??= ui.stage('computer', SIZE)
     if (!this.stage.box.isConnected) this.on.append(this.stage.box)
     this.piece.model = null
-    await this.stage.show(await this.page(v, (file) => `${window.location.origin}/board/fonts/${file}`))
+    const html = await this.page(v, (file) => `${window.location.origin}/board/fonts/${file}`)
+    await this.stage.show(`${html}${ONE_LIGHT}`)
+    // It has just come, and is seen: she uncovers it, or it was painted until now.
+    if (v.fresh && this.isOpen && !this.brush) await uncovers(this.stage.box, (at) => (this.bare = at))
+    await this.brush?.finishes()
     this.el.toggleAttribute('data-runs', true)
+    const { brush } = this
+    this.brush = null
+    if (brush) setTimeout(() => brush.el.remove(), 900)
+  }
+
+  /* ── Where she is on it, and what she does there ── */
+  private isOpen = false
+  /** Where she is on what she uncovers. */
+  private bare: Point | null = null
+  /** Where the page itself has her press something. */
+  private light: Point | null = null
+  draw(dt: number): void {
+    const { piece: p } = this
+    const isWriting = p.state === 'building'
+    this.plan.goes(isWriting ? shareOf(p.grown) : null)
+    this.plan.draw(dt)
+    if (this.brush) {
+      if (isWriting) this.brush.to = Math.max(this.brush.to, shareOf(p.grown))
+      this.brush.draw(dt)
+    }
+    if (p.directions.length > 0 && p.versions.length === 0) this.designs.sees(p, this.isOpen)
+  }
+  /** On the page; nothing where she isn't at it, or it is put away. */
+  get place(): Point | null {
+    if (this.bare) return on(this.on, this.bare)
+    if (this.light) return on(this.stage?.box, this.light)
+    if (this.piece.kind === 'explain') return this.placeOnPages()
+    return this.board.pieces.busy(this.piece) ? alive(this.placeAtWork()) : null
+  }
+  /** At what she tells of; and while she only writes, where she writes. */
+  private placeOnPages(): Point | null {
+    const host = this.board.tells.hostOf(this.piece)
+    if (!host || !this.isOpen) return null
+    return alive(toldOn(host) ?? (this.board.pieces.busy(this.piece) ? writtenOn(host) : null), 3)
+  }
+  private placeAtWork(): Point | null {
+    const { piece: p, brush } = this
+    if (brush && p.state === 'building') return on(this.on, brush.at)
+    // Before she paints, and once it can be tried, she looks at one place of it after another.
+    if (brush || p.versions.length > 0) return on(this.on, triesAt())
+    return p.directions.length > 0 ? this.designs.place : this.plan.place
   }
   /** The page as a whole, with all it needs in it but its letters, which are where `at` says. */
   private async page(v: PieceVersion, at: (file: string) => string): Promise<string> {
@@ -307,6 +291,7 @@ export class LiveBoard extends Sheet<number> {
   }
   /** Where something of it is not as it should be, what can be done about it. */
   private mends(p: Piece, v: PieceVersion | null, broken: readonly string[]): HTMLElement | null {
+    if (p.state === 'testing') return null
     if (v?.unchecked) return this.press('Check it again', this.hands.again, true)
     if (p.state === 'stopped' || p.lost) return this.press('Try again', this.hands.again, true)
     return p.state === 'ready' && broken.length > 0 ? this.press('Repair it', this.hands.repairs, true) : null
@@ -339,9 +324,17 @@ export class LiveBoard extends Sheet<number> {
   }
 
   /* ── It is used, by hand and by her ── */
+  /** From one thing she presses to the next she stays on it, and goes back to her place only once there is no other. */
+  private leaves: ReturnType<typeof setTimeout> | undefined
+  private pressesAt(is: Point | null): void {
+    clearTimeout(this.leaves)
+    if (is) this.light = is
+    else this.leaves = setTimeout(() => (this.light = null), STAYS)
+  }
   private hears(is: Said): void {
     const { piece: p } = this
-    const { used, done = [], model } = is
+    const { used, done = [], model, light } = is
+    if (light !== undefined) this.pressesAt(light)
     if (used !== undefined) {
       const last = done.at(-1)
       if (last?.controls) p.model = { ...p.model, controls: last.controls, state: last.state }

@@ -4,6 +4,7 @@
 import { adds, asks, note, opens, removes, thingOf } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now, set, type Act } from '../src/next/self/store.ts'
+import type { Point } from '../src/next/self/types.ts'
 import { isThere, loads, type Voice } from './live-board-loads.ts'
 import { LiveBoard, type Hands } from './live-board-card.ts'
 import { atOf, kindOf, nameOf, type BoardKind } from './live-board-says.ts'
@@ -60,6 +61,8 @@ function working(p: Piece): void {
   is?.ends()
   works.delete(p.id)
 }
+/** Where her light is on the one that is open. */
+const hand = (): Point | null => cardOf(pieceOf(now().open))?.place ?? null
 let asked = 0
 function sees(): void {
   asked = 0
@@ -77,6 +80,7 @@ function sees(): void {
   }
   goesAlong()
   wonders()
+  if (now().hand !== hand) set({ hand })
 }
 const soon = (): void => {
   asked ||= requestAnimationFrame(sees)
