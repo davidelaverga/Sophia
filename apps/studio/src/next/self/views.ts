@@ -306,30 +306,48 @@ function spreadAsIs(c: Asked, standing: Standing, room: { top: number; floor: nu
   return true
 }
 
+/** She is over all of it, and so is what she says of one that was asked for by its name; where what is under that begins. */
+function overAll(c: Asked, { at, now }: Standing, pad: number) {
+  const r = isLow(c) ? 14 : 26
+  sets(c.her, 'center', '')
+  const y = 12 + 2 * r + 12
+  const below = y + c.her.offsetHeight + 6
+  const says = c.calls.length > 0 ? now.findLast((item) => item.who === 'sophia') : undefined
+  const w = Math.min(c.w - 2 * pad, 760)
+  const top = below + 8 + (says ? measure(says.el, w, 'said') + 8 : 0)
+  if (says) at.set(says, { x: (c.w - w) / 2, y: below, o: 1 })
+  return { top, orb: { x: c.w / 2, y: 12 + r, r }, her: { x: (c.w - c.her.offsetWidth) / 2, y } }
+}
 /** All that is put away, out over the canvas: she is over it, and what is pressed is opened. */
 function spread(c: Asked, standing: Standing): Laid {
   const { at, foot } = standing
   // The way back to now is under them.
   const floor = foot.y - OVER - c.hints - 12
-  const [r, pad] = [isLow(c) ? 14 : 26, c.phone ? 18 : 60]
-  sets(c.her, 'center', '')
-  const top = 12 + 2 * r + 12 + c.her.offsetHeight + 14
-  const all = c.items.filter((item) => isAway(c, item))
+  const pad = c.phone ? 18 : 60
   const w = Math.min(c.w - 2 * pad, 1240)
-  const as = { orb: { x: c.w / 2, y: 12 + r, r }, her: { x: c.w / 2 - c.her.offsetWidth / 2, y: 12 + 2 * r + 12 } }
-  if (!c.phone && spreadAsIs(c, standing, { top, floor, w }))
-    return {
-      ...as,
-      at,
-      foot,
-      over: OVER,
-      papers: 0,
-      rest: null,
-      align: 'center',
-      margin: null,
-      roll: null,
-      choices: { x: pad, y: floor, w, scrolls: false },
-    }
+  const { top, orb, her } = overAll(c, standing, pad)
+  const isAsIs = !c.phone && spreadAsIs(c, standing, { top, floor, w })
+  return {
+    orb,
+    her,
+    at,
+    foot,
+    over: OVER,
+    papers: 0,
+    rest: isAsIs ? null : spreadAlike(c, standing, { top, floor, w }),
+    align: 'center',
+    margin: null,
+    roll: null,
+    choices: { x: pad, y: floor, w, scrolls: false },
+  }
+}
+/** All alike, as large as lets them be seen: those there is no room for even so are counted, where the next would be. */
+function spreadAlike(
+  c: Asked,
+  { at, foot }: Standing,
+  { top, floor, w }: { top: number; floor: number; w: number },
+): Rest | null {
+  const all = c.items.filter((item) => isAway(c, item))
   const { wide, tall, cols, fits } = gridOf(all.length, w, floor - top)
   // The last of them are seen first; what doesn't fit even so is where it was made, in everything that was said.
   const seen = all.length > fits ? all.slice(-(fits - 1)) : all
@@ -348,18 +366,7 @@ function spread(c: Asked, standing: Standing): Laid {
     if (i < 0) at.set(item, { x: foot.x, y: foot.y, s, o: 0 })
     else at.set(item, { ...cell(i), s, o: 1, mini: true })
   }
-  return {
-    ...as,
-    at,
-    foot,
-    over: OVER,
-    papers: 0,
-    rest: seen.length < all.length ? { many: all.length - seen.length, ...cell(cells - 1), w: wide } : null,
-    align: 'center',
-    margin: null,
-    roll: null,
-    choices: { x: pad, y: floor, w, scrolls: false },
-  }
+  return seen.length < all.length ? { many: all.length - seen.length, ...cell(cells - 1), w: wide } : null
 }
 
 const footOf = (c: Asked): Laid['foot'] => {
@@ -588,15 +595,22 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
     margin: { x: x0 + col + 40 + sheet + 26, y: y + 4, w: mar, row: false, scrolls: false, least: 0 },
   }
 }
+interface AtLeft {
+  x: number
+  w: number
+  y: number
+  /** What is asked is under what is said; or it has a place of its own. */
+  asks?: boolean
+}
 /** She and what is said at the left, as beside something open: how wide that is, and where what is said ends. */
-function atLeft(c: Asked, { floor, now }: Standing, { x, w, y }: { x: number; w: number; y: number }) {
+function atLeft(c: Asked, { floor, now }: Standing, { x, w, y, asks: isUnder = true }: AtLeft) {
   const at = new Map<Item, Place>()
   sets(c.her, 'left', `${String(w - 74)}px`)
   c.choices.style.width = `${String(w)}px`
   let down = y + Math.max(ROUND_HER, c.her.offsetHeight + 18)
   const says = saysOf(c, now)
   const whole = says.map((item) => measure(item.el, w, item.who === 'sophia' && !item.long ? 'middle' : 'small'))
-  const asks = shows(c.choices) ? c.choices.offsetHeight + 16 : 0
+  const asks = isUnder && shows(c.choices) ? c.choices.offsetHeight + 16 : 0
   const heights = fitted(says, whole, floor - down - asks)
   for (const [i, item] of says.entries()) {
     at.set(item, { x, y: down, o: 1 })
@@ -624,7 +638,8 @@ function led(c: Asked, standing: Standing): Laid {
   if (c.phone) return ledInLine(c, standing, first, others)
   const { pad, w: col } = leftOf(c)
   const x = pad + col + 40
-  const room = { w: Math.min(c.w - x - pad, 1000), h: floor - 30 }
+  // What is asked is under the one that is spoken of, where nothing that is said comes and goes.
+  const room = { w: Math.min(c.w - x - pad, 1000), h: floor - 30 - ASKED }
   const small = room.w * 0.36
   // As large as leaves room for the others by it.
   let large = room.w - small - 32
@@ -641,10 +656,13 @@ function led(c: Asked, standing: Standing): Laid {
   if (first) put(first, large, x0, top)
   let y = top
   for (const item of others) y += put(item, small, x0 + large + 32, y) + 22
-  const left = atLeft(c, standing, { x: pad, w: col, y: Math.min(top, 60) })
+  const left = atLeft(c, standing, { x: pad, w: col, y: Math.min(top, 60), asks: false })
   for (const [item, place] of left.at) at.set(item, place)
-  return { ...left, at, foot, over, papers: shelf, align: 'left', margin: null, roll: null }
+  c.choices.style.width = `${String(large)}px`
+  const choices = { x: x0, y: top + tall + 14, w: large, scrolls: false }
+  return { ...left, choices, at, foot, over, papers: shelf, align: 'left', margin: null, roll: null }
 }
+const ASKED = 60
 /** Half as wide, what is on it is a little smaller, and is still read. */
 const SMALLER = 0.72
 /** She says it over them, the one that is spoken of is across, and the others are under it. */

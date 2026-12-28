@@ -6,7 +6,7 @@ import { hers, thingOf } from '../src/next/self/acts.ts'
 import { now } from '../src/next/self/store.ts'
 import { act, check, doing, hears, pause, thinks, withHer, type Going } from './self-act.ts'
 import { LINES, type LineId } from './self-lines.ts'
-import { isTurning, letterNow, toyNow, WAYS, weekNow, type WayId } from './table-made.ts'
+import { broughtNow, letterNow, toyNow, WAYS, weekNow, type WayId } from './table-made.ts'
 import { after, follows, isHeld, talk, untilIs, went, type Part } from './table-talk.ts'
 import { assembles, builds, changesToy, showsWays } from './table-builds.ts'
 import { explains, tries } from './table-explains.ts'
@@ -22,10 +22,6 @@ interface Step {
   run: Part
   /** What one may do by hand before the talk goes on, and for how long at most it waits for that. */
   waits?: { for: () => boolean; most: number }
-}
-const usedByHand = () => {
-  const works = toyNow()
-  return works !== null && works.versions.length > 0 && (works.amount('speed') !== 0.6 || !isTurning())
 }
 /** The version before was looked at, and it is the last one again. */
 const looked = { back: false }
@@ -45,7 +41,7 @@ const STEPS: readonly Step[] = [
     says: 'y4',
     is: /\bwood|\bcard\b|clear|build me|prototype/iu,
     run: (a, said) => builds(named(said))(a),
-    waits: { for: usedByHand, most: 5200 },
+    waits: { for: () => broughtNow() !== null, most: 8000 },
   },
   {
     says: 'y5',

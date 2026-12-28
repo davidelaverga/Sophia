@@ -51,7 +51,7 @@ export class Ready extends Sheet<null> {
   }
   /** Each piece of it comes by itself. */
   comes(): readonly HTMLElement[] {
-    return [...this.el.querySelectorAll<HTMLElement>('.self-cuts button, ul li')]
+    return [...this.el.querySelectorAll<HTMLElement>('.self-cuts button, li, .self-folder')]
   }
   protected snapshot(): null {
     return null

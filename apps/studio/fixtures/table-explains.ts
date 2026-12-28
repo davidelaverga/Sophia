@@ -128,8 +128,10 @@ async function turnsFive(figure: Gears, shows: boolean, a: Going): Promise<void>
     await untilIs(() => mine.shows || Math.abs(figure.turn) >= five * 0.985, a)
   }
   if (!mine.shows) {
+    // Five, and not a little more: the hand is let go there.
     figure.held = false
-    figure.speed = 0
+    figure.goesRound((Math.sign(figure.turn) * five - figure.turn) / (2 * Math.PI), 0.4)
+    await pause(420, a)
     return
   }
   hers('write', 'is turning it', { at: on(figure, 'small') })

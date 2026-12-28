@@ -152,8 +152,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px 22px;
-  padding: 22px 10px 4px;
+  gap: 14px 18px;
+  padding: 22px 8px 4px;
   opacity: 0;
   translate: 0 14px;
   transition:
@@ -183,7 +183,7 @@
   scale: 0.96;
 }
 .self-value {
-  flex: 1 1 180px;
+  flex: 1 1 150px;
 }
 .self-value > div {
   display: flex;
@@ -446,14 +446,14 @@
   color: inherit;
   opacity: 0.72;
 }
-.self-ready :is(.self-cuts button, li) {
+.self-ready :is(.self-cuts button, li, .self-folder) {
   opacity: 0;
   translate: 0 12px;
   transition:
     opacity var(--vn-motion-duration-self-quote),
     translate var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
 }
-.self-ready :is(.self-cuts button, li)[data-on] {
+.self-ready :is(.self-cuts button, li, .self-folder)[data-on] {
   opacity: 1;
   translate: 0;
 }

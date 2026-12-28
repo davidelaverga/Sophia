@@ -80,9 +80,7 @@ for (const size of [SIZES[0], SIZES[3]])
       page.waitForFunction(
         ([a, b]) => {
           const [is, by] = [a, b].map((id) =>
-            document
-              .querySelector(`.self-way:has(canvas[aria-label="The toy in ${id ?? ''}"])`)
-              ?.getBoundingClientRect(),
+            document.querySelector(`.self-way:has(canvas[aria-label="The toy in ${id}"])`)?.getBoundingClientRect(),
           )
           return (is?.width ?? 0) > (by?.width ?? Infinity) * 1.4
         },

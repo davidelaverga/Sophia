@@ -77,6 +77,7 @@ function turned(figure: Gears, el: HTMLElement): void {
     figure.held = true
     el.toggleAttribute('data-held', true)
     const move = (m: PointerEvent) => {
+      if (!figure.held) return
       const is = angle(m)
       const d = Math.atan2(Math.sin(is - last), Math.cos(is - last)) * by
       const t = performance.now()

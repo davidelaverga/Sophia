@@ -67,7 +67,8 @@
   inset: 0;
   pointer-events: none;
 }
-.self-talked {
+/* It is come to where nothing else is, as what was pressed goes: all of the page is no place to mark. */
+.self .self-talked:focus-visible {
   outline: none;
 }
 .self[data-page] :is(.self-talked, .self-things) {
