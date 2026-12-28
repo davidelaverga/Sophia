@@ -13,8 +13,7 @@ export interface TriesContent extends About {
 const WIDE = 860
 
 export class Tries extends Sheet<readonly Reading[]> {
-  /** It has no paper: it is on the page, and may go over the edge of its place. */
-  readonly bare = true
+  readonly keepsShape = true
   readonly figure: Figure
   private readonly reads = make('dl', { class: 'self-reads' })
   private readonly byHand: string

@@ -23,8 +23,6 @@ export interface Picture {
   readonly hours: HTMLElement | null
   goesOnCard: () => void
   draw: (dt: number) => void
-  /** Its colours, for the page it is on. */
-  tones: () => { up: string; low: string }
   /** The letter is seen as it was with this version of it, or has just been kept as that. */
   stands?: (version: object, kept: boolean) => void
 }

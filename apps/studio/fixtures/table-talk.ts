@@ -1,6 +1,6 @@
 // What the parts of the evening at the table have in common (table-story.ts): which of its lines were followed, how something asked for by hand goes
 // on into the talk, and how one picture of the two gears becomes the next.
-import { opens, rest } from '../src/next/self/acts.ts'
+import { hers, opens, rest } from '../src/next/self/acts.ts'
 import { now, set, type Act as Choice } from '../src/next/self/store.ts'
 import type { Where } from '../src/next/self/types.ts'
 import type { Gears } from './gears/figure.ts'
@@ -26,9 +26,16 @@ export async function untilIs(is: () => boolean, a: Going, most = Infinity): Pro
 }
 
 /** How the talk goes on, and what is said between two parts: told by the story, so that no part reads another in a circle. */
-export const talk: { goesOn: (a: Going) => Promise<void>; between: (a: Going) => Promise<void> } = {
+type Runs = (a: Going) => Promise<void>
+export const talk: {
+  goesOn: Runs
+  between: Runs
+  /** What she was at as something else was asked for: she goes on with it by herself after that. */
+  left: { what: string; goesOn: Runs } | null
+} = {
   goesOn: () => Promise.resolve(),
   between: () => Promise.resolve(),
+  left: null,
 }
 /** It broke off, or it can't be: what can be done is said, and nothing else goes on meanwhile. */
 export const isHeld = (): boolean => now().her?.is === 'stuck' || now().her?.is === 'stopped'
@@ -36,6 +43,16 @@ export const isHeld = (): boolean => now().her?.is === 'stuck' || now().her?.is 
 export async function after(a: Going): Promise<void> {
   if (isHeld()) return
   await talk.between(a)
+  const { left } = talk
+  if (left && now().choices.length === 0) {
+    talk.left = null
+    // What was asked for is looked at first.
+    await pause(1800, a)
+    hers('write', `is going on with ${left.what}`)
+    await pause(700, a)
+    await left.goesOn(a)
+    if (isHeld()) return
+  }
   if (now().talks) return talk.goesOn(a)
   if (now().choices.length === 0) rest()
 }
@@ -58,9 +75,12 @@ export async function goesOnFrom(
   figure.el.style.opacity = isSeen ? '0' : ''
   opens(id)
   if (!isSeen) return
-  await pause(40, a).finally(() => (figure.el.style.opacity = ''))
-  figure.isMadeOf('drawn', true)
-  figure.matches(from.figure)
+  await pause(40, a).finally(() => {
+    // Drawn there before it is seen: it is never seen as anything else first.
+    figure.isMadeOf('drawn', true)
+    figure.matches(from.figure)
+    figure.el.style.opacity = ''
+  })
   const goes = [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }]
   from.figure.el.animate(goes, { duration: 900 })
 }

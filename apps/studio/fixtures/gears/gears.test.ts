@@ -1,8 +1,9 @@
 // The two gears (shape.ts, mesh.ts, stands.ts): what is drawn, what is solid and what is cut out are the same two, and they mesh.
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import { FLOATS, gear, plate, board } from './mesh.ts'
-import { BIG, cutOf, pairOf, pathOf, ratioOf, turnsOf } from './shape.ts'
+import { Paint, rgb } from './finish.ts'
+import { BIG, cutOf, pairOf, pathOf } from './shape.ts'
 
 const SMALL = [6, 8, 10, 12]
 const far = ({ x, y }: { x: number; y: number }) => Math.hypot(x, y)
@@ -70,7 +71,7 @@ describe('the two of them', () => {
     for (const teeth of SMALL)
       for (let k = 0; k < 8; k++) {
         const turn = (k / 8) * ((2 * Math.PI) / teeth)
-        const [pair, turns] = [pairOf(teeth), turnsOf(teeth, turn)]
+        const [pair, turns] = [pairOf(teeth), { small: turn + Math.PI / teeth, big: (-turn * teeth) / BIG }]
         const [small, big] = [on(teeth, pair.small, turns.small), on(BIG, pair.big, turns.big)]
         const where = `${String(teeth)} teeth, turned ${turn.toFixed(2)}`
         assert.equal([...small.filter((p) => isIn(p, big)), ...big.filter((p) => isIn(p, small))].length, 0, where)
@@ -78,8 +79,35 @@ describe('the two of them', () => {
         assert.ok(gap < 0.08, `${where}: they are apart by ${gap.toFixed(3)}`)
       }
   })
-  it('turn as many times as their teeth say', () => {
-    assert.equal(ratioOf(8) * 3, 1)
-    assert.ok(Math.abs(turnsOf(8, 2 * Math.PI * 3).big + 2 * Math.PI) < 1e-9)
+})
+
+const runs = (paint: Paint, seconds: number) => {
+  for (let t = 0; t < seconds; t += 1 / 60) paint.step(1 / 60, 10)
+}
+describe('its paint', () => {
+  // A spring asks the page whether it may move.
+  before(() => Object.assign(globalThis, { window: { matchMedia: () => ({ matches: false }) } }))
+  after(() => Reflect.deleteProperty(globalThis, 'window'))
+  it('is all over it once it has spread, and off its teeth where it is bare', () => {
+    const paint = new Paint('big')
+    paint.is('#4a7fd0', false)
+    runs(paint, 3)
+    assert.ok(paint.coats.top.upTo > cutOf(BIG).tip)
+    paint.is('#4a7fd0', true)
+    runs(paint, 3)
+    assert.ok(paint.coats.top.upTo < cutOf(BIG).root)
+  })
+  it('comes back where one looked at the version before for a moment', () => {
+    for (const looked of [0.05, 0.4, 1.3, 4]) {
+      const paint = new Paint('big')
+      paint.is('#4a7fd0', false)
+      runs(paint, 3)
+      paint.is(null, false)
+      runs(paint, looked)
+      paint.is('#4a7fd0', false)
+      runs(paint, 3)
+      assert.deepEqual(paint.coats.top.colour, rgb('#4a7fd0'), String(looked))
+      assert.ok(paint.coats.top.upTo > cutOf(BIG).tip, String(looked))
+    }
   })
 })

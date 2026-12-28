@@ -46,6 +46,7 @@ export interface WorksContent extends About {
 const WIDE = 760
 
 export class Works extends Sheet<WorksIs> {
+  readonly keepsShape = true
   readonly figure: Figure
   readonly picture: HTMLElement
   private readonly content: WorksContent
@@ -93,7 +94,12 @@ export class Works extends Sheet<WorksIs> {
   private choice({ id, name, options, start }: ChoiceControl): HTMLElement {
     const buttons = options.map((value) => {
       const button = make('button', { type: 'button', 'data-is': value }, String(value))
-      button.addEventListener('click', () => this.uses(id, value))
+      button.addEventListener('click', () => {
+        if (this.amount(id) === value) return
+        this.uses(id, value)
+        // It is another toy by that, and not only used: the one before is kept.
+        this.keep('you', `${String(value)} ${name.toLowerCase()}`)
+      })
       return button
     })
     const all = make('div', { role: 'group', 'aria-label': name }, ...buttons)
@@ -145,6 +151,12 @@ export class Works extends Sheet<WorksIs> {
   }
   protected snapshot(): WorksIs {
     return { values: { ...this.values }, finish: this.finish }
+  }
+  /** How fast it goes is no version of it, and is kept with the one it was set in: put away or looked back from, it is as it was left. */
+  override show(at: number): void {
+    const last = this.versions.at(-1)
+    if (this.isLast && last) this.versions[this.at] = { ...last, is: this.snapshot() }
+    super.show(at)
   }
   protected puts({ values, finish }: WorksIs): void {
     this.isMadeOf(finish)

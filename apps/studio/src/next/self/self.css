@@ -39,6 +39,12 @@
   opacity: 0;
   pointer-events: none;
 }
+/* Whoever asks for more contrast has the page as it is. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .self-tint {
+    display: none;
+  }
+}
 :is(.self-glow, .self-orb) {
   position: absolute;
   top: 0;
@@ -1038,6 +1044,7 @@ p:has(> .self-wrong) .self-w:hover {
   font-weight: var(--self-strong);
   white-space: nowrap;
   transition: background var(--vn-motion-duration-self-press);
+  animation: self-comes var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-goes) backwards;
 }
 .self-rest.self-rest:hover {
   background: var(--hb-act-over);
@@ -1063,10 +1070,14 @@ p:has(> .self-wrong) .self-w:hover {
 .self-thing[data-mini] {
   z-index: 1;
 }
+/* On its way to another height, what is on it isn’t seen out of it. */
+.self-thing[data-grows]:not([data-rolls]) {
+  overflow: clip;
+}
 .self-thing[data-open] {
   z-index: 5;
 }
-.self-thing:is([data-carried], [data-lands]) {
+.self-thing:is([data-carried], [data-lands], [data-let-go]) {
   z-index: 8;
 }
 .self-tab.self-tab[data-carried] {

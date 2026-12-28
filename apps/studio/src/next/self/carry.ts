@@ -27,7 +27,9 @@ function isOver(id: string, { clientX: x, clientY: y }: PointerEvent): boolean {
 
 export function carries(e: PointerEvent, { id, stage, el, tab, lays }: Taken): void {
   const pos = stage.pos.get(id)
-  if (e.button !== 0 || !pos || now().open === id || busy()) return
+  if (e.button !== 0 || !pos || now().open === id) return
+  // While she speaks, or is at something, it is opened all the same: only what is under her hand isn't taken.
+  if (busy()) return opens(id, true)
   const from = { x: e.clientX, y: e.clientY, px: pos.get('x'), py: pos.get('y'), s: pos.get('s') }
   const letter = letterOpen()
   let far = false

@@ -124,6 +124,7 @@ function asked(parts: Parts, self: Self, items: readonly Item[], { phone, works 
     picks: self.picks.flatMap((key) => items.filter((item) => item.key === key)),
     up: self.up,
     calls: calledIn(parts, items, self.things),
+    fresh: self.fresh,
     lands: self.lands,
     field: bar?.offsetHeight ?? 60,
     hints: hints.childElementCount > 0 || saysOver(foot) ? 44 : 0,
@@ -167,7 +168,6 @@ function dresses(root: HTMLElement, { laid, items, tabs, calls }: Dressed) {
     const [tab, mini] = [root.querySelector<HTMLElement>(`.self-tab[data-of='${key}']`), place?.mini === true]
     dressed(thing, tab, { mini, called: calls.includes(key) })
     shuts(thing.el, mini || !place?.o)
-    if (place?.s !== undefined) thing.el.style.setProperty('--r', `${String(15 / place.s)}px`)
     if (!tab) continue
     tabs.set(key, tab)
     if (place?.s !== undefined) tab.style.width = `${String(thing.el.offsetWidth * place.s)}px`
@@ -242,6 +242,7 @@ const REST = {
   mode: 'rest',
   at: () => null,
   open: null,
+  gives: [],
   close: false,
   near: 'here',
   tried: 0,
@@ -254,6 +255,9 @@ const loud = () => directorNow()?.loud() ?? 0
 
 const toldOf = (self: Self) => ({
   open: thingOf(self.open) ?? null,
+  // Of what is shown in more than one way, the one she speaks of.
+  // Only of what she made: one’s notes and what one brought are one’s own.
+  gives: [self.leads, self.open, self.also].flatMap((id) => thingOf(id) ?? []).filter(({ own }) => !own),
   loud,
   at: () => now().her?.at?.() ?? null,
   close: self.her?.is === 'write' && self.open === 'letter',

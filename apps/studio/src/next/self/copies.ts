@@ -1,6 +1,7 @@
 // Something she makes, seen where it isn't: a copy of it as it is by now, that nobody writes in, presses or hears twice.
 import type { Picture } from '../../features/personal/face/making.ts'
-import { tonesOf } from './tones.ts'
+import { css, shown } from './hues.ts'
+import { lastSeenIn } from './sees.ts'
 import type { Thing } from './types.ts'
 
 const OWN = ['id', 'data-open', 'data-mini', 'data-id', 'contenteditable', 'tabindex', 'style']
@@ -23,6 +24,7 @@ export function pictureOf(thing: Thing): Picture | null {
   // Away from its page nothing has it drawn as it goes on: it is drawn as it is now.
   thing.draw?.(0)
   const el = copyOf(thing.el)
-  const hour = tonesOf(thing)
-  return el && { el, wide: thing.wide, hue: hour && [hour.up, hour.low] }
+  if (!el) return null
+  const hues = lastSeenIn(thing.el, el, thing.wide)
+  return { el, wide: thing.wide, hue: hues && [css(shown(hues.up)), css(shown(hues.low))] }
 }

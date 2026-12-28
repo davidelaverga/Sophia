@@ -5,7 +5,7 @@ import { LYING, type Gears } from './gears/figure.ts'
 import { nudge, pause, points, tells, until, type Going } from './self-act.ts'
 import { begins } from './self-fails.ts'
 import { LARGE, PAGES, type PartId } from './table-content.ts'
-import { gears, counts, makesLesson, makesPage, pageNow, toy } from './table-made.ts'
+import { gears, counts, makesLesson, makesPage, pageNow } from './table-made.ts'
 import { follows, goesOnFrom, on, quietly, untilIs } from './table-talk.ts'
 import { readies } from './table-ready.ts'
 
@@ -30,7 +30,7 @@ export async function explains(a: Going): Promise<void> {
     push: () => herTo(on(gears.page, 'meets')),
     round: () => {
       reads()
-      gears.page.goesRound(1, 2.6)
+      gears.page.turning.goesRound(1, 2.6)
     },
     halfway: () => nudge(page.piece('reads').lastElementChild),
   })
@@ -49,12 +49,12 @@ const saysStrong = async (a: Going): Promise<void> => {
   opens('gears')
   page.turnsTo(PAGES.strong)
   page.comes('title', 'figure', 'reads', 'parts')
-  gears.page.drives = 0.42
+  gears.page.turning.drives = 0.42
   await tells('z16', a, {
     quick: () => herTo(on(gears.page, 'small')),
     strong: () => herTo(on(gears.page, 'big')),
     harder: () => nudge(page.piece('reads').lastElementChild),
-  }).finally(() => (gears.page.drives = null))
+  }).finally(() => (gears.page.turning.drives = null))
   page.keep('sophia', 'Fast or strong')
 }
 
@@ -105,56 +105,34 @@ export async function tries(a: Going): Promise<void> {
   lesson.asks(LARGE, false)
   if (guess === 'right') glad()
   await tells(guess === 'right' ? 'z3' : 'z3w', a, { twice: () => points(lesson.readingOf(LARGE), 26) })
-  await another(figure, a)
-  lesson.keep('sophia', 'Five turns, and three turns for one')
+  lesson.keep('sophia', 'Five turns of the small one')
   pageNow()?.went('turns')
   note(guess === 'right' ? 'You guessed right: about twice' : 'You saw how far the big one goes')
 }
-/** By one's own hand; or she does it, where that is asked. */
+/** By one’s own hand; or she does it, where that is asked. */
+const FIVE = 5
 async function turnsFive(figure: Gears, shows: boolean, a: Going): Promise<void> {
-  figure.turn = 0
-  figure.speed = 0
+  const { turning } = figure
+  // It is counted from here: nothing of it moves for that.
+  turning.counts()
+  turning.speed = 0
   counts.isTold = true
   const mine = { shows }
   const show = () => {
     mine.shows = true
   }
-  const five = 5 * 2 * Math.PI
+  const small = () => Math.abs(turning.turns.small)
   if (!shows) {
     hers('wait', 'waits for you to turn it', {
       short: 'Drag the small gear round, five times.',
       acts: [quietly('Turn it for me', show)],
     })
-    await untilIs(() => mine.shows || Math.abs(figure.turn) >= five * 0.985, a)
+    await untilIs(() => mine.shows || small() >= FIVE * 0.985, a)
   }
-  if (!mine.shows) {
-    // Five, and not a little more: the hand is let go there.
-    figure.held = false
-    figure.goesRound((Math.sign(figure.turn) * five - figure.turn) / (2 * Math.PI), 0.4)
-    await pause(420, a)
-    return
-  }
-  hers('write', 'is turning it', { at: on(figure, 'small') })
-  figure.goesRound((five - figure.turn) / (2 * Math.PI), 4.4)
-  await untilIs(() => figure.turn >= five - 0.01, a, 6000)
-}
-const OTHERS: readonly (readonly [string, number])[] = [
-  ['Six teeth', 6],
-  ['Eight teeth', 8],
-  ['Twelve teeth', 12],
-]
-async function another(figure: Gears, a: Going): Promise<void> {
-  await tells('z4', a, { small: () => herTo(on(figure, 'small')) })
-  const teeth = (await asksOne(OTHERS, a)) ?? 8
-  hers('write', 'is trying it', { at: on(figure, 'small') })
-  figure.hasTeeth(teeth)
-  figure.turn = 0
-  await pause(520, a)
-  figure.goesRound(3, 2.8)
-  await pause(2900, a)
-  if (teeth === 8) glad()
-  await tells(teeth === 8 ? 'z5' : 'z5w', a, { eight: () => figure.hasTeeth(8) })
-  figure.hasTeeth(8)
-  toy.teeth = 8
-  note('Eight teeth: exactly three turns for one')
+  // Five, and not a little more: a hand is let go there.
+  const [way, takes] = [Math.sign(turning.turns.small) || 1, mine.shows ? 4400 : 400]
+  if (mine.shows) hers('write', 'is turning it', { at: on(figure, 'small') })
+  turning.held = false
+  turning.goesRound(way * (FIVE - small()), takes / 1000)
+  await pause(takes + 60, a)
 }

@@ -3,6 +3,7 @@
 import { program, type Program } from '../../src/features/map/scene/gl.ts'
 import { DARK, FRAGMENT, GROUND, VERTEX } from './shader.ts'
 import { board, disc, FLOATS, gear, plate } from './mesh.ts'
+import type { Coat } from './finish.ts'
 import { cutOf } from './shape.ts'
 
 /** What it is made of, by the numbers its light is worked out with. */
@@ -16,6 +17,9 @@ export interface Made {
   gloss: number
   clear: number
   flat: number
+  /** The paint on it, and what it was painted before under that: each from its middle, up to there. */
+  top: Coat
+  under: Coat
 }
 export interface Solid {
   what: 'gear' | 'board' | 'peg' | 'dot'
@@ -28,6 +32,8 @@ export interface Solid {
   tall: number
   over: number
   there: number
+  /** How much it is pointed at. */
+  lit: number
   made: Made
 }
 /** From where it is looked at: how far from straight above, and how much of the table is seen across. */
@@ -201,7 +207,10 @@ class Painter {
     on.dark.use()
     gl.uniformMatrix4fv(on.dark.at('u_see'), false, LIT)
     gl.uniformMatrix4fv(on.dark.at('u_lit'), false, LIT)
-    for (const one of seen) if (one.there > 0.5) this.stands(on.dark, one)
+    for (const one of seen) {
+      gl.uniform1f(on.dark.at('u_there'), one.there)
+      this.stands(on.dark, one)
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
   private shades(see: M4, much: number, size: readonly [number, number]): void {
@@ -231,11 +240,14 @@ class Painter {
   }
   private puts(on: Program, one: Solid): void {
     const { gl } = this
-    const { colour, deep, grain, wood, gloss, clear, flat } = one.made
+    const { colour, deep, grain, wood, gloss, clear, flat, top, under } = one.made
     gl.uniform3fv(on.at('u_colour'), colour)
     gl.uniform3fv(on.at('u_deep'), deep)
     gl.uniform1f(on.at('u_grain'), grain)
     gl.uniform4f(on.at('u_is'), wood, gloss, clear, flat)
+    gl.uniform4f(on.at('u_top'), ...top.colour, top.upTo)
+    gl.uniform4f(on.at('u_under'), ...under.colour, under.upTo)
+    gl.uniform1f(on.at('u_up'), one.lit)
     gl.uniform1f(on.at('u_there'), one.there)
     this.stands(on, one)
   }

@@ -2,10 +2,12 @@
 // to the sheets she cuts along. All of it is simulated. What is said of paint is the name of the standard toys are painted by.
 import type { ExplainsPage, SubjectPart } from '../src/next/self/things/explains.ts'
 import type { LetterContent } from '../src/next/self/things/letter.ts'
-import type { ReadyContent } from '../src/next/self/things/ready.ts'
+import type { ReadyContent, ReadySheet } from '../src/next/self/things/ready.ts'
 import type { ReportContent } from '../src/next/self/things/report.ts'
 import type { WeekendContent } from '../src/next/self/things/weekend.ts'
-import { BIG, cutOf, pathOf } from './gears/shape.ts'
+import type { Look } from './gears/finish.ts'
+import { BIG, cutOf, pairOf, pathOf } from './gears/shape.ts'
+import type { Toy } from './table-toy.ts'
 
 export const SMALL = 'Small gear'
 export const LARGE = 'Big gear'
@@ -90,10 +92,13 @@ export const LETTER: LetterContent = {
       shorter: [{ t: 'I’m there on Friday the 15th.' }],
       warmer: [{ t: 'My train gets in on Friday the 15th. Can I stay the weekend, and help with the cake?' }],
     },
+    { id: 'table', idea: true, parts: [{ t: 'And can I still have the blue table?' }] },
     { id: 'bye', parts: [{ t: 'Mara' }] },
   ],
 }
 
+/** How long it takes to cut and sand the two: more for more teeth. */
+export const cutsIn = (teeth: number): number => (teeth < 10 ? 2.5 : teeth > 10 ? 3.5 : 3)
 export const WEEK: WeekendContent = {
   id: 'week',
   name: 'Your January',
@@ -103,40 +108,83 @@ export const WEEK: WeekendContent = {
   hours: { from: 9, to: 21 },
   wide: 640,
   blocks: [
-    { id: 'rain', day: 0, from: 9, len: 1, name: 'Rain all day', kind: 'free' },
-    { id: 'make', day: 0, from: 10.5, len: 3, name: 'Make the gears', note: 'Cut, sand, try' },
+    { id: 'make', day: 0, from: 10, len: 3, name: 'Make the gears', note: 'Cut, sand, try' },
     { id: 'paint', day: 0, from: 15, len: 1.5, name: 'Paint them', tint: 'mint' },
     { id: 'train', day: 1, from: 17.7, len: 2.3, name: 'Train to Inés', kind: 'train', way: 'there', sure: true },
     { id: 'party', day: 2, from: 15, len: 3, name: 'Leo is seven', tint: 'cream' },
   ],
 }
 
-/** So many millimetres is the measure of the model: a small one of eight teeth is as large as a coaster. */
+/** So many millimetres is the measure of the model: the big one is as large as a hand. */
 const MM = 32
-/** A sheet to cut along, at its real size: what is black is cut. */
-function sheetOf(teeth: number): { svg: string; size: string } {
-  const cut = cutOf(teeth)
-  const all = Math.ceil(2 * (cut.tip * MM + 6))
-  const half = all / 2
-  const path = pathOf(cut, MM, 0, { x: half, y: half })
+/** Each on a page of its own, which any printer has: printed as it is, it is as large as it has to be. */
+const PAGE = { wide: 297, tall: 210 }
+/** How wide a sheet is, and how much of it is one measure of the model: for whatever goes to its place on it. */
+export const SHEET = { wide: PAGE.wide, unit: MM } as const
+const DOWEL = 8
+const BOARD = { wide: 285, tall: 178 }
+/** How thick its lines are, in millimetres, and how large what is written on it: to be cut along, and to be seen small. */
+interface Pen {
+  line: number
+  text: number
+}
+const CUTS: Pen = { line: 0.7, text: 8 }
+const SEEN: Pen = { line: 1.5, text: 17 }
+const ink = ({ line }: Pen) => `fill="none" stroke="#17161c" stroke-width="${String(line)}"`
+const page = (what: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${String(PAGE.wide)}mm" height="${String(PAGE.tall)}mm" viewBox="0 0 ${String(PAGE.wide)} ${String(PAGE.tall)}">${what}</svg>`
+const cross = (x: number, y: number, pen: Pen) =>
+  `<path d="M${String(x - 4)} ${String(y)}h8M${String(x)} ${String(y - 4)}v8" ${ink(pen)}/>`
+/** The same drawing twice: with the pen it is cut by, and with the one it is seen by. */
+const drawnBy = (draws: (pen: Pen) => string) => ({ svg: page(draws(CUTS)), picture: page(draws(SEEN)) })
+const MID = { x: PAGE.wide / 2, y: PAGE.tall / 2 }
+/** How far from one axle to the other, in millimetres: with less they stick, and with more they slip. */
+export const axles = (teeth: number): number => {
+  const { small, big } = pairOf(teeth)
+  return Math.round((big.x - small.x) * MM * 10) / 10
+}
+export const across = (teeth: number): number => Math.round(cutOf(teeth).tip * 2 * MM)
+const gearSheet = (teeth: number): ReadySheet => ({
+  id: teeth === BIG ? 'big' : 'small',
+  name: teeth === BIG ? `Big gear, ${String(BIG)} teeth` : `Small gear, ${String(teeth)} teeth`,
+  size: `${String(across(teeth))} mm across`,
+  ...drawnBy((pen) => `<path d="${pathOf(cutOf(teeth), MM, 0, MID)}" ${ink(pen)}/>${cross(MID.x, MID.y, pen)}`),
+})
+function boardSheet(teeth: number): ReadySheet {
+  const [{ small, big }, far] = [pairOf(teeth), axles(teeth)]
+  const { wide, tall } = BOARD
+  const hole = (x: number, pen: Pen) =>
+    `<circle cx="${(MID.x + x * MM).toFixed(2)}" cy="${String(MID.y)}" r="${String(DOWEL / 2)}" ${ink(pen)}/>`
+  const edge = (pen: Pen) =>
+    `<rect x="${String((PAGE.wide - wide) / 2)}" y="${String((PAGE.tall - tall) / 2)}" width="${String(wide)}" height="${String(tall)}" rx="13" ${ink(pen)}/>`
+  const says = ({ text }: Pen) =>
+    `<text x="${(MID.x + ((small.x + big.x) / 2) * MM).toFixed(2)}" y="${String(MID.y - text * 0.9)}" font-family="sans-serif" font-size="${String(text)}" text-anchor="middle" fill="#17161c">${String(far)} mm</text>`
   return {
-    size: `${String(all)} × ${String(all)} mm`,
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${String(all)}mm" height="${String(all)}mm" viewBox="0 0 ${String(all)} ${String(all)}"><path d="${path}" fill="none" stroke="#17161c" stroke-width="0.7" vector-effect="non-scaling-stroke"/><path d="M${String(half - 3)} ${String(half)}h6M${String(half)} ${String(half - 3)}v6" stroke="#17161c" stroke-width="0.4"/></svg>`,
+    id: 'board',
+    name: 'The board',
+    size: `${String(wide)} × ${String(tall)} mm`,
+    ...drawnBy((pen) => `${edge(pen)}${hole(small.x, pen)}${hole(big.x, pen)}${says(pen)}`),
   }
 }
-export function readyWith(teeth: number, finish: string): ReadyContent {
-  const [small, big] = [sheetOf(teeth), sheetOf(BIG)]
-  const [name, turns] = [`Small gear, ${String(teeth)} teeth`, (BIG / teeth).toFixed(teeth === 8 ? 0 : 1)]
+const COLOURED = (look: Look): string => {
+  const on = [look.small && `the small one ${look.small}`, look.big && `the big one ${look.big}`].filter(Boolean)
+  const base = look.base === 'clear' ? 'clear plastic' : look.base
+  return `${base}${on.length > 0 ? `, ${on.join(' and ')}` : ''}${look.bare && on.length > 0 ? ', with no paint on the teeth' : ''}`
+}
+export function readyWith({ teeth, look }: Toy): ReadyContent {
+  const turns = String(Math.round((BIG / teeth) * 10) / 10)
+  const isPainted = look.small !== null || look.big !== null
   return {
     id: 'ready',
     name: 'Ready to build',
     file: 'Ready to build.txt',
     title: 'Ready to build',
-    sheets: [
-      { name, ...small },
-      { name: `Big gear, ${String(BIG)} teeth`, ...big },
+    sheets: [gearSheet(teeth), gearSheet(BIG), boardSheet(teeth)],
+    gets: [
+      'Beech or birch, 12 mm thick',
+      `Two dowels, ${String(DOWEL)} mm`,
+      ...(isPainted ? [`Paint with EN 71-3 on the tin${look.bare ? ', and none for the teeth' : ''}`] : []),
     ],
-    gets: ['Beech or birch, 12 mm thick', 'Two dowels, 8 mm', 'A tin of paint with EN 71-3 on it'],
     files: [
       { name: 'The toy as it works', says: 'One page, with everything you changed' },
       { name: 'How it should behave', says: `${turns} turns of the small one for one of the big one` },
@@ -145,7 +193,8 @@ export function readyWith(teeth: number, finish: string): ReadyContent {
     brief: [
       'Build this toy as a page.',
       `Two gears, ${String(teeth)} and ${String(BIG)} teeth: ${turns} turns of the small one for one of the big one.`,
-      `Made of: ${finish}. It can be turned by hand, and by a button with a speed from 0.2 to 3 turns a second.`,
+      `Their axles are ${String(axles(teeth))} mm apart.`,
+      `Made of: ${COLOURED(look)}. It can be turned by hand, and by a button with a speed from 0.2 to 3 turns a second.`,
       'The teeth have a little room, or they stick.',
     ].join('\n'),
   }

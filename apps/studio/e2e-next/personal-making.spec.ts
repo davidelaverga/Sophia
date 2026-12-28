@@ -43,7 +43,9 @@ test('one that breaks off is kept as far as it came; left, it says so, and is go
   await tab(page, 'sea').click()
   await press(page, 'Go on with it')
   await expect(her(page)).toContainText('is painting the water', { timeout: 15_000 })
-  await expect(page.locator('.self-margin')).toContainText('Version 1 of 1', { timeout: 30_000 })
+  await expect(page.locator('.self-margin:not([inert], [inert] *)')).toContainText('Save as a file', {
+    timeout: 30_000,
+  })
 })
 
 test('broken off twice, she offers to finish it by herself, and says when it is there', async ({ context }) => {
@@ -60,7 +62,7 @@ test('broken off twice, she offers to finish it by herself, and says when it is 
   await expect(now(page).last()).toContainText('I’ve finished the weekend. Do you want to see it?', { timeout: 30_000 })
   await press(page, 'Show me')
   await expect(page.locator('.self-weekend')).toHaveAttribute('data-open', '')
-  await expect(page.locator('.self-margin')).toContainText('Version 1 of 1')
+  await expect(page.locator('.self-margin:not([inert], [inert] *)')).toContainText('Save as a file')
 })
 
 test('one that takes long says so, and can be stopped', async ({ context }) => {
@@ -80,9 +82,11 @@ test('one that can’t be saved is only here, and says so until it is', async ({
   await expect(her(page)).toContainText('couldn’t save the picture', { timeout: 30_000 })
   await expect(her(page)).toContainText('It’s only on this page for now.')
   // Not as one that is kept.
-  await expect(page.locator('.self-margin')).not.toContainText('Version')
+  await expect(page.locator('.self-margin:not([inert], [inert] *)')).not.toContainText('Version')
   await press(page, 'Save it again')
-  await expect(page.locator('.self-margin')).toContainText('Version 1 of 1', { timeout: 15_000 })
+  await expect(page.locator('.self-margin:not([inert], [inert] *)')).toContainText('Save as a file', {
+    timeout: 15_000,
+  })
 })
 
 test('two that can’t be made one are each as they were, and can be tried again', async ({ context }) => {

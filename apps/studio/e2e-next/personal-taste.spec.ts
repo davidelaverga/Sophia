@@ -21,7 +21,7 @@ async function written(page: Page) {
 }
 const letter = (page: Page) => page.locator('.self-letter:not(.self-sample)')
 const taste = (page: Page) => page.locator('.self-tab[data-of="taste"]')
-const margin = (page: Page) => page.locator('.self-margin')
+const margin = (page: Page) => page.locator('.self-margin:not([inert], [inert] *)')
 /** The weekend, whole, with nothing asked. */
 async function planned(page: Page) {
   await press(page, 'Keep it')

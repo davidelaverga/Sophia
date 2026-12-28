@@ -71,6 +71,7 @@ export class Turns {
     old.inert = true
     old.ariaHidden = 'true'
     old.style.opacity = ''
+    old.style.visibility = ''
     for (const el of old.querySelectorAll<HTMLElement>(this.of))
       if (stays.has(keyOf(el)) || stays.has(el.textContent)) el.style.visibility = 'hidden'
     this.box.after(old)

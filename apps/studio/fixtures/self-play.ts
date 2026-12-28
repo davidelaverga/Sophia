@@ -57,6 +57,15 @@ export class Player {
       await new Promise((r) => setTimeout(r, 30))
     } while (performance.now() < end)
   }
+  /** For so long, by the clock: as fast as it is anywhere, however slow the page is there. */
+  private async along(ms: number, does: (k: number) => void): Promise<void> {
+    const began = performance.now()
+    for (let k = 0; k < 1;) {
+      await this.wait(16)
+      k = Math.min(1, (performance.now() - began) / ms)
+      does(k)
+    }
+  }
   until = async (is: () => unknown, what = 'it', most = 60_000): Promise<void> => {
     const end = performance.now() + most
     while (!is()) {
@@ -104,21 +113,28 @@ export class Player {
     const el = find(what)
     if (!el) return
     const r = el.getBoundingClientRect()
-    const [x, y, steps] = [r.left + r.width / 2, r.top + Math.min(20, r.height / 2), 40]
+    const [x, y] = [r.left + r.width / 2, r.top + Math.min(20, r.height / 2)]
     await this.to(x, y)
     this.hand.dataset['down'] = ''
     this.hand.style.transition = 'none'
     el.setPointerCapture = () => undefined
     fire(el, 'pointerdown', x, y)
-    for (let i = 1; i <= steps; i++) {
-      const k = 1 - (1 - i / steps) ** 3
+    await this.along(1200, (gone) => {
+      const k = 1 - (1 - gone) ** 3
       this.at(x + dx * k, y + dy * k)
       fire(el, 'pointermove', x + dx * k, y + dy * k)
-      await this.wait(18)
-    }
+    })
     await this.wait(holds)
     fire(el, 'pointerup', x + dx, y + dy)
     delete this.hand.dataset['down']
+    await this.wait(300)
+  }
+  /** Goes on to something and is on it, a little below its middle, without pressing it. */
+  over = async (at: () => { x: number; y: number } | null, el: Element, down = 0): Promise<void> => {
+    const mid = at()
+    if (!mid) return
+    await this.to(mid.x, mid.y + down)
+    fire(el, 'pointermove', mid.x, mid.y + down)
     await this.wait(300)
   }
   /** Round something, so many times: by its rim, as one turns a wheel. */
@@ -137,13 +153,11 @@ export class Player {
     this.hand.style.transition = 'none'
     if (el instanceof HTMLElement) el.setPointerCapture = () => undefined
     fire(el, 'pointerdown', from.x, from.y)
-    const steps = Math.round(times * 46)
-    for (let i = 1; i <= steps; i++) {
-      const { x, y } = rim(-(times * i) / steps)
+    await this.along(times * 1000, (k) => {
+      const { x, y } = rim(-times * k)
       this.at(x, y)
       fire(el, 'pointermove', x, y)
-      await this.wait(16)
-    }
+    })
     fire(el, 'pointerup', from.x, from.y)
     delete this.hand.dataset['down']
     await this.wait(200)
@@ -186,13 +200,11 @@ export class Player {
     await this.to(at(from).x, at(from).y)
     this.hand.dataset['down'] = ''
     this.hand.style.transition = 'none'
-    const steps = Math.round(ms / 20)
-    for (let i = 1; i <= steps; i++) {
-      input.value = String(from + (to - from) * (1 - (1 - i / steps) ** 2))
+    await this.along(ms, (k) => {
+      input.value = String(from + (to - from) * (1 - (1 - k) ** 2))
       input.dispatchEvent(new Event('input', { bubbles: true }))
       this.at(at(Number(input.value)).x, at(Number(input.value)).y)
-      await this.wait(20)
-    }
+    })
     delete this.hand.dataset['down']
   }
   write = async (text: string): Promise<void> => {

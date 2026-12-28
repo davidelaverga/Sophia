@@ -2,10 +2,12 @@
 // too, and it is the same piece wherever it goes. React says what there is (SelfSpace.tsx); here is only where it is seen.
 import type { Item, Laid, Place } from './views.ts'
 import { calm } from '../../features/home/moves.ts'
+import { Dye } from './dye.ts'
+import { css, shown } from './hues.ts'
 import { BALL, CANVAS } from './orb.ts'
 import { Presence, type Lives, type Stands } from './presence.ts'
+import { Eye } from './sees.ts'
 import { Spring, Springs } from './spring.ts'
-import { tonesOf } from './tones.ts'
 import { Turns } from './turns.ts'
 import type { Point, Thing } from './types.ts'
 
@@ -26,12 +28,15 @@ export interface Live extends Lives {
   /** Where she works, on the page. */
   at: () => Point | null
   open: Thing | null
+  /** The artifacts that are open, by which is looked at first: the page takes the colours of one. */
+  gives: readonly Thing[]
   /** By the letters she is at, or by the piece. */
   close: boolean
   /** What comes out of what is seen already, and from where. */
   heirs: Readonly<Record<string, string>>
 }
-type Pos = Springs<'x' | 'y' | 's' | 'o'>
+/** `g`: how much of its own height is seen of it, as it goes from the height it had to the one it has. */
+type Pos = Springs<'x' | 'y' | 's' | 'o' | 'g'>
 
 /** By her name, what is read or pressed by itself. */
 const SAID = '.self-line > *, .self-short, .self-why, .self-allow, .self-acts > button'
@@ -42,9 +47,11 @@ const PRESSED = 400
 /** The key of what is on its way (conversation-view.ts), and how long it takes to go back. */
 export const SENDING = 'sending'
 const BACK = 460
+/** By when what was let go on the page is in its place. */
+const LANDS = 700
 const px = (n: number) => `${n.toFixed(2)}px`
-const to = (x: number, y: number, s?: number) =>
-  `translate(${px(x)},${px(y)})${s === undefined ? '' : ` scale(${s.toFixed(4)})`}`
+const to = (x: number, y: number, s?: number, tall = s) =>
+  `translate(${px(x)},${px(y)})${s === undefined ? '' : ` scale(${s.toFixed(4)}${tall === s ? '' : `,${(tall ?? s).toFixed(4)}`})`}`
 /** One is in the field, and something is written in it. */
 const isWriting = (foot: HTMLElement) => {
   const at = document.activeElement
@@ -73,6 +80,7 @@ export class Stage {
   private sent: HTMLElement | null = null
   private readonly says: Turns
   private readonly offers: Turns
+  private readonly does: Turns
   /** Where the middle of what is by her name is. */
   private middle = 0
   /** What was pressed, and when: it is what one said, and goes to where that is. */
@@ -81,15 +89,14 @@ export class Stage {
   /** What is lit by her: the page of the space, whose values are made of her colour (theme/self.css). */
   private readonly lit: HTMLElement
   private readonly pointer = { x: 0, y: 0, on: false }
-  /** What the page has of what is open, now, and what it goes to: six numbers, three at its top and three at its foot. */
-  private hue: readonly number[] = []
   private readonly orb = new Springs({ x: 0, y: 0, r: 20 }, 54, 13.8)
   private readonly her = new Springs({ x: 0, y: 0 })
   private readonly foot = new Springs({ x: 0, y: 0, w: 640 })
   private readonly margin = new Springs({ x: 0, y: 0, o: 0 })
   private readonly choices = new Springs({ x: 0, y: 0, o: 0 })
   private readonly scroll = new Spring(0, 130, 22)
-  private readonly tint = new Spring(0, 7, 5)
+  private readonly eye = new Eye()
+  private readonly dye = new Dye()
 
   constructor(parts: Parts, live: Live) {
     this.parts = parts
@@ -98,6 +105,7 @@ export class Stage {
     this.lit = parts.root.closest<HTMLElement>('[data-face]') ?? parts.root
     this.says = new Turns(parts.her, SAID)
     this.offers = new Turns(parts.choices, 'button')
+    this.does = new Turns(parts.margin, ':scope > *')
     const follow = (e: PointerEvent) => {
       const { left, top } = parts.root.getBoundingClientRect()
       Object.assign(this.pointer, { x: e.clientX - left, y: e.clientY - top, on: e.pointerType !== 'touch' })
@@ -151,10 +159,13 @@ export class Stage {
     this.orb[goes](laid.orb)
     this.herSays(laid, first)
     this.foot[goes](laid.foot)
-    this.margin[goes](laid.margin ? { x: laid.margin.x, y: laid.margin.y, o: 1 } : { o: 0 })
+    this.offersBeside(laid, first)
     this.sentOn(items, first)
     this.asks(laid, first)
     for (const item of items) this.puts(item, laid.at.get(item), first)
+    // It is there from the moment it is on the page: what has just come isn’t anywhere else until the next frame.
+    const comes = between((performance.now() - this.comes - 300) / 260)
+    for (const item of items) this.placesOne(item, laid, 0, item.thing ? 1 : comes)
     const gone = new Set(items.map((item) => item.key))
     for (const key of this.pos.keys()) if (!gone.has(key)) this.pos.delete(key)
     if (first) this.scroll.at(laid.roll?.to ?? 0)
@@ -169,6 +180,14 @@ export class Stage {
     this.her.one('x').at(goes.x)
     this.her.one('y')[first || apart ? 'at' : 'to'](goes.y)
     this.says.turns(from, goes, { apart, still: first, flies: '' })
+  }
+  /** What can be done with another thing is there as that goes: its words stay where they are the same, and go or come where they aren’t. */
+  private offersBeside({ margin: beside }: Laid, first: boolean): void {
+    const at = { x: this.margin.get('x'), y: this.margin.get('y') - (this.rolls.get('margin') ? this.scroll.x : 0) }
+    this.does.turns(at, at, { apart: false, still: first || this.margin.get('o') < 0.1, flies: '' })
+    const goes = first || this.margin.get('o') < 0.1 ? 'at' : 'to'
+    if (beside) this.margin[goes]({ x: beside.x, y: beside.y })
+    this.margin[first ? 'at' : 'to']({ o: beside ? 1 : 0 })
   }
   private asks({ choices: { x, y } }: Laid, first: boolean): void {
     const rolled = this.rolls.get('choices') ? this.scroll.x : 0
@@ -234,7 +253,7 @@ export class Stage {
   }
   private puts(item: Item, place: Place | undefined, first: boolean): void {
     const was = this.pos.get(item.key)
-    const pos = was ?? new Springs({ x: 0, y: 0, s: 1, o: 0 }, 112, item.thing ? 19 : 20)
+    const pos = was ?? new Springs({ x: 0, y: 0, s: 1, o: 0, g: 1 }, 112, item.thing ? 19 : 20)
     this.pos.set(item.key, pos)
     if (this.carried.has(item.key)) return
     if (!place) {
@@ -249,21 +268,36 @@ export class Stage {
     this.seenAt(item.key, scrolls, pos.one('y'))
     this.grew(item, pos)
     this.sized(item, pos)
-    pos.to({ x, y, s, o })
+    pos.to({ x, y, s, o, g: 1 })
   }
-  /** What is on it is laid out for another width: it goes there from as wide as it was seen. */
+  /** What is on it is laid out for another width, or there is more of it or less: it goes there from as large as it was seen. */
   private sized({ el, thing }: Item, pos: Pos): void {
     if (!thing) return
-    const is = el.offsetWidth
-    const was = Number(el.dataset['wide'] ?? is)
-    el.dataset['wide'] = String(is)
-    if (is > 0 && Math.abs(was - is) > 1) pos.at({ s: (pos.get('s') * was) / is })
+    const [wide, tall] = [el.offsetWidth, el.offsetHeight]
+    const was = { wide: Number(el.dataset['wide'] ?? wide), tall: Number(el.dataset['tall'] ?? tall) }
+    Object.assign(el.dataset, { wide: String(wide), tall: String(tall) })
+    if (wide === 0 || tall === 0) return
+    const seen = was.tall * pos.get('s') * pos.get('g')
+    if (Math.abs(was.wide - wide) > 1) pos.at({ s: (pos.get('s') * was.wide) / wide })
+    // What has no paper is only smaller or larger: nothing of it is drawn out.
+    const g = thing.keepsShape ? 1 : seen / (tall * pos.get('s'))
+    if (Math.abs(g - pos.get('g')) > 0.002) pos.at({ g })
   }
   /** It comes out of another that is seen: it is there, as that is, and goes on from there. */
   private inherits(key: string, pos: Pos): void {
     const from = this.pos.get(this.live.heirs[key] ?? '')
     // Only as it comes: once it has a place, it has it.
-    if (from && pos.one('o').t < 0.5) pos.at({ x: from.get('x'), y: from.get('y'), s: from.get('s'), o: 1 })
+    if (!from || pos.one('o').t >= 0.5) return
+    const [is, was] = [key, this.live.heirs[key]].map((one) => this.items.find((item) => item.key === one))
+    if (!is || !was) return
+    // As wide as that is seen, and not as large: each is laid out for a width of its own.
+    const s = (from.get('s') * was.el.offsetWidth) / Math.max(1, is.el.offsetWidth)
+    const tall = was.el.offsetHeight * from.get('s') * from.get('g')
+    const g = is.thing?.keepsShape ? 1 : tall / Math.max(1, is.el.offsetHeight * s)
+    // One of the ways it could look comes over it, for it is another picture; and what goes on as another thing is that one.
+    pos.at({ x: from.get('x'), y: from.get('y'), s, o: is.sample ? 0 : 1, g })
+    // It is as it was seen there: what it is by itself is told from now on.
+    Object.assign(is.el.dataset, { wide: String(is.el.offsetWidth), tall: String(is.el.offsetHeight) })
   }
   /** What she makes comes out of her light; what is said, from a little under its place. */
   private bornAt(item: Item, at: { x: number; y: number; o: number; s: number }, first: boolean) {
@@ -271,6 +305,9 @@ export class Stage {
     const from = item.thing?.cameFrom
     if (from) {
       const { left, top } = this.parts.root.getBoundingClientRect()
+      // It was let go over all of it, and goes to its place over it too.
+      item.el.toggleAttribute('data-let-go', true)
+      setTimeout(() => item.el.removeAttribute('data-let-go'), LANDS)
       return { x: from.x - left - 90, y: from.y - top - 66, s: 0.4, o: 1 }
     }
     if (item.thing && !item.apart) return { x: this.orb.get('x'), y: this.orb.get('y'), s: 0.03, o: 0.4 }
@@ -303,7 +340,14 @@ export class Stage {
     this.drawsRound(laid)
     this.tints(dt)
     const comes = between((at - this.comes - 300) / 260)
-    for (const item of this.items) this.drawsOne(item, laid, dt, item.thing ? 1 : comes)
+    for (const item of this.items) {
+      this.placesOne(item, laid, dt, item.thing ? 1 : comes)
+      item.thing?.draw?.(dt)
+    }
+    // Once it is drawn: what is painted by the frame is there only until the next.
+    const gives = this.live.gives.map(({ el }) => el)
+    const looked = this.eye.looks(gives, at, this.dye.hasTwo)
+    if (looked) this.dye.sees(this.live.gives.find(({ el }) => el === looked.of)?.id ?? null, looked.seen, at / 1000)
   }
   private where(): Stands {
     return { x: this.orb.get('x'), y: this.orb.get('y'), r: this.orb.get('r') }
@@ -357,58 +401,72 @@ export class Stage {
     const { margin } = this.parts
     const [x, at, o] = [this.margin.get('x'), this.margin.get('y'), this.margin.get('o')]
     const y = beside?.scrolls ? at - Math.min(this.scroll.x, at - beside.least) : at
-    const out = beside?.scrolls === true && (y > (roll?.floor ?? Infinity) - 30 || (beside.row && y < 4))
-    margin.style.transform = to(x, y)
-    margin.style.opacity = String(out ? 0 : o)
-    margin.style.visibility = out || o < 0.02 ? 'hidden' : ''
+    const isOut = beside?.scrolls === true && isPast(y, beside.row, roll?.floor)
+    const seen = beside ? o : goneBy(o)
+    const isGone = isOut || seen < 0.02
+    Object.assign(margin.style, {
+      transform: to(x, y),
+      opacity: isGone ? '0' : String(seen),
+      visibility: isGone ? 'hidden' : '',
+      // Under what comes to its place.
+      zIndex: beside ? '' : '1',
+    })
   }
-  private drawsOne(item: Item, laid: Laid, dt: number, comes: number): void {
+  private placesOne(item: Item, laid: Laid, dt: number, comes: number): void {
     const pos = this.pos.get(item.key)
     if (!pos) return
     pos.step(dt)
     const floats = item.way && !calm() ? Math.sin(performance.now() / 520) * 4 : 0
     const y = pos.get('y') + floats - (this.rolls.get(item.key) ? this.scroll.x : 0)
     const [x, s, o] = [pos.get('x'), pos.get('s'), pos.get('o') * comes]
-    // As it goes it is gone well before it is out.
-    const seen = laid.at.has(item) || this.carried.has(item.key) ? o : Math.max(0, o * 2.2 - 1.2)
-    item.el.style.transform = to(x, y, s)
+    const seen = laid.at.has(item) || this.carried.has(item.key) ? o : goneBy(o)
+    const tall = item.thing ? grows(item.el, pos.get('g')) : 1
+    item.el.style.transform = to(x, y, s, s * tall)
     item.el.style.opacity = String(seen)
     item.el.style.visibility = seen < 0.02 ? 'hidden' : ''
     if (!item.thing) return
     const tab = this.tabs.get(item.key)
+    // Put away, it is a card with its name; and it comes to be that on its way, and not before it leaves.
+    item.el.style.setProperty('--r', px(CORNER / s))
     if (tab) {
       tab.style.transform = to(x, y)
-      tab.style.opacity = String(seen)
+      tab.style.opacity = String(seen * awayOf(pos.one('s')))
     }
     // Her light is seen on whatever is by her.
     item.el.style.setProperty('--ox', px((this.orb.get('x') - x) / s))
-    item.el.style.setProperty('--oy', px((this.orb.get('y') - y) / s))
-    item.thing.draw?.(dt)
+    item.el.style.setProperty('--oy', px((this.orb.get('y') - y) / (s * tall)))
   }
   /** The name of each that is put away, over it. */
   readonly tabs = new Map<string, HTMLElement>()
 
-  /** The page takes the hour of the picture that is looked at. */
+  /** The page takes the colours of the artifact that is open: it sees them there by itself (sees.ts), and goes to them slowly (dye.ts). */
   private tints(dt: number): void {
-    const hour = tonesOf(this.live.open)
-    if (hour) {
-      const next = [...numbersOf(hour.up), ...numbersOf(hour.low)]
-      // From nothing it only comes; from another colour it goes there, as slowly.
-      const how = this.tint.x < 0.02 || calm() ? 1 : 1 - Math.exp(-dt * DYES)
-      this.hue = next.map((x, k) => (this.hue[k] ?? x) + (x - (this.hue[k] ?? x)) * how)
-    }
-    this.tint.to(hour ? (hour.much ?? 1) : 0).step(dt)
+    this.dye.step(dt)
     const { tint } = this.parts
-    const [up, low] = [this.hue.slice(0, 3), this.hue.slice(3)].map((c) => `rgb(${c.map(Math.round).join(' ')})`)
-    if (this.tint.x > 0.004) tint.style.background = `linear-gradient(${up ?? ''}, ${low ?? ''})`
-    tint.style.opacity = String(this.tint.x * 0.3)
+    const { up, low, much } = this.dye.is
+    const isNight = this.presence.light.wants.night > 0
+    if (much > 0.004) tint.style.background = `linear-gradient(${css(shown(up, isNight))}, ${css(shown(low, isNight))})`
+    tint.style.opacity = String(much * 0.3)
   }
 }
 
-/** How soon the page has another colour, a second. */
-const DYES = 2.6
-/** A colour as three numbers, from how it is written: `#b9dcc8`, or `rgb(…)`. */
-const numbersOf = (color: string): number[] =>
-  color.startsWith('#')
-    ? [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16))
-    : (color.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number)
+/** As it goes it is gone well before it is out. */
+const goneBy = (o: number) => Math.max(0, o * 2.2 - 1.2)
+/** Higher or lower than what rolls is seen. */
+const isPast = (y: number, isRow: boolean, floor = Infinity) => y > floor - 30 || (isRow && y < 4)
+/** As round as a card is there, at its corners, however large it is by then. */
+const CORNER = 15
+/** How near it is to as small as it goes: 0 as it leaves, 1 as it gets there. */
+const awayOf = ({ x, t }: Spring) => between(1 - (x - t) / Math.max(0.12, (1 - t) * 0.55))
+/** Its paper is as high as that, and what is on it is as it is: it isn’t pressed flat nor drawn out with it. */
+function grows(el: HTMLElement, g: number): number {
+  const isThere = Math.abs(g - 1) < 0.003
+  if (isThere && !el.hasAttribute('data-grows')) return 1
+  el.toggleAttribute('data-grows', !isThere)
+  for (const child of el.children) {
+    if (!(child instanceof HTMLElement)) continue
+    child.style.scale = isThere ? '' : `1 ${(1 / g).toFixed(4)}`
+    child.style.transformOrigin = isThere ? '' : `0 ${px(-child.offsetTop)}`
+  }
+  return isThere ? 1 : g
+}

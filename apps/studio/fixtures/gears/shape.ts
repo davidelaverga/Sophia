@@ -39,6 +39,8 @@ function rounded(all: readonly Point2[], times: number): readonly Point2[] {
 }
 const at = (r: number, angle: number): Point2 => ({ x: r * Math.cos(angle), y: r * Math.sin(angle) })
 
+/** Both turn on the same: as wide as goes round a dowel with a little room (table-content.ts has its size). */
+export const AXLE = 0.13125
 /** How many round holes there is room for between its axle and its teeth, how far out, and how large. */
 function holesOf(teeth: number, root: number): readonly [many: number, ring: number, r: number] {
   if (teeth > 16) return [6, root * 0.635, 0.44]
@@ -57,7 +59,7 @@ export function cut(teeth: number): Cut {
   return {
     teeth,
     outline: rounded(outline, 2),
-    holes: [{ x: 0, y: 0, r: teeth > 16 ? 0.15 : 0.13 }, ...holes],
+    holes: [{ x: 0, y: 0, r: AXLE }, ...holes],
     root,
     pitch,
     tip,
@@ -82,14 +84,6 @@ export function pairOf(teeth: number): Pair {
   const x = -wide / 2 + a.tip
   return { small: { x, y: 0 }, big: { x: x + a.pitch + b.pitch, y: 0 } }
 }
-/** How each has turned, by how far the small one was: a tooth of one is in a gap of the other. */
-export const turnsOf = (teeth: number, turn: number): { small: number; big: number } => ({
-  small: turn + Math.PI / teeth,
-  big: (-turn * teeth) / BIG,
-})
-/** How far the big one goes for so many turns of the small one. */
-export const ratioOf = (teeth: number): number => teeth / BIG
-
 /** A gear as a path, `k` to the measure: for a drawing, and for a sheet one cuts along. */
 export function pathOf({ outline, holes }: Cut, k: number, turn = 0, to: Point2 = { x: 0, y: 0 }): string {
   const [c, s] = [Math.cos(turn), Math.sin(turn)]

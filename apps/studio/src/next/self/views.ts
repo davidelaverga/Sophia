@@ -80,6 +80,8 @@ export interface Asked {
   picks: readonly Item[]
   /** The one the pointer is over comes up. */
   up: string | null
+  /** Those that are another by what was changed just now. */
+  fresh: readonly string[]
   /** Those that are spoken of, by their keys. */
   calls: readonly string[]
   /** One that goes onto the one that is open. */
@@ -179,6 +181,19 @@ function sets(her: HTMLElement, align: Laid['align'], width: string): void {
 const shows = (el: HTMLElement) => el.childElementCount > 0
 const natural = (thing: Thing, c: Asked) => (c.phone ? c.w - 28 : thing.wide)
 
+/** As wide as that, or as its height leaves it: what is seen whole keeps its shape, and is smaller where there is less room. */
+function widthOf({ thing, el }: Item, wide: number, tall: number): number {
+  el.style.width = `${String(wide)}px`
+  if (!thing?.keepsShape) return wide
+  el.style.maxHeight = ''
+  let w = wide
+  // What is under it is as high however wide it is: twice is near enough.
+  for (let i = 0; i < 2 && el.offsetHeight > tall; i++) {
+    w *= tall / el.offsetHeight
+    el.style.width = `${String(w)}px`
+  }
+  return w
+}
 const isAway = (c: Asked, item: Item) =>
   item.thing !== null &&
   !item.sample &&
@@ -214,7 +229,7 @@ function roomFor(all: readonly Item[], c: Asked, w: number) {
   const room = w - 40 - (c.more && !c.phone ? WAY : 0)
   const fits = Math.max(2, Math.floor((room + 10) / ((c.phone ? 78 : 92) + 10)))
   const many = all.length > fits ? all.length - (fits - 1) : 0
-  const seen = many > 0 ? firstOf(all, all.length - many, c.calls) : all
+  const seen = many > 0 ? firstOf(all, all.length - many, [...c.fresh, ...c.calls]) : all
   const slots = seen.length + (many > 0 ? 1 : 0)
   return { seen, many, slots, wide: Math.min(124, (room - (slots - 1) * 10) / slots) }
 }
@@ -227,10 +242,11 @@ function papers(c: Asked, at: Map<Item, Place>, foot: Laid['foot']): Shelf {
   if (all.length === 0) return { shown: 0, rest: null }
   const shown = isLow(c) ? NAMES : PAPERS
   const { seen, many, slots, wide } = roomFor(all, c, foot.w)
+  const isUp = ({ key }: Item) => c.up === key || c.fresh.includes(key)
   const xOf = (i: number) => foot.x + 24 + i * (wide + 10)
   const rest = many > 0 ? { many, x: xOf(slots - 1), y: foot.y - shown, w: wide } : null
   for (const item of all) {
-    const [i, up] = [seen.indexOf(item), c.up === item.key]
+    const [i, up] = [seen.indexOf(item), isUp(item)]
     const s = away(c, item, wide, up ? 400 : shown + CALLED + Math.min(48 - CALLED, c.field - 10 - CALLED))
     const rises = up ? Math.min(112, item.el.offsetHeight * s - 8) : shown + risesOf(c, item)
     // As long as that, whatever is on it: its foot is behind the field.
@@ -550,19 +566,20 @@ function aside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid 
   }
 }
 
+/** The way to everything stands over the field: where nothing is put away, it would be on the sheet. */
+const overField = ({ more }: Asked, shelf: number) => (more && shelf === 0 ? OVER - 18 : 0)
 /** From where she begins to under the lights round her, beside a card. */
 const ROUND_HER = 70
 /** Something is open: it has the middle, she and what is said stand at its left, and what one can do with it at its right. */
 function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid {
   const { open } = c
   const [pad, col, mar] = [Math.max(24, c.w * 0.035), clamp(c.w * 0.22, 230, 310), 168]
-  const sheet = Math.min(open?.thing?.wide ?? 600, c.w - 2 * pad - col - 40 - mar - 26)
+  const most = Math.min(open?.thing?.wide ?? 600, c.w - 2 * pad - col - 40 - mar - 26)
+  const room = floor - 16 - overField(c, shelf)
+  const sheet = open ? widthOf(open, most, room - 18) : most
   const x0 = (c.w - (col + 40 + sheet + 26 + mar)) / 2
-  // The way to everything stands over the field: where nothing is put away, it would be on the sheet.
-  const room = floor - 16 - (c.more && shelf === 0 ? OVER - 18 : 0)
   let y = 14
   if (open) {
-    open.el.style.width = `${String(sheet)}px`
     open.el.style.maxHeight = `${String(room)}px`
     y += Math.max(0, (room - open.el.offsetHeight) * 0.4)
     at.set(open, { x: x0 + col + 40, y, s: 1, o: 1 })
@@ -721,8 +738,7 @@ function both(c: Asked, standing: Standing): Laid {
   const room = floor - 16
   let left = x + (c.w - x - pad - all) / 2
   for (const { item, thing } of two) {
-    const w = ((all - gap) * thing.wide) / wide
-    item.el.style.width = `${String(w)}px`
+    const w = widthOf(item, ((all - gap) * thing.wide) / wide, room - 14)
     item.el.style.maxHeight = `${String(room - 14)}px`
     at.set(item, { x: left, y: 14 + Math.max(0, (room - item.el.offsetHeight) * 0.24), s: 1, o: 1 })
     left += w + gap

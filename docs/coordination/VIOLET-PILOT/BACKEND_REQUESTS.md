@@ -472,3 +472,29 @@ for it to be real. Where the prototype `learn-without-breaks` already has a shap
 - **Needed.** A place to keep a file of a person’s own, as private as their talk; and for her to be told that it is there, by its name. A link, a document and a repository are brought in the same way, as the prototype’s
   «Bring something» does.
 - **Open for the owner.** Which kinds, how large, for how long, and whether she may look at one before she is asked to.
+
+### 33. What is meant, by what is on the table
+
+- **What the person gets.** They say it in their own words and as short as they like («make this one blue», «undo that», «a bit slower»), and she does just that, or says that she can’t.
+- **Today.** The fixture page has a few rules of its own for it (`fixtures/table-says.ts`). They are there to try the table with, and not to be kept.
+- **Needed.** With each turn she is told what is open, the pieces it has by their names (`parts: [{ id, name }]`), its controls with their values, its versions, and which piece the hand is on or was on last, with how long ago
+  (`pointed: { thing, part, at }`). Back come the changes, in their order: `set(control, value)`, `paint(part, colour)`, `version(n)`, `open(thing)`, `close`.
+- **Where it could be more than one**, `ask: { parts: [...] }`, and not a guess: the page brings each of them up as it asks.
+- **Where it is none of that**, she says so and what she can do, and nothing on the table changes.
+
+### 34. What was made from something, as that changes
+
+- **What the person gets.** The sheets, the day and the letter are never behind the toy they were made from.
+- **Needed.** `madeFrom` of request 26 with the version it was made from. When that one has another version, whatever was made from it is made again as a version of its own, by her, and is told as such: `changed`, with what it follows
+  (`because: { thing, version }`) and a few words («Drawn again: 8 teeth»). What a person wrote themself in it stays as they wrote it.
+- **Open for the owner.** What is made again by itself, and what is only offered: a letter that was already sent, or a day that others were told of, shouldn’t change on its own.
+
+### 35. What she finds out, in what she made
+
+- **Needed.** A finding can name what it is about (`about: { thing, part }`) and what she would do for it. On the page that thing comes beside what she read, and the change is a version, which can be undone.
+
+### 36. A prototype in a frame, seen by the page
+
+- **What the person gets.** The page takes the colours of what is open, whatever it is. A prototype that runs in a frame of its own can’t be looked at from outside, so with it the page stays white.
+- **Needed.** From the frame, when it is drawn and when it changes, and no more than twice a second: a picture of itself of 36 by 36, or its two main colours (`looks: ['#4a86c8', '#c23b30']`). The page does the rest, as with
+  any other. Nothing else of it goes out.

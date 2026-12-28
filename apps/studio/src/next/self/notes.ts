@@ -18,7 +18,7 @@ export function notesPaper(onOpen: (on: boolean) => void): NotesPaper {
   el.ariaLabel = 'Your notes'
   el.append(seen, panel)
   return {
-    ...bare({ id: NOTES, name: 'Your notes', el, wide: 440, made: new Date(0) }),
+    ...bare({ id: NOTES, name: 'Your notes', el, wide: 440, made: new Date(0), own: true }),
     panel,
     says: (texts) => {
       seen.replaceChildren(

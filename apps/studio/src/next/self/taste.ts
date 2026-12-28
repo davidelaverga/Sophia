@@ -46,13 +46,3 @@ export function learns(taste: Taste, look: Look, from: string): Taste {
   }
 }
 export const forgets = (taste: Taste, part: keyof Look): Taste => ({ ...taste, [part]: null })
-
-/** The page takes a little of the paper that is open on it, and less than of a picture's hour: it is there to be read on. */
-const SOME = 0.4
-export const TONES: Readonly<Record<PaperOf, { up: string; low: string; much: number } | null>> = {
-  white: null,
-  peach: { up: '#f3cdb4', low: '#f8e6d9', much: SOME },
-  mint: { up: '#b9dcc8', low: '#e0efe6', much: SOME },
-  sky: { up: '#b7cdee', low: '#dfe9f8', much: SOME },
-  night: { up: '#6f6c8e', low: '#b8b5cf', much: SOME },
-}

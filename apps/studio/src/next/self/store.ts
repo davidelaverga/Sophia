@@ -90,6 +90,8 @@ export interface Self {
   open: string | null
   /** Another one that is looked at with it, beside it. */
   also: string | null
+  /** Put away, and another by what was changed just now: they come up, to be seen to be. */
+  fresh: readonly string[]
   /** Of the ways that are asked, the one that is spoken of: it is the large one. Null where they are all alike. */
   leads: string | null
   /** The part of it that is looked at. */
@@ -131,6 +133,7 @@ const NEW: Self = {
   heirs: {},
   open: null,
   also: null,
+  fresh: [],
   leads: null,
   part: null,
   reads: false,

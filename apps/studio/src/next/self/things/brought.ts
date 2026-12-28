@@ -2,10 +2,12 @@
 // like it. What of it stands out is worked out here: nothing of it is sent anywhere by this.
 import type { Point, Space } from '../types.ts'
 import { make, saveFile, Sheet, type About } from './thing.ts'
-import { standsOut, type StandsOut } from './stands-out.ts'
+import { coloursOf, type Colours } from './stands-out.ts'
 import './table.css'
 
 export class Brought extends Sheet<null> {
+  readonly own = true
+  readonly keepsShape = true
   readonly picture: HTMLImageElement
   readonly cameFrom: Point | null
   private readonly blob: Blob
@@ -34,11 +36,11 @@ export class Brought extends Sheet<null> {
 /** So many each way are enough to tell a colour. */
 const MANY = 72
 /** What stands out in a picture that is on the page. */
-export async function standsOutIn(picture: HTMLImageElement): Promise<StandsOut | null> {
+export async function coloursIn(picture: HTMLImageElement): Promise<Colours | null> {
   await picture.decode()
   const canvas = make('canvas', { width: MANY, height: MANY })
   const pen = canvas.getContext('2d', { willReadFrequently: true })
   if (!pen) return null
   pen.drawImage(picture, 0, 0, MANY, MANY)
-  return standsOut(pen.getImageData(0, 0, MANY, MANY).data, MANY)
+  return coloursOf(pen.getImageData(0, 0, MANY, MANY).data, MANY)
 }

@@ -1,7 +1,7 @@
 // Something she made, on the stage: it draws itself (types.ts), and here it is hung there, with its name where it is put away. A press
 // opens it; it is taken by hand too (carry.ts).
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { answers, busy, opens, turnsTo } from './acts.ts'
+import { answers, opens, turnsTo } from './acts.ts'
 import { carries } from './carry.ts'
 import type { Stage } from './stage.ts'
 import { isSample } from './samples.ts'
@@ -43,7 +43,7 @@ function hangs(
     if (now().open === id || !stage.current || isSample(id)) return
     if (now().also === id) return turnsTo(id)
     if (!now().reads) carries(e, { id, stage: stage.current, el, tab, lays })
-    else if (!busy()) opens(id, true)
+    else opens(id, true)
   }
   for (const one of [tab, el]) {
     // Of the ways something is shown, only a hand that moves is over one: it comes under the hand by itself.

@@ -4,24 +4,12 @@ import { adds, asks, glad, hers, herTo, note, opens, removes, rest } from '../sr
 import { now, set } from '../src/next/self/store.ts'
 import { wayOf } from '../src/next/self/things/ways.ts'
 import { ONBOARD } from './gears/figure.ts'
-import { pause, stopper, tale, tells, writes, type Going } from './self-act.ts'
+import { pause, stopper, tells, writes, type Going } from './self-act.ts'
 import { begins, breaks, breaksOff, keptSafe, slowly, type Making } from './self-fails.ts'
-import { LINES } from './self-lines.ts'
-import { takenFrom } from './table-brings.ts'
-import {
-  broughtNow,
-  gears,
-  isTurning,
-  makesToy,
-  makesWays,
-  toy,
-  toyNow,
-  waysNow,
-  waysPainted,
-  WAYS,
-  type WayId,
-} from './table-made.ts'
-import { follows, on, quietly, untilIs } from './table-talk.ts'
+import { gears, makesToy, makesWays, toyNow, waysNow, waysPainted, WAYS, type WayId } from './table-made.ts'
+import { makesIn } from './table-changes.ts'
+import { lookLine, looks } from './table-toy.ts'
+import { follows, on, quietly, talk, untilIs } from './table-talk.ts'
 import { looksUp } from './table-looks.ts'
 
 /* ── Three ways it could look ── */
@@ -75,22 +63,22 @@ const TOY: Making = {
   at: () => gears.toy.at('small'),
   finishes: () => {
     gears.toy.built = 1
-    gears.toy.cutWider(false)
+    gears.toy.turning.cutWider(false)
     toyNow()?.ready(true)
     toyNow()?.keep('sophia', 'As you chose it')
     glad()
   },
 }
 export const builds = (way: WayId) => async (a: Going) => {
-  if (toyNow()) return remakes(way, a)
+  if (toyNow()?.versions.length) return remakes(way, a)
   if (!(await begins({ what: 'the toy', goesOn: follows('y4', builds(way)) }, a))) return
-  toy.finish = way
+  looks({ base: way, small: null, big: null })
   const ways = makesWays((id) => follows('y4', builds(id))())
   ways.takes(way)
   ways.keep('sophia', 'Three ways it could look')
   makesToy()
   const figure = gears.toy
-  figure.isMadeOf(way, true)
+  figure.isMadeOf(lookLine(), true)
   figure.goes(ONBOARD, true)
   figure.built = 1
   set({ picks: [], leads: null, choices: [], heirs: { toy: wayId(way) } })
@@ -102,7 +90,20 @@ export const builds = (way: WayId) => async (a: Going) => {
   await tells('z7', a, { paint: looksUp })
   await assembles(a)
 }
+/** Something else was asked for as she built it: it is left as far as it came, and she goes on with it once that is over. */
 export async function assembles(a: Going): Promise<void> {
+  try {
+    await putsTogether(a)
+  } finally {
+    const works = toyNow()
+    if (a.over && works?.versions.length === 0 && !works.rests) {
+      works.stays('unfinished')
+      talk.left = { what: 'the toy', goesOn: assembles }
+    }
+  }
+}
+async function putsTogether(a: Going): Promise<void> {
+  talk.left = null
   const figure = gears.toy
   const works = makesToy()
   works.stays(null)
@@ -111,7 +112,10 @@ export async function assembles(a: Going): Promise<void> {
     'the toy',
     'What’s there is kept.',
     [{ label: 'Go on', run: follows('y4', assembles) }, quietly('Leave it', rest)],
-    () => works.stays('unfinished'),
+    () => {
+      works.stays('unfinished')
+      talk.left = null
+    },
   )
   const waits = slowly('the toy', 'is building the toy')
   for (const { says, to, at, s } of PIECES) {
@@ -121,20 +125,20 @@ export async function assembles(a: Going): Promise<void> {
     await waits(a, s * 1000 + 160)
     if (breaks() && to > 0.5) return breaksOff(TOY)
   }
-  figure.cutWider(true)
+  figure.turning.cutWider(true)
   hers('check', 'is trying it', { at: on(figure, 'meets') })
-  figure.drives = 0.6
+  figure.turning.drives = 0.6
   await pause(1300, a)
   note('Tried it: the teeth were too wide, and it stuck', 'no')
   await tells('z8', a, {
     sticks: () => herTo(on(figure, 'meets')),
     trimming: () => {
-      figure.drives = null
-      figure.cutWider(false)
+      figure.turning.drives = null
+      figure.turning.cutWider(false)
     },
   })
-  figure.cutWider(false)
-  figure.drives = works.amount('speed')
+  figure.turning.cutWider(false)
+  figure.turning.drives = works.amount('speed')
   works.going('turn', true)
   works.ready(true)
   works.keep('sophia', 'As you chose it')
@@ -147,109 +151,35 @@ async function showsToy(a: Going): Promise<void> {
 }
 /** Another of the ways is taken for the one there is: another version of it, and what was before is kept. */
 async function remakes(way: WayId, a: Going): Promise<void> {
-  const works = makesToy()
   waysNow()?.takes(way)
-  opens('toy')
-  set({ picks: [], leads: null })
-  hers('write', `is making it in ${WAYS.find(({ id }) => id === way)?.name.toLowerCase() ?? way}`, {
-    at: on(gears.toy, 'big'),
-  })
-  await pause(500, a)
-  works.isMadeOf(way)
-  await pause(1400, a)
-  works.keep('sophia', `In ${way}`)
-  note(`Made the toy in ${way}`)
+  set({ picks: [], leads: null, choices: [] })
+  await makesIn(way, a)
   await writes('Here it is. The one before is kept too.', a)
 }
 
-/* ── It is changed, and used by her ── */
-/** She moves it there, and it does so as it goes. */
-async function moves(id: string, to: number, ms: number, a: Going): Promise<void> {
-  const works = makesToy()
-  const from = works.amount(id)
-  herTo(() => works.knob(id))
-  await pause(620, a)
-  for (let gone = 0; gone < ms; gone += 32) {
-    const k = gone / ms
-    works.uses(id, Math.round((from + (to - from) * k * k * (3 - 2 * k)) * 10) / 10)
-    await pause(32, a)
+/** Two of them beside each other, both as they turn: that is what one compares. */
+const LIKE: Readonly<Record<WayId, string>> = {
+  wood: 'Wood lasts for years',
+  card: 'card you can cut tonight',
+  clear: 'the light comes through plastic',
+}
+export async function compares([one, other]: readonly [WayId, WayId], a: Going): Promise<void> {
+  for (const { id } of WAYS) removes(wayId(id))
+  const both = waysPainted(1).filter(({ id }) => id === one || id === other)
+  both.sort((way) => (way.id === one ? -1 : 1))
+  for (const way of both) {
+    way.gears.turning.drives = 0.5
+    adds(wayOf(wayId(way.id), way))
   }
-  works.uses(id, to)
+  set({ picks: both.map(({ id }) => wayId(id)), leads: null, open: null, also: null, choices: [], heirs: {} })
+  const text = `${LIKE[one]}, ${LIKE[other]}.`
+  await writes(text.charAt(0).toUpperCase() + text.slice(1), a)
+  asks(both.map(({ id, name }) => ({ label: name, equal: true, run: follows('y4', takes(id)) })))
 }
-/** What of it is asked: its colour, how fast it goes, or both. */
-const SPEEDS = [
-  { is: /fast|quick/iu, to: 2, says: 'is turning it faster' },
-  { is: /slow/iu, to: 0.4, says: 'is turning it slower' },
-] as const
-const turnsOn = (): void => {
-  const works = makesToy()
-  gears.toy.drives = works.amount('speed')
-  works.going('turn', true)
-}
-async function turnsAt({ to, says }: (typeof SPEEDS)[number], a: Going): Promise<void> {
-  const works = makesToy()
-  if (!isTurning()) turnsOn()
-  hers('write', says, { at: () => works.knob('speed') })
-  await moves('speed', to, 1000, a)
-  await pause(900, a)
-}
-const middle = () => {
-  const r = broughtNow()?.picture.getBoundingClientRect()
-  return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null
-}
-/** Like what was brought: its colour is taken from there, and is on the small one. */
-async function takesColour(a: Going, isSaid: boolean): Promise<string | null> {
-  const works = makesToy()
-  hers('check', 'is looking at your picture', { at: middle })
-  const taken = await takenFrom()
-  await pause(700, a)
-  if (!taken) {
-    await writes('I can’t tell which colour you mean. Which one is it?', a)
-    return null
-  }
-  herTo(taken.at)
-  const dyes = () => {
-    herTo(on(gears.toy, 'small'))
-    works.isMadeOf(taken.color)
-  }
-  await pause(500, a)
-  if (isSaid) await tells('z10', a, { red: () => herTo(taken.at), kite: dyes })
-  dyes()
-  await pause(isSaid ? 500 : 1300, a)
-  opens('toy')
-  return `the small one is the colour of ${broughtNow()?.name ?? 'the picture'}`
-}
-async function reds(a: Going): Promise<string> {
-  hers('write', 'is painting it red', { at: on(gears.toy, 'small') })
-  makesToy().isMadeOf('red')
-  await pause(1300, a)
-  return 'the small one is red'
-}
-export async function changesToy(a: Going, said: string = LINES.y5.text): Promise<void> {
-  const works = makesToy()
-  opens('toy')
-  if (tale.unchanged) return cantChange(said)
-  const speed = SPEEDS.find(({ is }) => is.test(said))
-  const what: string[] = []
-  if (/kite|like (?:it|this|that)|colou?r of|picture/iu.test(said)) {
-    const is = await takesColour(a, speed !== undefined)
-    if (is === null) return
-    what.push(is)
-  } else if (/\bred\b/iu.test(said)) what.push(await reds(a))
-  if (speed) {
-    await turnsAt(speed, a)
-    what.push(`it goes ${speed.to > 1 ? 'faster' : 'slower'}`)
-  }
-  const done = what.join(', and ')
-  works.keep('sophia', done.charAt(0).toUpperCase() + done.slice(1))
-  note(`Changed the toy: ${done}`)
-}
-function cantChange(said: string): void {
-  tale.unchanged = false
-  note('Couldn’t change the toy: the service she makes it with didn’t answer', 'no')
-  hers('stuck', 'couldn’t change it', {
-    short: 'It’s just as it was.',
-    why: 'The service she makes it with didn’t answer.',
-    acts: [{ label: 'Try again', run: follows('y5', (b) => changesToy(b, said)) }, quietly('Leave it', rest)],
-  })
+/** That one is taken, whether there is a toy yet or not; the pictures of them go. */
+const takes = (way: WayId) => async (a: Going) => {
+  await builds(way)(a)
+  setTimeout(() => {
+    for (const { id } of WAYS) removes(wayId(id))
+  }, 700)
 }

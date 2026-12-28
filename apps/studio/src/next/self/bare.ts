@@ -3,7 +3,7 @@
 import type { Thing } from './types.ts'
 
 const nothing = () => undefined
-type Is = Pick<Thing, 'id' | 'name' | 'el' | 'wide' | 'made'>
+type Is = Pick<Thing, 'id' | 'name' | 'el' | 'wide' | 'made' | 'own'>
 export const bare = (is: Is): Thing => ({
   ...is,
   versions: [],

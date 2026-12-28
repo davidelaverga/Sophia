@@ -2,8 +2,8 @@
 import { adds, cant, hers, note, opens, opensWith, rest, thingOf } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
 import { now } from '../src/next/self/store.ts'
-import { Brought, standsOutIn } from '../src/next/self/things/brought.ts'
-import type { StandsOut } from '../src/next/self/things/stands-out.ts'
+import { Brought, coloursIn } from '../src/next/self/things/brought.ts'
+import type { Colours } from '../src/next/self/things/stands-out.ts'
 import type { Point, Where } from '../src/next/self/types.ts'
 import kite from './images/kite.jpg'
 import { isGoing } from './self-act.ts'
@@ -32,7 +32,8 @@ export async function brings(file: File, at: Point | null): Promise<Brought | nu
     () => false,
   )
   if (!isPicture) {
-    cant('That picture can’t be opened', 'It may be damaged, or no picture at all. Try another one.')
+    if (file.type.startsWith('image/')) cant('That picture can’t be opened', 'It may be damaged. Try another one.')
+    else cant(`I can’t take “${file.name}” yet`, 'Only pictures, for now.')
     return null
   }
   many += 1
@@ -52,16 +53,18 @@ export async function brings(file: File, at: Point | null): Promise<Brought | nu
   }
   return picture
 }
-/** What stands out in it, and where on the page that is; the kite is brought where nothing was. */
-export async function takenFrom(): Promise<(StandsOut & { at: Where }) | null> {
+/** Its colours, and where on the page each of them is; the kite is brought where nothing was. */
+export async function takenFrom(): Promise<(Colours & { at: Where; atBehind: Where }) | null> {
   const picture = broughtNow() ?? (await brings(await kiteFile(), null))
   if (!picture) return null
   if (thingOf('toy') && now().open === 'toy') opensWith(picture.id)
-  const is = await standsOutIn(picture.picture)
+  const is = await coloursIn(picture.picture)
   if (!is) return null
-  const at = () => {
-    const r = picture.picture.getBoundingClientRect()
-    return { x: r.left + r.width * is.x, y: r.top + r.height * is.y }
-  }
-  return { ...is, at }
+  const place =
+    ({ x, y }: Point) =>
+    () => {
+      const r = picture.picture.getBoundingClientRect()
+      return { x: r.left + r.width * x, y: r.top + r.height * y }
+    }
+  return { ...is, at: place(is.thing), atBehind: place(is.behind ?? is.thing) }
 }

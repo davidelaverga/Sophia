@@ -92,7 +92,8 @@ function Versions({ thing }: { thing: Thing }) {
     thing.show(at + by)
     turned()
   }
-  if (!is) return null
+  // One alone is no version: there is nothing before it to go to.
+  if (!is || versions.length < 2) return null
   return (
     <>
       <div className="self-vers">

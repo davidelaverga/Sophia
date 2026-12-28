@@ -184,32 +184,6 @@ export class Still extends Sheet<Shot | null> implements Picture {
     g.drawImage(this.layer, 0, 0)
   }
 
-  /** Its colours above and below, for the page it is on. */
-  tones(): { up: string; low: string } {
-    const small = make('canvas', { width: 16, height: 8 })
-    const g = small.getContext('2d', { willReadFrequently: true })
-    const image = this.shot?.image
-    if (!g || !image) return { up: '#f4f0e9', low: '#efe9df' }
-    g.drawImage(image, 0, 0, 16, 8)
-    const mean = (from: number) => {
-      const { data } = g.getImageData(0, from, 16, 3)
-      const sum = [0, 0, 0].map((_, c) => data.filter((_v, i) => i % 4 === c).reduce((all, v) => all + v, 0) / 48)
-      return `rgb(${sum.map((v) => String(Math.round(v))).join(' ')})`
-    }
-    return { up: mean(0), low: mean(5) }
-  }
-  override tint(): { up: string; low: string } | null {
-    return this.shot ? this.toned() : null
-  }
-  private readonly tinted = new WeakMap<Shot, { up: string; low: string }>()
-  private toned(): { up: string; low: string } {
-    const known = this.shot && this.tinted.get(this.shot)
-    if (known) return known
-    const is = this.tones()
-    if (this.shot) this.tinted.set(this.shot, is)
-    return is
-  }
-
   /* ── On a card its versions are the letter's ── */
   goesOnCard(): void {
     this.onCard = true

@@ -36,13 +36,6 @@ export interface Space {
   sized: () => void
 }
 
-/** What the page takes of something that is open: at its top, at its foot, and how much, all of it where nothing is said. */
-export interface Hour {
-  up: string
-  low: string
-  much?: number
-}
-
 /** It isn't as it was asked, and is left so for now: she was stopped, or couldn't go on; she will, later; or it is kept nowhere but here. */
 export type Rests = 'unfinished' | 'later' | 'unsaved'
 
@@ -90,8 +83,10 @@ export interface Thing {
   stays: (rests: Rests | null) => void
   /** Drawn at every frame, for what lives. */
   draw?: (dt: number) => void
-  /** It has no paper: it stands on the page itself. */
-  readonly bare?: boolean
+  /** All of it is seen at once, in its own shape: where there is less room it is smaller, and it isn’t rolled. */
+  readonly keepsShape?: boolean
+  /** It is the person’s, and no artifact: their notes, their taste, a picture they brought. */
+  readonly own?: boolean
   readonly news?: News | null
   /** Where it came onto the page, for what wasn’t made there. */
   readonly cameFrom?: Point | null

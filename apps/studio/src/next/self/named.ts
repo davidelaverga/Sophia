@@ -48,8 +48,12 @@ export function meant(text: string, choices: readonly Act[]): Act | null {
   return choices[at] ?? null
 }
 
+/** How many there are of something is said of anything: «three turns» isn’t about «Three ways». */
+const COUNTS = new Set(['three', 'four', 'five', 'seven', 'eight', 'nine', 'eleven', 'twelve'])
 /** Those that are spoken of, by a word of their name that is said whole. */
 export function called(text: string, things: readonly { id: string; name: string }[]): readonly string[] {
   const said = new Set(wordsIn(text))
-  return things.filter(({ name }) => names(name).some((word) => said.has(word))).map(({ id }) => id)
+  return things
+    .filter(({ name }) => names(name).some((word) => said.has(word) && !COUNTS.has(word)))
+    .map(({ id }) => id)
 }

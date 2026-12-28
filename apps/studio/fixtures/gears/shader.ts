@@ -13,9 +13,15 @@ void main() {
   vec4 l = u_lit * vec4(v_at, 1.0); v_lit = l.xyz * 0.5 + 0.5;
   gl_Position = u_see * vec4(v_at, 1.0);
 }`
-/** Only how far it is from the light. */
+/** Only how far it is from the light. What is only half there keeps half of it out, a point here and a point there: the shadow is soft, and comes as it does. */
 export const DARK = `#version 300 es
-precision highp float; void main() {}`
+precision highp float;
+uniform float u_there;
+const float SOME[16] = float[](0.0,8.0,2.0,10.0,12.0,4.0,14.0,6.0,3.0,11.0,1.0,9.0,15.0,7.0,13.0,5.0);
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy) & 3;
+  if ((SOME[at.y * 4 + at.x] + 0.5) / 16.0 > u_there) discard;
+}`
 
 const SHADE = `
 uniform highp sampler2DShadow u_dark;
@@ -30,7 +36,7 @@ export const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 v_at, v_out, v_lit; in vec2 v_own;
 uniform vec3 u_eye, u_key, u_colour, u_deep; uniform vec4 u_is; // grain, gloss, clear, flat
-uniform float u_there, u_grain;
+uniform float u_there, u_grain, u_up; uniform vec4 u_top, u_under; // paint, from the middle up to there
 out vec4 o;
 ${SHADE}
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -48,12 +54,18 @@ void main() {
   vec3 n = normalize(v_out), see = normalize(u_eye - v_at);
   float wood = u_is.x > 0.0 ? grain(v_own * u_grain + u_grain * 3.7) : 0.0;
   vec3 is = mix(u_colour, mix(u_deep, u_colour, smoothstep(0.22, 0.74, wood)), u_is.x);
+  float r = length(v_own), wave = 0.05 * (noise(v_own * 5.0) - 0.5) * step(u_top.a, 9.0);
+  float under = smoothstep(u_under.a + 0.012, u_under.a - 0.012, r) * step(0.001, u_under.a);
+  float top = smoothstep(u_top.a + 0.014, u_top.a - 0.014, r + wave) * step(0.001, u_top.a);
+  is = mix(mix(is, u_under.rgb, under), u_top.rgb, top);
+  float gloss = mix(u_is.y, 0.32, max(top, under));
   float to = max(0.0, dot(n, u_key));
   float lit = to * mix(seen(v_lit, 0.0035, 0.0022), seen(v_lit, 0.011, 0.004), 0.45);
   float room = 0.44 + 0.13 * n.z + 0.10 * n.y + 0.012 * (v_at.y - v_at.x * 0.7);
-  float shine = pow(max(0.0, dot(n, normalize(u_key + see))), mix(18.0, 90.0, u_is.y)) * u_is.y * (0.35 + 0.65 * lit);
+  float shine = pow(max(0.0, dot(n, normalize(u_key + see))), mix(18.0, 90.0, gloss)) * gloss * (0.35 + 0.65 * lit);
   float rim = pow(1.0 - max(0.0, dot(n, see)), 3.0);
   vec3 c = is * (room * vec3(0.90, 0.92, 1.0) + lit * vec3(0.58, 0.54, 0.48)) + shine * 0.5;
+  c *= 1.0 + 0.09 * u_up;
   c = mix(c, is * 1.12 + rim * 0.55 + shine * 0.8, u_is.z);
   float a = mix(1.0, 0.74 + 0.26 * rim + 0.2 * (1.0 - n.z), u_is.z);
   c = pow(clamp(mix(c, is, u_is.w), 0.0, 1.0), vec3(1.0 / 2.2));

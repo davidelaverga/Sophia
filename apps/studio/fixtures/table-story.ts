@@ -2,13 +2,19 @@
 // do comes of it in one talk. The same two gears are explained, tried, painted three ways, built, used, changed, put in a letter and in the
 // week, and drawn again to be cut out. Any of it can be asked for aloud, in writing or by hand, in any order. Simulated: what is said is
 // written here (table-lines.ts), and nothing leaves the page.
-import { hers, thingOf } from '../src/next/self/acts.ts'
+import { hers, thingOf, toNow } from '../src/next/self/acts.ts'
 import { now } from '../src/next/self/store.ts'
-import { act, check, doing, hears, pause, thinks, withHer, type Going } from './self-act.ts'
+import { act, check, doing, hears, pause, points, tells, thinks, withHer, writes, type Going } from './self-act.ts'
 import { LINES, type LineId } from './self-lines.ts'
 import { broughtNow, letterNow, toyNow, WAYS, weekNow, type WayId } from './table-made.ts'
 import { after, follows, isHeld, talk, untilIs, went, type Part } from './table-talk.ts'
-import { assembles, builds, changesToy, showsWays } from './table-builds.ts'
+import { assembles, builds, showsWays } from './table-builds.ts'
+import { cuts, paints, turnsAt } from './table-changes.ts'
+import { can, does, thereNow } from './table-does.ts'
+import { pointedNow } from './table-hands.ts'
+import { follow, settles } from './table-knows.ts'
+import { wants } from './table-says.ts'
+import { clean } from './table-words.ts'
 import { explains, tries } from './table-explains.ts'
 import { finds, tellsInes } from './table-goes.ts'
 import { tellsPaint, tellsReady } from './table-looks.ts'
@@ -33,38 +39,53 @@ function hasLookedBack(): boolean {
 }
 /** Of the ways, the one that is named; wood where none is. */
 const named = (said: string): WayId => WAYS.find(({ id }) => new RegExp(id, 'iu').test(said))?.id ?? 'wood'
+/** The one like his kite, and the one the hand is on like what is behind it: the big one, where it is on neither. */
+const likeHisKite = (a: Going): Promise<void> => {
+  const other = pointedNow() === 'small' ? 'small' : 'big'
+  const both = [
+    { which: 'small', colour: { like: 'thing' } },
+    { which: other, colour: { like: 'behind' } },
+  ] as const
+  return paints(both, a, { id: 'z10', at: ['kite', 'sky'] })
+}
+const tab = (id: string) => () => points(document.querySelector(`.self-tab[data-of='${id}']`), -20)
+/** She does it, and what was made from it follows; then she says what that was. */
+async function cutsAgain(a: Going): Promise<void> {
+  follow.quiet = true
+  await cuts(8, a).finally(() => (follow.quiet = false))
+  settles()
+  await tells('z18', a, { sheet: tab('ready'), half: tab('week') })
+}
+const NOTHING = /(?!)/u
 const STEPS: readonly Step[] = [
-  { says: 'y1', is: /gear|turns seven|something that turns|explain/iu, run: explains },
-  { says: 'y2', is: /try|myself|3d|solid/iu, run: tries },
-  { says: 'y3', is: /ways|look like|could look|design|direction/iu, run: showsWays },
+  { says: 'y1', is: /\bexplain\b|\bhow .*gears?.* (?:work|turn)|something that turns|turns seven/iu, run: explains },
+  { says: 'y2', is: /\btry (?:it|that|this)?\s?(?:for )?myself|\blet me try|\bin 3d\b|\bteach me/iu, run: tries },
+  { says: 'y3', is: /\bways\b|could look|designs?\b|directions?\b/iu, run: showsWays },
   {
     says: 'y4',
-    is: /\bwood|\bcard\b|clear|build me|prototype/iu,
+    is: /\bbuild (?:me|it|the|a)\b|\bprototype\b|\bmake (?:me )?(?:the|a) toy\b/iu,
     run: (a, said) => builds(named(said))(a),
     waits: { for: () => broughtNow() !== null, most: 8000 },
   },
-  {
-    says: 'y5',
-    is: /\bred\b|kite|like (?:it|this|that)|colou?r|fast|quick|slow/iu,
-    run: changesToy,
-    waits: { for: hasLookedBack, most: 5200 },
-  },
-  { says: 'y6', is: /did you find|paint/iu, run: tellsPaint },
+  { says: 'y5', is: NOTHING, run: likeHisKite, waits: { for: hasLookedBack, most: 5200 } },
+  { says: 'y10', is: NOTHING, run: (a) => turnsAt(2, a) },
+  { says: 'y6', is: /\bwhich paint|\bsafe\b.*\bpaint|\bpaint\b.*\bsafe|look up/iu, run: tellsPaint },
   {
     says: 'y7',
-    is: /inés|ines|letter|a day|when/iu,
+    is: /\btell in[eé]s|\bwrite (?:to|a letter)|\bfind (?:me )?a day|\bwhen (?:can|do|should) i\b/iu,
     run: tellsInes,
     waits: { for: () => (weekNow()?.versions.length ?? 0) > 1, most: 4200 },
   },
-  { says: 'y8', is: /ready|build it|package|claude|cut/iu, run: readies },
-  { says: 'y9', is: /where|everything|show me all/iu, run: finds },
+  { says: 'y8', is: /\bready\b|\bpackage\b|\b(?:draw|make|print) .*sheets?\b|\bprepare it\b|claude/iu, run: readies },
+  { says: 'y11', is: NOTHING, run: cutsAgain },
+  { says: 'y9', is: NOTHING, run: finds },
 ]
 /** What is said may have a word of several: the one it can only be comes first. */
-const FIRST: readonly LineId[] = ['y9', 'y7', 'y8', 'y5', 'y3', 'y4', 'y6', 'y2', 'y1']
-const meantBy = (text: string): Step | undefined => {
-  const exact = STEPS.find(({ says }) => LINES[says].text === text)
-  return exact ?? FIRST.flatMap((id) => STEPS.filter(({ says }) => says === id)).find(({ is }) => is.test(text))
-}
+const FIRST: readonly LineId[] = ['y7', 'y8', 'y6', 'y3', 'y4', 'y2', 'y1']
+/** One of its lines, however it ends. */
+const exactly = (text: string): Step | undefined => STEPS.find(({ says }) => clean(LINES[says].text) === clean(text))
+const begun = (text: string): Step | undefined =>
+  FIRST.flatMap((id) => STEPS.filter(({ says }) => says === id)).find(({ is }) => is.test(text))
 const nextStep = (): Step | undefined => STEPS[STEPS.findLastIndex(({ says }) => went.has(says)) + 1]
 const LAST =
   'In this simulation she only hears Mara’s evening. Write to her what you’d like: “make it faster”, “where’s the letter?”.'
@@ -93,14 +114,28 @@ export const talksOfTable = act(async (a) => {
 })
 /** What was heard was put right, or was right after all: she goes on from there. */
 export const tableCorrected = (): void => doing(goesOn)
-/** What is written is followed as what is said is, whatever its place in the evening. */
+/**
+ * What is written is followed as what is said is, whatever its place in the evening: a line of it; or what is meant by what is there; or one
+ * of its parts begun. Where it is none of that she doesn’t do something else: she says what she can.
+ */
 export function takesOfTable(text: string): (() => void) | null {
-  const step = meantBy(text)
-  if (!step) return null
+  const line = exactly(text)
+  const said = line ? null : wants(text, thereNow())
+  // What isn’t there yet is begun where it is asked for, and only then said not to be there.
+  const step = line ?? (said === null || said[0]?.does === 'missing' ? begun(text) : undefined)
+  const meant = step ? null : said
   return act(async (a) => {
     await thinks(a, 420)
-    went.add(step.says)
-    await step.run(a, text)
+    if (step) {
+      went.add(step.says)
+      await step.run(a, text)
+    } else if (meant) await does(meant, a)
+    else {
+      // With all of it spread out, what she says would be under it.
+      toNow()
+      await writes(can(), a)
+    }
+    if (meant && follow.last.length > 0 && now().choices.length === 0) await pause(2600, a)
     await after(a)
   })
 }

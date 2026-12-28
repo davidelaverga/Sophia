@@ -26,7 +26,7 @@ export async function open(context: BrowserContext, more: string, size: Size = S
   await expect(page.locator('.self-said[data-now]').last()).toBeVisible({ timeout: 20_000 })
   return page
 }
-export const her = (page: Page): Locator => page.locator('.self-her:not([inert])')
+export const her = (page: Page): Locator => page.locator('.self-her:not([inert], [inert] *)')
 /** What is said, seen now. */
 export const now = (page: Page): Locator => page.locator('.self-said[data-kind="said"][data-now]')
 export const press = (page: Page, name: string): Promise<void> =>
@@ -158,4 +158,38 @@ export const reads = (page: Page): Promise<Read> =>
     const worst = all.reduce((a, b) => (b.least < a.least ? b : a))
     return { least: worst.least, where: worst.where, small: Math.min(...all.map(({ small }) => small)) }
   })
+/** What is written on the page itself, over whatever colour the page has by then: as it is seen, from a picture of it. */
+export async function readsOnPage(page: Page): Promise<Omit<Read, 'small'>> {
+  const picture = `data:image/png;base64,${(await page.screenshot({ animations: 'allow' })).toString('base64')}`
+  return page.evaluate(async (src) => {
+    const image = new Image()
+    image.src = src
+    await image.decode()
+    const pen = Object.assign(document.createElement('canvas'), {
+      width: image.width,
+      height: image.height,
+    }).getContext('2d', { willReadFrequently: true })
+    if (!pen) throw new Error('Nothing to look at it with')
+    pen.drawImage(image, 0, 0)
+    const k = image.width / window.innerWidth
+    const line = (x: number) => (x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4)
+    const light = ([r = 0, g = 0, b = 0]: readonly number[]) => 0.2126 * line(r) + 0.7152 * line(g) + 0.0722 * line(b)
+    const at = (x: number, y: number) => [...pen.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data]
+    const words =
+      '.self-said, .self-line, .self-short, .self-margin p, .self-margin button, .self-rest, .self-controls span'
+    const all = [...document.querySelectorAll<HTMLElement>(words)]
+      .filter((el) => !el.closest('[inert], [data-mini]') && el.innerText.trim() !== '')
+      .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .map((el) => {
+        const { left, top, height } = el.getBoundingClientRect()
+        // Beside its first letter, where there is only the page.
+        const ground = light(at(Math.max(0, left - 3), top + height / 2))
+        const ink = light((getComputedStyle(el).color.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number))
+        const least = (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05)
+        return { least, where: el.innerText.trim().slice(0, 30) }
+      })
+    if (all.length === 0) throw new Error('Nothing is written on the page')
+    return all.reduce((a, b) => (b.least < a.least ? b : a))
+  }, picture)
+}
 /* oxlint-enable unicorn/consistent-function-scoping */

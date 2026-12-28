@@ -171,5 +171,15 @@ export const goesTo = (key: string): void => {
   closes()
   set({ reads: true, back: key })
 }
+/** So long they are seen to be another. */
+const FRESH = 3200
+/** What was made from something that changed has changed with it: put away, each of those comes up for a while. */
+export function comeUp(ids: readonly string[]): void {
+  const fresh = ids.filter((id) => thingOf(id) !== undefined)
+  set({ fresh })
+  setTimeout(() => {
+    if (now().fresh === fresh) set({ fresh: [] })
+  }, FRESH)
+}
 /** What is seen of what is open is another. */
 export const turned = (): void => set({ turn: now().turn + 1 })

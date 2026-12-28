@@ -1,14 +1,17 @@
 // What Sophia finds out in the evening at the table while one is at something else (table-story.ts): it goes on by itself, whoever speaks, and is
 // said once it is there, between two parts of the talk.
-import { glad, hers, note, opens } from '../src/next/self/acts.ts'
+import { glad, hers, herTo, note, opens, opensWith } from '../src/next/self/acts.ts'
 import { now, set } from '../src/next/self/store.ts'
-import { points, tale, tells, type Going } from './self-act.ts'
-import { makesReport, reportNow } from './table-made.ts'
-import { untilIs } from './table-talk.ts'
+import { points, tale, tells, writes, type Going } from './self-act.ts'
+import { baresTeeth, kept } from './table-changes.ts'
+import { settles } from './table-knows.ts'
+import { gears, makesReport, reportNow, toyNow } from './table-made.ts'
+import { looks, toy } from './table-toy.ts'
+import { on, untilIs } from './table-talk.ts'
 
 /* ── What she finds out, while one is at something else ── */
 const EACH = 3600
-let looks: ReturnType<typeof setInterval> | undefined
+let reading: ReturnType<typeof setInterval> | undefined
 const paint = { told: false }
 export function looksUp(): void {
   if (reportNow()) return
@@ -21,12 +24,12 @@ export function looksUp(): void {
     ],
   })
   note('Began to look up which paint is safe for him')
-  looks = setInterval(() => {
+  reading = setInterval(() => {
     if (tale.offline) return
     report.reads(report.read < 5)
     if (report.read === 6) note('One page couldn’t be opened: the shop’s', 'no')
     if (report.read < 6) return
-    clearInterval(looks)
+    clearInterval(reading)
     report.keep('sophia', 'Five pages read, and one that couldn’t be opened')
     report.ready('Ready')
     set({ works: now().works.filter(({ key }) => key !== 'paint') })
@@ -47,11 +50,36 @@ export async function tellsPaint(a: Going): Promise<void> {
   report.tells(null)
   opens('paint')
   const [toyRule, teeth] = report.el.querySelectorAll('.self-points li')
+  const { small, big, bare } = toy.look
+  const isOnTeeth = toyNow() !== null && (small !== null || big !== null) && !bare
+  const tin = () => points(report.el.querySelector('h2'), 14)
+  if (!isOnTeeth) {
+    // Whatever is painted later, its teeth aren’t: she knows by now.
+    looks({ bare: true })
+    if (toyNow()) baresTeeth()
+    hers('speak', 'is answering')
+    await writes(
+      'Look for EN 71-3 on the tin. It’s Europe’s rule for what may come off a toy. And no paint on the teeth: they would stick.',
+      a,
+    )
+    return
+  }
+  // What she found out is about what she made: it is put right there, beside it.
   await tells('z12', a, {
-    tin: () => points(report.el.querySelector('h2'), 14),
-    toy: () => points(toyRule, 10),
-    teeth: () => points(teeth, 10),
+    tin,
+    toy: () => points(toyRule, 20),
+    teeth: () => {
+      points(teeth, 20)
+      opensWith('toy')
+    },
+    stick: () => {
+      herTo(on(gears.toy, 'meets'))
+      baresTeeth()
+    },
   })
+  baresTeeth()
+  kept('no paint on its teeth')
+  settles()
 }
 
 /** What was found meanwhile is said between two parts, once, and not over anything. */

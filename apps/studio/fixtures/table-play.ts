@@ -2,7 +2,7 @@
 import { now } from '../src/next/self/store.ts'
 import type { Player } from './self-play.ts'
 import { kiteFile } from './table-brings.ts'
-import { gears, reportNow, toyNow, weekNow } from './table-made.ts'
+import { gears, toyNow, weekNow } from './table-made.ts'
 
 const offers = (label: string) => () => now().choices[0]?.label === label
 const isQuiet = () => now().her?.is === 'listen'
@@ -20,23 +20,20 @@ export const TABLE_STEPS: readonly ((p: Player) => Promise<void>)[] = [
     await wait(300)
     const el = gears.lesson.el
     await rounds(() => gears.lesson.at('small'), el, 74, 5.02)
-    await until(offers('Six teeth'), 'the other question')
-    await wait(400)
-    await press('Eight teeth')
   },
-  async ({ until, wait, slides, press, lets }) => {
+  async ({ until, wait, lets, over, press }) => {
     await until(() => (toyNow()?.versions.length ?? 0) === 1 && isQuiet(), 'the toy', 90_000)
     await wait(300)
-    const speed = toyNow()?.element('speed')
-    if (speed instanceof HTMLInputElement) await slides(speed, 1.2, 900)
-    await lets(await kiteFile(), { x: 940, y: 420 })
-    await until(() => (toyNow()?.versions.length ?? 0) === 2, 'it to be red')
+    await lets(await kiteFile(), { x: window.innerWidth * 0.66, y: window.innerHeight * 0.46 })
+    // The hand is on the big one as she says «this one».
+    await until(() => now().live.some(({ line }) => line === 'y5'), 'her to say it')
+    await over(() => gears.toy.at('big'), gears.toy.el, 26)
+    await until(() => (toyNow()?.versions.length ?? 0) === 2 && isQuiet(), 'it to be painted', 90_000)
     await press($('.self-vers button[aria-label="The version before"]'))
     await wait(1300)
     await press($('.self-vers button[aria-label="The version after"]'))
   },
   async ({ until, wait, drag }) => {
-    await until(() => (reportNow()?.versions.length ?? 0) === 1 && now().open === 'paint', 'the paint', 90_000)
     await until(() => (weekNow()?.versions.length ?? 0) === 1 && isQuiet(), 'the week', 90_000)
     await wait(300)
     await drag($('.self-blocks [data-b="make"]'), 0, 46, 500)

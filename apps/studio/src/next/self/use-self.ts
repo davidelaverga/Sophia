@@ -10,7 +10,7 @@ import { directorNow } from './director.ts'
 import { carriesHome } from './elsewhere.ts'
 import { bare } from './bare.ts'
 import { NOTES, notesPaper } from './notes.ts'
-import { knows, lookOf, TASTE, TONES, type Taste } from './taste.ts'
+import { knows, lookOf, TASTE, type Taste } from './taste.ts'
 import type { Entry } from './said.ts'
 import type { Stage } from './stage.ts'
 import { soundOf, sounds, type Heard } from './sounds.ts'
@@ -55,9 +55,7 @@ export function useTaste(taste: Taste | null, open: string | null): HTMLElement 
     const el = document.createElement('article')
     el.className = 'self-thing self-taste'
     el.ariaLabel = 'Your taste'
-    const thing = bare({ id: TASTE, name: 'Your taste', el, wide: 440, made: new Date(0) })
-    // The page takes some of it too, as of anything on that paper.
-    return { ...thing, tint: () => TONES[lookOf(selfNow().taste).paper] }
+    return bare({ id: TASTE, name: 'Your taste', el, wide: 440, made: new Date(0), own: true })
   }, [])
   const there = knows(taste) || open === TASTE
   useEffect(() => {

@@ -142,7 +142,7 @@ export class Weekend extends Sheet<readonly Spot[]> {
     this.place()
   }
   /** Something of one is put right, there and then. */
-  sets(id: string, is: Partial<Pick<Block, 'from' | 'sure'>>): void {
+  sets(id: string, is: Partial<Pick<Block, 'from' | 'sure' | 'len'>>): void {
     const b = this.one(id)
     if (b) Object.assign(b, is)
     this.place()

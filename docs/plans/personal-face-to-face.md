@@ -109,7 +109,7 @@ How the person likes what is made for them: on what paper, in what writing (`nex
 
 - **They choose, and don't explain.** The first time she makes something she shows it two ways, with their own words in both, and asks which to use from now on. «Either is fine» is an
   answer, and keeps nothing.
-- **What comes next is so from its first moment**, and the page takes some of its paper, as it does of a picture's hour.
+- **What comes next is so from its first moment**, and the page takes some of its paper, as it does of any artifact (one-table.md).
 - **Any one thing can be another way**, from beside it. Once they are done with it she asks, once, whether it is just for this one or for new things too. What is kept is what is seen as the
   answer is pressed. What was made already stays as it is.
 - **It is seen.** «Your taste» is a paper among theirs, made as they like: what is known, from where, to change or to forget, and to have back. With nothing known there is no such paper.
