@@ -271,7 +271,9 @@ export class SlideHost {
   status(op: string) {
     assert(this.current().allowed)
     const row = this.db
-      .prepare('SELECT state,revision,sha,parent,seq,intent FROM jobs WHERE op=? AND actor=?')
+      .prepare(
+        "SELECT state,revision,sha,parent,seq,intent, NOT EXISTS (SELECT 1 FROM jobs newer WHERE newer.scope=jobs.scope AND newer.state='ready' AND newer.seq>jobs.seq) AS latest FROM jobs WHERE op=? AND actor=?",
+      )
       .get(op, owner(this.current()))
     assert(row)
     const research = researchIntent(row.intent)
@@ -280,6 +282,8 @@ export class SlideHost {
       research,
       current,
       ...row,
+      latest: row.latest === 1,
+      parent: row.parent,
       sha: row.sha,
       revision: row.revision,
       seq: row.seq,

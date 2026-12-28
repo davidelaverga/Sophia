@@ -13,6 +13,12 @@ export const inks = {
   sun: 'FFCB55',
   coral: 'F26744',
   white: 'FFFFFF',
+  midnight: '101C32',
+  cobalt: '2443A8',
+  sky: '97D9FF',
+  orange: 'FF7D39',
+  ink: '20232B',
+  sand: 'F4E1BE',
 }
 export type Ink = keyof typeof inks
 type Base = [number, number, number, number, Ink]
@@ -29,7 +35,19 @@ export type Facts = {
   maximum: number
   visible?: number
 }
+type Bounds = [number, number, number, number]
+type TextBox = [...Bounds, number, Ink, 'left' | 'center' | 'right']
+export type Layout = {
+  background: Ink
+  title: TextBox
+  lead: TextBox
+  font: 'Arial' | 'Georgia' | 'Verdana'
+  table?: Bounds
+  chart?: Bounds
+  accent?: Ink
+}
 export type Page = {
+  layout?: Layout
   id: string
   title: string
   lead: string
@@ -90,18 +108,57 @@ function text(f: Facts, value: string, limit: number) {
   assert(!/[{}]/.test(result), 'invalid binding')
   label(result, limit)
 }
-function shape(a: Shape, f: Facts) {
+function bounds(rect: unknown, height = 720) {
+  assert(Array.isArray(rect) && rect.length === 4, 'expected x,y,width,height')
+  const values: unknown[] = rect
+  const [x, y, w, h] = values
+  range(x, 1280)
+  range(y, height)
+  range(w, 1280 - x)
+  range(h, height - y)
+  assert(w > 0 && h > 0, 'empty rectangle')
+}
+function inkName(v: unknown) {
+  assert(typeof v === 'string' && Object.hasOwn(inks, v), 'unknown ink')
+}
+function checkLayout(p: Page, l: Layout) {
+  const exhibit = p.kind === 'data'
+  assert(exhibit || ['cover', 'figure', 'close'].includes(p.kind), 'layout unavailable for generated pages')
+  keys(l, 'background title lead font' + (exhibit ? ' table chart accent' : ''))
+  inkName(l.background)
+  assert(['Arial', 'Georgia', 'Verdana'].includes(l.font), 'unsupported title font')
+  for (const name of ['title', 'lead'] as const) {
+    const t = l[name]
+    assert(Array.isArray(t))
+    assert.equal(t.length, 7, 'text box needs seven values')
+    bounds(t.slice(0, 4))
+    assert(Number.isInteger(t[4]) && t[4] >= 14 && t[4] <= 82, 'text size')
+    inkName(t[5])
+    assert(['left', 'center', 'right'].includes(t[6]), 'alignment')
+  }
+  if (exhibit) checkDataAreas(l)
+}
+function checkDataAreas(l: Layout) {
+  bounds(l.table)
+  bounds(l.chart)
+  inkName(l.accent)
+  assert(
+    l.table && l.chart && l.table[2] >= 480 && l.table[3] >= 180 && l.chart[2] >= 360 && l.chart[3] >= 220,
+    'data areas too small',
+  )
+  const [x, y, w, h] = l.table,
+    [a, b, c, d] = l.chart
+  assert(x + w <= a || a + c <= x || y + h <= b || b + d <= y, 'chart and table overlap')
+}
+function shape(a: Shape, f: Facts, full: boolean) {
   assert(Array.isArray(a))
   const [, kind, x, y, w, h, ink, v, size] = a
-  range(x, 1280)
-  range(y, 400)
-  range(w, 1280 - x)
-  range(h, 400 - y)
-  assert(w > 0 && h > 0 && typeof ink === 'string' && Object.hasOwn(inks, ink))
+  bounds([x, y, w, h], full ? 720 : 400)
+  inkName(ink)
   if (kind === 'label') {
     assert.equal(a.length, 9)
     text(f, v, 82)
-    assert(Number.isInteger(size) && size >= 14 && size <= 36)
+    assert(Number.isInteger(size) && size >= 14 && size <= (full ? 72 : 36))
   } else if (kind === 'polygon') {
     assert.equal(a.length, 8)
     assert(Array.isArray(v) && v.length >= 3 && v.length <= 24)
@@ -115,17 +172,21 @@ function shape(a: Shape, f: Facts) {
     assert.equal(a.length, 7)
   }
 }
+function checkArt(p: Page, f: Facts) {
+  assert(Array.isArray(p.art) && (p.art.length > 0 || p.kind === 'data') && p.art.length <= 40)
+  unique(['title', 'lead', ...(p.kind === 'data' ? ['table', 'series'] : []), ...p.art.map((a) => a[0])])
+  p.art.forEach((a) => shape(a, f, !!p.layout))
+}
 export const noteLimit = 850
 function page(p: Page, f: Facts) {
-  const fields = 'id kind title lead notes'
+  const fields = 'id kind title lead notes' + (p.layout ? ' layout' : '')
+  if (p.layout) checkLayout(p, p.layout)
   text(f, p.title, 94)
   text(f, p.lead, 160)
   text(f, p.notes, noteLimit)
-  if (['cover', 'close', 'figure'].includes(p.kind)) {
+  if (['cover', 'close', 'figure'].includes(p.kind) || (p.layout && p.kind === 'data' && p.art !== undefined)) {
     keys(p, fields + ' art')
-    assert(Array.isArray(p.art) && p.art.length > 0 && p.art.length <= 40)
-    unique(['title', 'lead', ...p.art.map((a) => a[0])])
-    p.art.forEach((a) => shape(a, f))
+    checkArt(p, f)
   } else if (p.kind === 'steps') {
     keys(p, fields + ' items')
     assert(Array.isArray(p.items) && p.items.length >= 2 && p.items.length <= 4)
@@ -154,6 +215,10 @@ export function validate(snapshot: Snapshot) {
   for (const [id, delta] of Object.entries(offsets)) {
     const p = slides.find((s) => id === s.id + '.title')
     assert(p && pair(delta))
+    if (p.layout) {
+      const [x, y, w, h] = p.layout.title
+      bounds([x + delta[0], y + delta[1], w, h])
+    }
     delta.forEach((d) => {
       assert(typeof d === 'number')
       range(Math.abs(d), 24)

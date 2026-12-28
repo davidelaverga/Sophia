@@ -31,12 +31,12 @@ function isWriter(value: unknown): value is new () => Deck {
 const requireHost = createRequire(import.meta.url)
 const box = (x: number, y: number, w: number, h: number) => ({ x: x / 96, y: y / 96, w: w / 96, h: h / 96 })
 const font = 'Arial'
-function text(s: Slide, id: string, value: string, rect: Rect, style: [number, Ink, boolean?, string?]) {
-  const [fontSize, color, bold = false, align = 'left'] = style
+function text(s: Slide, id: string, value: string, rect: Rect, style: [number, Ink, boolean?, string?, string?]) {
+  const [fontSize, color, bold = false, align = 'left', face = font] = style
   s.addText(value, {
     objectName: id,
     ...box(...rect),
-    fontFace: font,
+    fontFace: face,
     fontSize,
     color: inks[color],
     bold,
@@ -54,7 +54,7 @@ function shape(s: Slide, id: string, rect: Rect, fill: Ink, kind = 'rect') {
 }
 function draw(s: Slide, p: Page, f: Facts) {
   for (const [id, kind, x, y, w, h, ink, v, size] of p.art ?? []) {
-    const pos: Rect = [x, y + 320, w, h]
+    const pos: Rect = [x, y + (p.layout ? 0 : 320), w, h]
     const name = p.id + '.' + id
     if (kind === 'label') text(s, name, expand(f, v), pos, [size, ink, true])
     else if (kind === 'polygon') {
@@ -102,7 +102,7 @@ function levels(s: Slide, p: Page, f: Facts) {
     )
   }
 }
-function exhibit(s: Slide, p: Page, f: Facts) {
+function tableData(f: Facts) {
   const rows = [f.headers, ...f.rows.map((row) => row.cells)].map((row, i) =>
     row.slice(0, f.visible ?? row.length).map((c) => ({
       text: String(c),
@@ -114,12 +114,18 @@ function exhibit(s: Slide, p: Page, f: Facts) {
       },
     })),
   )
+  return rows
+}
+function exhibit(s: Slide, p: Page, f: Facts) {
+  const rows = tableData(f)
+  const table: Rect = p.layout?.table ?? [64, 286, 600, 300]
+  const chartBox: Rect = p.layout?.chart ?? [700, 231, 520, 393]
   s.addTable(rows, {
     objectName: p.id + '.table',
-    ...box(64, 286, 600, 300),
+    ...box(...table),
     fontFace: font,
     fontSize: 16,
-    rowH: 3.125 / rows.length,
+    rowH: table[3] / 96 / rows.length,
     autoPage: false,
     margin: 0.08,
     border: { pt: 2, color: inks.paper },
@@ -132,7 +138,7 @@ function exhibit(s: Slide, p: Page, f: Facts) {
   }
   s.addChart('bar', [chart], {
     objectName: p.id + '.series',
-    ...box(700, 231, 520, 393),
+    ...box(...chartBox),
     barDir: 'col',
     catAxisLabelFontFace: font,
     catAxisLabelFontSize: 16,
@@ -145,7 +151,16 @@ function exhibit(s: Slide, p: Page, f: Facts) {
     titleFontFace: font,
     titleFontSize: 18,
     titleColor: inks.navy,
-    chartColors: [inks.teal],
+    chartColors: [inks[p.layout?.accent ?? 'teal']],
+    ...(p.layout
+      ? {
+          chartArea: { fill: { color: inks.white } },
+          showCatAxisTitle: true,
+          catAxisTitle: f.headers[0],
+          catAxisTitleFontSize: 14,
+          catAxisTitleColor: inks.navy,
+        }
+      : {}),
     valAxisLabelColor: inks.navy,
     catAxisLabelColor: inks.navy,
     showLegend: false,
@@ -167,14 +182,36 @@ function headings(s: Slide, p: Page, snapshot: Snapshot) {
   text(s, p.id + '.title', title, [64 + dx, 34 + dy, 1152, titleH], [size, dark ? 'white' : 'navy', true])
   text(s, p.id + '.lead', lead, [66, 41 + titleH, 1148, dark ? 93 : 78], [dark ? 23 : 19, dark ? 'sun' : 'teal'])
 }
+function arranged(s: Slide, p: Page, snapshot: Snapshot) {
+  const layout = p.layout
+  assert(layout)
+  s.name = p.id
+  s.background = { color: inks[layout.background] }
+  draw(s, p, snapshot.facts)
+  if (p.kind === 'data') exhibit(s, p, snapshot.facts)
+  for (const field of ['title', 'lead'] as const) {
+    const [x, y, w, h, pt, ink, align] = layout[field]
+    const [dx, dy] = field === 'title' ? (snapshot.offsets[p.id + '.title'] ?? [0, 0]) : [0, 0]
+    text(
+      s,
+      p.id + '.' + field,
+      expand(snapshot.facts, p[field]),
+      [x + dx, y + dy, w, h],
+      [pt, ink, field === 'title', align, field === 'title' ? layout.font : font],
+    )
+  }
+}
 function compose(deck: Deck, p: Page, snapshot: Snapshot) {
   const s = deck.addSlide()
   const f = snapshot.facts
-  headings(s, p, snapshot)
-  if (p.kind === 'data') exhibit(s, p, f)
-  else if (p.kind === 'steps') steps(s, p, f)
-  else if (p.kind === 'levels') levels(s, p, f)
-  else draw(s, p, f)
+  if (p.layout) arranged(s, p, snapshot)
+  else {
+    headings(s, p, snapshot)
+    if (p.kind === 'data') exhibit(s, p, f)
+    else if (p.kind === 'steps') steps(s, p, f)
+    else if (p.kind === 'levels') levels(s, p, f)
+    else draw(s, p, f)
+  }
   s.addNotes(expand(f, p.notes) + '\n\nSource: ' + f.source)
 }
 export async function render(snapshot: Snapshot) {

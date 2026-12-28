@@ -177,3 +177,64 @@ test(
     h.close()
   },
 )
+
+test(
+  'full canvas retains native objects and requires separate proof of repaired pixels',
+  { skip: process.env.SC1_NATIVE_REQUIRED !== '1' },
+  async () => {
+    const { inspected, reviewedRevision } = await import('../../renderers/web/deck/inspection.ts')
+    const { inspect } = await import('../support/slide-observer.mjs')
+    const next = structuredClone(snapshot)
+    for (const p of next.slides) {
+      p.layout = {
+        background: 'white',
+        font: 'Georgia',
+        title: [450, 20, 800, 80, 40, 'navy', 'right'],
+        lead: [60, 640, 1100, 60, 18, 'teal', 'center'],
+      }
+      if (p.kind === 'data')
+        Object.assign(p.layout, { table: [650, 180, 560, 300], chart: [30, 120, 560, 400], accent: 'cobalt' })
+      else p.art[0][3] = 490
+    }
+    validate(next)
+    for (const change of [
+      (p) => (p[0].layout.title[0] = 1100),
+      (p) => (p[0].layout.title[5] = 'invalid'),
+      (p) => (p[0].layout.font = 'remote'),
+      (p) => (p[4].layout.table[0] = 400),
+      (p) => (p[0].art[0][3] = 710),
+    ]) {
+      const invalid = structuredClone(next)
+      change(invalid.slides)
+      assert.throws(() => validate(invalid))
+    }
+    const h = new SlideHost(':memory:', grant)
+    const refs = ['a', 'b', 'c'].map(digest)
+    async function version(op, parent, input) {
+      const j = { operation: op, parent, input }
+      h.save(j)
+      const receipt = await h.produce(j)
+      const file = h.read(op, receipt.sha)
+      assert.equal(inspect(file).workbook[2][1], 2)
+      const panels = [1, 2, 3].map((n) => digest([op, n]))
+      const capture = { ...receipt, pages: input.slides.map(digest), panels }
+      const exposure = {
+        latest: receipt.sha,
+        inputImages: [...panels, ...refs],
+        request: digest([op, 'in']),
+        response: digest([op, 'out']),
+      }
+      assert.throws(() => inspected(h, capture, { ...exposure, inputImages: panels }, refs))
+      assert.throws(() => inspected(h, { ...capture, revision: 'old' }, exposure, refs))
+      assert.throws(() => inspected(h, capture, { ...exposure, latest: digest('stale') }, refs))
+      return inspected(h, capture, exposure, refs)
+    }
+    const a = await version('first', '', next)
+    const fix = revise(next, a.revision, [{ kind: 'move', id: 'slide-0', target: 'legend', dx: 20, dy: 5 }])
+    const b = await version('second', a.revision, fix)
+    assert.throws(() => reviewedRevision(h, 'second', a, a, []))
+    assert.throws(() => reviewedRevision(h, 'second', a, b, ['overlap']))
+    assert.equal(reviewedRevision(h, 'second', a, b, []).accepted, false)
+    h.close()
+  },
+)
