@@ -27,6 +27,21 @@ function fixture() {
 function snapshot() {
   return validate({ facts, slides: JSON.parse(replay({ goal: brief })), offsets: {} })
 }
+test('an unfinished or fenced operation cannot yield a handback', () => {
+  const { open } = fixture()
+  const host = open()
+  try {
+    host.reserveConversation(op, '', key)
+    assert.throws(() => host.handback(op, ''), /stale result/)
+    host.dispatchConversation(op, key)
+    assert.throws(() => host.handback(op, ''), /stale result/)
+    assert.equal(host.status(op).wake, 'reconcile')
+    host.control(op, 'stop')
+    assert.throws(() => host.handback(op, ''), /stopped/)
+  } finally {
+    host.close()
+  }
+})
 test('optional exhibits are a host setting and do not weaken the qualification profile', native, () => {
   const input = snapshot()
   assert.equal(input.slides.length, 4)
@@ -80,8 +95,12 @@ test(
       host.reserveConversation(op, '', key)
       host.dispatchConversation(op, key)
       const a = await host.returnConversation(op, key, input, async () => true)
+      const first = host.handback(op, '')
+      assert.deepEqual(first, { operation: op, parent: '', revision: digest(input), sha: a })
       host.close()
       host = open()
+      assert.deepEqual(host.handback(op, ''), first)
+      assert.throws(() => host.handback(op, key), /stale result/)
       assert.equal(digest(host.read(op, a)), a)
       await assert.rejects(
         host.returnConversation(op, key, input, async () => true),
@@ -98,10 +117,18 @@ test(
       }
       const b = await host.returnConversation(change, k, next, async () => true)
       assert.notEqual(a, b)
+      host.close()
+      host = open()
+      assert.throws(() => host.handback(op, ''), /stale result/)
+      const expected = { operation: change, parent: first.revision, revision: digest(next), sha: b }
+      assert.deepEqual(host.handback(change, first.revision), expected)
+      assert.deepEqual(host.handback(change, first.revision), expected)
+      assert.equal(digest(host.read(change, b)), b)
       assert.throws(() => host.reserveConversation(digest('late'), digest(input), digest('new')), /stale parent/)
       assert.equal(digest(host.read(op, a)), a)
       assert.equal(host.conversationJobs().length, 2)
       grant.epoch++
+      assert.throws(() => host.handback(change, first.revision))
       assert.deepEqual(host.conversationJobs(), [])
       assert.throws(() => host.read(op, a))
     } finally {

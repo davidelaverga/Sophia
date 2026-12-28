@@ -111,7 +111,8 @@ async function submit(env, req, host, ctx, jobs) {
   const sha = await host.returnConversation(operation, key, proposal, current)
   const decision = projection(host, operation, env.policy)
   assert.equal(decision.work, 'human')
-  assert.equal(digest(host.read(operation, sha)), sha)
+  const result = host.handback(operation, parent)
+  assert.deepEqual(result, { operation, parent, revision: digest(proposal), sha })
   env.receipts.push({
     project: digest(scope.project),
     conversation: digest(scope.conversation),
@@ -120,11 +121,8 @@ async function submit(env, req, host, ctx, jobs) {
     epoch: scope.epoch,
     actor: digest(scope.actor),
     message: digest(ctx.message),
-    operation,
     deck,
-    revision: digest(proposal),
-    parent,
-    sha,
+    ...result,
     decision,
   })
 }

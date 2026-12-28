@@ -176,6 +176,19 @@ export class SlideHost {
       return this.retain(operation, file)
     })
   }
+  // Read-only observation for the parent coordinator. Deduplicate by scoped operation.
+  // Older files remain readable by exact hash, but cannot come back as the current result.
+  handback(operation: string, parent: string) {
+    return this.atomic(() => {
+      this.admit()
+      const row = this.status(operation)
+      assert(!row.research && row.latest && row.state === 'ready' && row.parent === parent, 'stale result')
+      const { revision, sha } = row
+      assert(typeof revision === 'string' && typeof sha === 'string')
+      this.read(operation, sha)
+      return { operation, parent, revision, sha }
+    })
+  }
   conversationJobs() {
     const { actor, scope } = this.admit()
     const rows = this.db
@@ -347,6 +360,8 @@ export class SlideHost {
       .get(op, owner(this.current()))
     assert(row)
     const research = researchIntent(row.intent)
+    if (row.state === 'ready' && !research)
+      assert.equal(digest(JSON.parse(String(row.intent))), row.revision, 'changed revision')
     const current = !research || (!!this.ports && digest(this.ports.currentGoal()) === research.claim.goal)
     return {
       research,
