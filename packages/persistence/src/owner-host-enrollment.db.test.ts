@@ -781,8 +781,17 @@ async function withdrawnAt(at: 'delivery' | 'go' | 'after_go') {
     channel: (c) => ({
       hello: (x) => c.hello(x),
       poll: async (l, r) => {
-        if (at === 'delivery' && !withdrawn && operationId && (await exchanges(operationId)).length > 0)
+        if (at === 'delivery' && !withdrawn) {
+          assert.ok(operationId)
+          const queued = await exchanges(operationId)
+          // Do not race a real delivery poll against the worker's first enqueue.
+          if (queued.length === 0) return []
+          assert.deepEqual(
+            queued.map(({ kind, state, go_count }) => [kind, state, go_count]),
+            [['send', 'queued', 0]],
+          )
           await withdraw()
+        }
         return c.poll(l, r)
       },
       go: async (id) => {
