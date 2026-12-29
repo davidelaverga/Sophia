@@ -23,7 +23,7 @@ async function colourAt(page: Page, sel: string): Promise<number> {
   if (!box) return -1
   const side = Math.max(4, box.width * 0.16)
   const clip = { x: box.x + box.width / 2 - side / 2, y: box.y + box.height / 2 - side / 2, width: side, height: side }
-  const picture = (await page.screenshot({ clip })).toString('base64')
+  const picture = Buffer.from(await page.screenshot({ clip })).toString('base64')
   return page.evaluate(async (of) => {
     const image = new Image()
     image.src = `data:image/png;base64,${of}`
@@ -49,17 +49,19 @@ for (const [where, path, her] of PLACES)
     await expect.poll(() => colourAt(page, her), { timeout: 12_000 }).toBeGreaterThan(0.2)
   })
 
+/** What a press looks like, all told. */
+const look = (page: Page) =>
+  page
+    .getByRole('button', { name: 'Send it by itself' })
+    .first()
+    .evaluate((el) => {
+      const is = getComputedStyle(el)
+      const line = /, 0\)$|^rgba\(0, 0, 0, 0\)$/u.test(is.borderTopColor) || is.borderTopWidth === '0px'
+      return [is.height, is.fontSize, is.fontWeight, is.borderTopLeftRadius, line].join(' ')
+    })
+
 test('an answer is the same press on Home, on its task and on the map', async ({ context }) => {
   const looks: string[] = []
-  const look = (page: Page) =>
-    page
-      .getByRole('button', { name: 'Send it by itself' })
-      .first()
-      .evaluate((el) => {
-        const is = getComputedStyle(el)
-        const line = /, 0\)$|^rgba\(0, 0, 0, 0\)$/u.test(is.borderTopColor) || is.borderTopWidth === '0px'
-        return [is.height, is.fontSize, is.fontWeight, is.borderTopLeftRadius, line].join(' ')
-      })
   const page = await opened(context, '/')
   await expect(page.getByRole('button', { name: 'Send it by itself' })).toBeVisible()
   looks.push(await look(page))
