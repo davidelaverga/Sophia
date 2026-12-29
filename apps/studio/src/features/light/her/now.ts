@@ -81,6 +81,17 @@ function follow(): () => void {
     clearInterval(looks)
     if (now.troubled) set({ troubled: false })
   }
+  // Lost or refused, it isn't done: it is with her for as long as it is in front of the person.
+  const goesWrong = (by: HTMLElement | null) => {
+    const held = by && heldIn.get(by)
+    clearTimeout(lost)
+    if (held) {
+      clearInterval(looks)
+      looks = setInterval(() => !(held.isConnected && held.checkVisibility()) && over(), LOOKS)
+    }
+    set({ works: atWork(), lost: true, troubled: Boolean(held) || now.troubled })
+    lost = setTimeout(() => set({ lost: false }), TROUBLED)
+  }
   const near = () => {
     const is = nearNow(now.unread)
     if (is !== now.near) set({ near: is, ...(is === 'here' && { glad: now.glad }) })
@@ -100,15 +111,7 @@ function follow(): () => void {
         over()
         return set({ works: atWork(), glad: now.glad + 1, lost: false })
       }
-      // Lost or refused, it isn't done: it is with her for as long as it is in front of the person.
-      const held = (by && heldIn.get(by)) ?? null
-      clearTimeout(lost)
-      if (held) {
-        clearInterval(looks)
-        looks = setInterval(() => !(held.isConnected && held.checkVisibility()) && over(), LOOKS)
-      }
-      set({ works: atWork(), lost: true, troubled: held !== null || now.troubled })
-      lost = setTimeout(() => set({ lost: false }), TROUBLED)
+      goesWrong(by)
     }),
   ]
   near()
