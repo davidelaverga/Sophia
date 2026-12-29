@@ -997,6 +997,7 @@ function Side({ on, projectId, identity, canAct, board, snapshot, order, onTask 
       inTasks={order === 'work'}
       onTask={onTask}
       sources={work.sources}
+      readsAgain={work.readsAgain}
       task={work.phase === 'over' ? undefined : work.task}
       from={piece.kind === 'report' ? snapshot.work.find((t) => t.id === piece.taskId) : undefined}
       own={records.key}

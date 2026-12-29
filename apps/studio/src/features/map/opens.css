@@ -69,6 +69,20 @@
     height: 148px;
   }
 }
+/* A phone on its side: what is said is by her, over what stands at the foot. */
+@media (max-height: 520px) {
+  .opens {
+    padding-top: 10px;
+  }
+  .opens-her {
+    width: 104px;
+    height: 104px;
+    margin-bottom: 12px;
+  }
+  .opens > .pill {
+    margin-top: 10px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .opens-says,
   .opens > .pill,

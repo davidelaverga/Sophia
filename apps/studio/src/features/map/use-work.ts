@@ -44,6 +44,8 @@ export interface Work {
   /** What she is at now, in words; null once she isn't. */
   says: string | null
   sources: readonly ReportSource[] | undefined
+  /** They couldn't be read: how to read them again. */
+  readsAgain: (() => void) | null
 }
 
 const running = (t: NativeTask | undefined) => t?.state === 'running' || t?.state === 'pending'
@@ -70,14 +72,18 @@ function useFollowed(chosen: Piece | null, chart: Chart, follows: boolean) {
 
 /** What a finished report cites: the viewer's own key and read, so the two share one answer. */
 function useSources(report: ReportPiece | null, identity: Identity) {
-  const { data } = useQuery({
+  const { data, isError, isFetching, refetch } = useQuery({
     queryKey: ['report-sources', report?.artifactId, report?.versionId, identity.name],
     queryFn: reportRead(report?.artifactId ?? '', () =>
       listReportSources(identity.token, report?.artifactId ?? '', report?.versionId ?? ''),
     ),
     enabled: report !== null,
   })
-  return data?.sources
+  const readsAgain = useMemo(
+    () => (isError && !data && !isFetching ? () => void refetch() : null),
+    [isError, data, isFetching, refetch],
+  )
+  return { sources: data?.sources, readsAgain }
 }
 
 const useSteps = (task: NativeTask | undefined, projectId: string, identity: Identity) =>
@@ -125,7 +131,7 @@ export function useWork({ snapshot, chart, chosen, records, projectId, identity,
     return key === null ? null : spotAt(chart, key)
   }, [chart, kept?.key, chosen])
   const report = sheet?.piece.kind === 'report' ? sheet.piece : null
-  const sources = useSources(report, identity)
+  const { sources, readsAgain } = useSources(report, identity)
   const { data = NO_STEPS, refetch } = useSteps(task, projectId, identity)
   const atIt = running(task)
   const phase = usePhase(task?.id, atIt, sources !== undefined)
@@ -142,7 +148,7 @@ export function useWork({ snapshot, chart, chosen, records, projectId, identity,
     : { light: null, says: null }
   // Over, and with nothing looked at, the map is left as it is.
   const drawn = phase !== 'over' || chosen !== null ? { sheet, pages, own, keeping: task !== undefined } : NOTHING
-  return { task, phase, sources, ...now, ...drawn }
+  return { task, phase, sources, readsAgain, ...now, ...drawn }
 }
 
 interface Read {

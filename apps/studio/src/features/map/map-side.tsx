@@ -38,6 +38,8 @@ export interface SideProps {
   board: ReadBoard | undefined
   /** A finished report's sources: undefined while they are read. */
   sources: readonly ReportSource[] | undefined
+  /** They couldn't be read: how to read them again. */
+  readsAgain: (() => void) | null
   /** The research this piece comes from, while Sophia is at it. */
   task: NativeTask | undefined
   /** The finished research a report came from. */
@@ -283,6 +285,7 @@ function Answers({ from, projectId, identity }: { from: NativeTask } & Pick<Side
 function ReportSide({
   piece,
   sources,
+  readsAgain,
   own,
   lit,
   onOpen,
@@ -305,7 +308,7 @@ function ReportSide({
         </button>
       )}
       <dl>{from && <Answers {...{ from, projectId, identity }} />}</dl>
-      <Cites {...{ piece, sources, own, lit, onOpen }} around={page?.around ?? 0} />
+      <Cites {...{ piece, sources, readsAgain, own, lit, onOpen }} around={page?.around ?? 0} />
     </>
   )
 }
@@ -314,11 +317,21 @@ function ReportSide({
 function Cites({
   piece,
   sources,
+  readsAgain,
   own,
   lit,
   onOpen,
   around,
-}: Pick<SideProps, 'sources' | 'own' | 'lit' | 'onOpen'> & { piece: ReportPiece; around: number }) {
+}: Pick<SideProps, 'sources' | 'readsAgain' | 'own' | 'lit' | 'onOpen'> & { piece: ReportPiece; around: number }) {
+  if (!sources && readsAgain)
+    return (
+      <p className="unsure" role="status">
+        Couldn’t read what it cites.{' '}
+        <button type="button" className="text-button" onClick={readsAgain}>
+          Try again
+        </button>
+      </p>
+    )
   if (!sources) return piece.cited > 0 ? <p className="read-note">Reading what it cites…</p> : null
   if (sources.length === 0) return null
   const rests = `Rests on ${String(sources.length)} ${sources.length === 1 ? 'source' : 'sources'}`

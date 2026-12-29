@@ -24,6 +24,8 @@ export interface Link {
 export interface Told {
   /** What was pressed for it; null where nobody pressed anything. */
   by: HTMLElement | null
+  /** Somebody pressed for it, though what they pressed may be gone from the page by now. */
+  asked: boolean
   is: Going | Ended
   /** It had been said that it took long, or waited: how it ends is said too. */
   long: boolean
@@ -68,8 +70,8 @@ const enters = (e: KeyboardEvent) => {
   if (e.key !== 'Enter' || e.isComposing || !(e.target instanceof HTMLElement)) return
   if (e.target.matches('input, textarea')) pressed = { el: e.target, at: performance.now() }
 }
-const byPress = (): HTMLElement | null =>
-  pressed && performance.now() - pressed.at < BY_PRESS && pressed.el.isConnected ? pressed.el : null
+const isAsked = (): boolean => pressed !== null && performance.now() - pressed.at < BY_PRESS
+const byPress = (): HTMLElement | null => (pressed && isAsked() && pressed.el.isConnected ? pressed.el : null)
 
 /** Not said, there is one: only a page has it. */
 const isOffline = () => typeof navigator !== 'undefined' && 'onLine' in navigator && !navigator.onLine
@@ -118,9 +120,9 @@ export function whenBack(signal?: AbortSignal): Promise<void> {
 /** What is asked waits here for the connection, and is then sent as if it had just been pressed: it was never sent before. */
 export async function holds(signal?: AbortSignal): Promise<void> {
   if (!shows || !isOffline()) return
-  const by = byPress()
+  const [by, asked] = [byPress(), isAsked()]
   set({ held: link.held + 1 })
-  tell({ by, is: 'waits', long: true })
+  tell({ by, asked, is: 'waits', long: true })
   try {
     await whenBack(signal)
     if (by?.isConnected) pressed = { el: by, at: performance.now() }
@@ -132,18 +134,18 @@ export async function holds(signal?: AbortSignal): Promise<void> {
 /** Something is asked of the server that changes something: told as it goes, and by what is called here as it ends. */
 export function sets(): (ended: Ended) => void {
   if (!shows) return () => undefined
-  const by = byPress()
+  const [by, asked] = [byPress(), isAsked()]
   let long = false
-  tell({ by, is: 'works', long })
+  tell({ by, asked, is: 'works', long })
   const slow = setTimeout(() => {
     long = true
     set({ slow: link.slow + 1 })
-    tell({ by, is: 'slow', long })
+    tell({ by, asked, is: 'slow', long })
   }, SLOW_MS)
   return (ended) => {
     clearTimeout(slow)
     if (long) set({ slow: link.slow - 1 })
-    tell({ by, is: ended, long })
+    tell({ by, asked, is: ended, long })
   }
 }
 

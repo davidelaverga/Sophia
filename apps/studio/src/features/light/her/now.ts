@@ -83,20 +83,20 @@ function follow(): () => void {
   }
   const quiet = [
     onLink(near),
-    onGoing(({ by, is }) => {
+    onGoing(({ by, asked, is }) => {
       if (is === 'slow' || is === 'waits') return
       on = Math.max(0, on + (is === 'works' ? 1 : -1))
       if (is === 'works') return works()
       // What nobody pressed, as that something was seen, isn't felt.
-      if (!by || is === 'refused') return set({ works: atWork() })
+      if (!asked || is === 'refused') return set({ works: atWork() })
       if (is === 'done') {
         over()
         return set({ works: atWork(), glad: now.glad + 1, lost: false })
       }
       clearTimeout(lost)
       clearInterval(looks)
-      looks = setInterval(() => !(by.isConnected && by.checkVisibility()) && over(), LOOKS)
-      set({ works: atWork(), lost: true, troubled: true })
+      if (by) looks = setInterval(() => !(by.isConnected && by.checkVisibility()) && over(), LOOKS)
+      set({ works: atWork(), lost: true, troubled: by !== null })
       lost = setTimeout(() => set({ lost: false }), TROUBLED)
     }),
   ]

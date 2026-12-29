@@ -202,7 +202,7 @@ test('with less motion each is told apart by how it stands, and nothing of it mo
   await expect(her(page)).toContainText('is thinking')
   await server(page, 'Server down')
   await expect(her(page)).toContainText('Connection lost, but Sophia has your message', { timeout: 10_000 })
-  await isFar(page)
+  await expect(page.locator('.self-orb')).toHaveAttribute('data-feels', 'faint')
   const was = await over(page)
   await page.waitForTimeout(300)
   expect(await over(page)).toBe(was)

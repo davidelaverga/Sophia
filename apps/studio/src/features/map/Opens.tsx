@@ -68,7 +68,7 @@ export function Opens({ shut, who, also, acts }: OpensProps) {
       data-shut={shut ?? undefined}
       data-says-link={shut !== null || !online || undefined}
     >
-      <HerLamp className="opens-her" mode={shut === 'expired' ? 'yours' : 'rest'} comes={shut === null} />
+      <HerLamp className="opens-her" mode={shut === 'expired' ? 'wait' : 'rest'} comes={shut === null} />
       <div className="opens-says" role={shut === null ? 'status' : 'alert'}>
         <h2 key={words}>{words}</h2>
         {more && <p>{more}</p>}

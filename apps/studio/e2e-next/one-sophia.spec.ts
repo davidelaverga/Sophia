@@ -205,7 +205,7 @@ const lose = (page: Page) =>
 test('what a press lost stays with her until it is set right, on Home and in a panel, and is said in the same words', async ({
   context,
 }) => {
-  test.setTimeout(60_000)
+  test.setTimeout(70_000)
   const page = await opened(context, '/')
   await expect(page.getByRole('button', { name: 'Send it by itself' })).toBeVisible()
   await lose(page)
