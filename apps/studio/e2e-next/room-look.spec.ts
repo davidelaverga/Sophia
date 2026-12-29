@@ -6,10 +6,12 @@ const root = (page: Page) => page.locator('html')
 const join = (page: Page) => page.getByRole('button', { name: /^Join the (call|room)/ }).first()
 const keeps = (page: Page, theme: string) => page.evaluate((t) => localStorage.setItem('sophia.theme', t), theme)
 const INK = 'rgb(29, 27, 34)'
+/** The same press at night: paper, on the dark (next/theme/night.css). */
+const PAPER = 'rgb(244, 243, 240)'
 const CLEAR = 'rgba(0, 0, 0, 0)'
 
 test.describe('the room in the pilot’s light', () => {
-  test('a person who keeps the dark room sees the field in a project, and stays on it at Home: one ground', async ({
+  test('a person who keeps the dark has the pilot’s own night, in a project and at Home: one ground', async ({
     context,
   }) => {
     const page = await signedIn(context, ON)
@@ -21,32 +23,35 @@ test.describe('the room in the pilot’s light', () => {
     // The ground is drawn under all of the page: the page itself has none (docs/plans/one-canvas.md).
     await expect(root(page)).toHaveAttribute('data-world', '')
     await expect(page.locator('body')).toHaveCSS('background-color', CLEAR)
-    // The primary press is ink, as on Home; the bar it sits in is a pill.
-    await expect(join(page)).toHaveCSS('background-color', INK)
+    // The primary press is ink, as on Home, and paper at night; the bar it sits in is a pill.
+    await expect(root(page)).toHaveAttribute('data-night', '')
+    await expect(join(page)).toHaveCSS('background-color', PAPER)
     await expect(page.locator('.dock')).toHaveCSS('border-radius', '999px')
     // The choice they keep is not written over.
     expect(await page.evaluate(() => localStorage.getItem('sophia.theme'))).toBe('dark')
 
     await page.getByRole('button', { name: 'Home', exact: true }).click()
     await expect(home(page)).toBeVisible()
-    // The look is worn at every place while the pilot is on: leaving a project does not turn the page dark again.
+    // The look is worn at every place while the pilot is on: leaving a project changes nothing of it, nor of its night.
+    await expect(root(page)).toHaveAttribute('data-night', '')
     await expect(root(page)).toHaveAttribute('data-next-room', '')
     await expect(root(page)).toHaveAttribute('data-theme', 'light')
     expect(await page.evaluate(() => localStorage.getItem('sophia.theme'))).toBe('dark')
   })
 
-  test('an appearance chosen while in the room is kept, and the room stays in the field', async ({ context }) => {
+  test('an appearance chosen in another tab is this one’s too, over the same field', async ({ context }) => {
     const page = await signedIn(context, ON)
     await keeps(page, 'light')
     await page.goto(`${ON}/p/${PROJECT}/studio?work=lost&fx=`)
     await expect(root(page)).toHaveAttribute('data-next-room', '')
+    await expect(join(page)).toHaveCSS('background-color', INK)
     // What another tab's choice does to this one (app/theme.ts): the kept appearance is put on the root again.
     await page.evaluate(() => {
       localStorage.setItem('sophia.theme', 'dark')
       window.dispatchEvent(new StorageEvent('storage', { key: 'sophia.theme' }))
     })
     await expect(root(page)).toHaveAttribute('data-theme', 'light')
-    await expect(join(page)).toHaveCSS('background-color', INK)
+    await expect(join(page)).toHaveCSS('background-color', PAPER)
     await page.getByRole('button', { name: 'Home', exact: true }).click()
     await expect(home(page)).toBeVisible()
     await expect(root(page)).toHaveAttribute('data-theme', 'light')
@@ -72,6 +77,7 @@ test.describe('the room in the pilot’s light', () => {
 
 test('every view of the project lets the one ground through its bar', async ({ context }) => {
   const page = await signedIn(context, ON)
+  await keeps(page, 'light')
   await page.goto(`${ON}/p/${PROJECT}/studio?work=lost&fx=`)
   await expect(join(page)).toBeVisible()
   const bar = page.locator('header.topbar')
@@ -100,7 +106,7 @@ test('the places outside a project stand on the field, with the Home’s row of 
   // The three places are named as on Home: no boxed switch, the one you are in on a wash.
   await expect(page.locator('.places-switch')).toHaveCSS('background-color', CLEAR)
   await expect(page.locator('.places .pill').first()).toHaveCSS('border-radius', '999px')
-  // The appearance is the look's here, so the control that would choose one is not offered.
+  // The appearance is chosen in Settings here (night.spec.ts), and not in the menu.
   await page.getByRole('button', { name: 'Account' }).click()
   await expect(page.getByRole('menu')).toBeVisible()
   await expect(page.getByRole('group', { name: 'Theme' })).toBeHidden()
