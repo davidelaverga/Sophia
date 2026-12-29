@@ -1010,6 +1010,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
       wake(run)
     },
     parties: (on) => {
+      if (on === (run.sky.party !== null)) return
       run.sky.party = on ? (run.sky.party ?? performance.now()) : null
       wake(run)
     },

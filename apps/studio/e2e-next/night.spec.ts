@@ -10,7 +10,8 @@ const at = (path: string, hour: number) => `${ON}${path}?work=lost&demo=1&clean=
 async function opened(context: BrowserContext, path: string, hour: number): Promise<Page> {
   const page = await signedIn(context, ON)
   await page.goto(at(path, hour))
-  await expect(root(page)).toHaveAttribute('data-next-room', '')
+  // The first page of all has everything still to come.
+  await expect(root(page)).toHaveAttribute('data-next-room', '', { timeout: 20_000 })
   return page
 }
 /** How light a colour of the page is, 0…1, by the name it has. */
@@ -125,7 +126,6 @@ test.describe('what is said for a moment comes out of the page', () => {
     const page = await opened(context, '/personal', 21)
     await expect(page.locator('.self-tab').first()).toBeVisible()
     await copied(page)
-    await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await expect(root(page)).toHaveAttribute('data-rise', 'field')
     const [notice, bar] = [await boxOf(page, NOTICE), await boxOf(page, '.self .message-bar')]

@@ -25,7 +25,12 @@ let asked = 0
 export function parties(): void {
   asked = performance.now() + PARTY
   roomNow()?.scene.parties(true)
+  // They are seen from the windows, where the updates are.
+  if (!seen()) document.querySelector<HTMLElement>('.view-nav a[href$="/updates"]')?.click()
 }
+
+/** Before the section keeps the press for itself. */
+const HEARD = { capture: true, passive: true } as const
 
 export function useHeavens(): void {
   useEffect(() => {
@@ -41,11 +46,11 @@ export function useHeavens(): void {
     const year = window.setInterval(() => {
       roomNow()?.scene.parties(isNewYear(new Date()) || performance.now() < asked)
     }, LOOKS)
-    window.addEventListener('pointerdown', press, { passive: true })
+    window.addEventListener('pointerdown', press, HEARD)
     return () => {
       clearTimeout(next)
       clearInterval(year)
-      window.removeEventListener('pointerdown', press)
+      window.removeEventListener('pointerdown', press, HEARD)
     }
   }, [])
 }

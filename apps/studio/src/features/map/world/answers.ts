@@ -19,6 +19,9 @@ function touched({ button, clientX, clientY, target }: PointerEvent): void {
   scene.rings()
 }
 
+/** Before the section keeps the press for itself. */
+const HEARD = { capture: true, passive: true } as const
+
 export function answersInRoom(): () => void {
   let on = 0
   let comes: ReturnType<typeof setTimeout> | undefined
@@ -38,9 +41,9 @@ export function answersInRoom(): () => void {
     if (by && is === 'done') scene.rings()
   }
   const quiet = onGoing(heard)
-  window.addEventListener('pointerdown', touched, { passive: true })
+  window.addEventListener('pointerdown', touched, HEARD)
   return () => {
     quiet()
-    window.removeEventListener('pointerdown', touched)
+    window.removeEventListener('pointerdown', touched, HEARD)
   }
 }
