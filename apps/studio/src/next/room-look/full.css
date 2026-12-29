@@ -777,6 +777,10 @@
       right: 14px;
     }
   }
+  /* There whoever waits is one more line of the foot, and it ends over them. */
+  :root[data-next-room][data-theme] .shell:has(.map-room .door) .full.full.full.full {
+    --full-foot: calc(var(--floor) + 148px);
+  }
   /* There whoever waits is over the foot, and it ends over them. */
   :root[data-next-room][data-theme] .shell:has(> .lobby li) .full.full.full.full {
     --full-top: calc(var(--topbar) + var(--dock-notes-h, 0px) + 8px);

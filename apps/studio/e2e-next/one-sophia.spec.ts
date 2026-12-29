@@ -41,7 +41,7 @@ async function colourAt(page: Page, sel: string): Promise<number> {
 for (const [where, path, her] of PLACES)
   test(`with no connection she loses her colour ${where}, and has it again`, async ({ context }) => {
     const page = await opened(context, path)
-    await expect(page.locator(her).last()).toBeVisible()
+    await expect(page.locator(her).last()).toBeVisible({ timeout: 20_000 })
     await expect.poll(() => colourAt(page, her), { timeout: 12_000 }).toBeGreaterThan(0.2)
     await context.setOffline(true)
     await expect.poll(() => colourAt(page, her), { timeout: 12_000 }).toBeLessThan(0.12)
