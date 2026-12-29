@@ -21,3 +21,9 @@ test('a word that several have, or that is said of anything, names none', () => 
   assert.equal(named('I think it is right there', DAY), null)
   assert.equal(named('', DAY), null)
 })
+
+test('what belongs to it is still it, and a short name is one too', () => {
+  const list = ['Swimwear for both', 'Two beach towels', 'His red kite']
+  assert.equal(named('Towels are off, and his red kite’s on the list', list), 2)
+  assert.equal(named('there you see the sun', ['kite', 'sun', 'sea']), 1)
+})

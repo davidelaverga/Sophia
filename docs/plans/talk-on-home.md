@@ -67,6 +67,10 @@ wide and as high on the way as it is then, so that what is in it is read all the
 - **It is made on the board, and stays there while one talks** (`next/home/talk/Makes.tsx`): as the first piece, from the sheet she begins it on to the thing itself. Once she is done it is used there: a list is
   ticked and written on, a page is tried. It is the same thing that lies in their own space.
 - **It is as large as there is room for.** A page of it has most of the board, and the rest makes way in one column.
+- **It changes in its place.** Asked to take a line off a list and add another, she goes to the one, it goes into her light, and those under it close up; then she writes the other, and they make way
+  (`next/self/things/list.ts`). A list that is only begun is that list from the first moment: nothing stands in for it, and nothing goes away for a change.
+- **As she tells of it, she is there.** At the kite as she says «kite», and at the line of a list she names; by its beginning while she names nothing of it (`fixtures/live-hand.ts`). Until 29 December 2026
+  she was only at her work here, and told of all of it from the foot of the page.
 - **What runs meanwhile is said by her name**, with how long it has taken, as in their own space.
 - **While she is at it her light is at its piece**, and not at what comes first: she stands where she works. She asks nothing of whoever isn't with her: that waits.
 - **As it is ready, it comes up out of the piece**, with its colours; her light goes out from her twice, in rings, and the piece takes it. Then she goes back.

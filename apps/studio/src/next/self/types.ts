@@ -45,6 +45,12 @@ export interface News {
   isReady: boolean
 }
 
+/** What can be named of something she made, and where that is on the page: as she says it she is there. */
+export interface Named {
+  says: string
+  at: Where
+}
+
 /** Something she made, as the stage and what is beside it have it. */
 export interface Thing {
   readonly id: string
@@ -88,6 +94,10 @@ export interface Thing {
   /** It is the person’s, and no artifact: their notes, their taste, a picture they brought. */
   readonly own?: boolean
   readonly news?: News | null
+  /** Where she is on it while she is at it; null while she isn't. */
+  readonly herAt?: Point | null
+  /** What of it she may speak of; where it doesn't say, it is told from what it has on it. */
+  readonly canName?: () => readonly Named[]
   /** Where it came onto the page, for what wasn’t made there. */
   readonly cameFrom?: Point | null
 }

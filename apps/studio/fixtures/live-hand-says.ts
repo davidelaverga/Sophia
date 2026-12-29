@@ -10,7 +10,7 @@ const COMMON = new Set(
 export const plain = (text: string): string =>
   text
     .toLowerCase()
-    .replaceAll(/[’']/gu, '')
+    .replaceAll(/[’']s\b|[’']/gu, '')
     .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 const LONG = 5
@@ -34,7 +34,7 @@ export function named(spoken: string, names: readonly string[]): number | null {
   }
   for (const [nth, name] of names.entries()) {
     const whole = plain(name)
-    if (whole.length > 3) takes(nth, tail.lastIndexOf(` ${whole} `) < 0 ? -1 : tail.lastIndexOf(whole) + whole.length)
+    if (whole.length > 2) takes(nth, tail.lastIndexOf(` ${whole} `) < 0 ? -1 : tail.lastIndexOf(whole) + whole.length)
     for (const word of words[nth] ?? []) {
       const at = tail.lastIndexOf(` ${word} `)
       if (at >= 0 && isOwn(word)) takes(nth, at + word.length)

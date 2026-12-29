@@ -2,14 +2,17 @@
 // first word on, as large as it will be: first what it is going to be, each part as it is known, and then the thing itself in the same place.
 // What was built runs in a frame that reaches nothing of this page; how it looked where it was tried lies under it, and the page takes its colour there.
 import { make, saveFile, Sheet } from '../src/next/self/things/thing.ts'
-import type { News, Point, Space } from '../src/next/self/types.ts'
+import type { Named, News, Point, Space } from '../src/next/self/types.ts'
 import { Designs } from './live-board-designs.ts'
+import { drawnNow } from './live-board-loads.ts'
 import { copiesPicture, savesPaper, savesPicture } from './live-board-files.ts'
 import { alive, Brush, on, ONE_LIGHT, shareOf, toldOn, triesAt, uncovers, writtenOn } from './live-board-hand.ts'
 import { Plan } from './live-board-plan.ts'
 import { atOf, footOf, goalOf, kindOf, nameFor, nameOf, newsOf, pictureIn } from './live-board-says.ts'
+import { tidy, type Drawn } from './live-drawing.ts'
+import { Easel } from './live-easel.ts'
 import { knowsScenes } from './live-scenes.ts'
-import type { Board, Model, Piece, PieceVersion, Stage, Step, Used } from './live-board-types.ts'
+import type { Board, Explained, Model, Piece, PieceVersion, Stage, Step, Used } from './live-board-types.ts'
 import './live-board.css'
 
 const SIZE = { width: 1280, height: 800 }
@@ -27,6 +30,16 @@ function leans(paper: HTMLElement): void {
   }
 }
 const isDocument = ({ kind }: Piece): boolean => kind === 'report' || kind === 'package'
+/** Of what was written more than once only the last is kept (live-drawing.ts); what one had set on it stays set. */
+function tidies(page: Explained): void {
+  const code = tidy(page.code)
+  if (code === page.code) return
+  page.code = code
+  if (page.start) page.start = Object.fromEntries(Object.keys(page.start).map((name) => [name, page.vars[name]]))
+}
+/** A part of it is there, and is looked at once more before she speaks of it. */
+const isLookedOver = (page: Explained | undefined): boolean =>
+  [...(page?.looks.values() ?? [])].some(({ state }) => state === 'looking')
 /** What can be pressed of a piece, and by whom it is done. */
 export interface Hands {
   picks: (p: Piece, n: number) => void
@@ -220,6 +233,7 @@ export class LiveBoard extends Sheet<number> {
   private light: Point | null = null
   draw(dt: number): void {
     const { piece: p } = this
+    this.draws()
     const isWriting = p.state === 'building'
     this.plan.goes(isWriting ? shareOf(p.grown) : null)
     this.plan.draw(dt)
@@ -230,17 +244,41 @@ export class LiveBoard extends Sheet<number> {
     if (p.directions.length > 0 && p.versions.length === 0) this.designs.sees(p, this.isOpen)
   }
   /** On the page; nothing where she isn't at it, or it is put away. */
-  get place(): Point | null {
+  get herAt(): Point | null {
     if (this.bare) return on(this.on, this.bare)
     if (this.light) return on(this.stage?.box, this.light)
     if (this.piece.kind === 'explain') return this.placeOnPages()
     return this.board.pieces.busy(this.piece) ? alive(this.placeAtWork()) : null
   }
-  /** At what she tells of; and while she only writes, where she writes. */
+  private easel: Easel | null = null
+  private get explains(): Explained | undefined {
+    return this.board.tells.inside.topics.get(this.piece.id)?.pages.at(-1)
+  }
+  /** What is drawn on it just now; null while nothing is. */
+  get drawing(): Drawn | null {
+    return this.explains?.writing === true ? drawnNow() : null
+  }
+  /** As it stands: how far what she draws is, and what is on it by what name. */
+  private draws(): void {
+    const { easel, explains: page } = this
+    if (!easel || !page) return
+    easel.goes(this.drawing)
+    if (easel.code !== page.code) easel.code = page.code
+    easel.settles(this.board.tells.inside.leading)
+    if (!page.writing) tidies(page)
+  }
+  /** At what she draws, or uses; at what she tells of; and while she only writes, where she writes. */
   private placeOnPages(): Point | null {
-    const host = this.board.tells.hostOf(this.piece)
+    const [host, { explains: page, easel }] = [this.board.tells.hostOf(this.piece), this]
     if (!host || !this.isOpen) return null
-    return alive(toldOn(host) ?? (this.board.pieces.busy(this.piece) ? writtenOn(host) : null), 3)
+    if (easel?.herAt) return easel.herAt
+    return alive(
+      toldOn(host) ?? (isLookedOver(page) ? easel?.looksOver() : null) ?? (page?.writing ? writtenOn(host) : null),
+      3,
+    )
+  }
+  canName(): readonly Named[] {
+    return this.easel?.canName() ?? []
   }
   private placeAtWork(): Point | null {
     const { piece: p, brush } = this
@@ -298,6 +336,7 @@ export class LiveBoard extends Sheet<number> {
     const host = this.board.tells.hostOf(this.piece)
     if (!host || host.parentElement === this.on) return
     this.on.replaceChildren(host)
+    this.easel = new Easel(host)
     knowsScenes(host)
     this.el.toggleAttribute('data-runs', true)
   }

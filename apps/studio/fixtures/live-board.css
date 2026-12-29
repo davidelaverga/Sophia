@@ -99,9 +99,16 @@
   color: var(--hb-on-ink);
 }
 
-/* Where she tells of something she is there herself: no line has to say it. */
+/* Where she tells of something she is there herself: no line has to say it, and none goes round it. */
 .live-made .deep .rings .talk {
   border-color: transparent;
+}
+.live-made .deep .rings .named {
+  outline: none;
+}
+/* What a drawing is used by, and what says how, come once it is there (live-easel.ts). */
+.live-made .deep [data-waits] {
+  display: none;
 }
 
 /* ── What it is going to be ── */

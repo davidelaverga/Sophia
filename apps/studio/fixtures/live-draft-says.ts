@@ -3,7 +3,6 @@
 /** What it is called until it has a name of its own: their own words stand beside it already, and aren't said twice. */
 export const DRAFTS = {
   plan: 'A plan',
-  list: 'A list',
   compare: 'Side by side',
   weather: 'The weather',
   photos: 'How it looks',

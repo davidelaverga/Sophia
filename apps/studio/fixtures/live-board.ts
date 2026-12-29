@@ -5,8 +5,9 @@ import { adds, asks, glad, note, opens, removes, thingOf } from '../src/next/sel
 import { isElsewhere } from '../src/next/self/elsewhere.ts'
 import { space } from '../src/next/self/made.ts'
 import { now, set, type Act } from '../src/next/self/store.ts'
-import type { Point } from '../src/next/self/types.ts'
 import { isThere, loads, type Voice } from './live-board-loads.ts'
+import { asItIs, canBeUsed, drawsCue, isFocus } from './live-board-cues.ts'
+import type { Drawn } from './live-drawing.ts'
 import { LiveBoard, type Hands } from './live-board-card.ts'
 import { buildsFrom, isBuildSaid } from './live-build-said.ts'
 import { atOf, hasAny, kindOf, nameOf, told, wentWell, type BoardKind, type KeptPiece } from './live-board-says.ts'
@@ -75,8 +76,6 @@ export function shows(id: string, isHere: boolean): void {
   else away.add(its)
   soon()
 }
-/** Where her light is on the one that is open. */
-export const boardPlace = (): Point | null => cardOf(pieceOf(now().open))?.place ?? null
 let asked = 0
 function sees(): void {
   asked = 0
@@ -274,11 +273,49 @@ async function wasThere({ ui, mind, pieces }: Board): Promise<void> {
   front = pieces.at.focus
   soon()
 }
+/* ── As she draws ── */
+/** She says something of it as she draws, and leaves some room between: so long after either of them was heard, and after she did last. */
+const [QUIET, BETWEEN, MOST] = [2600, 6500, 5]
+class Draws {
+  private was: Drawn | null = null
+  private said = { at: -Infinity, of: '', many: 0 }
+  /** What of the page was told her was before them, last. */
+  private focus: string | null = null
+  private readonly is: Around
+  constructor(is: Around) {
+    this.is = is
+  }
+  /** What the board has her told, as it is here. */
+  tell(says: string, id: string | null, aloud: boolean): void {
+    if (isFocus(says)) this.focus = says
+    const cue = asItIs(says, this.now)
+    if (cue !== null) this.is.tell(here(cue), id, aloud)
+  }
+  private get now(): Drawn | null {
+    return cardOf(pieceOf(now().open))?.drawing ?? null
+  }
+  /** Looked at every now and then. */
+  goes(): void {
+    const [drawn, last] = [this.now, this.was]
+    this.was = drawn
+    if (drawn?.isWhole && last && !last.isWhole) this.is.tell(canBeUsed(this.focus), null, false)
+    if (!drawn || drawn.has.length === 0) this.said = { ...this.said, many: 0, of: '' }
+    else if (!drawn.isWhole && drawn.before === 0 && this.is.talking()) this.speaks(drawn)
+  }
+  private speaks(drawn: Drawn): void {
+    const [t, of, { at, many, of: last }] = [performance.now(), drawn.at ?? drawn.has.at(-1) ?? '', this.said]
+    const spoke = board?.tells.io.sound().last ?? 0
+    if (of === last || many >= MOST || t - at < BETWEEN || t - spoke < QUIET) return
+    this.said = { at: t, of, many: many + 1 }
+    this.is.tell(drawsCue(drawn), null, true)
+  }
+}
 /** It is there from here on, where it runs on this computer. */
 export async function startBoard(is: Around): Promise<void> {
   if (!(await isThere())) return
   around = is
-  board = await loads({ ...is, tell: (says, id, aloud) => is.tell(here(says), id, aloud) }, thinks)
+  const draws = new Draws(is)
+  board = await loads({ ...is, tell: (says, id, aloud) => draws.tell(says, id, aloud) }, thinks)
   const { mind, pieces } = board
   const tells = pieces.io.news
   // What there is to say of what was done in it is told to her, and not to whoever reads.
@@ -302,6 +339,7 @@ export async function startBoard(is: Around): Promise<void> {
   })
   await wasThere(board)
   window.setInterval(follows, 120)
+  window.setInterval(() => draws.goes(), 300)
   note('She can build, design and explain here')
   set({})
 }

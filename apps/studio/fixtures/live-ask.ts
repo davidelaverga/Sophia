@@ -583,7 +583,15 @@ export interface Sent {
   /** Where it is kept, where nothing could be sent. */
   file: string | null
 }
+/** Something in a picture, and where the middle of it is, in hundredths of its width and its height. */
+export interface PartOf {
+  name: string
+  x: number
+  y: number
+}
 export interface Seen {
+  /** What one would point at in it; nothing from a server that doesn't say. */
+  parts?: readonly PartOf[]
   says: string
   asked: boolean
   missing: string

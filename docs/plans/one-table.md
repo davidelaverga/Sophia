@@ -154,6 +154,21 @@ coloured over: with no connection, or a microphone that was lost, she looks as t
 
 Each step of a talk changes her for the eye: `feels.test.ts` measures it, for speaking and waiting for an answer had come to look the same.
 
+## Nothing is asked before it can be done
+
+Luis, 29 December 2026, of the film with the real Sophia: she spoke of the kite, and waited for the person to do something, when there was no picture yet. It was so. A page she explains is
+written line by line, and its drawing shape by shape; but the line that gathers the shapes comes last, so for some thirty seconds there was a sentence that said «change the wind», something to
+change it with, and an empty place under it. And her voice, which is told what is on the page, read that sentence aloud.
+
+- **It is drawn before their eyes** (`fixtures/live-drawing.ts`). What has come of the shapes is gathered as it comes, and what the page is in the end is exactly what was written. On six pages that had really
+  been written, the first of the drawing is there after a fifth to two fifths of the page, and not after half of it to nine tenths.
+- **She draws it** (`fixtures/live-easel.ts`). Each shape is uncovered as she goes over it, a figure of many shapes part by part. While it is looked over once more she goes from one thing on it to the next.
+- **What it is used by comes once there is something to use**, with the sentence that says how.
+- **She says what she draws, and asks nothing** (`fixtures/live-board-cues.ts`): until it is there she isn't told of what one could do with it, and what the board has her say to fill the time gives way to what she is at.
+- **She is at what she names**, on the drawing itself. The line that went round such a thing is gone: it marked the sun as she spoke of the kite.
+
+The board’s program is as it was: all of this is done with what it sends, on its way to the page.
+
 ## What a change costs
 
 With twelve things on the table one of them took 1.7 s to open, and all the page stood still meanwhile. None of it was drawing: the styles of the whole page were reckoned

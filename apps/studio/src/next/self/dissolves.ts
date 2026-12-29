@@ -16,7 +16,7 @@ const SAME = 0.03
 const NAMES = ['data-id', 'data-open', 'data-key', 'data-wide', 'data-tall', 'data-grows', 'data-made']
 
 /** As it is, with what is painted on it and where it was rolled to; nobody reads it, and nothing of it is pressed. */
-function copyOf(el: HTMLElement, wide: number, tall: number): HTMLElement | null {
+export function copyOf(el: HTMLElement, wide: number, tall: number): HTMLElement | null {
   const copy = el.cloneNode(true)
   if (!(copy instanceof HTMLElement)) return null
   const from = el.querySelectorAll('canvas')

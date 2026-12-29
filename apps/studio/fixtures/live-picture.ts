@@ -67,6 +67,13 @@ const brush = (still: Still) => () => {
   const along = 0.5 + 0.42 * Math.sin(performance.now() / 420)
   return { x: r.left + r.width * along, y: r.top + r.height * Math.min(0.94, still.down) }
 }
+/** Before she paints she is over the paper already, and looks where what will be. */
+const over = (still: Still) => () => {
+  const r = still.picture.getBoundingClientRect()
+  const t = performance.now() / 1000
+  const [x, y] = [0.5 + 0.26 * Math.sin(t * 0.8), 0.46 + 0.2 * Math.sin(t * 1.3)]
+  return r.width === 0 ? null : { x: r.left + r.width * x, y: r.top + r.height * y }
+}
 const stop = (still: Still) =>
   stopper(
     'the picture',
@@ -159,7 +166,7 @@ export function wantsWords(wish: string): void {
 }
 
 async function paintsOut({ still, wish }: Job, a: Going): Promise<{ scene: Scene; seen: Seen | null }> {
-  hers('think', 'is thinking out the picture', { acts: [stop(still)] })
+  hers('think', 'is thinking out the picture', { acts: [stop(still)], at: over(still) })
   const letter = paragraphsOf(letterNow())
   const asked = { lines: lines(), letter, wish, picture: still.painted || null }
   const scene = await waits(a, (signal) => ask('scene', asked, signal))
@@ -187,7 +194,7 @@ async function paintsOut({ still, wish }: Job, a: Going): Promise<{ scene: Scene
       return null
     }),
   ])
-  still.is({ image, data, says: seen?.says ?? scene.says, words: still.words })
+  still.is({ image, data, says: seen?.says ?? scene.says, words: still.words, parts: seen?.parts ?? [] })
   await pause(1300, a)
   const on = await words
   if (on) {

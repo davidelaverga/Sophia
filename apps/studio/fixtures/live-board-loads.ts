@@ -1,6 +1,7 @@
 // The board's own program (prototypes/board), as it runs on this computer: its page's parts are taken from there as they are, so that whatever it can
 // do is done by it, and is as new as it is. They ask for one another and for its server by addresses of their own; those lead to it from here
 // (live/board.mjs). The voice they speak with is the one of this space.
+import { Drawing, type Drawn } from './live-drawing.ts'
 import type { Board, Kit, Mind, Papers, Pieces, Tells, Ui } from './live-board-types.ts'
 
 const PARTS = ['ui.js', 'pieces.js', 'mind.js', 'tell.js', 'brought.js', 'house.js', 'parts.js', 'paper.js', 'join.js']
@@ -41,6 +42,41 @@ function names(): void {
   document.head.append(map)
 }
 const own = (): typeof fetch => window.sophiaLiveFetch ?? window.fetch
+/** What is drawn on the page that is being written; null while none is, or while only something of it is changed. */
+let drawing: Drawing | null = null
+export const drawnNow = (): Drawn | null => drawing?.drawn ?? null
+const isPage = (init: RequestInit | undefined): boolean =>
+  typeof init?.body === 'string' && !/"page":"/u.test(init.body)
+/** A page comes word by word, a line of its answer for some of them: each goes by the drawing, and what that has the page read goes on. */
+function drawsAlong(answer: Response): Response {
+  if (!answer.ok || !answer.body) return answer
+  const [is, encoder] = [new Drawing(), new TextEncoder()]
+  drawing = is
+  const line = (says: object) => encoder.encode(`${JSON.stringify(says)}\n`)
+  const passes = (one: string): Uint8Array | null => {
+    const said: unknown = one === '' ? null : JSON.parse(one)
+    if (typeof said !== 'object' || said === null) return null
+    if (!('word' in said) || typeof said.word !== 'string') return line(said)
+    const word = is.takes(said.word)
+    return word === '' ? null : line({ word })
+  }
+  let left = ''
+  const goesBy = new TransformStream<string, Uint8Array>({
+    transform(some, on) {
+      const lines = `${left}${some}`.split('\n')
+      left = lines.pop() ?? ''
+      for (const one of lines.map(passes)) if (one) on.enqueue(one)
+    },
+    flush(on) {
+      const last = passes(left)
+      if (last) on.enqueue(last)
+      const word = is.ends()
+      if (word !== '') on.enqueue(line({ word }))
+    },
+  })
+  const { status, headers } = answer
+  return new Response(answer.body.pipeThrough(new TextDecoderStream()).pipeThrough(goesBy), { status, headers })
+}
 /** What they ask for goes to the board; whatever else this page asks for goes on as it did. */
 function asks(on: (what: string, run: Promise<Response>) => void): void {
   const [theirs, mine] = [window.fetch.bind(window), own()]
@@ -50,7 +86,8 @@ function asks(on: (what: string, run: Promise<Response>) => void): void {
     if (path.startsWith('/board/') || path.startsWith('/pictures/')) return mine(path, init)
     const [, asked] = /^\/api\/([a-z]+)$/u.exec(path) ?? []
     if (asked === undefined && !/^\/(?:icons\.json|kit3d\.js|fonts\/list\.json)$/u.test(path)) return theirs(what, init)
-    const run = mine(`/board${path}`, init)
+    const came = mine(`/board${path}`, init)
+    const run = asked === 'tell' && isPage(init) ? came.then(drawsAlong) : came
     if (asked !== undefined) on(asked, run)
     return run
   }

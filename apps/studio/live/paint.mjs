@@ -22,7 +22,7 @@ const LETTERING = `Words are written over a picture, as on the front of a postca
 Where something is written already, keep all of it that they did not speak of, letter by letter.
 "said": what is different now, one plain sentence of at most 14 words, such as "“Merry Christmas” is written in red across the sky."`
 const LOOK =
-  'Look at the picture somebody painted, and at what was to be in it. "says": what is really in it, one plain sentence of at most 22 words. "asked": true if the main things that were to be in it are there; small differences of place, light, number or manner do not count. "missing": which of the main things is not there or is plainly another one, in a few words, or empty. "faults": anything that is plainly broken, such as garbled letters or a face or hand gone wrong, in a few words, or empty.'
+  'Look at the picture somebody painted, and at what was to be in it. "says": what is really in it, one plain sentence of at most 22 words. "asked": true if the main things that were to be in it are there; small differences of place, light, number or manner do not count. "missing": which of the main things is not there or is plainly another one, in a few words, or empty. "faults": anything that is plainly broken, such as garbled letters or a face or hand gone wrong, in a few words, or empty. "parts": the things somebody would point at as they tell what is in it, at most six: "name" by one or two plain words, the same as in "says" where it speaks of them, and where the middle of each is, "x" from the left edge and "y" from the top, in hundredths of the width and of the height.'
 
 const text = { type: 'string' }
 const bool = { type: 'boolean' }
@@ -131,7 +131,13 @@ export function painter({ headers, read, charge, hold, shaped, talk, written, mo
           },
           { type: 'input_image', image_url: `data:image/jpeg;base64,${picture}`, detail: 'low' },
         ],
-        schema: obj({ says: text, asked: bool, missing: text, faults: text }),
+        schema: obj({
+          says: text,
+          asked: bool,
+          missing: text,
+          faults: text,
+          parts: { type: 'array', items: obj({ name: text, x: { type: 'integer' }, y: { type: 'integer' } }) },
+        }),
         most: 800,
         keep: 0.004,
         signal,

@@ -4,8 +4,8 @@
 import { calm } from '../src/features/home/moves.ts'
 import { glad, thingOf } from '../src/next/self/acts.ts'
 import { now, set } from '../src/next/self/store.ts'
-import type { Point, Thing } from '../src/next/self/types.ts'
-import { boardPlace, isBoards } from './live-board.ts'
+import type { Named, Point, Thing } from '../src/next/self/types.ts'
+import { isBoards } from './live-board.ts'
 import { alive } from './live-board-hand.ts'
 import { named } from './live-hand-says.ts'
 import { isWorking } from './live-draft.ts'
@@ -83,7 +83,7 @@ function looks(thing: Thing): void {
   known.set(thing, new Set([...(before ?? []), ...all.map(keyOf)]))
   if (!before && thing.versions.length > 0) return
   const fresh = all.filter((el) => before?.has(keyOf(el)) !== true)
-  if (fresh.length === 0 || performance.now() - worked > 600 || now().her?.at) return
+  if (fresh.length === 0 || performance.now() - worked > 600 || now().her?.at || thing.herAt) return
   // What is still to come is none of it.
   if (thing.own !== true) came = true
   goesTo(fresh.slice(0, MANY))
@@ -124,36 +124,76 @@ function gapOf(el: HTMLElement): Point | null {
 }
 
 /* ── What she names ── */
-const NAMES = 'h3, h4, strong, b, dt, th'
+const NAMES = 'h2, h3, h4, strong, b, dt, th'
+/** What of it can be named, and where each is: what it says itself, or what stands on it in letters of its own. */
+const namedOf = (thing: Thing): readonly Named[] =>
+  thing.canName?.() ??
+  [...thing.el.querySelectorAll(NAMES)].filter(visible).map((el) => ({ says: el.textContent, at: () => beside(el) }))
+function beside(el: Element): Point | null {
+  const r = el.getBoundingClientRect()
+  return r.width === 0 ? null : { x: r.left - 14, y: r.top + r.height / 2 }
+}
 /** So long after it was named she is still there. */
 const NAMED = 1500
-let told: { el: Element; until: number } | null = null
+let told: { at: Named['at']; until: number } | null = null
+let heardAs = ''
 function names(thing: Thing): void {
   const line = now().live.at(-1)
   if (line?.who !== 'sophia' || line.shown === 0) return
   // What was said to its end a while ago isn't said now.
   if (line.shown >= line.words.length && heardAs === `${line.key} ${String(line.shown)}`) return
   heardAs = `${line.key} ${String(line.shown)}`
-  const all = [...thing.el.querySelectorAll(NAMES)].filter(visible)
+  const all = namedOf(thing)
   const nth = named(
     line.words.slice(0, line.shown).join(' '),
-    all.map(({ textContent }) => textContent),
+    all.map(({ says }) => says),
   )
-  const el = nth === null ? null : all[nth]
-  if (el) told = { el, until: performance.now() + NAMED }
+  const is = nth === null ? null : all[nth]
+  if (is) told = { at: is.at, until: performance.now() + NAMED }
 }
-let heardAs = ''
 function toldAt(): Point | null {
-  if (!told || performance.now() > told.until || !told.el.isConnected) return null
-  const r = told.el.getBoundingClientRect()
-  return r.width === 0 ? null : { x: r.left - 14, y: r.top + r.height / 2 }
+  if (!told || performance.now() > told.until) return null
+  return told.at()
+}
+/** What she made, or changed, just now is what she speaks of next: she goes on being there, by the beginning of it, while she names nothing of it. */
+const JUST = 9000
+/** She takes a moment before she speaks of it. */
+const SOON = 2600
+let wasAt = -Infinity
+/** Her line comes after that, and soon. */
+function isNext(thing: Thing): boolean {
+  const { her, live } = now()
+  const [last, line] = [thing.versions.at(-1), live.at(-1)]
+  if (her?.is !== 'speak' || line?.who !== 'sophia' || !last) return false
+  const after = line.at.getTime() - last.when.getTime()
+  return after > 0 && after < JUST
+}
+function speaksOf(thing: Thing): Point | null {
+  if (thing.own === true || thing.versions.at(-1)?.by !== 'sophia') return null
+  if (!isNext(thing) && performance.now() - wasAt > SOON) return null
+  const el = thing.el.querySelector('h1, h2, h3')
+  return el && visible(el) ? beside(el) : (thing.canName?.()[0]?.at() ?? null)
 }
 
+/** Between one thing she is at and the next she doesn't go back to her place. */
+const BETWEEN = 600
+let held: { is: Point; at: number; on: string | null } | null = null
 /** Where she is, whoever speaks; null for her own place. */
 function hand(): Point | null {
-  const open = now().open
-  if (open !== null && isBoards(open)) return boardPlace() ?? alive(toldAt(), 3)
-  return alive(comesTo() ?? toldAt(), 4)
+  const [is, on] = [placeNow(), now().open]
+  if (is) held = { is, at: performance.now(), on }
+  else if (held && (held.on !== on || performance.now() - held.at > BETWEEN)) held = null
+  return held?.is ?? null
+}
+/** What she names comes first, and then what she is at. */
+function placeNow(): Point | null {
+  const thing = thingOf(now().open)
+  if (!thing) return null
+  const speaks = now().her?.is === 'speak' ? toldAt() : null
+  if (speaks) return alive(speaks, 3)
+  const { herAt } = thing
+  if (herAt) return herAt
+  return alive(isBoards(thing.id) ? toldAt() : (comesTo() ?? toldAt() ?? speaksOf(thing)), 4)
 }
 const LOOKS = 90
 /** It is looked at as often as one sees it, and nothing has to tell of itself. */
@@ -170,6 +210,8 @@ export function startHand(): void {
       stops = []
       told = null
     }
+    // On Home it is asked where she is before this is: when she was at it last is known here.
+    if (thing.herAt || now().her?.at?.()) wasAt = performance.now()
     if (!isBoards(thing.id)) looks(thing)
     names(thing)
   }, LOOKS)

@@ -48,7 +48,8 @@ export const triesAt = (): Point => SPOTS[Math.floor(performance.now() / AT_EACH
 export function writtenOn(host: Element): Point | null {
   const page = host.querySelector('.pages')?.getBoundingClientRect()
   const last = [...host.querySelectorAll('.entry :is(h1, h2, h3, h4, p, li, text)')].findLast(
-    (el) => el.textContent.trim() !== '' && el.closest('.offer') === null,
+    // What still waits for its drawing isn't there.
+    (el) => el.textContent.trim() !== '' && el.closest('.offer') === null && el.checkVisibility(),
   )
   if (!page || !last || page.width < AWAY) return null
   const range = document.createRange()
@@ -57,10 +58,13 @@ export function writtenOn(host: Element): Point | null {
   if (!end) return null
   return { x: Math.min(page.right - 24, end.right + 16), y: Math.min(page.bottom - 22, end.top + end.height / 2) }
 }
-/** What she is telling of just now, on the page she leads through. */
+/** What she is telling of just now, on the page she leads through: by the beginning of it, or of what is seen of it. */
 export function toldOn(host: Element): Point | null {
-  const r = host.querySelector('.rings .talk')?.getBoundingClientRect()
-  return r && r.height > 0 ? { x: r.left + 2, y: r.top + Math.min(18, r.height / 2) } : null
+  const [r, all] = [host.querySelector('.rings .talk'), host.querySelector('.pages')].map((el) =>
+    el?.getBoundingClientRect(),
+  )
+  if (!r || !all || r.height === 0 || r.bottom < all.top + 12 || r.top > all.bottom - 12) return null
+  return { x: r.left + 2, y: Math.max(all.top + 18, r.top + Math.min(18, r.height / 2)) }
 }
 
 /* ── What she paints over: the drawing is there, and its colours come where she was ── */

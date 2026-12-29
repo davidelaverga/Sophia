@@ -20,6 +20,12 @@
   inherits: false;
   initial-value: 74px;
 }
+/* How far something is written, from its left to its right (list-moves.ts). */
+@property --written {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
 @property --by {
   syntax: '*';
   inherits: false;
@@ -708,6 +714,20 @@
 .self-list [data-done] button {
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.self-list li span,
+.self-list h2 {
+  clip-path: inset(-20% calc((1 - var(--written)) * 104% - 4%) -20% -4%);
+}
+.self-list h2 {
+  width: fit-content;
+}
+/* Before there is any of it, it has the room of a few lines, and nothing is added yet. */
+.self-list[data-writes] ul {
+  min-height: 196px;
+}
+.self-list[data-writes] input {
+  visibility: hidden;
 }
 .self-list li[data-fresh] {
   animation: self-comes var(--vn-motion-duration-self-added) var(--vn-motion-easing-self-added);

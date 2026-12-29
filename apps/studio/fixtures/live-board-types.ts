@@ -133,7 +133,19 @@ export interface Mind {
     readonly deciding: number
   }
 }
+/** One page of an explanation, as the board has it. */
+export interface Explained {
+  code: string
+  writing: boolean
+  vars: Record<string, unknown>
+  start?: Record<string, unknown>
+  /** Each part of it is looked at once more before she speaks of it. */
+  looks: ReadonlyMap<string, { state: string }>
+}
 export interface Tells {
+  /** Whether she leads through it, or whoever reads has it in hand; and the pages of each piece. */
+  inside: { readonly leading: boolean; readonly topics: ReadonlyMap<string, { pages: readonly Explained[] }> }
+  io: { sound: () => { last: number } }
   hostOf: (p: Piece) => HTMLElement | null
   /** What was explained on it, in words; nothing where there is none of it yet. */
   know: (p: Piece) => { words: string } | null

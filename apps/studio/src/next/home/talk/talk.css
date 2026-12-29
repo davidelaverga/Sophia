@@ -47,7 +47,7 @@
     width var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes),
     height var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
 }
-.ht[data-away] .ht-place {
+.ht:is([data-away], [data-out]) .ht-place {
   width: 0;
   height: 0;
 }

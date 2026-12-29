@@ -2,7 +2,8 @@
 // it; by itself, or on the other side of a letter.
 import type { Picture } from '../src/next/self/things/card.ts'
 import { make, saveFile, Sheet } from '../src/next/self/things/thing.ts'
-import type { Space } from '../src/next/self/types.ts'
+import type { Named, Space } from '../src/next/self/types.ts'
+import type { PartOf } from './live-ask.ts'
 import { saysWords, written, type Words } from './live-words.ts'
 
 /** One of its versions. */
@@ -14,8 +15,13 @@ export interface Shot {
   says: string
   /** What is written over it: it was not painted, and none of it changes with that. */
   words?: Words | null
+  /** What one would point at in it, and where that is. */
+  parts?: readonly PartOf[]
 }
 
+const BESIDE = 26
+/** Told in hundredths, and never out of it. */
+const within = (is: number) => Math.min(96, Math.max(4, is)) / 100
 const WIDTH = 680
 const SIZE = { wide: 1360, tall: 864 }
 /** Seconds: the first of it comes down over the paper, and each clearer one over the one before. */
@@ -73,6 +79,18 @@ export class Still extends Sheet<Shot | null> implements Picture {
   /** What was painted, without what is written over it. */
   get painted(): string {
     return this.shot?.says ?? ''
+  }
+  /** As she tells what is in it, she is at that: by it, and not on it. */
+  canName(): readonly Named[] {
+    return (this.shot?.parts ?? []).map(({ name, x, y }) => ({
+      says: name,
+      at: () => {
+        const r = this.picture.getBoundingClientRect()
+        return r.width === 0
+          ? null
+          : { x: r.left + r.width * within(x) - BESIDE, y: r.top + r.height * within(y) - BESIDE }
+      },
+    }))
   }
   get words(): Words | null {
     return this.shot?.words ?? null

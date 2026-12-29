@@ -3,7 +3,9 @@
 import { lapse } from '../../../app/spring.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { doesIt, looksTo, middleOf } from '../../../features/figure/attending.ts'
+import { calm } from '../../../features/home/moves.ts'
 import { thingOf } from '../../self/acts.ts'
+import { copyOf } from '../../self/dissolves.ts'
 import type { Self } from '../../self/store.ts'
 
 /** So much of the window is over it, and under it is what is said (talk.css); and smaller than this it isn't read. */
@@ -14,6 +16,8 @@ const [WIDE, SHEET] = [520, 440]
 /** What she makes as one talks: the thing itself, as large as there is room for. `busy`: she is at it, and it is only looked at. */
 export function Made({ id, busy }: { id: string; busy: boolean }) {
   const box = useRef<HTMLDivElement>(null)
+  /** What was in it last, as it looked. */
+  const was = useRef<{ id: string; el: HTMLElement | null } | null>(null)
   useLayoutEffect(() => {
     const [el, thing] = [box.current, thingOf(id)]
     if (!el || !thing) return undefined
@@ -30,6 +34,9 @@ export function Made({ id, busy }: { id: string; busy: boolean }) {
       thing.el.style.scale = String(s)
       Object.assign(el.style, { width: `${String(wide * s)}px`, height: `${String(h * s)}px` })
     }
+    // At once: until it has its size, what is under it would come up for a moment, and go down again.
+    fits()
+    if (was.current?.el && was.current.id !== id) givesWay(was.current.el, el)
     const sizes = new ResizeObserver(fits)
     sizes.observe(el.parentElement ?? el)
     sizes.observe(thing.el)
@@ -43,6 +50,7 @@ export function Made({ id, busy }: { id: string; busy: boolean }) {
     return () => {
       cancelAnimationFrame(frame)
       sizes.disconnect()
+      was.current = { id, el: copyOf(thing.el, thing.el.offsetWidth, thing.el.offsetHeight) }
       if (thing.el.parentElement === el) thing.el.remove()
       thing.el.removeAttribute('style')
     }
@@ -52,6 +60,16 @@ export function Made({ id, busy }: { id: string; busy: boolean }) {
     thingOf(id)?.open(!busy)
   }, [id, busy])
   return <div ref={box} className="ht-made" inert={busy} />
+}
+const GIVES_WAY = 320
+/** What was there before stays over it for a moment, and is it no more. */
+function givesWay(was: HTMLElement, box: HTMLElement): void {
+  if (calm()) return
+  was.classList.add('ht-was')
+  box.append(was)
+  void was
+    .animate([{ opacity: 1 }, { opacity: 0 }], { duration: GIVES_WAY, easing: 'ease-out', fill: 'forwards' })
+    .finished.then(() => was.remove())
 }
 const there = () => middleOf(document.querySelector<HTMLElement>('.ht-made'))
 /** While she is at it, and for a moment once it is there. */
@@ -93,13 +111,15 @@ export function useWatches(made: string | null, busy: boolean): void {
   }, [made])
 }
 /** The one she is at, from when she began it here; and whatever that becomes, for the sheet it is begun on gives way to the thing itself. */
-export function useMade({ her, open }: Pick<Self, 'her' | 'open'>, on: boolean): string | null {
+export function useMade({ her, open, things }: Pick<Self, 'her' | 'open' | 'things'>, on: boolean): string | null {
   const [made, setMade] = useState<string | null>(null)
   // What was open before the talk came here is none of it, unless she is at it.
   const [before, setBefore] = useState(open)
   if (!on && before !== open) setBefore(open)
-  if (!on && made !== null) setMade(null)
   const isHere = made !== null || open !== before || her?.is === 'write'
-  if (on && open !== null && open !== made && isHere) setMade(open)
+  // Nothing came of it, and it is gone: then there is nothing to see.
+  const isGone = open === null && !things.some(({ id }) => id === made)
+  const is = !on || isGone ? null : isHere && open !== null ? open : made
+  if (is !== made) setMade(is)
   return made
 }

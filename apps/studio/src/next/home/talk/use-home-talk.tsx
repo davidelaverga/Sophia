@@ -86,7 +86,7 @@ function useOnBoard(on: boolean, turns: SpaceRead['turns']) {
   return {
     talks: on,
     looks: looks && { ...looks, item: isAt(looks, self.her?.is ?? 'rest') ? looks.item : null },
-    makes: made && <Made key={made} id={made} busy={self.her?.is === 'write'} />,
+    makes: made && <Made id={made} busy={self.her?.is === 'write'} />,
     said: on ? null : saidLast(self.live, turns),
   }
 }
