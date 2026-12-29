@@ -15,8 +15,7 @@ export const googleSaid = (): string =>
     : 'Google is not connected in this talk: hours on the way are only approximate, from OpenStreetMap; the weather is Open-Meteo’s; there are no trains, no detours in minutes and no pictures of places. If they ask for any of it or for Google, say plainly that Google isn’t connected, and that “Connect Google” is a press away, on the way or the place it is missing from. Never look for it elsewhere instead.'
 
 const CONNECTS = 'Connect Google'
-const IS = 'Google isn’t connected.'
-const WHY = `${IS} Times are approximate, and there are no pictures of places.`
+const WHY = 'Without Google, times are approximate and places have no pictures.'
 /** So long it is said, unless it is pointed at or answered. */
 const SAID_FOR = 14_000
 
