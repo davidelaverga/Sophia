@@ -8,7 +8,7 @@ const PLACES = [
   ['on Home', '/', '.hb-her .her-orb'],
   ['in the person’s own space', '/personal', '.self-orb'],
   ['in the meeting', `/p/${PROJECT}/studio`, '.room-stage > .light .her-orb'],
-  ['beside a section’s name', `/p/${PROJECT}/work`, '.ws-lamp .her-orb'],
+  ['beside a section’s name', `/p/${PROJECT}/work`, ':is(.ws-lamp, .map-lamp) .her-orb'],
 ] as const
 
 async function opened(context: BrowserContext, path: string): Promise<Page> {
@@ -57,7 +57,10 @@ const look = (page: Page) =>
     .evaluate((el) => {
       const is = getComputedStyle(el)
       const line = /, 0\)$|^rgba\(0, 0, 0, 0\)$/u.test(is.borderTopColor) || is.borderTopWidth === '0px'
-      return [is.height, is.fontSize, is.fontWeight, is.borderTopLeftRadius, line].join(' ')
+      // One whose words go on two lines is higher, and as round as it is high.
+      const height = parseFloat(is.height)
+      const round = parseFloat(is.borderTopLeftRadius) >= 22
+      return [height >= 46, round, is.fontSize, is.fontWeight, line].join(' ')
     })
 
 test('an answer is the same press on Home, on its task and on the map', async ({ context }) => {
