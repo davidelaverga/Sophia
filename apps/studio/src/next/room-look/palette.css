@@ -62,6 +62,10 @@
 .sheet-backdrop[data-grows] .palette-group[data-same] {
   opacity: 0;
 }
+.sheet-backdrop[data-grows] .palette-of {
+  color: var(--panel-soft);
+  font-size: 13.5px;
+}
 .sheet-backdrop[data-grows] .palette-row kbd {
   min-width: 26px;
   padding: 3px 8px;

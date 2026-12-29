@@ -18,6 +18,8 @@ interface Placed {
   standing: Standing
   /** What stands under its title once there is room to read it. */
   note: string
+  /** The project it is of, where what is seen is of all of them (of-all.ts). */
+  of?: string
 }
 
 /** Who has a task in their hands. */

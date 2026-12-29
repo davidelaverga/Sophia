@@ -1,0 +1,10 @@
+/* All of a person's projects in the one room (docs/plans/navigation.md): a piece says which it is of. */
+.piece-of {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: calc(13px * var(--s, 1));
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

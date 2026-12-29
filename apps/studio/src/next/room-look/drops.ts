@@ -10,7 +10,7 @@ const SPACE = '.places, .shell, .vh-home, .wi, .sheet-backdrop, .toast, .new-ver
 const OWN = [
   '.has-tip, .self-tab, .self-mic, .deep *, .stage *, [aria-disabled="true"], :disabled, [data-goes]',
   // What slides from one to the next, and what lies on the foot, which has a light of its own under the hand (voice/Ledge.tsx).
-  '.view-nav *, .segmented *, .places-switch *, .dock *, .panel-toggles *, .room-tools *, .map-as > *, .map-room *',
+  '.view-nav *, .segmented *, .places-switch *, .bar-places *, .dock *, .panel-toggles *, .room-tools *, .map-as > *, .map-room *',
 ].join(', ')
 export const isPill = (r: { width: number; height: number }, radius: number): boolean =>
   radius >= ROUND && r.height >= 24 && r.height <= HIGH && r.width <= WIDE && r.width > r.height * 1.15

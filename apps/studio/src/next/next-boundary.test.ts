@@ -114,6 +114,8 @@ const OTHER_LAYERS = ['api/', 'projectors/', 'app/']
 /** The app files that may be embedded whole. */
 const EMBED = new Set([
   'app/Mark.tsx',
+  // The places one can go to, the same in every bar (docs/plans/navigation.md).
+  'app/PlacesNav.tsx',
   'app/Toast.tsx',
   'app/Sheet.tsx',
   // Home has the palette and the index of keys that every other place has.

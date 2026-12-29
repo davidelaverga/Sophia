@@ -2,7 +2,18 @@
 // commands the page offers now; typing narrows them, ↑ ↓ move, Enter runs, Escape closes and gives the focus back. With
 // nothing typed, what waits on the viewer leads («For you»), then what was run last («Recent»;
 // docs/plans/palette-knows.md).
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Search } from '@sophia/ui'
 import { paletteRows, type Offered, type PaletteRow } from './commands.ts'
@@ -12,6 +23,25 @@ import { keyLabel, onMac } from './shortcuts.ts'
 import { useOffered } from './useCommands.ts'
 import { SheetCall } from './call-in-reach.tsx'
 import { useDialog } from './useDialog.ts'
+import { useEverywhere } from './everywhere.ts'
+import { MAP } from './map.ts'
+import { inPilot } from './yours.ts'
+import type { EverythingProps } from '../features/search/Everything.tsx'
+
+/** What there is in every project (docs/plans/navigation.md): its own chunk, here once one looks for something; without it the page's own is offered. */
+const Everything = MAP
+  ? lazy(async (): Promise<{ default: ComponentType<EverythingProps> }> => {
+      try {
+        return { default: (await import('../features/search/Everything.tsx')).Everything }
+      } catch {
+        return { default: NotHere }
+      }
+    })
+  : null
+function NotHere({ onRead }: EverythingProps) {
+  useEffect(() => onRead(false), [onRead])
+  return null
+}
 
 interface Props {
   onClose: () => void
@@ -84,18 +114,29 @@ function Row({
         {label}
       </span>
       <span className="palette-words">{command.words}</span>
+      {command.of !== undefined && <span className="palette-of">{command.of}</span>}
       {command.key !== undefined && <kbd>{keyLabel(command.key, onMac)}</kbd>}
     </li>
   )
 }
 
+const NOTHING = inPilot('Nothing by that name.', 'Nothing does that.')
+const INSTEAD = inPilot('Enter searches inside this project.', 'Enter searches the project instead.')
+
 /** The rows; when nothing matches, the list stays (the field controls it) and a status says so (Codex on #238). */
-function Rows({ id, p, canSearch }: { id: string; p: ReturnType<typeof usePalette>; canSearch: boolean }) {
+interface RowsProps {
+  id: string
+  p: ReturnType<typeof usePalette>
+  canSearch: boolean
+  /** What there is in every project is still on its way. */
+  reading: boolean
+}
+function Rows({ id, p, canSearch, reading }: RowsProps) {
   const none = p.shown.length === 0
   return (
     <>
       <p className={none ? 'palette-none' : 'sr-only'} role="status">
-        {none && (canSearch ? 'Nothing does that. Enter searches the project instead.' : 'Nothing does that.')}
+        {none && (reading ? 'Looking in your projects…' : canSearch ? `${NOTHING} ${INSTEAD}` : NOTHING)}
       </p>
       <List id={id} p={p} />
     </>
@@ -136,6 +177,8 @@ export function Palette(props: Props) {
   useEffect(() => field.current?.focus(), [])
   const p = usePalette(props)
   const listId = useId()
+  const everywhere = useEverywhere()
+  const [reading, setReading] = useState(Everything !== null && everywhere !== null)
   // The row the keys chose stays in the list's view, the focus staying in the field.
   // One id for the active row, by its place, for the scroll and the field's `aria-activedescendant` alike (Codex on #283).
   const activeId = p.active ? `${listId}-${String(p.rows.findIndex((r) => r.command === p.active))}` : null
@@ -172,11 +215,16 @@ export function Palette(props: Props) {
           aria-controls={listId}
           aria-activedescendant={activeId ?? undefined}
           autoComplete="off"
-          placeholder="Type a command or a view…"
+          placeholder={inPilot('Find a project, a report, a task…', 'Type a command or a view…')}
           value={p.query}
           onChange={(e) => p.type(e.target.value)}
         />
-        <Rows id={listId} p={p} canSearch={props.onSearch !== undefined} />
+        {Everything && everywhere && (
+          <Suspense fallback={null}>
+            <Everything {...everywhere} onRead={setReading} />
+          </Suspense>
+        )}
+        <Rows id={listId} p={p} canSearch={props.onSearch !== undefined} reading={reading} />
       </div>
     </div>
   )

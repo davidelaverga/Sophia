@@ -19,12 +19,12 @@ export function useSlidingThumb<T extends HTMLElement>(active: string) {
     }
     place()
     const ready = requestAnimationFrame(() => box.setAttribute('data-thumb-ready', ''))
-    // Placed again when the box or the active option changes size: the web font arriving reshapes every option
+    // Placed again when the box or an option changes size: the web font arriving reshapes every option
     // without always widening the box (a box of a fixed width, one that wraps), which left the thumb 2–3 px short.
     const observer = new ResizeObserver(place)
     observer.observe(box)
-    const chosen = box.querySelector<HTMLElement>(`[data-thumb="${CSS.escape(active)}"]`)
-    if (chosen) observer.observe(chosen)
+    // And when one before it does (a number comes beside its name), which moves the active one and leaves its size as it was.
+    for (const option of box.querySelectorAll<HTMLElement>('[data-thumb]')) observer.observe(option)
     void document.fonts.ready.then(place)
     return () => {
       cancelAnimationFrame(ready)

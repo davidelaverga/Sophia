@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Membership } from '@sophia/contracts'
-import { Button, Icon, Menu, MenuItem, type Popover, usePopover } from '@sophia/ui'
+import { Button, Icon, Menu, type Popover, usePopover } from '@sophia/ui'
 import { ApiError, leaveProject, renameProject } from '../../api/client.ts'
 import { browserTabs } from '../voice/call-tabs.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -18,6 +18,8 @@ import { lengthOf } from '../personal/characters.ts'
 import { useNameLimit } from '../personal/NameLimit.tsx'
 import { ActivitySheet } from './ActivitySheet.tsx'
 import { ArchiveSheet, useArchiveStatus } from './Archive.tsx'
+import { ProjectPick, type PickProps } from './ProjectPick.tsx'
+import { ProjectRows, type Chosen, type RowsProps } from './ProjectRows.tsx'
 import { snapshotKey } from './useProjectFeed.ts'
 
 interface Props {
@@ -28,6 +30,8 @@ interface Props {
   identity: Identity
   /** Left: end a call in the project's room and go to Work. */
   onLeft: () => Promise<void>
+  /** The way to every other project (docs/plans/navigation.md): the pilot's. */
+  pick?: PickProps | undefined
 }
 
 type SheetProps = Pick<Props, 'title' | 'projectId' | 'identity'> & { onClose: () => void }
@@ -151,31 +155,28 @@ function LeaveSheet({ title, projectId, identity, onClose, onLeft }: SheetProps 
   )
 }
 
-type Chosen = 'rename' | 'leave' | 'activity' | 'archive'
-
-/** What may be done with the project, by whom. */
-function ProjectRows(props: {
-  menu: Popover
-  admin: boolean
-  archivable: boolean
-  choose: (is: Chosen) => () => void
-}) {
-  const { menu, admin, archivable, choose } = props
+function OwnMenu({ menu, ...rows }: RowsProps & { menu: Popover }) {
   const pages = grows()
-  const row = (is: Chosen, today: string, page: string) => (
-    <MenuItem onClick={choose(is)}>
-      {pages ? <span>{page}</span> : today}
-      {pages && <Icon name="forward" />}
-    </MenuItem>
-  )
   return (
     <Menu popover={menu} label="Project" side="bottom" align="start" className={pages ? 'panel-menu project-menu' : ''}>
       {pages && <MenuPanel opener={menu.opener} />}
-      {admin && row('rename', 'Rename…', 'Rename')}
-      {admin && row('activity', 'Activity', 'Activity')}
-      {admin && archivable && row('archive', 'Archive project…', 'Archive')}
-      {row('leave', 'Leave project…', 'Leave project')}
+      <ProjectRows {...rows} />
     </Menu>
+  )
+}
+
+/** What was chosen in its menu, over the page. */
+function Sheets({ is, onClose, ...props }: Props & { is: Chosen | null; onClose: () => void }) {
+  const { title, projectId, identity, onLeft } = props
+  const shared = { title, projectId, identity, onClose }
+  return (
+    <>
+      {is === 'rename' && createPortal(<RenameSheet {...shared} />, document.body)}
+      {is === 'activity' && createPortal(<ActivitySheet {...{ projectId, identity, onClose }} />, document.body)}
+      {is === 'leave' && createPortal(<LeaveSheet {...shared} onLeft={onLeft} />, document.body)}
+      {/* Archived, as left: the call ends and the person goes to Work, unless they closed the sheet first. */}
+      {is === 'archive' && createPortal(<ArchiveSheet {...shared} onArchived={onLeft} />, document.body)}
+    </>
   )
 }
 
@@ -186,17 +187,24 @@ export function ProjectName(props: Props) {
   // Archived already, archiving changes nothing, yet would end the call: the line under the header brings it back. So
   // it is offered only once the project is known not archived, never while that read loads or fails (Codex on #469).
   const archivable = useArchiveStatus(props.identity, props.projectId) === 'not-archived'
-  if (!props.role) return props.title
+  if (!props.role && !props.pick) return props.title
   const choose = (next: Chosen) => () => {
     setOpen(false)
     setSheet(next)
   }
-  const shared = {
-    title: props.title,
-    projectId: props.projectId,
-    identity: props.identity,
-    onClose: () => setSheet(null),
-  }
+  const rows = { admin: props.role === 'admin', archivable, choose }
+  const sheets = <Sheets {...props} is={sheet} onClose={() => setSheet(null)} />
+  if (props.pick)
+    return (
+      <>
+        <ProjectPick
+          {...props.pick}
+          name={props.title}
+          rows={props.role && { ...rows, choose: (is) => () => setSheet(is) }}
+        />
+        {sheets}
+      </>
+    )
   return (
     <span ref={menu.wrap} className="project-name-menu">
       <button
@@ -210,16 +218,8 @@ export function ProjectName(props: Props) {
         <span className="project-name-text">{props.title}</span>
         <Icon name="chevron" />
       </button>
-      {open && <ProjectRows menu={menu} admin={props.role === 'admin'} archivable={archivable} choose={choose} />}
-      {sheet === 'rename' && createPortal(<RenameSheet {...shared} />, document.body)}
-      {sheet === 'activity' &&
-        createPortal(
-          <ActivitySheet projectId={props.projectId} identity={props.identity} onClose={() => setSheet(null)} />,
-          document.body,
-        )}
-      {sheet === 'leave' && createPortal(<LeaveSheet {...shared} onLeft={props.onLeft} />, document.body)}
-      {/* Archived, as left: the call ends and the person goes to Work, unless they closed the sheet first. */}
-      {sheet === 'archive' && createPortal(<ArchiveSheet {...shared} onArchived={props.onLeft} />, document.body)}
+      {open && <OwnMenu menu={menu} {...rows} />}
+      {sheets}
     </span>
   )
 }

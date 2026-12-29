@@ -58,7 +58,8 @@ export function useMakings({ projectId, identity }: { projectId: string; identit
   const { data = NOTHING } = useQuery({
     queryKey,
     queryFn: ({ signal }) => getMakings(scope, signal),
-    enabled: MAKINGS,
+    // With all of the projects there is no board to make anything on.
+    enabled: MAKINGS && projectId !== '',
     retry: false,
     refetchInterval: ({ state }) => (state.data?.some((m) => isUnderWay(m) || isFresh(m)) ? PACE.goes : PACE.rests),
   })

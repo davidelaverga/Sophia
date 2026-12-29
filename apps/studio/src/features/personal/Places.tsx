@@ -25,7 +25,8 @@ import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useShownIdentity } from '../../app/useMyProfile.ts'
 import { useDocumentTitle } from '../../app/document-title.ts'
-import type { Place, View as ProjectView } from '../../app/route.ts'
+import { MAP } from '../../app/map.ts'
+import type { AllView, Place, View as ProjectView } from '../../app/route.ts'
 import { modalOnScreen } from '../../app/shortcuts.ts'
 import { useCommands } from '../../app/useCommands.ts'
 import type { ShowToast } from '../../app/Toast.tsx'
@@ -82,7 +83,12 @@ import { Welcome } from './Welcome.tsx'
 import { useSeenBefore, welcomes } from './home-seen.ts'
 import { FirstRun, FirstRunHeld, useFirstRun } from './FirstRun.tsx'
 import { WorkSpace } from './WorkSpace.tsx'
+import { AllNav } from '../studio/AllNav.tsx'
+import { VIEW_LABEL } from '../studio/ViewNav.tsx'
 import { useArchivedWork } from '../studio/Archive.tsx'
+import { useWaitsInAll } from '../map/use-all.ts'
+import type { InStudio } from '../../app/in-place.ts'
+import { atOnce } from '../studio/at-once.tsx'
 import { takeNotesAsked } from '../../app/came.ts'
 import { personalFailure } from './write-words.ts'
 import { useNow } from '../../app/use-now.ts'
@@ -102,6 +108,12 @@ const PlaceStage =
           (): Lazily<PlaceStageProps> => ({ default: () => null }),
         ),
       )
+    : null
+
+/** What there is of all of their projects, in that same room. */
+const AllMap =
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
+    ? atOnce(async () => (await import('../map/AllMap.tsx')).AllMap)
     : null
 
 /** A sheet asked for from outside the places (a project's account menu, or the pilot's Home): it opens once the person is home. `personal`: the way
@@ -129,12 +141,17 @@ export interface PlacesProps {
   sheets: AskedSheets
   /** Another Home is on the page (the pilot's): of the places only the sheet that was asked for is drawn, over it. */
   sheetsOnly: boolean
+  /** Of all of their projects, what is seen together (docs/plans/navigation.md); none for the list of them. */
+  all: AllView | null
+  onAll: (all: AllView | null) => void
   /** `replace`: take this history entry's place (a place that can't be shown, which Back must not land on again). */
   onGo: (place: Place, replace?: boolean) => void
   /** `invite`: with its Invite sheet open over it (Home's first run, «With a team»; home-first-run.md). */
   onOpenProject: (projectId: string, join: boolean, invite?: boolean) => void
   /** A project at one of its views: where a need lives (docs/plans/needs-api.md). */
   onOpenView: (projectId: string, view: ProjectView, at: NeedAt) => void
+  /** And at a piece of it, as a link to that names it. */
+  onOpenLink: (at: InStudio) => void
   onChooseDev: (identity: Identity | null) => void
   onSignOut: () => void
   onSignOutEverywhere: () => void
@@ -256,17 +273,19 @@ function useArrival(place: Place) {
  * hidden by a shared screen, it says so, and shows again when the share stops (hide-while-sharing.md).
  */
 function usePlaceNavigation(props: PlacesProps, layers: Layers) {
-  const { place, lock, setLock, onGo, identity, toast } = props
+  const { place, lock, setLock, onGo, identity, toast, all, onAll } = props
   const account = accountOf(identity)
   const arrive = useCallback(
     (target: Place, then?: () => void) => {
       layers.closeMenus()
       if (target !== 'home') writeFlag(account, 'last', target)
       if (target === 'home') asksHome()
+      // From what is seen of all of the projects one goes back to them too.
       if (target !== place) onGo(target)
+      else if (all) onAll(null)
       then?.()
     },
-    [layers, place, onGo, account],
+    [layers, place, onGo, account, all, onAll],
   )
   const hiddenBy = lockedBy(lock)
   /** Open the space, then `after`: the check where the padlock is shut; nothing to open while a screen is shared. */
@@ -641,7 +660,7 @@ function Work({ v }: { v: View }) {
   const archived = useArchivedWork(props.identity)
   return (
     <WorkSpace
-      hidden={!v.shown.includes('work')}
+      hidden={!v.shown.includes('work') || props.all !== null}
       token={props.identity.token}
       projects={v.projects.data?.projects}
       invited={<InvitedBand identity={props.identity} onOpen={(id) => props.onOpenProject(id, false)} />}
@@ -674,7 +693,7 @@ function Behind({ v }: { v: View }) {
     [projects, listed],
   )
   // A person's own space is a page of its own, as Home is.
-  if (!PlaceStage || place !== 'work') return null
+  if (!PlaceStage || place !== 'work' || v.props.all) return null
   const onMap = (projectId: string, hash: string) => {
     onOpenView(projectId, 'map', {})
     // The map reads its place from the address as it mounts (use-where.ts): it opens where the press was.
@@ -692,11 +711,36 @@ function Behind({ v }: { v: View }) {
   )
 }
 
+/** What there is of all of their projects together, in the same room (docs/plans/navigation.md). */
+function All({ v }: { v: View }) {
+  const { all, identity, onOpenLink, onAll } = v.props
+  const projects = v.projects.data?.projects
+  if (!AllMap || !all || !projects) return null
+  return (
+    <AllMap.Part
+      {...{ all, identity, projects }}
+      onPiece={(projectId, view, hash) => onOpenLink({ projectId, view, hash, report: null })}
+      onProjects={() => onAll(null)}
+    />
+  )
+}
+
+/** What there is of all of their projects, by the bar's left (docs/plans/navigation.md). */
+function AllIn({ v }: { v: View }) {
+  const { identity, all, onAll, onOpenView } = v.props
+  const waits = useWaitsInAll(identity, v.projects.data?.projects)
+  return (
+    <AllNav {...{ identity, all, onAll, waits }} onGo={v.nav.enter} onView={(id, view) => onOpenView(id, view, {})} />
+  )
+}
+
 function Bar({ v }: { v: View }) {
   const { props, layers, nav } = v
   return (
     <PlacesBar
       place={props.place}
+      here={MAP && props.place === 'work' && <AllIn v={v} />}
+      inside={props.all !== null}
       locked={props.lock.locked}
       newInWork={v.carried.unseen}
       identity={props.identity}
@@ -851,7 +895,8 @@ export function Places(props: PlacesProps) {
   usePlaceKeys(props, layers, nav)
   useProjectCommands(projects.data?.projects, props.onOpenProject)
   useOpening(props, layers, nav)
-  useDocumentTitle(sheetsOnly ? null : PLACE_TITLE[place])
+  const seen = props.all && `${VIEW_LABEL[props.all]} in all projects`
+  useDocumentTitle(sheetsOnly ? null : seen ? `${seen} · Sophia` : PLACE_TITLE[place])
   useShutSpace(props, layers.setNotes)
   useUnlockedElsewhere(lock.locked, layers)
   const facing = useFacing(place)
@@ -867,10 +912,11 @@ export function Places(props: PlacesProps) {
       <Behind v={v} />
       <Home v={v} />
       <p className="sr-only" aria-live="polite">
-        {ANNOUNCE[place]}
+        {seen ?? ANNOUNCE[place]}
       </p>
       <Personal v={v} />
       <Work v={v} />
+      <All v={v} />
       <Sheets v={v} />
     </div>
   )

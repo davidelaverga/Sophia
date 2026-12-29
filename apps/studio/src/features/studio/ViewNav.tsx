@@ -95,19 +95,28 @@ function useScrollRow(ref: RefObject<HTMLElement | null>, current: string, count
   }, [ref, current, counted])
 }
 
+/** A row of names with the one that is open marked, whose mark goes from one to the next. `counted`: those with a number. */
+export function useNamesRow(current: string, counted: readonly string[]): RefObject<HTMLElement | null> {
+  const row = useSlidingThumb<HTMLElement>(current)
+  useScrollRow(row, current, counted.join(' '))
+  return row
+}
+
 /** A view's name, and what waits there on this person: «Tasks, 1 waiting on you». */
 const nameOf = (v: View, n: number) => (n > 0 ? `${VIEW_LABEL[v]}, ${waitingOnYou(n)}` : undefined)
 
 export function ViewNav({ projectId, view, onShow, waiting = {} }: Props) {
-  const thumb = useSlidingThumb<HTMLElement>(view)
-  useScrollRow(thumb, view, SHOWN.filter((v) => (waiting[v] ?? 0) > 0).join(' '))
+  const row = useNamesRow(
+    view,
+    SHOWN.filter((v) => (waiting[v] ?? 0) > 0),
+  )
   const follow = (event: React.MouseEvent, next: View) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     onShow(next)
   }
   return (
-    <nav ref={thumb} className="view-nav" aria-label="Project views">
+    <nav ref={row} className="view-nav" aria-label="Project views">
       {SHOWN.map((v) => {
         const n = waiting[v] ?? 0
         return (

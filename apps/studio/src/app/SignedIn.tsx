@@ -1,5 +1,6 @@
 // The signed-in Studio (docs/plans/signed-in-later.md): Home, the personal space and the projects, with what keeps
 // them together. Its own chunk: a sign-in page never downloads it; App loads it once a session is there.
+import { EverywhereProvider, useEverywhereFrom } from './everywhere.ts'
 import { withoutResources } from '../api/needs.ts'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -351,11 +352,14 @@ interface ShellsProps {
   onCall: (projectId: string, next: ProjectCall | null, note?: string | null) => void
   onSignOut: () => void
   showRoleNotice: ShowToast
+  /** To one of the places, from a project's bar. */
+  onPlace: (place: Place) => void
+  locked: boolean
 }
 
 function ProjectShells(props: ShellsProps) {
   const { ids, onScreen, identity, account, routing, asks, onCall, onSignOut } = props
-  const { route, show, leave, goTo } = routing
+  const { route, show, leave, goTo, goAll } = routing
   // This person's saved name (the account menu's read): their own tile in the call says it at once.
   const own = ownName(useMyProfile(identity).profile?.displayName, identity)
   return (
@@ -374,6 +378,7 @@ function ProjectShells(props: ShellsProps) {
               onOpenProject={routing.openLink}
               onLeave={leave}
               onWork={() => goTo('work')}
+              places={{ go: props.onPlace, all: goAll, locked: props.locked }}
               onSignOut={onSignOut}
               showRoleNotice={props.showRoleNotice}
               background={id !== onScreen}
@@ -456,11 +461,11 @@ const accountActions = (
  * The padlock reaches every project shown or kept for its call: none reads the person's Needs while it is shut. Always
  * mounted with SignedIn, it forgets what is personal while the padlock is shut, wherever the person is.
  */
-function ShellsUnderLock({ locked, ...props }: ShellsProps & { locked: boolean }) {
+function ShellsUnderLock({ locked, ...props }: ShellsProps) {
   useForgetWhileLocked(locked)
   return (
     <PersonalLocked.Provider value={locked}>
-      <ProjectShells {...props} />
+      <ProjectShells {...props} locked={locked} />
     </PersonalLocked.Provider>
   )
 }
@@ -486,7 +491,7 @@ const Beyond = ({ goTo, toast, ...rest }: BeyondProps) => (
 
 function SignedIn(props: SignedInProps) {
   const { identity, notice, routing, onChooseDev } = props
-  const { route, open, openAt, leave, goTo } = routing
+  const { route, open, openAt, openLink, leave, goTo, goAll } = routing
   const toast = useToast()
   const ended = useRef<OnEnded | null>(null)
   const [call, reportCall] = useCall(ended, identity)
@@ -499,20 +504,20 @@ function SignedIn(props: SignedInProps) {
   const sheets = useSheetsAtHome(leave)
   const out = signOuts(toast.show, props)
   const actions = accountActions(sheets, onChooseDev, out)
-  const elsewhere = call && project && call.projectId !== project ? inCall(call, () => open(call.projectId)) : null
-  const ids = [project, call && call.projectId !== project ? call.projectId : null].filter(
-    (id): id is string => id !== null,
-  )
+  // Their own space is shut: what asks that it's them comes over where one is, and it is gone to from there.
+  const onPlace = (place: Place) => (place === 'personal' && lock.locked ? sheets.personal() : goTo(place))
+  // A call in another project than the one on screen goes on, in sight.
+  const away = call && call.projectId !== project ? call : null
+  const elsewhere = away && project ? inCall(away, () => open(away.projectId)) : null
+  const ids = [project, away?.projectId ?? null].filter((id): id is string => id !== null)
+  const everywhere = useEverywhereFrom({ identity, on: project, go: onPlace, all: goAll, open: openLink })
   return (
-    <>
+    <EverywhereProvider value={everywhere}>
       <ShellsUnderLock
+        {...{ ids, elsewhere, identity, routing, onPlace }}
         locked={lock.locked}
-        ids={ids}
         onScreen={project}
-        elsewhere={elsewhere}
-        identity={identity}
         account={<AccountMenu identity={identity} where="project" actions={actions} />}
-        routing={routing}
         asks={join}
         onCall={reportCall}
         onSignOut={out.signOut}
@@ -522,27 +527,25 @@ function SignedIn(props: SignedInProps) {
         <Places
           sheetsOnly={project !== null || onPilot(route.place)}
           place={route.place}
-          identity={identity}
-          lock={lock}
-          setLock={setLock}
-          lockedNow={lockedNow}
+          {...{ identity, lock, setLock, lockedNow, sheets, onChooseDev }}
           call={call ? inCall(call, () => open(call.projectId)) : null}
           toast={toast.show}
-          sheets={sheets}
           onGo={goTo}
+          all={route.all ?? null}
+          onAll={goAll}
           onOpenProject={openProject}
+          onOpenLink={openLink}
           onOpenView={(projectId, view, at) => {
             // No served Resources yet in the signed-in app: a permission opens its task (withoutResources).
             const where = withoutResources(view, at)
             openAt(projectId, where.view, where.at)
           }}
-          onChooseDev={onChooseDev}
           onSignOut={out.signOut}
           onSignOutEverywhere={out.signOutEverywhere}
         />
       </HomeOrPilot>
       <Beyond {...{ identity, goTo, toast }} locked={lock.locked} here={!project && route.place === 'personal'} />
-    </>
+    </EverywhereProvider>
   )
 }
 

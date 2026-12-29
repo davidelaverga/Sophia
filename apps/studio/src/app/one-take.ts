@@ -187,11 +187,13 @@ interface Goes {
   projectId: string | null
   view: string
   place: string
+  /** What of all of a person's projects is seen together. */
+  all?: string
 }
 const isHome = (to: Goes) => to.projectId === null && to.place === 'home'
 const isPersonal = (to: Goes) => to.projectId === null && to.place === 'personal'
 const same = (a: Goes, b: Goes) =>
-  a.projectId === b.projectId && (a.projectId === null ? a.place === b.place : a.view === b.view)
+  a.projectId === b.projectId && (a.projectId === null ? a.place === b.place && a.all === b.all : a.view === b.view)
 
 const kindOf = (to: Goes): Kind => (isHome(to) ? 'board' : isPersonal(to) ? 'face' : 'room')
 /** Between Home and one's own space what they have in common is told by the one to the other (features/personal/face/from-home.ts). */

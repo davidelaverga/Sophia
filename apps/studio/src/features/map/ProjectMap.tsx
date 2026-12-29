@@ -27,7 +27,7 @@ import type { Found } from './find.ts'
 import { AboveView } from './AboveView.tsx'
 import { headOf, partsOf, type GoalNow } from './held-up.ts'
 import { LandView, type Said } from './land-view.tsx'
-import { newOf, type Change } from './map-changes.ts'
+import type { Change } from './map-changes.ts'
 import { MapField } from './map-field.tsx'
 import { useFollowFocus, useMapKeys } from './map-keys.ts'
 import type { Chart, Land, Spot } from './map-layout.ts'
@@ -53,6 +53,8 @@ import { rowsIn, type Rows } from './order-rows.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
 import { isPlace, topOf, type Now } from './scene/solids.ts'
 import { useAsk } from './use-ask.ts'
+import type { NewOnes } from './use-all.ts'
+import { saidOf as saidOfChange } from './of-all.ts'
 import { useDigest, type Told } from './use-digest.ts'
 import { useChanges } from './use-changes.ts'
 import { atOf, useChart, useOrder, type At } from './use-chart.ts'
@@ -103,10 +105,24 @@ export interface ProjectMapProps {
   admin: boolean
   /** The question goes to the room's chat, to Sophia: where a research can't be begun from here (app/map-ask.ts). */
   onAskInRoom: (question: string) => void
+  /** It is all of their projects that are seen, and none of them in particular (AllMap.tsx). */
+  all?: OfAll | undefined
+}
+
+/** What there is of every project, for the same room to set out; whoever presses a piece goes to it in its own. */
+export interface OfAll extends NewOnes {
+  islands: readonly Island[]
+  state: TasksRead['state']
+  retry: () => void
+  goesTo: (key: string) => boolean
+  /** All that is new was seen. */
+  onSeen: () => void
+  /** The room can't be drawn here: they are a list. */
+  flat: boolean
 }
 
 export function ProjectMap({ snapshot, ...rest }: ProjectMapProps) {
-  useIn(rest.projectId, accountOf(rest.identity))
+  useIn(rest.all ? undefined : rest.projectId, accountOf(rest.identity))
   // Until it is open that is said by her, in the middle, for every section (Opens.tsx).
   if (!snapshot) return null
   return <Stage snapshot={snapshot} {...rest} />
@@ -296,17 +312,7 @@ const SMALL = '(max-width: 379px)'
 
 /** What changed, as Updates says it of each piece: what this device saw, and what the project says besides. */
 const useChanged = (list: readonly Change[], told: ReadonlyMap<string, string>): ReadonlyMap<string, string> =>
-  useMemo(
-    () =>
-      new Map([
-        ...told,
-        ...list.flatMap((c): [string, string][] =>
-          // A new goal is what came with it.
-          c.spot ? [[c.key, c.says]] : c.land.spots.map(({ piece }) => [piece.key, newOf(piece)]),
-        ),
-      ]),
-    [list, told],
-  )
+  useMemo(() => new Map([...told, ...list.flatMap(saidOfChange)]), [list, told])
 
 /** Who is in the call, by where each sits, for what they have to lie before them. */
 const seatedAt = (seats: readonly Seated[]): readonly AtTable[] =>
@@ -342,16 +348,33 @@ function useNarrow(order: Order, size: Size | null): boolean {
   return hand || (order === 'goals' && size !== null && size.w < FEW)
 }
 
-function useOrdered(props: StageProps, { where, size, pages, list, seats: who }: Ordering) {
-  const { order, snapshot, board, projectId, identity } = props
-  const { islands: planned, records } = useChart(snapshot, board)
+/** The pieces of the project, or of all of them. */
+function useIslands({ order, snapshot, board, projectId, identity, all }: StageProps) {
+  const { islands: own, records } = useChart(snapshot, board)
+  const planned = all?.islands ?? own
   // Tasks has all there is to do, what people gave each other too; elsewhere it is by goals, and those are of none.
-  const given = useTasksOf(projectId, identity, order === 'work')
+  const given = useTasksOf(projectId, identity, order === 'work' && !all)
   const islands = useMemo(() => {
     const todos = order === 'work' ? todosOf(given, tokenSubject(identity.token)) : null
     return todos ? [...planned, todos] : planned
   }, [planned, given, order, identity.token])
-  useForYouTold(projectId, identity, planned)
+  useForYouTold(all ? null : projectId, identity, planned)
+  return { planned, islands, records }
+}
+
+/** What is new of it, and up to where that was read. */
+function useNews({ order, projectId, identity, snapshot, all }: StageProps, islands: readonly Island[]): NewOnes {
+  // Map says how much of it is new, and Updates what.
+  const shows = !all && (order === 'updates' || order === 'map')
+  const told = useDigest({ projectId, identity, cursor: snapshot.cursor, islands, shows })
+  const { sequence } = told
+  const upTo = useMemo(() => (sequence === null ? [] : [{ projectId, sequence }]), [projectId, sequence])
+  return all ?? { ...told, upTo }
+}
+
+function useOrdered(props: StageProps, { where, size, pages, list, seats: who }: Ordering) {
+  const { order, projectId, identity, all } = props
+  const { planned, islands, records } = useIslands(props)
   const tasks = tasksRead(props)
   const narrow = useNarrow(order, size)
   const [year] = useState(() => new Date().getFullYear())
@@ -376,23 +399,16 @@ function useOrdered(props: StageProps, { where, size, pages, list, seats: who }:
     tasks: tasks.state,
     // It is Updates that says what changed; here it changes in its place.
     free: false,
-    shows: order === 'updates',
+    shows: order === 'updates' && !all,
   })
-  const told = useDigest({
-    projectId,
-    identity,
-    cursor: snapshot.cursor,
-    islands,
-    // Map says how much of it is new, and Updates what.
-    shows: order === 'updates' || order === 'map',
-  })
+  const told = useNews(props, islands)
   const changed = useChanged(changes.list, told.changed)
   const roomy = useRoomy(order, islands.length)
   const asked = { narrow, changed, lines: told.lines, year, pages, rows: list, ...roomy, seats }
   const other = useOrder(order, islands, where, asked)
   const isMap = order === 'map' && !list
   const { chart, spots } = isMap ? over : other
-  const news = { count: changed.size + told.lines.length, sequence: told.sequence, read: told.read, changed }
+  const news = { count: changed.size + told.lines.length, upTo: told.upTo, read: told.read, changed }
   const found = isMap ? map : { chart, spots }
   return {
     islands,
@@ -451,17 +467,17 @@ const beyondOf = (at: At, press: (to: Where) => void, onProjects: () => void): W
 function useFoot(stage: RefObject<HTMLElement | null>, props: StageProps) {
   const size = useSize(stage)
   const table = useTable(props)
-  const listing = useList(size, props.onUncover !== undefined)
+  const listing = useList(size, props.onUncover !== undefined, props.all?.flat === true)
   return { size, table, ...listing, pages: usePages(freeOf(size, table.figures, listing.list !== undefined)) }
 }
 
 /** As a list, how much of the stage it has, and what goes under the window; kept from one section to the next. */
-function useList(size: Size | null, covered: boolean) {
+function useList(size: Size | null, covered: boolean, always: boolean) {
   const roll = useRef<HTMLDivElement>(null)
   const [listed, setListed] = useState(false)
   const width = size?.w
   // Under its own page it is the room, and a list again as that goes.
-  const rows = listed && !covered
+  const rows = (listed || always) && !covered
   const list = useMemo(() => (rows && width !== undefined ? rowsIn(width) : undefined), [rows, width])
   return { roll, list, listed, turn: () => setListed(!listed) }
 }
@@ -487,7 +503,8 @@ function useStage(props: StageProps) {
   const { islands, chart } = charted
   const at = useMemo(() => atOf(where, chart), [where, chart])
   const rows = seek.words.trim() === '' ? null : seek.choices.length
-  const press = usePress(useFollowFocus(stage, where), { go, goesTo: useKeptGo(props) }, () => {
+  const kept = useKeptGo(props)
+  const press = usePress(useFollowFocus(stage, where), { go, goesTo: props.all?.goesTo ?? kept }, () => {
     setPointed(null)
     setWords('')
   })
@@ -573,8 +590,8 @@ const stateOf = ({ at, where, model, seeking, now, work, list, chart }: OnStage)
 })
 
 /** Who is in the project's room: in the call as it has them, and out of it as the server lists them. */
-function useTable({ room, projectId, identity }: ProjectMapProps) {
-  const before = useRoomPresence(projectId, identity, room.participants.length === 0)
+function useTable({ room, projectId, identity, all }: ProjectMapProps) {
+  const before = useRoomPresence(projectId, identity, room.participants.length === 0 && !all)
   const { participants } = room
   const account = accountOf(identity)
   const table = useMemo(() => seatsOf(participants, before, account), [participants, before, account])
@@ -676,6 +693,10 @@ const asksBy = (
   ask: (question: string, goalId: string | null) => Promise<void>,
 ) => (!canAct ? undefined : MAP_ASK ? ask : onAskInRoom)
 
+/** All that is new of every project is seen at once. */
+const seenBy = (changes: OnStage['changes'], all: OfAll | undefined) =>
+  all ? { ...changes, seen: all.onSeen } : changes
+
 function Stage(props: StageProps) {
   const on = useStage(props)
   const { stage, chart, at, work, press } = on
@@ -722,13 +743,12 @@ function Stage(props: StageProps) {
         says={answerOf(on)}
         whole={on.whole}
         tasks={on.tasks}
-        changes={on.changes}
+        changes={seenBy(on.changes, props.all)}
         news={on.news}
         last={chart.lands[0]?.last === true}
-        projectId={props.projectId}
         identity={props.identity}
       />
-      <Under projectId={props.projectId} identity={props.identity} />
+      <Made {...props} />
       <Foot {...props} {...{ on, asking }} onAsk={asksBy(props, ask)} />
       {!(rolls && isPageOpen) && side}
       <Around3 on={on} {...props} />
@@ -736,6 +756,9 @@ function Stage(props: StageProps) {
     </section>
   )
 }
+
+/** What Sophia makes on the project's board, for whoever is elsewhere in it. */
+const Made = ({ projectId, identity, all }: StageProps) => !all && <Under {...{ projectId, identity }} />
 
 /** The goals that wait for this person, from the one after this on, as they lie on the table. */
 function waitingAfter({ islands }: OnStage, here: string | null): readonly GoalNow[] {
@@ -780,7 +803,8 @@ function useShelved({ chart, where, islands }: OnStage) {
   }, [key, go])
 }
 
-const tasksRead = ({ boardReading, boardFailed, retryBoard }: ProjectMapProps): TasksRead => ({
+const tasksRead = ({ boardReading, boardFailed, retryBoard, all }: ProjectMapProps): TasksRead => ({
+  ofAll: all !== undefined,
   state: boardFailed ? 'failed' : boardReading ? 'reading' : 'here',
   retry: retryBoard,
 })
@@ -850,7 +874,7 @@ function Lands({ on, acting }: { on: OnStage; acting: Acting }) {
   // What is read from afar is left as it is around the piece that is open.
   const here = at.land && !at.land.reads ? at.land.island.id : null
   // Until the tasks are here nobody can say there are none: the head says they are on their way (map-top.tsx).
-  if (chart.lands.length === 0 && on.order === 'work' && on.tasks.state !== 'here') return null
+  if (chart.lands.length === 0 && (on.order === 'work' || on.tasks.ofAll) && on.tasks.state !== 'here') return null
   if (chart.lands.length === 0) return <EmptyState className="map-note map-none">{EMPTY[on.order]}</EmptyState>
   return (
     <ul className="lands">
@@ -884,7 +908,8 @@ function Foot({
   onUncover,
   asking,
   onAsk,
-}: Pick<StageProps, 'order' | 'onList' | 'onUncover'> & FieldProps) {
+  all,
+}: Pick<StageProps, 'order' | 'onList' | 'onUncover' | 'all'> & FieldProps) {
   const { table } = on
   const small = useMedia(SMALL)
   const inCall = table.seats.some((s) => s.voice !== null)
@@ -892,8 +917,9 @@ function Foot({
     <>
       <SectionLedge />
       <AsWhat {...{ on, order, onList, onUncover }} />
-      <Here who={inCall || small ? null : table.who} />
-      <Field {...{ on, asking, onAsk, onUncover }} />
+      {/* The room one would go to is a project's. */}
+      {!all && <Here who={inCall || small ? null : table.who} />}
+      <Field {...{ on, asking, onAsk, onUncover }} inAll={all !== undefined} />
     </>
   )
 }
@@ -959,7 +985,7 @@ interface FieldProps {
 }
 
 /** The one field beside the map; a question asked inside a goal is about that goal. */
-function Field({ on, asking, onAsk, onUncover }: FieldProps) {
+function Field({ on, asking, onAsk, onUncover, inAll }: FieldProps & { inAll: boolean }) {
   const field = useRef<HTMLInputElement>(null)
   const goal = on.at.land?.island.goal ?? null
   // All of a section has a search of its own, and the key is that one's while it is open.
@@ -981,6 +1007,7 @@ function Field({ on, asking, onAsk, onUncover }: FieldProps) {
       onOpen={(f) => on.press(f.piece ? { at: 'piece', key: f.key } : { at: 'island', id: f.island.id })}
       onAsk={onAsk ? (question) => void onAsk(question, goal?.id ?? null) : undefined}
       inRoom={!MAP_ASK}
+      inAll={inAll}
       about={goal?.title ?? null}
     />
   )

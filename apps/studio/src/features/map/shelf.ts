@@ -14,6 +14,8 @@ export interface Shelved {
   islands: readonly Island[]
   /** They were read, or couldn't be. */
   read?: boolean
+  /** Something of it couldn't be. */
+  failed?: boolean
   /** The project's own records, once they are read. */
   snapshot?: Snapshot | undefined
 }

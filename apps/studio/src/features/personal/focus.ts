@@ -39,7 +39,9 @@ export function placeLanding(): HTMLElement | null {
  * the personal space (a lock from L, the chip or another tab) waits there until the arrival moves it to the door.
  */
 export function focusPersonalSwitch(): void {
-  document.querySelector<HTMLElement>('.places-switch [data-place="personal"]')?.focus({ preventScroll: true })
+  document
+    .querySelector<HTMLElement>(':is(.places-switch, .places-bar .bar-places) [data-place="personal"]')
+    ?.focus({ preventScroll: true })
 }
 
 /** The account button of the bar at home, or the pilot's: where a sheet opened from an account menu gives the focus back. */

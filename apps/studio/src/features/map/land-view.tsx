@@ -24,11 +24,28 @@ const KIND_WORDS: Readonly<Record<Piece['kind'], string>> = { task: 'Task', repo
 
 /** A piece as a screen reader hears it: what it is, its name, where it stands. */
 export const pieceName = (piece: Piece): string =>
-  `${KIND_WORDS[piece.kind]}: ${piece.title}. ${piece.kind === 'report' ? piece.note : STANDING_WORDS[piece.standing]}`
+  [
+    `${KIND_WORDS[piece.kind]}: ${piece.title}`,
+    piece.kind === 'report' ? piece.note : STANDING_WORDS[piece.standing],
+    piece.of,
+  ]
+    .filter(Boolean)
+    .join('. ')
 
 /** What is said under its name in this section: what changed, or, where it is asked of them, the question itself. */
-const underOf = ({ piece, says, h }: Spot) =>
+const saidOf = ({ piece, says, h }: Spot) =>
   says ?? (piece.kind === 'task' && h > 80 && piece.asks ? piece.asks : piece.note)
+/** With whose it is on the same line, where a card has no room for one more. */
+const isLow = ({ piece, h }: Spot) => piece.kind === 'task' && h <= 80
+const underOf = (spot: Spot) => {
+  const [says, of] = [saidOf(spot), spot.piece.of]
+  if (!of || !isLow(spot)) return says
+  // Where it waits is what its column is called already.
+  return says === WAITS_ON_YOU || says === '' ? of : `${says} · ${of}`
+}
+
+/** Whose it is, where what is seen is of all of their projects. */
+const Of = ({ of }: { of: string | undefined }) => of !== undefined && <span className="piece-of">{of}</span>
 
 const lies = ({ piece, w, h }: Spot) => piece.kind === 'task' || w > h
 
@@ -45,6 +62,7 @@ function PieceFace({ spot }: { spot: Spot }) {
         <span className="piece-words">
           <span className="piece-title">{piece.title}</span>
           <Under spot={spot} />
+          {!isLow(spot) && <Of of={piece.of} />}
         </span>
       </>
     )
@@ -53,6 +71,7 @@ function PieceFace({ spot }: { spot: Spot }) {
     <>
       <span className="piece-words">
         <span className="piece-title">{piece.title}</span>
+        <Of of={piece.of} />
       </span>
       {piece.kind === 'making' ? (
         <span className="piece-writing">
@@ -94,6 +113,7 @@ function SideWords({ spot: { piece, says }, of }: { spot: Spot; of: string | nul
     <span className="piece-words">
       <span className="piece-title">{asks ?? piece.title}</span>
       <span className="piece-note">{of ?? says ?? (asks ? piece.title : piece.note)}</span>
+      <Of of={piece.of} />
     </span>
   )
 }

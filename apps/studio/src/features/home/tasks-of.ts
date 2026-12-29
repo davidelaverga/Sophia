@@ -41,6 +41,7 @@ export interface Given {
   tasks: readonly ProjectTask[]
   /** They were read, or couldn't be; so they are where they aren't served. */
   read: boolean
+  failed?: boolean
   /** These are all there are, the done ones too: how many of them are done can be said. */
   whole: boolean
 }
@@ -50,6 +51,7 @@ const given = (
   all.map(({ data, failureCount }) => ({
     tasks: data?.tasks ?? NONE,
     read: !SERVED_TASKS || data !== undefined || failureCount > 0,
+    failed: SERVED_TASKS && data === undefined && failureCount > 0,
     whole: data?.whole === true,
   }))
 

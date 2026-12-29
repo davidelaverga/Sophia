@@ -36,7 +36,7 @@ export const OTHERS: readonly OtherProject[] = [
       'Say what is new in one page',
       'running',
       [done('Collect what changed'), done('Write the first draft', 'Lucía'), now('Try it on five customers', MARA)],
-      [report('31', 'What five customers took from it', '2026-12-09', 4)],
+      [report('71', 'What five customers took from it', '2026-12-09', 4)],
     ),
     goal('A film of thirty seconds', 'running', [now('Storyboard', 'Lucía'), next('Record the room'), next('Cut it')]),
     goal(
@@ -44,8 +44,8 @@ export const OTHERS: readonly OtherProject[] = [
       'running',
       [done('Find who wrote about it'), next('Write to each', MARA)],
       [
-        report('32', 'Who wrote about shared rooms', '2026-12-04', 7),
-        report('33', 'What they asked last year', '2026-11-20', 3),
+        report('72', 'Who wrote about shared rooms', '2026-12-04', 7),
+        report('73', 'What they asked last year', '2026-11-20', 3),
       ],
     ),
     goal('Launch day', 'running', [next('Who answers what'), next('The hour by hour')]),
@@ -55,7 +55,7 @@ export const OTHERS: readonly OtherProject[] = [
       'Twelve talks before January',
       'running',
       [done('Write the guide'), done('Book the first six'), done('First six talks', 'Lucía'), now('Book the rest')],
-      [report('34', 'Six talks: what they do on Mondays', '2026-12-15', 6)],
+      [report('74', 'Six talks: what they do on Mondays', '2026-12-15', 6)],
     ),
     goal('What they pay for today', 'running', [now('Read the invoices they sent', MARA), next('Compare by size')]),
   ]),
@@ -64,7 +64,7 @@ export const OTHERS: readonly OtherProject[] = [
       'Choose the place',
       'completed',
       [done('Visit four'), done('Compare the leases'), done('Sign', 'Lucía')],
-      [report('35', 'Four places, side by side', '2026-11-12', 5)],
+      [report('75', 'Four places, side by side', '2026-11-12', 5)],
     ),
     goal('Move in one weekend', 'running', [
       next('Pick the movers'),

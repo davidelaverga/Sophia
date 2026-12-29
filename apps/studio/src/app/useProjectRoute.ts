@@ -11,6 +11,7 @@ import {
   isJoinPath,
   parseRoute,
   routePath,
+  type AllView,
   type ExploreResultAddress,
   type Place,
   type Route,
@@ -106,5 +107,7 @@ export function useProjectRoute() {
      * can't be shown (a locked personal space) is never left in the history for Back to land on again.
      */
     goTo: (place: Place, replace = false) => go({ ...HOME, place }, replace),
+    /** All of the person's projects: what of them is seen together, or the list of them. */
+    goAll: (all: AllView | null) => go({ ...HOME, place: 'work', ...(all && { all }) }),
   }
 }

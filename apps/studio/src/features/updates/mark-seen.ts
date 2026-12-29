@@ -15,11 +15,24 @@ export const seenWords = (error: Error) =>
   (error instanceof ApiError && error.status > 0 && !error.code.startsWith('http_') && error.message) ||
   'Not marked. Try again.'
 
-/** Writes what was seen (never lowered, so a second press is harmless), then reads the digest again. */
-export function useMarkSeen(projectId: string, identity: Identity) {
+/** Up to where a project was read. */
+export interface UpTo {
+  projectId: string
+  sequence: string
+}
+
+/**
+ * Writes what was seen of each (never lowered, so a second press is harmless), then reads the digests again: those of the ones that were marked too
+ * where another couldn't be.
+ */
+export function useMarkSeen(identity: Identity) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (sequence: string) => markSeen(identity.token, projectId, sequence),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vision', 'since', projectId] }),
+    mutationFn: (upTo: readonly UpTo[]) =>
+      Promise.all(upTo.map(({ projectId, sequence }) => markSeen(identity.token, projectId, sequence))),
+    onSettled: (_is, _why, upTo) =>
+      Promise.all(
+        upTo.map(({ projectId }) => queryClient.invalidateQueries({ queryKey: ['vision', 'since', projectId] })),
+      ),
   })
 }

@@ -1,0 +1,178 @@
+/* The one bar of the pilot (docs/plans/navigation.md): at its left her mark and what there is here, at its right where one can go. Home, one's own space,
+   all of the projects and each of them have the same three places in the same place, so the hand finds them without looking. */
+:root {
+  /* From the window to her mark, and to the account: the same on every page, and the page's own edges (section-stage.css). */
+  --bar-side: max(clamp(24px, 3vw, 44px), (100vw - 1420px) / 2 + 44px);
+}
+@media (max-width: 760px) {
+  :root {
+    --bar-side: 16px;
+  }
+}
+:root[data-next-room][data-theme] .topbar.topbar.bar {
+  display: flex;
+  gap: 10px;
+  padding-inline: var(--bar-side);
+}
+:root[data-next-room][data-theme] .bar .topbar-end.topbar-end {
+  gap: 10px;
+  margin-left: auto;
+}
+/* Home's is over a board that is narrower than the window: it is as wide as every other's. */
+[data-next] .vh-page .vh-top.vh-top {
+  inset: 6px calc(50% - 50vw) auto;
+  padding: 0 var(--bar-side);
+}
+[data-next] .vh-top .vp-top.vp-top {
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+[data-next] .vh-top .vp-brand {
+  padding: 0;
+}
+[data-next] .vh-top .bar-places.bar-places {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.bar-places {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.bar-place {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--hb-soft, var(--vn-color-ink-secondary));
+  font: inherit;
+  font-size: var(--vn-type-meta-size);
+  font-weight: var(--vn-font-weight-emphasis);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bar-place[aria-current] {
+  background: var(--vn-color-card-tile);
+  color: var(--hb-ink, var(--vn-color-ink-primary));
+}
+.bar-place[aria-current='page'] {
+  cursor: default;
+}
+.bar-place:is(:hover, :focus-visible) {
+  color: var(--hb-ink, var(--vn-color-ink-primary));
+}
+.bar-place:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+/* Something came to it since it was last open. */
+.bar-place[data-fresh]::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vn-color-warm-you);
+}
+/* What one is in, by its name, with the way to the others. */
+:root[data-next-room] .bar .project-name {
+  max-width: 26ch;
+  margin-left: 6px;
+  overflow: visible;
+}
+:root[data-next-room] .bar-pick .project-name-open {
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px 0 15px;
+  border-radius: 18px;
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-meta-size);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+:root[data-next-room] .bar-pick .project-name-open:is(:hover, [aria-expanded='true']) {
+  background: var(--vn-color-mark-work);
+}
+.menu.pick-menu {
+  width: 268px;
+}
+/* Where there isn't the width for all of it whole, her name goes first, for her mark says it; then a long name of a project is shorter, and the sections
+   are turned under the hand (studio/ViewNav.tsx). Where one can go is always whole. */
+@media (min-width: 761px) and (max-width: 1240px) {
+  :root[data-next-room] .bar .mark-word {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  :root[data-next-room] .bar .project-name {
+    max-width: 17ch;
+    margin-left: 0;
+  }
+  :root[data-next-room] .bar .view-nav {
+    margin-left: 4px;
+  }
+  .bar-place {
+    padding-inline: 11px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  :root[data-next-room] .bar .invite-label {
+    display: none;
+  }
+}
+/* On a phone, in the projects the first row says which one it is, and where else one can go is in its menu: under it are the sections. Elsewhere there
+   is only the row of places. */
+.pick-places {
+  display: none;
+}
+@media (max-width: 760px) {
+  :root[data-next-room] .places:has(.view-nav) {
+    --topbar: 92px;
+  }
+  :root[data-next-room][data-theme] .topbar.topbar.bar {
+    flex-wrap: nowrap;
+    gap: 0 8px;
+  }
+  :root[data-next-room][data-theme] .topbar.topbar.bar:has(.view-nav) {
+    flex-wrap: wrap;
+  }
+  :root[data-next-room] .bar .mark-word {
+    display: none;
+  }
+  :root[data-next-room] .bar .project-name {
+    flex: 1;
+    max-width: none;
+    margin-left: 0;
+  }
+  :root[data-next-room][data-theme] .bar .topbar-end.topbar-end {
+    gap: 6px;
+  }
+  .bar:has(.bar-pick) .bar-places {
+    display: none;
+  }
+  .bar-place {
+    padding-inline: 10px;
+  }
+  .bar .view-nav {
+    margin-left: 0;
+  }
+  [data-next] .vh-page[data-board] .bar-places.bar-places {
+    justify-content: flex-end;
+    margin-right: 10px;
+  }
+  .pick-places {
+    display: contents;
+  }
+}
+@media (pointer: coarse) {
+  .bar-place,
+  :root[data-next-room] .bar-pick .project-name-open {
+    min-height: 40px;
+    border-radius: 20px;
+  }
+}

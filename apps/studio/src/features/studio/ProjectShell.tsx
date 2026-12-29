@@ -10,7 +10,19 @@ import { Icon, SwapLabel, Tip } from '@sophia/ui'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { projectTitle, useDocumentTitle } from '../../app/document-title.ts'
-import { exploreResultPath, routePath, type ExploreResultAddress, type View, viewsShown } from '../../app/route.ts'
+import {
+  allOf,
+  exploreResultPath,
+  routePath,
+  type AllView,
+  type ExploreResultAddress,
+  type Place,
+  type View,
+  viewsShown,
+} from '../../app/route.ts'
+import { inPilot } from '../../app/yours.ts'
+import { PlacesNav } from '../../app/PlacesNav.tsx'
+import type { PickProps } from './ProjectPick.tsx'
 import { CommandsHost } from '../../app/CommandsHost.tsx'
 import { NEXT } from '../../app/next.ts'
 import { WORK_PLACE } from '../../app/place-names.ts'
@@ -32,7 +44,7 @@ import { ArchivedLine } from './Archive.tsx'
 import { canInvite, useProjectMembership, type SheetContext } from '../access/useAccess.ts'
 import { WorkPassageDestination } from '../conversations/WorkPassageDestination.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
-import { isOrder, type Order } from '../../app/map.ts'
+import { isOrder, MAP, type Order } from '../../app/map.ts'
 import { useFoot } from '../map/foot.ts'
 import type { OpensProps } from '../map/Opens.tsx'
 import type { SectionStageProps } from '../map/SectionStage.tsx'
@@ -310,6 +322,8 @@ interface Props {
   onLeave: () => void
   /** Back to the projects, in Work: where a closed door sends you. */
   onWork: () => void
+  /** To any of the places, and to what is seen of all of the projects (docs/plans/navigation.md). */
+  places?: { go: (place: Place) => void; all: (all: AllView | null) => void; locked: boolean } | undefined
   onSignOut: () => void
   showRoleNotice?: (message: string) => void
   /** Out of sight while its call goes on: nothing here is on screen or takes a key. */
@@ -473,7 +487,8 @@ const viewCommands = (view: View, onShow: (view: View) => void) =>
     .filter((v) => v !== view)
     .map((v) => ({
       id: `view-${v}`,
-      words: `Go to ${VIEW_LABEL[v]}`,
+      // The pilot's rows say «Go» before them.
+      words: inPilot(VIEW_LABEL[v], `Go to ${VIEW_LABEL[v]}`),
       group: 'go' as const,
       also: VIEW_ALSO[v],
       run: () => onShow(v),
@@ -739,6 +754,7 @@ function ShellTitle(p: {
   identity: Identity
   room: ProjectRoom
   onWork: () => void
+  pick?: PickProps | undefined
 }) {
   const read = p.snapshot.data
   const title = read?.title ?? (Opens ? 'Your project' : doorOf(p.snapshot).blocked ? 'Unavailable' : 'Loading…')
@@ -748,7 +764,7 @@ function ShellTitle(p: {
     await p.room.leave()
     p.onWork()
   }
-  return <ProjectName title={title} role={role} projectId={p.projectId} identity={p.identity} onLeft={onLeft} />
+  return <ProjectName {...{ title, role, onLeft }} projectId={p.projectId} identity={p.identity} pick={p.pick} />
 }
 
 /**
@@ -800,12 +816,13 @@ function ProjectShellBody(props: ProjectShellBodyProps) {
     <CallKeptInReach room={room} background={!!props.background} elsewhere={props.elsewhere}>
       <div className="shell" data-view={view}>
         <ShellHead
-          title={<ShellTitle {...{ snapshot, membership, projectId, identity, room, onWork }} />}
+          title={<ShellTitle {...{ snapshot, membership, projectId, identity, room, onWork }} pick={pickOf(props)} />}
           state={shownConnection(connection, blocked, isStale(snapshot.error, loaded))}
           nav={<ViewNav {...{ projectId, view, onShow, waiting }} />}
           dock={dockAt.inHeader}
           share={shown && <HeadActions may={canInvite(membership)} projectId={projectId} go={{ invite, search }} />}
           {...{ loaded, blocked, checkedAt, account, onLeave, onWork }}
+          places={props.places}
         />
         <UnderTheBar shell={props} {...{ loaded, blocked, room, snapshot: snapshot.data }} />
         <CommandsHost onSearch={SEARCHABLE && shown ? search : undefined} />
@@ -857,6 +874,18 @@ function ShellHead({ state, checkedAt, loaded, blocked, nav, ...head }: ShellHea
   )
 }
 
+/** The way to every other project from here, at this same section; and to all of them. */
+const pickOf = ({ projectId, identity, view, places, onOpenProject }: Props): PickProps | undefined =>
+  MAP && places
+    ? {
+        identity,
+        on: projectId,
+        onProject: (id) => id !== projectId && onOpenProject?.({ projectId: id, view, report: null, hash: '' }),
+        onAll: () => places.all(allOf(view)),
+        onGo: places.go,
+      }
+    : undefined
+
 interface HeaderProps {
   /** The project's title: words, or for an admin a press that opens the project's menu (ProjectName). */
   title: React.ReactNode
@@ -873,6 +902,7 @@ interface HeaderProps {
   account: React.ReactNode
   onLeave: () => void
   onWork: () => void
+  places?: Props['places']
 }
 
 /** The head's actions: Search (A13, the vision flag's; A38, the search flag's), then Invite or the link to copy. */
@@ -905,7 +935,31 @@ function LazyInvite({ from, onClose }: { from: InviteFrom; onClose: () => void }
  * The path to the project, as the places name it: the mark goes home, Work to the projects. Both keep a call going:
  * the places' bar shows the room, with Leave one tap away.
  */
-function ProjectHeader({ title, connection: feed, nav, dock, share, account, onLeave, onWork }: HeaderProps) {
+/** At its left which project it is and what there is in it; at its right where one can go, as in every bar of the pilot (docs/plans/navigation.md). */
+function PilotHeader({ title, connection: feed, nav, dock, share, account, onLeave, places }: HeaderProps) {
+  const connection = feed.state
+  return (
+    <header className="topbar bar">
+      <button type="button" className="mark" onClick={onLeave} aria-label="Sophia, to Home">
+        <Mark live={connection === 'live'} />
+        <span className="mark-word">Sophia</span>
+      </button>
+      <h1 className="project-name">{title}</h1>
+      {nav}
+      <div className="topbar-end">
+        {dock}
+        {connection && <ConnectionPill connection={connection} checkedAt={feed.checkedAt} />}
+        {share}
+        {places && <PlacesNav at="work" inside locked={places.locked} onGo={places.go} />}
+        {account}
+      </div>
+    </header>
+  )
+}
+
+function ProjectHeader(props: HeaderProps) {
+  if (MAP) return <PilotHeader {...props} />
+  const { title, connection: feed, nav, dock, share, account, onLeave, onWork } = props
   const home = 'Home'
   const connection = feed.state
   return (

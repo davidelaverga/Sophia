@@ -4997,6 +4997,16 @@ button.contribution-quote:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Where what is found is, after its name. */
+.palette-of {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--type-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .palette-none {
   margin: 0;
   padding: 10px 8px 12px;

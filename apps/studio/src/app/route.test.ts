@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  ALL_VIEWS,
+  allAt,
   buildReviewPath,
   exploreResultPath,
   HOME,
@@ -33,6 +35,12 @@ describe('route', () => {
     assert.deepEqual(parseRoute(`/projects/${P}`), project('studio'))
     assert.deepEqual(parseRoute(`/p/${P.toUpperCase()}/work/`), project('work'))
     assert.deepEqual(parseRoute('/work/'), { ...HOME, place: 'work' })
+    // What is seen of all of them has an address of its own, by the name its section has; any other is nowhere.
+    assert.equal(allAt('/work/tasks'), 'work')
+    assert.equal(allAt('/work/knowledge/'), 'knowledge')
+    assert.equal(allAt('/work/studio'), undefined)
+    for (const all of ALL_VIEWS) assert.equal(allAt(routePath({ ...HOME, place: 'work', all })), all)
+    assert.deepEqual(parseRoute('/work/studio'), HOME)
   })
 
   it('round-trips exact review links outside the project shell and closes malformed review links', () => {

@@ -18,6 +18,7 @@ import { shortName } from '../../features/voice/room-view.ts'
 import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
 import { lockedBy, type Lock } from '../../features/personal/lock.ts'
 import { Mark } from '../../app/Mark.tsx'
+import { PlacesNav } from '../../app/PlacesNav.tsx'
 import { Lands } from '../../app/passage.ts'
 import { useOnline } from '../../features/personal/online.ts'
 import { useLatestEpoch } from '../../features/personal/usePersonal.ts'
@@ -34,7 +35,6 @@ import {
   BACK_TO_ROOM,
   inCallWords,
   LOCK_NOW,
-  HOME_LABEL,
   PERSONAL_LABEL,
   PLACES_NAME,
   PROJECTS_LABEL,
@@ -112,6 +112,26 @@ interface Top {
 /** Her name beside her mark, as the bar of today's Studio says it. */
 const BRAND_WORD = 'Sophia'
 
+/** Without the one room the pilot's Home names them itself. */
+function TodaysPlaces({ onGo, home }: Pick<Top, 'onGo'> & { home: ReturnType<typeof todaysHomeChoice> }) {
+  return (
+    <nav className="vp-places" aria-label={PLACES_NAME}>
+      {(['work', 'personal'] as const).map((place) => (
+        <button key={place} type="button" className="vp-link" data-place={place} onClick={() => onGo(place)}>
+          {place === 'work' ? PROJECTS_LABEL : PERSONAL_LABEL}
+        </button>
+      ))}
+      {home.kind === 'button' ? (
+        <button type="button" className="vp-link" onClick={leaveNext}>
+          {home.label}
+        </button>
+      ) : (
+        <span className="vp-words">{home.text}</span>
+      )}
+    </nav>
+  )
+}
+
 function Places({ onGo, account, inCall, onLock }: Top) {
   const home = todaysHomeChoice(inCall)
   return (
@@ -120,25 +140,7 @@ function Places({ onGo, account, inCall, onLock }: Top) {
         <Mark size={24} />
         <span className="vp-brand-word">{BRAND_WORD}</span>
       </span>
-      <nav className="vp-places" aria-label={PLACES_NAME}>
-        {ONE_ROOM && (
-          <span className="vp-link" aria-current="page">
-            {HOME_LABEL}
-          </span>
-        )}
-        {(ONE_ROOM ? (['personal', 'work'] as const) : (['work', 'personal'] as const)).map((place) => (
-          <button key={place} type="button" className="vp-link" data-place={place} onClick={() => onGo(place)}>
-            {place === 'work' ? PROJECTS_LABEL : PERSONAL_LABEL}
-          </button>
-        ))}
-        {home.kind === 'button' ? (
-          <button type="button" className="vp-link" onClick={leaveNext}>
-            {home.label}
-          </button>
-        ) : (
-          <span className="vp-words">{home.text}</span>
-        )}
-      </nav>
+      {ONE_ROOM ? <PlacesNav at="home" onGo={onGo} className="vp-places" /> : <TodaysPlaces {...{ onGo, home }} />}
       <div className="vp-account">
         {onLock && (
           <button type="button" className="vp-link" onClick={onLock}>

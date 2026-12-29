@@ -14,13 +14,22 @@ interface Props {
   onAsk?: ((question: string) => void) | undefined
   /** It is asked in the room's chat, and not from here. */
   inRoom: boolean
+  /** What is looked in is all of their projects. */
+  inAll: boolean
   /** The goal a question would be asked about; null asks about the project. */
   about: string | null
   asking: AskState
   field: RefObject<HTMLInputElement | null>
 }
 
-export function MapField({ seek, onOpen, onAsk, inRoom, about, asking, field }: Props) {
+/** What it is called, by what can be done in it. */
+function namesOf(canAsk: boolean, inAll: boolean) {
+  if (canAsk) return { 'aria-label': 'Find something on the map, or ask Sophia', placeholder: 'Find, or ask Sophia' }
+  if (inAll) return { 'aria-label': 'Find something in all projects', placeholder: 'Find in all projects' }
+  return { 'aria-label': 'Find something on the map', placeholder: 'Find on the map' }
+}
+
+export function MapField({ seek, onOpen, onAsk, inRoom, about, asking, field, inAll }: Props) {
   const { words, onWords, choices, index, move } = seek
   const list = useId()
   const sending = asking.status === 'sending'
@@ -58,8 +67,7 @@ export function MapField({ seek, onOpen, onAsk, inRoom, about, asking, field }: 
           aria-expanded={listed}
           aria-controls={list}
           aria-activedescendant={listed ? `${list}-${String(index)}` : undefined}
-          aria-label={onAsk ? 'Find something on the map, or ask Sophia' : 'Find something on the map'}
-          placeholder={onAsk ? 'Find, or ask Sophia' : 'Find on the map'}
+          {...namesOf(onAsk !== undefined, inAll)}
           autoComplete="off"
           value={words}
           readOnly={sending}

@@ -31,7 +31,7 @@ import {
   type Narrowing,
 } from './updates-view.ts'
 import { ago, clock, dayOf, sameDay } from '../../app/time-words.ts'
-import { SEEN_HELP, seenWords, useMarkSeen } from './mark-seen.ts'
+import { SEEN_HELP, seenWords, useMarkSeen, type UpTo } from './mark-seen.ts'
 import { linesOf, rememberSaid } from './since-said.ts'
 import { useArrival, useProjectGo } from '../studio/project-go.tsx'
 
@@ -184,7 +184,7 @@ function DigestBody({ digest, projectId, identity, me }: Omit<SinceProps, 'curso
   // A window with more after it is marked seen even with nothing listed in it: that is how the next one is read (A34).
   const markable = any || digest.more
   const lead = digestLead(digest)
-  const seen = useMarkSeen(projectId, identity)
+  const seen = useMarkSeen(identity)
   const go = useLineGo()
   // Shown here, line by line: Home doesn't then tell this person what they just read (home-since-you-looked.md).
   useEffect(() => {
@@ -200,7 +200,7 @@ function DigestBody({ digest, projectId, identity, me }: Omit<SinceProps, 'curso
       {any && sections.length === 0 && (
         <p className="sheet-lead">Nothing of that kind, or by them, since you last looked.</p>
       )}
-      {markable && <MarkSeen seen={seen} sequence={digest.toSequence} />}
+      {markable && <MarkSeen seen={seen} projectId={projectId} sequence={digest.toSequence} />}
     </>
   )
 }
@@ -209,7 +209,7 @@ function DigestBody({ digest, projectId, identity, me }: Omit<SinceProps, 'curso
  * Mark as seen, with what it clears: its tip on hover, and its description for every reader, since a tip hides on touch
  * and at 760 px or less. The description stands beside the button, so the button's name stays its words.
  */
-function MarkSeen({ seen, sequence }: { seen: ReturnType<typeof useMarkSeen>; sequence: string }) {
+function MarkSeen({ seen, ...upTo }: UpTo & { seen: ReturnType<typeof useMarkSeen> }) {
   const help = useId()
   return (
     <div className="recap-acts">
@@ -218,7 +218,7 @@ function MarkSeen({ seen, sequence }: { seen: ReturnType<typeof useMarkSeen>; se
         className="pill has-tip"
         aria-describedby={help}
         aria-disabled={seen.isPending || undefined}
-        onClick={() => !seen.isPending && seen.mutate(sequence)}
+        onClick={() => !seen.isPending && seen.mutate([upTo])}
       >
         Mark as seen
         <Tip label={SEEN_HELP} align="start" />

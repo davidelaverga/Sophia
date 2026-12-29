@@ -14,13 +14,15 @@ import type { Changes } from './use-changes.ts'
 import { HeadAbove, HeadNear } from './AboveView.tsx'
 import type { GoalNow } from './held-up.ts'
 import type { At } from './use-chart.ts'
-import { SEEN_HELP, seenWords, useMarkSeen } from '../updates/mark-seen.ts'
+import { SEEN_HELP, seenWords, useMarkSeen, type UpTo } from '../updates/mark-seen.ts'
 import { ALL, type Where } from './use-where.ts'
 import { useLampOf } from './world/lamp.ts'
 
 export interface TasksRead {
   state: 'here' | 'reading' | 'failed'
   retry: (() => void) | undefined
+  /** What is read is all of their projects. */
+  ofAll: boolean
 }
 
 interface TopProps {
@@ -39,10 +41,9 @@ interface TopProps {
   /** The goal whose pile one has gone down to. */
   near: GoalNow | null
   /** What Updates has: how much is new, and up to where the project has it. */
-  news: { count: number; sequence: string | null }
+  news: { count: number; upTo: readonly UpTo[] }
   /** That nothing is new is said where the last of it stands. */
   last: boolean
-  projectId: string
   identity: Identity
 }
 
@@ -142,20 +143,21 @@ function Path({ order, land, whole, press, open, says }: PathProps) {
   )
 }
 
-interface NewsProps extends Pick<TopProps, 'projectId' | 'identity'> {
+interface NewsProps extends Pick<TopProps, 'identity'> {
   count: number
-  sequence: string | null
+  /** Nothing where no record is kept of it, or it isn't read. */
+  upTo: readonly UpTo[]
   /** What this device saw change is seen too. */
   onSeen: () => void
 }
 
 /** What is new, once it is seen, goes back to its place; and where nothing is, that is said. */
-function News({ count, sequence, projectId, identity, onSeen }: NewsProps) {
-  const seen = useMarkSeen(projectId, identity)
+function News({ count, upTo, identity, onSeen }: NewsProps) {
+  const seen = useMarkSeen(identity)
   const help = useId()
   if (count === 0) return <p className="map-tasks">Nothing new since you last looked.</p>
   // Where the project keeps no record of it there is only what this device saw.
-  const mark = () => (sequence === null ? onSeen() : seen.mutate(sequence, { onSuccess: onSeen }))
+  const mark = () => (upTo.length === 0 ? onSeen() : seen.mutate(upTo, { onSuccess: onSeen }))
   return (
     <>
       <button
@@ -216,15 +218,23 @@ function Changed({ back, again, end }: Changes) {
 }
 
 /** Without its tasks a goal looks as if it had none: while they aren't here, that is said where what waits would be. */
-function TasksSaid({ state, retry }: TasksRead) {
+const SAID = {
+  one: { reading: 'Reading the tasks…', failed: 'The tasks couldn’t be read, so they’re not on the map.' },
+  all: {
+    reading: 'Reading your projects…',
+    failed: 'Not all of your projects could be read, so some of this is missing.',
+  },
+}
+function TasksSaid({ state, retry, ofAll }: TasksRead) {
+  const says = SAID[ofAll ? 'all' : 'one']
   if (state === 'here') return null
   return (
     <p className="map-tasks" role="status" data-state={state}>
       {state === 'reading' ? (
-        'Reading the tasks…'
+        says.reading
       ) : (
         <span>
-          The tasks couldn’t be read, so they’re not on the map.{' '}
+          {says.failed}{' '}
           {retry && (
             <button type="button" className="text-button" onClick={retry}>
               Try again

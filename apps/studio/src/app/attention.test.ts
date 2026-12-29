@@ -33,6 +33,7 @@ describe('the attention flag (A15, A34)', () => {
   it('is read only where Home’s needs, the Updates view and Home’s word of it are shown', () => {
     assert.deepEqual(readers(src).toSorted(), [
       'app/SignedIn.tsx',
+      'features/map/use-all.ts',
       'features/map/use-digest.ts',
       'features/personal/useNeeds.ts',
       'features/personal/useSinceNews.ts',
@@ -59,7 +60,13 @@ describe('the attention flag (A15, A34)', () => {
   it('reads what changed for Updates on the project’s canvas, only while that section or Map is open, under the same flags', () => {
     assert.deepEqual(uses('features/map/use-digest.ts'), ['const serves = VISION || ATTENTION'])
     assert.match(read('features/map/use-digest.ts'), /enabled: shows && serves,/)
-    assert.match(read('features/map/ProjectMap.tsx'), /shows: order === 'updates' \|\| order === 'map',/)
+    assert.match(
+      read('features/map/ProjectMap.tsx'),
+      /const shows = !all && \(order === 'updates' \|\| order === 'map'\)/,
+    )
+    // And of all of the projects together, only while that is open.
+    assert.deepEqual(uses('features/map/use-all.ts'), ['const SERVES = VISION || ATTENTION'])
+    assert.match(read('features/map/use-all.ts'), /enabled: shows && SERVES,/)
   })
 
   it('opens the Updates view, in the nav, the commands and the address, and nothing else of the project', () => {

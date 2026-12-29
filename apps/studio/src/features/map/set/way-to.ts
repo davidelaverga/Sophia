@@ -2,4 +2,4 @@
 import type { Order } from '../../../app/map.ts'
 
 export const linkTo = (order: Order) =>
-  document.querySelector<HTMLAnchorElement>(`.view-nav a[href*="/${order}"]:not([aria-current])`)
+  document.querySelector<HTMLAnchorElement>(`.view-nav a[data-thumb="${order}"]:not([aria-current])`)

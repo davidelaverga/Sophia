@@ -53,11 +53,23 @@ export const shownView = (
 export const PLACES = ['home', 'personal', 'work'] as const
 export type Place = (typeof PLACES)[number]
 
+/**
+ * What of all of a person's projects is seen together (docs/plans/navigation.md), by the section of one that shows the same; and how each is called in an
+ * address. Where there is no room to show it in (app/map.ts) there is only the list of them.
+ */
+export const ALL_VIEWS = ['work', 'knowledge', 'updates'] as const
+export type AllView = (typeof ALL_VIEWS)[number]
+const ALL_IN: Readonly<Record<AllView, string>> = { work: 'tasks', knowledge: 'knowledge', updates: 'updates' }
+/** The section of all of them that shows what this one of a project does; none for one that is a project's own. */
+export const allOf = (view: View): AllView | null => ALL_VIEWS.find((v) => v === view) ?? null
+
 export interface Route {
   projectId: string | null
   view: View
   /** Where the person is outside a project; a project lives in Work. */
   place: Place
+  /** Of all of their projects, what is seen together; absent for the list of them. */
+  all?: AllView
   buildReview?: BuildReviewAddress | null
   /** Null is an incomplete Explore address inside a known project. */
   exploreResult?: ExploreResultAddress | null | undefined
@@ -89,6 +101,10 @@ const PROJECT_VIEW = new RegExp(`^/p/(${UUID})(?:/([a-z]+))?/?$`, 'i')
 /** Links shared before S1-04 (/projects/<id>) keep working. */
 const LEGACY_PROJECT = new RegExp(`^/projects/(${UUID})/?$`, 'i')
 const PLACE_PATH = /^\/(personal|work)\/?$/
+const ALL_PATH = /^\/work\/([a-z]+)\/?$/
+/** What of all projects an address names. */
+export const allAt = (pathname: string): AllView | undefined =>
+  ALL_VIEWS.find((v) => ALL_IN[v] === ALL_PATH.exec(pathname)?.[1])
 
 const isView = (value: string | undefined): value is View => VIEWS.some((v) => v === value)
 const isPlace = (value: string | undefined): value is Place => PLACES.some((p) => p === value)
@@ -147,7 +163,9 @@ export function parseRoute(pathname: string): Route {
   const legacy = LEGACY_PROJECT.exec(pathname)
   if (legacy?.[1]) return project(legacy[1], 'studio')
   const place = PLACE_PATH.exec(pathname)?.[1]
-  return isPlace(place) ? { ...HOME, place } : HOME
+  if (isPlace(place)) return { ...HOME, place }
+  const all = allAt(pathname)
+  return all ? { ...HOME, place: 'work', ...(MAP && { all }) } : HOME
 }
 
 /**
@@ -183,12 +201,14 @@ export function routePath({
   projectId,
   view,
   place,
+  all,
   buildReview,
   exploreResult,
 }: {
   projectId: string | null
   view: View
   place?: Place
+  all?: AllView | undefined
   buildReview?: BuildReviewAddress | null
   exploreResult?: ExploreResultAddress | null | undefined
 }): string {
@@ -196,7 +216,12 @@ export function routePath({
   if (projectId && view === 'studio' && exploreResult !== undefined)
     return exploreResult?.projectId === projectId ? exploreResultPath(exploreResult) : explorePath(projectId)
   if (projectId) return `/p/${projectId}/${view}`
-  return !place || place === 'home' ? '/' : `/${place}`
+  return placePath(place, all)
+}
+
+function placePath(place: Place = 'home', all?: AllView): string {
+  if (place === 'work' && all) return `/work/${ALL_IN[all]}`
+  return place === 'home' ? '/' : `/${place}`
 }
 
 /**

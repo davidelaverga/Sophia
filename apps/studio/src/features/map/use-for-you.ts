@@ -7,11 +7,14 @@ import { tellForYou } from '../../app/for-you.ts'
 import { useTasksOf } from '../home/tasks-of.ts'
 import { yoursOn, type Island } from './map-model.ts'
 
-export function useForYouTold(projectId: string, identity: Identity, islands: readonly Island[]): void {
-  const todos = useTasksOf(projectId, identity, true)
+/** `projectId`: none where what is seen is of all of them. */
+export function useForYouTold(projectId: string | null, identity: Identity, islands: readonly Island[]): void {
+  const todos = useTasksOf(projectId ?? '', identity, projectId !== null)
   const me = tokenSubject(identity.token)
   const own = todos.filter((t) => me !== null && t.owner === me && t.doneAt === null).length
   const count = yoursOn(islands).filter(({ piece }) => piece.todo === undefined).length + own
-  useEffect(() => tellForYou(projectId, count), [projectId, count])
-  useEffect(() => () => tellForYou(projectId, null), [projectId])
+  useEffect(() => {
+    if (projectId !== null) tellForYou(projectId, count)
+  }, [projectId, count])
+  useEffect(() => () => (projectId === null ? undefined : tellForYou(projectId, null)), [projectId])
 }

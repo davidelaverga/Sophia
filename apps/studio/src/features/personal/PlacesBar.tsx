@@ -2,10 +2,13 @@
 // account), so the two halves share one bar: the mark goes home; the switch shows the three places, all visible, with
 // Personal's padlock when it is shut; on the right, the room you're in (back to it, its switches, Leave), who can see
 // where you are (nothing at home, where the line with the lock says it), and your account.
+import type { ReactNode } from 'react'
 import { Icon, Tip, Segmented, usePopover } from '@sophia/ui'
 import { AccountMenu, type AccountActions } from '../../app/AccountMenu.tsx'
 import { CommandsHost } from '../../app/CommandsHost.tsx'
 import type { Identity } from '../../app/dev-identity.ts'
+import { MAP } from '../../app/map.ts'
+import { PlacesNav } from '../../app/PlacesNav.tsx'
 import type { Place } from '../../app/route.ts'
 import { CallPill, CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
 import { DOCK } from '../voice/dock-words.ts'
@@ -25,6 +28,10 @@ interface Props {
   call: InCall | null
   chip: { open: boolean; set: (open: boolean) => void }
   actions: AccountActions & { go: (place: Place) => void; lockNow: () => void }
+  /** What there is here, at the left (docs/plans/navigation.md): the pilot's. */
+  here?: ReactNode
+  /** Not at the first page of the place, which is gone to from here too. */
+  inside?: boolean
 }
 
 const SWITCH: ReadonlyArray<{ place: Place; name: string; key: string }> = [
@@ -128,12 +135,34 @@ function PrivacyChip({ place, chip, onLock, onPrivacy }: ChipProps) {
 export function PlacesBar(props: Props) {
   return (
     <>
-      <PlacesHeader {...props} />
+      {MAP ? <Bar {...props} /> : <PlacesHeader {...props} />}
       {/* The palette and the index of keys, here as in a project (docs/plans/places-commands.md). Beside the bar, not
           in it: the bar's backdrop-filter holds fixed children to its own 48 px, so the veil would dim the bar alone
           (Codex on #243). */}
       <CommandsHost />
     </>
+  )
+}
+
+/** At its left what there is here, and at its right where one can go, always in the same place (docs/plans/navigation.md). */
+function Bar({ place, inside, locked, newInWork, identity, call, chip, actions, here }: Props) {
+  return (
+    <header className="topbar places-bar bar">
+      <button type="button" className="mark" aria-label="Sophia, to Home" onClick={() => actions.go('home')}>
+        <Mark />
+        <span className="mark-word">Sophia</span>
+      </button>
+      {here}
+      <div className="topbar-end">
+        {place === 'personal' && (
+          <PrivacyChip place={place} chip={chip} onLock={actions.lockNow} onPrivacy={actions.privacy} />
+        )}
+        <PlacesNav at={place} inside={inside === true} locked={locked} fresh={newInWork} onGo={actions.go} />
+        <CallInReach.Provider value={call && <CallPillSwitches call={call} />}>
+          <AccountMenu identity={identity} where="places" actions={actions} />
+        </CallInReach.Provider>
+      </div>
+    </header>
   )
 }
 
