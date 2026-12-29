@@ -28,7 +28,7 @@
   border-radius: 16px;
   background: var(--hb-act);
   color: var(--hb-ink);
-  font-size: 14.5px;
+  font-size: 15px;
 }
 .wi .wi-own > p.form-error {
   color: var(--hb-stop);
@@ -47,7 +47,7 @@
   background: var(--hb-act);
   box-shadow: none;
   color: var(--hb-ink);
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;

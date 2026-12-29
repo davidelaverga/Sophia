@@ -5,7 +5,7 @@
 // known, and a choice recorded once, with no way back. The words are the Work view's own, so the same thing reads the
 // same in both places.
 import type { WorkReceipt } from '@sophia/contracts'
-import { UNCONFIRMED } from '../../features/work/planning/answer-said.ts'
+import { SAVED, SENDING, UNCONFIRMED } from '../../features/work/planning/answer-said.ts'
 import type { Disposition } from '../../features/work/planning/answers.ts'
 import type { BoardDecision, BoardView } from '../../features/work/planning/board-view.ts'
 import { actionable, latestDecisions } from '../../features/work/planning/plan.ts'
@@ -52,8 +52,8 @@ export const CHOICES_COMING = 'Getting your choices'
 
 /** What is said under the choices, in the Work view's words. A denial names no one here: Home has no names to give. */
 export const DECISION_SAID: Record<Disposition | 'sending', string> = {
-  sending: 'Sending your choice…',
-  recorded: 'Your choice is recorded. The plan is updating.',
+  sending: SENDING,
+  recorded: `${SAVED} The plan is updating.`,
   conflict: 'This decision changed. Nothing was chosen; review the current choices.',
   denied: 'That was refused, so nothing changed.',
   expired: 'This decision expired. Nothing was chosen.',

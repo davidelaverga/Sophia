@@ -2,8 +2,9 @@
 // date, when the feed last heard from the project, in the app's words for a live reading (time-words.ts). The time is
 // read as the pointer or the keyboard's focus comes onto the pill: nothing re-renders every second for it. The help is
 // the kit's tip, shown on hover and on keyboard focus, and the pill's description (hand-and-sync-announced.md).
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Tip } from '@sophia/ui'
+import { linkNow, onLink } from '../../api/going.ts'
 import { ago } from '../../app/time-words.ts'
 import { WAY } from '../../app/way.ts'
 import type { Connection } from './useProjectFeed.ts'
@@ -16,6 +17,8 @@ const CONNECTION: Record<Connection, string> = {
   resyncing: 'Catching up',
   denied: 'No access',
 }
+
+const OFFLINE = 'Offline'
 
 /** «Up to date · checked 6 s ago» once the feed has heard from the project; every other state says only its word. */
 function connectionHelp(connection: Connection, checkedAt: number | null, now: number): string {
@@ -71,7 +74,9 @@ export function ConnectionPill(props: Props) {
 function Pill({ connection, checkedAt }: Props) {
   const { askedAt, handlers } = useAskedAt()
   const id = useId()
-  const word = CONNECTION[connection]
+  // While there is no connection nothing is being tried: it is said as at the page's foot (next/room-look/Goes.tsx).
+  const offline = useSyncExternalStore(onLink, () => linkNow().is === 'offline')
+  const word = offline ? OFFLINE : CONNECTION[connection]
   const help = askedAt === null ? word : connectionHelp(connection, checkedAt(), askedAt)
   return (
     // Reached by keyboard and named by its word. The help, read as the focus arrives as the pointer's is on hover, is

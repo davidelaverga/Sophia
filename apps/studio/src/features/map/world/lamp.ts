@@ -43,7 +43,25 @@ function lampAt(el: HTMLElement): Lamp | null | undefined {
     }
   // The Studio's says so a moment after it is there: until then it is only its stage, and she is nowhere on it yet.
   if (el.matches('.light')) return undefined
-  return { x: left + width / 2, y: top + height / 2, r: Math.min(width, height) / 2 }
+  // She is drawn there herself, once the room has brought her (HerLamp.tsx).
+  return { x: left + width / 2, y: top + height / 2, r: Math.min(width, height) / 2, whole: isThere(el) }
+}
+
+/** So long the room takes to bring her, and she to be the page's own from then on. */
+const BRINGS = { takes: 1150, fades: 300 }
+const isThere = (el: HTMLElement) => el.dataset['here'] === 'whole'
+function brings(el: HTMLElement, again: () => void): () => void {
+  if (el.matches('.light')) return () => undefined
+  const near = setTimeout(() => (el.dataset['here'] = ''), BRINGS.takes)
+  const whole = setTimeout(() => {
+    el.dataset['here'] = 'whole'
+    again()
+  }, BRINGS.takes + BRINGS.fades)
+  return () => {
+    clearTimeout(near)
+    clearTimeout(whole)
+    delete el.dataset['here']
+  }
 }
 
 /** Its place moved without a word of it: it is there. */
@@ -86,6 +104,7 @@ function hold(el: HTMLElement): () => void {
   window.addEventListener('resize', again)
   el.addEventListener('animationend', again)
   const left = onLanded(again)
+  const brought = brings(el, again)
   return () => {
     has()
     says.disconnect()
@@ -94,6 +113,7 @@ function hold(el: HTMLElement): () => void {
     window.removeEventListener('resize', again)
     el.removeEventListener('animationend', again)
     left()
+    brought()
     if (place !== el) return
     place = null
     // The page's own orb went with its section: the room's is seen again, from there.

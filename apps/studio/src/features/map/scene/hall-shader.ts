@@ -181,8 +181,9 @@ uniform vec4 u_sheet;
 uniform float u_time3;
 uniform vec4 u_voices[${String(VOICES)}];
 uniform vec4 u_chairs[${String(CHAIRS_AT)}];
-/** How far it is into the night, 0…1. */
+/** How far it is into the night, 0…1; and what her light is now. */
 uniform float u_dark;
+uniform vec3 u_herself;
 out vec4 colour;
 
 /** Whether this is of the place that is pointed at: the board, the table, the shelves or the windows. */
@@ -238,7 +239,7 @@ void main() {
   // Nor is what hangs over the table before what lies on it.
   if ((u_eye3.z > 2.3 || v_cut > 0.5) && v_at.z > 2.35 && dot(v_at.xy, v_at.xy) < 9.0 && v_at.z < u_eye3.z + 1.6) discard;
   float away = u_soft * 2.6;
-  vec3 hue = lin(u_sophia) / max(max(lin(u_sophia).r, lin(u_sophia).g), lin(u_sophia).b);
+  vec3 hue = lin(u_herself) / max(max(lin(u_herself).r, lin(u_herself).g), lin(u_herself).b);
   vec3 her = mix(vec3(1.0), hue, 0.3 + 0.35 * u_gives.z) * u_gives.z;
   // Where a chair isn't, its shadow isn't either: the light there is that of the floor behind it; and it has one where it is.
   float gone = 0.0, under = 0.0;

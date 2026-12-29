@@ -145,7 +145,7 @@
   }
   & :is(.contribution-at, .chat-at) {
     margin: 0;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 400;
   }
   & .contribution-text {

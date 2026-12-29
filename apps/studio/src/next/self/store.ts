@@ -3,12 +3,11 @@
 import { useSyncExternalStore } from 'react'
 import { goesWithAccount } from '../../app/own-things.ts'
 import type { Near } from '../../features/personal/face/told.ts'
-import type { Runs } from './feels.ts'
+import type { Mode, Runs } from '../../features/light/her/feels.ts'
 import type { Taste } from './taste.ts'
 import type { Thing, Where, Who } from './types.ts'
 
-export type Mode =
-  'rest' | 'listen' | 'think' | 'speak' | 'write' | 'check' | 'wait' | 'stuck' | 'offline' | 'stopped' | 'yours'
+export type { Mode } from '../../features/light/her/feels.ts'
 export interface Act {
   label: string
   run: () => void

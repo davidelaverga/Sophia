@@ -115,9 +115,6 @@
   --vn-shadow-self-unsure: inset 0 0 0 2px var(--hb-stop);
   --vn-shadow-self-no: inset 0 0 0 2px var(--hb-stop), var(--vn-shadow-self-up);
   --vn-shadow-self-ghost: inset 0 0 0 1.5px var(--self-yours);
-  /* What fills a pill under the pointer: her colour, as much of it as is seen on paper, and on ink. */
-  --self-drop: color-mix(in oklab, var(--hb-hers) 17%, var(--hb-paper));
-  --self-drop-dark: color-mix(in oklab, var(--hb-hers) 72%, var(--hb-ink));
   --vn-motion-duration-self-press: 200ms;
   --vn-motion-duration-self-lifts: 250ms;
   --vn-motion-duration-self-word: 300ms;
@@ -172,9 +169,6 @@
   --self-came: rgb(150 130 255 / 0.2);
   --self-day: rgb(255 255 255 / 0.06);
   --self-track: rgb(255 255 255 / 0.18);
-  /* A light pill has dark words by night as well: what fills it stays light. */
-  --self-drop: color-mix(in oklab, var(--hb-hers) 34%, var(--hb-ink));
-  --self-drop-dark: color-mix(in oklab, var(--hb-hers) 40%, var(--hb-paper));
   --self-peach: #46331f;
   --self-mint: #1c3d30;
   --self-note: #352d1c;

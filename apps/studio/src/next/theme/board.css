@@ -20,8 +20,8 @@
   --hb-stop: #b0325b;
   --hb-receipt: rgb(255 255 255 / 0.62);
   /* Sophia's corner of what comes first, and her own in their space. */
-  --hb-corner: radial-gradient(circle at 6px 6px, rgb(125 104 236 / 0.24), transparent 190px);
-  --hb-corner-large: radial-gradient(circle at 18px 14px, rgb(125 104 236 / 0.27), transparent 250px);
+  --hb-corner: radial-gradient(circle at 6px 6px, rgb(var(--feels, 125 104 236) / 0.24), transparent 190px);
+  --hb-corner-large: radial-gradient(circle at 18px 14px, rgb(var(--feels, 125 104 236) / 0.27), transparent 250px);
   /* What one writes in, and what slides. */
   --hb-knob: #ffffff;
   --vn-shadow-board-field: inset 0 0 0 1.5px rgb(30 28 44 / 0.15);
@@ -149,8 +149,8 @@
   --hb-live-words: #8fe6bd;
   --hb-track: #3d414f;
   --hb-knob: #f4f3f0;
-  --hb-corner: radial-gradient(circle at 6px 6px, rgb(150 128 255 / 0.32), transparent 230px);
-  --hb-corner-large: radial-gradient(circle at 18px 14px, rgb(150 128 255 / 0.32), transparent 320px);
+  --hb-corner: radial-gradient(circle at 6px 6px, rgb(var(--feels, 150 128 255) / 0.34), transparent 230px);
+  --hb-corner-large: radial-gradient(circle at 18px 14px, rgb(var(--feels, 150 128 255) / 0.34), transparent 320px);
   --vn-shadow-board-field: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
   --vn-shadow-board-field-on: inset 0 0 0 2px #a797ff, 0 0 0 4px rgb(167 151 255 / 0.2);
   --vn-shadow-board-field-wrong: inset 0 0 0 2px #f59cb5;

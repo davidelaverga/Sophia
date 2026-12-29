@@ -238,7 +238,7 @@ button.hb-piece:is(:hover, :focus-visible) {
   background: var(--hb-act);
   color: var(--hb-ink);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 500;
   line-height: 1.2;
   text-wrap: balance;

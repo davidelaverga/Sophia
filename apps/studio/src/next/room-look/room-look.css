@@ -484,7 +484,7 @@
   .dock.dock .dock-under {
     padding-inline: 1px;
     display: block;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 500;
     line-height: 13px;
     letter-spacing: 0;
@@ -696,4 +696,55 @@
   &:not(:has(kbd)) {
     display: none;
   }
+}
+
+/* ── One look for one thing (docs/plans/one-sophia.md) ─────────────────────────────────────────────────────────────────────
+   A press has no line round it: it is told by its ground, as on Home and in every panel. */
+:root[data-next-room][data-theme] :is(.shell, .keys-tip) :is(.pill, .round) {
+  border-color: transparent;
+  box-shadow: none;
+}
+/* What had no more than its line gets a ground. */
+:root[data-next-room][data-theme]
+  :is(
+    .map-side .round,
+    .map-side .pill:not(.primary),
+    .keys-tip .round,
+    .room-stage:not([data-live]) .dock .round[aria-pressed='true']
+  ) {
+  background-color: var(--panel-filled);
+}
+/* What is hers or the way out keeps its colour, as its ground. */
+:root[data-next-room][data-theme] .shell .pill.warm {
+  background-color: color-mix(in srgb, var(--warm) 12%, transparent);
+}
+:root[data-next-room][data-theme] .shell .round.leave {
+  background-color: color-mix(in srgb, var(--rose) 13%, transparent);
+}
+/* An answer is the same press wherever it is given: on Home, on its task, on the map and in the brief. */
+:root[data-next-room][data-theme] :is(.plan-choices .pill.plan-choice, .above-card .pill, .hb .hb-act) {
+  height: 46px;
+  padding: 0 20px;
+  border-radius: 23px;
+  font-size: 15px;
+  font-weight: 500;
+}
+:root[data-next-room][data-theme] .plan-choices .pill.plan-choice {
+  border-color: transparent;
+  background: var(--panel-filled);
+  color: var(--panel-ink);
+}
+:root[data-next-room][data-theme] .plan-choices .pill.plan-choice[data-chosen] {
+  background: var(--panel-ink);
+  color: var(--panel-on-ink);
+}
+/* Figures and dates are said in the letters of all the rest; only what a machine reads has its own. */
+:root[data-next-room] .shell {
+  --mono: var(--sans);
+}
+:root[data-next-room] .shell :is(code, pre, kbd, samp) {
+  --mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+}
+:root[data-next-room][data-theme] .shell .plan-ask-due {
+  font-size: 13px;
 }

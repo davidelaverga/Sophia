@@ -48,6 +48,10 @@ const FEATURES = new Set([
   'features/conversation/pending-message.ts',
   'features/light/SophiaLight.tsx',
   'features/light/engine.ts',
+  // Sophia herself, one in all of the app.
+  'features/light/her/feels.ts',
+  'features/light/her/orb.ts',
+  'features/light/her/presence.ts',
   'features/explore/useNativeInteractive.ts',
   'features/explore/fixed-preview-frame.ts',
   'features/explore/preview-address.ts',

@@ -194,7 +194,7 @@
   border-radius: 26px;
   background-color: var(--panel-filled);
   color: var(--panel-ink);
-  font-size: 15.5px;
+  font-size: 15px;
   box-shadow: none;
 }
 .sheet-backdrop[data-grows] :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, .field) {
@@ -281,7 +281,7 @@
 }
 .sheet-backdrop[data-grows] .segmented button {
   height: 38px;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 
 /* ── Its rows: pressed whole, and one that goes on says so ── */
@@ -297,7 +297,7 @@
   border-radius: 16px;
   background: none;
   color: var(--panel-ink);
-  font-size: 15.5px;
+  font-size: 15px;
   line-height: 1.4;
   text-align: left;
   text-decoration: none;
@@ -483,7 +483,7 @@
   gap: 13px;
 }
 .panel-menu .menu-head .account-names > span {
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .panel-menu .menu-head .account-names > .account-name {
   font-size: 17px;
@@ -496,7 +496,7 @@
   padding: 0 12px;
   border-radius: 16px;
   color: var(--panel-ink);
-  font-size: 15.5px;
+  font-size: 15px;
 }
 /* Beside its menu, over what the menu is over. */
 .panel-paper:has(+ .menu) {
@@ -606,7 +606,7 @@
   height: 38px;
   border-radius: 19px;
   color: var(--panel-soft);
-  font-size: 14.5px;
+  font-size: 15px;
 }
 .sheet-backdrop[data-grows] .sheet-tabs > button[aria-selected='true'] {
   color: var(--panel-ink);
@@ -680,7 +680,7 @@
   min-height: 50px;
 }
 .sheet-backdrop[data-grows] .in-project-name {
-  font-size: 15.5px;
+  font-size: 15px;
 }
 .sheet-backdrop[data-grows] .in-project-role-words {
   color: var(--panel-soft);
@@ -806,7 +806,7 @@
   height: auto;
   min-height: 42px;
   border: 0;
-  font-size: 15.5px;
+  font-size: 15px;
 }
 .sheet-backdrop[data-grows] kbd {
   display: inline-grid;
@@ -933,7 +933,7 @@
   line-height: 1.45;
 }
 .sheet-backdrop[data-grows] .work-source-excerpt pre {
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .sheet-backdrop[data-grows] .work-passage-field {
   margin: 0;
@@ -942,7 +942,7 @@
   font-size: 14px;
 }
 .sheet-backdrop[data-grows] .passkey-text strong {
-  font-size: 15.5px;
+  font-size: 15px;
 }
 .sheet-backdrop[data-grows] .passkey-text .muted {
   font-size: 14px;
@@ -959,7 +959,7 @@
   align-items: center;
   min-height: 46px;
   padding: 4px 0;
-  font-size: 15.5px;
+  font-size: 15px;
 }
 
 /* ── What the meeting left ── */
@@ -1006,7 +1006,7 @@
 .sheet-backdrop[data-grows] .activity-list li {
   min-height: 34px;
   border: 0;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 .sheet-backdrop[data-grows] .activity-when {
   color: var(--panel-soft);

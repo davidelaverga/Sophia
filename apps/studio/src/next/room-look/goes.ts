@@ -21,9 +21,6 @@ function be(el: HTMLElement, is: Told['is'] | null): void {
 export function saysHowItGoes(): () => void {
   const timers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>()
   return onGoing(({ by, is }) => {
-    const her = document.querySelector<HTMLElement>('.hb-her')
-    if (by && her) be(her, is === 'slow' ? 'works' : is)
-    if (by && her && SEEN[is]) setTimeout(() => her.dataset['goes'] === is && be(her, null), SEEN[is])
     if (!by) return
     const el = pressOf(by)
     clearTimeout(timers.get(el))

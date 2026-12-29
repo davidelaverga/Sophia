@@ -3,7 +3,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { followsGoing, linkNow, onGoing, onLink, type Link } from '../../api/going.ts'
+import { drops } from './drops.ts'
 import { saysHowItGoes } from './goes.ts'
+import './drops.css'
 import './goes.css'
 
 export const GOES = {
@@ -80,6 +82,7 @@ function useTitle(over: Over | null) {
 export function Goes() {
   useEffect(followsGoing, [])
   useEffect(saysHowItGoes, [])
+  useEffect(drops, [])
   const link = useSyncExternalStore(onLink, linkNow)
   const over = useOver(link)
   useAsksAgain(link.is === 'quiet')

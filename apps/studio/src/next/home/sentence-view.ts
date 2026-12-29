@@ -87,7 +87,7 @@ export function stateFor(need: NeedFacts, now: number): Candidate['state'] {
     const waited = guestWaited(need.at, now)
     if (waited !== null) return { tone: 'wait', words: waited }
   }
-  return need.kind === 'reply' || need.kind === 'mention' ? null : { tone: 'wait', words: 'Waiting on you' }
+  return need.kind === 'reply' || need.kind === 'mention' ? null : { tone: 'wait', words: 'Waits on you' }
 }
 
 /** The press that opens a permission's task: the Resources sheet's own words for it. */

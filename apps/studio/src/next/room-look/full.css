@@ -195,7 +195,7 @@
     background-color: var(--panel-filled);
     box-shadow: none;
     color: var(--panel-ink);
-    font-size: 14.5px;
+    font-size: 15px;
   }
   & .search input {
     padding-inline-start: 40px;
@@ -224,7 +224,7 @@
     background-color: var(--panel-filled);
     box-shadow: none;
     color: var(--panel-ink);
-    font-size: 15.5px;
+    font-size: 15px;
     line-height: 22px;
     resize: none;
     field-sizing: content;
@@ -372,7 +372,7 @@
   }
   & .workspace-task-title {
     grid-column: 1;
-    font-size: 15.5px;
+    font-size: 15px;
     font-weight: 500;
     line-height: 21px;
   }
@@ -406,7 +406,7 @@
   }
   & .workspace-task-card > .workspace-task-detail-line {
     grid-column: 1;
-    font-size: 13.5px;
+    font-size: 14px;
   }
   & .workspace-task-state {
     flex: 0 1 auto;
@@ -633,7 +633,7 @@
     grid-column: 2;
     max-width: 76ch;
     margin-top: 4px;
-    font-size: 14.5px;
+    font-size: 15px;
     line-height: 21px;
     -webkit-line-clamp: 2;
   }

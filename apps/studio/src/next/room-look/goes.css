@@ -1,17 +1,17 @@
 /* How what was pressed goes, on what was pressed (goes.ts); and what is said of it at the foot of the page (Goes.tsx). In the ink of what it is on, so it is
    seen on paper, on ink and at night alike. */
-[data-goes]:not(.hb-her) {
+[data-goes] {
   --goes-light: color-mix(in srgb, currentColor 20%, transparent);
 }
 /* On its way, a light goes along it, again and again. It says that it goes on, and never how far it is. */
-[data-goes]:is([data-goes='works'], [data-goes='slow']):not(.hb-her, input, textarea) {
+[data-goes]:is([data-goes='works'], [data-goes='slow']):not(input, textarea) {
   background-image: linear-gradient(100deg, transparent 32%, var(--goes-light) 50%, transparent 68%) !important;
   background-repeat: no-repeat !important;
   background-size: 240% 100% !important;
   animation: goes-along var(--vn-motion-duration-goes) linear infinite;
   opacity: 1 !important;
 }
-[data-goes='slow']:not(.hb-her) {
+[data-goes='slow'] {
   animation-duration: var(--vn-motion-duration-goes-slow) !important;
 }
 @keyframes goes-along {
@@ -23,7 +23,7 @@
   }
 }
 /* It waits here for the connection: it breathes. */
-[data-goes='waits']:not(.hb-her) {
+[data-goes='waits'] {
   animation: goes-waits var(--vn-motion-duration-goes-waits) var(--vn-motion-easing-goes) infinite alternate;
 }
 @keyframes goes-waits {
@@ -32,7 +32,7 @@
   }
 }
 /* It got there: once, out from it. */
-[data-goes='done']:not(.hb-her) {
+[data-goes='done'] {
   animation: goes-done var(--vn-motion-duration-goes-ends) var(--vn-motion-easing-goes) both;
 }
 @keyframes goes-done {
@@ -44,7 +44,7 @@
   }
 }
 /* It didn't: it says no, as one does with the head. */
-[data-goes]:is([data-goes='lost'], [data-goes='refused']):not(.hb-her) {
+[data-goes]:is([data-goes='lost'], [data-goes='refused']) {
   animation: goes-not var(--vn-motion-duration-goes-not) var(--vn-motion-easing-goes) both;
 }
 @keyframes goes-not {
@@ -56,37 +56,6 @@
   }
   70% {
     translate: -2px 0;
-  }
-}
-
-/* ── Her light on Home's board takes part too ── */
-.hb-her[data-goes='works'] .light {
-  animation: goes-hers var(--vn-motion-duration-goes-hers) var(--vn-motion-easing-goes) infinite alternate;
-}
-.hb-her[data-goes='done'] .light {
-  animation: goes-glad var(--vn-motion-duration-goes-ends) var(--vn-motion-easing-goes) both;
-}
-.hb-her[data-goes='lost'] .light {
-  animation: goes-less var(--vn-motion-duration-goes-less) var(--vn-motion-easing-goes) both;
-}
-@keyframes goes-hers {
-  to {
-    scale: 1.12;
-  }
-}
-@keyframes goes-glad {
-  30% {
-    scale: 1.28;
-  }
-  60% {
-    scale: 0.94;
-  }
-}
-@keyframes goes-less {
-  15%,
-  45% {
-    opacity: 0.35;
-    scale: 0.88;
   }
 }
 
@@ -122,11 +91,10 @@
 }
 @media (prefers-reduced-motion: reduce) {
   [data-goes],
-  .hb-her[data-goes] .light,
   .goes-said > i {
     animation: none !important;
   }
-  [data-goes]:is([data-goes='works'], [data-goes='slow']):not(.hb-her) {
+  [data-goes]:is([data-goes='works'], [data-goes='slow']) {
     background-position: 50% 0 !important;
   }
 }

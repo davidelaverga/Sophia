@@ -4,6 +4,7 @@ import type { Order } from '../../app/map.ts'
 import { useId } from 'react'
 import { Icon, Tip } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
+import { HerLamp } from './HerLamp.tsx'
 import { haveHead } from './foot.ts'
 import { changesWords } from './map-changes.ts'
 import type { Land } from './map-layout.ts'
@@ -79,7 +80,7 @@ export function MapTop({
   useLampOf('.map-lamp')
   return (
     <div className="map-top" data-own>
-      <span className="map-lamp" />
+      <HerLamp className="map-lamp" />
       {near ? (
         <HeadNear goal={near} onOut={() => press(ALL)} />
       ) : (

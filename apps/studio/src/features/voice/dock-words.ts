@@ -125,6 +125,9 @@ function hearsWhom(label: string, muted: boolean): HerState {
   return muted ? { says: 'can’t hear you: your mic is off', hears: false } : { says: 'hears only you', hears: true }
 }
 
+/** With no connection. */
+export const REACHES_NOBODY: HerState = { says: 'can’t be reached', hears: false }
+
 /** What is said of her elsewhere in a sentence, beside her name: only what is observed of her (sophia-view.ts). */
 export function herState({
   inConversation,

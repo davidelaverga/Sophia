@@ -2,7 +2,9 @@
 // it, Sophia's light travels to what she reads, and it is drawn only while something is on its way or she is at work;
 // still, it costs nothing. Outside React: the camera tells it every look, and ModelView.tsx everything else.
 import type { Camera, View } from '../camera.ts'
-import { LASTS, moodOf, type Answer, type Answers } from './answers.ts'
+import { MOVES, moodOf, type Answer, type Answers } from './answers.ts'
+import { Mind } from '../../light/her/orb.ts'
+import type { Feeling, Runs } from '../../light/her/feels.ts'
 import { moonAt } from './moon.ts'
 import type { Heavens } from './sky.ts'
 import { crowdOn, type Crowd, type Person, type Shining } from './crowd.ts'
@@ -300,6 +302,8 @@ export interface Scene {
   writes: (page: HTMLCanvasElement | null, bar?: number) => void
   /** What of it is pointed at: the light is on that. */
   points: (place: PlaceIn | null) => void
+  /** What she feels, and how pale she is by it: her light in the room is that. */
+  feels: (feeling: Feeling, runs: Runs, pale: number) => void
   /** Whether the sky is seen; a star falls in it; and there are fireworks over the town, or not. */
   seesSky: () => boolean
   falls: () => void
@@ -438,6 +442,8 @@ interface Moment {
   answer: Answer | null
   /** Since when, and from where, a star falls; and since when there are fireworks. */
   sky: Sky
+  /** How she is, wherever the room draws her. */
+  mind: Mind
   /** Who is in the room, as they are now. */
   people: readonly Shining[]
   hall: HallShown | null
@@ -535,8 +541,8 @@ function frameAt(m: Moment): Frame {
   return {
     look,
     view,
-    // In the Studio her orb is the page's own (world/lamp.ts), once all of it is there: only its light on the room is drawn.
-    paged: m.hall?.own === true && m.lamp?.whole === true,
+    // Where she has come to a place her orb is the page's own (world/lamp.ts): only its light on the room is drawn.
+    paged: m.lamp?.whole === true,
     time: m.time,
     dusk: lights.value('dusk', now)[0] ?? 0,
     pieces: pieces.filter((s) => s.kind !== KINDS.sheets).flatMap((s) => pieceFours(s, of(s), leaves, borne(s))),
@@ -564,6 +570,8 @@ function frameAt(m: Moment): Frame {
     hall: m.hall,
     night: m.night,
     heavens: heavensAt(m.sky, now),
+    mind: m.mind.drawn,
+    hers: m.mind.colour,
   }
 }
 
@@ -604,6 +612,8 @@ interface Run {
   answer: Answer | null
   /** Since when, and from where, a star falls; and since when there are fireworks. */
   sky: Sky
+  /** How she is, wherever the room draws her. */
+  mind: Mind
   /** How long the room has been alive: it stops with it, so nothing jumps when it goes on. */
   time: number
   /** Whether the light has still to follow what moved, and whether it is not yet worked out in full. */
@@ -612,7 +622,7 @@ interface Run {
 }
 
 function momentOf(run: Run, now: number): Standing | null {
-  const { look, view, shown, leaves, lamp, solids, lights, moved, way, time, night, answer, sky } = run
+  const { look, view, shown, leaves, lamp, solids, lights, moved, way, time, night, answer, sky, mind } = run
   if (!look || !view) return null
   return {
     look,
@@ -629,6 +639,7 @@ function momentOf(run: Run, now: number): Standing | null {
     night,
     answer,
     sky,
+    mind,
   }
 }
 
@@ -684,6 +695,7 @@ function tellRoom(run: Run, hall: HallShown | null, { look, view }: Pick<Moment,
 function drawIt(run: Run) {
   const now = performance.now()
   if (!calm()) run.time += Math.min(MOST_LATE, now - run.drawn) / 1000
+  run.mind.steps(Math.min(MOST_LATE, now - run.drawn) / 1000, calm())
   const moves = goes(run, now)
   // Only what is drawn as often as it can be says how fast the card is.
   if (moves && run.often && run.drawn > 0 && now - run.drawn > 5) run.sharp = paced(run.sharp, now - run.drawn)
@@ -704,8 +716,8 @@ function drawIt(run: Run) {
 
 /** Whether the next frame is one of a move, or of light that is still being worked out. */
 /** What lives a moment of its own: her light as something is asked, and what goes over the sky. */
-const lasts = ({ answer, sky }: Run, now: number) =>
-  !calm() && ((answer !== null && now - answer.at < LASTS[answer.is]) || inSky(sky, now))
+const lasts = ({ answer, sky, mind }: Run, now: number) =>
+  mind.changes || (!calm() && ((answer !== null && now - answer.at < MOVES[answer.is]) || inSky(sky, now)))
 
 const goesOn = (run: Run, now: number) => lasts(run, now) || goesBy(run, now)
 const goesBy = ({ more, moved, part, shown, solids, lights, crowd, hall }: Run, now: number) =>
@@ -969,6 +981,7 @@ const runOf = (paint: Painter): Run => ({
   night: 0,
   answer: null,
   sky: { falls: null, party: null },
+  mind: new Mind(),
   slow: false,
   time: 0,
   moved: true,
@@ -1001,6 +1014,11 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     },
     answers: (is) => {
       run.answer = is && { is, at: performance.now() }
+      wake(run)
+    },
+    feels: (feeling, runs, pale) => {
+      run.mind.feels(feeling, runs, calm())
+      run.mind.wants.pale = pale
       wake(run)
     },
     seesSky: () => paint.seesSky(),

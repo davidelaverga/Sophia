@@ -3,6 +3,7 @@
 // steps forward on the model, and a press on the model opens the map there. Seen only: each section says all of it in its
 // own words, and the way to the map is in the bar. SectionStage.tsx has a project's sections, PlaceStage.tsx the two places.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { HerLamp } from './HerLamp.tsx'
 import { fit, onMap, type Camera, type View } from './camera.ts'
 import type { Way } from './cross.ts'
 import type { Chart, Land, Point } from './map-layout.ts'
@@ -311,7 +312,7 @@ function Names(props: { section: Section; chart: Chart; under: Over | null; lit:
 /** Her light is beside the section's name; in the Studio it is the room's own. */
 export function Lamp({ section }: { section: Section }) {
   useLampOf(section === 'studio' ? '.room-stage > .light' : '.ws-lamp')
-  return section === 'studio' ? null : <span className="ws-lamp" />
+  return section === 'studio' ? null : <HerLamp className="ws-lamp" />
 }
 
 const nothing = () => undefined

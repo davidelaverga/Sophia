@@ -8,7 +8,8 @@
 // Anyone else reads who decides and the choices, as words, not buttons.
 import { Avatar } from '../../../app/Avatar.tsx'
 import { expiry, type Resource } from '../../resources/resource.ts'
-import { ANSWER_SAID } from './answer-said.ts'
+import { grows } from '../../../app/panel/worn.ts'
+import { ANSWER_SAID, SAVED } from './answer-said.ts'
 import { answerKey, operationFor, sendAnswer, useAnswer, type Disposition } from './answers.ts'
 import { actionable, type BoardDecision } from './plan.ts'
 
@@ -28,11 +29,18 @@ export interface DecisionAnswer {
 
 export type Decide = (answer: DecisionAnswer) => Promise<Disposition>
 
+/** In how long: to whoever answers it, in Home's words (next/home/sentence-view.ts). */
+function dueWords(deadline: string, now: Date, mine: boolean): string {
+  const says = expiry(deadline, now)
+  return grows() && mine ? says.replace(/^expires in (?!a )/u, 'Answer within ').replace(/^expire/u, 'Expire') : says
+}
+
 /** A decision decided, as the service committed it: the choice, and whether the plan has taken it in yet. */
 function decidedSaid(decision: BoardDecision, name: string, mine: boolean): string | null {
   if (decision.state !== 'accepted' || !decision.selected_choice) return null
   const label = decision.choices.find((c) => c.key === decision.selected_choice)?.label ?? decision.selected_choice
-  const who = mine ? 'Your choice is recorded' : `${name} chose ${label}`
+  const saved = grows() ? SAVED.replace(/\.$/u, '') : 'Your choice is recorded'
+  const who = mine ? saved : `${name} chose ${label}`
   return decision.plan_reaction === 'pending' || decision.plan_reaction === 'unknown'
     ? `${who}. The plan is updating.`
     : `${who}.`
@@ -137,7 +145,7 @@ export function Decision(props: Props) {
       <div className="plan-ask-body">
         <p className="plan-ask-head">
           <span className="field-label">{mine ? 'You decide' : `${name} decides`}</span>
-          {!decided && <span className="plan-ask-due">{expiry(decision.expires_at, now)}</span>}
+          {!decided && <span className="plan-ask-due">{dueWords(decision.expires_at, now, mine)}</span>}
         </p>
         <p className="plan-ask-question">{decision.question}</p>
         {about && <p className="plan-ask-about muted">{about}</p>}

@@ -1,6 +1,7 @@
 // Sophia's name under her light, as everyone at the table has theirs, and whether she hears anyone (docs/plans/room-says.md). It is the
 // one thing nobody who was asked could tell: her light is lit all the same. Beside it, what stays of it (what-stays.md).
-import { DOCK, herState } from './dock-words.ts'
+import { useHerNow } from '../light/her/now.ts'
+import { DOCK, herState, REACHES_NOBODY } from './dock-words.ts'
 import { PassedToMe } from './PassedToMe.tsx'
 import type { FloorView } from './room-view.ts'
 import type { SophiaView } from './sophia-view.ts'
@@ -17,7 +18,9 @@ interface Props {
 }
 
 export function HerName({ sophia, floor, room, atTable }: Props) {
-  const { says, hears } = herState(sophia)
+  // With no connection she is out of reach here too, as in the person's own space.
+  const away = useHerNow().near === 'far'
+  const { says, hears } = away ? REACHES_NOBODY : herState(sophia)
   const stays = useStaysHere()
   const live = room.status === 'live' || room.status === 'reconnecting'
   if (!DOCK.said || !(atTable || live)) return null

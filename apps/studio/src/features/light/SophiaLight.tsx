@@ -1,8 +1,22 @@
 // SophiaLight: the light as a React component. React says what the room is (mode, where she sits,
 // whom she attends to, whether work runs); the engine draws it outside React's render cycle.
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+  type RefObject,
+} from 'react'
+import { grows } from '../../app/panel/worn.ts'
 import { usePaper } from '../../app/theme.ts'
 import { defaultTarget, LightEngine, type LightInput, type LightMode, type LightTarget, type MarkAt } from './engine.ts'
+import type { Mode } from './her/feels.ts'
+import { gladOfIt } from './her/now.ts'
 import type { Point } from './motion.ts'
 import { highRest, restsHigh, sameRest } from './screen-rest.ts'
 import { markSize, shapedTarget } from './threshold.ts'
@@ -129,7 +143,10 @@ function boxData(
 
 const handleOf = (engine: RefObject<LightEngine | null>): SophiaLightHandle => ({
   handoff: (from, to) => engine.current?.handoff(from, to),
-  arrive: () => engine.current?.arrive(),
+  arrive: () => {
+    engine.current?.arrive()
+    gladOfIt()
+  },
 })
 
 /**
@@ -139,6 +156,74 @@ const handleOf = (engine: RefObject<LightEngine | null>): SophiaLightHandle => (
 function usePaperAs(onPaper: boolean | undefined): boolean {
   const root = usePaper()
   return root || onPaper === true
+}
+
+/** In the pilot she is one in all of the app, and is drawn here as in the person's own space (docs/plans/one-sophia.md). */
+const HerOrb =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy(() => import('./her/HerOrb.tsx').then((m) => ({ default: m.HerOrb })).catch(() => ({ default: () => null })))
+    : null
+const onRoot = (tell: () => void) => {
+  const watch = new MutationObserver(tell)
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-next-room'] })
+  return () => watch.disconnect()
+}
+const DOES: Readonly<Record<LightMode, Mode>> = {
+  rest: 'rest',
+  listen: 'listen',
+  think: 'think',
+  speak: 'speak',
+  work: 'write',
+}
+/** Where the engine has her in the light's box, and how large her ball is there (app/theme.css, the paper's orb). */
+const BALL = 0.3
+const LARGEST = 1.2
+const said = (box: HTMLElement, name: string) => parseFloat(box.style.getPropertyValue(name))
+/** On Home and on the way in the page's sheet has her at a place of its own, whatever the engine says. That is asked of the page now and then. */
+const LOOKS = 900
+type Place = { x: number; y: number; r: number }
+const sheets = new WeakMap<HTMLElement, { at: number; is: Place | 'away' | null }>()
+function bySheet(box: HTMLElement): Place | 'away' | null {
+  const was = sheets.get(box)
+  if (was && performance.now() - was.at < LOOKS) return was.is
+  const style = getComputedStyle(box)
+  const [x = 0, y = 0, r = 0] = ['--lx', '--ly', '--lr'].map((name) => parseFloat(style.getPropertyValue(name)))
+  // Put away for a talk, she is in that, and there is one of her.
+  const own = Math.abs(r - said(box, '--lr')) > 1 ? { x, y, r: r * BALL } : null
+  const is = style.visibility === 'hidden' ? 'away' : own
+  sheets.set(box, { at: performance.now(), is })
+  return is
+}
+function herIn(box: HTMLElement) {
+  const [x, y, r] = [said(box, '--lx'), said(box, '--ly'), said(box, '--lr')]
+  const isSaid = x > 0 && r > 0
+  const sheet = bySheet(box)
+  if (sheet === 'away') return null
+  return sheet ?? (isSaid ? { x, y, r: r * BALL * Math.min(LARGEST, said(box, '--ls') || 1) } : null)
+}
+const loudIn = (box: HTMLElement) => Math.max(said(box, '--amp') || 0, said(box, '--hear') || 0)
+
+interface HersProps {
+  box: RefObject<HTMLDivElement | null>
+  mode: LightMode
+  presence: Props['presence'] | undefined
+  off: boolean
+}
+function Hers({ box, mode, presence, off }: HersProps) {
+  const pilot = useSyncExternalStore(onRoot, grows, () => false)
+  if (!HerOrb || !pilot || off) return null
+  return (
+    <Suspense fallback={null}>
+      <HerOrb
+        place={box}
+        at={herIn}
+        mode={DOES[mode]}
+        loud={loudIn}
+        pale={presence === 'away' || presence === 'paused'}
+        comes={presence === 'joining'}
+      />
+    </Suspense>
+  )
 }
 
 export function SophiaLight({
@@ -200,6 +285,8 @@ export function SophiaLight({
     <div ref={box} className="light" aria-hidden {...boxData(mode, attention, markAt, { presence, sound, waiting })}>
       {/* The WebGL light is the room's: on paper no canvas, so no context held for a light never drawn there. */}
       {!paper && <canvas ref={glCanvas} className="light-gl" />}
+      {/* Where she forms the mark, or leans to it, that is what is seen of her. */}
+      <Hers {...{ box, mode, presence }} off={shaping} />
       <canvas ref={traceCanvas} className="light-trace" />
       {formed && restsAt && <Threshold at={restsAt} from={formed.from} />}
     </div>

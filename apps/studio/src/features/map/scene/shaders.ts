@@ -2,6 +2,7 @@
 // under way or waits on this person, paper for reports. The light on them is worked out beforehand (light.ts); here each point is looked at from the eye. Places are in
 // the map's units with heights over the ground; the last step to the screen is the camera's (../camera.ts), so words and
 // solids agree.
+import { HER } from '../../light/her/orb.ts'
 import { SUN } from './light-shaders.ts'
 
 export const HEAD = `#version 300 es
@@ -25,6 +26,8 @@ uniform float u_dusk;
 uniform float u_time;
 /** How far it is into the night, 0…1. */
 uniform float u_dark;
+/** What her light is now, by what she feels. */
+uniform vec3 u_herself;
 
 // How far off a point is: 1 for the place looked at.
 float away(vec3 p) { return max(0.12, 1.0 - u_lens * dot(u_eye, vec3(p.xy - u_look, p.z))); }
@@ -106,7 +109,7 @@ vec3 her(vec3 p, vec3 n, float reaches) {
   vec3 d = u_her.xyz - p;
   float q = dot(d, d) / (u_reach * u_reach);
   float near = 1.0 / (1.0 + q) * clamp(1.0 - q / 30.0, 0.0, 1.0);
-  return mix(lin(u_sophia), vec3(1.0), 0.66) * u_her.w * near * reaches * (0.12 + 0.88 * max(dot(n, normalize(d)), 0.0)) * 2.1;
+  return mix(lin(u_herself), vec3(1.0), 0.66) * u_her.w * near * reaches * (0.12 + 0.88 * max(dot(n, normalize(d)), 0.0)) * 2.1;
 }
 // While she works the room falls back into violet, so that where her light is is the brightest place in it.
 vec3 room() { return mix(vec3(1.0), vec3(0.72, 0.69, 0.73), u_dusk); }
@@ -427,7 +430,7 @@ void main() {
     vec3 off = vec3(at, 0.0) - u_her.xyz;
     float pool = u_her.w * 1.0 / (1.0 + dot(off, off) / (u_reach * u_reach)) * (0.2 + 0.8 * clamp(u_her.z / length(off), 0.0, 1.0));
     ground = mix(ground, u_shade, u_dusk * 0.16 * (1.0 - clamp(pool * 2.4, 0.0, 1.0)));
-    ground = mix(ground, mix(u_sophia, vec3(1.0), mix(0.7, 0.1, u_dark)), clamp(pool, 0.0, 1.0) * mix(0.4, 0.34, u_dark));
+    ground = mix(ground, mix(u_herself, vec3(1.0), mix(0.7, 0.1, u_dark)), clamp(pool, 0.0, 1.0) * mix(0.4, 0.34, u_dark));
     col = mix(ground, col, 1.0 - exp(-max(t - 1.15, 0.0) * 0.72));
   }
   colour = vec4(clamp(col + grain(gl_FragCoord.xy) / 200.0, 0.0, 1.0), 1.0);
@@ -482,7 +485,7 @@ void main() {
   colour = vec4(u_sophia * a, a);
 }`
 
-/** Sophia's light itself: a small ball of glass with light turning in it, and the window of the room on it. */
+/** Sophia herself, on her way from one place to another: the one there is in all of the app (light/her/orb.ts). */
 export const ORB_VERTEX = `${HEAD}${SEEN}
 layout(location = 0) in vec2 a_unit;
 uniform vec3 u_orb;
@@ -495,51 +498,14 @@ void main() {
   gl_Position = p;
 }`
 
-export const ORB_FRAGMENT = `${HEAD}${SEEN}
-uniform vec3 u_sophia;
+export const ORB_FRAGMENT = `${HEAD}
 uniform float u_round;
 uniform float u_there;
+uniform float u_px;
 in vec2 v_unit;
 out vec4 colour;
-
-// What a place in the glass gives off: the clouds she has at heart, which drift, thicker toward the light they gather.
-float cloud(vec3 q) {
-  float t = u_time * 0.55;
-  vec3 w = q * 2.3 + vec3(0.0, t * 0.6, -t * 0.4);
-  w += 0.9 * sin(w.yzx * 1.3 + t) + 0.45 * sin(w.zxy * 2.6 - t * 1.4);
-  float thick = smoothstep(-0.15, 0.95, sin(w.x) * 0.5 + sin(w.y + 0.8) * 0.35 + sin(w.z * 1.2) * 0.3);
-  vec3 off = q - vec3(0.16, -0.16, 0.0);
-  return thick * exp(-dot(off, off) * 2.6);
-}
-// The window, as so small a ball shows it: one soft light where she is turned to it.
-float shine(vec3 n) {
-  vec2 at = (n.xy - vec2(-0.40, 0.50)) * mat2(0.88, 0.47, -0.47, 0.88);
-  return exp(-pow(length(at / vec2(0.21, 0.11)), 2.6));
-}
-void main() {
-  float d = length(v_unit);
-  float aa = 1.0 / (u_round * u_px);
-  float ball = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
-  float halo = exp(-max(d - 0.9, 0.0) * 1.35) * 0.72 * (1.0 - smoothstep(3.6, 5.0, d));
-  vec3 n = vec3(v_unit, sqrt(max(0.0, 1.0 - d * d)));
-  vec3 way = refract(vec3(0.0, 0.0, -1.0), n, 0.8);
-  float far = -2.0 * dot(n, way);
-  float seen = 0.0;
-  const int STEPS = 10;
-  for (int i = 0; i < STEPS; i++) seen += cloud(n + way * far * (float(i) + 0.5) / float(STEPS)) * far / float(STEPS);
-  vec3 deep = u_sophia * vec3(0.84, 0.60, 0.96), bright = vec3(0.92, 0.87, 1.0);
-  float day = smoothstep(-1.0, 1.2, n.y * 0.6 - n.x * 0.4) * 0.22;
-  // Light gathers at the side away from the window, as it does in a ball of glass.
-  float gathers = pow(max(dot(n, normalize(vec3(0.5, -0.72, 0.35))), 0.0), 3.0) * 0.42;
-  vec3 col = mix(deep, bright, clamp(day + gathers + seen * 2.1, 0.0, 0.96));
-  float edge = 1.0 - n.z;
-  col = mix(col, deep, smoothstep(0.35, 0.8, edge) * 0.7);
-  col = mix(col, vec3(0.93, 0.90, 1.0), smoothstep(0.80, 0.97, edge) * 0.62);
-  col = mix(col, vec3(1.0), clamp(shine(n), 0.0, 1.0) * 0.96);
-  // What it gives the air around it is light: it takes less of what is behind than it adds.
-  vec4 air = vec4(mix(u_sophia, vec3(1.0), 0.45) * 0.85, 0.7) * halo;
-  colour = mix(air, vec4(col, 1.0), ball) * u_there;
-}`
+${HER}
+void main() { colour = herself(v_unit, 1.0 / max(u_round * u_px, 0.01)) * u_there; }`
 
 /** Someone in the room: a small ball of milk glass, lit from inside as they speak. It has their initial on it (people.tsx). */
 export const PERSON_FRAGMENT = `${HEAD}${SEEN}

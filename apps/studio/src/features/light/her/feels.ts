@@ -1,8 +1,11 @@
 // What Sophia feels as things go, for her light to show (orb.ts): each feeling has its colours, all as deep and as bright as one another and some of
 // her violet in every one; how she breathes in it; and from where it comes over her. Turquoise is taking in, rose is speaking, warm is making,
 // red is something of the person's that was lost, amber what didn't come out, mint what did; with no connection she has no colour. Pure.
-import type { Near } from '../../features/personal/face/told.ts'
-import type { Mode } from './store.ts'
+import type { Near } from '../../personal/face/told.ts'
+
+/** What she is doing, wherever she is seen. */
+export type Mode =
+  'rest' | 'listen' | 'think' | 'speak' | 'write' | 'check' | 'wait' | 'stuck' | 'offline' | 'stopped' | 'yours'
 
 export type Feeling =
   | 'calm'

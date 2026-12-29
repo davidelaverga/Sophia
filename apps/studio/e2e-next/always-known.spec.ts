@@ -40,13 +40,15 @@ async function onTask(context: BrowserContext): Promise<Page> {
 test('with no connection it waits, says so, and goes by itself as soon as there is one', async ({ context }) => {
   const page = await onTask(context)
   await server(page, 'offline')
-  await expect(foot(page)).toHaveText('You’re offline. You can go on reading; what you press goes as soon as you’re back.')
+  await expect(foot(page)).toHaveText(
+    'You’re offline. You can go on reading; what you press goes as soon as you’re back.',
+  )
   await choice(page).click()
   await expect(choice(page)).toHaveAttribute('data-goes', 'waits')
   await expect(foot(page)).toHaveText('You’re offline. What you pressed goes as soon as you’re back.')
   await server(page, 'well')
   await expect(foot(page)).toHaveText('You’re back online.')
-  await expect(page.getByText('Your choice is recorded.').first()).toBeVisible()
+  await expect(page.getByText('Your answer is saved.').first()).toBeVisible()
   // It was said, and goes back in.
   await expect(foot(page)).toBeEmpty({ timeout: 8000 })
 })
@@ -58,7 +60,7 @@ test('what isn’t answered says why, and that it can be pressed again', async (
   await expect(page.getByText('We couldn’t confirm your answer was saved. Press it again: it’s safe.')).toBeVisible()
   await server(page, 'well')
   await choice(page).click()
-  await expect(page.getByText('Your choice is recorded.').first()).toBeVisible()
+  await expect(page.getByText('Your answer is saved.').first()).toBeVisible()
 })
 
 test('what takes long says that it goes on, and then that it went through', async ({ context }) => {

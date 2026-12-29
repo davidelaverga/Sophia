@@ -11,6 +11,7 @@ import { lightOn, type Lit } from './light.ts'
 import { block, FINE, SQUARE, strip, THIN } from './mesh.ts'
 import * as shaders from './shaders.ts'
 import type { Colour, Palette } from './solids.ts'
+import type { Drawn } from '../../light/her/orb.ts'
 import { eyeIn } from '../set/lie.ts'
 import type { Solid3 } from '../set/solid.ts'
 import { drawSky, SKY_FRAGMENT, SKY_VERTEX, type Heavens } from './sky.ts'
@@ -50,6 +51,9 @@ export interface Frame {
   /** How far it is into the night, 0…1; and what is in its sky. */
   night: number
   heavens: Heavens
+  /** How she is, as she is drawn; and what her light is by that. */
+  mind: Drawn
+  hers: Colour
 }
 
 interface Place3 {
@@ -87,6 +91,7 @@ function shared({ gl, f, px, on }: Drawing, p: Program) {
   gl.uniform1f(p.at('u_reach'), her.reach)
   gl.uniform3f(p.at('u_sun'), ...on.sun)
   gl.uniform1f(p.at('u_dark'), f.night)
+  gl.uniform3f(p.at('u_herself'), ...f.hers)
   gl.uniform1f(p.at('u_panes'), f.panes)
   gl.uniform2f(p.at('u_sight'), view.sight?.from ?? -EVERYWHERE, view.sight?.to ?? EVERYWHERE)
 }
@@ -239,6 +244,14 @@ function drawPieces(d: Drawing, there: number) {
   gl.disable(gl.DEPTH_TEST)
 }
 
+function drawHer(gl: Gl, p: Program, { one, look, from, was, is }: Drawn) {
+  for (const [name, value] of Object.entries(one)) gl.uniform1f(p.at(`h_${name}`), value)
+  gl.uniform2f(p.at('h_look'), ...look)
+  gl.uniform3f(p.at('h_from'), ...from)
+  gl.uniform3fv(p.at('h_was'), was)
+  gl.uniform3fv(p.at('h_is'), is)
+}
+
 function drawLight(d: Drawing) {
   const { gl, on, f, palette } = d
   if (f.arcs.length > 0 && f.threads > 0) {
@@ -251,7 +264,7 @@ function drawLight(d: Drawing) {
   if (f.orb.there <= 0) return
   shared(d, on.orb)
   gl.uniform3f(on.orb.at('u_orb'), f.orb.x, f.orb.y, f.orb.z)
-  colour(gl, on.orb, 'u_sophia', palette.sophia)
+  drawHer(gl, on.orb, f.mind)
   gl.uniform1f(on.orb.at('u_round'), f.orb.round)
   gl.uniform1f(on.orb.at('u_there'), f.orb.there)
   on.square([0, 0, 0, 0])

@@ -1,11 +1,10 @@
-// How she is, wherever she is seen (stage.ts in her own space, next/home/talk on Home): what she feels, in her light; how she stands and breathes;
+// How she is, wherever she is seen (next/self/stage.ts in the person's own space, next/home/talk on Home, HerOrb.tsx everywhere else): what she feels, in her light; how she stands and breathes;
 // and how near she is. Where she is on the page is told by whoever draws it.
-import { calm } from '../../features/home/moves.ts'
-import type { Near } from '../../features/personal/face/told.ts'
-import { FELT, feelingOf, gestureOf, type Feeling, type Gesture, type Runs } from './feels.ts'
+import { Springs } from '../../../app/spring.ts'
+import { calm } from '../../home/moves.ts'
+import type { Near } from '../../personal/face/told.ts'
+import { FELT, feelingOf, gestureOf, type Feeling, type Gesture, type Mode, type Runs } from './feels.ts'
 import { BALL, Orb, type Mood } from './orb.ts'
-import { Springs } from './spring.ts'
-import type { Mode } from './store.ts'
 
 /** What of what goes on is seen in her. */
 export interface Lives {

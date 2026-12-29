@@ -1,49 +1,37 @@
-// Sophia takes part in whatever is asked, in every section (docs/plans/always-known.md): her light breathes faster while something is on its way,
-// a ring of it goes out over the room as it gets there, and there is less of her for a moment where it was lost.
-import { onGoing, type Told } from '../../../api/going.ts'
+// Sophia's light on the room is what she feels (docs/plans/one-sophia.md), and takes part in whatever is asked: it breathes faster while something is
+// on its way, a ring of it goes out over the room as it gets there, there is less of it for a moment where it was lost, and none while she can't
+// be reached.
+import { herNow, onHer, type HerNow } from '../../light/her/now.ts'
+import { feelingOf } from '../../light/her/feels.ts'
+import type { Answers } from '../scene/answers.ts'
 import { roomNow } from './world.ts'
 
-/** What answers at once isn't waited for: she would only flicker. */
-const AFTER = 180
+const PALE = { far: 0.6, weak: 0.4, comes: 0, here: 0 } as const
 
-/** Her light in a section: a finger on it is answered with a ring over the room. */
-const HERS = '.ws-lamp, .map-lamp'
-function touched({ button, clientX, clientY, target }: PointerEvent): void {
-  const box = document.querySelector(HERS)?.getBoundingClientRect()
-  if (button !== 0 || !box || box.width === 0 || (target instanceof Element && target.closest('button, a, input')))
-    return
-  const far = Math.hypot(clientX - box.x - box.width / 2, clientY - box.y - box.height / 2)
-  const scene = roomNow()?.scene
-  if (far > box.width / 2 || !scene) return
-  scene.answers('done')
-  scene.rings()
+/** What her light does by that; null: nothing of its own. */
+const answerOf = ({ near, lost, works }: HerNow, isGlad: boolean): Answers | null => {
+  if (near === 'far') return 'gone'
+  if (lost) return 'lost'
+  if (isGlad) return 'done'
+  return works > 0 ? 'works' : null
 }
 
-/** Before the section keeps the press for itself. */
-const HEARD = { capture: true, passive: true } as const
-
 export function answersInRoom(): () => void {
-  let on = 0
-  let comes: ReturnType<typeof setTimeout> | undefined
-  const heard = ({ by, is }: Told) => {
-    if (is === 'slow' || is === 'waits') return
-    clearTimeout(comes)
-    if (is === 'works') {
-      on += 1
-      comes = setTimeout(() => on > 0 && roomNow()?.scene.answers('works'), AFTER)
-      return
-    }
-    on = Math.max(0, on - 1)
+  let [was, glad]: [Answers | null, number] = [null, herNow().glad]
+  const tells = () => {
     const scene = roomNow()?.scene
-    if (on > 0 || !scene) return
-    // What nobody pressed, as that something was seen, is none of the room's.
-    scene.answers(by && is !== 'refused' ? is : null)
-    if (by && is === 'done') scene.rings()
+    if (!scene) return
+    const now = herNow()
+    const [isGlad, runs] = [now.glad > glad, now.works > 0 ? 'thinks' : null] as const
+    glad = now.glad
+    scene.feels(feelingOf(now.lost ? 'stuck' : 'rest', now.near, false, runs), runs, PALE[now.near])
+    if (isGlad) scene.rings()
+    const [before, is] = [was, answerOf(now, isGlad)]
+    was = is
+    // What ends by itself is let end: it isn't cut short by there being nothing after it.
+    const ends = is === null && before !== 'works' && before !== 'gone'
+    if (is !== before && !ends) scene.answers(is)
   }
-  const quiet = onGoing(heard)
-  window.addEventListener('pointerdown', touched, HEARD)
-  return () => {
-    quiet()
-    window.removeEventListener('pointerdown', touched, HEARD)
-  }
+  tells()
+  return onHer(tells)
 }

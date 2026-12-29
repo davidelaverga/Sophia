@@ -50,14 +50,18 @@
   --vn-motion-easing-panel-room: cubic-bezier(0.36, 0.08, 0.12, 1);
   /* What is written on it comes once it is back. */
   --vn-motion-duration-panel-back: 300ms;
+  /* What fills a pill under the pointer (room-look/drops.css): her colour, as much of it as is seen on paper, and on ink. */
+  --panel-drop: color-mix(in oklab, var(--panel-hers) 17%, var(--panel-paper));
+  --panel-drop-dark: color-mix(in oklab, var(--panel-hers) 72%, var(--panel-ink));
+  --vn-motion-duration-drop-lifts: 250ms;
+  --vn-motion-duration-drop-press: 200ms;
+  --vn-motion-duration-drop-fills: 450ms;
   /* How what was pressed goes (room-look/goes.css). */
   --vn-motion-duration-goes: 1300ms;
   --vn-motion-duration-goes-slow: 2600ms;
   --vn-motion-duration-goes-waits: 1500ms;
   --vn-motion-duration-goes-ends: 800ms;
   --vn-motion-duration-goes-not: 460ms;
-  --vn-motion-duration-goes-hers: 620ms;
-  --vn-motion-duration-goes-less: 1800ms;
   --vn-motion-easing-goes: ease-in-out;
   --vn-shadow-goes: 0 0 0 0 rgb(125 104 236 / 0.5);
   --vn-shadow-goes-out: 0 0 0 14px rgb(125 104 236 / 0);
