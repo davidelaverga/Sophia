@@ -135,3 +135,9 @@ export function goalOf(p: Piece, v: PieceVersion | null): readonly string[] {
   const goal = v?.plan?.goal ?? p.flow?.goal ?? p.directions[p.picked ?? 0]?.idea
   return goal ? [goal] : []
 }
+/** As a file may be called on any computer. */
+export const nameFor = (name: string): string =>
+  name
+    .replaceAll(/[\\/:*?"<>|]+/gu, ' ')
+    .replaceAll(/\s+/gu, ' ')
+    .trim() || 'From Sophia'

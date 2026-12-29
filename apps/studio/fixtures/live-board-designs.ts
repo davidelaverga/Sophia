@@ -79,6 +79,10 @@ export class Designs {
     this.led = n
     for (const [i, { button }] of this.all.entries()) button.toggleAttribute('data-leads', i === n)
   }
+  /** Which of them has the room now. */
+  get at(): number {
+    return this.led
+  }
   /** Where she is on them; only while she is at one. */
   get place(): Point | null {
     if (this.bare) return on(this.el.contains(this.bare.el) ? this.bare.el : null, this.bare.at)

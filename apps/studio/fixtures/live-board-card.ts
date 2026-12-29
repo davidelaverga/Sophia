@@ -4,9 +4,10 @@
 import { make, saveFile, Sheet } from '../src/next/self/things/thing.ts'
 import type { News, Point, Space } from '../src/next/self/types.ts'
 import { Designs } from './live-board-designs.ts'
+import { copiesPicture, savesPaper, savesPicture } from './live-board-files.ts'
 import { alive, Brush, on, ONE_LIGHT, shareOf, toldOn, triesAt, uncovers, writtenOn } from './live-board-hand.ts'
 import { Plan } from './live-board-plan.ts'
-import { atOf, footOf, goalOf, kindOf, nameOf, newsOf, pictureIn } from './live-board-says.ts'
+import { atOf, footOf, goalOf, kindOf, nameFor, nameOf, newsOf, pictureIn } from './live-board-says.ts'
 import type { Board, Model, Piece, PieceVersion, Stage, Step, Used } from './live-board-types.ts'
 import './live-board.css'
 
@@ -255,10 +256,25 @@ export class LiveBoard extends Sheet<number> {
     const from = window.location.origin
     return kit.frame({ look, body, fonts: ui.fonts, at, from, title: this.name, places, cuts, parts3d })
   }
+  /** The painting one looks at: the one that was taken, or that has the room. */
+  private get painting(): { name: string; picture64: string } | null {
+    const { directions, picked, versions } = this.piece
+    const is = versions.length > 0 ? null : directions[picked ?? this.designs.at]
+    return is?.picture64 ? { name: `${this.name}, ${is.name}`, picture64: is.picture64 } : null
+  }
   /** What works is saved as a page of its own, letters and all: it opens on any computer, without any of this. */
   override save(): void {
+    this.file = `${nameFor(this.name)}.txt`
+    const { painting } = this
+    const paper = isDocument(this.piece) ? this.on.querySelector<HTMLElement>('.paper') : null
     if (this.piece.kind === 'proto' && this.version?.body !== undefined) void this.saves(this.version)
+    else if (painting) savesPicture(painting.name, painting.picture64)
+    else if (paper) savesPaper(this.name, paper)
     else super.save()
+  }
+  override async copy(): Promise<void> {
+    const { painting } = this
+    await (painting ? copiesPicture(painting.picture64) : super.copy())
   }
   private async saves(v: PieceVersion): Promise<void> {
     const files = new Set<string>()
@@ -270,7 +286,7 @@ export class LiveBoard extends Sheet<number> {
       [...files].map(async (file) => [file, await inlined(`/board/fonts/${file}`)] as const),
     )
     const whole = all.reduce((is, [file, data]) => is.replaceAll(`letters:${file}`, data), html)
-    saveFile(`${this.name}.html`, new Blob([whole], { type: 'text/html' }))
+    saveFile(`${nameFor(this.name)}.html`, new Blob([whole], { type: 'text/html' }))
   }
   private painted(picture: string): void {
     this.shot({ shot: picture, said: '' })
@@ -420,6 +436,8 @@ export class LiveBoard extends Sheet<number> {
     this.told()
   }
   protected override text(): string {
-    return this.piece.text ?? [this.name, this.board.pieces.facts(this.piece)].join('\n')
+    const { piece: p, board } = this
+    // What was explained, as it was said; what is known of it inside is written for her, and for nobody else.
+    return p.text ?? board.tells.know(p)?.words ?? [this.name, ...goalOf(p, this.version)].join('\n')
   }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { atOf, footOf, hasAny, kindOf, nameOf, newsOf, told, wentWell } from './live-board-says.ts'
+import { atOf, footOf, hasAny, kindOf, nameFor, nameOf, newsOf, told, wentWell } from './live-board-says.ts'
 import type { Piece, PieceVersion } from './live-board-types.ts'
 
 const piece = (is: Partial<Piece> = {}): Piece => ({
@@ -99,4 +99,9 @@ test('what went wrong is told as anyone understands it, and no account is read o
   assert.match(said('write: the answer broke off in the middle'), /broke off before it was finished/u)
   // What was written for people stays.
   assert.equal(said('This website cannot be found.'), 'That didn’t work. This website cannot be found.')
+})
+test('a file is called as the thing is, as any computer takes it', () => {
+  assert.equal(nameFor('How a sailing boat sails'), 'How a sailing boat sails')
+  assert.equal(nameFor('Package: Little / Metronome?'), 'Package Little Metronome')
+  assert.equal(nameFor('???'), 'From Sophia')
 })
