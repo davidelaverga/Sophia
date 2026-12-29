@@ -44,6 +44,7 @@ test.describe('the room in the pilot’s light', () => {
     await keeps(page, 'light')
     await page.goto(`${ON}/p/${PROJECT}/studio?work=lost&fx=`)
     await expect(root(page)).toHaveAttribute('data-next-room', '')
+    await expect(join(page)).toBeVisible({ timeout: 20_000 })
     await expect(join(page)).toHaveCSS('background-color', INK)
     // What another tab's choice does to this one (app/theme.ts): the kept appearance is put on the root again.
     await page.evaluate(() => {
@@ -80,7 +81,7 @@ test('every view of the project lets the one ground through its bar', async ({ c
   await keeps(page, 'light')
   await page.goto(`${ON}/p/${PROJECT}/studio?work=lost&fx=`)
   await expect(join(page)).toBeVisible()
-  const bar = page.locator('header.topbar')
+  const bar = page.locator('#root header.topbar')
   await expect(bar).toHaveCSS('background-color', CLEAR)
   await join(page).hover()
   await expect(join(page)).not.toHaveCSS('background-color', INK)
@@ -105,7 +106,7 @@ test('the places outside a project stand on the field, with the Home’s row of 
   await expect(root(page)).toHaveAttribute('data-world', '')
   await expect(page.locator('.places')).toHaveCSS('background-color', CLEAR)
   // The three places are named as on Home: no boxed switch, the one you are in on a wash.
-  await expect(page.locator('.bar-places')).toHaveCSS('background-color', CLEAR)
+  await expect(page.locator('#root .bar-places')).toHaveCSS('background-color', CLEAR)
   await expect(page.locator('.places .pill').first()).toHaveCSS('border-radius', '999px')
   // The appearance is chosen in Settings here (night.spec.ts), and not in the menu.
   await page.getByRole('button', { name: 'Account' }).click()

@@ -171,7 +171,7 @@ test('one that couldn’t be opened says why and what to do, tries by itself, an
   // It is said once, and not at the foot of the page too.
   await expect(page.locator('.goes-said')).toBeHidden()
   // It is tried again meanwhile, and what is said and what can be done stay as they are, with the bar over them.
-  const bar = page.locator('header.topbar')
+  const bar = page.locator('#root header.topbar')
   const was = await bar.innerText()
   for (let i = 0; i < 30; i += 1) {
     await page.waitForTimeout(300)

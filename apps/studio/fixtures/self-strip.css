@@ -19,8 +19,8 @@
 .tale:not([open]) {
   width: auto;
 }
-/* It is about the person’s own space: in a project it would only be over what is there. */
-:root:has(.shell) .tale {
+/* It is about the person’s own space: in the projects it would only be over what is there. */
+:root:has(.shell, .places:not([data-face])) .tale {
   display: none;
 }
 .tale summary {

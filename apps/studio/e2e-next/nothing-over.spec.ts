@@ -104,15 +104,16 @@ test('a project one is invited to stands with the others, and is accepted there'
   const page = await opened(context, '/work')
   const invited = app(page).getByRole('article').filter({ hasText: 'Brand refresh' })
   await expect(invited).toContainText('Noor invited you as an editor')
-  // On its own ground, clear of every other's name.
-  const box = await invited.boundingBox()
-  for (const other of await app(page).getByRole('article').filter({ hasNotText: 'Brand refresh' }).all()) {
-    const o = await other.boundingBox()
-    if (!box || !o) throw new Error('it has no place')
-    const apart =
-      box.x + box.width <= o.x || o.x + o.width <= box.x || box.y + box.height <= o.y || o.y + o.height <= box.y
-    expect(apart).toBe(true)
-  }
+  // On its own ground, clear of every other's name, once all of them are where they stand.
+  const over = () =>
+    app(page).evaluate((root) => {
+      const all = [...root.querySelectorAll('.c3-proj')].map((el) => el.getBoundingClientRect())
+      const own = root.querySelector('.c3-proj[data-invited]')?.getBoundingClientRect()
+      if (!own) return -1
+      const meets = (o: DOMRect) => o.left < own.right && own.left < o.right && o.top < own.bottom && own.top < o.bottom
+      return all.filter(meets).length - 1
+    })
+  await expect.poll(over, { timeout: 12_000 }).toBe(0)
   await invited.getByRole('button', { name: 'Accept' }).click()
   await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/p\//u)
 })

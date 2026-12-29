@@ -76,6 +76,8 @@ import { useProjectGo } from '../studio/project-go.tsx'
 import { useWork, type Work as Read } from './use-work.ts'
 import './map-tokens.css'
 import './map.css'
+// What gives way at the foot is there from the first time it is fitted, and not once the call's part comes (voice/Ledge.tsx).
+import './call/call-now.css'
 
 export interface ProjectMapProps {
   /** Which section of the project it is now: each is an order of the same pieces (arrange.ts). */

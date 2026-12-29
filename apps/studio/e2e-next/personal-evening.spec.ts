@@ -24,7 +24,7 @@ async function hasLetter(page: Page, keep = 'No, leave it there') {
   await press(page, 'Keep it')
   await press(page, keep)
 }
-const toHome = (page: Page) => page.locator('.bar-places').getByRole('button', { name: /^Home/ }).click()
+const toHome = (page: Page) => page.locator('#root .bar-places').getByRole('button', { name: /^Home/ }).click()
 const drag = async (page: Page, what: string, dx: number, dy: number) => {
   const r = await page.locator(what).boundingBox()
   if (!r) throw new Error(`${what} isn't there`)

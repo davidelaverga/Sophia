@@ -153,7 +153,7 @@ test('a long answer says one can leave, and to be told is asked for there', asyn
 test('from Home one knows she thinks, that she answered, and what was left unsent', async ({ context }) => {
   test.setTimeout(60_000)
   const page = await open(context, 'self,self=slow')
-  const home = page.locator('.bar-places').getByRole('button', { name: /^Home/ })
+  const home = page.locator('#root .bar-places').getByRole('button', { name: /^Home/ })
   const space = page.locator('.hb-space')
   await send(page, SAID)
   await expect(her(page)).toContainText('is thinking')
