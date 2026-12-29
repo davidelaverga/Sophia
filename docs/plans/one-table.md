@@ -91,7 +91,9 @@ is written beforehand. What is on the table there is made as it is asked for:
 - by the live space's own server (`live/README.md`): the letter and the card, the mail, the week, the trip, options, the route, photos, the weather, the calendar;
 - by the board's program (`prototypes/board`, joined by `fixtures/live-board.ts`): the prototype, the lesson, designs, the explanation, the report, the package.
 
-Only what goes from here into a project's room is still a story: there is no request for it yet.
+What goes from here into a project's room is the real thing too (`fixtures/live-room.ts`): a prototype, a design or a painting, as a picture of how it looks now. She
+says who would see it, and only a press takes it there. The room and who is in it are the fixture's, and a page that runs doesn't run on its board: for both there is no
+request yet.
 
 ## It is one page, and each thing on it knows how much room it has
 

@@ -6,7 +6,7 @@ import type { News, Point, Space } from '../src/next/self/types.ts'
 import { Designs } from './live-board-designs.ts'
 import { alive, Brush, on, ONE_LIGHT, shareOf, toldOn, triesAt, uncovers, writtenOn } from './live-board-hand.ts'
 import { Plan } from './live-board-plan.ts'
-import { atOf, footOf, kindOf, nameOf, newsOf } from './live-board-says.ts'
+import { atOf, footOf, goalOf, kindOf, nameOf, newsOf, pictureIn } from './live-board-says.ts'
 import type { Board, Model, Piece, PieceVersion, Stage, Step, Used } from './live-board-types.ts'
 import './live-board.css'
 
@@ -86,6 +86,15 @@ export class LiveBoard extends Sheet<number> {
   }
   private get broken(): string[] {
     return this.piece.kind === 'proto' ? this.board.pieces.brokenIn(this.version) : []
+  }
+
+  /** How it looks now, for wherever it is only looked at. */
+  get asPicture(): { src: string | null; kind: 'page' | 'prototype'; says: readonly string[] } {
+    const { piece: p, version: v } = this
+    // Built, and not looked at yet: it was built to look as its design does.
+    const design = this.board.pieces.pieces.find(({ id }) => id === p.design?.p)?.directions[p.design?.n ?? 0]
+    const is = pictureIn(p, v) ?? design?.picture64 ?? null
+    return { src: is === null ? null : jpeg(is), kind: p.kind === 'proto' ? 'prototype' : 'page', says: goalOf(p, v) }
   }
 
   /* ── As it is now ── */

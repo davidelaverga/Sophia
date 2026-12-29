@@ -118,3 +118,13 @@ export function newsOf(p: Piece, wasSeen: boolean): { says: string; isReady: boo
   if (p.state === 'stopped') return { says: 'It stopped', isReady: false }
   return wasSeen ? null : { says: 'Ready', isReady: true }
 }
+/** Built, it looks as it did where it was tried; painted, it is the one they took, or the first. */
+export function pictureIn(p: Piece, v: PieceVersion | null): string | null {
+  if (v?.shot) return v.shot
+  return p.versions.length > 0 ? null : (p.directions[p.picked ?? 0]?.picture64 ?? null)
+}
+/** What it is for, in a few words. */
+export function goalOf(p: Piece, v: PieceVersion | null): readonly string[] {
+  const goal = v?.plan?.goal ?? p.flow?.goal ?? p.directions[p.picked ?? 0]?.idea
+  return goal ? [goal] : []
+}

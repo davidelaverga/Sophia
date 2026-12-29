@@ -8,6 +8,7 @@ import { personId } from './fake-people.ts'
 import { FLOW } from './next-make-flow.ts'
 import { PAGE_THING } from './next-make-page.ts'
 import { REPORT } from './next-make-report.ts'
+import { broughtHere, isBroughtHere } from './next-make-brought.ts'
 import { brought, isToyThere, TOY } from './next-make-toy.ts'
 import { changed, type Mask, type Thing, type Times } from './next-make-thing.ts'
 
@@ -161,7 +162,7 @@ function hears(world: World, now: number) {
 /** When it began and ended, and how long the last one took. */
 function timed(world: World, is: string, now: number) {
   // What was brought was made somewhere else: how long that took isn't said here.
-  if (world.of === TOY && world.version < 2)
+  if ((world.of === TOY || isBroughtHere(world.of)) && world.version < 2)
     return { beganAt: null, endedAt: iso(world.shown), heardAt: iso(now), lastMs: null }
   const fails = (world.begun ?? 0) + world.of.first.fails
   const ended = is === 'ready' ? world.shown : is === 'failed' ? fails : world.stopped
@@ -292,6 +293,13 @@ export function startMake(fx: ReadonlySet<string>) {
     // What was brought from the evening at the table is there from then on (table-room.ts), as it was then.
     if (isToyThere() && all.every(({ of }) => of !== TOY))
       all.unshift({ ...worldOf(TOY, fx), begun: brought.when, tries: 1 })
+    // And whatever else was brought from somebody's own space, as it was last brought (next-make-brought.ts).
+    for (const { of, when } of broughtHere) {
+      const at = all.findIndex((one) => one.of.id === of.id)
+      if (at >= 0 && all[at]?.of === of) continue
+      if (at >= 0) all.splice(at, 1)
+      all.unshift({ ...worldOf(of, fx), begun: when, tries: 1 })
+    }
     if (all.length === 0 || !pathname.startsWith(BASE)) return null
     if (pathname === BASE && method === 'GET')
       return Promise.all(all.map((one) => told(one, fx))).then((makings) => json({ makings }))

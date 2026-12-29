@@ -1707,3 +1707,8 @@
     top: 0;
   }
 }
+
+/* It is of the person's own space, and of no other place. */
+body:not(:has(.self)) > .live-connected {
+  display: none;
+}

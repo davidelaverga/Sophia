@@ -14,6 +14,7 @@ import { forgets, freeBy, isAwaited, later } from './live-later.ts'
 import { awayBy, awayWords, throwsAway } from './live-away.ts'
 import { isDrawnAsked, isWeekTold } from './live-drawn.ts'
 import { comesBack } from './live-kept.ts'
+import { isForRoom, showsInRoom } from './live-room.ts'
 import { isEnglish } from './live-language.ts'
 import * as said from './live-lines.ts'
 import {
@@ -601,7 +602,7 @@ function isOfWeek(latest: string): boolean {
 let isKnown = false
 /** Understood, and done where there is something to do; whether there was. */
 const understands = async (latest: string): Promise<boolean> =>
-  awayWords(latest) || drawsIt(latest) || laysWeek(latest) || does(await decides(latest), latest)
+  awayWords(latest) || drawsIt(latest) || laysWeek(latest) || showsInRoom(latest) || does(await decides(latest), latest)
 function drawsIt(latest: string): boolean {
   if (!hasBoard() || !isDrawnAsked(latest)) return false
   toBoard(latest)
@@ -1179,6 +1180,10 @@ function hintsBeside(open: string, part: string | null): string[] {
   const thing = thingAt(open)
   if (thing instanceof LiveRoute) return ['Without the motorway', 'Where could we stop?', 'Back to the trip']
   if (thing instanceof LiveTrip) return ['What does it look like there?', 'Open the route', 'Show me my week']
+  return thing ? hintsOf(thing) : []
+}
+function hintsOf(thing: Thing): string[] {
+  if (isForRoom(thing)) return ['Show it to the team']
   return thing instanceof LiveOptions && thing.chosen === null ? ['Take the first one', 'Show me others'] : []
 }
 
