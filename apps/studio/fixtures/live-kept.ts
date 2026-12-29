@@ -145,6 +145,25 @@ const SOON = 500
 const LINES = 400
 /** She was at that. Nothing of it goes on once the page is left. */
 const wishNow = (): string | null => (isWorking() ? (turns().at(-1)?.text ?? null) : null)
+/** What it is told by whether anything of it is another: what was said, what lies there in which version, and what is open. */
+const markOf = ({ lines, open, away, wish }: Kept): string =>
+  JSON.stringify([
+    lines.length,
+    lines.at(-1)?.text,
+    now().things.map(({ id, versions, at }) => [id, versions.length, at]),
+    open,
+    away,
+    wish,
+  ])
+let mark = ''
+/** The same table may be open in two windows: whoever comes back to one finds what was done in the other. */
+const others = new BroadcastChannel('sophia-table')
+let isOld = false
+function comesIn(): void {
+  if (!isOld || document.hidden || isWorking() || now().talks) return
+  // It is as it was kept, and what is being written waits in its field.
+  window.location.reload()
+}
 let later = 0
 /** As the page is left all she is at breaks off, and that is no news of hers: it is kept as it was right before. */
 let left = -Infinity
@@ -161,9 +180,17 @@ function keeps(): void {
     return is ? [{ id: thing.id, is }] : []
   })
   const kept: Kept = { lines: linesKept().slice(-LINES), things: all, open, away: boardAway(), wish: wishNow() }
-  within('readwrite', (store) => store.put(kept, LAST)).catch((e: unknown) => {
-    console.warn('The table could not be kept', e)
-  })
+  // A page that only lies open somewhere changes nothing: it doesn’t write over what was done in another.
+  const is = markOf(kept)
+  if (is === mark) return
+  mark = is
+  within('readwrite', (store) => store.put(kept, LAST)).then(
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a channel is heard by this origin alone, and takes none
+    () => others.postMessage('changed'),
+    (e: unknown) => {
+      console.warn('The table could not be kept', e)
+    },
+  )
 }
 const soon = (): void => {
   window.clearTimeout(later)
@@ -199,6 +226,9 @@ export async function comesBack(startsAgain: (wish: string) => void): Promise<vo
   const last: unknown = await within('readonly', (store) => store.get(LAST) as IDBRequest<unknown>).catch(() => null)
   if (isKept(last)) await laysAgain(last, startsAgain)
   follows(soon)
+  others.addEventListener('message', () => (isOld = true))
+  document.addEventListener('visibilitychange', comesIn)
+  window.addEventListener('focus', comesIn)
   window.addEventListener('beforeunload', leaves)
   window.addEventListener('pagehide', keeps)
   goesWithAccount(() => void within('readwrite', (store) => store.delete(LAST)).catch(() => undefined))

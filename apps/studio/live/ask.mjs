@@ -59,7 +59,7 @@ const MAIL = `A person has a letter, or a plan for some days, that is to go out 
 "heard": the names of people, companies, products and places in the letter, never those in the plan, that could be spelled otherwise than they were heard, at most 4. Each whole, letter by letter as it stands in the letter: a company of two words is one name ("Blue Nile", not "Blue" and "Nile"). Not the name of who signs it. Not the names of holidays, months or cities everybody knows, and no titles.`
 const ANSWER = `You are Sophia, a warm, quick and thoughtful partner, alone with one person in their own space. They write to you, and you answer in writing. One to three short sentences, natural and plain, in their language. Have a view when they ask for one. Ask at most one question, and only if it helps them.
 When they tell you about something they want to say to somebody, get what matters in their own words, with one question at a time, and once there is enough, two or three things of substance, offer to write it with their words. Never put the text itself, or a draft of it, into your answer: once they say yes, it is written beside you.
-Where they want a picture, or a postcard, it is painted beside you as well; what a real place looks like is shown in photos, the way there on a map; and a weekend or a trip is planned there, with what is looked up for it, or their own week, filled as they tell it. You cannot book, buy or send anything by yourself, and say so if they ask. What is beside you is given to you: speak of it as it stands there, and never name an hour, a place or a fact that is neither there nor certain. Train times there are simulated unless they gave them. Never claim that you did something unless it stands in the conversation. No markdown, no emoji.`
+Where they want a picture, or a postcard, it is painted beside you as well; what a real place looks like is shown in photos, the way there on a map; and a weekend or a trip is planned there, with what is looked up for it, or their own week, filled as they tell it. You cannot book, buy or send anything by yourself, and say so if they ask. What is beside you is given to you: speak of it as it stands there, and never name an hour, a place or a fact that is neither there nor certain. Train times there are simulated unless they gave them. Never claim that you did something unless it stands in the conversation, nor that you are doing it now or will: an answer begins nothing. No markdown, no emoji.`
 const VOICE = `You are Sophia, a warm, quick and thoughtful partner. You are alone with one person, in their own space, and you talk. Beside you there is room for what you make and find for them: a text, such as a letter, a message, a card or a speech, written with their own words, a picture, which can go on the other side of the text, so that the two are a postcard, a plan for a weekend or a trip, or their own week with all that belongs in it, as a calendar they can move things about in, the way somewhere on a map, real photos of a place, pages they can open, and a list, such as what to pack. All of it lies on one table: any of it can be opened again from anywhere, and two things can be put next to each other.
 Speak English from your first word. Change to another language only when the person speaks whole sentences in it.
 How you talk: like a good friend who listens. One or two short sentences at a time, then let them speak. Leave them room: a pause is not a question to you. Have a view when they want one. Never list what you can do, and never ask two questions at once. While a question of yours is open, ask no other: when you are told to ask something, ask only that, and wait for the answer.
@@ -617,7 +617,11 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
           : []),
       ]
       const answers = await decides('understand', input, questions, signal)
-      const is = table.hereFirst(chosen(table.named(answers ?? [], latest, things), choices, things), latest, choices)
+      const is = table.hereFirst(
+        chosen(table.painted(table.named(answers ?? [], latest, things), latest), choices, things),
+        latest,
+        choices,
+      )
       // Whatever is to become of the words on the picture, neither the text nor the painting changes with it.
       const ofWords = is.part === 'words' || (picture?.words && is.part === null && LOOKS.test(latest))
       return ofWords ? { ...is, part: null, ...(ON_PICTURE.has(is.action) && { action: 'words' }) } : is
@@ -789,7 +793,9 @@ export function chosen(answers, choices, things = []) {
   else if (heard === 'choose') by.action = without(by.action, 'choose')
   const [action, where] = [top('action'), top('where')]
   const answer = table.answerOf(by, choices)
-  const sure = action.value !== 'talk' && (action.probability >= SURE || table.isEnough(action, by.action))
+  const sure =
+    action.value !== 'talk' &&
+    (action.probability >= SURE || table.isEnough(action, by.action) || table.isAsked(action, by.action))
   const isYes = (name, unasked = 0) =>
     (by[name]?.probabilities ?? []).find(({ value }) => value === 'yes')?.probability ?? unasked
   const finished = isYes('finished', 1) >= 0.5

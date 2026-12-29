@@ -322,3 +322,20 @@ export const isEnough = ({ value, probability }, action) =>
   probability >= 0.3 &&
   likely(action, 'talk') < 0.35 &&
   [...HARMLESS].reduce((sum, one) => sum + likely(action, one), 0) >= 0.5
+/** What comes of it is something new on the table, and nothing that is there already is changed by it. */
+const MAKES = new Set(['board', 'picture', 'list', 'compare', 'look_up', 'photos', 'route', 'weather'])
+/** They clearly want something done, and it is only not clear which of some: the likeliest is done, for a talk about it is the one thing they don’t want. */
+export const isAsked = ({ value, probability }, action) =>
+  MAKES.has(value) && probability >= 0.35 && likely(action, 'talk') < 0.2
+/** «Paint me a design for a page» is heard as a painting and as a page, each half: with a page in it, it is a page. */
+const PAGE =
+  /\b(?:pages?|screens?|apps?|web ?sites?|sites?|prototypes?|interfaces?|dashboards?|designs?|página|pantalla|diseño|sitio)\b/iu
+export function painted(answers, latest) {
+  return answers.map((one) => {
+    const [board, picture] = [likely(one, 'board'), likely(one, 'picture')]
+    if (one.name !== 'action' || Math.min(board, picture) < 0.1 || board + picture < 0.5) return one
+    const [is, other] = PAGE.test(latest) ? ['board', 'picture'] : ['picture', 'board']
+    const rest = one.probabilities.filter(({ value }) => value !== is && value !== other)
+    return { ...one, value: is, probabilities: [{ value: is, probability: board + picture }, ...rest] }
+  })
+}

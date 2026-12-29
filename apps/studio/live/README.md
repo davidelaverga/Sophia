@@ -75,6 +75,10 @@ Her words are here before her voice is: a line stays until the first word of the
 - **In their language.** Her own sentences are written in English here; whoever writes in another one has them in that (`fixtures/live-language.ts`).
 - **The town they mean.** It is looked for by its English name and its country, and both stand on the sheet: Genoa, Italy.
 - **It can be stopped,** from the sheet itself, and begun again.
+- **What is clearly asked for is done.** Where a wish is heard as two things, each half, the likelier one is done; it used to end in a talk about it. "Build it",
+  with a design before them, builds that one (`fixtures/live-build-said.ts`), and an answer never promises what it doesn't begin.
+- **In two windows** it is the same table: whoever comes back to one finds what was done in the other.
+- **On a low screen,** or a page seen twice as large, the sheet has the room, and two lines of what she says stay.
 - **No program's error is ever read out** (`told` in `fixtures/live-board-says.ts`).
 
 ### Without a key

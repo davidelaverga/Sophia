@@ -441,7 +441,8 @@ export function face(c: Asked): Laid {
 function viewOf(c: Asked): (c: Asked, standing: Standing) => Laid {
   if (c.picks.length > 0) return c.leads === null ? apart : led
   if (c.open && c.also && c.w >= TWO) return both
-  if (c.open) return c.phone ? under : beside
+  if (c.open && c.phone) return c.h < LOWEST && !shows(c.choices) ? lowest : under
+  if (c.open) return beside
   return c.spreads ? spread : alone
 }
 
@@ -464,10 +465,8 @@ function alone(c: Asked, { at, foot, shelf, over, floor, now: all }: Standing): 
   c.choices.style.width = `${String(w)}px`
   const [room, card] = [floor - 20, c.her.offsetHeight + 22]
   const [least, most] = [isLow(c) ? 20 : c.phone ? 34 : 46, c.phone ? 66 : 96]
-  const its = shows(c.choices) ? c.choices.offsetHeight + 24 : 0
-  // Where one writes so much that there is no room for them, what there is to begin with is out of the way: one has begun.
-  const choices = its > room - card - 2 * least - 34 - SEEN ? 0 : its
-  c.choices.toggleAttribute('data-away', its > 0 && choices === 0)
+  // What she asks is answered there: it is never out of the way, however little room there is.
+  const choices = shows(c.choices) ? c.choices.offsetHeight + 24 : 0
   const has = room - card - choices - 2 * least - 34
   const heights = fitted(
     now,
@@ -778,6 +777,35 @@ function both(c: Asked, standing: Standing): Laid {
 }
 /** On a phone on its side what one can do with it comes once she is answered. */
 const rowOf = (c: Asked) => (shows(c.margin) && !(c.h < LOWEST && shows(c.choices)) ? 46 : 0)
+/** So low that the sheet needs all there is: a phone on its side, or a page seen twice as large. She stands by what one can do with it, on one line. */
+function lowest(c: Asked, { at, foot, over, floor, now }: Standing): Laid {
+  const { open } = c
+  const row = rowOf(c)
+  const last = now.findLast((item) => item.kind === 'said') ?? null
+  const her = Math.min(190, c.w * 0.3)
+  sets(c.her, 'left', `${String(her)}px`)
+  // Two lines of what she says are seen, and all of it rolls there.
+  const [words = 0] = fitted(last ? [last] : [], last ? [measure(last.el, c.w - 32, 'small')] : [], SEEN + GAP)
+  const y = floor + 10 - Math.max(row, 40) - words
+  if (last) at.set(last, { x: 16, y: y + Math.max(row, 40) - 2, o: 1 })
+  if (open) {
+    open.el.style.width = `${String(c.w - 28)}px`
+    open.el.style.maxHeight = `${String(y - 10)}px`
+    at.set(open, { x: 14, y: 4, s: 1, o: 1 })
+  }
+  return {
+    orb: { x: c.w - her - 30, y: y + 16, r: 12 },
+    her: { x: c.w - her - 10, y },
+    at,
+    foot,
+    papers: 0,
+    over,
+    roll: null,
+    align: 'left',
+    choices: { x: 16, y: floor, w: c.w - 32, scrolls: false },
+    margin: row > 0 ? { x: 12, y: y - 2, w: c.w - her - 66, row: true, scrolls: false, least: 0 } : null,
+  }
+}
 /** On a phone it is over all of that, and only what she said last is under it. */
 function under(c: Asked, { at, foot, over, floor, now }: Standing): Laid {
   const { open } = c

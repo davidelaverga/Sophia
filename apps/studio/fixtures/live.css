@@ -1697,3 +1697,13 @@
   display: grid;
   align-content: center;
 }
+
+/* So low a page has room for one thing: that Google isn’t there is told as it matters, and she knows it. */
+@media (height < 460px) {
+  .live-connected {
+    display: none;
+  }
+  body:has(> .live-connected) .self {
+    top: 0;
+  }
+}

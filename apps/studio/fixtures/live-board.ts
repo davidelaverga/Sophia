@@ -7,6 +7,7 @@ import { now, set, type Act } from '../src/next/self/store.ts'
 import type { Point } from '../src/next/self/types.ts'
 import { isThere, loads, type Voice } from './live-board-loads.ts'
 import { LiveBoard, type Hands } from './live-board-card.ts'
+import { buildsFrom, isBuildSaid } from './live-build-said.ts'
 import { atOf, hasAny, kindOf, nameOf, told, wentWell, type BoardKind, type KeptPiece } from './live-board-says.ts'
 import type { Board, Piece, Round } from './live-board-types.ts'
 import type * as said from './live-lines.ts'
@@ -191,10 +192,19 @@ function tellsBefore(): void {
       board?.mind.said.push({ who: nameOfWho(line), text: line.text, end: 0, done: true, typed: true })
   heard = lines.length
 }
+/** «Build it», with a design before them. */
+function builds(latest: string): boolean {
+  const p = pieceOf(now().open)
+  const nth = p && isBuildSaid(latest) ? buildsFrom(p) : null
+  if (!p || nth === null) return false
+  hands.picks(p, nth)
+  return true
+}
 /** It is the board's to understand, and to do. */
 export function boardTakes(latest: string, id: string | null): void {
   if (!board) return
   tellsBefore()
+  if (builds(latest)) return
   if (around?.talking()) void board.mind.handle(id, latest)
   else void board.mind.type(latest)
 }
@@ -231,11 +241,14 @@ const here = (says: string): string => {
 }
 /** Written to, the board only makes things: what one asks about them is answered from what is known of the one that is open. */
 const ASKS_ALOUD = 'I answer questions by voice'
+/** A sentence builds nothing: what she says she does has to be so. */
+const NOTHING_BEGUN =
+  'Nothing is begun by this answer: never say that you do, make, build or use something now, or that you will. If they want it done, say in a few words how they can say it.'
 function knownOf(p: Piece | null): string {
-  if (!p || !board) return 'Answer what they said yourself, briefly.'
+  if (!p || !board) return `Answer what they said yourself, briefly. ${NOTHING_BEGUN}`
   const { pieces, tells } = board
   const all = [pieces.stateOf(p), pieces.facts(p), tells.know(p)?.words ?? p.text ?? ''].filter(Boolean).join('\n')
-  return `Before them is “${nameOf(p)}”. This is all that is known of it, and nothing else may be claimed:\n${all.slice(0, 5000)}`
+  return `Before them is “${nameOf(p)}”. This is all that is known of it, and nothing else may be claimed. ${NOTHING_BEGUN}\n${all.slice(0, 5000)}`
 }
 interface Last {
   pieces: readonly (KeptPiece & { next?: unknown })[]

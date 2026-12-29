@@ -149,8 +149,11 @@ export function turnsTo(id: string): void {
 export function closes(): void {
   const thing = thingOf(now().open)
   if (!thing || (busy() && thing.versions.length === 0)) return
-  if (document.activeElement instanceof HTMLElement && thing.el.contains(document.activeElement))
+  // Whoever was in it by the keyboard is at the field again, and not at the top of the page; a finger gets no keyboard for it.
+  if (document.activeElement instanceof HTMLElement && thing.el.contains(document.activeElement)) {
     document.activeElement.blur()
+    if (window.matchMedia('(pointer: fine)').matches) document.getElementById('c-input')?.focus({ preventScroll: true })
+  }
   isAsNow(thing.id)
   thing.open(false)
   thingOf(now().also)?.open(false)

@@ -99,8 +99,8 @@
   overflow-wrap: anywhere;
   will-change: transform;
 }
-/* For want of room it is out of the way, and there again with it. */
-:is(.self-said, .self-choices)[data-away] {
+/* What there is to begin with is out of the way for want of room, and there again with it. */
+.self-said[data-away] {
   visibility: hidden;
 }
 /* For want of room: of what one said oneself its first lines are seen, and what she says rolls where it is. */
@@ -1401,7 +1401,7 @@ p:has(> .self-wrong) .self-w:hover {
 .self-margin[data-row] {
   flex-direction: row;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   height: 40px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -1427,7 +1427,7 @@ p:has(> .self-wrong) .self-w:hover {
 .self-margin[data-row] .self-look > button {
   flex: none;
   height: 34px;
-  padding: 0 13px;
+  padding: 0 11px;
   border-radius: 17px;
   background: var(--hb-paper);
   box-shadow: var(--vn-shadow-self);

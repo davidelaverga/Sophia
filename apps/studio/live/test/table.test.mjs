@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { chosen } from '../ask.mjs'
 import { photoOf, seer, wayAsked, reckoner } from '../see.mjs'
-import { hereFirst, inWords, questionsOf, tableOf, named, pictured } from '../table.mjs'
+import { hereFirst, inWords, questionsOf, tableOf, named, painted, isAsked, pictured } from '../table.mjs'
 
 const share = (name, all) => ({
   name,
@@ -285,4 +285,19 @@ it('a card with a picture is two things, and the picture isn’t lost', () => {
   assert.equal(pictured(is(0.3), 'write'), null)
   // Said of the picture itself it is one wish.
   assert.equal(pictured(is(0.9), 'picture'), null)
+})
+it('a design that is to be painted is a page, and what is clearly asked for is done', () => {
+  const heard = share('action', { talk: 0.07, board: 0.4, picture: 0.47 })
+  const [page] = painted([heard], 'Paint me one design for a small page')
+  assert.deepEqual([page.value, page.probabilities[0].value], ['board', 'board'])
+  assert.equal(painted([heard], 'Paint me my garden')[0].value, 'picture')
+  // One of them is enough by itself: nothing is made of the other.
+  assert.equal(painted([share('action', { board: 0.95, picture: 0.02 })], 'x')[0].value, undefined)
+  assert.equal(isAsked({ value: 'board', probability: 0.4 }, share('action', { talk: 0.07, board: 0.4 })), true)
+  assert.equal(isAsked({ value: 'board', probability: 0.4 }, share('action', { talk: 0.35, board: 0.4 })), false)
+  // What changes something that is there has to be clear.
+  assert.equal(
+    isAsked({ value: 'take_out', probability: 0.45 }, share('action', { talk: 0.05, take_out: 0.45 })),
+    false,
+  )
 })
