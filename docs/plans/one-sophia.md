@@ -53,6 +53,12 @@ Every page was then opened slowly, with the server down, and with no connection,
 
 **It comes back by itself.** What failed is read again as soon as somebody answers, and every eight seconds where only that part failed. Where the place already says it, the foot of the page doesn't say it too. Where it doesn't, the foot does: “Part of this page couldn’t be read.”
 
+**What failed stays said.** Each try begins as an opening does, so “Couldn’t open” was seen one second of every eight. It stays, with its press, until it is open or the person tries it; and the bar over it doesn't come and go either. A press on “Try again” tries at that moment, though it falls between two tries of its own.
+
+**One part that fails isn't a server that doesn't answer.** A 503 in the API's own words says that something can't be reached just now: the rest answers, and only that is missing. One with a proxy's page is nobody there. A 501 is an answer.
+
+**What a press lost stays with her**, as it did in Personal alone, until it is set right or left behind; refused or lost, it is the same to whoever pressed. It is said in one sentence wherever it happens (`app/Unsure.tsx`): “We couldn’t confirm it was saved. Try again: it’s safe.” Before there were four.
+
 **Time doesn't go back.** On a busy computer a frame can be told a time before the last one, and what moves on springs was thrown far away: she was seen as large as the window. `lapse` in `app/spring.ts` counts it for all of them.
 
 ## One way out, one name
