@@ -2,6 +2,7 @@
 // Expected) and Add (also ⌘/Ctrl+Enter); under it the goal's notes, newest first. Where notes are off for the viewer,
 // the ledger's reason instead of the field. A write keeps its key until the server answers; no reply offers the retry
 // that reuses it.
+import { Unsure } from '../../app/Unsure.tsx'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import type { MissionContext, MissionEntry, MissionReceipt } from '@sophia/contracts'
@@ -118,9 +119,14 @@ function AddNote(where: Where) {
         />
         <span className="goal-note-send">
           {controls.canRetry && (
-            <Button kind="text" onClick={() => void retry()}>
-              Not confirmed: try again
-            </Button>
+            <Unsure
+              onRetry={() => void retry()}
+              today={
+                <Button kind="text" onClick={() => void retry()}>
+                  Not confirmed: try again
+                </Button>
+              }
+            />
           )}
           {write.state.status === 'rejected' && <span className="goal-note-refused">{write.state.error.message}</span>}
           <Button kind="primary" size="sm" disabled={!text.trim() || !controls.canSubmit} onClick={() => void save()}>

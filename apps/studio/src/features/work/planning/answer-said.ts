@@ -4,7 +4,7 @@ import { grows } from '../../../app/panel/worn.ts'
 import type { Disposition } from './answers.ts'
 
 /** The same choice goes again as the same answer (operationFor), so one can just press it. */
-export const UNCONFIRMED = 'We couldn’t confirm your answer was saved. Press it again: it’s safe.'
+export const UNCONFIRMED = 'We couldn’t confirm your answer was saved. Try again: it’s safe.'
 /** It is an answer, wherever it is given: on Home, on the board and on its task (docs/plans/one-sophia.md). */
 export const SENDING = 'Sending your answer…'
 export const SAVED = 'Your answer is saved.'

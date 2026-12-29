@@ -3,6 +3,7 @@
 // history of notes and decisions. It reads the same MissionContext Sophia reads by voice. It is not a form: nothing
 // here must be typed for the conversation to work, and an empty field is one plain line, not an empty card. It
 // refreshes with the project's events (the snapshot cursor) and after each write.
+import { Unsure } from '../../app/Unsure.tsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { MissionContext, MissionEntry, MissionFrame, MissionReceipt } from '@sophia/contracts'
@@ -402,9 +403,15 @@ function EditDirection(props: DirectionProps) {
           Cancel
         </button>
         {controls.canRetry && (
-          <button type="button" className="text-button" disabled={waitingForSelection} onClick={() => void retry()}>
-            Not confirmed: try again
-          </button>
+          <Unsure
+            disabled={waitingForSelection}
+            onRetry={() => void retry()}
+            today={
+              <button type="button" className="text-button" disabled={waitingForSelection} onClick={() => void retry()}>
+                Not confirmed: try again
+              </button>
+            }
+          />
         )}
       </div>
       {write.state.status === 'rejected' && <p role="status">{write.state.error.message}</p>}
@@ -541,12 +548,17 @@ function Proposal(props: PartProps & Focus & { onAnswered: Answered }) {
       )}
       <p className="outcome" role="status" aria-live="polite">
         {decide.state.status === 'unknown' && (
-          <>
-            <Tag tone="amber">Not confirmed</Tag>
-            <button type="button" className="text-button" onClick={() => void decide.retry()}>
-              Try again
-            </button>
-          </>
+          <Unsure
+            onRetry={() => void decide.retry()}
+            today={
+              <>
+                <Tag tone="amber">Not confirmed</Tag>
+                <button type="button" className="text-button" onClick={() => void decide.retry()}>
+                  Try again
+                </button>
+              </>
+            }
+          />
         )}
         {decide.state.status === 'rejected' && <Tag tone="rose">{decide.state.error.message}</Tag>}
       </p>

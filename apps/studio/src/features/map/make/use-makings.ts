@@ -49,7 +49,7 @@ export interface Makings {
 const whyOf = (error: Error): string =>
   error instanceof ApiError && error.status >= 400 && error.status < 500
     ? 'That wasn’t taken. Nothing was changed'
-    : 'No reply yet. Press it again: it is never made twice'
+    : 'No reply yet. Try again: it is never made twice'
 
 export function useMakings({ projectId, identity }: { projectId: string; identity: Identity }): Makings {
   const client = useQueryClient()

@@ -190,3 +190,43 @@ test('what she made is closed by the round press every panel has', async ({ cont
   await page.getByRole('button', { name: /^Task: Hand the checklist/ }).click()
   expect(await page.locator('.map-side').getByRole('button', { name: 'Close', exact: true }).evaluate(round)).toBe(hers)
 })
+
+/** What is asked for from now on is lost, until the page is told that it is mended. */
+const lose = (page: Page) =>
+  page.evaluate(() => {
+    const real = window.fetch
+    const body = JSON.stringify({ code: 'dependency_unavailable', message: 'Not now', retry: 'same_operation' })
+    window.fetch = (to, init) =>
+      (init?.method ?? 'GET') === 'GET' || Object.hasOwn(window, 'mended')
+        ? real(to, init)
+        : Promise.resolve(new Response(body, { status: 503, headers: { 'content-type': 'application/json' } }))
+  })
+
+test('what a press lost stays with her until it is set right, on Home and in a panel, and is said in the same words', async ({
+  context,
+}) => {
+  test.setTimeout(60_000)
+  const page = await opened(context, '/')
+  await lose(page)
+  await page.getByRole('button', { name: 'Send it by itself' }).click()
+  await expect(page.getByText('We couldn’t confirm your answer was saved. Try again: it’s safe.').first()).toBeVisible()
+  // Longer than it is felt at first: it hasn't been set right.
+  await page.waitForTimeout(3000)
+  expect(await seen(page)).toEqual(['light troubled'])
+  await page.evaluate(() => void Object.assign(window, { mended: true }))
+  await page.getByRole('button', { name: 'Send it by itself' }).click()
+  await expect.poll(() => seen(page), { timeout: 15_000 }).toEqual(['light calm'])
+
+  await page.goto(at(`/p/${PROJECT}/studio`))
+  await page.getByRole('button', { name: /the brief$/i }).click()
+  await page.getByPlaceholder('Write a note').fill('Check the door plan')
+  await lose(page)
+  await page.getByRole('button', { name: 'Add note' }).click()
+  await expect(page.locator('.unsure')).toHaveText('We couldn’t confirm it was saved. Try again: it’s safe.')
+  await page.waitForTimeout(3000)
+  expect(await seen(page)).toEqual(['light troubled'])
+  await page.evaluate(() => void Object.assign(window, { mended: true }))
+  await page.locator('.unsure').getByRole('button', { name: 'Try again' }).click()
+  await expect(page.locator('.unsure')).toHaveCount(0)
+  await expect.poll(() => seen(page), { timeout: 15_000 }).toEqual(['light calm'])
+})

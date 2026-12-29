@@ -3,6 +3,7 @@
 // open ask, its words) reaches another's. Editors and admins approve or ask for changes, and after one they may still
 // do the other; every member sees the latest review. One key per press (useAdmission); with no reply, only that same
 // press is offered again. A press being answered keeps its focus. Only under the vision flag.
+import { unsureWords } from '../../app/Unsure.tsx'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import type { ArtifactVersion } from '@sophia/contracts'
@@ -62,7 +63,7 @@ type WriteState = ReturnType<typeof useReviews>['write']['state']
 
 /** The row's words: a press with no reply says it isn't confirmed; a refusal says so; else the latest review. */
 function rowWords(state: WriteState, fallback: string): string {
-  if (state.status === 'unknown') return 'Not confirmed. Try again.'
+  if (state.status === 'unknown') return unsureWords('saved', 'Not confirmed. Try again.')
   if (state.status === 'rejected') return state.error instanceof ApiError ? state.error.message : fallback
   return fallback
 }

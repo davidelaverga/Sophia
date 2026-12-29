@@ -2,6 +2,7 @@
 // history of corrected and forgotten notes, an optional typed note and whatever else the panel keeps out of the way. A
 // correction appends and supersedes; forgetting erases the note's text for everyone, with what was derived from it, so
 // it asks first. Each write keeps its Idempotency-Key until the server answers.
+import { Unsure } from '../../app/Unsure.tsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import type { MissionContext, MissionEntry, MissionReceipt, MissionWithdrawalRequest } from '@sophia/contracts'
@@ -193,11 +194,12 @@ function useMissionWrite<A>(projectId: string, send: (key: string, args: A) => P
 
 /** After no reply: the write may have landed, so the only way on is the retry that reuses its key. */
 function Unconfirmed({ onRetry }: { onRetry: () => void }) {
-  return (
+  const today = (
     <button type="button" className="text-button" onClick={onRetry}>
       Not confirmed: try again
     </button>
   )
+  return <Unsure {...{ onRetry, today }} />
 }
 
 function CorrectNote({ entry, projectId, identity, onDone }: WriteProps & { onDone: () => void }) {

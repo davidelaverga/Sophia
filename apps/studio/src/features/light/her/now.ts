@@ -15,13 +15,24 @@ export interface HerNow {
   tried: number
   /** Something was just lost. */
   lost: boolean
+  /** It is still in front of the person as it was, and hasn't been set right. */
+  troubled: boolean
   /** Something of the page couldn't be read, and is still missing. */
   unread: boolean
   /** The same, while it is read again too. */
   missing: boolean
 }
 
-let now: HerNow = { near: 'here', works: 0, glad: 0, tried: 0, lost: false, unread: false, missing: false }
+let now: HerNow = {
+  near: 'here',
+  works: 0,
+  glad: 0,
+  tried: 0,
+  lost: false,
+  troubled: false,
+  unread: false,
+  missing: false,
+}
 const told = new Set<() => void>()
 function set(next: Partial<HerNow>): void {
   now = { ...now, ...next }
@@ -37,6 +48,8 @@ const nearNow = (unread: boolean): Near => {
 }
 /** For so long what was lost is seen in her. */
 const TROUBLED = 2200
+/** So often it is looked whether what was pressed for it is still there. */
+const LOOKS = 500
 /** What answers at once isn't worked at: it would only flicker. */
 const AFTER = 180
 
@@ -59,7 +72,11 @@ export const readsSeen = (client: QueryClient): (() => void) =>
 
 let stops: (() => void) | null = null
 function follow(): () => void {
-  let lost: ReturnType<typeof setTimeout> | undefined
+  let [lost, looks]: (ReturnType<typeof setTimeout> | undefined)[] = []
+  const over = () => {
+    clearInterval(looks)
+    if (now.troubled) set({ troubled: false })
+  }
   const near = () => {
     const is = nearNow(now.unread)
     if (is !== now.near) set({ near: is, ...(is === 'here' && { glad: now.glad }) })
@@ -72,9 +89,14 @@ function follow(): () => void {
       if (is === 'works') return works()
       // What nobody pressed, as that something was seen, isn't felt.
       if (!by || is === 'refused') return set({ works: atWork() })
-      if (is === 'done') return set({ works: atWork(), glad: now.glad + 1, lost: false })
+      if (is === 'done') {
+        over()
+        return set({ works: atWork(), glad: now.glad + 1, lost: false })
+      }
       clearTimeout(lost)
-      set({ works: atWork(), lost: true })
+      clearInterval(looks)
+      looks = setInterval(() => !(by.isConnected && by.checkVisibility()) && over(), LOOKS)
+      set({ works: atWork(), lost: true, troubled: true })
       lost = setTimeout(() => set({ lost: false }), TROUBLED)
     }),
   ]
@@ -82,6 +104,7 @@ function follow(): () => void {
   return () => {
     for (const one of quiet) one()
     clearTimeout(lost)
+    clearInterval(looks)
     on = 0
   }
 }

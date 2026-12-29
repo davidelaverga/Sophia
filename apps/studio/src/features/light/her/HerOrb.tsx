@@ -30,9 +30,10 @@ const silent = () => 0
 
 /** What she does there, and what happens to her everywhere. */
 function livesOf({ mode, comes = false }: HerProps, loud: () => number): Lives {
-  const { near: reached, works, glad, tried, lost } = herNow()
+  const { near: reached, works, glad, tried, lost, troubled } = herNow()
   const near = comes && reached === 'here' ? 'comes' : reached
-  const does = near === 'far' ? 'offline' : lost ? 'stuck' : mode
+  // With others she goes on with them; where she does nothing else it stays with her until it is set right, as in the person's own space.
+  const does = near === 'far' ? 'offline' : lost || (troubled && works === 0 && mode === 'rest') ? 'stuck' : mode
   return { mode: does, near, loud, tried, muted: false, glad, works, runs: works > 0 ? 'thinks' : null }
 }
 

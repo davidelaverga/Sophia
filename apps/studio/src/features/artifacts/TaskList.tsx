@@ -4,6 +4,7 @@
 // through the proposed A17; under the tasks flag, A39 served (api/tasks.ts, docs/handoffs/FND-C5-HUMAN-TASKS-attempt-
 // 1.md): D-TASKS decides who finishes, editors and admins also claim, assign and release, a task's passage is a link
 // only (never its words), and one this reader may not follow says so.
+import { unsureWords } from '../../app/Unsure.tsx'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Membership } from '@sophia/contracts'
@@ -155,7 +156,7 @@ const STALE = 'This task changed meanwhile. It’s shown as it is now.'
 
 /** What a write says: nothing while it waits; with no reply, so; a stale task, that it moved; a refusal, its words. */
 function rowWords(state: ReturnType<typeof useAdmission<Shown, ProjectTask>>['state']): string | null {
-  if (state.status === 'unknown') return 'Not confirmed. Try again.'
+  if (state.status === 'unknown') return unsureWords('saved', 'Not confirmed. Try again.')
   if (state.status !== 'rejected') return null
   if (state.error instanceof ApiError && state.error.code === 'stale_revision') return STALE
   return state.error instanceof ApiError ? state.error.message : 'Not sent.'

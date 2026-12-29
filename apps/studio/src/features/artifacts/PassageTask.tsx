@@ -2,6 +2,7 @@
 // «Task» opens a small form in the pane's foot, with the passage quoted, what needs doing and who it is for (me, anyone,
 // or a member in the call; never a guest or Sophia). One key per Create (useAdmission); with no reply, only that same
 // Create goes again. Created, the foot says for whom, with the way to the Tasks tab. Only under the vision flag.
+import { unsureWords } from '../../app/Unsure.tsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { ApiError } from '../../api/client.ts'
@@ -156,7 +157,7 @@ const ownerOf = (choice: string, me: string): string | null =>
 
 /** The form's line: a Create with no reply says so; a refusal says the API's words. */
 function formWords(state: ReturnType<typeof useAdmission<TaskAsk, ProjectTask>>['state']): string | null {
-  if (state.status === 'unknown') return 'Not confirmed. Try again.'
+  if (state.status === 'unknown') return unsureWords('saved', 'Not confirmed. Try again.')
   if (state.status === 'rejected') return state.error instanceof ApiError ? state.error.message : 'Not sent.'
   return null
 }
@@ -181,7 +182,11 @@ function useCreate(
   return {
     // A Try again on its way keeps the words it answers, and its button (aria-disabled), so the focus stays on it; a
     // first Create on its way says so too, so the foot is never silent while no other Task is offered.
-    words: sending ? (lost.current ? 'Not confirmed. Try again.' : 'Creating the task…') : formWords(write.state),
+    words: sending
+      ? lost.current
+        ? unsureWords('saved', 'Not confirmed. Try again.')
+        : 'Creating the task…'
+      : formWords(write.state),
     sending,
     slow,
     lost: lost.current,

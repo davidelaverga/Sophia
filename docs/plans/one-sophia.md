@@ -34,8 +34,28 @@ Thirteen places were measured: 58 kinds of button and 24 sizes of letter.
 | Waiting on you / Waits on you | Waits on you |
 | expires in 26 h / Answer within 20 min | Answer within 26 h |
 
-## Still two ways
+## The same way to wait, and the same way to fail
 
-- A panel's close is a round press; what she made has the word “Close”.
-- What waits on the person has three names: “For you” over a column, “You decide” by a question, “Waits on you” by a task.
-- What is still to come is told by a skeleton on Home and by a small ring in a report.
+Every page was then opened slowly, with the server down, and with no connection, and let come back. Nine pages, three ways each.
+
+**What was found.** A project that opened had no Sophia in it at all: “Loading…”, and “Drawing the map…” even in Goals. With the server down one and the same thing looked like three: far and grey in Personal, pale blue on Home, and in a project “Sophia is unreachable” with her nowhere to be seen. The way to try again had two names and three looks. And on Home something that had failed stayed failed after the server was back.
+
+**One place knows what is read.** Every read goes through the account's one cache, so `her/reads.ts` listens there, and no page has to tell it: while the page still waits for something she is at it, in blue, wherever she is; what couldn't be read is out of her reach, and her light comes and goes; once it is there she is glad for a moment. What is only read again is not waited for by anybody, and a refusal is an answer. There is no skeleton and no ring in the pilot: the words say what is read, and she is seen at it.
+
+**A project opens in one way** (`map/Opens.tsx`), in every section: she is in the middle, as in Personal, with what is said by her and one thing to press. As it opens she goes from there to her place.
+
+| What happens | What she is | What is said |
+| --- | --- | --- |
+| It is being read | blue, at work | Opening your project |
+| Nobody answers | pale, her light comes and goes | Couldn’t open your project. Nothing was changed. We try again every few seconds. |
+| No connection | small and grey | You’re offline. Connect to the internet and your project opens by itself. |
+| It is back | mint for a moment, then violet | Sophia answers again. / You’re back online. |
+
+**It comes back by itself.** What failed is read again as soon as somebody answers, and every eight seconds where only that part failed. Where the place already says it, the foot of the page doesn't say it too. Where it doesn't, the foot does: “Part of this page couldn’t be read.”
+
+**Time doesn't go back.** On a busy computer a frame can be told a time before the last one, and what moves on springs was thrown far away: she was seen as large as the window. `lapse` in `app/spring.ts` counts it for all of them.
+
+## One way out, one name
+
+- What she made is closed by the round press every panel has, at its corner. “Done” and “Close” are gone.
+- What waits on the person is “Waits on you”, over a column, by a question, on a task and on Home. “For you”, “You decide”, “What needs you” and “waits for your answer” are gone. Today's app keeps its own (`app/yours.ts`).

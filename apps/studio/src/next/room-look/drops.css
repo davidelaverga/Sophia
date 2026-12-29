@@ -40,8 +40,8 @@
 :root [data-drop][data-dropped][data-dropped]:active {
   scale: 0.96;
 }
-/* What is chosen already is filled. */
-[data-drop][aria-pressed='true']::before {
+/* What is chosen already is filled, and what can't be pressed any more has nothing under the pointer. */
+[data-drop]:is([aria-pressed='true'], [data-chosen], :disabled, [aria-disabled='true'])::before {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {

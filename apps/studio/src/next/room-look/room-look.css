@@ -708,7 +708,7 @@
 :root[data-next-room][data-theme]
   :is(
     .map-side .round,
-    .map-side .pill:not(.primary),
+    .map-side .pill:not(.primary, [data-chosen]),
     .keys-tip .round,
     .room-stage:not([data-live]) .dock .round[aria-pressed='true']
   ) {
@@ -747,6 +747,24 @@
 }
 :root[data-next-room][data-theme] .shell .plan-ask-due {
   font-size: 13px;
+}
+
+/* What went wrong is said in one colour, and what can be done about it is a press in its words. */
+:root[data-next-room][data-theme]
+  :is(
+    .unsure,
+    .plan-ask-said:is([data-state='conflict'], [data-state='unknown'], [data-state='denied']),
+    .contribution:is([data-pending='unknown'], [data-pending='failed']) .contribution-pending
+  ) {
+  color: var(--panel-stop);
+  font-size: 13px;
+}
+:root[data-next-room][data-theme] .unsure.unsure .text-button.text-button {
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* The way out of anything is the same round press at its corner. */

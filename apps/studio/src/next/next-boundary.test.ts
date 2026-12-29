@@ -52,6 +52,9 @@ const FEATURES = new Set([
   'features/light/her/feels.ts',
   'features/light/her/orb.ts',
   'features/light/her/presence.ts',
+  // What happens to her in all of the app, and what the page still has to read (docs/plans/one-sophia.md).
+  'features/light/her/now.ts',
+  'features/light/her/reads.ts',
   'features/explore/useNativeInteractive.ts',
   'features/explore/fixed-preview-frame.ts',
   'features/explore/preview-address.ts',

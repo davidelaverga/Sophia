@@ -2,6 +2,8 @@
 // dimmed while one goes; where its reply was lost, or it was refused with other words in the bar, the row says so and
 // offers Try again (not while offline: the line above the bar says what waits). A row goes the moment the discussion
 // holds its message (pendingOf), so nothing is drawn twice.
+import { Unsure } from '../../app/Unsure.tsx'
+import { NEXT } from '../../app/next.ts'
 import { useEffect, useRef } from 'react'
 import { RichText } from '../../app/RichText.tsx'
 import { PENDING_WORDS, type Pending } from './pending-message.ts'
@@ -31,6 +33,7 @@ function Row({ row: { pending, onRetry }, offline }: { row: PendingRow; offline:
     line.current?.scrollIntoView({ block: 'nearest' })
   }, [])
   const words = PENDING_WORDS[pending.status]
+  const unsure = NEXT && pending.status === 'unknown' && !offline
   const again = !offline && (pending.status === 'unknown' || pending.status === 'failed')
   return (
     <li ref={line} className="contribution" data-pending={pending.status} aria-busy={pending.status === 'sending'}>
@@ -38,7 +41,12 @@ function Row({ row: { pending, onRetry }, offline }: { row: PendingRow; offline:
       <span className="contribution-text">
         <RichText text={pending.text} />
       </span>
-      {words && (
+      {unsure && (
+        <span className="contribution-pending">
+          <Unsure what="sent" {...{ onRetry }} today={null} />
+        </span>
+      )}
+      {words && !unsure && (
         <span className="contribution-pending">
           {words}
           {again && (
