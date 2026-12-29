@@ -29,7 +29,7 @@
   --self-voice: #d9762c;
   --self-heard: rgb(217 118 44 / 0.22);
   /* Her light, on what she is by. */
-  --self-lit: 0.16;
+  --self-lit-near: 0.16;
   /* Her light on the page, in the colour of what she feels: set there, by the stage (next/self/feels.ts). */
   --feels: 113 91 217;
   --self-glow-near: 0.15;
@@ -161,7 +161,7 @@
   --self-line: rgb(255 255 255 / 0.12);
   --self-voice: #f0a468;
   --self-heard: rgb(240 164 104 / 0.26);
-  --self-lit: 0.28;
+  --self-lit-near: 0.28;
   --self-glow-near: 0.2;
   --self-glow-far: 0.07;
   --self-near: rgb(150 130 255 / 0.18);
@@ -205,4 +205,16 @@
   --self-soft: var(--hb-soft);
   --self-yours: #8f4714;
   --self-line: rgb(30 28 44 / 0.1);
+}
+/* Her colour as it is in this very frame, on what she lights (`--by`, by the stage): the rest of the page has it once it has come to rest. */
+:is(.self-glow, .self-thing, .self-side, .live-draft-in) {
+  --self-lit: rgb(var(--by, var(--feels)) / var(--self-lit-near));
+}
+.self-glow {
+  --self-glow: radial-gradient(
+    closest-side,
+    rgb(var(--by, var(--feels)) / var(--self-glow-near)),
+    rgb(var(--by, var(--feels)) / var(--self-glow-far)) 44%,
+    transparent
+  );
 }

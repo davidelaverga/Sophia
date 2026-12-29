@@ -59,12 +59,7 @@
 .self-glow {
   width: 600px;
   height: 600px;
-  background: radial-gradient(
-    closest-side,
-    rgb(var(--by, var(--feels)) / var(--self-glow-near)),
-    rgb(var(--by, var(--feels)) / var(--self-glow-far)) 44%,
-    transparent
-  );
+  background: var(--self-glow);
 }
 .self-orb {
   z-index: 9;

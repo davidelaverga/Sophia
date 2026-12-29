@@ -44,12 +44,7 @@
   scrollbar-width: none;
   border-radius: 26px;
   background:
-    radial-gradient(
-      circle 260px at var(--lit-x) var(--lit-y),
-      rgb(var(--by, var(--feels)) / var(--self-lit)),
-      transparent
-    ),
-    var(--of, var(--hb-paper));
+    radial-gradient(circle 260px at var(--lit-x) var(--lit-y), var(--self-lit), transparent), var(--of, var(--hb-paper));
   box-shadow: var(--vn-shadow-self-up);
   color: var(--hb-ink);
   color-scheme: var(--self-scheme);
@@ -110,11 +105,7 @@
   --self-top: var(--hb-paper);
   --self-low: var(--hb-paper);
   background:
-    radial-gradient(
-      circle 260px at var(--lit-x) var(--lit-y),
-      rgb(var(--by, var(--feels)) / var(--self-lit)),
-      transparent
-    ),
+    radial-gradient(circle 260px at var(--lit-x) var(--lit-y), var(--self-lit), transparent),
     linear-gradient(var(--self-top), var(--self-low));
   transition:
     --self-top var(--vn-motion-duration-self-dyes) var(--vn-motion-easing-self-breathes),
@@ -363,13 +354,7 @@
 .self-side {
   border-radius: 26px;
   backface-visibility: hidden;
-  background:
-    radial-gradient(
-      circle 260px at var(--lit-x) var(--lit-y),
-      rgb(var(--by, var(--feels)) / var(--self-lit)),
-      transparent
-    ),
-    var(--hb-paper);
+  background: radial-gradient(circle 260px at var(--lit-x) var(--lit-y), var(--self-lit), transparent), var(--hb-paper);
   box-shadow: var(--vn-shadow-self-up);
 }
 .self-front {
