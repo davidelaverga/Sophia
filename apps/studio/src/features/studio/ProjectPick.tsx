@@ -82,6 +82,9 @@ const chosen =
 export function ProjectPick({ name, rows, ...pick }: PickProps & { name: string; rows?: RowsProps | null }) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+  // Its name is known from the list before the project itself is read.
+  const { data } = useQuery(projectsQuery(pick.identity))
+  const known = data?.projects.find((p) => p.projectId === pick.on)?.title
   const menu = usePopover(open, close)
   useStaysAt(menu.opener)
   return (
@@ -94,7 +97,7 @@ export function ProjectPick({ name, rows, ...pick }: PickProps & { name: string;
         aria-expanded={open}
         onClick={() => setOpen((is) => !is)}
       >
-        <span className="project-name-text">{name}</span>
+        <span className="project-name-text">{known ?? name}</span>
         <Icon name="chevron" />
       </button>
       {open && (

@@ -9,21 +9,25 @@ const IN = `/p/${PROJECT}`
 async function opened(context: BrowserContext, path: string): Promise<Page> {
   const page = await signedIn(context, ON)
   await page.goto(at(path))
-  await expect(page.locator('.bar-places')).toBeAttached()
+  await expect(app(page).locator('.bar-places')).toBeAttached({ timeout: 15_000 })
+  if (path.startsWith('/p/') || path.startsWith('/work/'))
+    await expect(app(page).locator('.map-as')).toBeVisible({ timeout: 15_000 })
   return page
 }
+/** What is there: a page that goes is seen for a moment more, out of it, and is nobody's to press. */
+const app = (page: Page) => page.locator('#root')
 const pathOf = (page: Page) => new URL(page.url()).pathname
-const places = (page: Page) => page.getByRole('navigation', { name: 'Places' })
+const places = (page: Page) => app(page).getByRole('navigation', { name: 'Places' })
 const place = (page: Page, name: string) => places(page).getByText(name, { exact: true })
-const pick = (page: Page) => page.locator('.bar-pick button')
-const sections = (page: Page) => page.getByRole('navigation', { name: 'All projects' })
+const pick = (page: Page) => app(page).locator('.bar-pick > button')
+const sections = (page: Page) => app(page).getByRole('navigation', { name: 'All projects' })
 
 test('her mark, the three places and the account are where they were on every page', async ({ context }) => {
   const page = await opened(context, '/')
   const where = async () => {
     const boxes = await Promise.all(
-      ['header .umbral, .vp-brand .umbral', '.bar-places', '.account-btn'].map((s) =>
-        page.locator(s).first().boundingBox(),
+      ['.topbar .mark .umbral, .vp-brand .umbral', '.bar-places', '.account-btn'].map((s) =>
+        app(page).locator(s).filter({ visible: true }).first().boundingBox({ timeout: 2_000 }),
       ),
     )
     return boxes.map((b) => Math.round(b?.x ?? -1))
@@ -50,9 +54,9 @@ test('all of the projects have their tasks, their knowledge and their updates to
   const page = await opened(context, '/work')
   await sections(page).getByRole('link', { name: 'Knowledge' }).click()
   await expect.poll(() => pathOf(page)).toBe('/work/knowledge')
-  const book = page.locator('.piece', { hasText: 'What five customers took from it' })
+  const book = app(page).locator('.piece', { hasText: 'What five customers took from it' })
   await expect(book).toContainText('Spring launch')
-  await expect(page.locator('.piece', { hasText: 'What changes by country' })).toContainText('Onboarding pilot')
+  await expect(app(page).locator('.piece', { hasText: 'What changes by country' })).toContainText('Onboarding pilot')
   // Pressed, it is on the shelves of its own; and one comes back to where it was.
   await book.click()
   await expect.poll(() => pathOf(page)).toMatch(/^\/p\/.+\/knowledge$/u)

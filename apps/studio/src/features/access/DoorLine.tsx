@@ -1,6 +1,6 @@
 // Who is at the door, on the foot of the place one is in, beside the call they want to be in (docs/plans/nothing-over-the-page.md): one line with the
 // answers on it, and nothing over the page. With several, or with more to say of one, all of it comes out of the foot once it is asked for.
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { LobbyEntry } from '@sophia/contracts'
 import { ConfirmButton, Icon, Tip } from '@sophia/ui'
 import { initialOf } from '../../app/profile.ts'
@@ -189,6 +189,25 @@ function useKnocking() {
   }, [])
 }
 
+/** Escape is the list's while it is out, wherever the focus went as one of them was answered. */
+function usePutAway(on: boolean, away: () => void) {
+  const latest = useRef(away)
+  useEffect(() => {
+    latest.current = away
+  })
+  useEffect(() => {
+    if (!on) return undefined
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      e.stopPropagation()
+      latest.current()
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [on])
+}
+
 export function DoorLine(props: DoorLineProps) {
   const offer = useNotifyOffer()
   const list = useId()
@@ -197,14 +216,12 @@ export function DoorLine(props: DoorLineProps) {
   useKnocking()
   const has = hasMore(props)
   const shows = has && open
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !shows) return
-    e.stopPropagation()
+  usePutAway(shows, () => {
     setOpen(false)
     opener.current?.focus()
-  }
+  })
   return (
-    <div className="door" role="group" aria-label="Waiting to come in" onKeyDown={onKeyDown}>
+    <div className="door" role="group" aria-label="Waiting to come in">
       <Says {...props} blocked={offer.blocked} />
       {has && (
         <button

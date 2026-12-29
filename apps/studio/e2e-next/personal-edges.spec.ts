@@ -26,7 +26,7 @@ const wrong = (page: Page, name: string) =>
   page.evaluate((is) => {
     ;[...document.querySelectorAll<HTMLElement>('.tale button')].find((one) => one.textContent === is)?.click()
   }, name)
-const home = (page: Page) => page.locator('.places-switch').getByRole('button', { name: /^Home/ }).click()
+const home = (page: Page) => page.locator('.bar-places').getByRole('button', { name: /^Home/ }).click()
 
 const WINDOWS = [
   { width: 1280, height: 600 },
@@ -257,7 +257,7 @@ const hersHome = (page: Page, ms = 2500) =>
   page.evaluate(async (until) => {
     const all: number[] = []
     const began = performance.now()
-    const places = [...document.querySelectorAll<HTMLElement>('.places-switch button')]
+    const places = [...document.querySelectorAll<HTMLElement>('.bar-places > *')]
     places.find((one) => one.innerText.includes('Home'))?.click()
     while (performance.now() - began < until) {
       // Under the one that stays, on its own ground, Home's isn't seen until it has her: from then on only what was said goes out over it.
@@ -286,7 +286,7 @@ test('nothing of Personal stays over a place that isn’t Home', async ({ contex
   const page = await open(context, 'self=tonight')
   await still(page)
   await page
-    .locator('.places-switch')
+    .locator('.bar-places')
     .getByRole('button', { name: /^Projects/ })
     .click()
   await expect(page.locator('.self-stays')).toHaveCount(0)

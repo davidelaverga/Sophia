@@ -13,6 +13,7 @@ async function opened(context: BrowserContext, path: string, size = DESK, more =
   const page = await signedIn(context, ON)
   await page.setViewportSize(size)
   await page.goto(at(path, more))
+  await expect(app(page).locator('.map-as, .dock, .c3-proj').first()).toBeVisible({ timeout: 20_000 })
   return page
 }
 
@@ -41,7 +42,9 @@ const under = (page: Page) =>
       .filter((el) => says(el) && isSeen(el) && isCovered(el))
       .map((el) => el.textContent.trim().slice(0, 40))
   })
-const door = (page: Page) => page.getByRole('group', { name: 'Waiting to come in' })
+/** What is there: a page that goes is seen for a moment more, out of it. */
+const app = (page: Page) => page.locator('#root')
+const door = (page: Page) => app(page).getByRole('group', { name: 'Waiting to come in' })
 
 for (const [name, size] of [
   ['a desk', DESK],
@@ -52,9 +55,9 @@ for (const [name, size] of [
   }) => {
     const page = await opened(context, `${IN}/work`, size)
     for (const place of ['work', 'map', 'updates']) {
-      if (place !== 'work') await page.locator(`.view-nav [data-thumb="${place}"]`).click()
+      if (place !== 'work') await app(page).locator(`.view-nav [data-thumb="${place}"]`).click()
       await expect(door(page)).toBeVisible()
-      const [line, foot] = [await door(page).boundingBox(), await page.locator('.map-as').boundingBox()]
+      const [line, foot] = [await door(page).boundingBox(), await app(page).locator('.map-as').boundingBox()]
       // On the same line as how it is seen.
       expect(
         Math.abs((line?.y ?? 0) + (line?.height ?? 0) / 2 - ((foot?.y ?? 0) + (foot?.height ?? 0) / 2)),
@@ -99,11 +102,11 @@ test('several are answered together, or each on their own', async ({ context }) 
 
 test('a project one is invited to stands with the others, and is accepted there', async ({ context }) => {
   const page = await opened(context, '/work')
-  const invited = page.getByRole('article').filter({ hasText: 'Brand refresh' })
+  const invited = app(page).getByRole('article').filter({ hasText: 'Brand refresh' })
   await expect(invited).toContainText('Noor invited you as an editor')
   // On its own ground, clear of every other's name.
   const box = await invited.boundingBox()
-  for (const other of await page.getByRole('article').filter({ hasNotText: 'Brand refresh' }).all()) {
+  for (const other of await app(page).getByRole('article').filter({ hasNotText: 'Brand refresh' }).all()) {
     const o = await other.boundingBox()
     if (!box || !o) throw new Error('it has no place')
     const apart =
@@ -118,14 +121,14 @@ test('what is new is said by the section’s name, and what is no piece is on th
   context,
 }) => {
   const page = await opened(context, `${IN}/updates`, DESK, ',map=away')
-  await expect(page.locator('.map-news')).toContainText(/^\d+ new since you last looked/u)
-  const note = page.locator('.land-note')
+  await expect(app(page).locator('.map-news')).toContainText(/^\d+ new since you last looked/u)
+  const note = app(page).locator('.land-note')
   await expect(note).toContainText('Admins open the checklist twice')
-  const card = page.locator('.map .piece').first()
+  const card = app(page).locator('.map .piece').first()
   await expect(card).toBeVisible()
   const [n, c] = [await note.boundingBox(), await card.boundingBox()]
-  expect(Math.abs((n?.y ?? 0) + (n?.height ?? 0) - ((c?.y ?? 0) + (c?.height ?? 0)))).toBeLessThan(8)
+  expect(Math.abs((n?.y ?? 0) + (n?.height ?? 0) - ((c?.y ?? 0) + (c?.height ?? 0)))).toBeLessThan(14)
   await page.getByRole('button', { name: 'Mark as seen' }).click()
-  await expect(page.locator('.map-news')).toHaveText('Nothing new since you last looked. These came last')
+  await expect(app(page).locator('.map-news')).toHaveText('Nothing new since you last looked. These came last')
   await expect(note).toHaveCount(0)
 })

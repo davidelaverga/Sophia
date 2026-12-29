@@ -128,7 +128,7 @@ test('the talk goes on where one goes: to one’s own space, and back Home', asy
   await expect(page.locator('.self-said[data-now]').getByText('Nothing big', { exact: false })).toBeVisible({
     timeout: 20_000,
   })
-  await page.locator('.places-switch').getByRole('button', { name: /^Home/ }).click()
+  await page.locator('.bar-places').getByRole('button', { name: /^Home/ }).click()
   await expect(talk(page)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Hang up' })).toBeVisible()
   await expect(talk(page).getByText('too late to call', { exact: false })).toBeVisible({ timeout: 20_000 })
@@ -199,7 +199,7 @@ for (const size of SIZES)
     await page.keyboard.press('Enter')
     await press(page, 'Go on from there')
     await press(page, 'Finish it later')
-    await page.locator('.places-switch').getByRole('button', { name: /^Home/ }).click()
+    await page.locator('.bar-places').getByRole('button', { name: /^Home/ }).click()
     const piece = home(page).locator('.hb-space')
     await expect(piece).toHaveAttribute('data-made', 'making')
     // As low as that it is behind the field, or further down.
@@ -230,7 +230,7 @@ test('left as she paints, it is whole on Home once it is ready, and she asks not
   await field(page).fill('Paint the sea')
   await page.keyboard.press('Enter')
   await expect(page.locator('.self-her:not([inert])')).toContainText('is painting', { timeout: 15_000 })
-  await page.locator('.places-switch').getByRole('button', { name: /^Home/ }).click()
+  await page.locator('.bar-places').getByRole('button', { name: /^Home/ }).click()
   const made = home(page).locator('.hb-space .hb-made canvas')
   await expect(made).toBeVisible({ timeout: 20_000 })
   // Down to its foot: what isn't painted yet is as white as its paper.

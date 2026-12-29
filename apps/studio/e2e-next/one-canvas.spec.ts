@@ -76,7 +76,7 @@ test('from one place to another there is always one of them to see, and nothing 
   await at(page, '/')
   const steps: [string, () => Promise<void>, string][] = [
     ['to one’s projects', () => go(page, 'Projects'), '.places .ws[data-shelf]'],
-    ['back Home', () => page.locator('.places-switch').getByRole('button', { name: /^Home/ }).click(), '.hb-piece'],
+    ['back Home', () => page.locator('.bar-places').getByRole('button', { name: /^Home/ }).click(), '.hb-piece'],
     ['to a task', () => page.getByRole('button', { name: 'See the task it’s about' }).click(), '.map'],
     ['Home from there', () => page.goBack().then(() => undefined), '.hb-piece'],
   ]

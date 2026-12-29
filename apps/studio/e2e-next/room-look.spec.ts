@@ -105,7 +105,7 @@ test('the places outside a project stand on the field, with the Home’s row of 
   await expect(root(page)).toHaveAttribute('data-world', '')
   await expect(page.locator('.places')).toHaveCSS('background-color', CLEAR)
   // The three places are named as on Home: no boxed switch, the one you are in on a wash.
-  await expect(page.locator('.places-switch')).toHaveCSS('background-color', CLEAR)
+  await expect(page.locator('.bar-places')).toHaveCSS('background-color', CLEAR)
   await expect(page.locator('.places .pill').first()).toHaveCSS('border-radius', '999px')
   // The appearance is chosen in Settings here (night.spec.ts), and not in the menu.
   await page.getByRole('button', { name: 'Account' }).click()

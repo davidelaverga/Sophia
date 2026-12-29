@@ -6,6 +6,7 @@ import type { Snapshot } from '@sophia/contracts'
 import { Button } from '@sophia/ui'
 import { getMission } from '../../api/mission.ts'
 import type { Identity } from '../../app/dev-identity.ts'
+import { MAP } from '../../app/map.ts'
 import { missionKey } from '../mission/mission-view.ts'
 import { endWelcome, readWelcome, welcomeFor, welcomeWords, type Welcome } from './welcome.ts'
 
@@ -53,7 +54,10 @@ function Band({ welcome, onEnd, onGoals, ...at }: Props & { welcome: Welcome; on
   )
 }
 
-export function WelcomeBand(props: Props) {
+/** In the one room its own board says it (map/set/use-welcomed.ts): there is nothing over it. */
+export const WelcomeBand = MAP ? () => null : Over
+
+function Over(props: Props) {
   const [welcome, setWelcome] = useState(() => welcomeFor(readWelcome(), props.projectId, Date.now()))
   if (!welcome) return null
   const end = () => {

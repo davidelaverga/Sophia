@@ -8,10 +8,31 @@ const FX = 'map,map=many,map=here,map=at-11,figures,knows,self=tonight'
 /** The figure as it is drawn just now. */
 const drawn = (page: Page) =>
   page.locator('.hb-figure').evaluate((el) => (el instanceof HTMLCanvasElement ? el.toDataURL('image/webp', 0.4) : ''))
-/** How far it is lifted off its place: it only is as it does something. */
-const lifted = (page: Page) => page.locator('.hb-figure').evaluate((el: HTMLElement) => el.style.transform)
+/** Kept from the first moment: what it did as the page opened is over by the time anybody looks. */
+const keepsLifts = (page: Page) =>
+  page.addInitScript(() => {
+    const lifts: string[] = []
+    Reflect.set(window, 'lifts', lifts)
+    new MutationObserver((all) => {
+      for (const { target } of all)
+        if (target instanceof HTMLElement && target.matches('.hb-figure')) lifts.push(target.style.transform)
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] })
+  })
+/** How many times it was off its place since the last time that was asked: it only is as it does something. */
+const lifts = (page: Page) =>
+  page.evaluate(() => {
+    const all: unknown = Reflect.get(window, 'lifts')
+    return Array.isArray(all) ? all.splice(0).filter((t) => String(t).includes('translateY(-')).length : 0
+  })
+const does = (page: Page) => expect.poll(() => lifts(page), { timeout: 15_000 }).toBeGreaterThan(0)
+/** And it is still again. */
+const rests = async (page: Page) => {
+  await page.waitForTimeout(400)
+  await expect.poll(() => lifts(page), { timeout: 15_000, intervals: [700] }).toBe(0)
+}
 
 async function opened(page: Page): Promise<Page> {
+  await keepsLifts(page)
   await page.evaluate(() => localStorage.setItem('sophia.theme', 'light'))
   await page.goto(`${ON}/?work=lost&demo=1&clean=1&scene=1&people=6&fx=${FX}`)
   await expect(page.locator('.hb-figure')).toBeVisible({ timeout: 20_000 })
@@ -19,18 +40,18 @@ async function opened(page: Page): Promise<Page> {
 }
 /** It has greeted, and is still. */
 async function greeted(page: Page): Promise<void> {
-  await expect.poll(() => lifted(page), { timeout: 15_000 }).toContain('translateY(-')
-  await expect.poll(() => lifted(page), { timeout: 15_000 }).toContain('translateY(0.00%)')
+  await does(page)
+  await rests(page)
 }
 
 test('it greets as the app opens, claps for what one finishes, and laughs as it is touched', async ({ context }) => {
   const page = await opened(await signedIn(context, ON))
   await greeted(page)
   await page.locator('.hb-tick').first().click()
-  await expect.poll(() => lifted(page)).toContain('translateY(-')
-  await expect.poll(() => lifted(page), { timeout: 15_000 }).toContain('translateY(0.00%)')
+  await does(page)
+  await rests(page)
   await page.locator('.hb-figure').click({ position: { x: 90, y: 70 } })
-  await expect.poll(() => lifted(page)).toContain('translateY(-')
+  await does(page)
 })
 
 test('it is another while one talks, and it hears her out', async ({ context }) => {
@@ -60,5 +81,5 @@ test('with less motion it is still, whatever happens', async ({ context }) => {
   await page.locator('.hb-tick').first().click()
   await page.waitForTimeout(600)
   expect(await drawn(page)).toBe(still)
-  expect(await lifted(page)).toBe('')
+  expect(await lifts(page)).toBe(0)
 })

@@ -35,6 +35,7 @@ import { Arrives } from '../make/Arrives.tsx'
 import { useOpenMaking } from '../make/open.ts'
 import { useMade, type Made } from '../make/use-made.ts'
 import { useKnows, type Project } from './use-knows.ts'
+import { useWelcomed } from './use-welcomed.ts'
 import './meeting-board.css'
 
 /** The call this person is in: who is there, and since when. */
@@ -257,13 +258,13 @@ function useCalls(call: Call | null) {
   return { over, since: (call ?? over)?.since ?? null }
 }
 
-/** What brought them from their Home has the board until they ask for the rest, or are in a call. */
-function useCame(
-  { projectId, identity }: Project,
-  calls: boolean,
-  { all, board }: ReturnType<typeof useKnows>,
-  said: Said,
-) {
+/** Nothing else is said with it. */
+const NOTHING: readonly Known[] = []
+
+/** What brought them, from their Home or from whoever invited them, has the board until they ask for the rest, or are in a call. */
+function useCame(project: Project, calls: boolean, { all, board }: ReturnType<typeof useKnows>, said: Said) {
+  const { projectId, identity } = project
+  const welcomed = useWelcomed(project)
   const now = useNow(30_000)
   const [came, setCame] = useState(() => cameFor(projectId))
   const head = came && !calls ? cameHead(came, now) : null
@@ -272,6 +273,10 @@ function useCame(
   const rest = () => {
     comesFor(null)
     setCame(null)
+  }
+  if (head === null && welcomed && !calls) {
+    const is = { text: welcomed.head, note: welcomed.note, session: null, soon: null }
+    return { knows: { all: NOTHING, board }, head: welcomed.head, said: is, rest: welcomed.rest }
   }
   if (head === null) return { knows, head, said, rest }
   // Said first it isn't said again beside it; and with nothing else to say it has the board.
