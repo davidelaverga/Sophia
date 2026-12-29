@@ -17,7 +17,7 @@ const NOTICE = '.toast, .new-version, [data-rises], .keys-tip'
 const OWN = '.room-stage[data-ledge], .map[data-foot]'
 /** What one writes in, as the foot of the place it is in: its surface is under it, and what lies on that makes way. */
 const FIELD = { bar: '.self .message-bar', in: '.self' }
-const PANEL = '.sheet-backdrop:not(.palette-veil) > *'
+const PANEL = '.sheet-backdrop:not(.palette-veil) .sheet'
 /** The page's edge is a little out of sight, and as wide as there is something to rise from at its sides. */
 const EDGE = { over: 60, high: 80 }
 const NARROW = 560
@@ -154,8 +154,28 @@ const isSaid = (node: Node) => node instanceof Element && (node.matches(NOTICE) 
 const isOf = ({ target, addedNodes, removedNodes }: MutationRecord) =>
   (target instanceof Element && target.closest(NOTICE) !== null) || [...addedNodes, ...removedNodes].some(isSaid)
 
+/** The page before anyone is in has the look too, and that of the app is put on over it: only one of them does this at a time. */
+const waits = new Set<() => void>()
+let stops: (() => void) | null = null
 /** Until told to stop. `melts`: what makes one of what is near (Rise.tsx). */
 export function rises(melts: string): () => void {
+  const begins = () => (stops = watches(melts))
+  if (stops) {
+    waits.add(begins)
+    return () => waits.delete(begins)
+  }
+  begins()
+  return () => {
+    stops?.()
+    stops = null
+    const [next] = waits
+    if (!next) return
+    waits.delete(next)
+    next()
+  }
+}
+
+function watches(melts: string): () => void {
   const all: Rising = { melts, on: null, placed: new WeakMap(), frame: 0, last: 0, dirty: false }
   const changes = new MutationObserver((some) => {
     // Before it is seen: it is never there for a moment without what it is written on.
@@ -164,7 +184,7 @@ export function rises(melts: string): () => void {
       again(all)
     } else if (all.on && some.some(({ target }) => !all.on?.el.contains(target))) again(all)
   })
-  const attributeFilter = ['data-shown', 'data-rises', 'data-ledge', 'data-foot']
+  const attributeFilter = ['data-shown', 'data-rises', 'data-ledge', 'data-foot', 'inert']
   changes.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter })
   const moved = () => all.on && again(all)
   window.addEventListener('resize', moved)

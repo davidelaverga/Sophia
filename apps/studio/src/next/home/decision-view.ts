@@ -5,6 +5,7 @@
 // known, and a choice recorded once, with no way back. The words are the Work view's own, so the same thing reads the
 // same in both places.
 import type { WorkReceipt } from '@sophia/contracts'
+import { UNCONFIRMED } from '../../features/work/planning/answer-said.ts'
 import type { Disposition } from '../../features/work/planning/answers.ts'
 import type { BoardDecision, BoardView } from '../../features/work/planning/board-view.ts'
 import { actionable, latestDecisions } from '../../features/work/planning/plan.ts'
@@ -56,7 +57,7 @@ export const DECISION_SAID: Record<Disposition | 'sending', string> = {
   conflict: 'This decision changed. Nothing was chosen; review the current choices.',
   denied: 'That was refused, so nothing changed.',
   expired: 'This decision expired. Nothing was chosen.',
-  unknown: 'Checking whether your choice was recorded. Do not choose again yet.',
+  unknown: UNCONFIRMED,
 }
 
 /**

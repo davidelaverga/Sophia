@@ -45,6 +45,7 @@ import {
 import { MENTIONS } from '../app/mentions.ts'
 import { MESSAGE_ACTS } from '../app/message-acts.ts'
 import { apiUrl } from './base.ts'
+import { holds, linkNow } from './going.ts'
 import { apiFetch } from './renew.ts'
 import { READ_TIMEOUT_MS, WRITE_TIMEOUT_MS } from './timeouts.ts'
 
@@ -301,6 +302,13 @@ function postIdempotent<T>(
   body: unknown,
   parse: (value: unknown) => T,
 ): Promise<T> {
+  const goes = () => postedInTime(token, path, idempotencyKey, body, parse)
+  return linkNow().is === 'offline' ? holds().then(goes) : goes()
+}
+
+function postedInTime<T>(
+  ...[token, path, idempotencyKey, body, parse]: [string, `/api/${string}`, string, unknown, (value: unknown) => T]
+): Promise<T> {
   return inTime(WRITE_TIMEOUT_MS, async (signal) => {
     let res: Response
     try {
@@ -419,7 +427,10 @@ export function callApi<T>(path: `/api/${string}`, init: CallInit, parse: (value
     if (!res.ok) throw await toError(res, call)
     return readBody(res, parse, retry)
   }
-  return inTime(method === 'GET' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS, send, init.signal)
+  if (method === 'GET') return inTime(READ_TIMEOUT_MS, send, init.signal)
+  const goes = () => inTime(WRITE_TIMEOUT_MS, send, init.signal)
+  // With no connection it waits for one, and only then does its time begin (going.ts). What is sent as the page is left can't.
+  return init.outlives || linkNow().is !== 'offline' ? goes() : holds(init.signal).then(goes)
 }
 
 export const admitGoalCommand = (token: string, projectId: string, key: string, cmd: GoalCommand): Promise<Receipt> =>

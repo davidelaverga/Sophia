@@ -114,9 +114,9 @@ describe('how an answer went', () => {
     }
   })
 
-  it('never says a choice was recorded unless it was, and warns against choosing again while that is not known', () => {
+  it('never says a choice was recorded unless it was, and says how to find out while that is not known', () => {
     assert.match(DECISION_SAID.recorded, /recorded/)
     for (const state of ['conflict', 'denied', 'expired'] as const) assert.match(DECISION_SAID[state], /[Nn]othing/)
-    assert.match(DECISION_SAID.unknown, /Do not choose again/)
+    assert.match(DECISION_SAID.unknown, /couldn’t confirm.*Press it again/)
   })
 })

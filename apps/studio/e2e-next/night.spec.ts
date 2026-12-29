@@ -108,7 +108,7 @@ test.describe('what is said for a moment comes out of the page', () => {
     const page = await opened(context, '/', 21)
     await copied(page)
     await expect(root(page)).toHaveAttribute('data-rise', 'edge')
-    const [notice, panel] = [await boxOf(page, NOTICE), await boxOf(page, '.sheet-backdrop > *')]
+    const [notice, panel] = [await boxOf(page, NOTICE), await boxOf(page, '.sheet-backdrop .sheet')]
     const { height } = page.viewportSize() ?? { height: 0 }
     expect(notice.y + notice.height).toBeGreaterThan(height - 12)
     expect(notice.x + notice.width).toBeLessThanOrEqual(panel.x)

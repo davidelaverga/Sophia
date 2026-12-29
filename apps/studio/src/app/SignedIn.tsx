@@ -73,7 +73,7 @@ const Cleared = fetchWorld
 const roomLook = RoomLook && NEXT && (
   <Fragment key="room-look">
     <Suspense fallback={null}>
-      <RoomLook />
+      <RoomLook inside />
     </Suspense>
     <RoomBehind />
   </Fragment>

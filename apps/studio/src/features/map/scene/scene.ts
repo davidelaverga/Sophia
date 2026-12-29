@@ -2,6 +2,7 @@
 // it, Sophia's light travels to what she reads, and it is drawn only while something is on its way or she is at work;
 // still, it costs nothing. Outside React: the camera tells it every look, and ModelView.tsx everything else.
 import type { Camera, View } from '../camera.ts'
+import { LASTS, moodOf, type Answer, type Answers } from './answers.ts'
 import { crowdOn, type Crowd, type Person, type Shining } from './crowd.ts'
 import { awayOf, middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
 import type { PlaceIn, Ray } from '../set/places-in.ts'
@@ -297,6 +298,8 @@ export interface Scene {
   writes: (page: HTMLCanvasElement | null, bar?: number) => void
   /** What of it is pointed at: the light is on that. */
   points: (place: PlaceIn | null) => void
+  /** How what is asked of the server goes, in her light; null: nothing is. */
+  answers: (is: Answers | null) => void
   /** How far it is into the night, 0…1; and the colours of that, for what stands in it. */
   night: (to: number) => void
   dyes: (palette: Palette) => void
@@ -410,6 +413,7 @@ interface Moment {
   time: number
   /** How far it is into the night, 0…1. */
   night: number
+  answer: Answer | null
   /** Who is in the room, as they are now. */
   people: readonly Shining[]
   hall: HallShown | null
@@ -471,14 +475,15 @@ function herOf(m: Standing): Pick<Frame, 'orb' | 'her'> {
   const there = at(lights.value('there', now), 0)
   if (!seen) return { orb: { x: 0, y: 0, z: 0, round: 1, there: 0 }, her: { x: 0, y: 0, z: 1, gives: 0, reach: 1 } }
   const works = at(lights.value('works', now), 0)
+  const mood = moodOf(m.answer, now)
   const orb = inRoom(look, view, seen)
   const [page, place] = [lamplight(look, view, orb), lights.value('light', now)]
   const { x: bx, y: by } = bendOf(m, straightAt(m) ?? seen)
   const over = place.length > 0 ? lit([...place.slice(0, 3), at(place, 3) + bx, at(place, 4) + by], look, view) : page
   const her = { x: mix(page.x, over.x, works), y: mix(page.y, over.y, works), z: mix(page.z, over.z, works) }
   return {
-    orb: { ...orb, round: seen.r, there: settle(there) },
-    her: { ...her, gives: there * mix(GIVES, 1, works), reach: mix(REACH.room, REACH.works, works) },
+    orb: { ...orb, round: seen.r * mood.size, there: settle(there) },
+    her: { ...her, gives: there * mood.gives * mix(GIVES, 1, works), reach: mix(REACH.room, REACH.works, works) },
   }
 }
 
@@ -571,6 +576,7 @@ interface Run {
   slow: boolean
   /** How far it is into the night, 0…1. */
   night: number
+  answer: Answer | null
   /** How long the room has been alive: it stops with it, so nothing jumps when it goes on. */
   time: number
   /** Whether the light has still to follow what moved, and whether it is not yet worked out in full. */
@@ -579,7 +585,7 @@ interface Run {
 }
 
 function momentOf(run: Run, now: number): Standing | null {
-  const { look, view, shown, leaves, lamp, solids, lights, moved, way, time, night } = run
+  const { look, view, shown, leaves, lamp, solids, lights, moved, way, time, night, answer } = run
   if (!look || !view) return null
   return {
     look,
@@ -594,6 +600,7 @@ function momentOf(run: Run, now: number): Standing | null {
     now,
     time,
     night,
+    answer,
   }
 }
 
@@ -668,13 +675,14 @@ function drawIt(run: Run) {
 }
 
 /** Whether the next frame is one of a move, or of light that is still being worked out. */
-const goesOn = ({ more, moved, part, shown, solids, lights, crowd, hall }: Run, now: number) =>
+const goesOn = ({ more, moved, part, shown, solids, lights, crowd, hall, answer }: Run, now: number) =>
   more ||
   hall.goes(now) ||
   crowd.goes(now) ||
   moved ||
   part < 1 ||
   (shown.busy && !calm()) ||
+  (answer !== null && !calm() && now - answer.at < LASTS[answer.is]) ||
   solids.any(now) ||
   lights.any(now) ||
   stirred(now)
@@ -927,6 +935,7 @@ const runOf = (paint: Painter): Run => ({
   swings: false,
   often: true,
   night: 0,
+  answer: null,
   slow: false,
   time: 0,
   moved: true,
@@ -955,6 +964,10 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     still: () => pictureOf(run, canvas),
     night: (to) => {
       run.night = to
+      wake(run)
+    },
+    answers: (is) => {
+      run.answer = is && { is, at: performance.now() }
       wake(run)
     },
     dyes: (next) => {

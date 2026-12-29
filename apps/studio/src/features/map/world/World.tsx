@@ -8,6 +8,7 @@ import { paletteOf } from '../scene/palette.ts'
 import { sceneOn } from '../scene/scene.ts'
 import { WayRound } from '../set/WayRound.tsx'
 import { POSES } from './poses.ts'
+import { answersInRoom } from './answers.ts'
 import { EVENING, useRoomNight } from './use-night.ts'
 import { lastLook, lookBy, setWorld } from './world.ts'
 import '../map-tokens.css'
@@ -61,6 +62,7 @@ export default function World(): ReactNode {
     }
   }, [turn])
   useRoomNight(place)
+  useEffect(answersInRoom, [])
   return (
     <>
       <div ref={place} className="vw" aria-hidden />

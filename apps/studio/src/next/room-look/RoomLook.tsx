@@ -1,5 +1,6 @@
 // Mounted by app/SignedIn.tsx at every signed-in place while the pilot is on: it wears the look, and has what is said for a moment come out of the page.
 import { useLayoutEffect, type ReactNode } from 'react'
+import { Goes } from './Goes.tsx'
 import { Rise } from './Rise.tsx'
 import { wearRoomLook } from './wear.ts'
 import '../theme/violet.css'
@@ -15,7 +16,13 @@ import './notice.css'
 import './one-take.css'
 import '../theme/night.css'
 
-export default function RoomLook(): ReactNode {
+/** `inside`: someone is in, and what they press goes to the server. */
+export default function RoomLook({ inside = false }: { inside?: boolean }): ReactNode {
   useLayoutEffect(() => wearRoomLook(), [])
-  return <Rise />
+  return (
+    <>
+      <Rise />
+      {inside && <Goes />}
+    </>
+  )
 }

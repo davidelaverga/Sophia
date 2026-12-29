@@ -609,6 +609,7 @@
 }
 /* It says one thing at a time. */
 :root:has(.toast[data-shown]):has(:is(.room-stage[data-ledge], .map[data-foot])) .keys-tip,
+:root:has(:is(.goes-said[data-rises], .new-version)):has(.room-stage[data-ledge]) .keys-tip,
 :root:has(.room-stage[data-ledge][data-live]) .keys-tip {
   display: none;
 }

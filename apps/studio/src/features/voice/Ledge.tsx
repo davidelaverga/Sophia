@@ -26,7 +26,7 @@ const ROOM: Foot = {
   stage: '.room-stage',
   main: '.dock',
   on: ['.room-tools', '.panel-toggles'],
-  out: '.toast[data-shown], .new-version, .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools :is(.furnish, .ways-said), .now-news, .now-out, .dock-wrap > :is(.dock-note, .sophia-looking), .made-ask, .made-under, .made-said[data-doing="uses"], .in-room',
+  out: '.toast[data-shown], .new-version, [data-rises], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools :is(.furnish, .ways-said), .now-news, .now-out, .dock-wrap > :is(.dock-note, .sophia-looking), .made-ask, .made-under, .made-said[data-doing="uses"], .in-room',
   pressed: '.dock :is(button, a), .panel-toggles button, .room-furnishes button',
   mark: 'data-ledge',
   line: {
@@ -41,7 +41,7 @@ const SECTION: Foot = {
   stage: '.map',
   main: '.map-as',
   on: ['.map-room', '.map-room .now', '.map-field-box'],
-  out: '.toast[data-shown], .new-version, .keys-tip, .now-news, .map-offers, .made-under, .map-room .dock-notes > *',
+  out: '.toast[data-shown], .new-version, [data-rises], .keys-tip, .now-news, .map-offers, .made-under, .map-room .dock-notes > *',
   pressed: '.map-as > button, .map-room button',
   mark: 'data-foot',
   line: {

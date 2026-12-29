@@ -57,6 +57,7 @@ const FEATURES = new Set([
   'features/explore/native-approval-intent.ts',
   // A decision answered on Home goes by the Work view's own rules and reads the same board (home/decision-view.ts).
   'features/work/planning/answers.ts',
+  'features/work/planning/answer-said.ts',
   'features/work/planning/plan.ts',
   'features/work/planning/board-view.ts',
   'features/work/planning/project-board.ts',

@@ -55,7 +55,9 @@
 :root[data-next-room][data-theme] .new-version {
   padding-right: 7px;
 }
-:root[data-next-room][data-theme]:has(:is(.room-stage[data-ledge], .map[data-foot])) .new-version {
+:root[data-next-room][data-theme]:has(:is(.room-stage[data-ledge], .map[data-foot])) :is(.new-version, [data-rises]) {
+  position: fixed;
+  z-index: 60;
   top: auto;
   right: auto;
   bottom: 84px;
@@ -65,7 +67,9 @@
   box-shadow: none;
   transform: none;
 }
-:root[data-next-room]:has(:is(.room-stage[data-ledge], .map[data-foot])):has(.toast[data-shown]) .new-version {
+:root[data-next-room]:has(:is(.room-stage[data-ledge], .map[data-foot])):has(.toast[data-shown])
+  :is(.new-version, [data-rises]),
+:root[data-next-room]:has(.goes-said[data-rises]) .new-version {
   visibility: hidden;
 }
 :root[data-next-room][data-theme] :is(.new-version, [data-rises]) .text-button:first-of-type {
