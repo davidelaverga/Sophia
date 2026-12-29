@@ -60,6 +60,13 @@ const before = async (page: Page, width: number, who: string) => {
   return page.locator('.dock .pill.primary')
 }
 
+/** How one would go in: in words, or on a phone as the mark that is lit. */
+const micSaid = async (page: Page, width: number) => {
+  const mic = page.locator('.dock-before').getByRole('button', { name: 'Microphone when you join' })
+  await expect(mic).toHaveAttribute('aria-pressed', 'true')
+  await expect(mic.getByText('Mic on')).toBeVisible({ visible: width > 600 })
+}
+
 test('before one joins, the button says what one joins and with whom, and how one would go in is in words', async ({
   page,
 }) => {
@@ -72,7 +79,7 @@ test('before one joins, the button says what one joins and with whom, and how on
   ] as const) {
     const join = await before(page, width, HERE)
     await expect(join).toHaveAccessibleName(says)
-    await expect(page.locator('.dock-before').getByText('Mic on')).toBeVisible()
+    await micSaid(page, width)
     await expect.poll(() => covered(page), { message: `at ${String(width)}` }).toEqual([])
   }
 })
@@ -84,7 +91,7 @@ test('with nobody in, that is said, and that nobody is told; and never when it i
     await expect(await before(page, width, 'map=nobody,')).toHaveAccessibleName('Join the call')
     await expect(nobody).toBeVisible()
     await expect(page.getByText('Joining doesn’t notify anyone.')).toBeVisible({ visible: width !== 1024 })
-    await expect(page.locator('.dock-before').getByText('Mic on')).toBeVisible()
+    await micSaid(page, width)
     await expect.poll(() => covered(page), { message: `at ${String(width)}` }).toEqual([])
   }
   await expect(await before(page, 1440, '')).toHaveAccessibleName('Join the call')

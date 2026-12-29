@@ -22,7 +22,7 @@ import { placesOf, readFor, useNotes, type Head, type Note } from './said.ts'
 import { goTo, leanTo, seatedAgain, sitBack, useAway } from '../map/set/look.ts'
 import { roomNow } from '../map/world/world.ts'
 import { useSetPlace } from '../map/set/now.ts'
-import { DOWN, FIGURE, sitsAt, type SetPlace } from '../map/set/place.ts'
+import { DOWN, FIGURE, sitsAt, type SetPlace, writtenAt } from '../map/set/place.ts'
 import { gather, seated, sided, WIDE, type Room, type Seat, type Sides } from './gather.ts'
 import { useFigures } from './kept.ts'
 import './gathered.css'
@@ -97,18 +97,17 @@ function useSides(people: readonly RoomParticipant[]): Sides {
   return next
 }
 
-/** At the table: how much of them it hides, and to which side their name goes. */
-function behind({ size, table }: Seat, set: SetPlace | null): CSSProperties {
-  if (!table || !set) return {}
+/** At the table their name is written on it, before them. */
+function writes({ x, foot, table }: Seat, set: SetPlace | null): CSSProperties {
+  const at = table && set && writtenAt(set, table.side, table.seat)
+  if (!at) return {}
   return {
-    // Seen from higher they are nearer each other: a name goes in over the table, clear of who is before them.
-    ['--in' as string]: `${(set.which === 'tall' ? -table.side * size * (table.seat === 0 ? BESIDE_HER : NAMED_IN) : 0).toFixed(1)}px`,
+    ['--at-x' as string]: `${(at.x - x).toFixed(1)}px`,
+    ['--at-y' as string]: `${(at.y - foot + UNDER_FOOT).toFixed(1)}px`,
     ['--hides' as string]: `${table.hides.toFixed(1)}px`,
   }
 }
 const UNDER_FOOT = 36
-const NAMED_IN = 0.3
-const BESIDE_HER = -0.34
 
 const placed = ({ x, foot, size }: Seat): CSSProperties => ({
   ['--x' as string]: `${x.toFixed(1)}px`,
@@ -124,8 +123,8 @@ function Said({ person, holds, coming }: { person: RoomParticipant; holds: boole
   return (
     <span className="who">
       <span className="name">
-        <span className="gathered-name">{shortName(person.name)}</span>
-        {person.local && <span className="you">{'\u00a0· you'}</span>}
+        <span className="gathered-name">{person.local && DOCK.said ? 'You' : shortName(person.name)}</span>
+        {person.local && !DOCK.said && <span className="you">{'\u00a0· you'}</span>}
         {mutedMic(person) && (
           <span className="muted-mic">
             <Icon name="micOff" size={12} />
@@ -397,7 +396,7 @@ function Seated(props: SeatedProps) {
       {...atTable(seat, set)}
       data-doing={doing}
       data-since={doing && since}
-      style={{ ...placed(seat), ...behind(seat, set), ...toHer(seat, at, note, set) }}
+      style={{ ...placed(seat), ...writes(seat, set), ...toHer(seat, at, note, set) }}
     >
       <span className="gathered-behind">
         <span className="gathered-body" data-anchor>

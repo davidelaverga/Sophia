@@ -46,6 +46,7 @@
   --behind: color-mix(in srgb, var(--wears) 38%, color-mix(in srgb, var(--text) 11%, var(--surface-raised)));
   background: var(--behind);
   outline: 100vmax solid var(--behind);
+  outline-offset: -1px;
 }
 .room-stage[data-faces] .tile[data-speaking] {
   box-shadow: var(--vn-shadow-seat-soft);
@@ -62,17 +63,26 @@
 .room-stage[data-faces] .tile > :is(.tile-name, .tile-pin, .tile-hand) {
   z-index: 1;
 }
+/* Their name is written on the picture, as it is on the table: with nothing put behind it. */
 .room-stage[data-faces] .tile-name {
   height: 26px;
-  padding: 0 10px;
-  border-radius: 8px;
-  background: var(--surface-raised);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-weight: 600;
+  text-shadow: var(--vn-shadow-name-on-face);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   color: var(--text);
   font-size: 13px;
   --text: var(--vn-color-ink-primary);
   --text-2: var(--vn-color-ink-secondary);
+}
+.room-stage[data-faces] .tile:has(> .video) .tile-name {
+  text-shadow: var(--vn-shadow-name-on-film);
+  --text: var(--vn-color-name-on-film);
+  --text-2: var(--vn-color-name-on-film);
 }
 .room-stage[data-faces] .sophia-tile {
   background: color-mix(in srgb, var(--vn-color-violet-text) 9%, var(--surface-raised));

@@ -520,7 +520,7 @@ function seenMark(pathname: string, init: RequestInit | undefined): Promise<Resp
 
 /** One of the three there, or the one there always is. */
 function atTheDoor(pathname: string, init: RequestInit | undefined): Promise<Response> {
-  const one = answersOne(pathname)
+  const one = answersOne(pathname, init)
   return one ? Promise.resolve(json(one)) : answerDoor(init)
 }
 

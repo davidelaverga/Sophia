@@ -9,14 +9,16 @@
   display: inline-flex;
 }
 .stays-open {
-  min-height: 24px;
-  margin: -1px -9px -2px 9px;
-  padding: 0 10px;
+  position: relative;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 6px;
   border: 0;
-  border-left: 1px solid var(--line-2);
-  border-radius: 0 6px 6px 0;
+  border-radius: 13px;
   background: none;
-  color: var(--text);
+  color: inherit;
   font: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -24,7 +26,13 @@
 }
 .stays-open:hover,
 .stays-open[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
+  background: color-mix(in srgb, currentcolor 16%, transparent);
+}
+.stays-open > svg {
+  filter: var(--vn-shadow-chalk-mark, none);
+}
+.stays-open > .tip {
+  text-shadow: none;
 }
 .stays-card {
   position: absolute;

@@ -17,6 +17,7 @@ import type { DeviceKind } from './device-preference.ts'
 import { BeforeJoin } from './BeforeJoin.tsx'
 import { DeviceCheck } from './DeviceCheck.tsx'
 import { DOCK, offersFloor } from './dock-words.ts'
+import { FootMore } from './FootMore.tsx'
 import { JoinWords } from './JoinWords.tsx'
 import { DeviceMenu } from './DeviceMenu.tsx'
 import { micOnJoin, useMicOnJoin } from './mic-preference.ts'
@@ -210,6 +211,7 @@ function RestControls({ room, presence, onJoin }: JoinProps) {
       <CheckOpener room={room} />
       <TextMode on={room.textMode} onVoice={() => void room.setTextMode(false)} />
       <RejoinLeave room={room} />
+      <FootMore />
     </>
   )
 }
@@ -617,6 +619,7 @@ function LiveControls(props: Props & { sophiaAllow: boolean }) {
         {DOCK.said && <span className="dock-state">{DOCK.leave}</span>}
         <Tip label="Leave the room" />
       </button>
+      <FootMore />
     </>
   )
 }

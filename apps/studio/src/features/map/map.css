@@ -2581,18 +2581,27 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   }
 }
 
-/* A phone's bar is one line: how it looks, the field as what it is for, and the call. Pressed, the field is at the top, all across. In the call who speaks has a
-   line over that, and so has whoever waits at the door (access/door-line.css); a talk with Sophia is on it in place of all three (next/room/in-room.css). */
+/* A phone's bar is one line: how it looks, the field as what it is for, and the call. Pressed, the field is at the top, all across. Who is in
+   the call and that someone waits at the door take the place of something on it (map/call/call-now.css, access/door-in-line.css), and nobody makes it higher; only a talk
+   with Sophia has two (next/room/in-room.css). */
 @media (max-width: 600px) {
   .map {
-    --lands-foot: 78px;
+    --lands-foot: 82px;
     --lands-out: 18px;
   }
-  .map:has(:is(.mini-dock[data-live], .ht[data-on-bar])) {
+  .map:has(> .ht[data-on-bar]) {
     --lands-foot: 124px;
   }
   .map-as > .ways {
     width: 112px;
+  }
+  /* As high as the Studio's (voice/foot-more.css): from one section to the next it is the same bar. */
+  .map .map-room {
+    height: 40px;
+  }
+  .map-as > .ways,
+  .map .map-field:not(:focus-within, [data-open]) .map-field-box {
+    margin-block: 2px;
   }
   /* All of the section is gone to from under how it is seen: the bar has no room for one more. */
   .map-as > .map-as-all.map-as-all {

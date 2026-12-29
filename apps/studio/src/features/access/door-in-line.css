@@ -1,0 +1,174 @@
+/* Who is at the door on a phone (DoorInLine.tsx): on the bar's one line, in the place of what is there, and at its height. */
+@media (max-width: 600px) {
+  .door-at:has(> .door-in-line) {
+    position: absolute;
+    top: auto;
+    right: auto;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    translate: none;
+    transition: none;
+  }
+  .door.door-in-line {
+    position: fixed;
+    right: 20px;
+    bottom: calc(var(--floor) + 4px);
+    left: 20px;
+    z-index: 13;
+    display: block;
+    width: auto;
+    height: 40px;
+    padding: 0;
+    border-radius: 20px;
+    background: none;
+    pointer-events: none;
+  }
+  .door-turn,
+  .door-waits {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    color: var(--text);
+    pointer-events: auto;
+  }
+  .door-waits {
+    gap: 6px;
+    width: 104px;
+    height: 36px;
+    margin-top: 2px;
+    padding: 0 8px 0 5px;
+    border: 0;
+    border-radius: 18px;
+    background: rgb(var(--warm-rgb) / 0.14);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    animation: door-waits var(--motion-medium) var(--ease) backwards;
+  }
+  @keyframes door-waits {
+    from {
+      opacity: 0;
+      scale: 0.8;
+    }
+  }
+  .door-turn {
+    gap: 6px;
+    animation: door-turn var(--motion-medium) var(--ease) backwards;
+  }
+  @keyframes door-turn {
+    from {
+      opacity: 0;
+      translate: 22px 0;
+    }
+  }
+  .door-in-line .door-face {
+    flex: none;
+    width: 26px;
+    height: 26px;
+  }
+  .door-turn > .door-face {
+    width: 32px;
+    height: 32px;
+    font-size: 13.5px;
+  }
+  .door-who {
+    flex: 1;
+    min-width: 0;
+    margin: 0 0 0 2px;
+    line-height: 1.2;
+  }
+  .door-who > :is(b, small) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .door-who > b {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .door-who > small {
+    margin-top: 1px;
+    color: var(--text-2);
+    font-size: 12px;
+  }
+  .door-turn > .door-faces {
+    margin-right: auto;
+  }
+  :root[data-next-room][data-theme] .door-turn > :is(.ghost, .pill, .door-how) {
+    flex: none;
+    height: 38px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 19px;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .door-turn > .door-how {
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    color: var(--text);
+  }
+  /* What makes way for it: how the room looks, and in the call who is in it, or what is said to the room by a sign; as it asks, all but one's own microphone. */
+  .map[data-door] .map-as > .ways,
+  .map[data-door] .map-room .now,
+  .map[data-door='asks']:has(.mini-dock[data-live]) .map-room .now,
+  .map[data-door='asks'] :is(.map-field, .map-room .mini-dock > .pill, .map-room .leave),
+  .room-stage[data-door] .dock.dock :is(.dock-more, .device-check-open) :is(.round, .device-open),
+  .room-stage[data-door] .dock.dock:not(:has([aria-label='Share your screen'])) > :is(.pill:not(.primary), .hear-me),
+  .room-stage[data-door='asks'] .dock.dock > :not([aria-label='Microphone']),
+  .room-stage[data-door='asks'] .dock.dock .dock-before > * {
+    visibility: hidden;
+    opacity: 0;
+  }
+  /* In the Studio it is on the bar itself. */
+  .room-stage .door-at:has(> .door-in-line) {
+    position: static;
+  }
+  .room-stage .door.door-in-line {
+    position: absolute;
+    right: 4px;
+    bottom: 0;
+  }
+  .map:has(.mini-dock[data-live]) .door-in-line {
+    right: 112px;
+  }
+  /* In the call one's own microphone is always at hand, and it has what that leaves. */
+  .room-stage[data-live] .door-in-line {
+    left: 94px;
+  }
+  .room-stage[data-live] .door-in-line[data-is='asks'] {
+    left: 48px;
+  }
+  :is(.room-stage[data-live], .map:has(.mini-dock[data-live])) .door-waits {
+    gap: 4px;
+    width: 87px;
+    padding: 0 4px;
+    font-size: 12.5px;
+  }
+  :is(.room-stage[data-live], .map:has(.mini-dock[data-live])) .door-waits > .door-face {
+    width: 23px;
+    height: 23px;
+    font-size: 11px;
+  }
+  :is(.room-stage[data-live], .map:has(.mini-dock[data-live])) .door-turn > .door-faces {
+    display: none;
+  }
+  .room-stage:not([data-live]) .door-in-line {
+    left: 6px;
+  }
+  .room-stage:not([data-live]) .door-in-line[data-is='waits'] {
+    left: 50px;
+  }
+  .room-stage:not([data-live])[data-door='waits'] .dock.dock > .pill.primary {
+    margin-left: 26px;
+  }
+  .room-stage:not([data-live])[data-door='waits'] .dock.dock [aria-label^='Camera'],
+  .room-stage:not([data-live])[data-door='asks'] .dock.dock .dock-before > * {
+    visibility: hidden;
+  }
+}

@@ -56,6 +56,11 @@ export type IconName =
   | 'pip'
   | 'handRaise'
   | 'panel'
+  | 'office'
+  | 'plain'
+  | 'faces'
+  | 'notes'
+  | 'notesOff'
 
 const slash = <path d="M4 4l16 16" />
 const ear = (
@@ -173,6 +178,27 @@ const PATHS: Record<IconName, ReactNode> = {
   collapse: <path d="M10 4v6H4M14 20v-6h6M10 10L4 4M14 14l6 6" />,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
+  // What Sophia keeps in writing, and that she keeps none.
+  notes: <path d="M12.5 5H7a1.8 1.8 0 0 0-1.8 1.8v10.4A1.8 1.8 0 0 0 7 19h10.2a1.8 1.8 0 0 0 1.8-1.8V12M17.6 4.6l1.9 1.9-6.6 6.6-2.6.7.7-2.6z" />,
+  notesOff: (
+    <>
+      <path d="M12.5 5H7a1.8 1.8 0 0 0-1.8 1.8v10.4A1.8 1.8 0 0 0 7 19h10.2a1.8 1.8 0 0 0 1.8-1.8V12M17.6 4.6l1.9 1.9-6.6 6.6-2.6.7.7-2.6z" />
+      {slash}
+    </>
+  ),
+  // How the room looks: with its furniture, without it, and everyone's faces.
+  office: (
+    <path d="M7.2 11V7.6A2.6 2.6 0 0 1 9.8 5h4.4a2.6 2.6 0 0 1 2.6 2.6V11M4 12.6a1.8 1.8 0 0 1 3.6 0v1.6h8.8v-1.6a1.8 1.8 0 0 1 3.6 0V17H4zM6.5 17v2M17.5 17v2" />
+  ),
+  plain: <rect x="4.5" y="6" width="15" height="12" rx="3" />,
+  faces: (
+    <>
+      <circle cx="8" cy="8" r="3.2" />
+      <circle cx="16" cy="8" r="3.2" />
+      <circle cx="8" cy="16" r="3.2" />
+      <circle cx="16" cy="16" r="3.2" />
+    </>
+  ),
   lock: (
     <>
       {padlock}

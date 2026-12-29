@@ -478,35 +478,36 @@
   bottom: calc(100% + 10px);
 }
 
-/* On a phone it has a line of its own over the presses, all across, and the field is at hand beside them. */
+/* On a phone it is on the one line of the bar, in the place of how the room looks: who is in it, and a press goes there. What is said of it is for who listens to
+   the page: one is on the way to something else. */
 @media (max-width: 600px) {
+  .map:has(.mini-dock[data-live]) .map-as > .ways {
+    visibility: hidden;
+  }
   .map-room .now {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 8px);
+    position: fixed;
+    bottom: calc(var(--floor) + 4px);
+    left: 22px;
     justify-content: flex-start;
-    gap: 2px;
-    width: calc(100vw - 28px);
+    gap: 6px;
+    width: auto;
+    height: 40px;
     min-width: 0;
     margin: 0;
   }
   .map-room .now > .now-who {
-    flex: 1;
-    min-width: 0;
+    height: 36px;
+    padding: 0 10px 0 4px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--text) 7%, transparent);
   }
-  .map-room .now-who > .now-line {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-  }
-  .now-back > .now-goes {
-    display: flex;
-    align-items: center;
-    font-size: 0;
-  }
-  .now-back > .now-goes::before {
-    content: attr(data-short);
-    font-size: 13px;
+  .map-room .now-who > .now-line,
+  .map-room .now-back {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   /* The picture itself is what is pressed there: who is heard has the room. */
   .map-room .now-shown:not(.now-back) > .now-goes,

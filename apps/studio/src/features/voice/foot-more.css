@@ -1,0 +1,223 @@
+/* A phone's bar, before a call and in it (FootMore.tsx): one line, and one height whatever is on it. Each thing is its mark, large enough for a thumb, and its
+   name is for who listens to the page. */
+.foot-more {
+  display: none;
+}
+@media (max-width: 600px) {
+  .room-stage {
+    --foot-line: 40px;
+    --corner-h: -8px;
+  }
+  .foot-more {
+    display: grid;
+    order: 9;
+  }
+  .room-stage.room-stage > .dock-wrap {
+    right: 16px;
+    bottom: calc(var(--floor) + 4px);
+    left: 16px;
+    width: auto;
+    max-width: none;
+    translate: none;
+    transform: none;
+  }
+  :root[data-next-room][data-theme] .room-stage[data-ledge] > .dock-wrap > .dock.dock,
+  :root[data-next-room][data-theme] .room-stage[data-ledge] > .dock-wrap > .dock.dock:has(> .dock-before) {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: var(--foot-line);
+    padding: 0 2px;
+    border-radius: 22px;
+  }
+  .room-stage .dock.dock .dock-more,
+  .room-stage .dock.dock .dock-tray {
+    display: contents;
+  }
+  /* The mark, and no word under it. */
+  :root[data-next-room][data-theme]
+    .room-stage
+    .dock.dock
+    :is(.round, .device-open, .pill:has(.dock-under)):is(:not(.foot-more), .foot-more) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--foot-line);
+    min-width: 0;
+    height: var(--foot-line);
+    padding: 0;
+    border-radius: 50%;
+  }
+  :root[data-next-room][data-theme]
+    .room-stage
+    .dock.dock
+    :is(
+      .dock-more-open,
+      .device-menu:not(.device-check-open),
+      .dock-sep,
+      .dock-time,
+      .now,
+      [aria-label='Keep the call in view']
+    ):is(*, .round) {
+    display: none;
+  }
+  .room-stage .dock.dock :is(.dock-state, .dock-under, .dock-word, .dock-short),
+  .room-stage .dock.dock .round[data-under]::after {
+    display: none;
+  }
+  .room-stage .dock.dock :is(.round, .device-open, .pill) svg {
+    display: block;
+    width: 21px;
+    height: 21px;
+  }
+  /* That nobody is in yet is written over the bar, on the floor: it is nothing to press, and the bar has no line for it. */
+  .room-stage .dock.dock .dock-before > .dock-lead:not([data-with]) {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 7px);
+    left: 0;
+    width: auto;
+    padding: 0;
+    color: var(--vn-color-chalk, var(--text));
+    font-size: 13px;
+    text-align: center;
+    text-shadow: var(--vn-shadow-chalk, none);
+  }
+  /* Join has what the marks leave. */
+  .room-stage .dock.dock:has(> .dock-before) > .pill.primary {
+    order: 2;
+    flex: 1;
+    height: var(--foot-line);
+    margin-left: 4px;
+  }
+  .room-stage .dock.dock > .device-check-open {
+    order: 1;
+  }
+  .room-stage .dock.dock .leave,
+  .room-stage .dock.dock:not(:has(> .leave), :has(> .pill.primary)) > .foot-more {
+    order: 8;
+    margin-left: auto;
+  }
+  /* The rest of the room, in the place of all that: the same line. */
+  :root[data-next-room] .room-stage[data-ledge] > :is(.stage-corner, .room-tools) {
+    top: auto;
+    bottom: calc(var(--floor) + var(--foot-up, 4px));
+    z-index: 8;
+    height: var(--foot-line);
+    visibility: hidden;
+    opacity: 0;
+    translate: 18px 0;
+    transition:
+      opacity var(--motion-fast) var(--ease),
+      translate var(--motion-medium) var(--ease),
+      visibility 0s var(--motion-fast);
+  }
+  :root[data-next-room] .room-stage[data-ledge] > .stage-corner {
+    right: auto;
+    left: 20px;
+  }
+  :root[data-next-room] .room-stage[data-ledge] > .room-tools {
+    left: 160px;
+  }
+  :root[data-next-room] .room-stage[data-ledge][data-more] > :is(.stage-corner, .room-tools) {
+    visibility: visible;
+    opacity: 1;
+    translate: none;
+    transition:
+      opacity var(--motion-base) var(--ease),
+      translate var(--motion-medium) var(--ease);
+  }
+  /* Something new behind it is told on it. */
+  .room-stage:has(.panel-toggles .toggle-dot) .foot-more[aria-expanded='false'] {
+    position: relative;
+  }
+  .room-stage:has(.panel-toggles .toggle-dot) .foot-more[aria-expanded='false']::after {
+    position: absolute;
+    top: 7px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warm);
+    content: '';
+  }
+  .room-stage .dock.dock > :not(.foot-more) {
+    transition: opacity var(--motion-fast) var(--ease);
+  }
+  :root[data-next-room][data-theme] .room-stage[data-more] .dock.dock :is(.round, .pill, .device-open):not(.foot-more),
+  .room-stage[data-more] .door-in-line {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .room-stage[data-more] .dock-wrap {
+    pointer-events: none;
+  }
+  .room-stage[data-more] .foot-more {
+    pointer-events: auto;
+  }
+  :root[data-next-room][data-theme] .room-stage[data-ledge] .panel-toggles {
+    gap: 6px;
+    height: var(--foot-line);
+    padding: 0;
+  }
+  :root[data-next-room][data-theme] .room-stage .panel-toggles .round {
+    width: var(--foot-line);
+    height: var(--foot-line);
+    padding: 0;
+    justify-content: center;
+  }
+  .room-stage .panel-toggles .round svg {
+    width: 21px;
+    height: 21px;
+  }
+  .room-stage .panel-toggles .dock-state {
+    display: none;
+  }
+  .room-stage .room-tools .ways {
+    width: calc(var(--stops) * var(--way, 42px));
+    height: var(--foot-line);
+  }
+  .room-stage .room-tools .ways > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    font-size: 0;
+  }
+  .ways > button > svg {
+    display: none;
+  }
+  /* That it is only one's own view is for who listens to the page: the bar never grows to say it. */
+  .room-stage .room-tools .ways-said {
+    position: absolute;
+    bottom: 12px;
+    left: 40px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .room-stage .room-tools .ways > button > svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (max-width: 380px) {
+  .room-stage {
+    --way: 34px;
+  }
+  :root[data-next-room] .room-stage[data-ledge] > .room-tools {
+    left: 156px;
+  }
+}
+@media (min-width: 600.02px) {
+  .ways > button > svg {
+    display: none;
+  }
+}

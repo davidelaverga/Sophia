@@ -66,14 +66,10 @@ for (const [name, size] of [
     }
   })
 
-test('@phone it is one more line of the foot, and the page leaves it its place', async ({ context }) => {
-  const page = await opened(context, `${IN}/work`, PHONE)
+test('@phone over the chat, which has all of the window, they are let in too', async ({ context }) => {
+  const page = await opened(context, `${IN}/studio`, PHONE)
   await expect(door(page)).toBeVisible()
-  const [line, field] = [await door(page).boundingBox(), await page.locator('.map-field-box').boundingBox()]
-  expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual(field?.y ?? 0)
-  // Over the chat, which has all of the window, they are let in too.
-  await page.goto(at(`${IN}/studio`))
-  await expect(door(page)).toBeVisible()
+  await page.getByRole('button', { name: 'More of the room' }).click()
   await page.locator('.panel-toggles [data-panel="chat"]').click()
   await expect(page.locator('.lobby').getByRole('button', { name: 'Let in' })).toBeVisible()
 })

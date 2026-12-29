@@ -29,6 +29,7 @@ import {
   onSet,
   SEATED,
   seatOn,
+  writtenAt,
   sitsAt,
   type Eye,
   type Lay,
@@ -161,7 +162,14 @@ function showPeople({ el, place }: Looking) {
     const seen = before(is, sits)
     li.toggleAttribute('data-away', !seen)
     const now = seen ? seatOn(place, at.side, at.seat, is) : null
-    if (now) moves(li, 'go', { x: own.x, y: own.foot }, { x: now.x, y: now.foot, k: now.size / own.size })
+    if (!now) continue
+    const k = now.size / own.size
+    moves(li, 'go', { x: own.x, y: own.foot }, { x: now.x, y: now.foot, k })
+    // Their name is on the table, and goes with that.
+    const name = writtenAt(place, at.side, at.seat, is)
+    if (!name) continue
+    li.style.setProperty('--went-x', `${((name.x - now.x) / k).toFixed(2)}px`)
+    li.style.setProperty('--went-y', `${((name.y - now.foot) / k).toFixed(2)}px`)
   }
 }
 

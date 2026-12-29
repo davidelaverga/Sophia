@@ -93,8 +93,8 @@ const ROUND = {
   figures: { head: 116, foot: FIGURES },
   phone: { head: 138, foot: 132 },
 }
-/** A phone's bar is one line, and two with whoever waits at the door, in the call, or as one talks with Sophia: it has room for them from the first, so that
- * nothing of the section moves for any of it. A list goes on as far as the two. */
+/** A phone's bar is one line whatever is on it, and two as one talks with Sophia: it has room for them from the first, so that nothing of the section moves for
+ * that. A list goes on as far as the two. */
 const ROWS = 104
 const roundOf = (w: number, figures: boolean) => (w < PHONE ? ROUND.phone : figures ? ROUND.figures : ROUND.desk)
 /** A page among the rows of a list. */

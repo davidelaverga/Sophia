@@ -12,7 +12,7 @@ A thing that is said has a place that is its own. There are four, and nothing fl
 
 | What is said | Its place |
 | --- | --- |
-| Something of the call (who waits at the door) | The foot, on the line of the call. On a phone it is one more line of the foot, and the page leaves it room |
+| Something of the call (who waits at the door) | The foot, on the line of the call; on a phone in the place of something that is there (room-on-a-phone.md) |
 | Something that will be one of the things of the page (a project one is invited to) | Among them, where it will be |
 | How the section is (what is new, that nothing is) | By the section's name, on the page itself |
 | Why one came to the room (the welcome of whoever comes in for the first time) | The room's own board, before all the rest it knows |

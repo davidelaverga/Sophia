@@ -1,7 +1,7 @@
 // What stays of what one says to Sophia, opened from beside her name (docs/plans/what-stays.md): that no sound does, whether she
 // takes notes, changed with a press, and the ones she took in this call, each with the way to forget it.
 import { useLayoutEffect } from 'react'
-import { usePopover, type Popover } from '@sophia/ui'
+import { Icon, Tip, usePopover, type Popover } from '@sophia/ui'
 import { Forget } from '../mission/MissionNotes.tsx'
 import { STAYS, staysLabel } from './stays.ts'
 import type { StaysHere } from './use-stays.ts'
@@ -93,12 +93,15 @@ export function WhatStays({ stays }: { stays: StaysHere }) {
       <button
         ref={popover.opener}
         type="button"
-        className="stays-open"
+        className="stays-open has-tip"
+        aria-label={staysLabel(notes, noted.length)}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {staysLabel(notes, noted.length)}
+        <Icon name={notes === 'on' ? 'notes' : 'notesOff'} size={16} />
+        {noted.length > 0 && <span aria-hidden>{noted.length}</span>}
+        <Tip label={staysLabel(notes, noted.length)} />
       </button>
       {open && (
         <div

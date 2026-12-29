@@ -13,7 +13,7 @@ under one's own hand. What a card says already isn't said again.
 | **Her light** | with the talk at the foot, by the section's name when she is written to, and in the Studio at the table; and at each thing she tells of, to come back once it is said. One of her, always |
 | **What is said** | at the foot, where it is on Home, in two lines: what one says and, in the same place, what she answers; and under it her, with what the talk is by. What is under it goes out into the ground first, so it is read over anything |
 | **Nothing moves** | what one has seen stays where it is: the section has room for the talk from the first. Only what is out of sight is brought in, as she names it, by no more than that takes, and it is left there |
-| **On a phone** | the bar is one line, and the talk is on it, in place of what is there otherwise. Whoever is at the door or in the call has a line of their own over that |
+| **On a phone** | the bar is one line, and the talk is on it, in place of what is there otherwise. That someone waits at the door is on its second line (room-on-a-phone.md) |
 | **Who hears** | only the person: it says so under the words. In the call she is everyone's, and a talk of one's own is over as one joins |
 | **Another section** | what isn't in this one is gone to: the room turns there, and she goes on |
 

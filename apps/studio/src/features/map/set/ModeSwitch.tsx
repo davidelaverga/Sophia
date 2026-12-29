@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react'
-import { Tip } from '@sophia/ui'
+import { Icon, Tip } from '@sophia/ui'
 import { useCommands } from '../../../app/useCommands.ts'
 import { seeFaces, seesFaces, useFaces } from '../../voice/table.ts'
 import { goClear, isClear, onRoomView, pulledTo, pullRoom, turnRoom, useClear } from '../room-view.ts'
@@ -17,9 +17,9 @@ import { parties } from '../world/heavens.ts'
 import './mode-switch.css'
 
 const WAYS = [
-  { name: 'Office', is: 'With walls and furniture. Only your view changes', keys: 'V' },
-  { name: 'Plain', is: 'The same room, without the decor. Only your view changes', keys: 'V' },
-  { name: 'Faces', is: 'Everyone’s face, large. Only your view changes', keys: undefined },
+  { name: 'Office', icon: 'office', is: 'With walls and furniture. Only your view changes', keys: 'V' },
+  { name: 'Plain', icon: 'plain', is: 'The same room, without the decor. Only your view changes', keys: 'V' },
+  { name: 'Faces', icon: 'faces', is: 'Everyone’s face, large. Only your view changes', keys: undefined },
 ] as const
 const FACES = 2
 
@@ -156,6 +156,8 @@ export function ModeSwitch({ faces = false }: { faces?: boolean }) {
           }}
           onKeyDown={key}
         >
+          {/* As its mark where a phone has it on one line with the rest (voice/foot-more.css). */}
+          <Icon name={one.icon} />
           {one.name}
           <Tip label={one.is} {...(one.keys ? { keys: one.keys } : {})} align="start" />
         </button>

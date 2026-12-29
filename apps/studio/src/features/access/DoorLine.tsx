@@ -4,7 +4,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { LobbyEntry } from '@sophia/contracts'
 import { ConfirmButton, Icon, Tip } from '@sophia/ui'
 import { initialOf } from '../../app/profile.ts'
+import { useMedia } from '../../app/useMedia.ts'
 import { knockNote } from './access-view.ts'
+import { DoorInLine } from './DoorInLine.tsx'
 import { useNotifyOffer } from './notify-offer.ts'
 import { waitedFor } from './waited.ts'
 import './door-line.css'
@@ -199,7 +201,12 @@ function usePutAway(on: boolean, away: () => void) {
   }, [on])
 }
 
+const PHONE = '(max-width: 600px)'
 export function DoorLine(props: DoorLineProps) {
+  return useMedia(PHONE) ? <DoorInLine {...props} /> : <DoorOnFoot {...props} />
+}
+
+function DoorOnFoot(props: DoorLineProps) {
   const offer = useNotifyOffer()
   const list = useId()
   const [open, setOpen] = useState(false)

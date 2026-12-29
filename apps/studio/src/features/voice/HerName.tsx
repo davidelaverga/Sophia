@@ -1,4 +1,4 @@
-// Sophia's name under her light, as everyone at the table has theirs, and whether she hears anyone (docs/plans/room-says.md). It is the
+// Under her light, on the table as everyone's name is, whether Sophia hears anyone (docs/plans/room-says.md). It is the
 // one thing nobody who was asked could tell: her light is lit all the same. Beside it, what stays of it (what-stays.md).
 import { useHerNow } from '../light/her/now.ts'
 import { DOCK, herState, REACHES_NOBODY } from './dock-words.ts'
@@ -27,8 +27,9 @@ export function HerName({ sophia, floor, room, atTable }: Props) {
   return (
     <div className="her-name" data-hears={hears || undefined}>
       <p role="status">
-        <strong>Sophia</strong>
-        <span>{`\u00a0· ${says}`}</span>
+        {/* It is right under her: her name is only for who listens to the page. */}
+        <strong className="sr-only">Sophia </strong>
+        <span>{says.charAt(0).toUpperCase() + says.slice(1)}</span>
       </p>
       {stays && <WhatStays stays={stays} />}
       <PassedToMe

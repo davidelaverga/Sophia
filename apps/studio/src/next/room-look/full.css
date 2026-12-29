@@ -777,19 +777,13 @@
       right: 14px;
     }
   }
-  /* There whoever waits is one more line of the foot, and it ends over them. */
+  /* There whoever waits is one more line of the foot, and it ends over them; and on a phone the foot is one line whatever is on it. */
   :root[data-next-room][data-theme] .shell:has(.map-room .door) .full.full.full.full {
     --full-foot: calc(var(--floor) + 148px);
   }
-  /* The foot is one line there, but in the call. */
   @media (max-width: 600px) {
-    :root[data-next-room][data-theme] .shell:has(.map-room .mini-dock:not([data-live])) .full.full.full.full {
-      --full-foot: calc(var(--floor) + 58px);
-    }
-    :root[data-next-room][data-theme]
-      .shell:has(.map-room .mini-dock:not([data-live])):has(.map-room .door)
-      .full.full.full.full {
-      --full-foot: calc(var(--floor) + 106px);
+    :root[data-next-room][data-theme] .shell:has(.map-room .mini-dock) .full.full.full.full {
+      --full-foot: calc(var(--floor) + 62px);
     }
   }
   /* There whoever waits is over the foot, and it ends over them. */

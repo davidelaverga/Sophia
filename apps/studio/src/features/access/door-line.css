@@ -173,8 +173,8 @@
   background: none;
 }
 
-/* On a phone there is no room beside the call: it is one more line of the foot, all across, and the page leaves it its place (use-flights.ts). */
-@media (max-width: 719px) {
+/* With less room than that beside the call it is one more line of the foot, all across; on a phone it is on the bar's own line (DoorInLine.tsx). */
+@media (min-width: 600.02px) and (max-width: 719px) {
   .map-room > .door-at {
     position: absolute;
     right: 0;
@@ -215,33 +215,5 @@
   }
   .shell:has(.map-room .door) .map-people {
     bottom: 180px;
-  }
-}
-/* As narrow as a hand gets, who it is and the answers come first. */
-@media (max-width: 380px) {
-  .door > .round.has-tip {
-    display: none;
-  }
-}
-/* On a short one the foot, with who waits, is half of the window: what the room knows is back once they are answered. */
-@media (max-width: 600px) and (max-height: 720px) {
-  .room-stage:not([data-inked]):has(.door) > .board-said {
-    display: none;
-  }
-}
-/* Over the one line of the bar, and higher as a talk or the call takes two. */
-@media (max-width: 600px) {
-  .map-room > .door-at {
-    bottom: calc(100% + 12px);
-    transition: translate var(--motion-slow) var(--ease);
-  }
-  .map:has(:is(.mini-dock[data-live], .ht[data-on-bar])) > .map-room > .door-at {
-    translate: 0 -48px;
-  }
-  .shell:has(.map-room .door) .map {
-    --lands-foot: 122px;
-  }
-  .shell:has(.map-room .door) .map:has(:is(.mini-dock[data-live], .ht[data-on-bar])) {
-    --lands-foot: 168px;
   }
 }

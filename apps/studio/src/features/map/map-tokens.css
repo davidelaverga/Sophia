@@ -156,3 +156,29 @@
     0 7px 0 -0.5px var(--front, #bab6c4), 0 10px 14px -5px rgb(43 38 60 / 0.24), 0 32px 44px -18px rgb(43 38 60 / 0.42);
   --vn-shadow-slab-down: 0 2px 0 -0.5px var(--front, #bab6c4), 0 4px 8px -4px rgb(43 38 60 / 0.24);
 }
+
+/* What is written on the room's table, straight on it: chalk where the wood is dark, with its own shade on that, since her light falls on the middle of it; and ink
+   where the table is light, or the room without its decor. By night it is chalk on any (next/theme/night.css). */
+.room-stage {
+  --vn-color-chalk: #fffaf2;
+  --vn-shadow-chalk-mark: drop-shadow(0 0 3px rgb(52 24 18 / 0.9));
+  --vn-shadow-chalk:
+    0 0 2px rgb(52 24 18 / 0.8), 0 1px 5px rgb(52 24 18 / 0.72), 0 0 13px rgb(52 24 18 / 0.7),
+    0 2px 26px rgb(52 24 18 / 0.55);
+}
+.room-stage:is([data-wood='ash'], [data-wood='garden'], [data-clear]) {
+  --vn-color-chalk: #2a2024;
+  --vn-shadow-chalk-mark: none;
+  --vn-shadow-chalk: none;
+}
+/* With everyone as a face there is no table: it is on the page. And each one's name is on their own picture. */
+.room-stage.room-stage.room-stage:not([data-mode='light']) {
+  --vn-color-chalk: var(--text-2);
+  --vn-shadow-chalk-mark: none;
+  --vn-shadow-chalk: none;
+}
+.room-stage {
+  --vn-shadow-name-on-face: 0 0 5px rgb(255 255 255 / 0.75), 0 0 2px rgb(255 255 255 / 0.6);
+  --vn-shadow-name-on-film: 0 0 2px rgb(10 8 14 / 0.8), 0 1px 6px rgb(10 8 14 / 0.75), 0 0 16px rgb(10 8 14 / 0.6);
+  --vn-color-name-on-film: #fffaf2;
+}

@@ -144,7 +144,7 @@
 }
 
 /* ── On the bar of a phone ── */
-/* It has the bar while one talks, and nothing is over it nor under it: what is there otherwise is there again as it is over. Who is at the door stays. */
+/* It has the bar while one talks, and nothing is over it nor under it: what is there otherwise is there again as it is over. */
 .ht[data-room][data-on-bar] {
   right: 14px;
   bottom: calc(var(--floor) + 4px);
@@ -167,9 +167,19 @@
 .map:has(> .ht[data-on-bar]) .map-field-box {
   background: none;
 }
-.room-stage:has(> .ht[data-on-bar]) .door-at {
+/* That someone waits at the door is by it, in the place of whom it is for; and as that asks, in the place of its presses. */
+:is(.map, .room-stage):has(> .ht[data-on-bar]) .door.door-in-line {
+  right: 20px;
+  left: 74px;
   visibility: visible;
-  translate: 0 -34px;
+}
+.room-stage:has(> .ht[data-on-bar]) .door.door-in-line {
+  right: 4px;
+  left: 58px;
+}
+:is(.map, .room-stage)[data-door] > .ht[data-on-bar] .ht-only,
+:is(.map, .room-stage)[data-door='asks'] > .ht[data-on-bar] .ht-row > :not(.ht-place) {
+  visibility: hidden;
 }
 .ht[data-room][data-on-bar] .ht-in {
   align-content: center;

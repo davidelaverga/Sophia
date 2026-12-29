@@ -83,7 +83,11 @@ function follow(el: Element, box: () => Box): Follows {
         })
         setSet(is)
         say(el, is)
-        if (el instanceof HTMLElement) lookFrom(el, is, lay)
+        if (el instanceof HTMLElement) {
+          // What is written on the table is in ink or in chalk, by what the table is of (figure/gathered.css).
+          el.dataset.wood = office.table
+          lookFrom(el, is, lay)
+        }
       })
       .catch(() => undefined)
   }

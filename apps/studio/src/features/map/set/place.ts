@@ -25,7 +25,7 @@ interface Lens {
 
 export const SEATED: Record<Which, Eye> = {
   wide: { x: 0, y: -4.55, z: 1.8, turn: 0, down: rad(9.6) },
-  tall: { x: 0, y: -5.15, z: 3.75, turn: 0, down: rad(33.2) },
+  tall: { x: 0, y: -4.5, z: 3.78, turn: 0, down: rad(36) },
 }
 export const LENS: Record<Which, Lens> = {
   wide: { half: Math.tan(rad(24.4)), across: 2 },
@@ -96,7 +96,7 @@ const BODY = { foot: 0.6, tall: 0.94 }
 /** How large the room is where there is width for it: of the picture's height, so much is the stage's. */
 const FILLS: Record<Which, number> = { wide: 1.42, tall: 1.2 }
 /** What someone on the last seat takes to the side of them, in metres. */
-const WIDE = 0.34
+const WIDE: Record<Which, number> = { wide: 0.34, tall: 0.42 }
 /** Taller than this for its width and it is seen from higher. */
 const TALLER = 1.05
 
@@ -108,7 +108,7 @@ export function placeIn(stage: SetPlace['stage'], down = DOWN): SetPlace {
   // Every seat is in sight wherever there is room for that: the narrower the stage, the farther the eye.
   const sides = SEATS[which].map((turn) => {
     const at = round(turn, TABLE.r + SITS, BODY.foot)
-    return inPicture(eye, lens, { ...at, x: at.x + WIDE }).u - 0.5
+    return inPicture(eye, lens, { ...at, x: at.x + WIDE[which] }).u - 0.5
   })
   const h = Math.min(stage.h * FILLS[which], stage.w / 2 / Math.max(...sides) / lens.across)
   const w = h * lens.across
@@ -158,6 +158,48 @@ export function seatOn(place: SetPlace, side: -1 | 1, seat: number, eye?: Eye): 
     size: at.metre * BODY.tall,
     ends: eye ? at.y : Math.min(at.y, edgeAt(place, at.x) ?? at.y),
   }
+}
+
+/** Someone's name is written on the table right before them, so far in from its edge; nobody's goes nearer to its side than that. From beside the table, or
+ * nearer than its middle, it is before them the way they look: at hers. */
+const WRITTEN = {
+  in: { wide: [0.33, 0.33, 0.33], tall: [0.24, 0.5, 0.5] },
+  side: { wide: 0.13, tall: 0.3 },
+  round: { wide: 0.24, tall: 0.44 },
+  on: { wide: rad(21), tall: 0 },
+  faces: rad(80),
+}
+/** Beside her, on a phone, it keeps clear of her light. */
+const CLEAR_OF_HER = 0.17
+const written = new Map<string, Place3>()
+function writes(which: Which, side: -1 | 1, seat: number): Place3 | null {
+  const [turn, is] = [SEATS[which][seat], sitsAt(which, side, seat)]
+  if (turn === undefined || !is) return null
+  // On the last seat of the near view one is beside the page's own edge: the name is lower than the one before, and never under it.
+  if (turn > WRITTEN.faces) return round((turn + WRITTEN.on[which]) * side, TABLE.r - WRITTEN.round[which], TABLE.z)
+  const [eye, lens] = [SEATED[which], LENS[which]]
+  const over = (x: number): Place3 => ({
+    x: x * side,
+    y: Math.sqrt(TABLE.r ** 2 - x ** 2) - (WRITTEN.in[which][seat] ?? 0.33),
+    z: TABLE.z,
+  })
+  const out = (at: Place3) => Math.abs(inPicture(eye, lens, at).u - 0.5)
+  const goal = out({ ...is, x: is.x + side * (which === 'tall' && seat === 0 ? CLEAR_OF_HER : 0) })
+  let [near, far] = [0, TABLE.r - WRITTEN.side[which]]
+  for (let i = 0; i < 18; i += 1) {
+    const half = (near + far) / 2
+    if (out(over(half)) < goal) near = half
+    else far = half
+  }
+  return over(near)
+}
+export function writtenAt(place: SetPlace, side: -1 | 1, seat: number, eye?: Eye): { x: number; y: number } | null {
+  const key = `${place.which} ${String(side)} ${String(seat)}`
+  const at = written.get(key) ?? writes(place.which, side, seat)
+  if (!at) return null
+  written.set(key, at)
+  const { x, y } = onSet(place, at, eye)
+  return { x, y }
 }
 
 /** How far down the stage the far edge of the table is, straight under a place; null beside the table. */
