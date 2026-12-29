@@ -219,7 +219,7 @@ test('what a press lost stays with her until it is set right, on Home and in a p
   await expect.poll(() => seen(page), { timeout: 15_000 }).toEqual(['light calm'])
 
   await page.goto(at(`/p/${PROJECT}/studio`))
-  await page.getByRole('button', { name: /the brief$/i }).click()
+  await page.getByRole('button', { name: /^Brief/ }).click()
   await page.getByPlaceholder('Write a note').fill('Check the door plan')
   await lose(page)
   await page.getByRole('button', { name: 'Add note' }).click()
