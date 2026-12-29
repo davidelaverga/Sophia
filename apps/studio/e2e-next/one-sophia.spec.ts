@@ -207,6 +207,7 @@ test('what a press lost stays with her until it is set right, on Home and in a p
 }) => {
   test.setTimeout(60_000)
   const page = await opened(context, '/')
+  await expect(page.getByRole('button', { name: 'Send it by itself' })).toBeVisible()
   await lose(page)
   await page.getByRole('button', { name: 'Send it by itself' }).click()
   await expect(page.getByText('We couldn’t confirm your answer was saved. Try again: it’s safe.').first()).toBeVisible()

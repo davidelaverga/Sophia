@@ -16,10 +16,14 @@ type Read = Pick<Query, 'queryHash' | 'getObserversCount'> & {
   state: Pick<Query['state'], 'data' | 'status' | 'fetchStatus' | 'error'>
 }
 
-/** Nobody answered, or not now. A refusal is an answer: it is said where it is, and nothing of hers went wrong. */
-const unanswered = (error: unknown): boolean =>
-  !(typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number') ||
-  error.status >= 500
+/** So the browser says that a request got nowhere, or was given up. */
+const LOST: ReadonlySet<string> = new Set(['TypeError', 'AbortError', 'TimeoutError'])
+/** Nobody answered, or not now. A refusal is an answer, and so is that there is no such thing there (501): it is said where it is, if it matters. */
+const unanswered = (error: unknown): boolean => {
+  if (typeof error !== 'object' || error === null) return false
+  if ('status' in error && typeof error.status === 'number') return error.status >= 500 && error.status !== 501
+  return 'name' in error && typeof error.name === 'string' && LOST.has(error.name)
+}
 
 /** Whether there is nothing of it, for nobody answered. */
 export const isMissing = ({ state }: Pick<Read, 'state'>): boolean =>

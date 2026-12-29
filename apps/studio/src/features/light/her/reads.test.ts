@@ -10,6 +10,7 @@ const read = (queryHash: string, state: Partial<Read['state']>, seen = 1): Read 
 })
 const down = Object.assign(new Error('x'), { status: 503 })
 const no = Object.assign(new Error('x'), { status: 403 })
+const none = Object.assign(new Error('x'), { status: 501 })
 
 const is = (...all: Read[]) => readsOf(all, new Set()).reading
 
@@ -30,6 +31,10 @@ describe('what the page still has to read', () => {
     })
     assert.equal(readsOf([read('a', { status: 'error', error: down })], lost).failed, true)
     assert.equal(readsOf([read('b', { status: 'error', error: new TypeError('Failed to fetch') })], lost).failed, true)
+  })
+  it('isn’t missed where the server has no such thing, nor where what came can’t be read', () => {
+    for (const error of [none, new Error('Not what was expected')])
+      assert.equal(readsOf([read('a', { status: 'error', error })], new Set()).failed, false)
   })
   it('is missing while it is read again, and well once it is here: once', () => {
     const lost = new Set<string>()
