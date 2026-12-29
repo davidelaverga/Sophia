@@ -806,6 +806,8 @@ const goesOnSaying = (is: Decided | null, late: boolean): boolean =>
   is !== null && !is.finished && !late && is.action !== 'stop'
 async function looksAt(latest: string, late: boolean): Promise<void> {
   looked += 1
+  // It is all they said, and there is nothing to make out: done before she can say anything else of it.
+  if (turnsLight(latest)) return isUnderstood()
   const [mine, spoken] = [looked, lastWord]
   const { is, why } = await decides(latest).then(
     (one) => ({ is: one, why: null }),
