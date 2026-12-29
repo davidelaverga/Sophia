@@ -1,6 +1,7 @@
 // Moves the eye in the Studio's room by hand (docs/plans/studio-room.md): a drag looks around, the wheel comes nearer, a
 // press on someone goes to them, and Esc or «Back to your seat» goes back. The room is looked at by it (world.ts), and all
 // that the page has in the room goes where that look has it: who sits there, with their name, and Sophia's own light.
+import { lapse } from '../../../app/spring.ts'
 import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
 import { lastLook, lookOwn, ownsLook, roomNow } from '../world/world.ts'
@@ -253,7 +254,7 @@ function step(now: number) {
     frame = requestAnimationFrame(step)
     return
   }
-  const dt = Math.min(60, now - last)
+  const dt = lapse(now, last, 60)
   if (on && atSeat(on)) is = stepped(is, to, dt, how)
   comesNear()
   hers = isAt(hers, goes) ? goes : between3(hers, goes, 1 - Math.exp(-dt / WALKS))

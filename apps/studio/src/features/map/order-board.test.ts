@@ -102,7 +102,7 @@ describe('Tasks on the board', () => {
     const [first, second] = chart.lands
     const [own, next] = [first?.spots[0], second?.spots[0]]
     assert.ok(own && next)
-    assert.equal(first?.island.title, 'For you')
+    assert.equal(first?.island.title, 'Waits on you')
     assert.ok(own.h > next.h && own.w > next.w)
   })
 

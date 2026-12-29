@@ -1,6 +1,7 @@
 // Her one light on the way in (docs/plans/one-moment.md), by hand and outside React: where she is, where she is going, and
 // how she answers. It draws while she moves and is still once she is there. The same light stands on Home: as she gets there it
 // is that one that is seen, in the same frame and in step with this one, so there is always one of her.
+import { lapse } from '../../app/spring.ts'
 import type { At } from '../../app/passage.ts'
 import { isThere, PULLS, PUSH, sprung, type Moving, type Says } from './springs.ts'
 
@@ -44,7 +45,7 @@ export function alive(el: HTMLElement, from: At): Her {
     el.style.transform = `translate(${(is.x.at - OWN / 2).toFixed(2)}px, ${(is.y.at - OWN / 2).toFixed(2)}px) scale(${Math.max(0, is.size.at / OWN).toFixed(4)})`
   }
   const step = (now: number) => {
-    const dt = (now - last) / 1000
+    const dt = lapse(now, last, 1000) / 1000
     last = now
     to = find() ?? to
     is.x = calm() ? { at: to.x, speed: 0 } : sprung(is.x, to.x, dt, PULLS.goes)

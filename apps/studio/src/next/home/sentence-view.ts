@@ -37,7 +37,7 @@ function quoting(lead: string, quote: string, tail = ''): Parts {
   return tail === '' ? parts : [...parts, { text: tail }]
 }
 
-export const NOTHING = 'Something is waiting for you.'
+export const NOTHING = 'Something waits on you.'
 const LETS = ['Let ', ' into the call?'] as const
 
 /** The sentence for a need: a fixed template per kind over its typed fields. */

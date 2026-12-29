@@ -50,9 +50,18 @@ function lampAt(el: HTMLElement): Lamp | null | undefined {
 /** So long the room takes to bring her, and she to be the page's own from then on. */
 const BRINGS = { takes: 1150, fades: 300 }
 const isThere = (el: HTMLElement) => el.dataset['here'] === 'whole'
-function brings(el: HTMLElement, again: () => void): () => void {
+/** `elsewhere`: she was somewhere else on the page a moment ago. If not, she is there herself from the first moment, and isn't waited for. */
+function brings(el: HTMLElement, again: () => void, elsewhere: boolean): () => void {
   if (el.matches('.light')) return () => undefined
-  const near = setTimeout(() => (el.dataset['here'] = ''), BRINGS.takes)
+  if (!elsewhere) {
+    el.dataset['here'] = 'whole'
+    return () => delete el.dataset['here']
+  }
+  el.dataset['comes'] = ''
+  const near = setTimeout(() => {
+    delete el.dataset['comes']
+    el.dataset['here'] = ''
+  }, BRINGS.takes)
   const whole = setTimeout(() => {
     el.dataset['here'] = 'whole'
     again()
@@ -60,6 +69,7 @@ function brings(el: HTMLElement, again: () => void): () => void {
   return () => {
     clearTimeout(near)
     clearTimeout(whole)
+    delete el.dataset['comes']
     delete el.dataset['here']
   }
 }
@@ -82,6 +92,8 @@ function puts(el: HTMLElement) {
   last = lamp
 }
 
+/** Whether she was on the page until now, at another place. */
+let stood = false
 function hold(el: HTMLElement): () => void {
   clearTimeout(out)
   place = el
@@ -89,6 +101,9 @@ function hold(el: HTMLElement): () => void {
   // From Home, or one's own space, she comes from where she was there.
   const from = justLeft(['room'])
   if (from) roomNow()?.scene.lamp({ x: from.x, y: from.y, r: from.size / 2 }, 'stood')
+  // It is told before she is put there: where she is herself the room doesn't draw her.
+  const brought = brings(el, () => place === el && puts(el), from !== null || stood)
+  stood = true
   puts(el)
   const has = hasHer(() => last && { x: last.x, y: last.y, size: last.r * 2 })
   const again = () => {
@@ -104,7 +119,6 @@ function hold(el: HTMLElement): () => void {
   window.addEventListener('resize', again)
   el.addEventListener('animationend', again)
   const left = onLanded(again)
-  const brought = brings(el, again)
   return () => {
     has()
     says.disconnect()
@@ -119,7 +133,9 @@ function hold(el: HTMLElement): () => void {
     // The page's own orb went with its section: the room's is seen again, from there.
     if (last?.whole) roomNow()?.scene.lamp({ ...last, whole: false }, 'is')
     out = setTimeout(() => {
-      if (place === null) roomNow()?.scene.lamp(null, 'goes')
+      if (place !== null) return
+      stood = false
+      roomNow()?.scene.lamp(null, 'goes')
     }, WAITS)
   }
 }

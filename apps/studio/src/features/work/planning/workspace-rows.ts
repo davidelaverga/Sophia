@@ -1,3 +1,4 @@
+import { inPilot, WAITS_ON_YOU } from '../../../app/yours.ts'
 import type { NativeInteractiveProgress, NativeTask, WorkspaceTaskFilterV1 } from '@sophia/contracts'
 import type { ProjectTask } from '../../../api/vision.ts'
 import { taskPhase, TASK_KIND } from '../../conversation/conversation-view.ts'
@@ -23,7 +24,7 @@ import { resultsOf } from './results.ts'
 
 export const FILTERS = {
   all: 'All',
-  for_you: 'For you',
+  for_you: inPilot(WAITS_ON_YOU, 'For you'),
   waiting: 'Waiting',
   complete: 'Complete',
 } satisfies Record<WorkspaceTaskFilterV1, string>
@@ -91,7 +92,7 @@ function workState(row: PlanRow, rows: PlanRow[], viewer: string | null) {
   const forViewerNow = waiting && viewer !== null && pending?.wait.respondent_id === viewer
   if (waiting)
     return {
-      text: forViewerNow ? 'Waiting for you' : 'Waiting',
+      text: forViewerNow ? inPilot(WAITS_ON_YOU, 'Waiting for you') : 'Waiting',
       detail: pending ? waitDetail(pending, rows) : row.status.text,
       waiting,
       open,
@@ -123,7 +124,7 @@ function workLabel(row: PlanRow, rows: PlanRow[], viewer: string | null): Omit<R
 }
 
 function decisionStatus(decision: BoardDecision, forYou: boolean, waiting: boolean, complete: boolean) {
-  if (forYou) return 'Decision for you'
+  if (forYou) return inPilot(WAITS_ON_YOU, 'Decision for you')
   if (waiting) return 'Decision needed'
   if (complete) return 'Decision recorded'
   if (decision.state === 'superseded') return 'Superseded'

@@ -1,6 +1,7 @@
 // What is written on the model (docs/plans/project-map.md): each goal's name upright before its pieces, and a piece's own
 // at its side, or lying on it, over the solids that scene/ draws. From afar a piece is its shape, and its goal says its name
 // under the pointer; in its goal it can be read. Every one is a press, in the order a person reads them: the goal, its work, what came of it.
+import { WAITS_ON_YOU, waitOnYou } from '../../app/yours.ts'
 import type { CSSProperties, ReactNode } from 'react'
 import { SHEET, type Land, type Spot } from './map-layout.ts'
 import { WORDS, type Line } from './order-rows.ts'
@@ -14,7 +15,7 @@ const STANDING_WORDS: Readonly<Record<Standing, string>> = {
   done: 'Done',
   moving: 'Under way',
   waiting: 'Waiting',
-  yours: 'Waits on you',
+  yours: WAITS_ON_YOU,
   stopped: 'Stopped',
   planned: 'Not started',
 }
@@ -232,7 +233,7 @@ function Count({ land, stands }: { land: Land; stands: boolean }) {
   return (
     <span className="land-count">
       {island.total > 0 ? doneOf(island) : islandNote(island)}
-      {yours > (next ? 1 : 0) && <b>{`${String(yours)} for you`}</b>}
+      {yours > (next ? 1 : 0) && <b>{waitOnYou(yours)}</b>}
       {stands && island.goal && STANDS_APART.has(island.goal.status) && <i>{GOAL_STATUS[island.goal.status].label}</i>}
     </span>
   )
@@ -240,7 +241,7 @@ function Count({ land, stands }: { land: Land; stands: boolean }) {
 
 /** What comes first of it, by its name: whose it is to do says whether that is this person. */
 const FIRST: Partial<Record<Standing, string>> = {
-  yours: 'For you',
+  yours: WAITS_ON_YOU,
   moving: 'Under way',
   waiting: 'Waiting',
   planned: 'Up next',
@@ -357,7 +358,7 @@ function ActsBeside({ land: { acts: at }, acts }: { land: Land; acts: ReactNode 
 /** A goal as a screen reader hears it: all it holds, whatever its name says at the moment. */
 function heardOf({ island }: Land): string {
   const yours = island.tasks.filter((t) => t.standing === 'yours').length
-  return [island.title, islandNote(island), yours > 0 ? `${String(yours)} for you` : ''].filter(Boolean).join(', ')
+  return [island.title, islandNote(island), yours > 0 ? waitOnYou(yours) : ''].filter(Boolean).join(', ')
 }
 
 export interface LandProps {

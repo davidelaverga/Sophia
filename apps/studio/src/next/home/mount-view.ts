@@ -9,9 +9,9 @@ export const PERSONAL_LABEL = 'Personal'
 export const HOME_LABEL = 'Home'
 export const TODAYS_HOME = 'Back to today’s Home'
 export const LOCKED_TITLE = 'Personal is locked'
-export const LOCKED_BODY = 'What needs you includes Sophia’s replies, so it is not read while Personal is locked.'
+export const LOCKED_BODY = 'What waits on you includes Sophia’s replies, so it is not read while Personal is locked.'
 export const OPEN_PERSONAL_TO_UNLOCK = 'Open Personal to unlock it'
-export const HIDDEN_BODY = 'What needs you includes Sophia’s replies, so it is not read until you stop sharing.'
+export const HIDDEN_BODY = 'What waits on you includes Sophia’s replies, so it is not read until you stop sharing.'
 
 export interface HiddenWords {
   title: string

@@ -1,13 +1,14 @@
 // Commands (docs/plans/commands.md): what a part of the page lets a person do, with words and, where it has one, its
 // key. One registry feeds the palette (⌘K), the index of keys (⌘/ and ?) and the key bindings themselves, so the index
 // never lists a key the page does not take, and the palette never offers what the page cannot do now.
+import { inPilot, WAITS_ON_YOU } from './yours.ts'
 import { keyLabel } from './shortcuts.ts'
 
 export type CommandGroup = 'you' | 'go' | 'view' | 'room' | 'do'
 
 /** A group's word, in the palette's rows and over the index's lists. */
 export const GROUP_WORDS: Readonly<Record<CommandGroup, string>> = {
-  you: 'For you',
+  you: inPilot(WAITS_ON_YOU, 'For you'),
   go: 'Go',
   view: 'This view',
   room: 'The room',

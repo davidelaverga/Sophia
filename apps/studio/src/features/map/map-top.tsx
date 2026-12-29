@@ -1,5 +1,6 @@
 // Over the map, all in one place: the way back out, step by step; what waits on this person, one press at a time; and,
 // while the tasks aren't on the map, that they are on their way or could not be read.
+import { waitOnYou } from '../../app/yours.ts'
 import type { Order } from '../../app/map.ts'
 import { useId } from 'react'
 import { Icon, Tip } from '@sophia/ui'
@@ -193,7 +194,7 @@ function Yours({
   return (
     <button type="button" className="map-yours" onClick={() => press({ at: 'piece', key: next.piece.key })}>
       <span className="piece-mark" data-standing="yours" />
-      {at ? 'Next one for you' : `${String(yours.length)} ${yours.length === 1 ? 'waits' : 'wait'} on you`}
+      {at ? 'Next one that waits on you' : waitOnYou(yours.length)}
     </button>
   )
 }
@@ -220,10 +221,7 @@ function TasksSaid({ state, retry }: TasksRead) {
   return (
     <p className="map-tasks" role="status" data-state={state}>
       {state === 'reading' ? (
-        <>
-          <span className="piece-mark" data-standing="moving" aria-hidden />
-          Reading tasks…
-        </>
+        'Reading the tasks…'
       ) : (
         <span>
           The tasks couldn’t be read, so they’re not on the map.{' '}

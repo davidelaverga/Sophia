@@ -1310,6 +1310,13 @@ p:has(> .self-wrong) .self-w:hover {
   text-decoration-color: transparent;
   text-underline-offset: 4px;
 }
+.self-margin > .round {
+  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-bottom: 6px;
+}
 .self-margin button:is(:hover, [aria-pressed='true']) {
   text-decoration-color: currentcolor;
 }
@@ -1438,7 +1445,9 @@ p:has(> .self-wrong) .self-w:hover {
 }
 /* The way out is seen without looking for it, however much else there is. */
 .self-margin[data-row] > [data-closes] {
-  order: -1;
+  position: sticky;
+  left: 0;
+  margin: 0;
 }
 .self-rail {
   position: absolute;

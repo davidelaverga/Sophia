@@ -72,7 +72,7 @@ test('its search has its key, a filter leaves as much paper as there is to read,
   await page.keyboard.press('/')
   await expect(full(page).getByRole('searchbox')).toBeFocused()
   await full(page)
-    .getByRole('button', { name: /^For you/ })
+    .getByRole('button', { name: /^Waits on you/ })
     .click()
   await expect.poll(async () => (await full(page).boundingBox())?.height ?? 0).toBeLessThan(tall)
   await full(page).getByRole('button', { name: 'New task' }).click()

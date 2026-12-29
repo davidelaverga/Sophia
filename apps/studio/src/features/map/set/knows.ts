@@ -1,6 +1,7 @@
 // What the room knows of its project, in the order it matters to whoever is in it (docs/plans/room-knows.md): what waits on
 // them, what is held up, what is new since they were here, and what is under way; and before all of it whatever is being
 // talked of. Only what the records say, each with the way to it. Pure; MeetingBoard.tsx has it on the board.
+import { WAITS_ON_YOU } from '../../../app/yours.ts'
 import { aboutIt, topicsOf } from '../../../app/about.ts'
 import type { Came, CameLine, Opens } from '../../../app/came.ts'
 import type { Stood } from '../map-changes.ts'
@@ -61,8 +62,8 @@ const whyOf = (piece: Piece, done: ReadonlySet<string>, fresh: ReadonlyMap<strin
 function saysOf(piece: Piece, why: Why, fresh: ReadonlyMap<string, string>): string {
   if (why === 'rest') return 'Being discussed'
   if (piece.kind !== 'task') return fresh.get(piece.key) ?? 'Under way'
-  const { state, doer, decisionId } = piece
-  if (why === 'yours') return decisionId ? 'You decide' : 'Waits on you'
+  const { state, doer } = piece
+  if (why === 'yours') return WAITS_ON_YOU
   if (why === 'moving') return doer ?? state
   if (why === 'new') return fresh.get(piece.key) ?? state
   // Whose it is, and not who is to look at it: «Ready for review, Sophia» was read both ways.

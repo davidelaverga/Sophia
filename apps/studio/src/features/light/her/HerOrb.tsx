@@ -1,5 +1,6 @@
 // Sophia herself, in any place of the app that has one for her (docs/plans/one-sophia.md): the same light as in the person's own space, with what she
 // feels, her breath and how near she is. The place says where she is and what she does there; the rest is one for all of them (now.ts).
+import { lapse } from '../../../app/spring.ts'
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { nightNow } from '../../../app/night.ts'
 import { calm } from '../../home/moves.ts'
@@ -46,7 +47,7 @@ export function HerOrb(props: HerProps): ReactNode {
     const her = new Presence(el, livesOf(now.current, loud))
     let [frame, last, tinted] = [0, performance.now(), 0]
     const step = (at: number) => {
-      const dt = Math.min(0.05, (at - last) / 1000)
+      const dt = lapse(at, last) / 1000
       last = at
       frame = requestAnimationFrame(step)
       const stands = now.current.at(place)

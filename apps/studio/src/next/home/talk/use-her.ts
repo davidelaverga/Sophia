@@ -1,6 +1,7 @@
 // Her light in a talk on Home: the one she has in the person's own space (self/presence.ts), over the page. She has no place of her own there: she is by
 // what is said, at the foot of it; at what she speaks of, and of that at the very line; and at what she makes, where she is at it. She goes from one to the
 // other as she does there, on springs; and comes from where she was on the board, and goes back.
+import { lapse } from '../../../app/spring.ts'
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { leftAt } from '../../../app/passage.ts'
 import { leavesFace } from '../../../features/personal/face/from-home.ts'
@@ -71,7 +72,7 @@ export function useHer(live: Now, evening: boolean): RefObject<HTMLDivElement | 
     const stands = new Springs({ ...comesFrom(el) }, 54, 13.8)
     let [frame, last] = [0, performance.now()]
     const step = (at: number) => {
-      const dt = Math.min(0.05, (at - last) / 1000)
+      const dt = lapse(at, last) / 1000
       last = at
       stands.to({ ...goesTo(now.current, el) })
       stands.step(dt)

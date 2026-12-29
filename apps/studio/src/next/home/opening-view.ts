@@ -27,14 +27,16 @@ const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1
 /** What didn't load, and that the rest is there. */
 const failed = (where: string | null, listed: boolean): Says => ({
   where,
-  words: listed ? 'What needs your answer didn’t load' : 'Your projects didn’t load',
-  more: listed ? 'You can try again, or open your projects meanwhile.' : 'Check your connection and try again.',
+  words: listed ? 'Couldn’t read what waits on you' : 'Couldn’t read your projects',
+  more: listed
+    ? 'Your projects are here all the same. We try again every few seconds.'
+    : 'We try again every few seconds.',
   act: AGAIN,
 })
 
 /** What is being read, and what can be done once it is late. */
 function reading(where: string | null, listed: boolean, late: boolean): Says {
-  const reads = listed ? 'checking what needs your answer' : 'finding your projects'
+  const reads = listed ? 'checking what waits on you' : 'finding your projects'
   if (!late) return { where, words: capital(reads), more: null, act: null }
   const meanwhile = where === null ? 'You can keep waiting or try again.' : 'Meanwhile, you can open your projects.'
   return { where, words: `Still ${reads}`, more: `${LATE} ${meanwhile}`, act: AGAIN }

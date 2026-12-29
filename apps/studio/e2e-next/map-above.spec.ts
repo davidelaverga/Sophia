@@ -93,7 +93,7 @@ for (const size of SIZES)
 
 test('says what waits for this person, and has it in front', async ({ page }) => {
   await open(page)
-  await expect(page.locator('.map-top h2')).toHaveText('2 goals wait for your answer')
+  await expect(page.locator('.map-top h2')).toHaveText('2 goals wait on you')
   await expect(page.locator('.above-goal[data-named]')).toHaveCount(2)
   await expect(page.locator('.above-goal[data-named][data-pace="yours"]')).toHaveCount(2)
 })
@@ -132,7 +132,7 @@ test('a question is answered there, and from it one goes on to the next and up',
   await page.locator('.above-next').click()
   await expect(page.locator('.above-head h2')).toHaveText(COMMAND)
   await page.locator('.above-head button').click()
-  await expect(page.locator('.map-top h2')).toHaveText('1 goal waits for your answer')
+  await expect(page.locator('.map-top h2')).toHaveText('1 goal waits on you')
   // What was answered is where it was: nothing goes from under a hand.
   await expect(page.locator('.above-goal[data-named]')).toHaveText([
     new RegExp(QUESTION, 'u'),

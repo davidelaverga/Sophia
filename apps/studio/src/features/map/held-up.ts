@@ -1,6 +1,7 @@
 // What holds the project up, and what comes next (docs/plans/map-from-above.md): of each goal the one task that says how it
 // goes now, how many wait for that one, and what follows; and of all of them which is read first. A plan says which of its
 // tasks can't begin before which others, inside one goal: nothing is known between goals, so nothing is said of it. Pure.
+import { WAITS_ON_YOU } from '../../app/yours.ts'
 import type { Island, TaskPiece } from './map-model.ts'
 
 /** How a goal goes: this person holds it, something else does, it is under way, nobody has begun, or it is reached. */
@@ -116,10 +117,10 @@ const some = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n ===
 /** The answer in one sentence or two: what waits for this person; with nothing of theirs, what else is held up, or what moves. */
 export function headOf({ now, next, reached }: ReturnType<typeof partsOf>): string {
   const yours = now.filter((n) => n.pace === 'yours').length
-  if (yours > 0) return `${some(yours, 'goal waits', 'goals wait')} for your answer`
+  if (yours > 0) return `${some(yours, 'goal waits', 'goals wait')} on you`
   const stuck = now.filter((n) => n.pace === 'held').length
-  if (stuck > 0) return `Nothing waits for you. ${some(stuck, 'goal is', 'goals are')} held up`
-  if (now.length > 0) return `Nothing waits for you. ${some(now.length, 'goal')} under way`
+  if (stuck > 0) return `Nothing waits on you. ${some(stuck, 'goal is', 'goals are')} held up`
+  if (now.length > 0) return `Nothing waits on you. ${some(now.length, 'goal')} under way`
   if (next.length > 0) return 'Nothing has begun yet'
   return reached.length > 0 ? 'Every goal is done' : 'No goals yet'
 }
@@ -140,7 +141,7 @@ const needOf = ({ state, waits, theirs }: TaskPiece) => NEEDS[state]?.[theirs ? 
 export function standsSaid({ pace, tip, island }: GoalNow): string {
   if (pace === 'reached') return 'Done'
   if (!tip) return island.total > 0 ? 'Every task is done' : 'It has no plan yet'
-  if (pace === 'yours') return 'Waits for your answer'
+  if (pace === 'yours') return WAITS_ON_YOU
   if (pace === 'held') return needOf(tip)
   if (tip.standing === 'planned') return pace === 'next' ? 'Not started' : 'Its next task is free'
   return `${who(tip)} is on it`

@@ -1,5 +1,6 @@
 // How Home's pieces move (docs/plans/home-board.md): each comes in by itself, what is chosen grows out of where it was, and a
 // room is come into by its picture. All on the page's own animations: nothing runs while nothing moves.
+import { lapse } from '../../app/spring.ts'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { gives, herAt, take, type At } from '../../app/passage.ts'
 
@@ -335,7 +336,7 @@ export function useDepth(board: RefObject<HTMLElement | null>): void {
     if (!el || calm() || !window.matchMedia('(hover: hover)').matches) return undefined
     let [x, y, to, frame, last] = [0, 0, { x: 0, y: 0 }, 0, 0]
     const step = (now: number) => {
-      const by = 1 - Math.exp(-(Math.min(50, now - last) / 1000) * 7)
+      const by = 1 - Math.exp(-(lapse(now, last) / 1000) * 7)
       last = now
       x += (to.x - x) * by
       y += (to.y - y) * by

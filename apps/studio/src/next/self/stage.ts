@@ -1,5 +1,6 @@
 // The stage of the person's own space: every piece of it on springs, going to where views.ts has it. One frame draws all of it, her light
 // too, and it is the same piece wherever it goes. React says what there is (SelfSpace.tsx); here is only where it is seen.
+import { lapse } from '../../app/spring.ts'
 import type { Item, Laid, Place } from './views.ts'
 import { calm } from '../../features/home/moves.ts'
 import { Dissolves } from './dissolves.ts'
@@ -348,7 +349,7 @@ export class Stage {
   }
 
   private step(at: number): void {
-    const dt = Math.min(0.05, (at - this.last) / 1000)
+    const dt = lapse(at, this.last) / 1000
     this.last = at
     if (this.laid) this.draws(this.laid, dt, at)
     this.frame = requestAnimationFrame((next) => this.step(next))

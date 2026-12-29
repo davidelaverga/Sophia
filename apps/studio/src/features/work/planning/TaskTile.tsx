@@ -3,6 +3,7 @@
 // moves, and its foot: what its current attempt last reported, or what the task hangs on. The ring is the report's
 // age and nothing more: an old report during a long, healthy tool call is old, not stuck. The connection is said
 // apart, only when it isn't online. It is a button: pressing it opens the task's sheet.
+import { inPilot, WAITS_ON_YOU } from '../../../app/yours.ts'
 import { Card, Chip, Tip } from '@sophia/ui'
 import { Avatar } from '../../../app/Avatar.tsx'
 import { followPointer } from '../../resources/motion.ts'
@@ -20,7 +21,8 @@ const face = (p: Person) => ({ name: p.name, displayName: p.name, avatarUrl: p.a
 
 /** Where a task stands, as its tile says it: to the one it waits on, "Waiting on you". */
 export function said(row: PlanRow, viewerId: string | null): string {
-  if (row.status.mark === 'waiting' && row.status.on && row.status.on.id === viewerId) return 'Waiting on you'
+  if (row.status.mark === 'waiting' && row.status.on && row.status.on.id === viewerId)
+    return inPilot(WAITS_ON_YOU, 'Waiting on you')
   return row.status.text
 }
 

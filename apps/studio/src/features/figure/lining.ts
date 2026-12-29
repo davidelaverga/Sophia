@@ -1,6 +1,7 @@
 // Moves the line of who one could be (lineup.ts) and draws it: the one in the middle is alive, finely, and those at its sides
 // sit still and are drawn one after another, so a slow card has them a little later and never a page that waits. Nothing here
 // is React's: it is told who stands there, and which of them it is.
+import { lapse } from '../../app/spring.ts'
 import { AT_REST, born, live, samePose, type Living, type Pose } from './alive.ts'
 import { moved, posed, type Gesture } from './gestures.ts'
 import { goesRound, heldAt, letGo, offOf, oneAt, placeOf, sprung, standsAt, type Moving } from './lineup.ts'
@@ -208,7 +209,7 @@ class Lining implements Line {
 
   private readonly step = (now: number): void => {
     this.frame = requestAnimationFrame(this.step)
-    const dt = Math.min(200, now - this.last)
+    const dt = lapse(now, this.last, 200)
     this.last = now
     if (!this.held?.far) this.line = calm() ? { at: this.to, speed: 0 } : sprung(this.line, this.to, dt)
     this.out = sprung(this.out, 1, dt)

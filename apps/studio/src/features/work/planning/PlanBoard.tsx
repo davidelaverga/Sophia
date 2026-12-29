@@ -15,6 +15,7 @@
 // - a review of the lead's that proposes a change: a pill in the bar, its card in the decisions' slot, one or the
 //   other (ReviewResult.tsx). The review is the goal's own read, beside the view (review.ts), never part of the plan.
 // Everything the viewer did here (commands, drafts, questions, the lens) is theirs: another viewer starts afresh.
+import { inPilot } from '../../../app/yours.ts'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { EmptyState, Icon, Menu, MenuItem, usePopover } from '@sophia/ui'
 import { saveBlob } from '../../artifacts/download.ts'
@@ -886,7 +887,7 @@ function useNextUp(
       })),
     ...waiting.map((t) => ({
       id: `you-task-${t.id}`,
-      words: `“${quoted(t.name)}” waits for you`,
+      words: `“${quoted(t.name)}” waits ${inPilot('on', 'for')} you`,
       group: 'you' as const,
       run: () => onOpenTask(t.id),
     })),

@@ -1,5 +1,6 @@
 // A plan in a few marks, for its goal's place in the rail (GoalRail): who works on it, as stacked pictures; how many
 // tasks it has; and, when something waits on the one looking, an amber dot that says so.
+import { inPilot } from '../../../app/yours.ts'
 import { Avatar } from '../../../app/Avatar.tsx'
 import type { Resource } from '../../resources/resource.ts'
 import { boardOf, forYou, laneOf, type GoalView } from './plan.ts'
@@ -35,7 +36,7 @@ export function PlanTab({ goal, resources, people, viewerId, now }: Props) {
         {rows.length} {rows.length === 1 ? 'task' : 'tasks'}
       </span>
       {blocked > 0 && <span className="plan-tab-blocked">{blocked} blocked</span>}
-      {mine && <span className="plan-tab-mine">for you</span>}
+      {mine && <span className="plan-tab-mine">{inPilot('waits on you', 'for you')}</span>}
     </span>
   )
 }

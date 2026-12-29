@@ -118,8 +118,8 @@ test('with the server down as she answers, it is not she who is slow; and it goe
   await expect(her(page)).toContainText('is thinking')
   await server(page, 'Server down')
   await expect(her(page)).toContainText('Connection lost, but Sophia has your message', { timeout: 10_000 })
-  // She is far, and what one said is with her.
-  await isFar(page)
+  // Her light comes and goes, as wherever nobody answers, and what one said is with her.
+  await expect(page.locator('.self-orb')).toHaveAttribute('data-feels', 'faint')
   await got(page, 'there')
   expect(await over(page)).toBeGreaterThan(260)
   await server(page, 'Server down')

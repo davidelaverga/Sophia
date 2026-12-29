@@ -88,7 +88,8 @@ test('every view of the project lets the one ground through its bar', async ({ c
     .getByRole('link', { name: /^Tasks/ })
     .first()
     .click()
-  await expect(page.locator('.shell')).not.toHaveAttribute('data-view', 'studio')
+  // The room one leaves is on the page until it has gone.
+  await expect(page.locator('.shell:not([data-leaves])')).not.toHaveAttribute('data-view', 'studio')
   await expect(bar).toHaveCSS('background-color', CLEAR)
   await expect(root(page)).toHaveAttribute('data-next-room', '')
 })

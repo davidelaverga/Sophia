@@ -49,7 +49,7 @@ test.describe('Home waits for both reads (B)', () => {
     context,
   }) => {
     const page = await open(context, 'projects-late')
-    await expect(home(page).getByText('Reading what needs you')).toBeVisible()
+    await expect(home(page).getByText('Reading what waits on you')).toBeVisible()
     await expect(cards(page)).toHaveCount(0)
     await expect(home(page).getByText(/not shown because/)).toHaveCount(0)
     await expect(cards(page)).toHaveCount(5, { timeout: 8000 })
@@ -169,7 +169,7 @@ test.describe('Home reads again (G)', () => {
     expect(after.slice(0, 4)).toEqual(order.slice(0, 4))
     expect(after[4]).toContain('mention:late')
     // No flash of loading: the cards never went away while it read.
-    await expect(home(page).getByText('Reading what needs you')).toHaveCount(0)
+    await expect(home(page).getByText('Reading what waits on you')).toHaveCount(0)
   })
 
   test('an item that passes its deadline while Home is open moves out of the main focus', async ({ context }) => {

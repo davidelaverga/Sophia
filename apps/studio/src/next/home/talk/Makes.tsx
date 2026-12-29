@@ -1,4 +1,5 @@
 // What Sophia makes as one talks with her on Home: the thing itself, being made there, as a piece of the board (features/home/HomeBoard.tsx).
+import { lapse } from '../../../app/spring.ts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { thingOf } from '../../self/acts.ts'
 import type { Self } from '../../self/store.ts'
@@ -23,7 +24,7 @@ export function Made({ id }: { id: string }) {
     sizes.observe(thing.el)
     let [frame, last] = [0, performance.now()]
     const step = (at: number) => {
-      thing.draw?.(Math.min(0.05, (at - last) / 1000))
+      thing.draw?.(lapse(at, last) / 1000)
       last = at
       frame = requestAnimationFrame(step)
     }

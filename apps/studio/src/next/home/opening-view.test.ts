@@ -15,7 +15,7 @@ describe('what Home says before what waits is known', () => {
     })
     const found = openingSays({ kind: 'loading' }, 4, true)
     assert.equal(found.where, '4 projects found')
-    assert.equal(found.words, 'Checking what needs your answer')
+    assert.equal(found.words, 'Checking what waits on you')
     assert.equal(openingSays({ kind: 'loading' }, 1, true).where, '1 project found')
   })
 
@@ -23,14 +23,14 @@ describe('what Home says before what waits is known', () => {
     const [first, second] = [openingSays({ kind: 'slow' }, null, true), openingSays({ kind: 'slow' }, 4, true)]
     assert.equal(first.words, 'Still finding your projects')
     assert.match(first.more ?? '', /try again/u)
-    assert.equal(second.words, 'Still checking what needs your answer')
+    assert.equal(second.words, 'Still checking what waits on you')
     assert.match(second.more ?? '', /open your projects/u)
     assert.equal(second.act?.does, 'again')
   })
 
   it('says what didn’t load, whose door is closed and that there is no connection, each with its way out', () => {
-    assert.equal(openingSays({ kind: 'failed' }, null, true).words, 'Your projects didn’t load')
-    assert.equal(openingSays({ kind: 'failed' }, 4, true).words, 'What needs your answer didn’t load')
+    assert.equal(openingSays({ kind: 'failed' }, null, true).words, 'Couldn’t read your projects')
+    assert.equal(openingSays({ kind: 'failed' }, 4, true).words, 'Couldn’t read what waits on you')
     assert.equal(openingSays({ kind: 'loading' }, null, false).words, 'You’re offline')
     assert.equal(openingSays({ kind: 'refused', status: 401 }, 4, false).act?.does, 'signin')
     for (const kind of ['slow', 'failed', 'stopped'] as const) assert.ok(openingSays({ kind }, 4, true).act)
@@ -63,11 +63,11 @@ describe('what came while they were away', () => {
     const yesterday = now - 20 * 3_600_000
     assert.equal(
       sinceWords([ago(1), ago(2), ago(40)], yesterday, now),
-      '2 new things need you since yesterday. Start with this one.',
+      '2 new things wait on you since yesterday. Start with this one.',
     )
     assert.equal(
       sinceWords([ago(1)], now - 5 * 3_600_000, now),
-      '1 new thing needs you since 05:00. Start with this one.',
+      '1 new thing waits on you since 05:00. Start with this one.',
     )
   })
 })

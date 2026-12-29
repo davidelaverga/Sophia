@@ -1,6 +1,5 @@
 // What Home shows and says, pure (02 section 5.1, 04 section 4): the lead, the four beside it, "Everything waiting",
 // and the words around them. Order is the rules' (decide/rules.ts); no model is asked in this slice.
-import { needsLabel } from '../../features/personal/needs-you.ts'
 import { orderCandidates, place, split } from '../decide/rules.ts'
 import type { Candidate } from './candidates.ts'
 import { phase } from './expired.ts'
@@ -55,7 +54,12 @@ export const listOf = (view: HomeView): Candidate[] => [
 // ---- Words -----------------------------------------------------------------------------------------------------
 
 export const waitingHeading = (count: number): string => `Everything waiting (${count})`
-export const EMPTY_LINE = needsLabel(0)
+/** «3 things wait on you»; «Nothing waits on you right now» with none. */
+const waitingWords = (count: number): string => {
+  if (count === 0) return 'Nothing waits on you right now'
+  return count === 1 ? '1 thing waits on you' : `${String(count)} things wait on you`
+}
+export const EMPTY_LINE = waitingWords(0)
 export const LIST_VIEW = 'List view'
 /** Shown once the person has moved a card: their arrangement is given back for Sophia's. */
 export const SOPHIAS_ORDER = 'Back to Sophia’s order'
@@ -72,7 +76,7 @@ export const HELD_MS = 6000
 /** How long the row folds away once its hold is over: the enter duration (240 ms) and a little room. */
 export const FOLD_MS = 260
 /**
- * Under "Nothing needs you right now", where Home reads what needs the person: what will stand here, so an empty Home
+ * Under "Nothing waits on you right now", where Home reads what needs the person: what will stand here, so an empty Home
  * says what it is for. Proposed copy, to be approved.
  */
 export const EMPTY_TEACH = 'When a decision, a permission or a mention waits on you, it shows up here.'
@@ -85,11 +89,11 @@ export const SOURCE_NOTE = {
   replayed: 'Replayed from a recording',
   simulated: 'Simulated · made-up content, no account',
 } as const
-export const HOME_LABEL = 'What needs you'
+export const HOME_LABEL = 'What waits on you'
 export const HOME_NAME = 'Home'
 export const WAITING_LABEL = 'Everything waiting'
 /** The last re-read failed: the cards are the ones read before it. */
-export const REFRESH_FAILED = 'Couldn’t refresh what needs you. This is what was read last.'
+export const REFRESH_FAILED = 'Couldn’t refresh what waits on you. This is what was read last.'
 
 /** "1 new thing arrived" for the live region: what came in since the last read, placed at the end of the visible set. */
 export const newWords = (count: number): string =>
@@ -118,8 +122,8 @@ export function tallyProblems(was: ProblemTally, problems: readonly { code: stri
   return problems.length === 0 ? was : { times: was.times + 1, codes }
 }
 
-/** "3 things need you", for the live region. `more`: what waits and is none of these (asked.ts). */
-export const countWords = (view: HomeView, more = 0): string => needsLabel(listOf(view).length + more)
+/** "3 things wait on you", for the live region. `more`: what waits and is none of these (asked.ts). */
+export const countWords = (view: HomeView, more = 0): string => waitingWords(listOf(view).length + more)
 
 export const droppedWords = (count: number): string =>
   count === 1
@@ -131,8 +135,8 @@ export const goneWords = (count: number): string =>
     ? '1 older item has passed its deadline and is not shown.'
     : `${count} older items have passed their deadline and are not shown.`
 
-export const LOADING = 'Reading what needs you…'
-export const READ_FAILED = 'Couldn’t read what needs you.'
+export const LOADING = 'Reading what waits on you…'
+export const READ_FAILED = 'Couldn’t read what waits on you.'
 export const TRY_AGAIN = 'Try again'
 export const STOP_WAITING = 'Stop waiting'
 export const STOPPED = 'You stopped waiting. Nothing was changed.'
@@ -155,7 +159,7 @@ export function refusedNotice(status: number): Notice {
       }
     : {
         title: 'No access to this',
-        body: 'Your account isn’t allowed to read what needs you here. Ask a project admin, or sign in again.',
+        body: 'Your account isn’t allowed to read what waits on you here. Ask a project admin, or sign in again.',
         action: 'signin',
         actionLabel: 'Sign in again',
       }

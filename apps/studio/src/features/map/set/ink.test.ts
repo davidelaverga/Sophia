@@ -24,7 +24,7 @@ const knows = (n: number): Known[] =>
   Array.from({ length: n }, (_, i) => ({
     key: String(i),
     text: `Check the translations with a local team before the second region opens ${String(i)}`,
-    says: i === 0 ? 'You decide' : 'Lucía',
+    says: i === 0 ? 'Waits on you' : 'Lucía',
     why: i === 0 ? 'yours' : 'moving',
     about: false,
     taskId: String(i),

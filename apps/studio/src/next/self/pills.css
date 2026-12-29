@@ -1,16 +1,16 @@
 /* What only has words answers with its line, and moves a little to where it goes. */
-.self-margin button:not(.self-main, .self-vers button) {
+.self-margin button:not(.self-main, .round, .self-vers button) {
   transition:
     translate var(--vn-motion-duration-self-lifts) var(--vn-motion-easing-self-press),
     text-decoration-color var(--vn-motion-duration-self-press);
 }
 @media (hover: hover) {
-  .self-margin:not([data-row]) button:not(.self-main, .self-vers button):hover {
+  .self-margin:not([data-row]) button:not(.self-main, .round, .self-vers button):hover {
     translate: 3px 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .self-margin:not([data-row]) button:not(.self-main, .self-vers button):hover {
+  .self-margin:not([data-row]) button:not(.self-main, .round, .self-vers button):hover {
     translate: none;
   }
 }

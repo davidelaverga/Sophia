@@ -1,5 +1,6 @@
 // Home makes way for a panel (docs/plans/panels-grow.md): it steps back beside it, whole, and what is written on it is quiet meanwhile, so there is
 // one thing to read. Each piece goes on a spring of its own, the nearest to where one pressed first, and comes back the same way. Outside React.
+import { lapse } from '../../app/spring.ts'
 import { onTaken, taken, type Taken } from '../../app/panel/takes.ts'
 import { Spring } from '../../app/spring.ts'
 
@@ -67,7 +68,7 @@ export function makesWay(board: HTMLElement): () => void {
     pieces = []
   }
   const step = (now: number) => {
-    const s = Math.min(0.05, Math.max(0, (now - last) / 1000))
+    const s = lapse(now, last) / 1000
     last = now
     let still = true
     for (const one of pieces) {

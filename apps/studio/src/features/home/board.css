@@ -418,15 +418,12 @@ textarea.hb-field {
 .hb[data-few] .hb-col:empty {
   display: none;
 }
+/* As high as the answers that come there: nothing under them moves. */
 .hb-coming {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.hb-coming i {
-  height: 46px;
-  border-radius: 16px;
-  background: var(--hb-act);
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  margin: 0;
 }
 .hb-act + .hb-act {
   margin-top: 8px;

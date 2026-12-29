@@ -113,12 +113,12 @@ describe('all of the goals', () => {
     assert.equal([...next, ...reached].map((n) => n.island.id).join(' '), 'idle over')
   })
   it('are answered in one sentence', () => {
-    assert.equal(headOf(partsOf(all)), '2 goals wait for your answer')
+    assert.equal(headOf(partsOf(all)), '2 goals wait on you')
     // Two of one goal's are one goal.
     const both = goal('g', [task('a', 'yours'), task('b', 'yours'), task('c', 'planned', ['a', 'b'])])
-    assert.equal(headOf(partsOf([both])), '1 goal waits for your answer')
-    assert.equal(headOf(partsOf(all.slice(0, 4))), 'Nothing waits for you. 1 goal is held up')
-    assert.equal(headOf(partsOf(all.slice(0, 3))), 'Nothing waits for you. 1 goal under way')
+    assert.equal(headOf(partsOf([both])), '1 goal waits on you')
+    assert.equal(headOf(partsOf(all.slice(0, 4))), 'Nothing waits on you. 1 goal is held up')
+    assert.equal(headOf(partsOf(all.slice(0, 3))), 'Nothing waits on you. 1 goal under way')
     assert.equal(headOf(partsOf(all.slice(0, 2))), 'Nothing has begun yet')
     assert.equal(headOf(partsOf(all.slice(0, 1))), 'Every goal is done')
   })
@@ -127,7 +127,7 @@ describe('all of the goals', () => {
 describe('what is said of a goal', () => {
   const says = (...tasks: TaskPiece[]) => standsSaid(nowOf(goal('g', tasks)))
   it('is how it stands, in a few words', () => {
-    assert.equal(says(task('a', 'yours')), 'Waits for your answer')
+    assert.equal(says(task('a', 'yours')), 'Waits on you')
     assert.equal(says(task('a', 'moving', [], { doer: 'Lucía' })), 'Lucía is on it')
     assert.equal(
       says(task('a', 'waiting', [], { state: 'Ready for review' })),

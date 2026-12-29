@@ -1,5 +1,6 @@
 // Talking with Sophia from Home (docs/plans/talk-on-home.md). It has no window: Home is what one talks of, and what she shows it with. What is said is at the
 // foot of the page, on nothing; she is by it, or at the piece she speaks of, which comes first; and where one writes, or talks, comes and goes with her.
+import { useNear } from '../../../features/light/her/now.ts'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon, Tip } from '@sophia/ui'
 import { useQueryClient } from '@tanstack/react-query'
@@ -228,11 +229,15 @@ export function HomeTalk(props: HomeTalkProps) {
   const looks = useLooks()
   const said = useSaid(props, self)
   const { her } = said
-  const { is: mode, near } = her
+  const { is: mode } = her
+  const near = useNear(her.near)
   const { talks, muted, tried, glad, choices } = self
   // What happens to a talk aloud is heard here too.
   useSounds(self, near, mode)
-  const place = useHer({ mode, near, at: her.at, tried, muted: talks && muted, glad, works: workOf(self), runs: runsOf(self) }, evening)
+  const place = useHer(
+    { mode, near, at: her.at, tried, muted: talks && muted, glad, works: workOf(self), runs: runsOf(self) },
+    evening,
+  )
   const close = useCallback(() => {
     if (selfNow().talks) directorNow()?.ends()
     leavesHome()

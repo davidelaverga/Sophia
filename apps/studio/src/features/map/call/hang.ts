@@ -1,6 +1,7 @@
 // Has something of the page hang on the wall of the room (shown.ts), drawn by its own transform: it comes from where someone sits, goes to its
 // place there and to another when it has one, and back to them when it is over. Whatever it is on its way to, it turns from where it is; and it
 // goes with the wall as the eye moves. Outside React: each is a frame of its own, and nothing of the page is laid out again.
+import { lapse } from '../../../app/spring.ts'
 import { cornersNow, onSeen, type Corners } from '../set/look.ts'
 import { matrixOf, onto } from '../make/quad.ts'
 import { resting, rests, sprung, type Part } from '../../voice/ledge.ts'
@@ -80,7 +81,7 @@ export function hangs(el: HTMLElement, first: Rect, { own: sized, seat, gone, te
     tells(at, turned > 0.5)
   }
   const step = (now: number) => {
-    const dt = last === 0 ? 16 : Math.min(64, now - last)
+    const dt = last === 0 ? 16 : lapse(now, last, 64)
     last = now
     come = calm() ? to : to > come ? Math.min(to, come + dt / COMES) : Math.max(to, come - dt / (COMES * 0.7))
     is = calm() ? resting(is.to) : sprung(is, dt / 1000)

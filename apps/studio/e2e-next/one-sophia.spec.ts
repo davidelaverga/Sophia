@@ -91,3 +91,102 @@ test('a pill is filled under the pointer outside the person’s own space too', 
   await page.mouse.move(4, 4)
   await expect(pill).not.toHaveAttribute('data-dropping')
 })
+
+/** Every read of a project is slow, or fails, for as long as the page is told so. */
+type How = 'well' | 'slow' | 'down'
+async function readsAre(page: Page, how: How): Promise<void> {
+  await page.addInitScript((from) => {
+    const held: { how: string } = Object.assign(window, { how: from })
+    const wrapped = (real: typeof fetch): typeof fetch => {
+      return async (to, init) => {
+        const { pathname } = new URL(to instanceof Request ? to.url : String(to), location.href)
+        const read =
+          (init?.method ?? 'GET') === 'GET' && /\/projects\/[^/]+\/(snapshot|membership|plans)$/u.test(pathname)
+        const waits = async (): Promise<void> => {
+          if (held.how !== 'slow') return
+          await new Promise((goes) => setTimeout(goes, 60))
+          await waits()
+        }
+        if (read) await waits()
+        if (!read || held.how === 'well') return real(to, init)
+        const body = JSON.stringify({ code: 'dependency_unavailable', message: 'Not now', retry: 'safe_read' })
+        return new Response(body, { status: 503, headers: { 'content-type': 'application/json' } })
+      }
+    }
+    let real = window.fetch
+    Object.defineProperty(window, 'fetch', {
+      configurable: true,
+      get: () => wrapped(real),
+      set: (next: typeof fetch) => {
+        real = next
+      },
+    })
+  }, how)
+}
+const now = (page: Page, how: How) => page.evaluate((is) => void Object.assign(window, { how: is }), how)
+/** How many of her there are to be seen, and what each feels. */
+const seen = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('canvas[data-feels]')]
+      .filter(
+        (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.hasAttribute('data-out'),
+      )
+      .map((el) => `${el.parentElement?.classList[0] ?? ''} ${el.dataset['feels'] ?? ''}`),
+  )
+
+for (const [section, there] of [
+  ['studio', 'light'],
+  ['work', 'map-lamp'],
+  ['knowledge', 'map-lamp'],
+] as const)
+  test(`while a project opens she is at it in the middle, once, and goes from there to her place: ${section}`, async ({
+    context,
+  }) => {
+    test.setTimeout(60_000)
+    const page = await signedIn(context, ON)
+    await readsAre(page, 'slow')
+    await page.goto(at(`/p/${PROJECT}/${section}`))
+    await expect(page.locator('.opens')).toContainText('Opening your project', { timeout: 20_000 })
+    await expect.poll(() => seen(page)).toEqual(['opens-her thinks'])
+    await now(page, 'well')
+    await expect(page.locator('.opens')).toHaveCount(0)
+    await expect.poll(() => seen(page), { timeout: 15_000 }).toEqual([`${there} calm`])
+  })
+
+test('one that couldn’t be opened says why and what to do, tries by itself, and she is glad once it is there', async ({
+  context,
+}) => {
+  test.setTimeout(60_000)
+  const page = await signedIn(context, ON)
+  await readsAre(page, 'down')
+  await page.goto(at(`/p/${PROJECT}/work`))
+  const says = page.locator('.opens')
+  await expect(says).toContainText('Couldn’t open your project', { timeout: 30_000 })
+  await expect(says).toContainText('Nothing was changed. We try again every few seconds.')
+  await expect(says.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect.poll(() => seen(page)).toEqual(['opens-her faint'])
+  // It is said once, and not at the foot of the page too.
+  await expect(page.locator('.goes-said')).toBeHidden()
+  await now(page, 'well')
+  // Nobody presses anything.
+  await expect(says).toHaveCount(0, { timeout: 15_000 })
+  await expect.poll(() => seen(page), { timeout: 15_000 }).toEqual(['map-lamp calm'])
+})
+
+/** How large a press is, how round, and what is drawn on it. */
+const round = (el: Element) => {
+  const [is, drawn] = [getComputedStyle(el), el.querySelector('svg')]
+  return [is.width, is.height, is.borderTopLeftRadius, drawn && getComputedStyle(drawn).width].join(' ')
+}
+
+test('what she made is closed by the round press every panel has', async ({ context }) => {
+  const page = await opened(context, '/personal')
+  await page.locator('.self-tab').last().click()
+  const closes = page.locator('.self-margin').getByRole('button', { name: 'Close', exact: true })
+  const hers = await closes.evaluate(round)
+  await closes.click()
+  await expect(page.locator('.self[data-open]')).toHaveCount(0)
+  await page.goto(at(`/p/${PROJECT}/work`))
+  await page.getByRole('button', { name: /^Task: Hand the checklist/ }).click()
+  expect(await page.locator('.map-side').getByRole('button', { name: 'Close', exact: true }).evaluate(round)).toBe(hers)
+})

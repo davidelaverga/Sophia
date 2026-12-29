@@ -2,6 +2,7 @@
 // with its name upright at its side, in columns that go back from the line where its group has its name. What waits on this
 // person is larger and says what it asks, in front of all the rest, or at the left of them where there is too much to go
 // back; what is done is a stack until it is pressed. Pure.
+import { WAITS_ON_YOU } from '../../app/yours.ts'
 import {
   acrossNamed,
   deepOf,
@@ -109,7 +110,7 @@ export function groupsOf(all: readonly Island[]) {
   const making = all.flatMap((i) => i.results.filter((r) => r.kind === 'making'))
   const of = (...standing: TaskPiece['standing'][]) => tasks.filter((t) => standing.includes(t.standing))
   return {
-    yours: group('yours', 'For you', of('yours')),
+    yours: group('yours', WAITS_ON_YOU, of('yours')),
     active: group('active', 'Active', of('moving', 'waiting'), making),
     next: group('next', 'Up next', of('planned')),
     complete: group(

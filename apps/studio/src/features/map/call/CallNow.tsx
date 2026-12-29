@@ -267,12 +267,12 @@ function Now({ room, snapshot, projectId, goes }: Props) {
       {yours > 0 && (
         <Part
           name="now-yours"
-          tip={goes.yours ? 'What waits on you, in Tasks' : 'They are here, under For you'}
+          tip={goes.yours ? 'What waits on you, in Tasks' : 'They are here, before the rest'}
           onGo={goes.yours}
         >
           <span aria-hidden className="now-dot" />
           {String(yours)}
-          <span className="now-words"> for you</span>
+          <span className="now-words"> {yours === 1 ? 'waits' : 'wait'} on you</span>
         </Part>
       )}
     </div>

@@ -1,6 +1,12 @@
 // What moves goes on springs, so whatever interrupts it goes on from where it is and as fast as it was going.
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/**
+ * How long it is since the last time, in ms: never more than `most`, and never less than nothing. A page that is late gives a frame the time it was
+ * meant for, which can be before the last one looked at the clock; and a spring that goes back in time is thrown far away.
+ */
+export const lapse = (at: number, last: number, most = 50): number => Math.min(most, Math.max(0, at - last))
+
 /** Closer and slower than this, it is there. */
 const THERE = 0.002
 /** In so many steps each frame: a stiff one is steady at any rate of frames. */
@@ -34,6 +40,7 @@ export class Spring {
       this.at(this.t)
       return
     }
+    if (dt <= 0) return
     const h = dt / STEPS
     for (let i = 0; i < STEPS; i += 1) {
       this.v += (this.k * (this.t - this.x) - this.c * this.v) * h

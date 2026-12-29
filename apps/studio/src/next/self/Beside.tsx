@@ -1,6 +1,7 @@
 // What can be done with what is open (docs/plans/personal-face-to-face.md), at its side: its versions, who left each and what changed, what
 // to take away with one, and, with a part of it looked at, how to change that and where it came from.
 import { useState, type Ref } from 'react'
+import { Icon, Tip } from '@sophia/ui'
 import { closes, goesTo, note, turned } from './acts.ts'
 import { ago } from './ago.ts'
 import { directorNow } from './director.ts'
@@ -163,7 +164,7 @@ function TurnOver({ thing }: { thing: Thing & Sided }) {
     </button>
   )
 }
-function Takes({ thing, page, taste }: { thing: Thing; page: boolean; taste: Taste | null }) {
+function Takes({ thing, taste }: { thing: Thing; taste: Taste | null }) {
   const last = thing.at === thing.versions.length - 1
   const faces = hasSides(thing) && thing.faces
   return (
@@ -172,9 +173,6 @@ function Takes({ thing, page, taste }: { thing: Thing; page: boolean; taste: Tas
       {thing.at > 0 && thing.comparable && !faces && <Compares thing={thing} />}
       <Taken {...{ thing, last }} />
       {last && taste && <Looks thing={thing} taste={taste} />}
-      <button type="button" data-closes onClick={closes}>
-        {page ? 'Done' : 'Close'}
-      </button>
       {last && <Last thing={thing} faces={faces} />}
     </>
   )
@@ -243,47 +241,50 @@ function Left({ thing, at }: { thing: Thing; at: Mode }) {
           Throw it away
         </button>
       )}
-      <button type="button" onClick={closes}>
-        Close
-      </button>
     </>
   )
 }
+
+/** The way out, where every panel has it: at its corner, before all that can be done with it. */
+const Shut = () => (
+  <button type="button" className="round has-tip" data-closes aria-label="Close" onClick={closes}>
+    <Icon name="close" />
+    <Tip label="Close" keys="Esc" side="top" />
+  </button>
+)
+/** There is none while she makes it for the first time: there is nothing to close yet. */
+const shuts = (thing: Thing, whole: boolean, { her }: Self): boolean =>
+  whole || thing.id === TASTE || (thing.rests !== null && !SAYS.has(her?.is ?? 'rest'))
 
 interface Props {
   box: Ref<HTMLElement>
   self: Self
   entries: readonly Entry[]
-  page: boolean
 }
 /** What can be done with it as it is, or with the part of it one is at. */
-interface WholeProps extends Pick<Props, 'entries' | 'page'> {
+interface WholeProps extends Pick<Props, 'entries'> {
   thing: Thing
   part: string | null
   taste: Taste | null
 }
-function Whole({ thing, part, entries, page, taste }: WholeProps) {
+function Whole({ thing, part, entries, taste }: WholeProps) {
   if (part !== null) return <Part {...{ part, entries }} />
   return (
     <>
       <Versions thing={thing} />
-      <Takes thing={thing} page={page} taste={taste} />
+      <Takes thing={thing} taste={taste} />
     </>
   )
 }
-export function Beside({ box, self, entries, page }: Props) {
+export function Beside({ box, self, entries }: Props) {
   const thing = self.things.find((one) => one.id === self.open)
   const whole = thing && thing.versions.length > 0 && thing.rests !== 'unsaved'
   const part = thing && thing.at === thing.versions.length - 1 ? self.part : null
   return (
     <aside ref={box} className="self-margin" aria-label="What you can do with it">
-      {whole && <Whole {...{ thing, part, entries, page }} taste={self.taste} />}
+      {thing && shuts(thing, whole === true, self) && <Shut />}
+      {whole && <Whole {...{ thing, part, entries }} taste={self.taste} />}
       {thing && !whole && <Left thing={thing} at={self.her?.is ?? 'rest'} />}
-      {thing?.id === TASTE && (
-        <button type="button" onClick={closes}>
-          Close
-        </button>
-      )}
     </aside>
   )
 }

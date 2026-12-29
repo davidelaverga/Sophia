@@ -2,6 +2,8 @@
 // their decisions not answered in this visit, then a task waiting for them (in the board's order), then a review that
 // proposes a change, else nothing, said so. Pure, so a node test holds the order.
 
+import { inPilot } from '../../../app/yours.ts'
+
 export const NOTHING_NEXT = 'Nothing else here waits on you.'
 
 /** Words inside the quotes, at most this long (cut at a word, with an ellipsis). */
@@ -103,7 +105,8 @@ export function nextUp({ answered, decisions, waiting, review }: NextUpInput): N
   if (decision)
     return { kind: 'decision', id: decision.decision_id, words: `Next: decide “${quoted(decision.question)}”` }
   const task = waiting[0]
-  if (task) return { kind: 'task', id: task.id, words: `Next: “${quoted(task.name)}” waits for you` }
+  if (task)
+    return { kind: 'task', id: task.id, words: `Next: “${quoted(task.name)}” waits ${inPilot('on', 'for')} you` }
   if (review) return { kind: 'review', id: null, words: 'Next: the lead’s review proposes a change' }
   return { kind: 'none', id: null, words: NOTHING_NEXT }
 }

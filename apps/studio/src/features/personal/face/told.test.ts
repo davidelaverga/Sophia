@@ -78,7 +78,9 @@ describe('what is said by her name', () => {
     const hers = Object.fromEntries(all.map(({ name, told: is }) => [name, `${is?.is ?? ''} ${is?.near ?? ''}`]))
     assert.equal(hers['signed out'], 'yours here')
     assert.equal(hers['refused'], 'stuck here')
-    for (const name of ['offline', 'thinks, unreached', 'not opened']) assert.match(hers[name] ?? '', / far$/u)
+    // With no connection she is far; where it is the server that doesn't answer her light comes and goes, as everywhere else.
+    assert.match(hers['offline'] ?? '', / far$/u)
+    for (const name of ['thinks, unreached', 'not opened']) assert.match(hers[name] ?? '', / weak$/u)
   })
 
   it('says why, to whoever asks, wherever something didn’t go as it was asked', () => {
@@ -101,7 +103,6 @@ describe('what is said by her name', () => {
       unconfirmed: 'refused',
       'unconfirmed, changed': 'refused',
       'offline, promised': 'offline, written',
-      'offline, as she thinks': 'thinks, unreached',
     }
     const looks = new Map<string, string>()
     for (const { name, yours, told: is } of all) {

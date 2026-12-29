@@ -6,6 +6,7 @@
 // sent until it is reconciled. The choice is the person's, recorded when the service commits it; the plan taking it in
 // is the lead's, a separate state, said apart ("The plan is updating"). The answer outlives the component (answers.ts).
 // Anyone else reads who decides and the choices, as words, not buttons.
+import { inPilot, WAITS_ON_YOU } from '../../../app/yours.ts'
 import { Avatar } from '../../../app/Avatar.tsx'
 import { expiry, type Resource } from '../../resources/resource.ts'
 import { grows } from '../../../app/panel/worn.ts'
@@ -144,7 +145,9 @@ export function Decision(props: Props) {
       {decider && <Avatar identity={face(decider)} />}
       <div className="plan-ask-body">
         <p className="plan-ask-head">
-          <span className="field-label">{mine ? 'You decide' : `${name} decides`}</span>
+          <span className="field-label">
+            {mine ? inPilot(WAITS_ON_YOU, 'You decide') : inPilot(`Waits on ${name}`, `${name} decides`)}
+          </span>
           {!decided && <span className="plan-ask-due">{dueWords(decision.expires_at, now, mine)}</span>}
         </p>
         <p className="plan-ask-question">{decision.question}</p>

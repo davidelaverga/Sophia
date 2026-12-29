@@ -52,6 +52,8 @@ for (const [where, width, height] of [
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width, height })
+    // By day, whatever the hour of whoever runs it: at night the card is a night's.
+    await page.addInitScript(() => localStorage.setItem('sophia.theme', 'light'))
     await page.goto(LATE)
     await page.locator('.dock .pill.primary').click({ timeout: 20_000 })
     await expect(page.locator('.gathered-seat[data-table]')).toHaveCount(4, { timeout: 20_000 })

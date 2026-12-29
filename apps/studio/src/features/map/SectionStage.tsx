@@ -84,7 +84,8 @@ export function SectionStage({ drawn, view, snapshot, ...rest }: SectionStagePro
   if (drawn || view === 'map') return null
   return (
     <div className="ws" data-section={view} aria-hidden>
-      <Lamp section={view} />
+      {/* Until it is open she is where that is said (Opens.tsx). */}
+      {snapshot && <Lamp section={view} />}
       {snapshot && <Stage {...rest} {...{ section: view, snapshot }} />}
     </div>
   )

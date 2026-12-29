@@ -83,7 +83,11 @@ export class Presence {
   private readonly stands = new Springs({ y: 0, r: 0 }, 62, 9.5)
   private breath = 0
 
+  private readonly canvas: HTMLCanvasElement
+
   constructor(canvas: HTMLCanvasElement, live: Lives) {
+    this.canvas = canvas
+    this.canvas.dataset['feels'] = this.feeling
     this.light = new Orb(canvas)
     this.live = live
   }
@@ -133,6 +137,7 @@ export class Presence {
     const gesture = gestureOf(this.feeling, feeling)
     this.feeling = feeling
     this.runs = runs
+    this.canvas.dataset['feels'] = feeling
     this.light.feels(feeling, runs, calm())
     if (gesture) this.does(gesture)
   }

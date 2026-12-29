@@ -5,7 +5,7 @@
 import type { Order } from '../../app/map.ts'
 import { MAP_ASK } from '../../app/map-ask.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { EmptyState, ReadNote } from '@sophia/ui'
+import { EmptyState } from '@sophia/ui'
 import type { Snapshot } from '@sophia/contracts'
 import { useFigures } from '../figure/kept.ts'
 import { figureStudio } from '../figure/studio.ts'
@@ -107,12 +107,8 @@ export interface ProjectMapProps {
 
 export function ProjectMap({ snapshot, ...rest }: ProjectMapProps) {
   useIn(rest.projectId, accountOf(rest.identity))
-  if (!snapshot)
-    return (
-      <section className="map" data-waiting>
-        <ReadNote className="map-note">Drawing the map…</ReadNote>
-      </section>
-    )
+  // Until it is open that is said by her, in the middle, for every section (Opens.tsx).
+  if (!snapshot) return null
   return <Stage snapshot={snapshot} {...rest} />
 }
 

@@ -1,5 +1,6 @@
 // The person's own space, face to face with Sophia (docs/plans/personal-face-to-face.md): what there is to see and to press. Where each piece
 // stands and how it goes there is the stage's (use-stage.ts); what is served, its words and its writes are the personal space's own.
+import { useNear } from '../../features/light/her/now.ts'
 import { useMemo, useRef, type MouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { daysOf, type Row } from '../../features/personal/conversation-view.ts'
@@ -159,6 +160,8 @@ const UNSAID = { is: 'stuck', near: 'here' } as const
 /** How it is seen, for the sheet: all of it, something open, and what was written that isn't with her. */
 const marksOf = ({ reads, open, picks, spreads: all }: Self, { unsent }: SelfSpaceProps, her: HerIs | null) => ({
   'data-near': her?.near ?? 'here',
+  // It is said by her name, and not at the foot of the page too (room-look/goes.css).
+  'data-says-link': (her !== null && her.near !== 'here') || undefined,
   'data-page': reads || undefined,
   'data-open': open !== null || undefined,
   'data-spreads': all || undefined,
@@ -194,7 +197,8 @@ export function SelfSpace(props: SelfSpaceProps) {
   const panel = useNotes(props, is.open)
   const sheet = useTaste(is.taste, is.open)
   const { entries, her, more } = useSaid(props, is, page)
-  const { is: mode, near } = her ?? UNSAID
+  const { is: mode, near: told } = her ?? UNSAID
+  const near = useNear(told)
   useSounds(is, near, mode)
   const { refs, stage, last, lays } = useStage({ self, mode, near, evening: props.evening, hidden: props.hidden })
   const hints = useHints(refs.foot, !AT_REST.has(mode) || is.choices.length > 0)
@@ -222,7 +226,7 @@ export function SelfSpace(props: SelfSpaceProps) {
         {notes.open && createPortal(props.notesPanel, panel)}
         {is.taste && createPortal(<TasteSheet taste={is.taste} />, sheet)}
         {page && <Rail {...{ self, rows }} />}
-        <Beside box={refs.margin} {...{ self, entries, page }} />
+        <Beside box={refs.margin} {...{ self, entries }} />
         <canvas ref={refs.orb} className="self-orb" aria-hidden />
         <Hints box={refs.hints} hints={hints} onSay={(words) => void props.actions.start(words)} />
         <Rest spreads={self.spreads} />

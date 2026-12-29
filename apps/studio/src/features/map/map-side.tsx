@@ -94,7 +94,7 @@ export function MapSide(props: SideProps) {
         <span className="map-side-where">{island.title}</span>
         <button type="button" className="round has-tip" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
-          <Tip label="Back to the map" keys="Esc" side="bottom" align="end" />
+          <Tip label="Close" keys="Esc" side="bottom" align="end" />
         </button>
       </header>
       <div className="map-side-body" key={working ? 'work' : piece.key}>

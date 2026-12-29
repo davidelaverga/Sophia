@@ -24,7 +24,8 @@
   display: none !important;
 }
 /* In a section she comes from where she was in the last one, drawn by the room; and is the page's own once she is there (map/world/lamp.ts). */
-:is(.ws-lamp, .map-lamp) > .her-orb {
+:is(.ws-lamp, .map-lamp) > .her-orb,
+.opens-her[data-comes] > .her-orb {
   opacity: 0;
 }
 :is(.ws-lamp, .map-lamp)[data-here] > .her-orb {

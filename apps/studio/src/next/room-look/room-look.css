@@ -748,3 +748,36 @@
 :root[data-next-room][data-theme] .shell .plan-ask-due {
   font-size: 13px;
 }
+
+/* The way out of anything is the same round press at its corner. */
+:root[data-next-room][data-theme] :is(.round[aria-label^='Close'], .self-margin > .round, .ht .ht-close, .made-close) {
+  width: 36px;
+  height: 36px;
+  border-color: transparent;
+  border-radius: 50%;
+  background: var(--panel-filled);
+  box-shadow: none;
+  color: var(--panel-ink);
+}
+:root[data-next-room][data-theme]
+  :is(.round[aria-label^='Close'], .self-margin > .round, .ht .ht-close, .made-close):hover {
+  background: var(--panel-filled-over);
+}
+:root[data-next-room] :is(.round[aria-label^='Close'], .self-margin > .round, .ht .ht-close, .made-close) > svg {
+  width: 16px;
+  height: 16px;
+}
+/* What is still being read is said in words, and Sophia is seen at it (light/her/reads.ts): no shapes in its place. */
+:root[data-next-room] .skeleton-shape {
+  display: none;
+}
+:root[data-next-room] .skeleton > .sr-only {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+  color: var(--text-2);
+}

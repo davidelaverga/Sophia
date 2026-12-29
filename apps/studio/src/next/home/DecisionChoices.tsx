@@ -192,10 +192,9 @@ function Shown(props: ShownProps) {
 const WAITS = 2400
 /** Where its choices will be: nothing else is offered there first, to be taken away as they come. */
 const Coming = () => (
-  <div className="hb-coming" role="status" aria-label={CHOICES_COMING}>
-    <i />
-    <i />
-  </div>
+  <p className="hb-coming" role="status">
+    {CHOICES_COMING}
+  </p>
 )
 
 export function DecisionChoices({ candidate, deps, now, onRecorded, means, about, otherwise = null }: Props) {

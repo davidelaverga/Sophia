@@ -56,7 +56,7 @@ function useWays(props: SelfSpaceProps, reads: () => void): Readonly<Record<Way,
     signIn,
     send: { label: 'Send it again', run: onSend },
     stop: { label: 'Stop sending', run: onStop, quiet: true },
-    open: { label: 'Try now', run: reads },
+    open: { label: 'Try again', run: reads },
     check: { label: 'Check again', run: reads },
     ask: { label: 'Reconnect now', run: tried(waits.ask) },
     // One and the same button, on or off.

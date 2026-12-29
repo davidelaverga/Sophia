@@ -76,7 +76,7 @@
   background: var(--panel-hers);
   animation: goes-waits var(--vn-motion-duration-goes-waits) var(--vn-motion-easing-goes) infinite alternate;
 }
-.goes-said:is([data-is='offline'], [data-is='quiet']) > i {
+.goes-said:is([data-is='offline'], [data-is='quiet'], [data-is='missing']) > i {
   background: var(--panel-stop);
 }
 .goes-said > i[data-over] {
@@ -85,6 +85,9 @@
 }
 /* In one's own space Sophia says herself that there is no connection (next/self/), and Home says from when what it shows is (home/opening-view.ts):
    there only that something waits is said. */
+/* Where the place itself says it, by her, it isn't said twice. */
+:root:has(:is([data-says-link], .map-tasks[data-state='failed']):not([hidden] *))
+  .goes-said:is([data-is='quiet'], [data-is='missing'], [data-is='offline']):not([data-held]),
 :root:has(.self:not([hidden] *)) .goes-said[data-is='offline'],
 :root:has(.vh-home:not([hidden] *)) .goes-said[data-is='offline']:not([data-held]) {
   display: none;

@@ -1,11 +1,12 @@
 // The board's lenses (Lens.tsx): what each shows. A lens dims the rest; it never moves a task.
+import { inPilot, WAITS_ON_YOU } from '../../../app/yours.ts'
 import { forViewer, type PlanRow } from './plan.ts'
 
 export type LensName = 'all' | 'mine' | 'waiting' | 'unassigned'
 export const LENSES: readonly LensName[] = ['all', 'mine', 'waiting', 'unassigned']
 export const LABEL: Record<LensName, string> = {
   all: 'All',
-  mine: 'For you',
+  mine: inPilot(WAITS_ON_YOU, 'For you'),
   waiting: 'Waiting',
   unassigned: 'Unassigned',
 }

@@ -19,7 +19,7 @@ export function calmOf({ mine, meets, today }: Day, projects: readonly ProjectSu
   return empty && empty.role !== 'viewer' ? { kind: 'fresh', project: empty } : { kind: 'rest' }
 }
 
-export const NOTHING = 'Nothing is waiting for your answer'
+export const NOTHING = 'Nothing waits on you'
 /** «Continue “Try it on five customers”» for what they had begun; «Start» for what they hadn't. */
 export const continues = ({ title, moving }: Mine): string => `${moving ? 'Continue' : 'Start'} “${title}”`
 const NEAR = ['today', 'tomorrow']

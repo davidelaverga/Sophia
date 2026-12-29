@@ -56,7 +56,7 @@ describe('what the room knows', () => {
     assert.deepEqual(
       known.map((k) => [k.key, k.why, k.says]),
       [
-        ['task:mine', 'yours', 'You decide'],
+        ['task:mine', 'yours', 'Waits on you'],
         ['task:waits', 'held', 'Waiting, Lucía'],
         ['report:r1', 'new', 'New report'],
         ['task:moves', 'moving', 'Lucía'],

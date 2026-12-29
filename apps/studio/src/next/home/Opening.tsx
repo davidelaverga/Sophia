@@ -14,6 +14,9 @@ interface Props {
   onSignIn: () => void
 }
 
+/** That nobody answers, or that there is no connection, is said here: not at the foot of the page too. */
+const saysLink = ({ kind }: Props['state'], online: boolean) => kind === 'failed' || !online || undefined
+
 export function Opening({ state, found, onRetry, onSignIn }: Props) {
   const online = useOnline()
   // What opens in a moment is said once, as on the way in; only what goes on is said by its parts.
@@ -26,6 +29,7 @@ export function Opening({ state, found, onRetry, onSignIn }: Props) {
     <div
       className="hb-opening"
       data-notice={state.kind}
+      data-says-link={saysLink(state, online)}
       data-said={said ? (words === OPENS.words ? 'once' : '') : undefined}
       role={state.kind === 'refused' ? 'alert' : 'status'}
       aria-busy={state.kind === 'loading' || state.kind === 'slow' || undefined}

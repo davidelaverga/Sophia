@@ -92,7 +92,7 @@ function offline({ now, written, promised }: Happens): Told {
 function opens({ read, at }: Happens): Told | null {
   if (read.state === 'failed')
     return say('stuck', '', {
-      near: 'far',
+      near: 'weak',
       name: 'Couldn’t open your conversation',
       short: 'Nothing is lost.',
       why: 'The server didn’t answer. Everything you’ve said is safe. We try again every few seconds.',
@@ -151,7 +151,7 @@ function answers({ now, unreached, tells, at }: Happens): Told | null {
   if (!waits(now)) return null
   if (unreached)
     return say('offline', 'but Sophia has your message', {
-      near: 'far',
+      near: 'weak',
       name: 'Connection lost,',
       short: 'We keep trying.',
       why: 'It was lost after she got your message. Her answer will show here when it’s back.',

@@ -49,12 +49,12 @@ export function hereNow(account: string, now: number, on = store()): void {
   }
 }
 
-/** «3 new things need you since yesterday. Start with this one.» `came`: when each of what waits came. */
+/** «3 new things wait on you since yesterday. Start with this one.» `came`: when each of what waits came. */
 export function sinceWords(came: readonly string[], last: number | null, now: number): string | null {
   if (last === null) return null
   const fresh = came.filter((at) => Date.parse(at) > last).length
   if (fresh === 0) return null
   const from = new Date(last)
   const since = sameDay(from, new Date(now)) ? clock(from) : dayInSentence(from, now, { past: true })
-  return `${String(fresh)} new ${fresh === 1 ? 'thing needs' : 'things need'} you since ${since}. Start with this one.`
+  return `${String(fresh)} new ${fresh === 1 ? 'thing waits' : 'things wait'} on you since ${since}. Start with this one.`
 }

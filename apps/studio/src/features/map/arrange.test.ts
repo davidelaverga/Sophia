@@ -169,12 +169,12 @@ describe('the orders of the canvas', () => {
     const nearest = Math.max(...goals.lands.map((l) => l.box.bottom))
     assert.equal(landNamed(goals, 'Goal b').box.bottom, nearest)
     const tasks = arranged('work', PROJECT, asked())
-    const yours = landNamed(tasks, 'For you')
+    const yours = landNamed(tasks, 'Waits on you')
     // On the line all the groups come up to, the first of them, and larger than the rest.
     assert.equal(yours.box.bottom, Math.max(...tasks.lands.map((l) => l.box.bottom)))
     assert.equal(yours.box.left, Math.min(...tasks.lands.map((l) => l.box.left)))
     assert.ok((yours.spots[0]?.w ?? 0) > (landNamed(tasks, 'Active').spots[0]?.w ?? 0))
-    assert.equal(arranged('work', PROJECT, asked({ narrow: true })).lands[0]?.island.title, 'For you')
+    assert.equal(arranged('work', PROJECT, asked({ narrow: true })).lands[0]?.island.title, 'Waits on you')
   })
 
   it('stacks what is done, and lays it out when it is opened', () => {

@@ -34,6 +34,7 @@ import { WorkPassageDestination } from '../conversations/WorkPassageDestination.
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
 import { isOrder, type Order } from '../../app/map.ts'
 import { useFoot } from '../map/foot.ts'
+import type { OpensProps } from '../map/Opens.tsx'
 import type { SectionStageProps } from '../map/SectionStage.tsx'
 import { DocumentViewerProvider } from '../artifacts/DocumentViewer.tsx'
 import { InPlaceLinks } from './InPlaceLinks.tsx'
@@ -130,6 +131,19 @@ const SectionStage =
       )
     : null
 
+// How a project opens, or that it couldn't (docs/plans/one-sophia.md): the pilot's. Where it can't be fetched, the notice is today's.
+const Opens =
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
+    ? atOnce(() =>
+        import('../map/Opens.tsx').then(
+          (m): ComponentType<OpensProps> => m.Opens,
+          (): ComponentType<OpensProps> =>
+            ({ plain }) =>
+              plain,
+        ),
+      )
+    : null
+
 // What Sophia still says to the one who comes from their own space (docs/plans/one-table.md): the pilot's, and its own chunk.
 const InRoom =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
@@ -188,7 +202,8 @@ function useTabTitle(snapshot: Snapshot | undefined, me: string | null, mine = 0
  * A project that cannot be shown has its notice instead.
  */
 function OpeningNote({ loaded, blocked }: { loaded: boolean; blocked: Blocked | null }) {
-  if (!useSlow(!loaded && !blocked)) return null
+  // In the pilot it is said where she is (features/map/Opens.tsx).
+  if (!useSlow(!loaded && !blocked) || Opens) return null
   return (
     <p className="wait-note arrive" role="status">
       {SLOW_NOTE}
@@ -723,7 +738,7 @@ function ShellTitle(p: {
   onWork: () => void
 }) {
   const read = p.snapshot.data
-  const title = read?.title ?? (doorOf(p.snapshot).blocked ? 'Unavailable' : 'Loading…')
+  const title = read?.title ?? (Opens ? 'Your project' : doorOf(p.snapshot).blocked ? 'Unavailable' : 'Loading…')
   const role = read ? (p.membership?.role ?? null) : null
   // Left (project-leave.md): the call in this project's room ends, as the person is no longer in it, then Work.
   const onLeft = async () => {
@@ -777,6 +792,7 @@ function ProjectShellBody(props: ProjectShellBodyProps) {
   const at = shellAt({ view, inviting, shown: !!shown, blocked: !!blocked, membership })
   const inviteFrom = shown && { projectId, identity, membership, shown, room, showRoleNotice: props.showRoleNotice }
   useProjectKeys({ onLeave, onWork, invite, search, show: onShow }, at)
+  const notices = { leave: onWork, retry: () => void snapshot.refetch(), signin: onSignOut }
   return (
     <CallKeptInReach room={room} background={!!props.background} elsewhere={props.elsewhere}>
       <div className="shell" data-view={view}>
@@ -791,13 +807,13 @@ function ProjectShellBody(props: ProjectShellBodyProps) {
         <UnderTheBar shell={props} {...{ loaded, blocked, room, snapshot: snapshot.data }} />
         <CommandsHost onSearch={SEARCHABLE && shown ? search : undefined} />
         {at.inviting && inviteFrom && <LazyInvite from={inviteFrom} onClose={() => setInviting(false)} />}
-        {blocked ? (
-          <AccessNotice
-            {...{ blocked, callEnded }}
-            identityName={identity.name}
-            actions={{ leave: onWork, retry: () => void snapshot.refetch(), signin: onSignOut }}
-          />
-        ) : (
+        <NotYet
+          {...{ loaded, blocked, callEnded }}
+          background={!!props.background}
+          who={identity.name}
+          acts={notices}
+        />
+        {!blocked && (
           <CameWhileAway.Provider value={whileAway}>
             <ProjectBody
               {...{ view, projectId, identity, room, membership, onShow, onWork, onLeave }}
@@ -1526,4 +1542,20 @@ function AccessNotice({ blocked, identityName, callEnded, actions }: NoticeProps
       </button>
     </main>
   )
+}
+
+interface NotYetProps {
+  loaded: boolean
+  blocked: Blocked | null
+  callEnded: boolean
+  background: boolean
+  who: string
+  acts: NoticeProps['actions']
+}
+/** While the project opens, and where it can't: in the pilot she says it (features/map/Opens.tsx); else, or without that, the notice does. */
+function NotYet({ loaded, blocked, callEnded, background, who, acts }: NotYetProps) {
+  const notice = blocked && <AccessNotice {...{ blocked, callEnded }} identityName={who} actions={acts} />
+  if (!Opens) return notice
+  if ((loaded && !blocked) || background) return null
+  return <Opens.Part {...{ who, acts }} shut={blocked} also={callEnded ? REMOVED_MID_CALL : null} plain={notice} />
 }

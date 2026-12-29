@@ -92,7 +92,7 @@ describe('the sentence of each kind', () => {
   it('has words for a need with no title', () => {
     const c = toCandidates([need({ id: 'a', kind: 'decision', title: '  ' })], [project()], NOW, 'simulated')
       .candidates[0]
-    assert.equal(c && text(c.sentence), 'Something is waiting for you.')
+    assert.equal(c && text(c.sentence), 'Something waits on you.')
   })
 })
 

@@ -1,3 +1,4 @@
+import { inPilot } from '../../app/yours.ts'
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 import type { Membership, Snapshot, WorkspaceTaskFilterV1 } from '@sophia/contracts'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -224,7 +225,7 @@ function NoMatches({
         ? 'No tasks match your search.'
         : {
             all: 'No tasks yet.',
-            for_you: 'Nothing for you right now.',
+            for_you: inPilot('Nothing waits on you right now.', 'Nothing for you right now.'),
             waiting: 'No tasks are waiting.',
             complete: 'No completed tasks yet.',
           }[filter]

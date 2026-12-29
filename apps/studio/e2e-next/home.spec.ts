@@ -128,7 +128,7 @@ test('Alt and an arrow carry the card that has the focus to the next place, and 
 test.describe('waiting and refusing', () => {
   test('a slow read says so after six seconds and can be left', async ({ context }) => {
     const page = await open(context, 'slow')
-    await expect(home(page).getByText('Reading what needs you')).toBeVisible()
+    await expect(home(page).getByText('Reading what waits on you')).toBeVisible()
     await expect(home(page).locator('[data-slow]')).toHaveCount(0)
     await expect(home(page).locator('[data-slow]')).toBeVisible({ timeout: 9000 })
     await home(page).getByRole('button', { name: 'Stop waiting' }).click()
@@ -142,7 +142,7 @@ test.describe('waiting and refusing', () => {
       await expect(home(page).locator('[data-notice="closed-door"]')).toBeVisible()
       await expect(home(page).getByRole('button', { name: 'Sign in again' })).toBeVisible()
       await expect(cards(page)).toHaveCount(0)
-      await expect(home(page)).not.toContainText('Nothing needs you')
+      await expect(home(page)).not.toContainText('Nothing waits on you')
     })
   }
 })

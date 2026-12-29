@@ -1,0 +1,78 @@
+/* A project that opens, or couldn't be opened (Opens.tsx): Sophia in the middle and what is said by her, as in the person's own space. */
+.opens {
+  position: absolute;
+  inset: var(--topbar) 0 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(40px, 16vh, 150px) 24px 24px;
+  color: var(--vn-color-ink-primary);
+  text-align: center;
+}
+.opens-her {
+  position: relative;
+  flex: none;
+  width: 192px;
+  height: 192px;
+  margin-bottom: 26px;
+}
+/* What is here sooner than this is never said to be on its way. */
+.opens-says,
+.opens > .pill {
+  animation: opens-says var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
+  animation-delay: 300ms;
+}
+.opens:not([data-shut]) > .opens-her > .her-orb {
+  animation: opens-her var(--vn-motion-duration-enter) backwards;
+  animation-delay: 300ms;
+}
+@keyframes opens-says {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes opens-her {
+  from {
+    opacity: 0;
+  }
+}
+.opens h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.opens p {
+  max-width: 46ch;
+  margin: 6px 0 0;
+  color: var(--vn-color-ink-secondary);
+  font-size: 15px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.opens > .pill {
+  margin-top: 16px;
+}
+/* Under her there is nothing of the project yet: neither its places nor what is pressed in them. */
+.shell:has(> .opens) main:not(.opens) {
+  opacity: 0;
+  pointer-events: none;
+}
+.shell:has(> .opens) main:not(.opens) * {
+  visibility: hidden !important;
+}
+@media (max-width: 760px) {
+  .opens-her {
+    width: 148px;
+    height: 148px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opens-says,
+  .opens > .pill,
+  .opens:not([data-shut]) > .opens-her > .her-orb {
+    animation: none;
+  }
+}
