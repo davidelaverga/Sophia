@@ -348,6 +348,9 @@ void main() {
   seen = mix(seen, reads, u_reads * (0.12 + mix(0.31, 0.74, u_dark) * low));
   if (abs(v_at.y - BOARD.x) < 0.004 && abs(v_at.x) < BOARD.z * 0.5 && abs(v_at.z - BOARD.y) < BOARD.w * 0.5)
     seen = mix(seen, mix(face(vec3(0.985, 0.978, 0.968) * paper()), face(min(sheet() + 0.035, 1.0)), papered), mix(mix(0.72, 0.86, papered), 0.9, u_dark));
+  // Of paper, it is seen as her colour going over it: there is little to be lit there.
+  float going = u_ring.y * exp(-pow((u_ring.x - off) / 0.34, 2.0));
+  seen = mix(seen, mix(vec3(0.74, 0.69, 0.98), vec3(0.45, 0.38, 0.86), u_dark), going * papered * mix(0.34, 0.5, u_dark));
   if (u_ink > 0.0 && abs(v_at.y - BOARD.x) < 0.004) {
     // Ink on the board's face: it is where the board is, and behind whatever is before that.
     vec2 on = vec2(v_at.x / BOARD.z + 0.5, 0.5 - (v_at.z - BOARD.y) / BOARD.w);

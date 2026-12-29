@@ -13,7 +13,7 @@ import * as shaders from './shaders.ts'
 import type { Colour, Palette } from './solids.ts'
 import { eyeIn } from '../set/lie.ts'
 import type { Solid3 } from '../set/solid.ts'
-import { drawSky, SKY_FRAGMENT, SKY_VERTEX } from './sky.ts'
+import { drawSky, SKY_FRAGMENT, SKY_VERTEX, type Heavens } from './sky.ts'
 import { targetOn, type Target } from './target.ts'
 
 export interface Frame {
@@ -47,8 +47,9 @@ export interface Frame {
   paged: boolean
   /** The Studio's room (hall.ts); null everywhere else. */
   hall: HallShown | null
-  /** How far it is into the night, 0…1. */
+  /** How far it is into the night, 0…1; and what is in its sky. */
   night: number
+  heavens: Heavens
 }
 
 interface Place3 {
@@ -102,6 +103,8 @@ function parts(gl: Gl) {
     sky: program(gl, SKY_VERTEX, SKY_FRAGMENT),
     set: hallPainter(gl, hall, seat, square),
     sun: hour.sun,
+    /** Whether the windows were before the eye as it was last drawn. */
+    sees: { sky: false },
     light: lightOn(gl, hour),
     room: program(gl, shaders.ROOM_VERTEX, shaders.ROOM_FRAGMENT),
     solid: program(gl, shaders.SOLID_VERTEX, shaders.SOLID_FRAGMENT),
@@ -303,6 +306,8 @@ export interface Painter {
   furnish: (room: Solid3) => void
   /** What is written on the room's board; it is read from under the app's bar on. */
   writes: (page: HTMLCanvasElement, bar: number) => void
+  /** Whether the sky is seen through the windows. */
+  seesSky: () => boolean
   /** In these colours from now on. */
   dyes: (palette: Palette) => void
   /** Gives the context back: the model is never drawn again. */
@@ -315,8 +320,9 @@ const overFloor = ({ there, open, rooms }: HallShown) => there < 1 || open > 0 |
 /** All of it, on what it is shown from; false when the card can't show it so. */
 function paint(d: Drawing, target: Target | null): boolean {
   const { hall } = d.f
+  d.on.sees.sky = false
   if (!hall || overFloor(hall)) drawRoom(d)
-  else drawSky(d.gl, d.on.sky, d.on.square, { ...d.f, hall, evening: d.hour.evening })
+  else d.on.sees.sky = drawSky(d.gl, d.on.sky, d.on.square, { ...d.f, hall, evening: d.hour.evening })
   if (hall) drawHall(d, hall)
   else drawBack(d)
   if (hall?.swings) d.gl.clear(d.gl.DEPTH_BUFFER_BIT)
@@ -379,6 +385,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
     },
     furnish: (room) => on.set.furnish(room),
     writes: (page, bar) => on.set.writes(page, bar),
+    seesSky: () => on.sees.sky,
     dyes: (next) => (colours = next),
     release,
   }

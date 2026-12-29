@@ -52,7 +52,15 @@ function useLightCommand() {
       {
         id: 'theme',
         words: night ? 'Switch to light' : 'Switch to dark',
-        also: ['theme', 'dark', 'light', 'mode', 'night', 'appearance'],
+        // «Good night» puts the light out, and «good morning» on.
+        also: [
+          'theme',
+          'dark',
+          'light',
+          'mode',
+          'appearance',
+          ...(night ? ['good morning', 'lights on', 'day'] : ['good night', 'lights off']),
+        ],
         group: 'do' as const,
         key: 'mod+shift+l',
         run: () => chooseLight(night ? 'light' : 'dark'),

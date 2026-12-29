@@ -3,6 +3,8 @@
 // still, it costs nothing. Outside React: the camera tells it every look, and ModelView.tsx everything else.
 import type { Camera, View } from '../camera.ts'
 import { LASTS, moodOf, type Answer, type Answers } from './answers.ts'
+import { moonAt } from './moon.ts'
+import type { Heavens } from './sky.ts'
 import { crowdOn, type Crowd, type Person, type Shining } from './crowd.ts'
 import { awayOf, middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
 import type { PlaceIn, Ray } from '../set/places-in.ts'
@@ -298,6 +300,10 @@ export interface Scene {
   writes: (page: HTMLCanvasElement | null, bar?: number) => void
   /** What of it is pointed at: the light is on that. */
   points: (place: PlaceIn | null) => void
+  /** Whether the sky is seen; a star falls in it; and there are fireworks over the town, or not. */
+  seesSky: () => boolean
+  falls: () => void
+  parties: (on: boolean) => void
   /** How what is asked of the server goes, in her light; null: nothing is. */
   answers: (is: Answers | null) => void
   /** How far it is into the night, 0…1; and the colours of that, for what stands in it. */
@@ -319,6 +325,22 @@ function seeing({ lie }: HallShown, look: Camera, view: View): See {
     return { ...onStage(look, view, on, z), metre: (lie.metre * look.k) / away }
   }
 }
+
+/** A star is down in so long. */
+const FALLS = 1100
+interface Sky {
+  falls: { at: number; round: number; up: number } | null
+  party: number | null
+}
+function heavensAt({ falls, party }: Sky, now: number): Heavens {
+  const far = falls ? (now - falls.at) / FALLS : 0
+  return {
+    moon: moonAt(new Date()),
+    falls: falls && far < 1 ? [falls.round, falls.up, Math.max(0.001, far)] : [0, 0, 0],
+    party: party === null ? 0 : (now - party) / 1000 + 0.001,
+  }
+}
+const inSky = ({ falls, party }: Sky, now: number) => party !== null || (falls !== null && now - falls.at < FALLS)
 
 /** Everything on its way, by name. */
 function goings() {
@@ -414,6 +436,8 @@ interface Moment {
   /** How far it is into the night, 0…1. */
   night: number
   answer: Answer | null
+  /** Since when, and from where, a star falls; and since when there are fireworks. */
+  sky: Sky
   /** Who is in the room, as they are now. */
   people: readonly Shining[]
   hall: HallShown | null
@@ -539,6 +563,7 @@ function frameAt(m: Moment): Frame {
     panes: panesOf(look, view) * onGround(m.hall),
     hall: m.hall,
     night: m.night,
+    heavens: heavensAt(m.sky, now),
   }
 }
 
@@ -577,6 +602,8 @@ interface Run {
   /** How far it is into the night, 0…1. */
   night: number
   answer: Answer | null
+  /** Since when, and from where, a star falls; and since when there are fireworks. */
+  sky: Sky
   /** How long the room has been alive: it stops with it, so nothing jumps when it goes on. */
   time: number
   /** Whether the light has still to follow what moved, and whether it is not yet worked out in full. */
@@ -585,7 +612,7 @@ interface Run {
 }
 
 function momentOf(run: Run, now: number): Standing | null {
-  const { look, view, shown, leaves, lamp, solids, lights, moved, way, time, night, answer } = run
+  const { look, view, shown, leaves, lamp, solids, lights, moved, way, time, night, answer, sky } = run
   if (!look || !view) return null
   return {
     look,
@@ -601,6 +628,7 @@ function momentOf(run: Run, now: number): Standing | null {
     time,
     night,
     answer,
+    sky,
   }
 }
 
@@ -675,14 +703,18 @@ function drawIt(run: Run) {
 }
 
 /** Whether the next frame is one of a move, or of light that is still being worked out. */
-const goesOn = ({ more, moved, part, shown, solids, lights, crowd, hall, answer }: Run, now: number) =>
+/** What lives a moment of its own: her light as something is asked, and what goes over the sky. */
+const lasts = ({ answer, sky }: Run, now: number) =>
+  !calm() && ((answer !== null && now - answer.at < LASTS[answer.is]) || inSky(sky, now))
+
+const goesOn = (run: Run, now: number) => lasts(run, now) || goesBy(run, now)
+const goesBy = ({ more, moved, part, shown, solids, lights, crowd, hall }: Run, now: number) =>
   more ||
   hall.goes(now) ||
   crowd.goes(now) ||
   moved ||
   part < 1 ||
   (shown.busy && !calm()) ||
-  (answer !== null && !calm() && now - answer.at < LASTS[answer.is]) ||
   solids.any(now) ||
   lights.any(now) ||
   stirred(now)
@@ -936,6 +968,7 @@ const runOf = (paint: Painter): Run => ({
   often: true,
   night: 0,
   answer: null,
+  sky: { falls: null, party: null },
   slow: false,
   time: 0,
   moved: true,
@@ -968,6 +1001,16 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     },
     answers: (is) => {
       run.answer = is && { is, at: performance.now() }
+      wake(run)
+    },
+    seesSky: () => paint.seesSky(),
+    falls: () => {
+      // Somewhere over the windows (sky.ts), and never twice from the same place.
+      run.sky.falls = { at: performance.now(), round: -2.5 + Math.random() * 0.24, up: 0.16 + Math.random() * 0.05 }
+      wake(run)
+    },
+    parties: (on) => {
+      run.sky.party = on ? (run.sky.party ?? performance.now()) : null
       wake(run)
     },
     dyes: (next) => {

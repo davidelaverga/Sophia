@@ -5,7 +5,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test'
 const [page, sheet] = [new EventTarget(), new EventTarget()]
 let online = true
 before(() => {
-  Object.assign(globalThis, { window: page, document: sheet, Element: class {}, HTMLElement: class {} })
+  Object.assign(globalThis, { window: page, document: sheet, Element: EventTarget, HTMLElement: EventTarget })
   Object.defineProperty(globalThis, 'navigator', {
     value: {
       get onLine() {
@@ -54,12 +54,12 @@ describe('what was asked of the server', () => {
   })
   it('says that it takes long, and then how that ended', async () => {
     mock.timers.enable({ apis: ['setTimeout'] })
-    let done: (r: Response) => void = () => undefined
-    mock.method(globalThis, 'fetch', () => new Promise<Response>((r) => (done = r)))
+    const goesTo: { done?: (r: Response) => void } = {}
+    mock.method(globalThis, 'fetch', () => new Promise<Response>((r) => (goesTo.done = r)))
     const goes = apiFetch('/api/x', { method: 'POST' })
     mock.timers.tick(SLOW_MS)
     assert.equal(linkNow().slow, 1)
-    done(new Response(null, { status: 200 }))
+    goesTo.done?.(new Response(null, { status: 200 }))
     await goes
     assert.deepEqual(told, ['works', 'slow long', 'done long'])
     assert.equal(linkNow().slow, 0)

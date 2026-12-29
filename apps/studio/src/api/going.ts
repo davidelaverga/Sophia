@@ -71,7 +71,8 @@ const enters = (e: KeyboardEvent) => {
 const byPress = (): HTMLElement | null =>
   pressed && performance.now() - pressed.at < BY_PRESS && pressed.el.isConnected ? pressed.el : null
 
-const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+/** Not said, there is one: only a page has it. */
+const isOffline = () => typeof navigator !== 'undefined' && 'onLine' in navigator && !navigator.onLine
 
 /** Shown from now on, until told to stop: only then does anything wait here for the connection. */
 export function followsGoing(): () => void {

@@ -6,6 +6,19 @@ import { roomNow } from './world.ts'
 /** What answers at once isn't waited for: she would only flicker. */
 const AFTER = 180
 
+/** Her light in a section: a finger on it is answered with a ring over the room. */
+const HERS = '.ws-lamp, .map-lamp'
+function touched({ button, clientX, clientY, target }: PointerEvent): void {
+  const box = document.querySelector(HERS)?.getBoundingClientRect()
+  if (button !== 0 || !box || box.width === 0 || (target instanceof Element && target.closest('button, a, input')))
+    return
+  const far = Math.hypot(clientX - box.x - box.width / 2, clientY - box.y - box.height / 2)
+  const scene = roomNow()?.scene
+  if (far > box.width / 2 || !scene) return
+  scene.answers('done')
+  scene.rings()
+}
+
 export function answersInRoom(): () => void {
   let on = 0
   let comes: ReturnType<typeof setTimeout> | undefined
@@ -24,5 +37,10 @@ export function answersInRoom(): () => void {
     scene.answers(by && is !== 'refused' ? is : null)
     if (by && is === 'done') scene.rings()
   }
-  return onGoing(heard)
+  const quiet = onGoing(heard)
+  window.addEventListener('pointerdown', touched, { passive: true })
+  return () => {
+    quiet()
+    window.removeEventListener('pointerdown', touched)
+  }
 }

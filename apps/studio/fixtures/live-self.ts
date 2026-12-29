@@ -13,6 +13,7 @@ import './live.css'
 import { forgets, freeBy, isAwaited, later } from './live-later.ts'
 import { awayBy, awayWords, throwsAway } from './live-away.ts'
 import { isDrawnAsked, isWeekTold } from './live-drawn.ts'
+import { turnsLight } from './live-lamps.ts'
 import { comesBack } from './live-kept.ts'
 import { isForRoom, showsInRoom } from './live-room.ts'
 import { isEnglish } from './live-language.ts'
@@ -602,7 +603,12 @@ function isOfWeek(latest: string): boolean {
 let isKnown = false
 /** Understood, and done where there is something to do; whether there was. */
 const understands = async (latest: string): Promise<boolean> =>
-  awayWords(latest) || drawsIt(latest) || laysWeek(latest) || showsInRoom(latest) || does(await decides(latest), latest)
+  awayWords(latest) ||
+  turnsLight(latest) ||
+  drawsIt(latest) ||
+  laysWeek(latest) ||
+  showsInRoom(latest) ||
+  does(await decides(latest), latest)
 function drawsIt(latest: string): boolean {
   if (!hasBoard() || !isDrawnAsked(latest)) return false
   toBoard(latest)

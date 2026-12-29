@@ -120,10 +120,16 @@ export class Stage {
       const { left, top } = parts.root.getBoundingClientRect()
       Object.assign(this.pointer, { x: e.clientX - left, y: e.clientY - top, on: e.pointerType !== 'touch' })
     }
+    const touch = (e: PointerEvent) => {
+      follow(e)
+      if (e.button === 0 && e.target instanceof Element && this.parts.root.contains(e.target)) this.touches(e.target)
+    }
     window.addEventListener('pointermove', follow, { passive: true })
+    window.addEventListener('pointerdown', touch, { passive: true })
     this.stop = () => {
       cancelAnimationFrame(this.frame)
       window.removeEventListener('pointermove', follow)
+      window.removeEventListener('pointerdown', touch)
       this.presence.light.stop()
       this.was.stops()
       this.lit.style.removeProperty('--feels')
@@ -386,6 +392,11 @@ export class Stage {
     this.presence.light.looks = isWriting(this.parts.foot)
       ? { x: 0, y: 0.9 }
       : { x: (x / far) * near, y: (y / far) * near }
+  }
+  /** Whoever puts a finger on her is answered, and nothing else is pressed by it. */
+  private touches(on: Element): void {
+    const far = Math.hypot(this.pointer.x - this.orb.get('x'), this.pointer.y - this.orb.get('y'))
+    if (far < this.orb.get('r') && !on.closest('button, a, input, textarea, .self-thing')) this.presence.touched()
   }
   private drawsHer(loud: number, at: number, { x, y, r }: { x: number; y: number; r: number }): void {
     const { orb, glow, her } = this.parts

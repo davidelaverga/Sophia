@@ -13,12 +13,13 @@ const pressOf = (el: HTMLElement): HTMLElement =>
     ? (el.closest('form, .message-bar')?.querySelector<HTMLElement>('[type="submit"], .send') ?? el)
     : el
 
+function be(el: HTMLElement, is: Told['is'] | null): void {
+  if (is) el.dataset['goes'] = is
+  else delete el.dataset['goes']
+}
+
 export function saysHowItGoes(): () => void {
   const timers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>()
-  const be = (el: HTMLElement, is: Told['is'] | null) => {
-    if (is) el.dataset['goes'] = is
-    else delete el.dataset['goes']
-  }
   return onGoing(({ by, is }) => {
     const her = document.querySelector<HTMLElement>('.hb-her')
     if (by && her) be(her, is === 'slow' ? 'works' : is)

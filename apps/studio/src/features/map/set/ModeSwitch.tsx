@@ -13,6 +13,7 @@ import { Tip } from '@sophia/ui'
 import { useCommands } from '../../../app/useCommands.ts'
 import { seeFaces, seesFaces, useFaces } from '../../voice/table.ts'
 import { goClear, isClear, onRoomView, pulledTo, pullRoom, turnRoom, useClear } from '../room-view.ts'
+import { parties } from '../world/heavens.ts'
 import './mode-switch.css'
 
 const WAYS = [
@@ -88,6 +89,15 @@ function usePull(stops: number) {
 /** The same by their words, for the palette, and the one key. */
 function useWays(at: number, clear: boolean, faces: boolean) {
   useCommands([
+    // Only for whoever types it: over the town, in the windows.
+    {
+      id: 'fireworks',
+      words: 'Fireworks',
+      group: 'room',
+      typed: true,
+      also: ['party', 'new year', 'celebrate'],
+      run: parties,
+    },
     {
       id: 'room-way',
       words: clear ? 'Show the office' : 'Show the room plain',

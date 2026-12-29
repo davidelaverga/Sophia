@@ -9,6 +9,7 @@ import { sceneOn } from '../scene/scene.ts'
 import { WayRound } from '../set/WayRound.tsx'
 import { POSES } from './poses.ts'
 import { answersInRoom } from './answers.ts'
+import { useHeavens } from './heavens.ts'
 import { EVENING, useRoomNight } from './use-night.ts'
 import { lastLook, lookBy, setWorld } from './world.ts'
 import '../map-tokens.css'
@@ -63,6 +64,7 @@ export default function World(): ReactNode {
   }, [turn])
   useRoomNight(place)
   useEffect(answersInRoom, [])
+  useHeavens()
   return (
     <>
       <div ref={place} className="vw" aria-hidden />

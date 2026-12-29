@@ -60,12 +60,30 @@ function useAsksAgain(quiet: boolean) {
   }, [quiet, client])
 }
 
+/** In another tab, the page's own name says that it is over, until one is back. */
+function useTitle(over: Over | null) {
+  useEffect(() => {
+    if (!over || !document.hidden) return undefined
+    const was = document.title
+    const says = `✓ ${GOES[over]}`
+    document.title = says
+    const back = () => {
+      if (document.hidden) return
+      if (document.title === says) document.title = was
+      document.removeEventListener('visibilitychange', back)
+    }
+    document.addEventListener('visibilitychange', back)
+    return undefined
+  }, [over])
+}
+
 export function Goes() {
   useEffect(followsGoing, [])
   useEffect(saysHowItGoes, [])
   const link = useSyncExternalStore(onLink, linkNow)
   const over = useOver(link)
   useAsksAgain(link.is === 'quiet')
+  useTitle(over)
   const says = wordsOf(link) ?? (over && GOES[over])
   return (
     // The live region is always there: what comes into it is said.

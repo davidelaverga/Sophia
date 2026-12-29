@@ -67,6 +67,9 @@ const SHIVERS = 620
 const WRONG: ReadonlySet<Feeling> = new Set<Feeling>(['troubled', 'startled', 'faint', 'gone'])
 const SINKS: ReadonlySet<Feeling> = new Set<Feeling>(['troubled', 'gone', 'hushed'])
 
+/** How far she gives way to a finger; and how many of them, within how long, are company. */
+const COMPANY = { gives: 1.7, many: 4, within: 2200 }
+
 export class Presence {
   readonly light: Orb
   private live: Lives
@@ -76,6 +79,7 @@ export class Presence {
   private shook = -Infinity
   private feeling: Feeling = 'calm'
   private runs: Runs = null
+  private touches: number[] = []
   /** How she stands: a little lower, or larger, than where she is; it goes back by itself. */
   private readonly stands = new Springs({ y: 0, r: 0 }, 62, 9.5)
   private breath = 0
@@ -107,6 +111,18 @@ export class Presence {
     this.feels(now)
     this.lights(loud, now)
     return loud
+  }
+  /** A finger on her: she gives way and comes back, and after some of them she is glad of the company. */
+  touched(): void {
+    const now = performance.now()
+    this.touches = [...this.touches.filter((at) => now - at < COMPANY.within), now]
+    this.took = now
+    if (calm()) return
+    this.stands.one('r').v -= COMPANY.gives
+    if (this.touches.length < COMPANY.many) return
+    this.touches = []
+    this.well = now
+    this.shook = now
   }
   /** What she feels now, and what that does to her. */
   private feels(now: number): void {

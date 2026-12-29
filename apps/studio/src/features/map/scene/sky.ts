@@ -26,6 +26,12 @@ uniform float u_paper;
 uniform float u_time;
 /** And how far into the night. */
 uniform float u_dark;
+/** The moon of that night, 0…1 from new to new. */
+uniform float u_moon;
+/** A star that falls: from where round and up it sets out, and how far on it is, 0…1; none at 0. */
+uniform vec3 u_falls;
+/** Seconds of fireworks; none at 0. */
+uniform float u_party;
 out vec4 colour;
 float some(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.85); }
 float soft(vec2 p) {
@@ -41,6 +47,60 @@ float hill(float round, float wide, float seed) {
 vec3 at_hour(vec3 day, vec3 dusk, vec3 night) {
   return mix(mix(day, dusk, smoothstep(0.0, 0.6, u_evening)), night * mix(1.0, 0.42, u_dark), smoothstep(0.62, 1.0, u_evening));
 }
+/** The way round grows to the left. */
+const float MIDDLE = -2.2253, MOON = 0.0205;
+vec3 moon(vec3 c, float round, float up, float cloud) {
+  vec2 m = vec2(MIDDLE - 0.195 - round, up - 0.138) / MOON;
+  float d = length(m);
+  if (d > 9.0) return c;
+  float a = u_moon * 6.2831853, much = 0.5 - 0.5 * cos(a);
+  vec3 n = vec3(m, sqrt(max(0.0, 1.0 - d * d)));
+  float lit = smoothstep(-0.05, 0.16, dot(n, vec3(sin(a), 0.0, -cos(a))));
+  float marks = 0.80 + 0.2 * soft(m * 1.7 + 4.0) + 0.06 * soft(m * 5.0);
+  vec3 face = mix(c * 1.12 + 0.012, vec3(0.96, 0.94, 0.88) * marks, lit);
+  float is = (1.0 - smoothstep(0.955, 1.0, d)) * (1.0 - 0.72 * cloud) * u_dark;
+  c += exp(-max(d - 0.9, 0.0) * 0.75) * 0.13 * much * u_dark * (1.0 - 0.6 * cloud) * vec3(0.86, 0.88, 1.0) * (1.0 - is);
+  return mix(c, face, is);
+}
+vec3 falling(float round, float up) {
+  if (u_falls.z <= 0.0) return vec3(0.0);
+  vec2 way = normalize(vec2(0.86, -0.5)), from = vec2(round, up) - u_falls.xy - way * u_falls.z * 0.42;
+  float along = dot(from, way), across = dot(from, vec2(-way.y, way.x));
+  float tail = smoothstep(-0.17, 0.0, along) * step(along, 0.0) * exp(-pow(across / 0.0013, 2.0));
+  float head = exp(-dot(from, from) / 0.000006);
+  return (tail * tail * 0.85 + head) * sin(u_falls.z * 3.14159) * vec3(0.95, 0.96, 1.0);
+}
+/** Each rises, opens in threads of light and goes out, one a little after another. */
+vec3 party(float round, float up) {
+  vec3 c = vec3(0.0);
+  if (u_party <= 0.0) return c;
+  for (int i = 0; i < 4; i++) {
+    float t = u_party * 0.42 + float(i) * 0.29, turn = floor(t), u = fract(t);
+    vec2 whose = vec2(turn * 3.7 + float(i) * 11.3, turn + float(i) * 5.1);
+    vec2 at = vec2(MIDDLE + (some(whose) - 0.5) * 0.44, 0.075 + 0.085 * some(whose + 2.7));
+    vec3 hue = 0.6 + 0.4 * cos(6.2831853 * (some(whose + 8.1) + vec3(0.0, 0.33, 0.62)));
+    if (u < 0.22) {
+      float by = 1.0 - pow(1.0 - u / 0.22, 2.0);
+      vec2 up2 = vec2(round - at.x, up - mix(-0.05, at.y, by));
+      c += vec3(1.0, 0.84, 0.6) * (exp(-dot(up2, up2) / 0.0000022) + 0.5 * exp(-pow(up2.x / 0.0006, 2.0)) * step(up2.y, 0.0) * exp(up2.y / 0.012));
+      continue;
+    }
+    float o = (u - 0.22) / 0.78, opens = 1.0 - exp(-o * 5.0), dies = pow(1.0 - o, 1.7);
+    // What is thrown out falls a little, the farther out the more.
+    vec2 v = vec2(round - at.x, up - at.y + 0.03 * o * o);
+    float far = length(v), angle = atan(v.y, v.x) / 6.2831853 + 0.5;
+    for (int k = 0; k < 2; k++) {
+      float rays = 30.0 - 11.0 * float(k), its = floor(angle * rays), off = (angle - (its + 0.5) / rays) * 6.2831853 * far;
+      float r = (0.092 - 0.038 * float(k)) * opens * (0.8 + 0.4 * some(vec2(its, whose.x + float(k))));
+      float thread = exp(-pow(off / 0.00085, 2.0)) * smoothstep(r * mix(0.25, 0.8, o), r, far) * (1.0 - smoothstep(r, r + 0.0015, far));
+      float tip = exp(-(off * off + (far - r) * (far - r)) / 0.0000028);
+      float twinkle = 0.72 + 0.28 * sin(u_party * 31.0 + its * 7.0 + whose.y);
+      c += (mix(vec3(1.0, 0.95, 0.88), hue, 0.45 + 0.5 * o) * (thread * 0.8 + tip * 1.3)) * dies * twinkle;
+    }
+    c += hue * exp(-far * far / 0.0022) * pow(1.0 - o, 4.0) * 0.32 + hue * exp(-far * far / 0.02) * dies * 0.045;
+  }
+  return c;
+}
 void main() {
   vec3 to = normalize(u_ahead + u_right3 * v_on.x + u_up3 * v_on.y);
   float up = to.z, round = atan(to.y, to.x);
@@ -55,6 +115,8 @@ void main() {
   vec2 sky2 = vec2(round * 210.0, up * 210.0), star = floor(sky2);
   float shines = step(0.988, some(star + 3.0)) * smoothstep(0.05, 0.22, up) * (1.0 - cloud) * u_dark;
   c += shines * exp(-dot(fract(sky2) - 0.5, fract(sky2) - 0.5) * 60.0) * (0.35 + 0.65 * some(star + 9.0)) * vec3(0.86, 0.88, 1.0);
+  c = moon(c, round, up, cloud);
+  c += falling(round, up) * (1.0 - 0.5 * cloud) * u_dark + party(round, up);
   float line = 0.0022;
   vec3 far = at_hour(vec3(0.80, 0.855, 0.885), vec3(0.60, 0.46, 0.55), vec3(0.24, 0.24, 0.37));
   vec3 mid = at_hour(vec3(0.655, 0.765, 0.755), vec3(0.42, 0.35, 0.47), vec3(0.17, 0.18, 0.29));
@@ -76,7 +138,14 @@ const OUT = [Math.cos(LEDGE.round), Math.sin(LEDGE.round)] as const
 /** So nearly towards the windows, and some of them is before the eye. */
 const TOWARDS = 0.25
 
-/** Behind the room; the program is the sky's own. */
+/** What is in it that comes and goes: a star that falls, from where and how far; and seconds of fireworks. */
+export interface Heavens {
+  moon: number
+  falls: readonly [number, number, number]
+  party: number
+}
+
+/** Behind the room; the program is the sky's own. False where the eye doesn't have it before it. */
 export function drawSky(
   gl: WebGL2RenderingContext,
   sky: Program,
@@ -88,11 +157,20 @@ export function drawSky(
     evening,
     night,
     time,
-  }: { hall: HallShown; look: Camera; view: View; evening: number; night: number; time: number },
-): void {
+    heavens,
+  }: {
+    hall: HallShown
+    look: Camera
+    view: View
+    evening: number
+    night: number
+    time: number
+    heavens: Heavens
+  },
+): boolean {
   const { ways } = eye3In(hall.lie, look, view)
   const [right, up, back] = ways
-  if (-(back[0] * OUT[0] + back[1] * OUT[1]) < TOWARDS) return
+  if (-(back[0] * OUT[0] + back[1] * OUT[1]) < TOWARDS) return false
   const { far } = planeOf(look, view)
   const mid = middle(view)
   const [x, y] = [view.w / 2, view.h / 2]
@@ -105,5 +183,9 @@ export function drawSky(
   gl.uniform1f(sky.at('u_dark'), night)
   gl.uniform1f(sky.at('u_paper'), hall.bare)
   gl.uniform1f(sky.at('u_time'), time)
+  gl.uniform1f(sky.at('u_moon'), heavens.moon)
+  gl.uniform3f(sky.at('u_falls'), ...heavens.falls)
+  gl.uniform1f(sky.at('u_party'), heavens.party)
   square([0, 0, 0, 0])
+  return true
 }
