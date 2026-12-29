@@ -1100,8 +1100,8 @@
   border: 0;
 }
 /* Not open, a press on it opens it: the map doesn't take it. */
-.live-route:not([data-shown]) iframe,
-.live-photos:not([data-shown]) .live-photos-google {
+.live-route:not([data-front]) iframe,
+.live-photos:not([data-front]) .live-photos-google {
   pointer-events: none;
 }
 .live-route-map:has(.live-ground) {

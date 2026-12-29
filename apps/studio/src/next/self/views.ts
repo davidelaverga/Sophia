@@ -148,7 +148,8 @@ function measure(el: HTMLElement, w: number, size?: Size): number {
   for (const name of ['data-cut', 'data-rolls']) el.removeAttribute(name)
   el.style.maxHeight = ''
   el.style.width = `${String(w)}px`
-  if (size) el.dataset['size'] = size
+  // Called so and not `size`: the app’s sheets look at that all through the page, and each change of it had all of it reckoned anew.
+  if (size) el.dataset['told'] = size
   return el.offsetHeight
 }
 /**

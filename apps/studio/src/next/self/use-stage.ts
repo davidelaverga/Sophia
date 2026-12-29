@@ -139,7 +139,8 @@ function asked(parts: Parts, self: Self, items: readonly Item[], { phone, works 
 
 /** Put away it is opened by its name, and nothing in it is come to by the keyboard, behind the field. */
 function shuts(el: HTMLElement, is: boolean): void {
-  for (const one of el.children) if (one instanceof HTMLElement) one.inert = is
+  // Said again it would be another page for the browser, all through it.
+  for (const one of el.children) if (one instanceof HTMLElement && one.inert !== is) one.inert = is
 }
 /** How each of them is just now, for the sheet: put away or not, the one at hand, the one by it, and the one that is spoken of. */
 function dressed(thing: Thing, tab: HTMLElement | null, is: { mini: boolean; called: boolean }): void {
@@ -150,7 +151,7 @@ function dressed(thing: Thing, tab: HTMLElement | null, is: { mini: boolean; cal
   thing.el.toggleAttribute('data-lands', lands === thing.id)
   thing.el.toggleAttribute('data-called', is.called)
   thing.el.toggleAttribute('data-ready', is.mini && thing.news?.isReady === true)
-  if (tab) tab.hidden = !is.mini
+  if (tab && tab.hidden === is.mini) tab.hidden = !is.mini
 }
 interface Dressed {
   laid: Laid
@@ -168,19 +169,24 @@ function dresses(root: HTMLElement, { laid, items, tabs, calls }: Dressed) {
     const [tab, mini] = [root.querySelector<HTMLElement>(`.self-tab[data-of='${key}']`), place?.mini === true]
     dressed(thing, tab, { mini, called: calls.includes(key) })
     shuts(thing.el, mini || !place?.o)
-    if (!tab) continue
-    tabs.set(key, tab)
-    if (place?.s !== undefined) tab.style.width = `${String(thing.el.offsetWidth * place.s)}px`
+    if (tab) tabs.set(key, tab)
   }
+  // All of it is another first, and only then measured, and then written: one after the other the whole page is laid out anew for each.
+  const wide = items.flatMap((item) => {
+    const [tab, s] = [tabs.get(item.key), laid.at.get(item)?.s]
+    return tab && item.thing && s !== undefined ? [{ tab, is: item.thing.el.offsetWidth * s }] : []
+  })
+  for (const { tab, is } of wide) tab.style.width = `${String(is)}px`
 }
 
 /** Those there is no room for, by how many they are, where the next of them would be. */
 function names(root: HTMLElement, rest: Laid['rest']): void {
   const el = root.querySelector<HTMLElement>('.self-rest')
   if (!el) return
-  el.hidden = !rest
+  if (el.hidden === Boolean(rest)) el.hidden = !rest
   if (!rest) return
-  el.textContent = `${String(rest.many)} more`
+  const says = `${String(rest.many)} more`
+  if (el.textContent !== says) el.textContent = says
   el.style.width = `${String(rest.w)}px`
   el.style.translate = `${String(rest.x)}px ${String(rest.y)}px`
 }

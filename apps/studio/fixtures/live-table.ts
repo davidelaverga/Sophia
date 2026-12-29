@@ -359,7 +359,7 @@ export function followsTable(told: (says: string) => void): void {
   window.setInterval(() => {
     const { open, picks, things } = now()
     if (areTwoOver(now())) leavesTwo()
-    for (const { id, el } of things) el.toggleAttribute('data-shown', id === open)
+    for (const { id, el } of things) el.toggleAttribute('data-front', id === open)
     if (open === last && picks === two) return
     if (open !== last && last !== null) before = last
     ;[last, two] = [open, picks]

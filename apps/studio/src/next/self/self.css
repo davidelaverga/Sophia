@@ -59,7 +59,12 @@
 .self-glow {
   width: 600px;
   height: 600px;
-  background: var(--self-glow);
+  background: radial-gradient(
+    closest-side,
+    rgb(var(--by, var(--feels)) / var(--self-glow-near)),
+    rgb(var(--by, var(--feels)) / var(--self-glow-far)) 44%,
+    transparent
+  );
 }
 .self-orb {
   z-index: 9;
@@ -127,7 +132,7 @@
 .self-said[data-who='you'] {
   color: var(--self-yours);
 }
-.self-said[data-size='big'] {
+.self-said[data-told='big'] {
   font-size: clamp(26px, 2.7vw, 40px);
   font-weight: var(--self-strong);
   line-height: 1.2;
@@ -135,29 +140,29 @@
   text-align: center;
   text-wrap: balance;
 }
-.self-said[data-size='said'] {
+.self-said[data-told='said'] {
   font-size: clamp(var(--self-text-read), 1.35vw, var(--self-text-letter));
   line-height: 1.45;
   text-align: center;
   text-wrap: balance;
 }
-.self-said[data-size='middle'] {
+.self-said[data-told='middle'] {
   font-size: var(--self-text-title);
   font-weight: var(--self-strong);
   line-height: 1.32;
   letter-spacing: -0.014em;
   text-wrap: balance;
 }
-.self-said[data-size='small'] {
+.self-said[data-told='small'] {
   font-size: var(--self-text-read);
   line-height: 1.45;
 }
-.self-said[data-size='read'] {
+.self-said[data-told='read'] {
   font-size: clamp(18px, 1.5vw, 22px);
   line-height: 1.46;
   letter-spacing: -0.008em;
 }
-.self-said[data-size='read'][data-who='sophia'] {
+.self-said[data-told='read'][data-who='sophia'] {
   font-weight: 500;
 }
 .self-said[data-kind='day'] h3 {
@@ -1510,7 +1515,7 @@ p:has(> .self-wrong) .self-w:hover {
   }
 }
 @media (max-width: 719px) {
-  .self-said:is([data-size='middle'], [data-size='small']) {
+  .self-said:is([data-told='middle'], [data-told='small']) {
     font-size: var(--self-text-read);
     font-weight: 500;
     line-height: 1.38;

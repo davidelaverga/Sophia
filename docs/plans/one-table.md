@@ -153,3 +153,15 @@ warm as she makes something. While she rests she has that colour altogether; whi
 coloured over: with no connection, or a microphone that was lost, she looks as that does.
 
 Each step of a talk changes her for the eye: `feels.test.ts` measures it, for speaking and waiting for an answer had come to look the same.
+
+## What a change costs
+
+With twelve things on the table one of them took 1.7 s to open, and all the page stood still meanwhile. None of it was drawing: the styles of the whole page were reckoned
+anew some thirty times, 4,300 elements each time. What keeps it small:
+
+- **Written first, measured then.** Where several things change, all of them are written, and only then is any of them measured (`dresses` in `use-stage.ts`).
+- **What moves with every frame belongs to its sheet** (`--lit-x`, `--lit-y`, `--sheet-r`, `--by`, registered so that nothing inherits them). The page has her colour
+  (`--feels`) once it has come to rest.
+- **Nothing is written that is the same.** Designs wrote their names some fifty times a second.
+- **No attribute has a name the app’s sheets look for** all through the page (`:has()`): `hidden`, `data-size` and `data-shown` each had everything reckoned anew. What is
+  added to the page or taken from it still has: it is done seldom, and all at once.

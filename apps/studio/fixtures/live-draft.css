@@ -5,11 +5,20 @@
   box-shadow: none;
 }
 .live-draft-in {
+  --lit-x: inherit;
+  --lit-y: inherit;
+  --by: inherit;
+
   position: relative;
   z-index: 2;
   border-radius: 26px;
   background:
-    radial-gradient(circle 260px at var(--ox, -300px) var(--oy, -300px), var(--self-lit), transparent), var(--hb-paper);
+    radial-gradient(
+      circle 260px at var(--lit-x) var(--lit-y),
+      rgb(var(--by, var(--feels)) / var(--self-lit)),
+      transparent
+    ),
+    var(--hb-paper);
   box-shadow: var(--vn-shadow-self-up);
   display: flex;
   flex-direction: column;

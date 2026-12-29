@@ -5,6 +5,9 @@ import type { Point } from '../src/next/self/types.ts'
 import type { Direction, Piece } from './live-board-types.ts'
 import { on, uncovers } from './live-board-hand.ts'
 
+const says = (el: HTMLElement, text: string): void => {
+  if (el.textContent !== text) el.textContent = text
+}
 const jpeg = (picture: string): string => `data:image/jpeg;base64,${picture}`
 /** So long she is at one before she goes on to the next. */
 const AT_EACH = 2600
@@ -57,10 +60,11 @@ export class Designs {
     return is
   }
   private fills(one: One, { name, idea, picture64, error }: Direction, isPicked: boolean, isOpen: boolean): void {
-    one.button.disabled = picture64 === null
-    one.button.ariaPressed = String(isPicked)
-    one.name.textContent = name
-    one.idea.textContent = error === null ? idea : 'This one couldn’t be painted.'
+    // It is told of often, and seldom is any of it another: written again all the same, the whole page would be reckoned anew each time.
+    if (one.button.disabled !== (picture64 === null)) one.button.disabled = picture64 === null
+    if (one.button.ariaPressed !== String(isPicked)) one.button.ariaPressed = String(isPicked)
+    says(one.name, name)
+    says(one.idea, error === null ? idea : 'This one couldn’t be painted.')
     const is = picture64 === null ? null : String(picture64.length)
     if (is === one.shown || picture64 === null) return
     one.shown = is

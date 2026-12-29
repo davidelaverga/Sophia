@@ -9,7 +9,7 @@
 }
 .self-thing.live-made[data-mini] {
   overflow: hidden;
-  border-radius: var(--r, 74px);
+  border-radius: var(--sheet-r);
   background-color: var(--hb-paper);
   box-shadow: var(--vn-shadow-self-away);
 }

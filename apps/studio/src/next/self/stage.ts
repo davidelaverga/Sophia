@@ -65,6 +65,8 @@ const between = (x: number) => Math.max(0, Math.min(1, x))
 
 /** What is round what is said. */
 const ROUND = '.self-foot, .self-tabs, .self-turn, .self-rail'
+/** So long it is the same before the whole page is told, in milliseconds. */
+const RESTS = 180
 export class Stage {
   /** Each piece's own, kept while it is there. */
   readonly pos = new Map<string, Pos>()
@@ -89,6 +91,9 @@ export class Stage {
   /** What was pressed, and when: it is what one said, and goes to where that is. */
   private pressed: { at: DOMRect; label: string; when: number } | null = null
   private color = ''
+  /** When it was another last, and what the page was told of it. */
+  private colored = 0
+  private told = ''
   /** What is lit by her: the page of the space, whose values are made of her colour (theme/self.css). */
   private readonly lit: HTMLElement
   private readonly pointer = { x: 0, y: 0, on: false }
@@ -386,12 +391,27 @@ export class Stage {
     const { orb, glow, her } = this.parts
     orb.style.transform = to(x - CANVAS / 2, y - CANVAS / 2, r / BALL)
     glow.style.transform = to(x - 300, y - 300, 0.16 + r / 118 + loud * 0.16)
-    const color = this.presence.light.color()
-    if (color !== this.color) this.lit.style.setProperty('--feels', color)
-    this.color = color
+    this.lights(at)
     her.style.transform = to(this.her.get('x'), this.her.get('y'))
     // From Home she comes first, and what she says once she is there.
     her.style.opacity = String(between((at - this.comes - 380) / 240))
+  }
+  /**
+   * Her colour, as it goes from one to another: on her glow and on the sheets it is another in every frame. All the rest of the page has it once it has come to rest,
+   * for whatever is said to the whole page is reckoned all through it.
+   */
+  private lights(at: number): void {
+    const color = this.presence.light.color()
+    if (color !== this.color) {
+      this.color = color
+      this.colored = at
+      for (const el of [this.parts.glow, ...this.items.flatMap(({ thing, el: one }) => (thing ? [one] : []))])
+        el.style.setProperty('--by', color)
+      return
+    }
+    if (this.told === color || at - this.colored < RESTS) return
+    this.told = color
+    this.lit.style.setProperty('--feels', color)
   }
   private drawsRound(laid: Laid): void {
     const { choices, foot, back, hints } = this.parts
@@ -440,14 +460,14 @@ export class Stage {
     if (!item.thing) return
     const tab = this.tabs.get(item.key)
     // Put away, it is a card with its name; and it comes to be that on its way, and not before it leaves.
-    item.el.style.setProperty('--r', px(CORNER / s))
+    item.el.style.setProperty('--sheet-r', px(CORNER / s))
     if (tab) {
       tab.style.transform = to(x, y)
       tab.style.opacity = String(seen * awayOf(pos.one('s')))
     }
     // Her light is seen on whatever is by her.
-    item.el.style.setProperty('--ox', px((this.orb.get('x') - x) / s))
-    item.el.style.setProperty('--oy', px((this.orb.get('y') - y) / (s * tall)))
+    item.el.style.setProperty('--lit-x', px((this.orb.get('x') - x) / s))
+    item.el.style.setProperty('--lit-y', px((this.orb.get('y') - y) / (s * tall)))
   }
   /** The name of each that is put away, over it. */
   readonly tabs = new Map<string, HTMLElement>()

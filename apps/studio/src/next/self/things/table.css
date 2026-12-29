@@ -122,7 +122,7 @@
 }
 .self-thing:is(.self-tries, .self-works, .self-way, .self-trip)[data-mini] {
   overflow: hidden;
-  border-radius: var(--r, 74px);
+  border-radius: var(--sheet-r);
   background-color: var(--hb-paper);
   box-shadow: var(--vn-shadow-self-away);
 }

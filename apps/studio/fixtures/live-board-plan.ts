@@ -58,7 +58,7 @@ export class Plan {
     if (reading !== null && reading !== this.read.at(-1)) this.read.push(reading)
     this.el.toggleAttribute('data-reads', p.kind === 'report')
     this.words = [nameOf(p), p.flow?.goal ?? '']
-    this.goal.hidden = this.words[1] === ''
+    if (this.goal.hidden !== (this.words[1] === '')) this.goal.hidden = this.words[1] === ''
     const rows = rowsOf(p, p.kind === 'report' ? readsOf(this.read) : [])
     this.list.style.setProperty('--many', String(rows.length))
     for (const [i, row] of rows.entries()) this.row(i, row)

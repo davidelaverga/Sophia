@@ -3,9 +3,38 @@
    Where each of them stands, and how large, is the stage's (../stage.ts): `data-mini` is one that is put away behind the field. */
 
 /* They are paper, and what is on them is set as on paper: not as the rest of the page is (app/theme.css). */
+/* Where her light is on a sheet, in which colour, and how round its corners are, is another in every frame as it moves. Each belongs to the sheet itself, and not to all
+   that is on it: what is on it isn't reckoned anew for that. A sheet within a sheet takes them by saying so. */
+@property --lit-x {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: -300px;
+}
+@property --lit-y {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: -300px;
+}
+@property --sheet-r {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 74px;
+}
+@property --by {
+  syntax: '*';
+  inherits: false;
+}
+:is(.self-flip, .self-side) {
+  --lit-x: inherit;
+  --lit-y: inherit;
+  --sheet-r: inherit;
+  --by: inherit;
+}
 .self-thing {
   /* What is on it is by how wide it is, and not by how wide the window is: two of them beside each other are narrow in any. */
   container: sheet / inline-size;
+  /* Nothing in one of them moves anything outside of it: where one changes, the others needn’t be laid out anew. */
+  contain: layout style;
   position: absolute;
   left: 0;
   top: 0;
@@ -15,7 +44,11 @@
   scrollbar-width: none;
   border-radius: 26px;
   background:
-    radial-gradient(circle 260px at var(--ox, -300px) var(--oy, -300px), var(--self-lit), transparent),
+    radial-gradient(
+      circle 260px at var(--lit-x) var(--lit-y),
+      rgb(var(--by, var(--feels)) / var(--self-lit)),
+      transparent
+    ),
     var(--of, var(--hb-paper));
   box-shadow: var(--vn-shadow-self-up);
   color: var(--hb-ink);
@@ -53,7 +86,7 @@
 .self-thing[data-mini] {
   overflow: hidden;
   min-height: var(--least, 0);
-  border-radius: var(--r, 74px);
+  border-radius: var(--sheet-r);
   box-shadow: var(--vn-shadow-self-away);
   cursor: pointer;
 }
@@ -77,7 +110,11 @@
   --self-top: var(--hb-paper);
   --self-low: var(--hb-paper);
   background:
-    radial-gradient(circle 260px at var(--ox, -300px) var(--oy, -300px), var(--self-lit), transparent),
+    radial-gradient(
+      circle 260px at var(--lit-x) var(--lit-y),
+      rgb(var(--by, var(--feels)) / var(--self-lit)),
+      transparent
+    ),
     linear-gradient(var(--self-top), var(--self-low));
   transition:
     --self-top var(--vn-motion-duration-self-dyes) var(--vn-motion-easing-self-breathes),
@@ -327,7 +364,12 @@
   border-radius: 26px;
   backface-visibility: hidden;
   background:
-    radial-gradient(circle 260px at var(--ox, -300px) var(--oy, -300px), var(--self-lit), transparent), var(--hb-paper);
+    radial-gradient(
+      circle 260px at var(--lit-x) var(--lit-y),
+      rgb(var(--by, var(--feels)) / var(--self-lit)),
+      transparent
+    ),
+    var(--hb-paper);
   box-shadow: var(--vn-shadow-self-up);
 }
 .self-front {
@@ -341,7 +383,7 @@
   touch-action: pan-y;
 }
 .self-letter.self-two[data-mini] .self-side {
-  border-radius: var(--r, 74px);
+  border-radius: var(--sheet-r);
 }
 
 /* The weekend. */
