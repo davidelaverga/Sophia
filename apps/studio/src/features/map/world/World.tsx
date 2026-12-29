@@ -4,11 +4,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Camera, View } from '../camera.ts'
 import { picturesRoom } from '../../../app/one-take.ts'
-import { hourNow } from '../scene/hour.ts'
 import { paletteOf } from '../scene/palette.ts'
 import { sceneOn } from '../scene/scene.ts'
 import { WayRound } from '../set/WayRound.tsx'
 import { POSES } from './poses.ts'
+import { EVENING, useRoomNight } from './use-night.ts'
 import { lastLook, lookBy, setWorld } from './world.ts'
 import '../map-tokens.css'
 import './world.css'
@@ -26,8 +26,6 @@ const wholeWindow = (): View => ({
 
 /** The root's mark while the room is drawn. */
 export const WORLD = 'data-world'
-/** And how far into the evening it is, 0…1: what is written on the room goes darker with it (map-tokens.css). */
-const EVENING = '--room-evening'
 
 export default function World(): ReactNode {
   const place = useRef<HTMLDivElement>(null)
@@ -48,7 +46,6 @@ export default function World(): ReactNode {
     const lost = () => setTurn((n) => n + 1)
     canvas.addEventListener('webglcontextlost', lost)
     document.documentElement.setAttribute(WORLD, '')
-    document.documentElement.style.setProperty(EVENING, hourNow().evening.toFixed(2))
     setWorld({ scene, palette })
     const pictured = picturesRoom(scene.still)
     // Until a section says from where it is looked at, the room is seen from afar: it is never a blank picture.
@@ -63,6 +60,7 @@ export default function World(): ReactNode {
       canvas.remove()
     }
   }, [turn])
+  useRoomNight(place)
   return (
     <>
       <div ref={place} className="vw" aria-hidden />

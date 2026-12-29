@@ -71,6 +71,9 @@ const FEATURES = new Set([
   // What Home says that the records already had (docs/plans/what-sophia-knows.md): read and worded as today's Studio does.
   'features/home/briefs.ts',
   'features/home/given.ts',
+  // What a notice comes out of is one with the foot of a project (room-look/rise.ts).
+  'features/voice/ledge.ts',
+  'features/voice/ledge-parts.ts',
   'features/access/pending-invitations.ts',
   'features/access/pending-read.ts',
   'features/access/welcome.ts',

@@ -23,7 +23,7 @@ import { useAway } from './face/use-looked.ts'
 import { useLater } from './face/use-later.ts'
 import { useSent, whyOf, type Field, type Sent } from './face/use-sent.ts'
 import { WORK_PLACE } from '../../app/place-names.ts'
-import { isEvening } from '../../app/time-words.ts'
+import { useNight } from '../../app/night.ts'
 import type { ShowToast } from '../../app/Toast.tsx'
 import { Conversation, Who, type ConversationActions } from './Conversation.tsx'
 import { conversationRows, heard, opensWithIntro, welcomeDue, withReadBack, type Row } from './conversation-view.ts'
@@ -856,7 +856,7 @@ function useFaced(seen: SeenProps, shown: boolean): SelfSpaceProps {
     lens: find.lens,
     needsAll: find.open,
     covered: talking,
-    evening: isEvening(props.now),
+    evening: useNight(),
     kept: space?.notes,
     notesPanel: <Notes props={props} actions={actions} under={talking} />,
     write: actions.write,

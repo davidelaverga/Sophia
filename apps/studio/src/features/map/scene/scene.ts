@@ -297,6 +297,9 @@ export interface Scene {
   writes: (page: HTMLCanvasElement | null, bar?: number) => void
   /** What of it is pointed at: the light is on that. */
   points: (place: PlaceIn | null) => void
+  /** How far it is into the night, 0…1; and the colours of that, for what stands in it. */
+  night: (to: number) => void
+  dyes: (palette: Palette) => void
   /** Told, each time the room is drawn, where on the page a place of it is; null once it isn't there. */
   tells: (tell: ((see: See | null) => void) | null) => void
   stop: () => void
@@ -405,6 +408,8 @@ interface Moment {
   now: number
   /** How long the room has been alive, in seconds. */
   time: number
+  /** How far it is into the night, 0…1. */
+  night: number
   /** Who is in the room, as they are now. */
   people: readonly Shining[]
   hall: HallShown | null
@@ -528,6 +533,7 @@ function frameAt(m: Moment): Frame {
     her,
     panes: panesOf(look, view) * onGround(m.hall),
     hall: m.hall,
+    night: m.night,
   }
 }
 
@@ -563,6 +569,8 @@ interface Run {
   often: boolean
   /** The card is slow at it, and is spared (painter.ts). */
   slow: boolean
+  /** How far it is into the night, 0…1. */
+  night: number
   /** How long the room has been alive: it stops with it, so nothing jumps when it goes on. */
   time: number
   /** Whether the light has still to follow what moved, and whether it is not yet worked out in full. */
@@ -571,9 +579,22 @@ interface Run {
 }
 
 function momentOf(run: Run, now: number): Standing | null {
-  const { look, view, shown, leaves, lamp, solids, lights, moved, way, time } = run
+  const { look, view, shown, leaves, lamp, solids, lights, moved, way, time, night } = run
   if (!look || !view) return null
-  return { look, view, shown, standing: [...shown.solids, ...leaves], lamp, solids, lights, moved, way, now, time }
+  return {
+    look,
+    view,
+    shown,
+    standing: [...shown.solids, ...leaves],
+    lamp,
+    solids,
+    lights,
+    moved,
+    way,
+    now,
+    time,
+    night,
+  }
 }
 
 /** Never fewer than this for a pixel of the page: under it an edge is a stair. */
@@ -880,39 +901,43 @@ function pictureOf(run: Run, canvas: HTMLCanvasElement): HTMLCanvasElement | nul
   return picture
 }
 
+/** Nothing of it is there yet. */
+const runOf = (paint: Painter): Run => ({
+  paint,
+  solids: goings(),
+  lights: goings(),
+  shown: { solids: [], arcs: [], light: null, busy: false, named: false },
+  crowd: crowdOn(),
+  hall: hallOn(),
+  leaves: [],
+  lamp: null,
+  look: null,
+  view: null,
+  way: null,
+  frame: 0,
+  covered: false,
+  drawn: 0,
+  looked: 0,
+  met: performance.now(),
+  sharp: SHARP,
+  part: 1,
+  tell: null,
+  eye: null,
+  seen: null,
+  swings: false,
+  often: true,
+  night: 0,
+  slow: false,
+  time: 0,
+  moved: true,
+  more: false,
+})
+
 /** Null where it can't be drawn. */
 export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | null {
   const paint = painter(canvas, palette)
   if (!paint) return null
-  const run: Run = {
-    paint,
-    solids: goings(),
-    lights: goings(),
-    shown: { solids: [], arcs: [], light: null, busy: false, named: false },
-    crowd: crowdOn(),
-    hall: hallOn(),
-    leaves: [],
-    lamp: null,
-    look: null,
-    view: null,
-    way: null,
-    frame: 0,
-    covered: false,
-    drawn: 0,
-    looked: 0,
-    met: performance.now(),
-    sharp: SHARP,
-    part: 1,
-    tell: null,
-    eye: null,
-    seen: null,
-    swings: false,
-    often: true,
-    slow: false,
-    time: 0,
-    moved: true,
-    more: false,
-  }
+  const run = runOf(paint)
   const quiet = onStrike(() => wake(run))
   const alone = onHand(() => {
     run.met = performance.now()
@@ -928,6 +953,14 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     },
     heard: () => wake(run),
     still: () => pictureOf(run, canvas),
+    night: (to) => {
+      run.night = to
+      wake(run)
+    },
+    dyes: (next) => {
+      paint.dyes(next)
+      wake(run)
+    },
     ...inRoom3(run),
     ...marks3(run),
     stop: () => {

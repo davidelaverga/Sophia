@@ -12,7 +12,7 @@ export function colourOf(hex: string): Colour | null {
 
 type Read = (name: string) => Colour | null
 
-function roomOf(read: Read, when: 'day' | 'night'): Room | null {
+function roomOf(read: Read, when: 'day' | 'night' | 'dark'): Room | null {
   const parts = ROOM.map((part) => [part, read(`${when}-${part}`)] as const)
   return parts.every(([, c]) => c !== null) ? (Object.fromEntries(parts) as Room) : null // oxlint-disable-line typescript/no-unsafe-type-assertion
 }
@@ -28,7 +28,7 @@ export function paletteOf(el: Element): Palette | null {
     if (!top || !side) return null
     stuffs[s] = { top, side }
   }
-  const [day, night] = [roomOf(read, 'day'), roomOf(read, 'night')]
-  if (!sophia || !you || !shade || !day || !night) return null
-  return { sophia, you, shade, room: { day, night }, stuffs: stuffs as Palette['stuffs'] } // oxlint-disable-line typescript/no-unsafe-type-assertion
+  const [day, night, dark] = [roomOf(read, 'day'), roomOf(read, 'night'), roomOf(read, 'dark')]
+  if (!sophia || !you || !shade || !day || !night || !dark) return null
+  return { sophia, you, shade, room: { day, night, dark }, stuffs: stuffs as Palette['stuffs'] } // oxlint-disable-line typescript/no-unsafe-type-assertion
 }

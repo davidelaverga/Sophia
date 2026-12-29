@@ -75,7 +75,7 @@
 @media (min-width: 791px) {
   :root[data-world]:not(:has(.sheet-backdrop:not(.palette-veil))) .toast {
     bottom: 84px;
-    left: 24px;
+    left: var(--ledge-left, 24px);
     max-width: min(420px, 40%);
     transform: translate(0, 8px);
   }

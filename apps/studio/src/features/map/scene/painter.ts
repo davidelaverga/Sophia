@@ -6,7 +6,7 @@ import { copies, program, type Program } from './gl.ts'
 import { HALL_FRAGMENT, HALL_VERTEX, SEAT_FRAGMENT, SEAT_VERTEX, SHELL_FRAGMENT, SHELL_VERTEX } from './hall-shader.ts'
 import { hallPainter } from './hall-painter.ts'
 import type { HallShown } from './hall.ts'
-import { hourNow } from './hour.ts'
+import { lightAt, type Hour } from './hour.ts'
 import { lightOn, type Lit } from './light.ts'
 import { block, FINE, SQUARE, strip, THIN } from './mesh.ts'
 import * as shaders from './shaders.ts'
@@ -47,6 +47,8 @@ export interface Frame {
   paged: boolean
   /** The Studio's room (hall.ts); null everywhere else. */
   hall: HallShown | null
+  /** How far it is into the night, 0…1. */
+  night: number
 }
 
 interface Place3 {
@@ -82,14 +84,15 @@ function shared({ gl, f, px, on }: Drawing, p: Program) {
   gl.uniform1f(p.at('u_time'), f.time)
   gl.uniform4f(p.at('u_her'), her.x, her.y, her.z, her.gives)
   gl.uniform1f(p.at('u_reach'), her.reach)
-  gl.uniform3f(p.at('u_sun'), ...on.hour.sun)
+  gl.uniform3f(p.at('u_sun'), ...on.sun)
+  gl.uniform1f(p.at('u_dark'), f.night)
   gl.uniform1f(p.at('u_panes'), f.panes)
   gl.uniform2f(p.at('u_sight'), view.sight?.from ?? -EVERYWHERE, view.sight?.to ?? EVERYWHERE)
 }
 
 function parts(gl: Gl) {
-  // The hour the map was opened at: the light doesn't move while it is looked at.
-  const hour = hourNow()
+  // The hour the map was opened at: the light doesn't move while it is looked at, but for the night that comes or goes.
+  const hour = lightAt(0)
   const square = copies(gl, { points: SQUARE, sizes: [2] }, 1)
   const [hall, seat] = [program(gl, HALL_VERTEX, HALL_FRAGMENT), program(gl, SEAT_VERTEX, SEAT_FRAGMENT)]
   return {
@@ -98,7 +101,7 @@ function parts(gl: Gl) {
     shell: program(gl, SHELL_VERTEX, SHELL_FRAGMENT),
     sky: program(gl, SKY_VERTEX, SKY_FRAGMENT),
     set: hallPainter(gl, hall, seat, square),
-    hour,
+    sun: hour.sun,
     light: lightOn(gl, hour),
     room: program(gl, shaders.ROOM_VERTEX, shaders.ROOM_FRAGMENT),
     solid: program(gl, shaders.SOLID_VERTEX, shaders.SOLID_FRAGMENT),
@@ -123,18 +126,19 @@ interface Drawing {
   /** The canvas's own pixels in one of the page's. */
   px: number
   palette: Palette
+  hour: Hour
 }
 
 const colour = (gl: Gl, p: Program, name: string, c: Colour) => gl.uniform3f(p.at(name), c[0], c[1], c[2])
 
 /** A program that shows what the light is on. */
 function inLight(d: Drawing, p: Program) {
-  const { gl, on, palette } = d
+  const { gl, on, palette, hour } = d
   shared(d, p)
   on.light.lend(p)
-  colour(gl, p, 'u_window', on.hour.window)
-  colour(gl, p, 'u_sky', on.hour.sky)
-  gl.uniform1f(p.at('u_lamps'), on.hour.lamps)
+  colour(gl, p, 'u_window', hour.window)
+  colour(gl, p, 'u_sky', hour.sky)
+  gl.uniform1f(p.at('u_lamps'), hour.lamps)
   colour(gl, p, 'u_sophia', palette.sophia)
   colour(gl, p, 'u_you', palette.you)
 }
@@ -147,23 +151,27 @@ const mixed = (a: Colour, b: Colour, u: number): Colour => [
 
 /** The room at this hour: the day's colours, or the evening's, or between them. */
 function drawRoom(d: Drawing) {
-  const { gl, on, palette } = d
+  const { gl, on, f, palette, hour } = d
   shared(d, on.room)
-  const { day, night } = palette.room
+  const { day, night, dark } = palette.room
   for (const part of ['high', 'low', 'floor', 'sunlit'] as const)
-    colour(gl, on.room, `u_${part}`, mixed(day[part], night[part], on.hour.evening))
+    colour(gl, on.room, `u_${part}`, mixed(mixed(day[part], night[part], hour.evening), dark[part], f.night))
   colour(gl, on.room, 'u_shade', palette.shade)
   colour(gl, on.room, 'u_sophia', palette.sophia)
   on.square([0, 0, 0, 0])
 }
 
 /** What is seen through the windows of the room, and over its walls. */
-const OUTSIDE: Record<'day' | 'night', Colour> = { day: [0.9, 0.93, 0.98], night: [0.32, 0.33, 0.44] }
+const OUTSIDE: Record<'day' | 'night' | 'dark', Colour> = {
+  day: [0.9, 0.93, 0.98],
+  night: [0.32, 0.33, 0.44],
+  dark: [0.05, 0.055, 0.09],
+}
 
 /** The Studio's room, and once it is there nothing of the floor under it. */
 function drawHall(d: Drawing, shown: HallShown) {
   const { gl, on, f, palette } = d
-  const now = { shown, evening: on.hour.evening, eye: eyeIn(shown.lie, f.look, f.view) }
+  const now = { shown, evening: d.hour.evening, dark: f.night, eye: eyeIn(shown.lie, f.look, f.view) }
   gl.enable(gl.DEPTH_TEST)
   if (shown.rooms) {
     shared(d, on.shell)
@@ -295,6 +303,8 @@ export interface Painter {
   furnish: (room: Solid3) => void
   /** What is written on the room's board; it is read from under the app's bar on. */
   writes: (page: HTMLCanvasElement, bar: number) => void
+  /** In these colours from now on. */
+  dyes: (palette: Palette) => void
   /** Gives the context back: the model is never drawn again. */
   release: () => void
 }
@@ -306,7 +316,7 @@ const overFloor = ({ there, open, rooms }: HallShown) => there < 1 || open > 0 |
 function paint(d: Drawing, target: Target | null): boolean {
   const { hall } = d.f
   if (!hall || overFloor(hall)) drawRoom(d)
-  else drawSky(d.gl, d.on.sky, d.on.square, { ...d.f, hall, evening: d.on.hour.evening })
+  else drawSky(d.gl, d.on.sky, d.on.square, { ...d.f, hall, evening: d.hour.evening })
   if (hall) drawHall(d, hall)
   else drawBack(d)
   if (hall?.swings) d.gl.clear(d.gl.DEPTH_BUFFER_BIT)
@@ -342,7 +352,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
     release()
     return null
   }
-  let px = 1
+  let [px, colours] = [1, palette]
   const timed = timing(gl)
   return {
     slow: timed.slow,
@@ -359,15 +369,17 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
       if (gl.isContextLost()) return false
       const more = f.lit.pieces.length > 0 && on.light.follow(f.lit)
       target?.open()
-      const through = mixed(OUTSIDE.day, OUTSIDE.night, on.hour.evening)
+      const hour = lightAt(f.night)
+      const through = mixed(mixed(OUTSIDE.day, OUTSIDE.night, hour.evening), OUTSIDE.dark, f.night)
       begin(gl, canvas, f.hall?.there === 1 && !f.hall.rooms ? through : null)
-      const whole = timed.around(() => paint({ gl, on, f, px, palette }, target))
+      const whole = timed.around(() => paint({ gl, on, f, px, palette: colours, hour }, target))
       // A card that can't show it so is drawn on as it is, from the next look on.
       if (!whole) target = null
       return more || !whole
     },
     furnish: (room) => on.set.furnish(room),
     writes: (page, bar) => on.set.writes(page, bar),
+    dyes: (next) => (colours = next),
     release,
   }
 }

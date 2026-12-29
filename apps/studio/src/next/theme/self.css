@@ -155,9 +155,9 @@
 
 :is(.places[data-face], .vh-home[data-boards])[data-evening] {
   --self-scheme: dark;
-  --self-soft: #b3aeab;
-  --self-soft-page: #c4bfbb;
-  --self-yours: #f0a468;
+  --self-soft: #a9a8b4;
+  --self-soft-page: #c0bfca;
+  --self-yours: #f5b483;
   --self-line: rgb(255 255 255 / 0.12);
   --self-voice: #f0a468;
   --self-heard: rgb(240 164 104 / 0.26);
@@ -175,37 +175,32 @@
   /* A light pill has dark words by night as well: what fills it stays light. */
   --self-drop: color-mix(in oklab, var(--hb-hers) 34%, var(--hb-ink));
   --self-drop-dark: color-mix(in oklab, var(--hb-hers) 40%, var(--hb-paper));
-  --self-peach: #4a3a32;
-  --self-mint: #2e4038;
-  --self-note: #3a352a;
-  --self-peach-top: #2b2928;
-  --self-peach-low: #352e2a;
+  --self-peach: #46331f;
+  --self-mint: #1c3d30;
+  --self-note: #352d1c;
+  --self-peach-top: #28231f;
+  --self-peach-low: #38291d;
   --self-peach-dot: #6b5040;
-  --self-mint-top: #272b2a;
-  --self-mint-low: #28322d;
+  --self-mint-top: #1c2524;
+  --self-mint-low: #1a3229;
   --self-mint-dot: #3f5f50;
-  --self-sky-top: #272a2f;
-  --self-sky-low: #28303a;
+  --self-sky-top: #1d232d;
+  --self-sky-low: #1d2d42;
   --self-sky-dot: #42587a;
-  --self-night-top: #17161f;
-  --self-night: #12111a;
-  --self-blank: #26272c;
-  --self-block-ink: #f4f1ec;
-  --self-block-soft: #b3aeab;
-  --self-train: #f4f1ec;
-  --self-train-ink: #1c1b1f;
+  --self-night-top: #12111a;
+  --self-night: #0c0b13;
+  --self-blank: #1e2028;
+  --self-block-ink: #f4f3f0;
+  --self-block-soft: #a9a8b4;
+  --self-train: #f4f3f0;
+  --self-train-ink: #15161c;
   --self-done: #8b8069;
-  --vn-shadow-self: 0 1px 2px rgb(10 9 14 / 0.3), 0 16px 34px -12px rgb(10 9 14 / 0.5);
-  --vn-shadow-self-up: 0 2px 4px rgb(10 9 14 / 0.3), 0 30px 60px -16px rgb(10 9 14 / 0.66);
+  /* Nearer the light, it has it along its upper edge. */
+  --vn-shadow-self: inset 0 1px 0 rgb(255 255 255 / 0.065), 0 18px 38px -14px rgb(4 4 8 / 0.7);
+  --vn-shadow-self-up: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 34px 70px -18px rgb(4 4 8 / 0.85);
   --vn-shadow-self-takes: 0 0 0 4px rgb(150 130 255 / 0.5), var(--vn-shadow-self-up);
 }
 
-/* What comes first on Home is on light paper in the evening too (board.css): what is said on it is in the colours of the day. */
-.vh-home[data-boards][data-evening] .hb-lead {
-  --self-soft: var(--hb-soft);
-  --self-yours: #8f4714;
-  --self-line: rgb(30 28 44 / 0.1);
-}
 /* Her colour as it is in this very frame, on what she lights (`--by`, by the stage): the rest of the page has it once it has come to rest. */
 :is(.self-glow, .self-thing, .self-side, .live-draft-in) {
   --self-lit: rgb(var(--by, var(--feels)) / var(--self-lit-near));

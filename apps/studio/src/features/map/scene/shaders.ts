@@ -23,6 +23,8 @@ uniform float u_lens;
 uniform float u_px;
 uniform float u_dusk;
 uniform float u_time;
+/** How far it is into the night, 0…1. */
+uniform float u_dark;
 
 // How far off a point is: 1 for the place looked at.
 float away(vec3 p) { return max(0.12, 1.0 - u_lens * dot(u_eye, vec3(p.xy - u_look, p.z))); }
@@ -131,7 +133,8 @@ vec3 studio(vec3 way) {
     col += vec3(3.1, 2.95, 2.8) * pane * mix(1.0, bars, 1.0 - ROUGH * 5.0) * (1.0 - 0.45 * ROUGH);
   }
   float wall = smoothstep(0.25, 0.8, way.x) * (1.0 - smoothstep(0.2, 0.75, way.z));
-  return col + vec3(0.36, 0.34, 0.46) * wall;
+  // At night the window is dark, and what is polished sees only the lamps.
+  return mix(col + vec3(0.36, 0.34, 0.46) * wall, col * vec3(0.17, 0.165, 0.2), u_dark);
 }
 vec3 eyeAt() { return vec3(u_look, 0.0) + u_eye / u_lens; }
 float mirror(float facing) { return 0.065 + 0.935 * pow(1.0 - clamp(facing, 0.0, 1.0), 5.0); }
@@ -225,7 +228,7 @@ vec3 printed(vec3 col, vec3 n) {
     float d = rounded(p - vec2(0.13 * wide + 0.5 * (to - 0.13) * wide, y), vec2(0.5 * (to - 0.13) * wide, (i == 0 ? 5.0 : 2.6) * size), 2.0 * size);
     text = max(text, (1.0 - smoothstep(-0.6, 0.9, d * u_k * u_px)) * (i == 0 ? 0.62 : 0.3));
   }
-  return mix(col, lin(v_side.rgb) * 0.62, text * far * step(0.99, n.z) * min(v_form.w, 1.0));
+  return mix(col, mix(lin(v_side.rgb) * 0.62, vec3(0.32, 0.32, 0.40), u_dark), text * far * step(0.99, n.z) * min(v_form.w, 1.0));
 }
 
 // How much of a piece the floor gives back at its foot, and how high up it there is none left.
@@ -251,9 +254,13 @@ vec3 resin(vec3 n, vec3 to, float h, vec3 light) {
   current = mix(current, 0.5, open);
   vec2 round2 = v_in / v_box.zw;
   float gleam = warm ? 0.0 : pow(0.5 + 0.5 * cos(atan(round2.y, round2.x) - u_time * 1.25 - v_box.y * 0.02), 14.0);
-  vec3 body = mix(mix(pale, own, mix(0.42, 0.06 + (warm ? 0.16 : 0.44) * current, core) * (1.0 - 0.72 * open)), own, wall * (0.94 - 0.5 * h));
+  // At night its light keeps to its edge and its foot: what is written on it is on the dark of it.
+  float holds = mix(1.0, 0.34, u_dark);
+  vec3 body = mix(mix(pale, own, holds * mix(0.42, 0.06 + (warm ? 0.16 : 0.44) * current, core) * (1.0 - 0.72 * open)), own, wall * (0.94 - 0.5 * h));
   vec3 col = body * (light * 0.6 + 0.34);
-  col += mix(own, pale, 0.72) * core * (0.24 + 0.5 * wall * (1.0 - h)) * gives * (warm ? 1.0 : 1.12 - 0.5 * current);
+  col += mix(own, pale, 0.72) * holds * core * (0.24 + 0.5 * wall * (1.0 - h)) * gives * (warm ? 1.0 : 1.12 - 0.5 * current);
+  // At night it is lit from inside, and is seen for that.
+  col += own * core * 0.5 * wall * (1.0 - h) * gives * u_dark * (1.0 - 0.8 * open);
   col += mix(own, vec3(1.0), 0.7) * gleam * wall * h * 0.8;
   return col + mix(own, vec3(1.0), 0.5) * edge * (1.0 - wall) * (0.2 + 1.1 * gleam);
 }
@@ -295,7 +302,7 @@ void main() {
     col += back * open * room() * (1.0 - 0.6 * v_state.w);
   }
   // Stepped back, a piece is plain clay.
-  vec3 clay = lin(vec3(0.955, 0.945, 0.98)) * 0.93 * light;
+  vec3 clay = lin(mix(vec3(0.955, 0.945, 0.98), vec3(0.20, 0.205, 0.25), u_dark)) * 0.93 * light;
   col = mix(col, clay, v_state.w * 0.66);
   float there = u_back > 0.5 ? GIVES_BACK.x * pow(max(0.0, 1.0 - v_at.z / GIVES_BACK.y), 2.0) : 1.0;
   colour = vec4(clamp(shown(col), 0.0, 1.0) * there, there) * sight();
@@ -420,7 +427,7 @@ void main() {
     vec3 off = vec3(at, 0.0) - u_her.xyz;
     float pool = u_her.w * 1.0 / (1.0 + dot(off, off) / (u_reach * u_reach)) * (0.2 + 0.8 * clamp(u_her.z / length(off), 0.0, 1.0));
     ground = mix(ground, u_shade, u_dusk * 0.16 * (1.0 - clamp(pool * 2.4, 0.0, 1.0)));
-    ground = mix(ground, mix(u_sophia, vec3(1.0), 0.7), clamp(pool, 0.0, 1.0) * 0.4);
+    ground = mix(ground, mix(u_sophia, vec3(1.0), mix(0.7, 0.1, u_dark)), clamp(pool, 0.0, 1.0) * mix(0.4, 0.34, u_dark));
     col = mix(ground, col, 1.0 - exp(-max(t - 1.15, 0.0) * 0.72));
   }
   colour = vec4(clamp(col + grain(gl_FragCoord.xy) / 200.0, 0.0, 1.0), 1.0);

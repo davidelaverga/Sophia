@@ -2,6 +2,7 @@
 // what couldn't be opened. It is the way in's own: one piece on Home's ground, with her light at its corner. From one of them to the next she stays,
 // and the piece takes the size of what it holds now; what each says and does is its caller's.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useNight } from '../../app/night.ts'
 import type { CenteredProps } from '../../app/way.ts'
 import { isLeft, leftAt, whereLeft } from '../../app/passage.ts'
 import { arrive, calm, SPRING } from '../../features/home/moves.ts'
@@ -109,6 +110,7 @@ function useLeaves(page: RefObject<HTMLElement | null>, opens: boolean) {
 export default function Standing({ title, above, children, busy, light }: CenteredProps) {
   const [page, piece] = [useRef<HTMLElement>(null), useRef<HTMLElement>(null)]
   const { mood, setMood, slot } = useMood(page)
+  const evening = useNight()
   const opens = Boolean(light?.formed)
   const works = busy === true && light?.waiting !== true
   useLeaves(page, opens)
@@ -126,7 +128,7 @@ export default function Standing({ title, above, children, busy, light }: Center
   return (
     <>
       <HerLight from={whereLeft} {...{ mood, slot, page }} />
-      <Ground {...{ page }} evening={false}>
+      <Ground {...{ page, evening }}>
         <div className="hb wi-hb">
           <div className="hb-col" data-col="waits">
             <div className="wi-stands">

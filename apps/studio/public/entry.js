@@ -4,7 +4,7 @@
 // read before the body is drawn. Every other load shows only Sophia's void until its screen is ready.
 // Where this browser keeps the Violet pilot on (src/app/next.ts keeps it as `sophia.next`) in a build that has its way in
 // (`data-way-in` on the root, vite.config.ts), that is its own opening (docs/plans/one-moment.md): Home's ground, by day or in the
-// evening, and the seed of her light, from the first frame until the app has her. A place that isn't Home has the day's.
+// evening, and the seed of her light, from the first frame until the app has her.
 const pilot = (() => {
   try {
     const asked = new URLSearchParams(location.search).get('next')
@@ -15,10 +15,20 @@ const pilot = (() => {
   }
 })()
 if (pilot) {
+  // As src/app/night.ts has it: what was chosen, else the hour.
+  const chosen = (() => {
+    try {
+      return localStorage.getItem('sophia.theme')
+    } catch {
+      return null
+    }
+  })()
   const hour = new Date().getHours()
-  const evening = location.pathname === '/' && (hour >= 19 || hour < 6)
+  const systemDark = !matchMedia('(prefers-color-scheme: light)').matches
+  const evening =
+    chosen === 'dark' || (chosen === 'system' ? systemDark : chosen !== 'light' && (hour >= 19 || hour < 6))
   document.documentElement.dataset.way = evening ? 'evening' : 'day'
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', evening ? '#1b1d22' : '#f4f5f7')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', evening ? '#111217' : '#f4f5f7')
 } else if (new URLSearchParams(location.search).has('code') && !location.pathname.startsWith('/join')) {
   document.documentElement.dataset.entering = ''
 }

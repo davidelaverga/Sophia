@@ -12,8 +12,7 @@ import { listNeeds, markNeedSeen } from '../../api/needs.ts'
 import { listProjects } from '../../api/personal.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
-import { isEvening } from '../../app/time-words.ts'
-import { useNow } from '../../app/use-now.ts'
+import { useNight } from '../../app/night.ts'
 import { useMyName } from '../../app/useMyProfile.ts'
 import { shortName } from '../../features/voice/room-view.ts'
 import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
@@ -155,7 +154,7 @@ function Places({ onGo, account, inCall, onLock }: Top) {
 function Locked({ lock, onGo, account, call }: Pick<NextHomeMountProps, 'lock' | 'onGo' | 'account' | 'call'>) {
   const words = hiddenWords(lockedBy(lock))
   // On the ground Home has, by day and in the evening: only what is on it is put away.
-  const evening = isEvening(new Date(useNow(60_000)))
+  const evening = useNight()
   return (
     <main
       data-next

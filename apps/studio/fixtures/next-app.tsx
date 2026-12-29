@@ -423,6 +423,7 @@ if ((await import('../src/app/next.ts')).NEXT) {
     import('../src/next/room-look/room-look.css'),
     import('../src/next/theme/board.css'),
     import('../src/next/room-look/face.css'),
+    import('../src/next/theme/night.css'),
   ])
   wearRoomLook()
 }

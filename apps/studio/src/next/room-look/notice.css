@@ -1,7 +1,9 @@
-/* What is said for a moment and goes (app/Toast.tsx), and that there is a newer Sophia (app/NewVersion.tsx): a drop of the paper a panel is, out of what
-   was pressed. Over a foot (map/, voice/Ledge.tsx) it has no paper of its own: there it is the foot that rises under it. How long it is still there is
+/* What is said for a moment and goes (app/Toast.tsx), and that there is a newer Sophia (app/NewVersion.tsx): it comes out of the foot of the place one is in
+   (rise.ts, voice/Ledge.tsx), as a drop, and has no paper of its own: it is the foot that rises under it. How long it is still there is
    told by the press that ends with it, and nothing is drawn under what it says. */
-:root[data-next-room][data-theme] :is(.toast, .new-version) {
+:root[data-next-room][data-theme] :is(.toast, .new-version, [data-rises]) {
+  display: flex;
+  align-items: center;
   gap: 14px;
   min-height: 48px;
   padding: 8px 20px;
@@ -15,13 +17,13 @@
   font-size: 15px;
   line-height: 21px;
 }
-:root[data-next-room][data-theme] .toast:has(.text-button) {
+:root[data-next-room][data-theme] :is(.toast, [data-rises]):has(.text-button) {
   padding-right: 7px;
 }
 :root[data-next-room][data-theme] .toast > .toast-time {
   display: none;
 }
-:root[data-next-room][data-theme] :is(.toast, .new-version) .text-button {
+:root[data-next-room][data-theme] :is(.toast, .new-version, [data-rises]) .text-button {
   flex: none;
   min-height: 34px;
   padding: 0 16px;
@@ -32,7 +34,7 @@
   font-weight: 500;
   text-decoration: none;
 }
-:root[data-next-room][data-theme] :is(.toast, .new-version) .text-button:hover {
+:root[data-next-room][data-theme] :is(.toast, .new-version, [data-rises]) .text-button:hover {
   background-color: var(--panel-filled-over);
 }
 /* It empties as the time goes; pointed at, it waits with it. */
@@ -49,26 +51,24 @@
     background-size: 0 100%;
   }
 }
-/* Where there is no foot to rise it stands by itself, as low as there is nothing to press. */
-:root[data-next-room][data-theme]:not(:has(:is(.room-stage[data-ledge], .map[data-foot]))) .toast {
-  bottom: 28px;
-}
-@media (max-width: 720px) {
-  /* On a phone what one writes in, and what lies on it, has the foot. */
-  :root[data-next-room][data-theme]:has(.places[data-face]) .toast.toast {
-    bottom: 186px;
-  }
-}
+/* In a project it is over the foot, at its own corner, and comes out of that (voice/Ledge.tsx); everywhere else where it stands is rise.css's. */
 :root[data-next-room][data-theme] .new-version {
-  top: 14px;
   padding-right: 7px;
 }
-/* In a project the bar has all of the top: it is over the foot. */
 :root[data-next-room][data-theme]:has(:is(.room-stage[data-ledge], .map[data-foot])) .new-version {
   top: auto;
-  bottom: calc(var(--floor) + 74px);
+  right: auto;
+  bottom: 84px;
+  left: var(--ledge-left, 24px);
+  max-width: min(420px, calc(100% - 48px));
+  background: none;
+  box-shadow: none;
+  transform: none;
 }
-:root[data-next-room][data-theme] .new-version .text-button:first-of-type {
+:root[data-next-room]:has(:is(.room-stage[data-ledge], .map[data-foot])):has(.toast[data-shown]) .new-version {
+  visibility: hidden;
+}
+:root[data-next-room][data-theme] :is(.new-version, [data-rises]) .text-button:first-of-type {
   background: var(--panel-ink);
   color: var(--panel-on-ink);
 }

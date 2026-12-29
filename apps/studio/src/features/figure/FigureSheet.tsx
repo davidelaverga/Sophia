@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { SheetCall } from '../../app/call-in-reach.tsx'
-import { isEvening } from '../../app/time-words.ts'
+import { useNight } from '../../app/night.ts'
 import { useDialog } from '../../app/useDialog.ts'
 import type { Gesture } from './gestures.ts'
 import { figureOf, keepFigure, useFigures } from './kept.ts'
@@ -223,6 +223,7 @@ export function FigureSheet({ person, onClose }: { person: string; onClose: () =
   useEffect(() => () => clearTimeout(goes.current), [])
   useFigures()
   const studio = figureStudio()
+  const night = useNight()
   const keep = (next: Look | null, after: number) => {
     keepFigure(person, next)
     goes.current = setTimeout(close, calm() ? 0 : after)
@@ -235,7 +236,7 @@ export function FigureSheet({ person, onClose }: { person: string; onClose: () =
       aria-modal
       aria-labelledby="figure-title"
       tabIndex={-1}
-      data-evening={isEvening(new Date()) || undefined}
+      data-evening={night || undefined}
       style={{ ['--of' as string]: TOP_COLOURS[look.colour] }}
     >
       <header>

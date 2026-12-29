@@ -2,6 +2,7 @@
 // next: a line that stays goes to its new place, and what is pressed or pointed at is so at once.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useQuiet } from '../../../app/panel/takes.ts'
+import { useNight } from '../../../app/night.ts'
 import { roomNow, useWorld } from '../world/world.ts'
 import { between, moves, pageOf, type Page, type Size, type Written } from './ink.ts'
 import { drawn, measureBy, type Inks, type Looks } from './inking.ts'
@@ -129,6 +130,8 @@ export function useInk(
   const said = `${JSON.stringify(written)}${tells}`
   const looks = useLooks(written.made ? tells : '')
   const quiet = useQuiet()
+  // In the inks the page has now: they are others once it is dark.
+  const night = useNight()
   const latest = useRef(written)
   const last = useRef<{ page: Page; size: Size } | null>(null)
   const goes = useRef<Goes | null>(null)
@@ -162,7 +165,7 @@ export function useInk(
       if (there) goes.current = null
       write(is, there ? fine : fine * FINE.moving)
     })
-  }, [stage, said, size, shows, looks, quiet])
+  }, [stage, said, size, shows, looks, quiet, night])
   useLayoutEffect(() => {
     const el = stage.current
     el?.toggleAttribute('data-inked', shows && reads)

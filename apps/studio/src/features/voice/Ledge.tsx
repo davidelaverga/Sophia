@@ -26,7 +26,7 @@ const ROOM: Foot = {
   stage: '.room-stage',
   main: '.dock',
   on: ['.room-tools', '.panel-toggles'],
-  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools :is(.furnish, .ways-said), .now-news, .now-out, .dock-wrap > :is(.dock-note, .sophia-looking), .made-ask, .made-under, .made-said[data-doing="uses"], .in-room',
+  out: '.toast[data-shown], .new-version, .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools :is(.furnish, .ways-said), .now-news, .now-out, .dock-wrap > :is(.dock-note, .sophia-looking), .made-ask, .made-under, .made-said[data-doing="uses"], .in-room',
   pressed: '.dock :is(button, a), .panel-toggles button, .room-furnishes button',
   mark: 'data-ledge',
   line: {
@@ -41,7 +41,7 @@ const SECTION: Foot = {
   stage: '.map',
   main: '.map-as',
   on: ['.map-room', '.map-room .now', '.map-field-box'],
-  out: '.toast[data-shown], .keys-tip, .now-news, .map-offers, .made-under, .map-room .dock-notes > *',
+  out: '.toast[data-shown], .new-version, .keys-tip, .now-news, .map-offers, .made-under, .map-room .dock-notes > *',
   pressed: '.map-as > button, .map-room button',
   mark: 'data-foot',
   line: {
@@ -137,6 +137,16 @@ function lay({ stage, of }: Under, parts: Parts, from: DOMRect, here: Set<unknow
   return is
 }
 
+/** Where it begins and ends in the window, for what comes out of it at its ends: that never sticks out of it. */
+function tellsEnds(is: Part, from: DOMRect): void {
+  const { style } = document.documentElement
+  const ends = { '--ledge-left': is.x + from.left, '--ledge-right': window.innerWidth - is.x - is.w - from.left }
+  for (const [name, at] of Object.entries(ends)) {
+    const px = `${Math.round(at)}px`
+    if (style.getPropertyValue(name) !== px) style.setProperty(name, px)
+  }
+}
+
 /** Everything as it is on the page now: `goo` is what melts into one, `light` what lies on that. */
 function measure(under: Under, goo: HTMLElement, parts: Parts, glide: Parts, hand: Hand | null): Part | null {
   const from = goo.getBoundingClientRect()
@@ -147,6 +157,7 @@ function measure(under: Under, goo: HTMLElement, parts: Parts, glide: Parts, han
     glide.keep(here, (p) => p)
     return null
   }
+  tellsEnds(is, from)
   for (const el of document.querySelectorAll(under.of.out)) {
     const out = partOf(el, from)
     if (!out) continue

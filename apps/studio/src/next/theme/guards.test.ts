@@ -15,6 +15,7 @@ const VALUES = [
   'next/theme/board.css',
   'next/theme/panel.css',
   'next/theme/self.css',
+  'next/theme/night.css',
   'features/map/map-tokens.css',
 ]
 

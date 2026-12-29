@@ -5,6 +5,7 @@ import { make } from '../src/next/self/things/thing.ts'
 import type { Space, Who } from '../src/next/self/types.ts'
 import type { Compared, Connection, PlanBlock, Planned, Sky, Source, Spot, Trip, Wants, Way } from './live-ask.ts'
 import { leftOpen, understood } from './live-brief.ts'
+import { offersGoogleHere } from './live-connected.ts'
 import { legsOf } from './live-legs.ts'
 import { stopsSaid, toYou } from './live-news.ts'
 import { HOME, WAY, type Done, type OneTrip } from './live-one-trip.ts'
@@ -242,6 +243,7 @@ export class LiveTrip extends LivePlan {
     this.looks.replaceChildren(
       pressOf('Open the route', () => this.presses.route(this)),
       pressOf('See photos', () => this.presses.photos(this)),
+      ...offersGoogleHere(),
     )
     this.sky.replaceChildren(...skyIn(spot.sky, looked))
   }

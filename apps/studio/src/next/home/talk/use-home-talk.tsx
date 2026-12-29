@@ -5,8 +5,7 @@ import { flushSync } from 'react-dom'
 import type { SpaceRead } from '../../../api/personal.ts'
 import { accountOf } from '../../../app/auth-callback.ts'
 import type { Identity } from '../../../app/dev-identity.ts'
-import { isEvening } from '../../../app/time-words.ts'
-import { MINUTE, useNow } from '../../../app/use-now.ts'
+import { useNight } from '../../../app/night.ts'
 import type { HomeBoardProps } from '../../../features/home/HomeBoard.tsx'
 import { useSpaceGlance } from '../../../features/personal/usePersonal.ts'
 import { directorNow } from '../../self/director.ts'
@@ -94,7 +93,7 @@ export function useHomeTalk(args: Args): HomeTalks {
   const { identity, epoch, typed, onPersonal, onWords, on } = args
   const since = useElsewhere()
   const [goes, onGoes] = useState(AT_REST)
-  const evening = isEvening(new Date(useNow(MINUTE)))
+  const evening = useNight()
   const turns = useSpaceGlance(identity).is?.turns ?? NONE
   const turn = lastTurn(turns)
   const field = useField(args, onGoes)

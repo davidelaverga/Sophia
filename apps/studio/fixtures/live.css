@@ -1606,50 +1606,6 @@
   display: block;
 }
 
-/* Google isn't there: that stays in sight, out of the way of everything else, and its press is quieter than those of the talk (live-connected.ts). */
-/* It stands beside the space, which has these from its theme. */
-.live-connected {
-  --self-drop: light-dark(#dcd6f3, #cfc8ee);
-  --self-drop-dark: light-dark(#5a4fa0, #56526e);
-  --vn-motion-duration-self-flies: 450ms;
-  --vn-motion-duration-self-lifts: 250ms;
-  --vn-motion-duration-self-press: 200ms;
-  --vn-motion-easing-self-goes: cubic-bezier(0.3, 0.7, 0.2, 1);
-  --vn-motion-easing-self-press: cubic-bezier(0.3, 1.6, 0.5, 1);
-
-  position: fixed;
-  z-index: 5;
-  bottom: 20px;
-  left: 20px;
-  display: grid;
-  gap: 8px;
-  max-width: 260px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: light-dark(#fff, #2a2a30);
-  box-shadow: 0 2px 14px rgb(0 0 0 / 0.12);
-  color: light-dark(#17161c, #f3f1ec);
-  font-size: 13px;
-  line-height: 1.4;
-}
-.live-connected p {
-  margin: 0;
-}
-.live-connected button {
-  justify-self: start;
-  min-height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 17px;
-  background: light-dark(#efedf6, #3b3a43);
-  color: inherit;
-  font: inherit;
-  font-weight: var(--self-strong);
-  cursor: pointer;
-}
-.live-connected button:disabled {
-  opacity: 0.5;
-}
 /* Several places at once: Google's cards next to each other (live-photos.ts). */
 .live-photos-google[data-many] {
   display: grid;
@@ -1660,34 +1616,6 @@
   margin: 0 0 8px;
   font-size: var(--self-text-label);
 }
-@media (width < 1240px) {
-  /* Where the corner is no longer free beside the talk it has a line of its own over the page, which begins under it: it covers nothing. */
-  .live-connected {
-    inset: 54px 12px auto;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    width: fit-content;
-    max-width: none;
-    margin-inline: auto;
-    padding: 5px 6px 5px 14px;
-  }
-  .live-connected p span {
-    position: absolute;
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-  }
-  body:has(> .live-connected) .self {
-    top: 52px;
-  }
-}
-@media (width < 700px) {
-  .live-connected {
-    width: auto;
-  }
-}
-
 /* A card is as tall as its picture asks for, however little is written on it: nothing of what was painted is cut off for that. */
 .self-letter.self-two:not([data-mini]) .self-flip {
   display: grid;
@@ -1696,19 +1624,4 @@
 .self-letter.self-two:not([data-mini]) .self-back {
   display: grid;
   align-content: center;
-}
-
-/* So low a page has room for one thing: that Google isn’t there is told as it matters, and she knows it. */
-@media (height < 460px) {
-  .live-connected {
-    display: none;
-  }
-  body:has(> .live-connected) .self {
-    top: 0;
-  }
-}
-
-/* It is of the person's own space, and of no other place. */
-body:not(:has(.self)) > .live-connected {
-  display: none;
 }

@@ -18,8 +18,8 @@ export interface Palette {
   sophia: Colour
   you: Colour
   shade: Colour
-  /** The room it all stands in, by day and in the evening. */
-  room: Readonly<Record<'day' | 'night', Room>>
+  /** The room it all stands in: by day, as that ends, and once it is dark. */
+  room: Readonly<Record<'day' | 'night' | 'dark', Room>>
 }
 
 /** The air over the room, the air at its far end, its floor, and what the window gives. */

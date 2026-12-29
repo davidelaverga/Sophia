@@ -8,9 +8,8 @@ import type { WayInProps } from '../../app/way.ts'
 import { herIs } from '../../app/one-take.ts'
 import { openWay, whereLeft, type Rects } from '../../app/passage.ts'
 import { askedAs, remembered, rememberIfAsked } from '../../app/remembered.ts'
-import { isEvening } from '../../app/time-words.ts'
+import { useNight } from '../../app/night.ts'
 import { useMedia } from '../../app/useMedia.ts'
-import { useNow } from '../../app/use-now.ts'
 import { figureStudio } from '../../features/figure/studio.ts'
 import { shortName } from '../../features/voice/room-view.ts'
 import { Piece } from './Piece.tsx'
@@ -144,8 +143,7 @@ function Way({ auth, home, ended, onAccept, onDecline, ports = PORTS, onOver }: 
   const page = useRef<HTMLElement>(null)
   const inside = isIn(auth)
   const { mood, setMood, slot } = useMood(page)
-  const minute = useNow(60_000)
-  const evening = home && isEvening(new Date(minute))
+  const evening = useNight()
   const narrow = useMedia('(max-width: 680px)')
   usePassage(page, inside, { onOver, onMood: setMood })
   useRemembers(auth)

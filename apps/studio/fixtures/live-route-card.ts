@@ -15,6 +15,7 @@ import {
   type Facts,
   type WayAsked,
 } from './live-route-rules.ts'
+import { offersGoogleHere } from './live-connected.ts'
 import { groundOf, whoseGround, WoodMap } from './live-ground.ts'
 import type { LiveTrip } from './live-trip-card.ts'
 import { took } from './live-trip-rules.ts'
@@ -242,6 +243,7 @@ export class LiveRoute extends Sheet<RouteIs> {
     return ground && new WoodMap(ground, says, ends, way.by === 'car' ? 'car' : 'foot')
   }
   private readonly whose = whoseGround()
+  private offers: HTMLElement[] | null = null
   private async isCarved(way: WayAsked): Promise<boolean> {
     const is = await this.carves(way)
     if (this.is.way !== way) return true
@@ -252,6 +254,8 @@ export class LiveRoute extends Sheet<RouteIs> {
     if (facts) this.saysHow(`about ${took(facts.hours)} and ${String(facts.km)} km`)
     this.frame.replaceChildren(is.el)
     this.foot.prepend(this.whose)
+    this.offers ??= offersGoogleHere()
+    this.foot.append(...this.offers)
     this.space.sized()
     return true
   }

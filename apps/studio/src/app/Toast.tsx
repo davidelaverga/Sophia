@@ -3,11 +3,9 @@
 // foot; pointed at or holding the focus, its time waits (docs/plans/toast-holds.md). A new one replaces the last. A
 // result whose place stays on screen is said there instead, as the lobby says "Declined … · Let in instead". It rests
 // above the floor (--floor), so it never covers the dock or a message bar.
-// The words come from the caller's view module. In the pilot's look it comes out of what was pressed, and the time it has left is told by its
-// press (next/room-look/notice.css).
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { pressed } from './panel/pressed.ts'
-import { grows } from './panel/worn.ts'
+// The words come from the caller's view module. In the pilot's look it comes out of the foot of the place one is in and goes
+// back into it (next/room-look/rise.ts, voice/Ledge.tsx), and the time it has left is told by its press (next/room-look/notice.css).
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toastClock, type ToastClock } from './toast-clock.ts'
 
 export interface Notice {
@@ -93,31 +91,10 @@ function useShownTime(notice: Notice | null, onHide: () => void) {
   return { box, hold, pointer, over }
 }
 
-/** How long it takes from what was pressed to where it is read, a little past it and back. */
-const COMES = { duration: 620, easing: 'cubic-bezier(0.3, 1.24, 0.42, 1)' }
-/** It comes out of what was pressed: what happened, and where one hears of it, are one thing. */
-function useComes(box: React.RefObject<HTMLDivElement | null>, id: number | undefined) {
-  useLayoutEffect(() => {
-    const el = box.current
-    const from = id === undefined ? null : pressed()
-    if (!el || !from || !grows() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const { left, top, width, height } = el.getBoundingClientRect()
-    const [x, y] = [from.box.x + from.box.w / 2 - left - width / 2, from.box.y + from.box.h / 2 - top - height / 2]
-    el.animate(
-      [
-        { translate: `${x}px ${y}px`, scale: '0.4' },
-        { translate: '0 0', scale: '1' },
-      ],
-      COMES,
-    )
-  }, [box, id])
-}
-
 export type ShowToast = ReturnType<typeof useToast>['show']
 
 export function Toast({ notice, onHide }: { notice: Notice | null; onHide: () => void }) {
   const { box, hold, pointer, over } = useShownTime(notice, onHide)
-  useComes(box, notice?.id)
   return (
     <div
       ref={box}

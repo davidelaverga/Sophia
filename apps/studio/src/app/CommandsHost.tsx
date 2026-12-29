@@ -2,6 +2,8 @@
 // takes stray typing), each a modal dialog over the page; and the light by a key. Mounted by the project shell and by
 // the places' bar; the one in scope answers a control's ask.
 import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { useNight } from './night.ts'
+import { chooseLight } from './turn-light.ts'
 import { endKeysTip } from './keys-tip.ts'
 import { KeysTip, TypeTip } from './KeysTip.tsx'
 import { Palette } from './Palette.tsx'
@@ -42,9 +44,20 @@ const onRoot = (tell: () => void) => {
  */
 function useLightCommand() {
   const light = useSyncExternalStore(onRoot, lightShown, () => false)
-  // Where the pilot's look is on there is one appearance, its own: a command for another would do nothing.
-  const one = useSyncExternalStore(onRoot, grows, () => false)
-  if (one) return []
+  const pilot = useSyncExternalStore(onRoot, grows, () => false)
+  const night = useNight()
+  // The pilot has its own night (night.ts), over the same paper.
+  if (pilot)
+    return [
+      {
+        id: 'theme',
+        words: night ? 'Switch to light' : 'Switch to dark',
+        also: ['theme', 'dark', 'light', 'mode', 'night', 'appearance'],
+        group: 'do' as const,
+        key: 'mod+shift+l',
+        run: () => chooseLight(night ? 'light' : 'dark'),
+      },
+    ]
   const command = {
     id: 'theme',
     words: light ? 'Switch to the dark room' : 'Switch to the light page',

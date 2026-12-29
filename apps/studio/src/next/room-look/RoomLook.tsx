@@ -1,5 +1,6 @@
-// Mounted by app/SignedIn.tsx at every signed-in place while the pilot is on: it draws nothing, it wears the look.
-import { useLayoutEffect } from 'react'
+// Mounted by app/SignedIn.tsx at every signed-in place while the pilot is on: it wears the look, and has what is said for a moment come out of the page.
+import { useLayoutEffect, type ReactNode } from 'react'
+import { Rise } from './Rise.tsx'
 import { wearRoomLook } from './wear.ts'
 import '../theme/violet.css'
 import './room-look.css'
@@ -12,8 +13,9 @@ import './palette.css'
 import './full.css'
 import './notice.css'
 import './one-take.css'
+import '../theme/night.css'
 
-export default function RoomLook(): null {
+export default function RoomLook(): ReactNode {
   useLayoutEffect(() => wearRoomLook(), [])
-  return null
+  return <Rise />
 }

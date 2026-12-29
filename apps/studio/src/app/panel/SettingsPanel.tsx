@@ -1,10 +1,12 @@
 // Settings as the panel's page (docs/plans/panels-grow.md): who one is, how a call begins, and the ways on to the rest of one's account, each a
 // page of the same panel. What each does is SettingsSheet's, which is today's.
 import { useEffect, useRef } from 'react'
-import { Button, ConfirmButton, Icon } from '@sophia/ui'
+import { Button, ConfirmButton, Icon, Segmented } from '@sophia/ui'
 import { authMode, passkeysOffered } from '../auth.ts'
 import { reportsOn } from '../crash-report.ts'
 import type { Identity } from '../dev-identity.ts'
+import { useLight, type Light } from '../night.ts'
+import { chooseLight } from '../turn-light.ts'
 import { shortName } from '../../features/voice/room-view.ts'
 import { signedInWith } from '../profile.ts'
 import { Sheet } from '../Sheet.tsx'
@@ -68,6 +70,33 @@ function InACall() {
   )
 }
 
+const LIGHTS: readonly { id: Light; label: string }[] = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'hour', label: 'By the hour' },
+]
+/** Offered to whoever has it from before (theme.ts). */
+const SYSTEM = { id: 'system', label: 'System' } as const
+
+/** Light, dark, or as the hour is: it is seen at once, and is only for this browser. */
+function Appearance() {
+  const light = useLight()
+  return (
+    <section>
+      <h3 className="field-label">Appearance</h3>
+      <Segmented
+        role="group"
+        label="Appearance"
+        size="sm"
+        items={light === 'system' ? [...LIGHTS, SYSTEM] : LIGHTS}
+        value={light}
+        onChange={chooseLight}
+      />
+      {light === 'hour' && <p className="panel-says">Dark from 7 in the evening until 6 in the morning.</p>}
+    </section>
+  )
+}
+
 export function SettingsPanel({ identity, onPage, onSignOutEverywhere, onClose, from }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   // Once the panel took the focus (useDialog, in the child Sheet, runs first).
@@ -82,6 +111,7 @@ export function SettingsPanel({ identity, onPage, onSignOutEverywhere, onClose, 
   return (
     <Sheet id="settings-title" title="Settings" onClose={onClose} panelRef={panel} className="settings-panel">
       <You identity={identity} onName={() => onPage('name')} />
+      <Appearance />
       <InACall />
       <section>
         <h3 className="field-label">Your account</h3>

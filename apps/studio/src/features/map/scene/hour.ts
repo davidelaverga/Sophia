@@ -46,6 +46,11 @@ const mixed = (a: Colour, b: Colour, u: number): Colour => [
   between(a[2], b[2], u),
 ]
 
+/** Once it is night (app/night.ts) the day is gone from it: what comes in is the moon's, and what is lit from inside tells far more. */
+const DARK = { window: [0.4, 0.42, 0.56], sky: [0.34, 0.35, 0.46], lamps: 2.1 } as const
+/** By day at any hour it isn't: the light of ten in the morning. */
+const LIGHT = 10
+
 /** The light at an hour of the day, 0…24. */
 export function hourOf(hour: number): Hour {
   const at = ((hour % 24) + 24) % 24
@@ -72,3 +77,16 @@ export function hourOf(hour: number): Hour {
 }
 
 export const hourNow = (now = new Date()): Hour => hourOf(now.getHours() + now.getMinutes() / 60)
+
+/** The light as it is by day and as it is at night, whatever the hour: `night` is how far into that it is, 0…1. The way it comes from stays. */
+export function lightAt(night: number, now = new Date()): Hour {
+  const is = hourNow(now)
+  const day = is.evening < 1 ? is : hourOf(LIGHT)
+  return {
+    sun: is.sun,
+    window: mixed(day.window, DARK.window, night),
+    sky: mixed(day.sky, DARK.sky, night),
+    lamps: between(day.lamps, DARK.lamps, night),
+    evening: between(day.evening, 1, night),
+  }
+}

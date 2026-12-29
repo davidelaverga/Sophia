@@ -136,6 +136,8 @@ function facesOn(gl: Gl) {
  * more where one reads than where one talks: what is written there is read at any hour. */
 const DAY = { noon: 0.93, dusk: 0.05 }
 const LAMPS = { talks: 4.6, reads: 7.2 }
+/** At night the day is gone, and the lamps aren't turned up for it: what is written there is light by itself. */
+const DARK = { day: 0.01, lamps: { talks: 1.2, reads: 1.35 } }
 
 /** Seen from outside: where nobody is there is a little less of the day; and with someone in it its lamps are on, more so as
  * the evening comes, when the others have little of theirs. */
@@ -151,24 +153,32 @@ interface OneSeen extends Pick<HallShown, 'office' | 'lie' | 'there' | 'hers' | 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 /** The plaster of the walls where they are cut, by day and in the evening. */
-const WALL = { day: [0.965, 0.958, 0.95], night: [0.78, 0.735, 0.7] } as const
-const wallAt = (evening: number): [number, number, number] => [
-  mix(WALL.day[0], WALL.night[0], evening),
-  mix(WALL.day[1], WALL.night[1], evening),
-  mix(WALL.day[2], WALL.night[2], evening),
-]
+const WALL = { day: [0.965, 0.958, 0.95], night: [0.78, 0.735, 0.7], dark: [0.155, 0.153, 0.175] } as const
+const wallAt = (evening: number, dark: number): [number, number, number] => {
+  const at = (i: 0 | 1 | 2) => mix(mix(WALL.day[i], WALL.night[i], evening), WALL.dark[i], dark)
+  return [at(0), at(1), at(2)]
+}
 
 /** Each room there is to draw: the one one is in; or all of them, that one as it would be from inside by as much as one is. */
-function asSeen({ office, lie, there, hers, voices, reads, rooms }: HallShown, evening: number): readonly OneSeen[] {
-  const day = mix(DAY.noon, DAY.dusk, evening)
-  const lamps = mix(LAMPS.talks, LAMPS.reads, reads) * evening
+function asSeen(
+  { office, lie, there, hers, voices, reads, rooms }: HallShown,
+  evening: number,
+  dark: number,
+): readonly OneSeen[] {
+  const day = mix(mix(DAY.noon, DAY.dusk, evening), DARK.day, dark)
+  const lamps = mix(
+    mix(LAMPS.talks, LAMPS.reads, reads) * evening,
+    mix(DARK.lamps.talks, DARK.lamps.reads, reads),
+    dark,
+  )
   const inside = { office, lie, x: 0, y: 0, there, day, lamps, hers, voices }
   if (!rooms) return [inside]
   const { apart } = rooms
   return rooms.all.map((one): OneSeen => {
     const main = one.x === 0 && one.y === 0
     const from = main ? inside : { ...inside, there: 0 }
-    const turned = mix(OUT.lamps.rests, OUT.lamps.lit, one.lit) * Math.max(evening, one.lit * OUT.lamps.noon)
+    const turned =
+      mix(OUT.lamps.rests, OUT.lamps.lit, one.lit) * Math.max(evening, one.lit * OUT.lamps.noon) * (1 - 0.6 * dark)
     return {
       x: one.x,
       y: one.y,
@@ -194,6 +204,8 @@ const DOWN = 0.7
 export interface HallNow {
   shown: HallShown
   evening: number
+  /** How far into the night, 0…1. */
+  dark: number
   /** Where the eye is, in metres. */
   eye: Place3
 }
@@ -350,11 +362,11 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
     },
     writes: page.writes,
     /** The walls of the rooms that are seen from outside; the program is in use. */
-    shells: (p: Program, { shown, evening }: HallNow) => {
+    shells: (p: Program, { shown, evening, dark }: HallNow) => {
       if (all.size === 0 || !shown.rooms) return
       gl.uniform1f(p.at('u_cut'), shown.rooms.cut)
-      gl.uniform3f(p.at('u_wall'), ...wallAt(evening))
-      const rooms = asSeen(shown, evening)
+      gl.uniform3f(p.at('u_wall'), ...wallAt(evening, dark))
+      const rooms = asSeen(shown, evening, dark)
       for (const part of ['shade', 'wall'] as const)
         for (const one of rooms) {
           lay(p, one.lie)
@@ -363,12 +375,12 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
         }
     },
     /** The program is in use, and knows the camera and Sophia's colours. */
-    room: ({ shown, evening, eye }: HallNow) => {
+    room: ({ shown, evening, dark, eye }: HallNow) => {
       page.lend(room)
       dress(gl, room, shown)
       // From over its walls, and with them down, it has no ceiling.
       const roofed = shown.open === 0 && !shown.rooms && eye.z < CEILING
-      for (const one of asSeen(shown, evening)) {
+      for (const one of asSeen(shown, evening, dark)) {
         lay(room, one.lie)
         gl.uniform1f(room.at('u_ink'), page.is() ? inkOn(one, shown) : 0)
         gl.uniform4f(room.at('u_gives'), one.day, one.lamps, one.hers, one.there)

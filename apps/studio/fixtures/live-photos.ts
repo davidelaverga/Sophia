@@ -5,7 +5,7 @@ import { space } from '../src/next/self/made.ts'
 import { now } from '../src/next/self/store.ts'
 import { make, Sheet } from '../src/next/self/things/thing.ts'
 import type { Space } from '../src/next/self/types.ts'
-import { hasGoogle } from './live-connected.ts'
+import { hasGoogle, offersGoogleHere } from './live-connected.ts'
 import { ask, type Photo, type Seeing } from './live-ask.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
@@ -95,6 +95,7 @@ export class LivePhotos extends Sheet<Seeing> {
     this.all.replaceChildren(...this.its.map((photo) => this.photoIn(photo)))
     const isAny = this.hasGoogle || this.its.length > 0
     if (!isAny) this.foot.prepend('No photo of it was found that may be shown here. ')
+    if (!this.hasGoogle) this.foot.append(...offersGoogleHere())
     this.space.sized()
     return isAny
   }

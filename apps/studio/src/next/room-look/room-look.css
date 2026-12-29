@@ -613,8 +613,11 @@
   display: none;
 }
 /* Every other section has the same foot (map/ProjectMap.tsx): its tip comes out at the right of it, over the field. */
+:root[data-next-room][data-theme]:has(.room-stage[data-ledge]) .keys-tip {
+  left: var(--ledge-left, var(--gutter));
+}
 :root[data-next-room][data-theme]:has(.map[data-foot]) .keys-tip {
-  right: var(--gutter);
+  right: var(--ledge-right, var(--gutter));
   left: auto;
 }
 .map[data-foot] :is(.map-as > .pill, .map-room :is(.pill, .round)) {

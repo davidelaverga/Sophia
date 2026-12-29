@@ -487,7 +487,9 @@ html[data-way] body {
 }
 html[data-way='evening'],
 html[data-way='evening'] body {
-  background: linear-gradient(#1b1d22, #26241f) fixed !important;
+  background:
+    radial-gradient(120% 62% at 50% 0%, #1c1e27, transparent 72%) fixed,
+    linear-gradient(#121318, #131318 62%, #17161a) fixed !important;
 }
 html[data-way] body::before {
   content: '';

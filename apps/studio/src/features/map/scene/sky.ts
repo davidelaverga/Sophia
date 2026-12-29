@@ -24,6 +24,8 @@ uniform vec3 u_up3;
 uniform float u_evening;
 uniform float u_paper;
 uniform float u_time;
+/** And how far into the night. */
+uniform float u_dark;
 out vec4 colour;
 float some(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.85); }
 float soft(vec2 p) {
@@ -37,7 +39,7 @@ float hill(float round, float wide, float seed) {
 }
 /** By day, as the day ends, and once it has: the evening comes to dusk first. */
 vec3 at_hour(vec3 day, vec3 dusk, vec3 night) {
-  return mix(mix(day, dusk, smoothstep(0.0, 0.6, u_evening)), night, smoothstep(0.62, 1.0, u_evening));
+  return mix(mix(day, dusk, smoothstep(0.0, 0.6, u_evening)), night * mix(1.0, 0.42, u_dark), smoothstep(0.62, 1.0, u_evening));
 }
 void main() {
   vec3 to = normalize(u_ahead + u_right3 * v_on.x + u_up3 * v_on.y);
@@ -49,6 +51,10 @@ void main() {
   float cloud = soft(over) * 0.55 + soft(over * 2.3 + 7.0) * 0.3 + soft(over * 5.1) * 0.15;
   cloud = smoothstep(0.46, 0.8, cloud) * smoothstep(0.03, 0.16, up) * smoothstep(0.62, 0.3, up);
   c = mix(c, at_hour(vec3(1.0, 0.99, 0.975), vec3(0.90, 0.60, 0.58), vec3(0.22, 0.22, 0.35)), cloud * 0.7);
+  // Once it is night there are stars over the clouds, each with its own light.
+  vec2 sky2 = vec2(round * 210.0, up * 210.0), star = floor(sky2);
+  float shines = step(0.988, some(star + 3.0)) * smoothstep(0.05, 0.22, up) * (1.0 - cloud) * u_dark;
+  c += shines * exp(-dot(fract(sky2) - 0.5, fract(sky2) - 0.5) * 60.0) * (0.35 + 0.65 * some(star + 9.0)) * vec3(0.86, 0.88, 1.0);
   float line = 0.0022;
   vec3 far = at_hour(vec3(0.80, 0.855, 0.885), vec3(0.60, 0.46, 0.55), vec3(0.24, 0.24, 0.37));
   vec3 mid = at_hour(vec3(0.655, 0.765, 0.755), vec3(0.42, 0.35, 0.47), vec3(0.17, 0.18, 0.29));
@@ -60,9 +66,9 @@ void main() {
   c = mix(c, low, 0.42 * smoothstep(-0.16, -0.5, up) + 0.10);
   // Once it is dark there are houses under the hills: a few windows, warm.
   vec2 at = vec2(round * 150.0, up * 150.0), house = floor(at);
-  float lit = step(0.965, some(house)) * smoothstep(-0.055, -0.075, up) * smoothstep(-0.19, -0.12, up);
-  c += lit * smoothstep(0.75, 1.0, u_evening) * exp(-dot(fract(at) - 0.5, fract(at) - 0.5) * 26.0) * vec3(1.0, 0.74, 0.42) * 0.8;
-  c = mix(c, at_hour(vec3(0.962, 0.962, 0.972), vec3(0.90, 0.86, 0.87), vec3(0.74, 0.73, 0.79)), u_paper * 0.58);
+  float lit = step(mix(0.965, 0.93, u_dark), some(house)) * smoothstep(-0.055, -0.075, up) * smoothstep(-0.19, -0.12, up);
+  c += lit * smoothstep(0.75, 1.0, u_evening) * exp(-dot(fract(at) - 0.5, fract(at) - 0.5) * 26.0) * vec3(1.0, 0.74, 0.42) * mix(0.8, 1.15, u_dark);
+  c = mix(c, at_hour(vec3(0.962, 0.962, 0.972), vec3(0.90, 0.86, 0.87), vec3(0.74, 0.73, 0.79)), u_paper * mix(0.58, 0.12, u_dark));
   colour = vec4(c, 1.0);
 }`
 
@@ -75,7 +81,14 @@ export function drawSky(
   gl: WebGL2RenderingContext,
   sky: Program,
   square: (given: readonly number[]) => void,
-  { hall, look, view, evening, time }: { hall: HallShown; look: Camera; view: View; evening: number; time: number },
+  {
+    hall,
+    look,
+    view,
+    evening,
+    night,
+    time,
+  }: { hall: HallShown; look: Camera; view: View; evening: number; night: number; time: number },
 ): void {
   const { ways } = eye3In(hall.lie, look, view)
   const [right, up, back] = ways
@@ -89,6 +102,7 @@ export function drawSky(
   gl.uniform3f(sky.at('u_right3'), right[0] * x, right[1] * x, right[2] * x)
   gl.uniform3f(sky.at('u_up3'), up[0] * y, up[1] * y, up[2] * y)
   gl.uniform1f(sky.at('u_evening'), evening)
+  gl.uniform1f(sky.at('u_dark'), night)
   gl.uniform1f(sky.at('u_paper'), hall.bare)
   gl.uniform1f(sky.at('u_time'), time)
   square([0, 0, 0, 0])

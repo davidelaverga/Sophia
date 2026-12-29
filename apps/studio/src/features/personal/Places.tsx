@@ -19,7 +19,7 @@ import type { ProjectRelease, ProjectSummary } from '@sophia/contracts'
 import { isControlled, type SpaceRead as Space } from '../../api/personal.ts'
 import { asksHome } from '../../app/passage.ts'
 import { NEXT } from '../../app/next.ts'
-import { isEvening } from '../../app/time-words.ts'
+import { useNight } from '../../app/night.ts'
 import { WORK_PLACE } from '../../app/place-names.ts'
 import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -810,11 +810,12 @@ function useProjectCommands(
 }
 
 /** The person's own space is a page of its own there, with its own ground, by day and in the evening. */
-function useFacing(place: Place, now: Date) {
+function useFacing(place: Place) {
   const face = useFace(place === 'personal') !== null
+  const night = useNight()
   return {
     'data-face': (face && place === 'personal') || undefined,
-    'data-evening': (face && isEvening(now)) || undefined,
+    'data-evening': (face && night) || undefined,
   }
 }
 
@@ -853,7 +854,7 @@ export function Places(props: PlacesProps) {
   useDocumentTitle(sheetsOnly ? null : PLACE_TITLE[place])
   useShutSpace(props, layers.setNotes)
   useUnlockedElsewhere(lock.locked, layers)
-  const facing = useFacing(place, v.now)
+  const facing = useFacing(place)
   if (sheetsOnly)
     return (
       <div className="places" data-only="sheets">

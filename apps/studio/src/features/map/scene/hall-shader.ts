@@ -181,6 +181,8 @@ uniform vec4 u_sheet;
 uniform float u_time3;
 uniform vec4 u_voices[${String(VOICES)}];
 uniform vec4 u_chairs[${String(CHAIRS_AT)}];
+/** How far it is into the night, 0…1. */
+uniform float u_dark;
 out vec4 colour;
 
 /** Whether this is of the place that is pointed at: the board, the table, the shelves or the windows. */
@@ -213,11 +215,16 @@ const vec3 LAMPS = vec3(1.0, 0.86, 0.71);
 const float ALL_PAPER = 8.19;
 /** What it is made of once it is paper, and how light that is by day and in the evening. */
 const vec3 PAPER = vec3(0.90, 0.895, 0.915);
-vec3 sheet() { return mix(vec3(0.905, 0.89, 0.88), vec3(0.966, 0.964, 0.974), clamp(u_gives.x * 1.15, 0.0, 1.0)); }
+vec3 sheet() {
+  vec3 lit = mix(vec3(0.905, 0.89, 0.88), vec3(0.966, 0.964, 0.974), clamp(u_gives.x * 1.15, 0.0, 1.0));
+  return mix(lit, vec3(0.078, 0.080, 0.102), u_dark);
+}
+/** The board's own face: paper by day, and at night dark glass with its own light. */
+vec3 face(vec3 lit) { return mix(lit, vec3(0.122, 0.126, 0.158), u_dark); }
 /** So much of the pictures of a room is its wall (tools/room-set/solid.py). */
 const float STRIP = 250.0 / 2048.0;
 /** The board gives as much light as paper does: by day, and in the evening. */
-float paper() { return 0.8 + 0.2 * clamp(u_gives.x * 1.2, 0.0, 1.0); }
+float paper() { return mix(0.8 + 0.2 * clamp(u_gives.x * 1.2, 0.0, 1.0), 0.16, u_dark); }
 void main() {
   // Between one part of the wall and the next there is nothing.
   if (abs(v_wall - round(v_wall)) > 0.004) discard;
@@ -278,15 +285,17 @@ void main() {
   }
   light *= 1.0 - 0.62 * under;
   // Under the ceiling there is always some more of it: the page's own bar is read against that wall.
-  light *= 1.0 + 0.5 * smoothstep(2.7, 3.5, v_at.z);
+  light *= 1.0 + 0.5 * (1.0 - u_dark) * smoothstep(2.7, 3.5, v_at.z);
+  // At night that wall is dark, for the same: the lamps light what one is at.
+  light *= 1.0 - 0.86 * u_dark * smoothstep(1.9, 3.3, v_at.z);
   // From her light outwards what furnishes it turns to paper: it isn't a ring, as nothing that spreads is.
   float off = length(v_at - u_from) + 0.2 * sin(v_at.x * 2.3 + v_at.z * 2.9) * sin(v_at.y * 1.9 - v_at.z * 1.3);
   // Once all of it is, that is so however far off her light is: on the way from one place to another it can be behind the eye.
   float papered = u_bare.x >= ALL_PAPER ? 1.0 : u_bare.x > 0.0 ? smoothstep(0.0, 0.62, u_bare.x - off) : 0.0;
   float front = u_bare.y * exp(-pow((u_bare.x - off - 0.12) / 0.2, 2.0));
-  vec3 c = mix(lin(is_of) * mix(vec3(1.0), u_tint.rgb, tinted()), PAPER, papered) * light;
+  vec3 c = mix(lin(is_of) * mix(vec3(1.0), u_tint.rgb, tinted()), PAPER * mix(1.0, 0.27, u_dark), papered) * light;
   // What stood on the floor leaves no shadow there as it goes down.
-  if (v_at.z < 0.012 && u_open > 0.0) c = mix(c, vec3(0.80, 0.79, 0.85) * (0.72 + 0.28 * u_gives.x), smoothstep(0.3, 0.75, u_open));
+  if (v_at.z < 0.012 && u_open > 0.0) c = mix(c, vec3(0.80, 0.79, 0.85) * (0.72 + 0.28 * u_gives.x) * mix(1.0, 0.03, u_dark), smoothstep(0.3, 0.75, u_open));
   if (abs(v_at.z - u_table) < 0.004 && dot(v_at.xy, v_at.xy) < 3.3) {
     // The wood gives her light back, softly, along the way to the eye.
     vec3 to = normalize(v_at - u_eye3), back = vec3(to.xy, -to.z), way = u_her3 - v_at;
@@ -326,7 +335,7 @@ void main() {
   // A little more between what is lit and what isn't, and the corners a little less: one looks at the middle.
   seen = mix(seen, seen * seen * (3.0 - 2.0 * seen), 0.24 * (1.0 - u_reads) * (1.0 - papered));
   vec2 corner = (gl_FragCoord.xy / u_px / u_size - vec2(0.5, 0.54)) * vec2(1.0, 0.92);
-  seen *= 1.0 - 0.2 * (1.0 - papered) * (1.0 - u_cut) * (1.0 - u_reads) * smoothstep(0.3, 0.78, length(corner));
+  seen *= 1.0 - mix(0.2, 0.5, u_dark) * (1.0 - papered) * (1.0 - u_cut) * (1.0 - u_reads) * smoothstep(0.3, 0.78, length(corner));
   // Of paper there is less to see the farther off it is: the walls are only light, and the table is what one is at.
   float table = step(0.5, v_at.z) * step(v_at.z, u_table + 0.01) * step(length(v_at.xy), 1.86);
   // A chair is told from whoever sits on it, whatever they wear.
@@ -335,9 +344,10 @@ void main() {
   seen *= 1.0 - 0.05 * papered * chair;
   // Where one reads, the table and the floor are as light as what is written on them needs, whatever they are made of.
   float low = 1.0 - smoothstep(0.9, 1.3, v_at.z);
-  seen = mix(seen, vec3(0.945, 0.925, 0.9) * (0.86 + 0.14 * clamp(u_gives.x * 1.2, 0.0, 1.0)), u_reads * (0.12 + 0.31 * low));
+  vec3 reads = mix(vec3(0.945, 0.925, 0.9) * (0.86 + 0.14 * clamp(u_gives.x * 1.2, 0.0, 1.0)), vec3(0.085, 0.087, 0.108), u_dark);
+  seen = mix(seen, reads, u_reads * (0.12 + mix(0.31, 0.74, u_dark) * low));
   if (abs(v_at.y - BOARD.x) < 0.004 && abs(v_at.x) < BOARD.z * 0.5 && abs(v_at.z - BOARD.y) < BOARD.w * 0.5)
-    seen = mix(seen, mix(vec3(0.985, 0.978, 0.968) * paper(), min(sheet() + 0.035, 1.0), papered), mix(0.72, 0.86, papered));
+    seen = mix(seen, mix(face(vec3(0.985, 0.978, 0.968) * paper()), face(min(sheet() + 0.035, 1.0)), papered), mix(mix(0.72, 0.86, papered), 0.9, u_dark));
   if (u_ink > 0.0 && abs(v_at.y - BOARD.x) < 0.004) {
     // Ink on the board's face: it is where the board is, and behind whatever is before that.
     vec2 on = vec2(v_at.x / BOARD.z + 0.5, 0.5 - (v_at.z - BOARD.y) / BOARD.w);
@@ -361,7 +371,7 @@ void main() {
     seen *= mix(vec3(1.0), mix(vec3(0.80, 0.77, 1.0), u_sophia + 0.35, 0.25), u_makes * edge.x * edge.y * min(1.0, beam) * 0.62);
   }
   // Between one room and another there is only the light of the door.
-  seen = mix(seen, mix(vec3(0.42, 0.37, 0.35), vec3(0.985, 0.975, 0.96), clamp(u_gives.x * 1.1, 0.0, 1.0)), u_mist);
+  seen = mix(seen, mix(vec3(0.42, 0.37, 0.35), vec3(0.985, 0.975, 0.96), clamp(u_gives.x * 1.1, 0.0, 1.0)) * mix(1.0, 0.3, u_dark), u_mist);
   colour = vec4(clamp(seen + grain(gl_FragCoord.xy) / 160.0, 0.0, 1.0), 1.0) * u_gives.w;
 }`
 
@@ -409,6 +419,7 @@ in vec3 v_on;
 uniform float u_back;
 uniform sampler2D u_face;
 uniform float u_there;
+uniform float u_dark;
 out vec4 colour;
 void main() {
   vec2 at = v_in.xy / v_in.z;
@@ -420,5 +431,7 @@ void main() {
     return;
   }
   colour = texture(u_face, at) * u_there;
+  // By the lamps, and not by the day.
+  colour.rgb *= mix(vec3(1.0), vec3(0.86, 0.81, 0.79), u_dark);
   if (colour.a < 0.01) discard;
 }`

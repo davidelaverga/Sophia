@@ -355,7 +355,7 @@ const PALETTE: Palette = {
   sophia: [0.4, 0.3, 0.8],
   you: [0.9, 0.6, 0.3],
   shade: [0, 0, 0],
-  room: { day: AIR, night: AIR },
+  room: { day: AIR, night: AIR, dark: AIR },
 }
 const built = (chart: Chart, now: Partial<Now> = {}) =>
   new Map(solidsOf(chart, { ...NOTHING, ...now }, PALETTE).map((s) => [s.id, s]))

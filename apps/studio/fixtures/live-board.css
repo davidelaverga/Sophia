@@ -76,6 +76,25 @@
   box-shadow: none;
 }
 
+/* At night what she explains is on dark paper too. It was drawn for white, in colours of its own, so its light is turned round and its colours are
+   kept: a green arrow stays green. What isn't drawn, a photo or something that runs, is turned back and is as it was. White comes to black, and that
+   lets the sheet's own night through. */
+[data-evening] .live-made:is([data-kind='explanation'], [data-kind='report'], [data-kind='package']) > .live-made-on {
+  isolation: isolate;
+}
+[data-evening] .live-made .deep .pages {
+  background: #fff;
+  mix-blend-mode: screen;
+  filter: invert(1) hue-rotate(180deg);
+}
+[data-evening] .live-made .deep .pages :is(img, video, canvas, iframe, image) {
+  filter: invert(1) hue-rotate(180deg);
+}
+[data-evening] .live-made .deep > .back {
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+}
+
 /* Where she tells of something she is there herself: no line has to say it. */
 .live-made .deep .rings .talk {
   border-color: transparent;

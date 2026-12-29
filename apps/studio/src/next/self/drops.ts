@@ -5,7 +5,7 @@
 const [ROUND, HIGH, WIDE] = [11, 60, 460]
 /** So much longer a pill may get while the pointer is on it. */
 const SPARE = 48
-const SPACE = '.places, .live-connected'
+const SPACE = '.places, [data-rises]'
 /** They answer in their own way: a sheet’s name comes up, a round one swells, what has a tip shows it; and a page in a page is not of this one. */
 const OWN = '.has-tip, .self-tab, .self-mic, .deep *, .stage *, [aria-disabled="true"], :disabled'
 export const isPill = (r: { width: number; height: number }, radius: number): boolean =>

@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom'
 import type { ComponentProps, KeyboardEvent, ReactNode } from 'react'
 import { useNow } from '../../app/use-now.ts'
 import { useSlow } from '../../app/useSlow.ts'
-import { isEvening } from '../../app/time-words.ts'
+import { useNight } from '../../app/night.ts'
 import { SophiaLight } from '../../features/light/SophiaLight.tsx'
 import { GONE_MS } from '../surface/leave.ts'
 import { SurfaceHost } from '../surface/SurfaceHost.tsx'
@@ -77,6 +77,7 @@ import '../theme/field.css'
 import '../theme/orb.css'
 import './home.css'
 import '../theme/board.css'
+import '../theme/night.css'
 import './board-page.css'
 
 export interface NextHomeProps {
@@ -565,7 +566,7 @@ export function NextHome(props: NextHomeProps) {
   const shown = useLate(props.state)
   const [said, onSay] = useState('')
   const minute = useNow(60_000)
-  const evening = isEvening(new Date(minute))
+  const evening = useNight()
   return (
     <main
       data-next
