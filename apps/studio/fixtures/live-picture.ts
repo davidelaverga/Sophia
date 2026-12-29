@@ -8,6 +8,7 @@ import { ask, paints, whyOf, type Lettering, type Scene, type Seen } from './liv
 import { letterNow, paragraphsOf, saysIt, waits } from './live-letter.ts'
 import { isAwaited } from './live-later.ts'
 import { lines } from './live-lines.ts'
+import { isNewPicture } from './live-list-said.ts'
 import { imageOf, Still, type Shot } from './live-still.ts'
 import { handOf } from './live-words.ts'
 import { by, doing, pause, stopper, type Going } from './self-act.ts'
@@ -311,7 +312,8 @@ export function wantsPicture(words: string, on: boolean): void {
     job.on ||= on
     return goesOnPainting()
   }
-  let still = pictureNow()
+  // Of something else it is another one: the first stays as it is.
+  let still = !on && isNewPicture(words) ? null : pictureNow()
   if (!still) {
     many += 1
     still = new Still(space, `picture-${String(many)}`)

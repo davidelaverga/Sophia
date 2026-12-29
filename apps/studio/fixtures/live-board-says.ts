@@ -54,14 +54,21 @@ export function hasAny({ kind, state, versions = [], directions = [], text = '',
   if (kind === 'explain') return (pages?.pages?.length ?? 0) > 0
   return state !== 'stopped' || versions.length > 0 || directions.length > 0 || text !== ''
 }
-/** What went wrong inside a program is no reason anyone understands. */
+/** What went wrong inside a program is no reason anyone understands; and what a service says of itself names accounts and models, which are nobody's to read. */
 const INSIDE =
   /undefined|\bnull\b|is not (?:a function|defined|iterable)|JSON|token|Failed to fetch|NetworkError|reading '/iu
+const REASONS: readonly (readonly [RegExp, string])[] = [
+  [/\b401\b/u, 'OpenAI didn’t accept the key. Start the test again and type the key once more.'],
+  [/quota|billing/iu, 'The account at OpenAI has no credit left.'],
+  [/\b(?:429|5\d\d)\b/u, 'The service I use is too busy just now. Try it once more in a minute.'],
+  [/\b400\b/u, 'The service I use refused this one. Said another way it may work.'],
+  [/broke off|gave no answer/iu, 'It broke off before it was finished. Try it once more.'],
+  [INSIDE, 'Nothing was changed. Try it once more, or say it another way.'],
+]
+export const plainWhy = (why: string): string => REASONS.find(([is]) => is.test(why))?.[1] ?? why
 const FAILED = 'That did not work. '
 const plainly = (says: string): string =>
-  says.startsWith(FAILED) && INSIDE.test(says)
-    ? 'That didn’t work, and nothing was changed. Try it once more, or say it another way.'
-    : says
+  says.startsWith(FAILED) ? `That didn’t work. ${plainWhy(says.slice(FAILED.length))}` : says
 const SPECIALIST =
   'A specialist works on it in the background, here a stand-in. The report comes in two or three minutes; go on with anything else.'
 /**
@@ -92,7 +99,7 @@ function triedOf({ plan, ways }: PieceVersion): string {
   return `All ${countOf(good).toLowerCase()} ways through it work`
 }
 function builtSays(p: Piece, v: PieceVersion | null, broken: readonly string[]): string {
-  if (p.lost) return `The next version couldn’t be built. ${p.lost.why}`
+  if (p.lost) return `The next version couldn’t be built. ${plainWhy(p.lost.why)}`
   if (!v) return ''
   if (v.fresh || p.state === 'testing') return 'You can try it already. I’m trying everything in it.'
   if (v.unchecked) return 'You can try it. I couldn’t finish checking it.'
@@ -102,7 +109,7 @@ function builtSays(p: Piece, v: PieceVersion | null, broken: readonly string[]):
 }
 /** What is true of it now, said under it. */
 export function footOf(p: Piece, v: PieceVersion | null, broken: readonly string[]): string {
-  if (p.state === 'stopped') return p.why.startsWith('while ') ? `It stopped ${p.why}` : p.why
+  if (p.state === 'stopped') return p.why.startsWith('while ') ? `It stopped ${p.why}` : plainWhy(p.why)
   // What she is at stands by her name.
   if (atOf(p) !== null && p.state !== 'testing') return ''
   if (p.kind === 'proto') return builtSays(p, v, broken)

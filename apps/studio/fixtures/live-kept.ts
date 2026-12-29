@@ -41,7 +41,8 @@ type Is =
   | { kind: 'route'; way: LiveRoute['way']; facts: LiveRoute['facts']; trip: string | null }
 interface Kept {
   lines: readonly Before[]
-  things: readonly { id: string; is: Is }[]
+  /** What lies there, in its order; each of them is kept by itself (`thing <id>`), for some are large and most don't change. */
+  order: readonly string[]
   open: string | null
   /** What the board made and was thrown away here. */
   away?: readonly string[]
@@ -124,20 +125,39 @@ const base = (): Promise<IDBDatabase> =>
     asked.addEventListener('success', () => ok(asked.result))
     asked.addEventListener('error', () => no(asked.error ?? new Error('It can’t be kept here')))
   })
-async function within<Got>(mode: IDBTransactionMode, does: (store: IDBObjectStore) => IDBRequest<Got>): Promise<Got> {
+async function reads<Got>(does: (store: IDBObjectStore) => IDBRequest<Got>): Promise<Got> {
   const db = await base()
   try {
     return await new Promise<Got>((ok, no) => {
-      const asked = does(db.transaction(STORE, mode).objectStore(STORE))
+      const asked = does(db.transaction(STORE, 'readonly').objectStore(STORE))
       asked.addEventListener('success', () => ok(asked.result))
-      asked.addEventListener('error', () => no(asked.error ?? new Error('It can’t be kept here')))
+      asked.addEventListener('error', () => no(asked.error ?? new Error('It can’t be read here')))
     })
   } finally {
     db.close()
   }
 }
+/** All of it or nothing: a page that is left in the middle leaves what was there before. */
+async function writes(does: (store: IDBObjectStore) => void): Promise<void> {
+  const db = await base()
+  try {
+    await new Promise<void>((ok, no) => {
+      const all = db.transaction(STORE, 'readwrite')
+      all.addEventListener('complete', () => ok())
+      all.addEventListener('error', () => no(all.error ?? new Error('It can’t be kept here')))
+      all.addEventListener('abort', () => no(all.error ?? new Error('It can’t be kept here')))
+      does(all.objectStore(STORE))
+    })
+  } finally {
+    db.close()
+  }
+}
+const keyOf = (id: string): string => `thing ${id}`
+/** Those that are kept, each with what it was then: it is written down again only once it is another. */
+let there = new Map<string, string>()
+const stateOf = ({ name, versions, at }: Thing): string => JSON.stringify([name, versions.length, at])
 const isKept = (is: unknown): is is Kept =>
-  typeof is === 'object' && is !== null && 'lines' in is && 'things' in is && Array.isArray(is.things)
+  typeof is === 'object' && is !== null && 'lines' in is && 'order' in is && Array.isArray(is.order)
 
 /** So long after the last change it is written down. */
 const SOON = 500
@@ -177,17 +197,28 @@ function keeps(): void {
   const { things, open } = now()
   const all = things.flatMap((thing) => {
     const is = isOf(thing)
-    return is ? [{ id: thing.id, is }] : []
+    return is ? [{ thing, is }] : []
   })
-  const kept: Kept = { lines: linesKept().slice(-LINES), things: all, open, away: boardAway(), wish: wishNow() }
+  const order = all.map(({ thing }) => thing.id)
+  const kept: Kept = { lines: linesKept().slice(-LINES), order, open, away: boardAway(), wish: wishNow() }
   // A page that only lies open somewhere changes nothing: it doesn’t write over what was done in another.
   const is = markOf(kept)
   if (is === mark) return
   mark = is
-  within('readwrite', (store) => store.put(kept, LAST)).then(
+  const before = there
+  there = new Map(all.map(({ thing }) => [thing.id, stateOf(thing)]))
+  writes((store) => {
+    // Of a page that has just come, or after another window has written: all of it is written anew, by the names it has here.
+    if (before.size === 0) store.clear()
+    store.put(kept, LAST)
+    for (const { thing, is: one } of all) if (before.get(thing.id) !== stateOf(thing)) store.put(one, keyOf(thing.id))
+    for (const id of before.keys()) if (!there.has(id)) store.delete(keyOf(id))
+  }).then(
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a channel is heard by this origin alone, and takes none
     () => others.postMessage('changed'),
     (e: unknown) => {
+      // The next time all of it is written down.
+      there = new Map()
       console.warn('The table could not be kept', e)
     },
   )
@@ -206,30 +237,40 @@ function brokeOff(run: () => void): void {
     ],
   })
 }
+const isThing = (is: unknown): is is Is => typeof is === 'object' && is !== null && 'kind' in is
+/** Each in its place; one that can't be made again is left out. */
+async function madeAgain(order: readonly string[]): Promise<Made> {
+  const made = new Map<string, Thing>()
+  for (const id of order) {
+    const is: unknown = await reads((store) => store.get(keyOf(id)) as IDBRequest<unknown>).catch(() => null)
+    const thing = isThing(is) ? await again(is, made).catch(() => null) : null
+    if (thing) made.set(id, thing)
+  }
+  return made
+}
 async function laysAgain(last: Kept, startsAgain: (wish: string) => void): Promise<void> {
   for (const id of last.away ?? []) shows(`board-${id}`, false)
   const wish = last.wish ?? null
   // What she said she would do was not done: only what they asked for stands there.
   const asked = wish === null ? -1 : last.lines.findLastIndex(({ who }) => who === 'you')
   saidAgain(asked < 0 ? last.lines : last.lines.slice(0, asked + 1))
-  const made = new Map<string, Thing>()
-  for (const { id, is } of last.things) {
-    const thing = await again(is, made).catch(() => null)
-    if (thing) made.set(id, thing)
-  }
+  const made = await madeAgain(last.order)
   const open = made.get(last.open ?? '')
   if (open && thingOf(open.id)) opens(open.id)
   if (wish !== null) brokeOff(() => startsAgain(wish))
 }
 /** The table as it was left, before anything new comes to it; and from here on it is kept. */
 export async function comesBack(startsAgain: (wish: string) => void): Promise<void> {
-  const last: unknown = await within('readonly', (store) => store.get(LAST) as IDBRequest<unknown>).catch(() => null)
+  const last: unknown = await reads((store) => store.get(LAST) as IDBRequest<unknown>).catch(() => null)
   if (isKept(last)) await laysAgain(last, startsAgain)
   follows(soon)
-  others.addEventListener('message', () => (isOld = true))
+  others.addEventListener('message', () => {
+    isOld = true
+    there = new Map()
+  })
   document.addEventListener('visibilitychange', comesIn)
   window.addEventListener('focus', comesIn)
   window.addEventListener('beforeunload', leaves)
   window.addEventListener('pagehide', keeps)
-  goesWithAccount(() => void within('readwrite', (store) => store.delete(LAST)).catch(() => undefined))
+  goesWithAccount(() => void writes((store) => store.clear()).catch(() => undefined))
 }

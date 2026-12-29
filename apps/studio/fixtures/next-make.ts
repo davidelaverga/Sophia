@@ -284,6 +284,16 @@ function pressed(world: World, does: string, init: RequestInit | undefined): Res
   return json({}, 202)
 }
 
+/** Whatever was brought from somebody's own space, as it was last brought (next-make-brought.ts). */
+function addsBrought(all: World[], fx: ReadonlySet<string>): void {
+  for (const { of, when } of broughtHere) {
+    const at = all.findIndex((one) => one.of.id === of.id)
+    if (at >= 0 && all[at]?.of === of) continue
+    if (at >= 0) all.splice(at, 1)
+    all.unshift({ ...worldOf(of, fx), begun: when, tries: 1 })
+  }
+}
+
 /** The answer to what this asks for, or null for any other request. */
 export function startMake(fx: ReadonlySet<string>) {
   const all = !fx.has('make')
@@ -293,13 +303,7 @@ export function startMake(fx: ReadonlySet<string>) {
     // What was brought from the evening at the table is there from then on (table-room.ts), as it was then.
     if (isToyThere() && all.every(({ of }) => of !== TOY))
       all.unshift({ ...worldOf(TOY, fx), begun: brought.when, tries: 1 })
-    // And whatever else was brought from somebody's own space, as it was last brought (next-make-brought.ts).
-    for (const { of, when } of broughtHere) {
-      const at = all.findIndex((one) => one.of.id === of.id)
-      if (at >= 0 && all[at]?.of === of) continue
-      if (at >= 0) all.splice(at, 1)
-      all.unshift({ ...worldOf(of, fx), begun: when, tries: 1 })
-    }
+    addsBrought(all, fx)
     if (all.length === 0 || !pathname.startsWith(BASE)) return null
     if (pathname === BASE && method === 'GET')
       return Promise.all(all.map((one) => told(one, fx))).then((makings) => json({ makings }))

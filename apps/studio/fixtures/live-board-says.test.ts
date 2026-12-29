@@ -84,9 +84,19 @@ test('of what was hardly begun nothing comes back', () => {
   assert.equal(hasAny({ id: '1', kind: 'proto', state: 'stopped', versions: [{}] }), true)
   assert.equal(hasAny({ id: '1', kind: 'report', state: 'ready', text: 'Tides' }), true)
 })
-test('what went wrong inside a program isn’t read out', () => {
-  const inside = "That did not work. Cannot read properties of undefined (reading 'part')"
-  assert.match(told(inside, null), /^That didn’t work, and nothing was changed/u)
-  const reason = 'That did not work. The limit for today is reached.'
-  assert.equal(told(reason, null), reason)
+const said = (why: string) => told(`That did not work. ${why}`, null)
+test('what went wrong is told as anyone understands it, and no account is read out', () => {
+  assert.equal(
+    said("Cannot read properties of undefined (reading 'part')"),
+    'That didn’t work. Nothing was changed. Try it once more, or say it another way.',
+  )
+  assert.match(
+    said('decide 429: Rate limit reached for a-model in organization org-abc on tokens per min'),
+    /too busy just now/u,
+  )
+  assert.doesNotMatch(said('decide 429: Rate limit reached for a-model in organization org-abc'), /org-|model/u)
+  assert.match(said('decide 401: Incorrect API key provided: sk-abc'), /didn’t accept the key/u)
+  assert.match(said('write: the answer broke off in the middle'), /broke off before it was finished/u)
+  // What was written for people stays.
+  assert.equal(said('This website cannot be found.'), 'That didn’t work. This website cannot be found.')
 })

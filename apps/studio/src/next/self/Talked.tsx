@@ -29,7 +29,7 @@ export function Talked({ props, entries, page }: Props) {
     [list],
   )
   return (
-    <div ref={box} id="c-log" className="self-talked" aria-label="Conversation with Sophia" tabIndex={-1}>
+    <div ref={box} id="c-log" className="self-talked" role="group" aria-label="Conversation with Sophia" tabIndex={-1}>
       {page && earlier.more && (
         <button type="button" className="self-earlier" disabled={earlier.reading} onClick={earlier.read}>
           {earlier.reading ? 'Reading…' : 'Show earlier days'}

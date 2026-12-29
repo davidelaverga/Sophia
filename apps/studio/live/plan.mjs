@@ -105,7 +105,7 @@ Give null for what does not apply.
 "ask": only with "unclear": the one short question to ask them. Otherwise empty.`
 
 const LIST = `You keep a list with a person, such as what to pack, to book or to buy. Give the whole list as it has to be now: what they did not speak of stays as it is, in its order, ticked or not.
-Each entry is two to six words, plain, starting with what matters ("Swimming things", "Book dinner at Da Paolo"). A new list has five to nine entries that really fit what they do, when, and the weather; nothing everybody has with them anyway.
+Each entry is two to six words, plain, starting with what matters ("Swimming things", "Book dinner at Da Paolo"). Where they name the things themselves, a new list has those and no other. Where they only say what it is for, it has five to nine entries that really fit what they do, when, and the weather; nothing everybody has with them anyway.
 Never tick anything they did not say is done.
 "name": what the list is called, two to four words, such as "To pack" or "Before we go".
 "said": one plain sentence of at most 12 words that says what is different now.`

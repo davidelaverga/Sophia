@@ -6,8 +6,11 @@ import { Checklist } from '../src/next/self/things/list.ts'
 import { ask } from './live-ask.ts'
 import { orSays, saysIt, untilQuiet, waits } from './live-letter.ts'
 import { lines } from './live-lines.ts'
+import { isNewList } from './live-list-said.ts'
 
 let last: Checklist | null = null
+/** How many there were, so that no two are called the same. */
+let again = 0
 export function listNow(): Checklist | null {
   const { things, open } = now()
   const all = things.filter((one) => one instanceof Checklist)
@@ -17,7 +20,7 @@ export function listNow(): Checklist | null {
 }
 /** Made, or changed as they asked; what they did not speak of stays as it is. */
 export function wantsList(latest: string, memory: () => string): void {
-  const list = listNow()
+  const list = isNewList(latest) ? null : listNow()
   if (list) opens(list.id)
   orSays(
     list ? 'change the list' : 'write the list',
@@ -30,7 +33,7 @@ export function wantsList(latest: string, memory: () => string): void {
       if (list) list.sets(is.items, is.name, is.said)
       else {
         const one = new Checklist(space, {
-          id: `list-${String(now().things.length + 1)}`,
+          id: `list-${String((again += 1))}`,
           name: is.name,
           file: `${is.name}.txt`,
           items: is.items,
@@ -62,9 +65,8 @@ export function undoesList(): void {
 /** The same list as before the page was left (live-kept.ts). */
 export function listAgain(name: string, items: Checklist['items']): Checklist {
   again += 1
-  const id = `list-kept-${String(again)}`
+  const id = `list-${String(again)}`
   const list = new Checklist(space, { id, name, file: `${name}.txt`, items, what: 'The list' })
   adds(list)
   return list
 }
-let again = 0
