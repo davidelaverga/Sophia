@@ -74,6 +74,8 @@ const besideOf = (k: number) => Math.max(0.5, Math.min(1, k * 1.3))
 const UNREAD = 0.52
 /** And from here what is on a card is written larger on it, and less of it (map.css). */
 const SMALL = 0.8
+/** And from so far, on a tablet held upright, there is room for one line of each. */
+const TINY = 0.62
 
 const OWN: Readonly<Record<string, (k: number) => string>> = {
   middle: () => ' translate(-50%, -50%)',
@@ -254,6 +256,7 @@ export function wordsOn(stage: HTMLElement): Words {
         stage.style.setProperty('--k', short(c.k))
         stage.toggleAttribute('data-afar', c.k < UNREAD)
         stage.toggleAttribute('data-small', c.k < SMALL)
+        stage.toggleAttribute('data-tiny', c.k < TINY)
       }
       k = c.k
       if (put()) wake()

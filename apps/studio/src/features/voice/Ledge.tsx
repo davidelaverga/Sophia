@@ -4,7 +4,7 @@
 import { useId, useLayoutEffect, useRef } from 'react'
 import { DOCK } from './dock-words.ts'
 import { firstThatFits, type Wide } from './foot-fit.ts'
-import { inLedge, rooted, round, rowOf, type Part } from './ledge.ts'
+import { beyondOf, inLedge, rooted, round, rowOf, type Part } from './ledge.ts'
 import { partOf, partsIn } from './ledge-parts.ts'
 import { goesOn, leave, take } from './ledge-stays.ts'
 import { fitDock } from './useDockFit.ts'
@@ -149,6 +149,28 @@ function lay({ stage, of }: Under, parts: Parts, from: DOMRect, here: Set<unknow
   return is
 }
 
+/**
+ * What stands on it is seen as far as it has come, as what comes out of it is: the surface goes to its place on a spring, and nothing of the foot is ever
+ * seen off the foot. Up and down, what is over a press (its menu, its tip) isn't cut.
+ */
+function uncovers({ stage, of }: Under, parts: Parts, from: DOMRect): void {
+  const is = parts.now()
+  const all = [of.main, ...of.on].join()
+  for (const el of stage.querySelectorAll<HTMLElement>(all)) {
+    const part = partOf(el, from)
+    const within = el.parentElement?.closest(all)
+    const group = within && partOf(within, from)
+    // What is in one of them goes with it, but for what stands over it.
+    const over = part && !(group && part.y + part.h > group.y + 1) ? beyondOf(part, is) : null
+    if (!over) {
+      el.style.removeProperty('clip-path')
+      continue
+    }
+    const [top, right, left] = [over.top > 0.5 ? over.top : -999, over.right, over.left]
+    el.style.clipPath = `inset(${top.toFixed(1)}px ${right.toFixed(1)}px -999px ${left.toFixed(1)}px)`
+  }
+}
+
 /** Where it begins and ends in the window, for what comes out of it at its ends: that never sticks out of it. */
 function tellsEnds(is: Part, from: DOMRect): void {
   const { style } = document.documentElement
@@ -236,6 +258,7 @@ function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void
     now.dirty = false
     const seconds = now.last === 0 ? 1 / 60 : (at - now.last) / 1000
     const moves = [parts, glide].map((all) => all.step(seconds, calm())).some(Boolean)
+    uncovers(under, parts, goo.getBoundingClientRect())
     now.last = moves ? at : 0
     if (moves) now.frame = requestAnimationFrame(step)
   }
@@ -245,6 +268,7 @@ function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void
   }
   const atOnce = () => {
     now.ledge = measure(under, goo, parts, glide, now.hand)
+    uncovers(under, parts, goo.getBoundingClientRect())
     again()
   }
   /** What was pressed is done with: its tip isn't there again until the hand goes on. */

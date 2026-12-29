@@ -701,6 +701,8 @@
   }
   :root[data-world] .places .c3-space.job .c3-projects {
     width: calc(100% + 32px);
+    /* It goes by under the edge of what stands there: a name goes out before that, and is never cut. */
+    mask-image: linear-gradient(to top, transparent, var(--vn-color-ink-primary) 52px);
   }
 }
 

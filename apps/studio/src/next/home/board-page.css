@@ -22,6 +22,10 @@
 [data-next] .vh-page[data-board] > .hb[data-shape='half'] {
   margin-top: calc(max(0px, (100svh - 170px) / 2 - 400px));
 }
+/* What she says until she is called to once is over her, under the bar: however low the window, there is room for it. */
+[data-next] .vh-page[data-board] > .hb:not([data-shape='narrow']):has(.hb-invites) {
+  padding-top: max(16px, calc(62px - max(0px, (100svh - 170px) / 2 - 400px)));
+}
 /* Put away under the padlock: what says so is where the board was, on the same paper. */
 [data-next].vh-home[data-boards] .vh-notice[data-notice='locked'] {
   max-width: 520px;

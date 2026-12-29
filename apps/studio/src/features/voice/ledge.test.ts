@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { inLedge, resting, rests, rooted, round, rowOf, sprung, type Part, type Sprung } from './ledge.ts'
+import { beyondOf, inLedge, resting, rests, rooted, round, rowOf, sprung, type Part, type Sprung } from './ledge.ts'
 
 const part = (x: number, y: number, w: number, h: number): Part => ({ x, y, w, h, r: 8 })
 const after = (from: Sprung, seconds: number): Sprung => {
@@ -37,6 +37,18 @@ describe('the ledge', () => {
     assert.deepEqual(rowOf(dock, [up], true).off, [])
     assert.deepEqual(round([dock, tools], 6, 30), { x: 37, y: 828, w: 1019, h: 60, r: 30 })
     assert.equal(round([], 6, 30), null)
+  })
+
+  it('shows what stands on it as far as it has come, and leaves alone what isn’t its to hold', () => {
+    const goes = { at: part(400, 0, 200, 50), to: part(20, 0, 900, 50) }
+    // The switch at its left is there before the surface is.
+    assert.deepEqual(beyondOf(part(30, 5, 200, 40), [goes]), { left: 370, right: 0, top: 0 })
+    assert.equal(beyondOf(part(410, 5, 100, 40), [goes]), null)
+    assert.equal(beyondOf(part(30, 5, 200, 40), [{ ...goes, at: goes.to }]), null)
+    // Over it, on another that is there already, or on none.
+    const over = part(30, -80, 200, 40)
+    assert.equal(beyondOf(over, [goes, { at: part(24, -86, 212, 52), to: part(24, -86, 212, 52) }]), null)
+    assert.equal(beyondOf(over, [goes]), null)
   })
 
   it('lets a part out from its own edge, and keeps it part of it', () => {

@@ -1189,28 +1189,13 @@ button.hb-next {
   animation: hb-invites var(--vn-motion-duration-board-made) var(--vn-motion-easing-board-comes) backwards;
   animation-delay: var(--vn-motion-duration-board-invites);
 }
-/* On a phone it is over what is above her: it is there for as long as it takes to be read. */
-.hb[data-shape='narrow'] .hb-invites {
-  animation:
-    hb-invites var(--vn-motion-duration-board-made) var(--vn-motion-easing-board-comes)
-      var(--vn-motion-duration-board-invites) backwards,
-    hb-invited var(--vn-motion-duration-enter) var(--vn-motion-duration-board-invited) forwards;
+/* On a phone what is above her is near: it leaves her words their own place. */
+.hb[data-shape='narrow']:has(.hb-invites) .hb-lead {
+  margin-top: 48px;
 }
-/* It stands where the press on one's figure is: that is there once this is read. */
-.hb[data-shape='narrow']:has(.hb-invites) .hb-own {
-  animation: hb-owns var(--vn-motion-duration-enter) var(--vn-motion-duration-board-invited) backwards;
-}
-@keyframes hb-owns {
-  from {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-@keyframes hb-invited {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
+/* At what she is doing she says nothing else. */
+.hb-her[data-works] .hb-invites {
+  display: none;
 }
 @keyframes hb-invites {
   from {

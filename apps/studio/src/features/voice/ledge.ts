@@ -64,6 +64,25 @@ export const inLedge = (part: Part, ledge: Part): Part => {
   return { x, y: ledge.y + ledge.h * 0.25, w, h: ledge.h * 0.5, r: ledge.h * 0.25 }
 }
 
+/** How much of something is beyond what holds it, at each side, as far as that has got to so far; null where all of it is on it, or none of them is to
+ * hold it. */
+export interface Beyond {
+  left: number
+  right: number
+  top: number
+}
+const over = (part: Part, is: Part): Beyond => ({
+  left: Math.max(0, is.x - part.x),
+  right: Math.max(0, part.x + part.w - is.x - is.w),
+  top: Math.max(0, is.y - part.y),
+})
+const most = ({ left, right, top }: Beyond) => Math.max(left, right, top)
+export function beyondOf(part: Part, holders: readonly Pick<Sprung, 'at' | 'to'>[]): Beyond | null {
+  const own = holders.filter(({ to }) => most(over(part, to)) < 1).map(({ at }) => over(part, at))
+  const [least] = own.toSorted((a, b) => most(a) - most(b))
+  return least && most(least) > 0.5 ? least : null
+}
+
 /** What comes out of it is still part of it: it goes down to the ledge, wherever that is near. */
 export const rooted = (part: Part, ledge: Part): Part => {
   const gap = ledge.y - (part.y + part.h)

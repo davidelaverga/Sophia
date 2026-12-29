@@ -1198,6 +1198,10 @@ button.land-name:is(:hover, :focus-visible) .land-title,
     position: absolute;
     top: calc(100% + 12px);
     left: 4px;
+    width: calc(100vw - 28px);
+  }
+  .map-new {
+    white-space: normal;
   }
 }
 /* The room, in the middle of the foot (Here.tsx): the shell's small dock, with what goes on in the call. */
@@ -1673,7 +1677,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   font-size: calc(13px * var(--read));
 }
 .map[data-clear] .piece[data-face='row'] .piece-note {
-  font-size: calc(11.5px * var(--read));
+  font-size: calc(13px * var(--read));
 }
 .map[data-clear] :is(.piece-words, .piece > .piece-note) {
   opacity: 1;
@@ -1693,6 +1697,38 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 }
 .map[data-clear] .piece[data-face='side'] .piece-note {
   font-size: 12px;
+}
+/* On the board of the room what is on a card is as large as it can be read too, from as far as a small window has it. */
+.map[data-order='work'][data-small]:not([data-clear], [data-rows]) .piece[data-face='row'] {
+  --read: clamp(1, calc(0.87 / var(--k, 1)), 1.27);
+}
+.map[data-order='work'][data-tiny]:not([data-clear], [data-rows]) .piece[data-face='row'] {
+  --read: clamp(1, calc(0.87 / var(--k, 1)), 1.62);
+}
+.map[data-order='work'][data-small]:not([data-clear], [data-rows]) .piece[data-face='row'] .piece-title {
+  font-size: calc(14.5px * var(--read));
+  line-height: 1.2;
+}
+.map[data-order='work'][data-small]:not([data-clear], [data-rows]) .piece[data-face='row'] .piece-note {
+  font-size: calc(12.5px * var(--read));
+  line-height: 1.25;
+}
+.map[data-order='work'][data-tiny]:not([data-clear], [data-rows]) .piece[data-face='row'] .piece-title {
+  -webkit-line-clamp: 1;
+}
+.map[data-order='work'][data-tiny]:not([data-clear], [data-rows]) .piece[data-called] .piece-note:not(.piece-of) {
+  -webkit-line-clamp: 2;
+}
+.map[data-order='work'][data-small] .piece[data-face='row'] .piece-words {
+  opacity: 1;
+}
+/* The farther it is seen from, the less floor its words have: its name is on one line, and nothing of it is over its pieces. */
+.map[data-clear][data-small][data-order='goals'] .land-title {
+  font-size: 15px;
+  -webkit-line-clamp: 1;
+}
+.map[data-clear][data-small][data-order='goals'] .land-next {
+  margin-top: 0;
 }
 .map[data-small][data-order='goals']:not([data-clear]) .land-title {
   -webkit-line-clamp: 2;

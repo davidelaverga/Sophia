@@ -150,12 +150,13 @@ export const aloneStraight = (island: Island, narrow = false): Land[] =>
 
 /** With the room open and clear a goal is its name and, under it, one strip of all its work, as long as every other's: how far
  * it is, is how much of that is built. What came of it is under that. From straight over them. */
-/** Its name has room for two lines of it, with how far it is and what is next, in a small window too. */
-const STRIP = { w: 372, h: 54, gap: 5, most: 96, name: 112, under: 18, tall: 10 }
+/** Its name has room for two lines of it, with how far it is and what is next; and for one, however low the window (map.css). */
+const STRIP = { w: 372, h: 54, gap: 5, most: 96, name: 126, under: 18, tall: 10 }
 const LEAF = { w: 44, h: 54, gap: 12, most: 6, tall: 9 }
 const CELL = { x: 72, y: 58, cols: 3 }
 /** In the hand two are beside each other, and their names take more of the floor. */
 const IN_HAND = { x: 56, y: 60, cols: 2, name: 186 }
+const UNDER_NAME = 46
 const STANDS: readonly TaskPiece['standing'][] = ['done', 'stopped', 'waiting', 'moving', 'yours', 'planned']
 
 /** What is first of a goal: what waits on this person, what is under way, or what is next; of one that is done, nothing. */
@@ -211,9 +212,12 @@ export function stripsOf(goals: readonly Island[], { open, narrow }: Pick<Asked,
   const is = goals.find((g) => g.id === open)
   const lands = is
     ? aloneStraight(is, narrow)
-    : goals.map((g, i) =>
-        stripAt(g, { x: (i % cols) * (STRIP.w + cell.x), y: Math.floor(i / cols) * (tall + cell.y) }, cell.name),
-      )
+    : goals.map((g, i) => {
+        const at = { x: (i % cols) * (STRIP.w + cell.x), y: Math.floor(i / cols) * (tall + cell.y) }
+        const land = stripAt(g, at, cell.name)
+        // On a phone the first of them come right under the section's name: there is some floor between the two.
+        return narrow && i < cols ? { ...land, box: { ...land.box, top: land.box.top - UNDER_NAME } } : land
+      })
   return {
     ...done({ lands }, { pose: STRAIGHT, most: nearFor(lands.length, 1.12), least: narrow ? 0.34 : 0.5, lens: 2.6 }),
     inside: STRAIGHT,

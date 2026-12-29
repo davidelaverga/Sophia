@@ -59,6 +59,8 @@ export function partsIn(under: HTMLElement) {
       for (const [id, one] of all)
         if (!of.has(id) && !one.goes) all.set(id, { ...one, goes: true, is: { ...one.is, to: home(one.is.at) } })
     },
+    /** Where each of them is by now, and where it goes. */
+    now: (): readonly Sprung[] => [...all.values()].filter((one) => !one.goes).map((one) => one.is),
     /** Whether any of them is still on its way. */
     step: (seconds: number, quick: boolean) => {
       let moves = false

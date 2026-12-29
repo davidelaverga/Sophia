@@ -45,7 +45,7 @@ const underOf = (spot: Spot) => {
 }
 
 /** Whose it is, where what is seen is of all of their projects. */
-const Of = ({ of }: { of: string | undefined }) => of !== undefined && <span className="piece-of">{of}</span>
+const Of = ({ of }: { of: string | undefined }) => of !== undefined && <span className="piece-note piece-of">{of}</span>
 
 const lies = ({ piece, w, h }: Spot) => piece.kind === 'task' || w > h
 

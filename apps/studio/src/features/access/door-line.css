@@ -192,6 +192,10 @@
   .room-stage .door {
     padding: 0;
   }
+  /* The foot is a line higher with it: what goes before the presses, that say it themselves, gives way. */
+  .room-stage:has(.door) .dock-lead {
+    display: none;
+  }
   .door .door-says {
     flex: 1;
   }
@@ -211,5 +215,17 @@
   }
   .shell:has(.map-room .door) .map-people {
     bottom: 180px;
+  }
+}
+/* As narrow as a hand gets, who it is and the answers come first. */
+@media (max-width: 380px) {
+  .door > .round.has-tip {
+    display: none;
+  }
+}
+/* On a short one the foot, with who waits, is half of the window: what the room knows is back once they are answered. */
+@media (max-width: 600px) and (max-height: 720px) {
+  .room-stage:not([data-inked]):has(.door) > .board-said {
+    display: none;
   }
 }
