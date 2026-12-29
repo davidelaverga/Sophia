@@ -2,7 +2,7 @@
 // history of corrected and forgotten notes, an optional typed note and whatever else the panel keeps out of the way. A
 // correction appends and supersedes; forgetting erases the note's text for everyone, with what was derived from it, so
 // it asks first. Each write keeps its Idempotency-Key until the server answers.
-import { Unsure } from '../../app/Unsure.tsx'
+import { Refused, Unsure } from '../../app/Unsure.tsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import type { MissionContext, MissionEntry, MissionReceipt, MissionWithdrawalRequest } from '@sophia/contracts'
@@ -193,13 +193,13 @@ function useMissionWrite<A>(projectId: string, send: (key: string, args: A) => P
 }
 
 /** After no reply: the write may have landed, so the only way on is the retry that reuses its key. */
-function Unconfirmed({ onRetry }: { onRetry: () => void }) {
+export function Unconfirmed({ onRetry, disabled = false }: { onRetry: () => void; disabled?: boolean }) {
   const today = (
-    <button type="button" className="text-button" onClick={onRetry}>
+    <button type="button" className="text-button" disabled={disabled} onClick={onRetry}>
       Not confirmed: try again
     </button>
   )
-  return <Unsure {...{ onRetry, today }} />
+  return <Unsure {...{ onRetry, disabled, today }} />
 }
 
 function CorrectNote({ entry, projectId, identity, onDone }: WriteProps & { onDone: () => void }) {
@@ -237,7 +237,7 @@ function CorrectNote({ entry, projectId, identity, onDone }: WriteProps & { onDo
         Cancel
       </button>
       {controls.canRetry && <Unconfirmed onRetry={() => void retry()} />}
-      {write.state.status === 'rejected' && <Tag tone="rose">{write.state.error.message}</Tag>}
+      {write.state.status === 'rejected' && <Refused>{write.state.error.message}</Refused>}
     </span>
   )
 }
@@ -316,7 +316,7 @@ export function Forget({ entry, projectId, identity }: WriteProps) {
         }}
       />
       {controls.canRetry && <Unconfirmed onRetry={() => void write.retry()} />}
-      {write.state.status === 'rejected' && <Tag tone="rose">{forgetRefusal(write.state.error)}</Tag>}
+      {write.state.status === 'rejected' && <Refused>{forgetRefusal(write.state.error)}</Refused>}
     </>
   )
 }
@@ -369,7 +369,7 @@ export function AddNote({ projectId, identity }: Omit<Props, 'ctx' | 'me' | 'nam
         Add note
       </button>
       {controls.canRetry && <Unconfirmed onRetry={() => void retry()} />}
-      {write.state.status === 'rejected' && <Tag tone="rose">{write.state.error.message}</Tag>}
+      {write.state.status === 'rejected' && <Refused>{write.state.error.message}</Refused>}
     </div>
   )
 }

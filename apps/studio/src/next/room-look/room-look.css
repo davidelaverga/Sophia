@@ -753,6 +753,7 @@
 :root[data-next-room][data-theme]
   :is(
     .unsure,
+    .goal-note-refused,
     .plan-ask-said:is([data-state='conflict'], [data-state='unknown'], [data-state='denied']),
     .contribution:is([data-pending='unknown'], [data-pending='failed']) .contribution-pending
   ) {

@@ -13,7 +13,7 @@ export interface HerNow {
   /** How many times something went well, or was tried again. */
   glad: number
   tried: number
-  /** Something was just lost. */
+  /** Something was just lost, or refused. */
   lost: boolean
   /** It is still in front of the person as it was, and hasn't been set right. */
   troubled: boolean
@@ -50,6 +50,8 @@ const nearNow = (unread: boolean): Near => {
 const TROUBLED = 2200
 /** So often it is looked whether what was pressed for it is still there. */
 const LOOKS = 500
+/** What was pressed can be gone as it is said how it went: it is in front of the person as long as what it was in is. */
+const HELD_IN = '.side-panel, .map-side, .hb-piece, [role="dialog"], form'
 /** What answers at once isn't worked at: it would only flicker. */
 const AFTER = 180
 
@@ -73,6 +75,8 @@ export const readsSeen = (client: QueryClient): (() => void) =>
 let stops: (() => void) | null = null
 function follow(): () => void {
   let [lost, looks]: (ReturnType<typeof setTimeout> | undefined)[] = []
+  /** What each press was in, as it was pressed. */
+  const heldIn = new WeakMap<HTMLElement, HTMLElement>()
   const over = () => {
     clearInterval(looks)
     if (now.troubled) set({ troubled: false })
@@ -86,17 +90,24 @@ function follow(): () => void {
     onGoing(({ by, asked, is }) => {
       if (is === 'slow' || is === 'waits') return
       on = Math.max(0, on + (is === 'works' ? 1 : -1))
-      if (is === 'works') return works()
+      if (is === 'works') {
+        if (by) heldIn.set(by, by.closest<HTMLElement>(HELD_IN) ?? by)
+        return works()
+      }
       // What nobody pressed, as that something was seen, isn't felt.
-      if (!asked || is === 'refused') return set({ works: atWork() })
+      if (!asked) return set({ works: atWork() })
       if (is === 'done') {
         over()
         return set({ works: atWork(), glad: now.glad + 1, lost: false })
       }
+      // Lost or refused, it isn't done: it is with her for as long as it is in front of the person.
+      const held = (by && heldIn.get(by)) ?? null
       clearTimeout(lost)
-      clearInterval(looks)
-      if (by) looks = setInterval(() => !(by.isConnected && by.checkVisibility()) && over(), LOOKS)
-      set({ works: atWork(), lost: true, troubled: by !== null })
+      if (held) {
+        clearInterval(looks)
+        looks = setInterval(() => !(held.isConnected && held.checkVisibility()) && over(), LOOKS)
+      }
+      set({ works: atWork(), lost: true, troubled: held !== null || now.troubled })
       lost = setTimeout(() => set({ lost: false }), TROUBLED)
     }),
   ]

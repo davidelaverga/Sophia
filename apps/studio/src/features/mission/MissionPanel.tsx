@@ -3,7 +3,7 @@
 // history of notes and decisions. It reads the same MissionContext Sophia reads by voice. It is not a form: nothing
 // here must be typed for the conversation to work, and an empty field is one plain line, not an empty card. It
 // refreshes with the project's events (the snapshot cursor) and after each write.
-import { Unsure } from '../../app/Unsure.tsx'
+import { Refused, Unsure } from '../../app/Unsure.tsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { MissionContext, MissionEntry, MissionFrame, MissionReceipt } from '@sophia/contracts'
@@ -30,7 +30,7 @@ import {
   type RoomSupportState,
 } from './mission-view.ts'
 import { WORDS } from './brief-words.ts'
-import { AddNote, MoreNotes, NewestNotes } from './MissionNotes.tsx'
+import { AddNote, MoreNotes, NewestNotes, Unconfirmed } from './MissionNotes.tsx'
 import { DoneHere } from '../studio/DoneHere.tsx'
 
 interface Props {
@@ -402,19 +402,13 @@ function EditDirection(props: DirectionProps) {
         <button type="button" className="text-button" disabled={!controls.canSubmit} onClick={close}>
           Cancel
         </button>
-        {controls.canRetry && (
-          <Unsure
-            disabled={waitingForSelection}
-            onRetry={() => void retry()}
-            today={
-              <button type="button" className="text-button" disabled={waitingForSelection} onClick={() => void retry()}>
-                Not confirmed: try again
-              </button>
-            }
-          />
-        )}
+        {controls.canRetry && <Unconfirmed disabled={waitingForSelection} onRetry={() => void retry()} />}
       </div>
-      {write.state.status === 'rejected' && <p role="status">{write.state.error.message}</p>}
+      {write.state.status === 'rejected' && (
+        <p role="status" className="unsure">
+          {write.state.error.message}
+        </p>
+      )}
     </div>
   )
 }
@@ -560,7 +554,7 @@ function Proposal(props: PartProps & Focus & { onAnswered: Answered }) {
             }
           />
         )}
-        {decide.state.status === 'rejected' && <Tag tone="rose">{decide.state.error.message}</Tag>}
+        {decide.state.status === 'rejected' && <Refused>{decide.state.error.message}</Refused>}
       </p>
     </div>
   )
@@ -639,7 +633,7 @@ function NoteConsent({ ctx, projectId, identity }: PolicyProps) {
           Turn on
         </button>
       )}
-      {error && <Tag tone="rose">{error}</Tag>}
+      {error && <Refused>{error}</Refused>}
     </div>
   )
 }
@@ -658,7 +652,7 @@ function CaptureOff({ ctx, projectId, identity }: PolicyProps) {
       <button type="button" className="text-button" onClick={() => void turnOff()}>
         Turn note capture off
       </button>
-      {error && <Tag tone="rose">{error}</Tag>}
+      {error && <Refused>{error}</Refused>}
     </div>
   )
 }

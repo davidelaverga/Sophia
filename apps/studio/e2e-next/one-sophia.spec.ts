@@ -226,8 +226,16 @@ test('what a press lost stays with her until it is set right, on Home and in a p
   await expect(page.locator('.unsure')).toHaveText('We couldn’t confirm it was saved. Try again: it’s safe.')
   await page.waitForTimeout(3000)
   expect(await seen(page)).toEqual(['light troubled'])
+  // Tried again and refused, it is with her all the same.
   await page.evaluate(() => void Object.assign(window, { mended: true }))
   await page.locator('.unsure').getByRole('button', { name: 'Try again' }).click()
-  await expect(page.locator('.unsure')).toHaveCount(0)
+  await expect(page.locator('.unsure')).toHaveText('That didn’t go through. Try again.')
+  await page.waitForTimeout(3000)
+  expect(await seen(page)).toEqual(['light troubled'])
+  // Until it is set right, or one leaves it behind.
+  await page
+    .getByRole('button', { name: /^Close/ })
+    .first()
+    .click()
   await expect.poll(() => seen(page), { timeout: 15_000 }).toEqual(['light calm'])
 })
