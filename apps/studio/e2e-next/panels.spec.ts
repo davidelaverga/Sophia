@@ -223,7 +223,8 @@ test('panels · Home steps aside, each piece of it, and is where it was after', 
   await page.keyboard.press('Escape')
   await page.mouse.move(640, 400)
   await expect.poll(pieces, { timeout: 4000 }).toEqual(before)
-  expect(await page.locator('.hb [data-moves][style*="scale"]').count()).toBe(0)
+  // Where it was, to the pixel, it still settles for a moment; then nothing of the way is left on it.
+  await expect(page.locator('.hb [data-moves][style*="scale"]')).toHaveCount(0)
 })
 
 test('panels · what one pressed becomes the title: it sets out from its row', async ({ page }) => {
