@@ -78,8 +78,8 @@ of it is made from what is there, and what stands out in that and what else ther
 ## Into the project’s room
 
 `make/goes-along.ts` keeps a picture of what was open where it was, over both places, as the one goes and the other comes; `Arrives.tsx` takes it to its place on the board once the
-board has it, and there it is the board’s (request 14’s making, ready). What she was saying is finished in the room, to that person alone (`InRoom.tsx`), and then their own talk is
-over: the room’s is another one. Nothing of the talk, the letter or the week is asked for from there.
+board has it, and there it is the board’s (request 14’s making, ready). What she was saying is finished in the room, to that person alone, and there their own talk goes on
+until they hang up or join the call, where the room’s is another one (`next/room/InRoom.tsx`, sophia-in-projects.md). Nothing of the talk, the letter or the week is asked for from there.
 
 On a phone the board was only written on in the call, so whatever was made had an empty board there. It is written on now as soon as something that was made has it.
 

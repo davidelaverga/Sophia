@@ -6,6 +6,7 @@ import { looksAt, type Looks } from '../src/next/self/elsewhere.ts'
 import { set } from '../src/next/self/store.ts'
 import { at, goesOn, HOME, isHome, stays } from './self-home-at.ts'
 import { doesOnHome, marks, opensProject, undoes } from './self-home-does.ts'
+import { asksInProject } from './self-in-project.ts'
 import { act, hears, nudge, pause, tells, thinks, type Cues, type Going } from './self-act.ts'
 
 const to =
@@ -99,8 +100,10 @@ const asked =
     await hears(line, a)
     await then(a)
   }
-/** What she is asked aloud, one after another: of her day (`self=day`), or to do (`self=do`). */
-const SCRIPTS: Readonly<Record<'day' | 'do', readonly Step[]>> = {
+/** Into the project, and there. */
+const GOES: readonly Step[] = [asked('k5', (a) => opensProject('Onboarding pilot', a)), asksInProject]
+/** What she is asked aloud, one after another: of her day (`self=day`), or to do (`self=do`), of which only the last part is to go into a project (`self=goes`). */
+const SCRIPTS: Readonly<Record<'day' | 'do' | 'goes', readonly Step[]>> = {
   day: [
     asked('d1', (a) => reads('today', a, 'd2', DAY)),
     asked('d3', (a) => reads('notes', a, 'd4', NOTES)),
@@ -109,11 +112,8 @@ const SCRIPTS: Readonly<Record<'day' | 'do', readonly Step[]>> = {
       await saysYes(a)
     }),
   ],
-  do: [
-    asked('k1', (a) => marks('Send Ana the two contracts', a)),
-    asked('k3', undoes),
-    asked('k5', (a) => opensProject('Onboarding pilot', a)),
-  ],
+  do: [asked('k1', (a) => marks('Send Ana the two contracts', a)), asked('k3', undoes), ...GOES],
+  goes: GOES,
 }
 let said = 0
 export const talksOfHome = (which: keyof typeof SCRIPTS): (() => void) =>

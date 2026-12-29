@@ -292,16 +292,43 @@ export const LINES = {
     loud: 'AFVXZSECFPQSRPQLEORRSSPGOPRHMMMLFDHKQQOOLLMKGBEKJGCAAA',
   },
   k6: {
-    text: 'Opening it. I stop listening there: it’s your team’s space.',
-    dur: 3.5,
-    at: [0.0, 0.34, 0.64, 0.9, 1.12, 1.54, 1.98, 2.5, 2.5, 2.96],
-    loud: 'ARWYSFBPURSSSQOOOJBBAAAAAACSSSKJJCTZUUEAHNRPJJJQNMKKIJIHHIIICAAAAAAAADWNFLKRRICLFPTSSSPLKHANPKIGEEGHIGCAA',
+    text: 'Opening it. I’ll come with you: only you will hear me.',
+    dur: 3.05,
+    at: [0.0, 0.38, 0.68, 1.18, 1.28, 1.44, 1.7, 2.14, 2.3, 2.42, 2.6],
+    loud: 'AALYYVJAGYRUTSQOOPIASMEAAAAAACYZYQCGJMTXTVVRDEFMLKIJGBBAAABXYWVWXVVSPRUKOQJFFOQPNLJHGFFEBAAA',
   },
   k7: {
     text: 'It’s too late to undo it: everyone in the project sees it as done.',
     dur: 3.8,
     at: [0.0, 0.14, 0.28, 0.58, 0.74, 1.04, 1.56, 1.96, 2.24, 2.28, 2.64, 2.96, 3.16, 3.26],
     loud: 'ARWEKPJCOIUSPMTTSPJBALFOHKOOPPNELPMKKIFCBBAAAAAAAAAAASYZLJTUTRVWTUTSRPCDDJQPPMFIKOMDBHJJJOOQNJMNKOLHICHQKIGEFGDAAA',
+  },
+  pr1: {
+    text: 'What’s waiting on me here?',
+    dur: 1.49,
+    at: [0.0, 0.26, 0.44, 0.76, 0.86],
+    loud: 'AJLUYTFHRKESZVTMDNKONOOONNOMGEKOOQPNMJHECBAAA',
+  },
+  pr2: {
+    text: 'Three things. First, hand the checklist to the new admin: another task can’t begin without it. Then try the new help panel, and send Ana the two contracts.',
+    dur: 9.94,
+    at: [
+      0.0, 0.33, 0.92, 1.45, 1.73, 1.96, 2.5, 2.67, 2.9, 3.13, 3.51, 3.95, 4.23, 4.56, 4.89, 5.32, 5.7, 5.98, 6.21,
+      6.44, 6.67, 6.95, 7.49, 7.71, 7.99, 8.22, 8.45, 8.68,
+    ],
+    loud: 'AABEKQSRSKBCTROLJIJMJHKKEAAAAAAAAAAAABCDSZVSQMILKGGCAABCESUUUUSSKDMKOQJACJONKGJJBLMHNRQRQQNHMLLNHCIIGGGJJCAAAAAAAAAAAALUWUVWQOURJHKHJQQQPKLLGAAGDHSQOIEDGQKEFSQPONNMMGBNOPQOHKHFBCDAAAAAAAAAAAAAAAFKTXWWWQMHMTTTTSISUUVUTPIHLUTOCABFILKKIKKKKKHCAAISUOROMUTTWURMKPQSRSSKIREBOHNSMCFENNOOMHGGJJGEDAAEIKKFAAA',
+  },
+  pr3: {
+    text: 'And where’s the report on support tickets?',
+    dur: 2.24,
+    at: [0.0, 0.18, 0.46, 0.5, 0.78, 1.1, 1.36],
+    loud: 'AEQTUTNQWZYVNMGDQMNSMBDDJRRQOGLINMMLKLKJBDGOPOICFJLKCGILKGBBHIIGCAAA',
+  },
+  pr4: {
+    text: 'Here it is. Support tickets in the pilot: 41 tickets, three themes.',
+    dur: 4.65,
+    at: [0.0, 0.16, 0.28, 0.68, 1.14, 1.52, 1.76, 1.82, 2.48, 2.94, 3.66, 3.82],
+    loud: 'ABDMVUUUQQTTTRNKIKKGCAAAAAAABGLSOCEEVZSJCHJQLBLRJBKJOPNOGEGITPMKIJKLGABAAAAAAAAAABCLWWVQRQRPPWTRSPKFOHBKNMGBHKJDAAGJPRPPEBAMSSPKIHHGGHJIFAAA',
   },
   k8: {
     text: 'Which one?',

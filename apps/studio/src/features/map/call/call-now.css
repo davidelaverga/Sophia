@@ -517,6 +517,7 @@
   .map:has(.mini-dock[data-live]) .map-field:not(:focus-within, [data-open]) {
     right: 102px;
     bottom: calc(var(--floor) + 4px);
+    left: auto;
     width: auto;
   }
   .map:has(.mini-dock[data-live]) .map-field:not(:focus-within, [data-open]) .map-field-box {

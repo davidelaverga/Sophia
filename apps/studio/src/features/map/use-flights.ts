@@ -6,6 +6,7 @@ import { aimAt, inShot, PHONE, viewOf } from './aim.ts'
 import { landInSight, type Camera, type Pose, type View } from './camera.ts'
 import type { Way } from './cross.ts'
 import type { Found } from './find.ts'
+import { useShowsHers } from './hers-sight.ts'
 import { boxAround, type Box, type Chart, type Spot } from './map-layout.ts'
 import type { Rows } from './order-rows.ts'
 import { useCamera, type Flying, type Look } from './use-camera.ts'
@@ -92,10 +93,10 @@ const ROUND = {
   figures: { head: 116, foot: FIGURES },
   phone: { head: 138, foot: 132 },
 }
-/** As high as its line is, with what is between it and the next. */
-const DOOR = 46
-const roundOf = (w: number, figures: boolean, door: boolean) =>
-  w < PHONE ? { ...ROUND.phone, foot: ROUND.phone.foot + (door ? DOOR : 0) } : figures ? ROUND.figures : ROUND.desk
+/** A phone's bar is one line, and two with whoever waits at the door, in the call, or as one talks with Sophia: it has room for them from the first, so that
+ * nothing of the section moves for any of it. A list goes on as far as the two. */
+const ROWS = 104
+const roundOf = (w: number, figures: boolean) => (w < PHONE ? ROUND.phone : figures ? ROUND.figures : ROUND.desk)
 /** A page among the rows of a list. */
 const LISTED = { wide: 560, less: 20 }
 /** Between a section's name and the first of its list: a phone has her light over it. */
@@ -118,30 +119,25 @@ interface Over {
   round: boolean
   /** It is a list, with this much of the stage. */
   list: Rows | undefined
-  /** On a phone who is at the door is one more line of the foot. */
-  door: boolean
+  /** What stands in it goes down to its foot, where one talks with Sophia: that is left free of it from the first, so that nothing moves for a talk. */
+  deep: boolean
 }
 
+/** So much of the window a talk takes over the bar (next/room), and no more of a low one than that. */
+const TALK = { over: 60, tall: 118, most: 0.15 }
+const talkRoom = (h: number) => TALK.over + Math.min(TALK.tall, h * TALK.most)
+
 /** A list from under the section's name to what is at the window's foot, and nothing of it seen past either. */
-function listView(
-  { w, h }: Size,
-  { left, wide }: Rows,
-  { figures, door }: Pick<Over, 'figures' | 'door'>,
-): Pick<View, 'clear' | 'sight'> {
-  const { head, foot } = roundOf(w, figures, door)
-  const top = head + underName(w)
+function listView({ w, h }: Size, { left, wide }: Rows, figures: boolean): Pick<View, 'clear' | 'sight'> {
+  const { head, foot: over } = roundOf(w, figures)
+  const [top, foot] = [head + underName(w), w < PHONE ? ROWS : over]
   return { clear: { left, right: w - left - wide, top, bottom: foot }, sight: { from: top - 10, to: h - foot } }
 }
 
 /** What a page may take of the stage: all that nothing at its head or its foot is over. */
-export const freeOf = (
-  size: Size | null,
-  figures: boolean,
-  listed: boolean,
-  door = false,
-): Size & { wide?: number } => {
+export const freeOf = (size: Size | null, figures: boolean, listed: boolean): Size & { wide?: number } => {
   const { w, h } = size ?? FIRST
-  const { head, foot } = roundOf(w, figures, door)
+  const { head, foot } = roundOf(w, figures)
   // Among the rows of a list it is as wide as they leave it, and goes out with them at both ends.
   return listed ? { w, h: h - head - foot - underName(w) - LISTED.less, wide: LISTED.wide } : { w, h: h - head - foot }
 }
@@ -152,23 +148,23 @@ const longer = ({ w, h }: Size, lens: number | undefined): Pick<View, 'tall'> =>
   lens === undefined ? {} : { tall: Math.max(h, w * 0.6) * lens }
 
 function clearOf(
-  { w, clear }: View,
-  { round, door, foot }: Pick<Over, 'round' | 'door'> & { foot: number },
+  { w, h, clear }: View,
+  { round, deep, foot }: Pick<Over, 'round' | 'deep'> & { foot: number },
 ): Pick<View['clear'], 'top' | 'bottom'> {
-  if (w < PHONE) return { top: Math.max(clear.top, HEAD), bottom: Math.max(clear.bottom + (door ? DOOR : 0), FOOT) }
-  return { top: round ? BAR : clear.top, bottom: Math.max(clear.bottom, foot) }
+  if (w < PHONE) return { top: Math.max(clear.top, HEAD), bottom: Math.max(clear.bottom, FOOT) }
+  return { top: round ? BAR : clear.top, bottom: Math.max(clear.bottom, foot, deep ? talkRoom(h) : 0) }
 }
 
-export function useView(size: Size | null, { panel, page, rows, flat, figures, pose, lens, round, list, door }: Over) {
+export function useView(size: Size | null, { panel, page, rows, flat, figures, pose, lens, round, list, deep }: Over) {
   return useMemo((): View => {
     const free = { ...viewOf(size ?? FIRST, { panel, rows }), ...longer(size ?? FIRST, lens) }
     if (!pose) return { ...free, flat }
-    if (list) return { ...free, flat, pose, ...listView(size ?? FIRST, list, { figures, door }) }
-    const { head, foot } = roundOf(free.w, figures, door)
+    if (list) return { ...free, flat, pose, ...listView(size ?? FIRST, list, figures) }
+    const { head, foot } = roundOf(free.w, figures)
     if (page) return { ...free, flat, pose, clear: { left: 0, top: head, right: 0, bottom: foot } }
     // What is read in a section stays clear of its name, which a phone has lower, and of what is at the window's foot.
-    return { ...free, flat, pose, clear: { ...free.clear, ...clearOf(free, { round, door, foot }) } }
-  }, [size, panel, page, rows, flat, figures, pose, lens, round, list, door])
+    return { ...free, flat, pose, clear: { ...free.clear, ...clearOf(free, { round, deep, foot }) } }
+  }, [size, panel, page, rows, flat, figures, pose, lens, round, list, deep])
 }
 
 /** Seen whole, it stays whole: a goal that joins, or work that is read in after it, is brought into sight. */
@@ -261,6 +257,7 @@ export function useFlights(flight: Flight): Strayed {
     () => opened.current && where.at === 'all' && !strayed && !lookingFor,
     () => camera.to(target.current()),
   )
+  useShowsHers(flight, camera)
   const whole = () => {
     setStrayed(false)
     camera.to(all)

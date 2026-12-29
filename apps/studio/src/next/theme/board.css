@@ -3,7 +3,8 @@
    day and in the evening: the one sheet of theirs that holds any (guards.test.ts). In the evening the day goes down with the
    hour, and what comes first is what the lamp is on: it is still paper, and warm. */
 [data-next].vh-home[data-boards],
-.places[data-face] {
+.places[data-face],
+.ht[data-room] {
   --hb-sky: linear-gradient(#f4f5f7, #e9ebef);
   --hb-ground: #e9ebef;
   --hb-ink: #17161c;
@@ -116,7 +117,8 @@
 /* At night. What the page itself is drawn by then is with everything else's (night.css). The ground is the deepest there is, a piece lies nearer the
    light, and what comes first is the one the lamp is on: the same dark, lit from her corner. */
 [data-next].vh-home[data-boards][data-evening],
-.places[data-face][data-evening] {
+.places[data-face][data-evening],
+.ht[data-room][data-evening] {
   --hb-sky:
     radial-gradient(120% 62% at 50% 0%, #1c1e27, transparent 72%), linear-gradient(#121318, #131318 62%, #17161a);
   --hb-ground: #17161a;

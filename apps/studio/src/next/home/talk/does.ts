@@ -143,6 +143,15 @@ function does(is: Asked): void {
   }
 }
 
+/** The project that is asked for by its name, opened by its own line; null where none is. For whoever tells the talk what goes on, too. */
+export function opensNamed(text: string): string | null {
+  const projects = rowsOf('project').map(({ name }) => name)
+  const is = asked(text, { tasks: [], projects, marked: false })
+  if (is?.does !== 'opens') return null
+  IS.project(is.name)
+  return is.name
+}
+
 /** What was written is done here, and isn't sent: true. Anything else is for her: false. */
 export function takes(text: string): boolean {
   if (directorNow() !== null || !document.querySelector('.hb')) return false

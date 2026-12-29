@@ -17,13 +17,26 @@ let now: Pressable | null = null
 export function offer(next: Pressable | null): void {
   now = next
 }
-/** The middle of what has that key on the board, in metres of the room: for whoever shows how it is pressed. */
-export function whereIs(key: RegExp): { x: number; y: number; z: number } | null {
-  const row = now?.rows.find((r) => key.test(r.key))
+interface InRoom {
+  x: number
+  y: number
+  z: number
+}
+/** So far along the row that is meant, 0…1, in metres of the room. */
+function rowOn(is: (key: string) => boolean, along: number): InRoom | null {
+  const row = now?.rows.find((r) => is(r.key))
   if (!now || !row) return null
   const { w, h } = now.size
-  const [across, down] = [(row.x + row.w / 2) / w, (row.y + row.h / 2) / h]
+  const [across, down] = [(row.x + row.w * along) / w, (row.y + row.h / 2) / h]
   return { x: (across - 0.5) * BOARD.w, y: BOARD.y, z: BOARD.z + (0.5 - down) * BOARD.h }
+}
+/** The middle of what has that key on the board: for whoever shows how it is pressed. */
+export const whereIs = (key: RegExp): InRoom | null => rowOn((one) => key.test(one), 0.5)
+/** Where the line of just that key begins and ends. */
+export function endsOf(key: string): readonly [InRoom, InRoom] | null {
+  const is = (one: string) => one === key
+  const [from, to] = [rowOn(is, 0), rowOn(is, 1)]
+  return from && to && [from, to]
 }
 
 /** Where a way from the eye comes to the board, in its own pixels. Pure. */

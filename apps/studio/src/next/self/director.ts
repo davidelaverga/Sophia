@@ -39,6 +39,8 @@ export interface Director {
   joins: () => void
   /** A picture was brought, and where it was let go; without it nothing can be. */
   brings?: (file: File, at: Point | null) => void
+  /** What was written to her in a project is hers to answer; without it only what the project's own records say is (next/room). */
+  inProject?: (text: string) => void
   /** What the person said that a part of something comes from, in their words. */
   from: (part: string) => string | null
 }

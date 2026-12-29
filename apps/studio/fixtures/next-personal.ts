@@ -78,7 +78,7 @@ const NOTHING_ELSE: Readonly<Record<string, () => Promise<Response>>> = {
 export function startPersonal(fx: ReadonlySet<string>) {
   const [on, opened] = [fx.has('map'), Date.now()]
   let epoch = 1
-  const which = ['tonight', 'first', 'taste', 'many', 'day', 'do', 'table'].find((one) => fx.has(`self=${one}`))
+  const which = ['tonight', 'first', 'taste', 'many', 'day', 'do', 'goes', 'table'].find((one) => fx.has(`self=${one}`))
   // `self=live`: the same place with the real Sophia, asked by a server on this computer (live-self.ts, live/server.mjs).
   const live = fx.has('self=live')
   const self = which || live || fx.has('self') ? new SelfServer(fx, space(opened)) : null

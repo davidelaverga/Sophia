@@ -25,7 +25,7 @@ The rule is one: **what the person can see or press there can be asked for; and 
 | What one has: the day, notes, projects, what waits | Its piece comes first, and is read from there. It stays first until something else is asked, or the talk is over |
 | One of the things that wait | It comes first, as if it was pressed |
 | To do something that can be undone: a task marked as done | It is done at once by its own ring, and «Undo» is where it always is, pressed or asked for. Asked for later than it can be, she says that it can't |
-| To open a project, or a task | She goes to its line and that is pressed. Before that she says that she stops listening there: it is the team's |
+| To open a project, or a task | She goes to its line and that is pressed. Before that she says that she comes along, and that only they will hear her there ([sophia-in-projects.md](sophia-in-projects.md)) |
 | To do something that can't, or that others see | She goes to the button, says what comes of it, and waits for a yes. Then that same button is pressed, and she says it is done once it is told so, never before |
 | Something to be made | It is made as the first piece of the board |
 | Anything else | It is answered at the foot of the page, and the board is as it was |
@@ -80,7 +80,7 @@ wide and as high on the way as it is then, so that what is in it is read all the
 
 - What she may know of the work on Home when she is spoken to there, and do of it: today she has the person's own talk and notes, and nothing of their projects (BACKEND_REQUESTS, 21).
 - Whether a yes said aloud is enough for what can't be taken back, or it has to be pressed: whoever is in the room can say it. Here both are taken, and nothing leaves the page.
-- What a talk is in a project, once one is in it by voice: there she is the team's, and who hears what is said to her has to be seen before one speaks.
+- Whether a talk of one's own goes on in a project, as it does here since 29 December 2026: it is that person's alone, says so, and is over as they join the call.
 - By words alone what is said brings nothing forward on the board, as what one writes does: it brought the wrong things. It is whoever understood it that says which piece it is of.
 
 ## Checked

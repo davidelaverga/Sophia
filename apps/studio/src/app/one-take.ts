@@ -18,8 +18,8 @@ const KINDS: readonly Kind[] = ['board', 'face', 'room']
 const TAKES = { aside: 520, melts: 300, turns: 200 }
 const AWAY = 'cubic-bezier(0.3, 0, 0.5, 1)'
 const OUT = 'cubic-bezier(0.3, 0.6, 0.4, 1)'
-/** What a copy has nothing of: it would be seen empty. */
-const EMPTY = 'video, iframe, script, .keys-tip'
+/** What a copy has nothing of: it would be seen empty; nor of Sophia, where she isn't at her place but goes on from there by herself. */
+const EMPTY = 'video, iframe, script, .keys-tip, canvas[data-elsewhere]'
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const px = (n: number) => `${n.toFixed(1)}px`

@@ -68,7 +68,7 @@ test('before one joins, the button says what one joins and with whom, and how on
     [1440, 'Join the call with Lucía and 2 more'],
     // Their names give way before the words of the microphone do.
     [1024, 'Join the call with 3 people'],
-    [390, 'Join the call with Lucía and 2 more'],
+    [390, 'Join the call'],
   ] as const) {
     const join = await before(page, width, HERE)
     await expect(join).toHaveAccessibleName(says)

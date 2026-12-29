@@ -156,11 +156,11 @@ const Opens =
       )
     : null
 
-// What Sophia still says to the one who comes from their own space (docs/plans/one-table.md): the pilot's, and its own chunk.
+// Sophia with the person in a project, and nobody else's (docs/plans/sophia-in-projects.md): the pilot's, and its own chunk.
 const InRoom =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() =>
-        import('../../next/self/InRoom.tsx')
+        import('../../next/room/InRoom.tsx')
           .then((m) => ({ default: m.InRoom }))
           .catch(() => ({ default: () => null })),
       )
@@ -254,7 +254,7 @@ function UnderTheBar({ shell, loaded, blocked, room, snapshot }: UnderProps) {
       />
       {InRoom && NEXT && !blocked && !shell.background && (
         <Suspense fallback={null}>
-          <InRoom />
+          <InRoom view={view} inCall={callOn(room, shell.joinOnOpen ?? false)} onShow={onShow} />
         </Suspense>
       )}
       {open ? (

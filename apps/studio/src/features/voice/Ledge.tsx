@@ -28,8 +28,8 @@ interface Foot {
 const ROOM: Foot = {
   stage: '.room-stage',
   main: '.dock',
-  on: ['.room-tools', '.panel-toggles'],
-  out: '.toast[data-shown], .new-version, [data-rises], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools :is(.furnish, .ways-said), .now-news, .now-out, .dock-wrap > :is(.dock-note, .sophia-looking), .dock-wrap .door, .door-list, .made-ask, .made-under, .made-said[data-doing="uses"], .in-room',
+  on: ['.room-tools', '.panel-toggles', '.ht[data-on-bar]'],
+  out: '.toast[data-shown], .new-version, [data-rises], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools :is(.furnish, .ways-said), .now-news, .now-out, .dock-wrap > :is(.dock-note, .sophia-looking), .dock-wrap .door, .door-list, .made-ask, .made-under, .made-said[data-doing="uses"]',
   pressed: '.dock :is(button, a), .panel-toggles button, .room-furnishes button',
   mark: 'data-ledge',
   line: {
@@ -44,7 +44,8 @@ const ROOM: Foot = {
 const SECTION: Foot = {
   stage: '.map',
   main: '.map-as',
-  on: ['.map-room', '.map-room .now', '.map-room .door', '.map-field-box'],
+  // On a phone a talk with Sophia is on it too, in place of what is there otherwise (next/room/in-room.css).
+  on: ['.map-room', '.map-room .now', '.map-room .door', '.map-field-box', '.ht[data-on-bar]'],
   out: '.toast[data-shown], .new-version, [data-rises], .keys-tip, .door-list, .now-news, .map-offers, .made-under, .map-room .dock-notes > *',
   pressed: '.map-as > button, .map-room button',
   mark: 'data-foot',

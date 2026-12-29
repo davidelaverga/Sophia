@@ -1,8 +1,8 @@
-// The foot of Home while one talks there: it grows and shrinks as what is said does, and the page has as much room under what is on it. And the focus
+// The foot of Home, or of a project, while one talks there: it grows and shrinks as what is said does, and the page has as much room under what is on it. And the focus
 // stays in it as one begins to talk, or hangs up: what was pressed isn't there any more.
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
-const PAGE = '.vh-home'
+const PAGE = '.vh-home, .map, .room-stage'
 const ROOM = '--ht-foot'
 
 export function useFoot(talks: boolean) {

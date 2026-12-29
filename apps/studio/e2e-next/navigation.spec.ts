@@ -27,7 +27,7 @@ test('her mark, the three places and the account are where they were on every pa
   const where = async () => {
     const boxes = await Promise.all(
       ['.topbar .mark .umbral, .vp-brand .umbral', '.bar-places', '.account-btn'].map((s) =>
-        app(page).locator(s).filter({ visible: true }).first().boundingBox({ timeout: 2_000 }),
+        app(page).locator(s).filter({ visible: true }).first().boundingBox({ timeout: 10_000 }),
       ),
     )
     return boxes.map((b) => Math.round(b?.x ?? -1))

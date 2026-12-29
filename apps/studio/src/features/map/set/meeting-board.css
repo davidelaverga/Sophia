@@ -20,7 +20,7 @@
    talked of. */
 .room-stage:not([data-inked]) > .board-said {
   position: absolute;
-  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 28px);
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + var(--knock, 0px) + 28px);
   left: 50%;
   z-index: 3;
   display: grid;
@@ -140,4 +140,10 @@
   line-height: 18px;
   transform-origin: 0 0;
   pointer-events: none;
+}
+/* Whoever comes to the door has their line in the foot: with height for it, it is left its room from the first, and nothing moves as they knock. */
+@media (max-width: 600px) and (min-height: 760px) {
+  .room-stage:not(:has(.door)) {
+    --knock: 48px;
+  }
 }

@@ -9,6 +9,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import { useMedia } from '../../app/useMedia.ts'
 import { comesFor, type Came } from '../../app/came.ts'
+import { useNight } from '../../app/night.ts'
 import { useNow } from '../../app/use-now.ts'
 import { useMaking } from '../personal/face/making.ts'
 import { dayOf, type Day, type Mine } from '../map/day.ts'
@@ -163,7 +164,8 @@ function useEnter(
 ) {
   // Whoever is here came for nothing yet.
   useEffect(() => comesFor(null), [])
-  useEffect(() => seatsAhead(projects.map((p) => p.projectId)), [projects])
+  const night = useNight()
+  useEffect(() => seatsAhead(projects.map((p) => p.projectId)), [projects, night])
   const into = (why: For) => (projectId: string, from: HTMLElement) => {
     const at = projects.findIndex((p) => p.projectId === projectId)
     comesFor(whyOf(why, projects[at], changed[at] ?? NONE))

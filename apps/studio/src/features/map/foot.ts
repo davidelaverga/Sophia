@@ -37,18 +37,6 @@ export function haveDoor(next: HTMLElement | null): void {
   door = next
   for (const tell of told) tell()
 }
-/** Someone is at it, and it is said there: on a phone it is one more line of the foot, that the page leaves room for. */
-let knocks = false
-export function tellKnocks(is: boolean): void {
-  knocks = is
-  for (const tell of told) tell()
-}
-export const useKnocks = (): boolean =>
-  useSyncExternalStore(
-    listen,
-    () => knocks,
-    () => false,
-  )
 export const useDoor = (): HTMLElement | null =>
   useSyncExternalStore(
     listen,

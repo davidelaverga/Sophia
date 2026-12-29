@@ -4,7 +4,6 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { LobbyEntry } from '@sophia/contracts'
 import { ConfirmButton, Icon, Tip } from '@sophia/ui'
 import { initialOf } from '../../app/profile.ts'
-import { tellKnocks } from '../map/foot.ts'
 import { knockNote } from './access-view.ts'
 import { useNotifyOffer } from './notify-offer.ts'
 import { waitedFor } from './waited.ts'
@@ -181,14 +180,6 @@ function Says({ blocked, ...props }: DoorLineProps & { blocked: boolean }) {
   )
 }
 
-/** The page leaves it its room while it is there (use-flights.ts, on a phone). */
-function useKnocking() {
-  useEffect(() => {
-    tellKnocks(true)
-    return () => tellKnocks(false)
-  }, [])
-}
-
 /** Escape is the list's while it is out, wherever the focus went as one of them was answered. */
 function usePutAway(on: boolean, away: () => void) {
   const latest = useRef(away)
@@ -213,7 +204,6 @@ export function DoorLine(props: DoorLineProps) {
   const list = useId()
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
-  useKnocking()
   const has = hasMore(props)
   const shows = has && open
   usePutAway(shows, () => {

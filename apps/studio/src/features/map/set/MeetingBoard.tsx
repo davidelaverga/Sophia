@@ -35,6 +35,7 @@ import { Arrives } from '../make/Arrives.tsx'
 import { useOpenMaking } from '../make/open.ts'
 import { useMade, type Made } from '../make/use-made.ts'
 import { useKnows, type Project } from './use-knows.ts'
+import { useHersHere } from './use-hers-here.ts'
 import { useWelcomed } from './use-welcomed.ts'
 import './meeting-board.css'
 
@@ -155,7 +156,7 @@ function OnThePage({ head, note, news, knows, asking, came, onPress, onOver }: S
           {note && <p>{note}</p>}
           <ul>
             {knows.map(({ key, text, says, why, about }) => (
-              <li key={key} data-why={why} data-about={about || undefined}>
+              <li key={key} data-key={key} data-why={why} data-about={about || undefined}>
                 {press(key, text, says)}
               </li>
             ))}
@@ -178,7 +179,7 @@ function newsOf(all: readonly Known[], shown: readonly Known[], came: boolean): 
 /** What of it is pointed at, and what is pressed: a decision has the board until it is answered, or left. */
 interface Presses {
   made: Made
-  knows: ReturnType<typeof useKnows>
+  knows: Pick<ReturnType<typeof useKnows>, 'all' | 'board'>
   onDecided: (known: Known) => void
   onNews: () => void
   onOver: (key: string | null) => void
@@ -373,6 +374,8 @@ function Knowing({ stage, said: is, on, project, call, shown }: KnowingProps) {
   const head = came ?? headFor(call, ended, lines.asked, knows.all, said.rests ?? false)
   const news = call ? null : newsOf(knows.all, lines.knows, came !== null && all.all.length > 0)
   const under = underOf(made.under, head, said, knows.all)
+  // What Sophia speaks of is as what is pointed at; a hand that only rests somewhere takes nothing from it.
+  const hers = useHersHere(project, all, stage)
   const written: Written = {
     said,
     head,
@@ -380,7 +383,7 @@ function Knowing({ stage, said: is, on, project, call, shown }: KnowingProps) {
     ...lines,
     coming: coming.map((c) => c.id),
     asking,
-    over,
+    over: hers ?? over,
     made: shown.page(under, over) ?? made.page,
   }
   const { page, inked, size } = useInk(stage, written, { on, has, tells: made.tells + shown.tells })

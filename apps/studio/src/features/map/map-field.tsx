@@ -2,8 +2,9 @@
 // rest a line, and as words are typed it opens under itself with what they find and the question they could be. Nothing of
 // it lies over the model, which moves aside.
 import { useEffect, useId, useRef, type KeyboardEvent, type RefObject } from 'react'
-import { Icon } from '@sophia/ui'
+import { Icon, Tip } from '@sophia/ui'
 import { asks, type Found } from './find.ts'
+import { haveField, useSpeaks, type Speaks } from './hers.ts'
 import { failureOf, type AskState } from './use-ask.ts'
 import type { Choice, Seek } from './use-seek.ts'
 
@@ -32,6 +33,7 @@ function namesOf(canAsk: boolean, inAll: boolean) {
 export function MapField({ seek, onOpen, onAsk, inRoom, about, asking, field, inAll }: Props) {
   const { words, onWords, choices, index, move } = seek
   const list = useId()
+  useHeard(onWords, field)
   const sending = asking.status === 'sending'
   const failure = onAsk ? failureOf(asking, words) : null
   const open = words.trim() !== ''
@@ -59,7 +61,7 @@ export function MapField({ seek, onOpen, onAsk, inRoom, about, asking, field, in
       }}
     >
       <div className="map-field-box">
-        <Icon name="search" />
+        <Sign asks={onAsk !== undefined} />
         <input
           ref={field}
           type="text"
@@ -74,7 +76,7 @@ export function MapField({ seek, onOpen, onAsk, inRoom, about, asking, field, in
           onChange={(e) => onWords(e.target.value)}
           onKeyDown={onKey}
         />
-        <End empty={words === ''} sending={sending} clear={() => (onWords(''), field.current?.focus())} />
+        <End {...{ words, sending }} asks={onAsk !== undefined} clear={() => (onWords(''), field.current?.focus())} />
       </div>
       {open && (
         <div className="map-offers">
@@ -89,9 +91,63 @@ export function MapField({ seek, onOpen, onAsk, inRoom, about, asking, field, in
   )
 }
 
-/** At the field's end: the key that brings one here, or the way to empty it. */
-function End({ empty, sending, clear }: { empty: boolean; sending: boolean; clear: () => void }) {
-  if (empty) return <kbd aria-hidden>/</kbd>
+/** What it is; a phone's bar has room for no more, and in use it says the rest. */
+const Sign = ({ asks: canAsk }: { asks: boolean }) => (
+  <>
+    <Icon name="search" />
+    <span className="map-field-short" aria-hidden>
+      {canAsk ? 'Ask' : 'Find'}
+    </span>
+  </>
+)
+
+/** What was heard, and is still to be sent, is in it. */
+function useHeard(onWords: (words: string) => void, field: Props['field']) {
+  const latest = useRef(onWords)
+  useEffect(() => {
+    latest.current = onWords
+  })
+  useEffect(
+    () =>
+      haveField((words) => {
+        // Only called to, what is in it stays.
+        if (words !== '') latest.current(words)
+        field.current?.focus()
+      }),
+    [field],
+  )
+}
+
+/** To say it instead. */
+const Speak = ({ label, on, run }: Speaks) => (
+  <button
+    type="button"
+    className="map-field-clear map-field-speak has-tip"
+    aria-label={label}
+    aria-pressed={on}
+    onClick={run}
+  >
+    <Icon name={on ? 'stop' : 'mic'} size={16} />
+    <Tip label={label} side="top" align="end" />
+  </button>
+)
+
+interface EndProps {
+  words: string
+  sending: boolean
+  asks: boolean
+  clear: () => void
+}
+/** At the field's end: to say it instead, and the key that brings one here; or the way to empty it. */
+function End({ words, sending, asks: canAsk, clear }: EndProps) {
+  const speaks = useSpeaks()
+  if (words === '')
+    return (
+      <>
+        {canAsk && speaks && <Speak {...speaks} />}
+        <kbd aria-hidden>/</kbd>
+      </>
+    )
   if (sending) return null
   return (
     <button type="button" className="map-field-clear" aria-label="Clear" onClick={clear}>

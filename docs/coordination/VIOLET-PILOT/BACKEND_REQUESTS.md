@@ -547,6 +547,23 @@ What the evening at the table also needs once it is about a trip, a card that go
 - **What the person gets.** «Let’s show Tomás in the room»: she says who would see what, and only then it stands on the room’s board. One thing goes. The talk, and all else on the table, stays with the person.
 - **Needed.** One write, with their press: `{ thing, version, project }`. What is kept in the project is a copy of that one version, and it names who brought it. It holds no link back to the talk, and nothing in the project can ask for one.
   In the room it is what request 14 calls a making, ready.
-- **On the way she only speaks.** What she was saying is finished in the room, to that person alone; from when they leave their own space their microphone is no longer hers, and what is said in the room is the room’s.
+- **On the way she goes along.** What she was saying is finished in the room, to that person alone, and their own talk goes on there until they hang up or join the call (request 44). What is said in the call is the room’s.
 - **Changed there, it is the project’s.** The person’s own stays as it was, and is told that there is another version there.
 - **Open for the owner.** Whether it can be taken back out of the room, and what others keep who saw it.
+
+## A person and Sophia, in a project (29 December 2026)
+
+The plan: `docs/plans/sophia-in-projects.md`.
+
+### 44. Their own talk, with what a project has
+
+- **What the person gets.** They go into a project and go on talking with Sophia, aloud or in writing. She answers from what the project has, goes to the very task, goal or report she speaks of, and to the section that has it. Nobody else
+  hears it or sees it.
+- **Today.** What the project's records say is answered by the page itself, in writing: what waits on them, what is held up or under way, who has something, what can begin, how a goal goes, what is done or new, and where something is. No model is
+  asked and nothing is sent. The voice is only in the local program with a key (`fixtures/live-project.ts`), where the page tells her what it has.
+- **Needed.** The talk of request 21, with a project named for it: `{ project, view }` as the person goes into one or to another section, and nothing as they leave. The service reads that project as that person, for that talk; the page doesn't send its
+  records. With what she says, which thing she is at as she names it: `{ kind: 'task' | 'goal' | 'report', id }`. Until then the page finds it by the words of its title.
+- **It ends as they join the call.** There she is everyone's.
+- **She changes nothing.** She goes to where it is pressed.
+- **Open for the owner.** What she may know of a project when one person asks her alone; whether what is said there is kept with their own talk or with the project, or not at all; whether it may go on while others are in the call and they
+  aren't; and what she may do there, if anything, for a yes said aloud.

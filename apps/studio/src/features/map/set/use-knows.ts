@@ -7,10 +7,11 @@ import { readBoard } from '../../../api/work.ts'
 import { accountOf, tokenSubject } from '../../../app/auth-callback.ts'
 import type { Identity } from '../../../app/dev-identity.ts'
 import { useNow } from '../../../app/use-now.ts'
+import { useTasksOf } from '../../home/tasks-of.ts'
 import { boardKey, projectBoard } from '../../work/planning/project-board.ts'
 import type { BoardView } from '../../work/planning/board-view.ts'
 import { recall } from '../map-changes.ts'
-import { islandsOf, type Island } from '../map-model.ts'
+import { islandsOf, todosOf, type Island } from '../map-model.ts'
 import { useDigest } from '../use-digest.ts'
 import { doingIn, movingIn, type Doing } from './board.ts'
 import { knownIn, newSince, type Known } from './knows.ts'
@@ -23,15 +24,20 @@ export interface Project {
 
 const NONE: readonly Island[] = []
 
-function useIslands({ projectId, identity: { name, token }, snapshot }: Project) {
+function useIslands({ projectId, identity, snapshot }: Project) {
+  const { name, token } = identity
   const { data, dataUpdatedAt } = useQuery({
     queryKey: boardKey(projectId, name),
     queryFn: ({ signal }) => readBoard(token, projectId, projectBoard(projectId), signal),
   })
-  const islands = useMemo(
-    () => (data ? islandsOf(snapshot, data.goals, tokenSubject(token), dataUpdatedAt) : NONE),
-    [data, dataUpdatedAt, snapshot, token],
-  )
+  // What people gave each other to do waits on them as much as what is of a plan: Tasks counts both, and so does the board.
+  const given = useTasksOf(projectId, identity, true)
+  const islands = useMemo(() => {
+    if (!data) return NONE
+    const viewer = tokenSubject(token)
+    const [planned, todos] = [islandsOf(snapshot, data.goals, viewer, dataUpdatedAt), todosOf(given, viewer)]
+    return todos ? [...planned, todos] : planned
+  }, [data, dataUpdatedAt, snapshot, token, given])
   return { board: data, islands }
 }
 
@@ -63,6 +69,7 @@ const saidBy = (entries: readonly DiscussionEntry[], now: number): string[] =>
 export interface Knows {
   all: readonly Known[]
   board: BoardView | undefined
+  islands: readonly Island[]
 }
 
 /** `since`: when the call began that this person is in, or was; `talks`: they are in it now. */
@@ -79,5 +86,5 @@ export function useKnows(project: Project, since: number | null, talks: boolean,
   const now = useNow(10_000)
   const said = useMemo(() => (talks ? saidBy(discussion, now) : []), [discussion, now, talks])
   const all = useMemo(() => knownIn(islands, { doing, fresh, said, decided }), [islands, doing, fresh, said, decided])
-  return { all, board }
+  return { all, board, islands }
 }

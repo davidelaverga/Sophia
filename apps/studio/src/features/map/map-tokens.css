@@ -40,6 +40,9 @@
   --vn-color-map-dark-low: #17181f;
   --vn-color-map-dark-floor: #14151b;
   --vn-color-map-dark-sunlit: #2b2c3b;
+  /* What the foot of it goes out into, where one talks with Sophia (next/room/in-room.css): as the room's own floor is seen. */
+  --vn-color-map-foot: #ebe7e5;
+  --vn-color-map-head: #efebe9;
   /* What is on the board of the room (set/use-ink.ts): what waits on the person, what is on a choice that is pressed, and
      under a line that is pointed at, one that is being talked of, and a choice. */
   --vn-color-board-yours: #a9561c;

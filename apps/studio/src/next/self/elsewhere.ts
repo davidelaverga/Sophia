@@ -49,24 +49,46 @@ export function comesHome(turn: number): void {
   tells({ turn, lines: live.length - (choices.length > 0 ? 1 : 0) })
 }
 /**
- * She goes with one into a project's room as far as what she says of what was brought there, and no further: others are there, and the talk of the room is
- * another one. From which line on it is said there.
+ * She goes with one into a project (docs/plans/sophia-in-projects.md): the talk is that person's there too, and nobody else hears it or sees it. In the
+ * call she is everyone's, and it is over. From which line on it is said there.
  */
 let inRoom: number | null = null
-const GOES_ALONG = 20_000
+/** A project takes longer to be there than Home. */
+const OPENS = 10_000
 export function carriesToRoom(): void {
   inRoom = now().live.length
+  seen = false
   tells(null)
   clearTimeout(waits)
-  waits = setTimeout(leavesRoom, GOES_ALONG)
+  waits = setTimeout(() => {
+    if (!seen) leavesRoom()
+  }, OPENS)
+}
+/** She is spoken to there. */
+export function comesToRoom(): void {
+  if (inRoom !== null) return
+  inRoom = now().live.length
+  tells(null)
 }
 export const useInRoom = (): number | null => useSyncExternalStore(listen, () => inRoom)
-/** It was said, or one goes on from there: she hears nobody then. */
+export const isInRoom = (): boolean => inRoom !== null
+/** It is over there: she hears nobody then. */
 export function leavesRoom(): void {
   if (inRoom === null) return
   if (now().talks) directorNow()?.ends()
   clearTimeout(waits)
   inRoom = null
+  tells(null)
+}
+
+/** Out of a project, or into another: a talk aloud goes on wherever they go, if that is a place she is with them. What was written is over. */
+export function goesOnFrom(path: string): void {
+  if (inRoom === null) return
+  if (!now().talks || !(path === '/' || path === '/personal' || path.startsWith('/p/'))) return leavesRoom()
+  clearTimeout(waits)
+  inRoom = null
+  if (path === '/') return carriesHome()
+  if (path !== '/personal') return carriesToRoom()
   tells(null)
 }
 

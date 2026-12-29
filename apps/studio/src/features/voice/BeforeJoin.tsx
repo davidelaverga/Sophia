@@ -16,7 +16,9 @@ export function BeforeJoin({ empty }: { empty: boolean }) {
           <span className="dock-tells"> {NOBODY_IN.tells}</span>
         </span>
       )}
-      <span className="dock-lead">You’ll join with</span>
+      <span className="dock-lead" data-with>
+        You’ll join with
+      </span>
       <Toggle
         on={mic}
         label="Microphone when you join"

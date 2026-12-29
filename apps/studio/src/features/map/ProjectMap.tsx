@@ -34,7 +34,6 @@ import type { Chart, Land, Spot } from './map-layout.ts'
 import { piecesOf, todosOf, type Piece, type Island } from './map-model.ts'
 import { useTasksOf } from '../home/tasks-of.ts'
 import { useForYouTold } from './use-for-you.ts'
-import { useKnocks } from './foot.ts'
 import { MapSide } from './map-side.tsx'
 import { Under, useKeptGo } from './make/Under.tsx'
 import { Here } from './Here.tsx'
@@ -54,6 +53,8 @@ import { rowsIn, type Rows } from './order-rows.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
 import { isPlace, topOf, type Now } from './scene/solids.ts'
 import { useAsk } from './use-ask.ts'
+import { isTaken } from './hers.ts'
+import { useFront, useHers } from './use-hers.ts'
 import type { NewOnes } from './use-all.ts'
 import { saidOf as saidOfChange } from './of-all.ts'
 import { useDigest, type Told } from './use-digest.ts'
@@ -180,12 +181,14 @@ interface Asked extends ReturnType<typeof named> {
   chart: Chart
   found: readonly { key: string }[] | null
   work: Work
+  /** The one she tells of. */
+  hers: string | null
 }
 
 const NONE: ReadonlySet<string> = new Set()
 
 /** What is asked of the model now: a new answer only when one of its parts changes. */
-function useNow({ chart, land, chosen, pointed, kin, found, work }: Asked): Now {
+function useNow({ chart, land, chosen, pointed, kin, found, work, hers }: Asked): Now {
   const { sheet, own, pages, phase } = work
   const making = work.light && sheet ? sheet.piece.key : null
   const opened = pages.length
@@ -195,8 +198,9 @@ function useNow({ chart, land, chosen, pointed, kin, found, work }: Asked): Now 
     // Set out to be read, a goal leaves what is around its report the whole of the floor.
     const around = chart.inside && !sheet?.page ? null : pages
     const under = new Set(sheet && pages.length > 0 ? underPages(sheet, around, all, stay) : NONE)
-    return { low: under, read: new Set([...own].filter((key) => !under.has(key))) }
-  }, [chart, sheet, own, pages, phase])
+    const reads = hers === null ? own : new Set([...own, hers])
+    return { low: under, read: new Set([...reads].filter((key) => !under.has(key))) }
+  }, [chart, sheet, own, pages, phase, hers])
   return useMemo(
     () => ({
       land,
@@ -258,13 +262,13 @@ const isRound = ({ lies, clear, above }: Chart, { land }: At) =>
   above !== undefined || (lies?.on === 'table' && !clear && land === null)
 
 /** What is over the stage as this stands, and from where it is looked at (use-flights.ts). */
-function overOn({ chart, at, rows, figures, list }: Looking, flat: boolean, door: boolean) {
+function overOn({ order, chart, at, figures, list }: Looking, flat: boolean) {
   const page = at.spot?.page === true
   return {
     panel: at.spot !== null && !page,
     page,
-    // The room stays where it is under what the field offers.
-    rows: chart.above ? null : rows,
+    // All of it stays where it is as one writes.
+    rows: null,
     flat,
     // In the room they are on their seats, and with it open they aren't there: the foot of the window is free.
     figures: figures && !chart.lies && !chart.clear,
@@ -272,7 +276,7 @@ function overOn({ chart, at, rows, figures, list }: Looking, flat: boolean, door
     pose: poseOf(at, chart),
     lens: chart.look?.lens,
     round: isRound(chart, at),
-    door,
+    deep: order === 'updates' || (order === 'goals' && chart.clear === true),
   }
 }
 
@@ -281,7 +285,7 @@ function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) 
   const { order, stage, size, chart, spots, records, where, go, at, rows, beyond, list, roll, shown: found } = on
   const model = useSight()
   const { flat, seen } = model
-  const view = useView(size, overOn(on, flat, useKnocks()))
+  const view = useView(size, overOn(on, flat))
   const before = useCallback(() => lookBefore(stage.current), [stage])
   const chosen = at.spot?.piece ?? null
   const follows = order === 'map' && !list && !chart.above
@@ -472,7 +476,7 @@ function useFoot(stage: RefObject<HTMLElement | null>, props: StageProps) {
   const size = useSize(stage)
   const table = useTable(props)
   const listing = useList(size, props.onUncover !== undefined, props.all?.flat === true)
-  const free = freeOf(size, table.figures, listing.list !== undefined, useKnocks())
+  const free = freeOf(size, table.figures, listing.list !== undefined)
   return { size, table, ...listing, pages: usePages(free) }
 }
 
@@ -530,10 +534,11 @@ function useStage(props: StageProps) {
   const leave = changes.now || strayed || at.land || at.spot ? out : null
   const [over, setOver] = useState<Land | null>(null)
   const homes = useMemo(() => new Map(islands.flatMap((i) => piecesOf(i).map((p) => [p.key, i]))), [islands])
-  const kin = useKin(pointed, homes)
-  const now = useNow({ ...named(at, pointed, changes.now?.change.land ?? over), chart, kin, found: stands, work })
+  const { on, lit, hers } = useHers({ stage, chart, spots: charted.spots, homes }, { on: pointed, lit: over })
+  const kin = useKin(on, homes)
+  const now = useNow({ ...named(at, on, changes.now?.change.land ?? lit), chart, kin, found: stands, work, hers })
   const seen = { ...charted, ...looked, order, size, snapshot, homes, stage, where, at, now, pages, table }
-  const field = { seek, seeking: rows !== null, pointed, goal, setPointed, setOver }
+  const field = { seek, seeking: rows !== null, pointed, goal, setPointed, setOver, setWords }
   return {
     ...seen,
     ...field,
@@ -670,6 +675,14 @@ function useAsked({ projectId, identity }: StageProps, { spots, openPiece }: OnS
   return { asking, ask }
 }
 
+/** What of the project is in front of the person, for Sophia to speak of. */
+function useInFront({ projectId, identity, snapshot, order, all }: StageProps, { islands, tasks, news }: OnStage) {
+  const { read, changed } = news
+  const fresh = useMemo(() => (read === 'here' ? new Set(changed.keys()) : null), [read, changed])
+  const whole = tasks.state === 'here'
+  useFront({ projectId, identity, title: snapshot.title, view: order, islands, fresh, whole }, !all)
+}
+
 /** The room round it: how it lies, from where all of it is seen, and what is on its board from there. */
 function useInRoom(on: OnStage) {
   const { chart, at, islands, news } = on
@@ -708,6 +721,7 @@ function Stage(props: StageProps) {
   const waits = useWaits(chart)
   useInRoom(on)
   useFlat(on.model, props.onFlat)
+  useInFront(props, on)
   const { asking, ask } = useAsked(props, on)
   const acting = actingOf(props)
   const isPageOpen = at.spot?.page === true
@@ -1010,7 +1024,9 @@ function Field({ on, asking, onAsk, onUncover, inAll }: FieldProps & { inAll: bo
       {...{ field, asking }}
       seek={on.seek}
       onOpen={(f) => on.press(f.piece ? { at: 'piece', key: f.key } : { at: 'island', id: f.island.id })}
-      onAsk={onAsk ? (question) => void onAsk(question, goal?.id ?? null) : undefined}
+      onAsk={
+        onAsk ? (question) => (isTaken(question) ? on.setWords('') : void onAsk(question, goal?.id ?? null)) : undefined
+      }
       inRoom={!MAP_ASK}
       inAll={inAll}
       about={goal?.title ?? null}

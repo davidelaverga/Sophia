@@ -250,11 +250,11 @@ test('only the toy goes to the room, once it was said who would see it', async (
   await expect(
     page.getByRole('heading', { name: 'A toy for Leo' }).or(page.getByText('A toy for Leo')).first(),
   ).toBeAttached(LONG)
-  await expect(page.locator('.in-room')).toContainText('Only the toy came with us.', LONG)
-  await expect(page.locator('.in-room')).toContainText('This is only for you.')
+  await expect(page.locator('.ht[data-room]')).toContainText('Only the toy came with us.', LONG)
+  await expect(page.locator('.ht[data-room]')).toContainText('This is only for you.')
   await expect(page.locator('.goes-along')).toHaveCount(0, LONG)
   // It is said once, and then it is the room's.
-  await expect(page.locator('.in-room')).toHaveCount(0, LONG)
+  await expect(page.locator('.ht[data-room]')).toHaveCount(0, LONG)
   expect(await page.locator('body').innerText()).not.toContain('Can I stay the weekend')
   // All the rest is where it was.
   await page.goBack()

@@ -25,6 +25,8 @@ export interface Flying {
   /** Comes to its first look: from the one the room was seen by until now, or from a little farther off. */
   open: (camera: Camera, ms: number) => void
   now: () => Camera
+  /** Where it is going, or is as it stands. */
+  bound: () => Camera
 }
 
 /** A look the room is seen by. */
@@ -137,6 +139,7 @@ function useLook(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>
 function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>) {
   const { at, lean, touch, leaving, drawn, draw, had } = useLook(stage, bounds)
   const frame = useRef(0)
+  const goal = useRef<Camera | null>(null)
   const halt = useCallback(() => {
     cancelAnimationFrame(frame.current)
     frame.current = 0
@@ -151,6 +154,7 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
       // From the view it is seen by now, which another section, a panel or a turn on the way may have left otherwise.
       leaving.current = drawn.current === bounds.current.view ? null : drawn.current
       const path = pathOf(at.current, target)
+      goal.current = target
       const began = performance.now()
       const takes = ms ?? timeOf(path)
       const way = turning(path, takes, had(began))
@@ -178,7 +182,8 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
     [bounds, draw, to, at, leaving, drawn],
   )
   useEffect(() => halt, [halt])
-  return { at, lean, touch, draw, to, open, halt, flying: () => frame.current !== 0 }
+  const bound = useCallback(() => (frame.current !== 0 && goal.current) || at.current, [at])
+  return { at, lean, touch, draw, to, open, halt, bound, flying: () => frame.current !== 0 }
 }
 
 type Flight = ReturnType<typeof useFlight>
@@ -301,12 +306,12 @@ export function useGaze(
 ): Flying {
   const known = useRef<Bounds>({ ...bounds, ...NOWHERE })
   const flight = useFlight(stage, known)
-  const { at, to, open } = flight
+  const { at, to, open, bound } = flight
   useLean(page, stage, flight)
   useLayoutEffect(() => {
     known.current = { ...bounds, ...NOWHERE }
   })
-  return useMemo(() => ({ to, open, now: () => at.current }), [to, open, at])
+  return useMemo(() => ({ to, open, bound, now: () => at.current }), [to, open, at, bound])
 }
 
 /** How much farther it gives before it crosses to what is around it. */
@@ -339,7 +344,7 @@ export function useCamera(stage: RefObject<HTMLElement | null>, bounds: Bounds, 
   const known = useRef(bounds)
   const rested = useRef(onRest)
   const flight = useFlight(stage, known)
-  const { at, draw, to, open, halt } = flight
+  const { at, draw, to, open, halt, bound } = flight
   useLean(stage, stage, flight)
   const beyond = useBeyond(flight, known)
   useEffect(() => {
@@ -378,6 +383,6 @@ export function useCamera(stage: RefObject<HTMLElement | null>, bounds: Bounds, 
         settles.current()
         go(...how)
       }
-    return { to: sent(to), open: sent(open), now: () => at.current }
-  }, [to, open, at])
+    return { to: sent(to), open: sent(open), bound, now: () => at.current }
+  }, [to, open, at, bound])
 }

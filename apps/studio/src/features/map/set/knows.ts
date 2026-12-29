@@ -113,6 +113,8 @@ export function knownIn(islands: readonly Island[], { doing, fresh, said, decide
       taskId: isTask(piece) ? piece.id : null,
       artifactId: piece.kind === 'report' ? piece.artifactId : null,
       decisionId: isTask(piece) ? piece.decisionId : null,
+      // One that somebody gave them is no part of a plan, and has an address of its own.
+      ...(isTask(piece) && piece.todo && { opens: { is: 'task' as const, todoId: piece.id } }),
     }
   })
   return [...decided, ...all.filter((k) => k.why !== 'rest' || k.about)].toSorted(

@@ -311,6 +311,17 @@ export const joinTip = (textMode: boolean) =>
       ? 'You join with your microphone on'
       : 'You join with your microphone off'
 
+/** By its words; on a phone as the two beside it, under what stands for it. */
+const SeeFirst = () => (
+  <>
+    <Icon name="eye" />
+    <span className="dock-state">See yourself first</span>
+    <span className="dock-under" aria-hidden>
+      See yourself
+    </span>
+  </>
+)
+
 /**
  * Beside Join: the check before joining (device-check.md), the camera's picture, the voice's meter and the devices.
  * Its sheet goes over the page, not inside the dock, whose blur would hold a fixed sheet within its own box.
@@ -326,7 +337,7 @@ function CheckOpener({ room }: { room: ProjectRoom }) {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        {DOCK.said ? <span className="dock-state">See yourself first</span> : <Icon name="chevron" />}
+        {DOCK.said ? <SeeFirst /> : <Icon name="chevron" />}
         <Tip label={DOCK.said ? 'See and hear yourself first' : 'Check audio and video'} />
       </button>
       {open &&

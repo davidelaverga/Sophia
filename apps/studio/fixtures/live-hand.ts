@@ -1,5 +1,5 @@
 // Where her light is on what the live space makes: the trip, their week, a list, options, the weather. Each of them only draws itself; she is where
-// something of it has just come, and it is uncovered as she gets there; as she speaks she is at what she names (live-hand-says.ts). What the board makes tells
+// something of it has just come, and it is uncovered as she gets there; as she speaks she is at what she names (src/next/self/says-name.ts). What the board makes tells
 // by itself where she is (live-board-card.ts), and so does the letter. Nothing here is known of any one of them.
 import { calm } from '../src/features/home/moves.ts'
 import { glad, thingOf } from '../src/next/self/acts.ts'
@@ -7,7 +7,7 @@ import { now, set } from '../src/next/self/store.ts'
 import type { Named, Point, Thing } from '../src/next/self/types.ts'
 import { isBoards } from './live-board.ts'
 import { alive } from './live-board-hand.ts'
-import { named } from './live-hand-says.ts'
+import { named } from '../src/next/self/says-name.ts'
 import { isWorking } from './live-draft.ts'
 
 /** What a sheet is made of, as it comes: a line, a picture, a map. What is in another of them comes with it. */

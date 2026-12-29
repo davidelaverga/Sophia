@@ -1,5 +1,6 @@
 // How Home's pieces move (docs/plans/home-board.md): each comes in by itself, what is chosen grows out of where it was, and a
 // room is come into by its picture. All on the page's own animations: nothing runs while nothing moves.
+import { nightNow } from '../../app/night.ts'
 import { lapse } from '../../app/spring.ts'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { gives, herAt, take, type At } from '../../app/passage.ts'
@@ -295,8 +296,8 @@ export function goIn(from: HTMLElement, picture: string, go: () => void): void {
   copy.className = 'hb-goes-in'
   copy.alt = ''
   copy.src = picture
-  // It was taken by day: in the evening the room is as the lamps have it.
-  if (from.closest('[data-evening]')) copy.style.filter = 'brightness(0.86) sepia(0.14)'
+  // Taken by day, in the evening the room is as the lamps have it; by night it has its own.
+  if (from.closest('[data-evening]') && !nightNow()) copy.style.filter = 'brightness(0.86) sepia(0.14)'
   const to = { x: page.x, y: Math.max(0, page.y), w: page.width, h: window.innerHeight - Math.max(0, page.y) }
   Object.assign(copy.style, { left: px(to.x), top: px(to.y), width: px(to.w), height: px(to.h) })
   document.body.append(copy)

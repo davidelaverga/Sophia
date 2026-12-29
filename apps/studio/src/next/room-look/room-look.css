@@ -426,7 +426,8 @@
   padding: 0 13px;
   border-radius: var(--vn-radius-pill);
 }
-.dock-under {
+.dock-under,
+.device-open > svg:has(~ .dock-state) {
   display: none;
 }
 /* Where the dock has only its marks, those that are asked about first keep their words out of sight, as the others do. */
@@ -496,14 +497,19 @@
   .dock.dock .round[data-under] > .dock-state {
     display: none;
   }
+  /* What one joins with, and Join, on one line. */
   :root[data-next-room][data-theme] .dock:has(> .dock-before) {
-    gap: 6px;
-    max-width: 330px;
-    padding: 9px;
+    gap: 6px 4px;
+    width: calc(100vw - 32px);
+    max-width: none;
+    padding: 5px;
     border-radius: 27px;
   }
   .dock-before {
     display: contents;
+  }
+  .dock-lead[data-with] {
+    display: none;
   }
   .dock-lead {
     width: 100%;
@@ -514,15 +520,34 @@
   }
   .dock.dock:has(> .dock-before) > .pill.primary {
     order: 2;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding-inline: 10px;
+  }
+  .dock.dock .join-whom {
+    display: none;
+  }
+  .dock.dock .join-call {
+    display: inline;
   }
   .dock.dock .device-open:has(> .dock-state) {
+    display: grid;
+    grid-template-rows: 24px 13px;
+    align-content: center;
+    justify-items: center;
     width: auto;
     height: 48px;
-    padding: 0 14px;
+    padding: 0 4px;
     border-radius: 18px;
-    background: var(--control-quiet);
+    background: none;
     color: var(--text);
+    & > svg {
+      display: block;
+    }
+    & > .dock-state {
+      display: none;
+    }
   }
 }
 /* The corner's three have their names: the dock keeps clear of all of it. With less room only what isn't known by its mark. */

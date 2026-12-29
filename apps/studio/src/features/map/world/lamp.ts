@@ -7,6 +7,7 @@ import { justLeft } from '../../../app/passage.ts'
 import { goesIn, onLanded } from './goes-in.ts'
 import { roomNow, useWorld } from './world.ts'
 import type { Lamp } from '../scene/scene.ts'
+import { onOut, outAt } from '../../light/her/out.ts'
 
 let place: HTMLElement | null = null
 /** How long the light waits for the next section's place before it goes out, in ms. */
@@ -26,6 +27,9 @@ const comes = (a: Animation) => a instanceof CSSAnimation && a.animationName ===
 
 /** Null where it isn't; undefined while the page doesn't say yet, and it stays where it was. */
 function lampAt(el: HTMLElement): Lamp | null | undefined {
+  // She is at something she tells of, and the page has her there.
+  const at = outAt()
+  if (at) return { ...at, whole: true }
   const { left, top, width, height } = el.getBoundingClientRect()
   // Come nearer to in the Studio, its box is larger than it says (set/look.ts).
   const grown = width / (el.offsetWidth || width)
@@ -119,6 +123,7 @@ function hold(el: HTMLElement): () => void {
   window.addEventListener('resize', again)
   el.addEventListener('animationend', again)
   const left = onLanded(again)
+  const goes = onOut(again)
   return () => {
     has()
     says.disconnect()
@@ -127,6 +132,7 @@ function hold(el: HTMLElement): () => void {
     window.removeEventListener('resize', again)
     el.removeEventListener('animationend', again)
     left()
+    goes()
     brought()
     if (place !== el) return
     place = null

@@ -41,10 +41,10 @@ export function linesOf(turns: Turns, live: readonly Live[], since: Since, going
 const LONG = 120
 export const isLong = (text: string): boolean => text.length > LONG
 const ends = (word: string | undefined) => /[.?!:]$/u.test(word ?? '')
-/** What is said aloud and is long is seen a sentence at a time, as it is said; once said, all of it. Which sentence is by its first word. */
-export function sentenceOf(live: Live): Live & { from: number } {
+/** What is said aloud and is long is seen a sentence at a time, as it is said; once said, all of it, or `only` the last. Which sentence is by its first word. */
+export function sentenceOf(live: Live, only = false): Live & { from: number } {
   const { words, shown } = live
-  if (shown >= words.length || !isLong(words.join(' '))) return { ...live, from: 0 }
+  if ((shown >= words.length && !only) || !isLong(words.join(' '))) return { ...live, from: 0 }
   const at = Math.max(0, shown - 1)
   const from = words.findLastIndex((word, i) => i < at && ends(word)) + 1
   const to = words.findIndex((word, i) => i >= at && ends(word)) + 1

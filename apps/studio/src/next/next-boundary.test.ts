@@ -87,6 +87,13 @@ const FEATURES = new Set([
   'features/access/welcome.ts',
   'features/mission/mission-view.ts',
   'features/map/day.ts',
+  // What Sophia speaks of in a project, and where it stands there (docs/plans/sophia-in-projects.md): what is told between her and the sections, the
+  // pieces as the map reads them from the records, and what is found and held up of them. She leaves her place by her own light's rules.
+  'features/map/hers.ts',
+  'features/map/map-model.ts',
+  'features/map/find.ts',
+  'features/map/held-up.ts',
+  'features/light/her/out.ts',
   'features/figure/studio.ts',
   // One's own figure on Home talks with one's own voice (docs/plans/figure-at-home.md).
   'features/figure/attending.ts',
@@ -271,7 +278,7 @@ describe('what reaches the pilot', () => {
       []
     const asked = text.match(/import\('\.\.\/\.\.\/next\/[^']+'\)/g) ?? []
     // The Studio's loop, and what she still says to one who comes from their own space.
-    assert.deepEqual(asked, ["import('../../next/studio/NextStudioMount.tsx')", "import('../../next/self/InRoom.tsx')"])
+    assert.deepEqual(asked, ["import('../../next/studio/NextStudioMount.tsx')", "import('../../next/room/InRoom.tsx')"])
     assert.equal(guarded.length, asked.length)
     assert.match(text, /\{InRoom && NEXT && !blocked && !shell\.background && \(/)
     // Drawn only where this person has the pilot on, and only by the shell the address names.

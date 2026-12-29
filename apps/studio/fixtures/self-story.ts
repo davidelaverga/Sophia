@@ -264,7 +264,7 @@ export function startStory(which: string): (text: string) => (() => void) | null
     return (text) => answered(text) ?? takesOfTable(text)
   }
   if (which === 'taste') startTaste()
-  ofHomes = which === 'day' || which === 'do' ? talksOfHome(which) : null
+  ofHomes = which === 'day' || which === 'do' || which === 'goes' ? talksOfHome(which) : null
   Object.assign(goesOn, { weekend: plansWeekend, sea: offersSea, keep: offersKeep, train: checksTrain })
   if (which === 'many') startMany(space)
   if (which !== 'first') adds(new Checklist(space, FLAT))

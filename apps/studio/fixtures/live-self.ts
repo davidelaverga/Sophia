@@ -17,6 +17,8 @@ import { turnsLight } from './live-lamps.ts'
 import { comesBack } from './live-kept.ts'
 import { isForRoom, showsInRoom } from './live-room.ts'
 import { isEnglish } from './live-language.ts'
+import { hearsInProject, hearsWords, opensProject, startProject, voiceBegins, writesInProject } from './live-project.ts'
+import { isInRoom } from '../src/next/self/elsewhere.ts'
 import * as said from './live-lines.ts'
 import {
   changes,
@@ -107,8 +109,11 @@ const tells = (how: 'knows' | 'says', what: string): void => {
   owed = null
 }
 const EACH = 40
-/** Word by word, as she does when she is written to. */
-function writes(text: string): void {
+/** In a project she goes to each thing she names: as fast as one can follow her. */
+const FOLLOWED = 105
+/** Word by word, as she does when she is written to; it is done once all of it is there. */
+const writesAt = (each: number) => (text: string) => new Promise<void>((done) => writes(text, each, done))
+function writes(text: string, each = EACH, done: () => void = () => undefined): void {
   const words = text.trim().split(/\s+/u)
   const key = `live-${String(performance.now())}`
   set({
@@ -122,8 +127,10 @@ function writes(text: string): void {
   const more = setInterval(() => {
     const shown = (now().live.find((one) => one.key === key)?.shown ?? words.length) + 1
     set({ live: now().live.map((one) => (one.key === key ? { ...one, shown } : one)) })
-    if (shown >= words.length) clearInterval(more)
-  }, EACH)
+    if (shown < words.length) return
+    clearInterval(more)
+    done()
+  }, each)
 }
 /** What she says of her own is in English here: whoever writes to her in another language has it in that. */
 function saysWritten(written: string): void {
@@ -175,6 +182,7 @@ const OFFERS = /\b(?:shall i|should i|want me to|like me to|can i|let me)\b[^.?!
 /** She offers to write it: it can be answered with a press as well. */
 function offered(): void {
   const last = said.lastOf('sophia')
+  if (isInRoom()) return
   if (isGoing() || now().choices.length > 0 || !last.trim().endsWith('?')) return
   if (PLANS.test(last.slice(-160)) && !planNow())
     return asks([
@@ -603,7 +611,19 @@ function isOfWeek(latest: string): boolean {
 let isKnown = false
 /** What is known by its words alone, written or said aloud, and done at once. */
 const isInWords = (latest: string): boolean =>
-  awayWords(latest) || turnsLight(latest) || drawsIt(latest) || laysWeek(latest) || showsInRoom(latest)
+  awayWords(latest) ||
+  turnsLight(latest) ||
+  opensHere(latest) ||
+  drawsIt(latest) ||
+  laysWeek(latest) ||
+  showsInRoom(latest)
+/** One of their projects is gone into from Home, and she with them. */
+function opensHere(latest: string): boolean {
+  if (!opensProject(latest, owed)) return false
+  owed = null
+  isKept = true
+  return true
+}
 /** Understood, and done where there is something to do; whether there was. */
 const understands = async (latest: string): Promise<boolean> => isInWords(latest) || does(await decides(latest), latest)
 function drawsIt(latest: string): boolean {
@@ -804,10 +824,19 @@ async function handles(id: string | null, late = false): Promise<void> {
 /** They are in the middle of it, and may still go on. */
 const goesOnSaying = (is: Decided | null, late: boolean): boolean =>
   is !== null && !is.finished && !late && is.action !== 'stop'
+/** It is all they said, and there is nothing to make out: done before she can say anything else of it. */
+function isDoneAtOnce(latest: string): boolean {
+  if (turnsLight(latest) || opensHere(latest)) return true
+  if (!isInRoom()) return false
+  // In a project she looks and explains, and nothing of their own space is begun.
+  isKept = true
+  hearsInProject(latest, owed)
+  owed = null
+  return true
+}
 async function looksAt(latest: string, late: boolean): Promise<void> {
   looked += 1
-  // It is all they said, and there is nothing to make out: done before she can say anything else of it.
-  if (turnsLight(latest)) return isUnderstood()
+  if (isDoneAtOnce(latest)) return isUnderstood()
   const [mine, spoken] = [looked, lastWord]
   const { is, why } = await decides(latest).then(
     (one) => ({ is: one, why: null }),
@@ -883,6 +912,7 @@ const hearing: voice.Hears = {
     joined = true
     note('You began to talk')
     if (!hasGoogle()) voice.tells('knows', googleSaid())
+    voiceBegins()
     const again = said.lines().length > 0
     voice.tells(
       'says',
@@ -915,7 +945,8 @@ const hearing: voice.Hears = {
     // Until it is understood, nobody can say that nothing was begun for it.
     isKept = true
     waitsFor()
-    prepares()
+    if (isInRoom()) hearsWords(latestOf())
+    else prepares()
   },
   asked: (id) => {
     window.clearTimeout(waiting)
@@ -1212,6 +1243,7 @@ const live: Director = {
   throws: () => undefined,
   away: throwsAway,
   loud: voice.loudness,
+  inProject: (text) => writesInProject(text, writesAt(FOLLOWED)),
   hints: () => {
     const { open, part } = now()
     if (open !== null) return hintsBeside(open, part)
@@ -1250,6 +1282,7 @@ function laysTable(): void {
   awayBy((says) => {
     if (voice.isTalking()) voice.tells('says', says)
   })
+  startProject()
   void comesBack((wish) => doing((a) => answersIn(wish, a)))
   startHand()
   startDrafts(() => stopsWork(true))

@@ -133,8 +133,8 @@
     display: none;
   }
   /* What is written goes out before it gets under it, as it does before the field (map.css). */
-  .shell.shell:has(> .lobby) .map .lands {
-    mask-image: linear-gradient(to top, transparent 206px, var(--ink) 236px);
+  .shell.shell:has(> .lobby) .map {
+    --lands-foot: 206px;
   }
 }
 /* A page on a phone has every corner taken: it makes room for the door, which stays in sight as the page goes by. */

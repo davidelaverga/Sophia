@@ -13,74 +13,24 @@ import { MINUTE, useNow } from '../../../app/use-now.ts'
 import { browserStore, sees } from '../../../features/personal/face/answered.ts'
 import { useOnline } from '../../../features/personal/online.ts'
 import { useSpaceGlance } from '../../../features/personal/usePersonal.ts'
-import { answers } from '../../self/acts.ts'
 import { directorNow } from '../../self/director.ts'
-import { isAt, isShown, leavesHome, useLooks, type Looks, type Since } from '../../self/elsewhere.ts'
+import { carriesToRoom, isAt, isShown, leavesHome, useLooks, type Looks, type Since } from '../../self/elsewhere.ts'
 import { Running } from '../../self/HerCard.tsx'
-import { Comes, Words } from '../../self/Said.tsx'
-import { now as selfNow, runsOf, useSelf, workOf, type Act, type HerIs, type Self } from '../../self/store.ts'
+import { now as selfNow, runsOf, useSelf, workOf, type Act, type Self } from '../../self/store.ts'
 import { useSounds } from '../../self/use-self.ts'
 import type { Phase } from '../composer-view.ts'
-import { isLong, linesOf, sentenceOf, type Line } from './lines.ts'
+import { linesOf } from './lines.ts'
 import { saysOf } from './says.ts'
 import { loud, useHer } from './use-her.ts'
+import { Choices, Said, Says } from './Parts.tsx'
 import { useFoot } from './use-foot.ts'
-import { Call } from './Voice.tsx'
+import { Call, CutsIn } from './Voice.tsx'
 import '../../self/self.css'
 import './talk.css'
 
-const Press = ({ act: { label, run, quiet }, first }: { act: Act; first: boolean }) => (
-  <button type="button" data-first={(first && !quiet) || undefined} onClick={run}>
-    {label}
-  </button>
-)
-
-/** By her name, what goes on; why, for whoever asks; and what can be done. */
-function Says({ her }: { her: HerIs }) {
-  const [asked, setAsked] = useState(false)
-  // What can be done besides goes on her own line.
-  const aside = her.acts.every(({ quiet }) => quiet)
-  return (
-    <div className="ht-says" data-is={her.is} data-aside={aside || undefined}>
-      <p role="status">
-        <strong>{her.name}</strong> {her.says}{' '}
-        {her.why && (
-          <button type="button" className="ht-ask" aria-expanded={asked} onClick={() => setAsked(!asked)}>
-            Why?
-          </button>
-        )}
-      </p>
-      {her.short && <p className="ht-short">{her.short}</p>}
-      {asked && <p className="ht-short">{her.why}</p>}
-      {her.acts.length > 0 && (
-        <div className="ht-acts">
-          {her.acts.map((act, i) => (
-            <Press key={act.label} act={act} first={i === 0} />
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** Written, what she says comes word by word too; what one said is there at once. */
-function Said({ line: { who, text, live } }: { line: Line }) {
-  const at = live && (who === 'sophia' ? sentenceOf(live) : { ...live, from: 0 })
-  return (
-    <div
-      key={at?.from}
-      className="ht-said"
-      data-who={who}
-      data-long={isLong(at ? at.words.join(' ') : text) || undefined}
-    >
-      <span className="sr-only">{who === 'you' ? 'You: ' : 'Sophia: '}</span>
-      {at ? <Words live={at} /> : who === 'sophia' ? <Comes text={text} /> : <p dir="auto">{text}</p>}
-    </div>
-  )
-}
-
-/** As one leaves Home by any other way than to their own space, she hears no more. */
+/** To their own space she goes with one, and into a project; as one leaves Home by any other way, she hears no more. */
 const HERS = '/personal'
+const PROJECT = '/p/'
 function useGoesOn(identity: Identity, epoch: number | undefined) {
   const client = useQueryClient()
   const gone = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -102,7 +52,10 @@ function useGoesOn(identity: Identity, epoch: number | undefined) {
       // Not where React only takes it up again.
       gone.current = setTimeout(() => {
         leavesHome()
-        if (selfNow().talks && window.location.pathname !== HERS) directorNow()?.ends()
+        const { pathname: to } = window.location
+        if (!selfNow().talks || to === HERS) return
+        if (to.startsWith(PROJECT)) carriesToRoom()
+        else directorNow()?.ends()
       })
     }
   }, [])
@@ -189,18 +142,6 @@ function useSaid({ identity, since, phase, going, written, onSend, onPersonal }:
   const her = self.her ?? saysOf({ ...goes, open, send })
   // What didn't get there is in the field, and what was said before isn't what failed: it makes way.
   return { her, ...(phase.kind === 'failed' ? NOTHING : linesOf(turns, self.live, since, going)) }
-}
-
-function Choices({ choices }: Pick<Self, 'choices'>) {
-  const here = choices.filter(({ there }) => !there)
-  if (here.length === 0) return null
-  return (
-    <div className="ht-acts">
-      {here.map((choice, i) => (
-        <Press key={choice.label} act={{ ...choice, run: () => answers(choice) }} first={i === 0 && !choice.equal} />
-      ))}
-    </div>
-  )
 }
 
 /** What is said now. Of what a piece of the board says, only as she says it: it is there. What she asks is seen until it is answered. */
@@ -290,6 +231,7 @@ export function HomeTalk(props: HomeTalkProps) {
       <div className="ht-row">
         <div ref={place} className="ht-place" />
         {talks && <Call />}
+        {talks && mode === 'speak' && <CutsIn />}
       </div>
       <Says key={`${her.name} ${her.says}`} her={her} />
       <Running works={self.works} her={her} />

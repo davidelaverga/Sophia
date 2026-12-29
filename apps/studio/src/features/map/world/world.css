@@ -67,6 +67,19 @@
 :root[data-world] .map[data-at='all']::before {
   opacity: 0;
 }
+/* A phone's section goes on under its name and the bar. With the room clear there is only ground there, and what goes up goes out into it. */
+@media (max-width: 720px) {
+  :root[data-world] .map[data-clear]:is([data-at='all'], [data-page]):not([data-above])::before {
+    z-index: 0;
+    height: 184px;
+    background: linear-gradient(var(--vn-color-map-head) 66%, transparent);
+    opacity: 1;
+  }
+  /* A page begins right under the name. */
+  :root[data-world] .map[data-clear][data-page]::before {
+    height: 148px;
+  }
+}
 /* But for the window: by night what is behind the bar is dark, and its words are too. */
 :root[data-world] .map[data-at='all'][data-ledge]:not([data-clear])::before {
   opacity: var(--room-evening, 0);

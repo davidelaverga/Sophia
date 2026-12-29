@@ -55,7 +55,9 @@ const receipt = (operation: PersonalReceipt['operation'], more: Partial<Personal
 const NOTHING = ['self=new', 'self=first', 'self=live']
 /** It is an evening they come back to: another, or the one she learns their taste in. */
 const isTonight = (fx: ReadonlySet<string>) =>
-  ['self=tonight', 'self=taste', 'self=many', 'self=day', 'self=do', 'self=table'].some((one) => fx.has(one))
+  ['self=tonight', 'self=taste', 'self=many', 'self=day', 'self=do', 'self=goes', 'self=table'].some((one) =>
+    fx.has(one),
+  )
 
 function saidBefore(fx: ReadonlySet<string>, base: PersonalSpace): readonly PersonalTurn[] {
   if (NOTHING.some((is) => fx.has(is))) return []

@@ -42,7 +42,7 @@ async function comesTo(piece: 'today' | 'projects', name: string, a: Going): Pro
 }
 
 /* ── Opened ── */
-/** She is Mara's there no more, but the team's: that is said before, to whoever is heard. */
+/** She goes with Mara, and only Mara hears her there: that is said before, to whoever is heard. */
 async function opens(press: () => HTMLElement | null | undefined, a: Going): Promise<void> {
   if (now().talks) await tells('k6', a)
   else await writes('Opening it.', a)

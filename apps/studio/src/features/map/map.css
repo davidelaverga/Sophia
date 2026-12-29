@@ -1289,6 +1289,9 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   text-overflow: ellipsis;
   user-select: text;
 }
+.map-field-short {
+  display: none;
+}
 /* The whole field shows the focus, so the input inside it shows none of its own. */
 .map .map-field input:is(:focus, :focus-visible) {
   outline: none;
@@ -1330,8 +1333,13 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   cursor: pointer;
   transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
 }
-.map-field-clear:hover {
+.map-field-clear:hover,
+.map-field-speak[aria-pressed='true'] {
   background: var(--hair);
+  color: var(--ink);
+}
+.map-field-speak {
+  position: relative;
   color: var(--ink);
 }
 .map-offers {
@@ -2356,24 +2364,38 @@ button.land-name:is(:hover, :focus-visible) .land-title,
     left: 10px;
     max-width: calc(100% - 20px);
   }
-  .map[data-at='piece'] :is(.map-field, .map-as, .map-top) {
+  /* A page is among the others, and has the section's name over it and the bar under it as they do. */
+  .map[data-at='piece']:not([data-page]) :is(.map-field, .map-as, .map-top) {
     display: none;
+  }
+  .map[data-page] .map-top {
+    max-width: calc(100% - 128px);
+  }
+  .map[data-page] .map-new {
+    visibility: hidden;
   }
   /* The panel says whose it is. */
   .map[data-at='piece'] .land-heart {
     opacity: 0;
   }
-  /* What is written goes out before it gets under the field: no word is read through another. */
+  /* What is written goes out before it gets under the field, or under the section's name: no word is read through another. */
   .map .lands {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    mask-image: linear-gradient(to top, transparent 132px, var(--ink) 164px);
+    mask-image: linear-gradient(
+      transparent 148px,
+      var(--ink) 180px calc(100% - var(--lands-foot) - var(--lands-out, 32px)),
+      transparent calc(100% - var(--lands-foot))
+    );
+  }
+  .map {
+    --lands-foot: 132px;
   }
   .map .lands > * {
     pointer-events: auto;
   }
-  .map:is([data-at='piece'], [data-seeking]) .lands {
+  .map:is([data-at='piece']:not([data-page]), [data-seeking]) .lands {
     mask-image: none;
   }
   /* In the hand they are small, over the field, and their names are only read out. */
@@ -2416,8 +2438,8 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   .map[data-page] .map-people {
     bottom: 84px;
   }
-  .map:not([data-page]):has(.map-people) .lands {
-    mask-image: linear-gradient(to top, transparent 170px, var(--ink) 200px);
+  .map:not([data-page]):has(.map-people) {
+    --lands-foot: 170px;
   }
   .map-side:not(.map-page) .map-side-body {
     padding-bottom: 88px;
@@ -2556,5 +2578,63 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   .map *::before {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* A phone's bar is one line: how it looks, the field as what it is for, and the call. Pressed, the field is at the top, all across. In the call who speaks has a
+   line over that, and so has whoever waits at the door (access/door-line.css); a talk with Sophia is on it in place of all three (next/room/in-room.css). */
+@media (max-width: 600px) {
+  .map {
+    --lands-foot: 78px;
+    --lands-out: 18px;
+  }
+  .map:has(:is(.mini-dock[data-live], .ht[data-on-bar])) {
+    --lands-foot: 124px;
+  }
+  .map-as > .ways {
+    width: 112px;
+  }
+  /* All of the section is gone to from under how it is seen: the bar has no room for one more. */
+  .map-as > .map-as-all.map-as-all {
+    position: fixed;
+    top: calc(var(--topbar) + 56px);
+    right: 14px;
+  }
+  .map-as > .ways > button {
+    padding: 0;
+  }
+  .map .map-field:not(:focus-within, [data-open]) {
+    right: auto;
+    bottom: calc(var(--floor) + 4px);
+    left: 134px;
+  }
+  .map .map-field:not(:focus-within, [data-open]) .map-field-box {
+    width: 76px;
+    gap: 7px;
+    padding: 0 12px;
+  }
+  .map:not(:has(.ways)) .map-field:not(:focus-within, [data-open]) {
+    left: 14px;
+  }
+  .map:not(:has(.map-room)) .map-field:not(:focus-within, [data-open]) {
+    right: 14px;
+  }
+  .map:not(:has(.map-room)) .map-field:not(:focus-within, [data-open]) .map-field-box {
+    width: 100%;
+  }
+  .map-field:not(:focus-within, [data-open]) .map-field-box > :not(svg, .map-field-short, input) {
+    display: none;
+  }
+  .map-field:not(:focus-within, [data-open]) .map-field-short {
+    display: block;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  /* All of it is the field's to press. */
+  .map-field:not(:focus-within, [data-open]) input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
   }
 }

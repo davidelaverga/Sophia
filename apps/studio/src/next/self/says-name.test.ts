@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { named } from './live-hand-says.ts'
+import { isSurely, named } from './says-name.ts'
 
 const DAY = ['Drive to Camogli', 'Walk along Passeggiata Garibaldi', 'La Trattoria del Pesce', 'Way home']
 
@@ -26,4 +26,13 @@ test('what belongs to it is still it, and a short name is one too', () => {
   const list = ['Swimwear for both', 'Two beach towels', 'His red kite']
   assert.equal(named('Towels are off, and his red kite’s on the list', list), 2)
   assert.equal(named('there you see the sun', ['kite', 'sun', 'sea']), 1)
+})
+
+test('what is only said by the way names nothing, and one word of a name isn’t enough to go elsewhere for it', () => {
+  const WORK = ['Move the welcome call to local hours', 'Check the translations with a local team', 'Pricing']
+  assert.equal(named('You’re welcome', WORK), null)
+  assert.equal(named('The translations are with Lucía', WORK), 1)
+  assert.equal(isSurely('The translations are with Lucía', WORK[1] ?? ''), false)
+  assert.equal(isSurely('Lucía has to check the translations', WORK[1] ?? ''), true)
+  assert.equal(isSurely('Then there is pricing', WORK[2] ?? ''), true)
 })

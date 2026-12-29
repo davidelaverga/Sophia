@@ -1,5 +1,5 @@
 // What Sophia is asked to do on Home (docs/plans/talk-on-home.md): a task is marked as done by its own ring, and can be undone for as long as nobody was told;
-// and a project is opened by its own line, where she stops listening, and says so before. Simulated.
+// and a project is opened by its own line, where she goes with one, heard by nobody else, and says so before. Simulated.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { home, listed, ON, signedIn } from './support.ts'
 import { MORNING } from './self-support.ts'
@@ -135,7 +135,7 @@ for (const size of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
 ])
-  test(`aloud: marked, undone, and a project opened, where she stops listening, at ${String(size.width)}`, async ({
+  test(`aloud: marked, undone, and a project opened, where she goes along, at ${String(size.width)}`, async ({
     context,
   }) => {
     const page = await open(context, 'self=do', size)
@@ -144,9 +144,9 @@ for (const size of [
     await expect(ring(page)).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
     await expect(ring(page)).toHaveAttribute('aria-pressed', 'false', { timeout: 20_000 })
     // It is said before it happens.
-    await expect(talk(page).getByText('I stop listening there', { exact: false })).toBeVisible({ timeout: 25_000 })
+    await expect(talk(page).getByText('only you will hear me', { exact: false })).toBeVisible({ timeout: 25_000 })
     await expect(home(page)).toBeVisible()
-    // And from then on nothing says that she listens, for as long as Home is there.
+    // And from then on nothing on Home says that she listens, for as long as it is there.
     const said = await page.evaluate(async () => {
       const all = new Set<string>()
       for (let is = document.querySelector('.ht-says'); is; is = document.querySelector('.ht-says')) {
@@ -157,5 +157,7 @@ for (const size of [
     })
     expect(said).not.toContain('is listening')
     await expect(home(page)).toHaveCount(0, { timeout: 20_000 })
-    await expect(page.getByRole('button', { name: 'Hang up' })).toHaveCount(0)
+    const along = page.getByRole('complementary', { name: 'Sophia, to you' })
+    await expect(along).toContainText('This is only for you.', { timeout: 15_000 })
+    await expect(along.getByRole('button', { name: 'Hang up' })).toBeVisible()
   })

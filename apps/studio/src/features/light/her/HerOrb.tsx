@@ -7,6 +7,7 @@ import { calm } from '../../home/moves.ts'
 import type { Mode } from './feels.ts'
 import { herNow, isJustGlad, onHer } from './now.ts'
 import { BALL } from './orb.ts'
+import { Out } from './out.ts'
 import { Presence, type Lives, type Stands } from './presence.ts'
 import './her.css'
 
@@ -47,14 +48,18 @@ export function HerOrb(props: HerProps): ReactNode {
     const loud = () => (now.current.loud ?? silent)(place)
     const is = livesOf(now.current, loud)
     const her = new Presence(el, isJustGlad() ? { ...is, glad: is.glad - 1 } : is)
+    const out = new Out()
     let [frame, last, tinted] = [0, performance.now(), 0]
     const step = (at: number) => {
       const dt = lapse(at, last) / 1000
       last = at
       frame = requestAnimationFrame(step)
-      const stands = now.current.at(place)
-      el.toggleAttribute('data-out', !stands)
-      if (!stands) return
+      const own = now.current.at(place)
+      el.toggleAttribute('data-out', !own)
+      if (!own) return
+      const stands = out.step(own, () => place.getBoundingClientRect(), dt, place.hasAttribute('data-comes'))
+      // Out of her place, whatever that is in goes without her: she goes on from where she is (app/one-take.ts).
+      if (el.hasAttribute('data-elsewhere') !== out.isOut) el.toggleAttribute('data-elsewhere', out.isOut)
       her.tells(livesOf(now.current, loud))
       her.light.wants.night = nightNow() ? 1 : 0
       if (now.current.pale) her.light.wants.pale = Math.max(her.light.wants.pale, PALE)
@@ -83,6 +88,7 @@ export function HerOrb(props: HerProps): ReactNode {
       quiet()
       window.removeEventListener('pointerdown', touch, HEARD)
       place.removeAttribute('data-hers')
+      out.ends()
       her.light.stop()
     }
   }, [props.place])

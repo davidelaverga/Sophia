@@ -781,6 +781,17 @@
   :root[data-next-room][data-theme] .shell:has(.map-room .door) .full.full.full.full {
     --full-foot: calc(var(--floor) + 148px);
   }
+  /* The foot is one line there, but in the call. */
+  @media (max-width: 600px) {
+    :root[data-next-room][data-theme] .shell:has(.map-room .mini-dock:not([data-live])) .full.full.full.full {
+      --full-foot: calc(var(--floor) + 58px);
+    }
+    :root[data-next-room][data-theme]
+      .shell:has(.map-room .mini-dock:not([data-live])):has(.map-room .door)
+      .full.full.full.full {
+      --full-foot: calc(var(--floor) + 106px);
+    }
+  }
   /* There whoever waits is over the foot, and it ends over them. */
   :root[data-next-room][data-theme] .shell:has(> .lobby li) .full.full.full.full {
     --full-top: calc(var(--topbar) + var(--dock-notes-h, 0px) + 8px);

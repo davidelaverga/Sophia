@@ -366,6 +366,51 @@
   }
 }
 
+.ht .ht-cut {
+  position: relative;
+  z-index: 1;
+  display: none;
+  margin: auto;
+  border-radius: 22px;
+}
+.ht[data-room] .ht-cut {
+  display: block;
+}
+.ht .ht-cut:hover {
+  background: var(--self-near);
+}
+/* In the hand it is two lines, as in a project (next/room/in-room.css): what is said, and her with what the talk is by. What goes on besides is told by her light,
+   and is there to be heard; and only what is amiss, or is asked, is read. */
+@media (max-width: 600px) {
+  .ht[data-talks]:not([data-room]) .ht-in:not(:empty) {
+    padding-top: 16px;
+  }
+  .ht[data-talks] .ht-said[data-who='you']:has(~ .ht-said[data-who='sophia']) {
+    display: none;
+  }
+  .ht[data-talks]:has(.ht-said)
+    .ht-says:is([data-is='listen'], [data-is='speak'], [data-is='hear'], [data-is='think']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ht[data-talks]:has(.ht-said) .ht-says[data-is='speak'] .ht-acts {
+    display: none;
+  }
+  /* From over her voice, that is beside her place. */
+  .ht[data-talks]:not([data-room]) .ht-cut {
+    display: block;
+    grid-area: 1 / 2;
+    width: 114px;
+    height: 44px;
+    margin: auto 0 auto -50px;
+  }
+}
+
 /* What she made comes up from behind the foot of the page, and its own foot stays there. */
 .vh-footer .ht-peek {
   position: absolute;

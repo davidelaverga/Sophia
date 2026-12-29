@@ -18,7 +18,7 @@
   initial-value: #f5f4f8;
 }
 
-:is(.places[data-face], .vh-home[data-boards]) {
+:is(.places[data-face], .vh-home[data-boards], .ht[data-room]) {
   --self-scheme: light;
   --self-soft: var(--hb-soft);
   /* On the page itself, which takes the colours of what is open: read over any of them, and under the shade of what stands on it. */
@@ -150,7 +150,7 @@
   --vn-motion-easing-self-press: cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
-:is(.places[data-face], .vh-home[data-boards])[data-evening] {
+:is(.places[data-face], .vh-home[data-boards], .ht[data-room])[data-evening] {
   --self-scheme: dark;
   --self-soft: #a9a8b4;
   --self-soft-page: #c0bfca;

@@ -1,5 +1,6 @@
 // Each room as one has it from one's seat, as a picture (docs/plans/home-board.md): on Home a room is seen by it, and going in
 // is that picture growing until it is the room. Taken from the app itself, with nobody in it.
+import { nightNow } from '../../../app/night.ts'
 import { isClear } from '../room-view.ts'
 import { officeOf } from './kept-office.ts'
 
@@ -20,6 +21,7 @@ export function seatsAhead(projectIds: readonly string[]): void {
   }
 }
 
-/** Of the office, or of the same room without its decor, whichever one comes into. */
+/** Of the office, or of the same room without its decor, by day or by night, whichever one comes into. */
 export const seatOf = (projectId: string): string =>
-  SEEN[`./solid/seat/${officeOf(projectId).building}${isClear() ? '-plain' : ''}.webp`] ?? ''
+  SEEN[`./solid/seat/${officeOf(projectId).building}${isClear() ? '-plain' : ''}${nightNow() ? '-night' : ''}.webp`] ??
+  ''
