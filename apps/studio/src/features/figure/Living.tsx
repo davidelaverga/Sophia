@@ -1,47 +1,46 @@
-// A figure that is alive by itself (docs/plans/table-figures.md): while its person makes it, and on their Home.
+// A figure that is alive by itself (docs/plans/table-figures.md): while its person makes it, and on their Home (own.ts).
 import { useEffect, useRef } from 'react'
-import { AT_REST, born, live, samePose } from './alive.ts'
 import type { Look } from './look.ts'
+import { Own } from './own.ts'
 import { sized } from './sitting.ts'
 import { figureStudio } from './studio.ts'
 
-/** How far it turns after the pointer, and how far away that is felt, in its own sizes. */
-const FOLLOWS = { yaw: 0.55, pitch: 0.24 }
 const PACE = 32
-
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const within = (n: number) => Math.min(1, Math.max(-1, n))
+/** By any of these its person is there. */
+const HANDS = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const
 
-/** Someone's figure, large: it looks at the pointer and blinks. */
-export function Living({ look, className, name }: { look: Look; className: string; name: string }) {
+interface Props {
+  look: Look
+  className: string
+  name: string
+  /** On its person's Home, where it is with what happens. */
+  home?: boolean
+}
+
+/** Someone's figure, large. */
+export function Living({ look, className, name, home = false }: Props) {
   const place = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const [canvas, studio] = [place.current, figureStudio()]
     if (!canvas || !studio) return undefined
     sized(canvas)
-    const to = { yaw: 0, pitch: 0, loud: null, hand: false }
-    let [is, last, frame] = [born(performance.now(), Math.random), performance.now(), 0]
-    studio.draw(canvas, look, AT_REST)
+    const own = new Own(canvas, studio, look, home)
     if (calm() || studio.slow()) return undefined
-    const follow = (e: PointerEvent) => {
-      const { left, top, width } = canvas.getBoundingClientRect()
-      to.yaw = within((e.clientX - left - width / 2) / width) * FOLLOWS.yaw
-      to.pitch = within((e.clientY - top - width * 0.45) / width) * FOLLOWS.pitch
-    }
+    let [last, frame] = [performance.now(), 0]
     const step = (now: number) => {
       frame = requestAnimationFrame(step)
       if (now - last < PACE) return
-      const was = is
-      is = live(was, to, now, now - last, Math.random)
+      own.step(now, Math.min(200, now - last))
       last = now
-      if (!samePose(was.pose, is.pose)) studio.draw(canvas, look, is.pose)
     }
-    window.addEventListener('pointermove', follow)
+    const meets = (e: Event) => own.meets(e)
+    for (const hand of HANDS) window.addEventListener(hand, meets, { passive: true })
     frame = requestAnimationFrame(step)
     return () => {
-      window.removeEventListener('pointermove', follow)
+      for (const hand of HANDS) window.removeEventListener(hand, meets)
       cancelAnimationFrame(frame)
     }
-  }, [look])
+  }, [look, home])
   return <canvas ref={place} className={className} role="img" aria-label={name} />
 }

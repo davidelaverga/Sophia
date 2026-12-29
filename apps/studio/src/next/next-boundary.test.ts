@@ -88,6 +88,8 @@ const FEATURES = new Set([
   'features/mission/mission-view.ts',
   'features/map/day.ts',
   'features/figure/studio.ts',
+  // One's own figure on Home talks with one's own voice (docs/plans/figure-at-home.md).
+  'features/figure/attending.ts',
   'features/voice/room-view.ts',
   'features/personal/online.ts',
   // What is written on Home goes with the space it was written in: an erasure is heard of where the space is read.

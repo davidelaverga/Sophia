@@ -32,6 +32,7 @@ import { Live, Projects } from './Rooms.tsx'
 import { Notes, Space } from './Space.tsx'
 import { Today } from './Today.tsx'
 import { useAbout } from './use-about.ts'
+import { useAttends } from './use-attends.ts'
 import { useFinish } from './use-finish.ts'
 import { useLooks } from './use-looks.ts'
 import { useLead } from './use-lead.ts'
@@ -338,13 +339,15 @@ function useColumns(
 /** What moves on it: its pieces, what is spoken of, and with the pointer; and what is done on it is followed. */
 function useLively(
   board: RefObject<HTMLDivElement | null>,
-  { projects, looks }: Pick<HomeBoardProps, 'projects' | 'looks'>,
-  { topics, lead }: ReturnType<typeof useMoment>,
+  { projects, looks, typed }: Pick<HomeBoardProps, 'projects' | 'looks' | 'typed'>,
+  { topics, lead, order }: ReturnType<typeof useMoment>,
+  left: number,
 ) {
   useMoves(board)
   useDepth(board)
   useAbout(board, topics, projects)
   useLooks(board, looks)
+  useAttends(board, { typed, looks, order, lead, left })
   useEffect(() => (board.current ? makesWay(board.current) : undefined), [board])
   return useFollows(board, lead?.id)
 }
@@ -374,7 +377,7 @@ export function HomeBoard(props: HomeBoardProps) {
   const space = useSpaceGlance(identity)
   const { has, day: known } = useHas(props, space, read.read, live !== null, few)
   const { columns, when, spoken } = useColumns(props, shape, order.length, has)
-  const onAct = useLively(board, props, moment)
+  const onAct = useLively(board, props, moment, day.mine.length)
   const finishes = useFinish(identity, talks)
   const meets = { onTask: toTask, onEnter: into('meets') }
   const calm = <AtRest {...{ given, day, projects, ...meets }} empty={emptyOf(projects, shelved, briefs)} />

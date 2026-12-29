@@ -1,5 +1,6 @@
 // Talking with Sophia from Home (docs/plans/talk-on-home.md). It has no window: Home is what one talks of, and what she shows it with. What is said is at the
 // foot of the page, on nothing; she is by it, or at the piece she speaks of, which comes first; and where one writes, or talks, comes and goes with her.
+import { talksAloud } from '../../../features/figure/attending.ts'
 import { useGlad, useNear } from '../../../features/light/her/now.ts'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon, Tip } from '@sophia/ui'
@@ -21,7 +22,7 @@ import { useSounds } from '../../self/use-self.ts'
 import type { Phase } from '../composer-view.ts'
 import { isLong, linesOf, sentenceOf, type Line } from './lines.ts'
 import { saysOf } from './says.ts'
-import { useHer } from './use-her.ts'
+import { loud, useHer } from './use-her.ts'
 import { useFoot } from './use-foot.ts'
 import { Call } from './Voice.tsx'
 import '../../self/self.css'
@@ -223,6 +224,23 @@ const Field = ({ field, talks, onClose }: { field: ReactNode; talks: boolean; on
 )
 const given = (is: boolean) => is || undefined
 
+/** Her, wherever she is on the page as one talks. */
+const herself = () => {
+  const { left, top, width, height } =
+    document.querySelector('.ht-her canvas')?.getBoundingClientRect() ?? new DOMRect()
+  return width > 0 ? { x: left + width / 2, y: top + height / 2 } : null
+}
+/** One's own figure talks with one's own voice, and hears her out (features/figure/attending.ts). */
+function useAloud(talks: boolean, hers: boolean) {
+  const speaks = useRef(hers)
+  speaks.current = hers
+  useEffect(() => {
+    if (!talks) return undefined
+    talksAloud({ loud, hers: () => speaks.current, at: herself })
+    return () => talksAloud(null)
+  }, [talks])
+}
+
 export function HomeTalk(props: HomeTalkProps) {
   const { identity, epoch, evening, written, field } = props
   const self = useSelf()
@@ -239,6 +257,7 @@ export function HomeTalk(props: HomeTalkProps) {
     { mode, near, at: her.at, tried, muted: talks && muted, glad, works: workOf(self), runs: runsOf(self) },
     evening,
   )
+  useAloud(talks, mode === 'speak')
   const close = useCallback(() => {
     if (selfNow().talks) directorNow()?.ends()
     leavesHome()

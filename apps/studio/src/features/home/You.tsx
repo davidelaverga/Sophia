@@ -27,7 +27,7 @@ export function You({ identity, now }: Props) {
     if (name !== null) rememberIfAsked(identity, name)
   }, [identity, name])
   return (
-    <Person {...{ account, now, name }}>
+    <Person {...{ account, now, name }} home>
       <p className="hb-own">
         <button type="button" onClick={() => setMakes(true)}>
           {figureOf(account) ? 'Edit figure' : 'Make your figure'}

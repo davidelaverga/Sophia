@@ -60,7 +60,9 @@ float hair(vec3 p){
     return smin(d,smin(ell(p-vec3(0,1.87,-.20),vec3(.175,.155,.175)),tor(p-vec3(0,1.755,-.165),.095,.03,vec3(0,1,-.35)),.02),.03); }
   if(uHair==6){ vec3 q=vec3(abs(p.x),p.yz); d=smin(cran(p)-.07,ell(p-vec3(0,1.02,-.15),vec3(.46,.52,.30)),.16);
     d=smin(d,cap(q,vec3(.40,1.20,.02),vec3(.37,.64,.17),.115,.085),.10); d=smax(d,-face(p,.302,1.53,.30),.05);
-    d=smax(d,-cap(p,vec3(0,1.87,.5),vec3(0,1.85,-.10),.03,.03),.06); return smax(d,-(y-.55),.06); }
+    d=smax(d,-cap(p,vec3(0,1.87,.5),vec3(0,1.85,-.10),.03,.03),.06);
+    // Under the chin there is none of it: it falls at both sides and behind the neck. Before the neck it was seen as a beard.
+    d=smax(d,-ell(p-vec3(0,.69,.20),vec3(.27,.28,.44)),.045); return smax(d,-(y-.55),.06); }
   d=ell(p-vec3(0,1.30,-.05),vec3(.475,.52,.485)); return smax(d,-smin(ell(p-vec3(0,1.22,.60),vec3(.285,.34,.42)),ell(p-vec3(0,1.08,.60),vec3(.25,.25,.42)),.1),.045);
 }
 // Each arm is one from their shoulder on: it hangs at their side, or goes up with its elbow out and its hand by their head,
@@ -118,8 +120,10 @@ vec2 map(vec3 at){
     put(m,smin(d,mu,.03)+.0022*sin(h.x*70.+h.y*22.),2.); }
   // What is on the face is on its skin: it never floats over it, nor sinks.
   if(h.z>.1){
-    vec2 e=vec2(abs(h.x)-.15,h.y-1.262); float open=max(.06,1.-uFace.x);
-    put(m,smax(ell(vec3(e,0.),vec3(.040,.058*open,1.)),abs(s+.002)-.012,.012),5.);
+    // Shut, they are a line that is seen: down in the middle as one sleeps, and up as one laughs.
+    vec2 e=vec2(abs(h.x)-.15,h.y-1.262); float shut=smoothstep(.55,.85,uFace.x), glad=smoothstep(.95,1.2,uFace.w)*2.-1.; float open=max(.17*shut+.06*(1.-shut),1.-uFace.x);
+    e.y+=shut*glad*(8.*e.x*e.x-.007);
+    put(m,smax(ell(vec3(e,0.),vec3(.040+.007*shut,.058*open,1.)),abs(s+.002)-.012,.012),5.);
     float bx=abs(h.x)-.152; put(m,smax(length(vec2(max(abs(bx)-.055,0.),h.y-1.392-uFace.z+bx*bx*4.5))-.0135,abs(s)-.010,.010),2.5);
     float my=h.y-1.052-uFace.w*.030*(h.x*h.x/.0067-.6); float mo=uFace.y;
     put(m,smax(length(vec2(max(abs(h.x)-(.074-.03*mo),0.),my/(1.+mo*3.2)))-(.0085+.004*mo),abs(s)-.007,.006),6.);

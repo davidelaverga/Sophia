@@ -13,10 +13,12 @@ interface Props {
   /** Null while it isn't known yet: they are greeted, and by no other name meanwhile. */
   name: string | null
   now: Date
+  /** On their Home, where their figure is with what happens. */
+  home?: boolean
   children?: ReactNode
 }
 
-export function Person({ account, name, now, children }: Props) {
+export function Person({ account, name, now, home = false, children }: Props) {
   useFigures()
   const look = figureOf(account)
   const drawn = look !== null && figureStudio() !== null
@@ -36,7 +38,7 @@ export function Person({ account, name, now, children }: Props) {
         {name}
       </h1>
       {drawn ? (
-        <Living look={look} className="hb-figure" name={name ?? ''} />
+        <Living look={look} className="hb-figure" name={name ?? ''} home={home} />
       ) : (
         // Theirs is on its way: nobody else stands there meanwhile.
         !(look && figuresComing()) && (
