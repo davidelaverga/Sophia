@@ -19,8 +19,11 @@ interface Foot {
   out: string
   pressed: string
   mark: string
-  /** On one line: what is at its left, in its middle and at its right, and what gives way where they don't fit, first to last. */
-  line: { left: string; middle: string; right: string; folds: readonly string[] }
+  /**
+   * On one line: what is at its left, in its middle and at its right, and what gives way where they don't fit, first to last. Where all of that isn't enough
+   * `up` goes over the line: what is at its left, or who is at the door.
+   */
+  line: { left: string; middle: string; right: string; folds: readonly string[]; up: 'left' | 'door' }
 }
 const ROOM: Foot = {
   stage: '.room-stage',
@@ -34,6 +37,7 @@ const ROOM: Foot = {
     middle: '.dock',
     right: '.panel-toggles',
     folds: ['panels', 'decorate', 'hers', 'shown', 'line', 'camera', 'clock', 'yours', 'whom', 'tight', 'more'],
+    up: 'left',
   },
 }
 /** Every other section of the project has the same: how it looks, the room, and the field. */
@@ -49,6 +53,7 @@ const SECTION: Foot = {
     middle: '.map-room',
     right: '.map-field-box',
     folds: ['field', 'shown', 'mic', 'line', 'whom'],
+    up: 'door',
   },
 }
 const PHONE = 600
@@ -65,7 +70,7 @@ function wideOf(stage: HTMLElement, name: string): number {
   )
 }
 const GAP = 18
-/** So laid, how wide each part is. `up`: what is at its left is over the line, and no part of it. */
+/** So laid, how wide each part is. `up`: what goes over the line is, and is no part of it. */
 function readAs({ stage, of: { line } }: Under, main: HTMLElement, step: number, up: boolean): Wide {
   const folds = line.folds.slice(0, step)
   stage.dataset.folds = folds.join(' ')
@@ -74,7 +79,14 @@ function readAs({ stage, of: { line } }: Under, main: HTMLElement, step: number,
   main.toggleAttribute('data-fold', folds.includes('more'))
   const side = stage.querySelector<HTMLElement>(line.left)?.offsetLeft ?? 24
   const [middle, right] = [wideOf(stage, line.middle), wideOf(stage, line.right)]
-  return { stage: stage.clientWidth, side, gap: GAP, left: up ? 0 : wideOf(stage, line.left), middle, right }
+  return {
+    stage: stage.clientWidth,
+    side,
+    gap: GAP,
+    left: up && line.up === 'left' ? 0 : wideOf(stage, line.left),
+    middle,
+    right,
+  }
 }
 /** All of it on one line (foot-fit.ts), told to the page's sheets by what has given way and how far its middle goes. On a phone it is
  * more than one, and the dock has its own (useDockFit.ts). */

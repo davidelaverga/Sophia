@@ -17,11 +17,13 @@ interface Props extends Omit<PickProps, 'on' | 'onAll' | 'onProject'> {
   onAll: (all: AllView | null) => void
   /** Into a project, at the section that shows of it what is seen here of all. */
   onView: (projectId: string, view: View) => void
+  /** They are in none: there is only where they will be. */
+  none: boolean
   /** How much of all of it waits on this person. */
   waits: number
 }
 
-export function AllNav({ all, onAll, onView, waits, ...pick }: Props) {
+export function AllNav({ all, onAll, onView, none, waits, ...pick }: Props) {
   const row = useNamesRow(all ?? 'all', waits > 0 ? ['work'] : [])
   const follow = (e: React.MouseEvent, to: AllView | null) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -40,7 +42,7 @@ export function AllNav({ all, onAll, onView, waits, ...pick }: Props) {
         />
       </span>
       <nav ref={row} className="view-nav" aria-label="All projects">
-        {SEEN.map(([to, name]) => (
+        {SEEN.filter(([to]) => to === all || to === null || !none).map(([to, name]) => (
           <a
             key={name}
             data-thumb={to ?? 'all'}

@@ -163,6 +163,16 @@
   height: 40px;
 }
 
+/* In the call there can be too much on the line for it: it is over that, and part of the same surface (voice/Ledge.tsx). */
+.map[data-up] > .map-room > .door-at {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 13px);
+}
+.map[data-up] > .map-room > .door-at > .door {
+  background: none;
+}
+
 /* On a phone there is no room beside the call: it is one more line of the foot, all across, and the page leaves it its place (use-flights.ts). */
 @media (max-width: 719px) {
   .map-room > .door-at {

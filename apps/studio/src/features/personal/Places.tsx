@@ -738,8 +738,13 @@ function All({ v }: { v: View }) {
 function AllIn({ v }: { v: View }) {
   const { identity, all, onAll, onOpenView } = v.props
   const waits = useWaitsInAll(identity, v.projects.data?.projects)
+  const none = v.projects.data?.projects.length === 0
   return (
-    <AllNav {...{ identity, all, onAll, waits }} onGo={v.nav.enter} onView={(id, view) => onOpenView(id, view, {})} />
+    <AllNav
+      {...{ identity, all, onAll, waits, none }}
+      onGo={v.nav.enter}
+      onView={(id, view) => onOpenView(id, view, {})}
+    />
   )
 }
 
