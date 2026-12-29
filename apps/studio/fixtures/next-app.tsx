@@ -27,6 +27,7 @@
 //   stays       Sophia is asked in from the page, and notes what one said if they let her (next-stays.ts; `stays=off`, `stays=refuse`)
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
+import { answersOne } from './next-knocks.ts'
 import { INSIDE, othersListed, sessionIn } from './next-map-many.ts'
 import { flagsOf, answerFor } from './next-home-data.ts'
 import type { HomeFlags } from './next-home-data.ts'
@@ -517,6 +518,12 @@ function seenMark(pathname: string, init: RequestInit | undefined): Promise<Resp
   return marked ? markSeen(decodeURIComponent(marked[1] ?? ''), init?.signal) : null
 }
 
+/** One of the three there, or the one there always is. */
+function atTheDoor(pathname: string, init: RequestInit | undefined): Promise<Response> {
+  const one = answersOne(pathname)
+  return one ? Promise.resolve(json(one)) : answerDoor(init)
+}
+
 /** What this page answers itself, or null for the app's own fixture API. */
 function serve(
   pathname: string,
@@ -531,8 +538,7 @@ function serve(
   if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)
   if (method !== 'POST') return null
   if (pathname === '/api/v1/personal/turns') return takeMessage(init, new Headers(init?.headers))
-  if (DOOR.test(pathname)) return answerDoor(init)
-  return seenMark(pathname, init)
+  return DOOR.test(pathname) ? atTheDoor(pathname, init) : seenMark(pathname, init)
 }
 
 /** A request as the checks read it. */

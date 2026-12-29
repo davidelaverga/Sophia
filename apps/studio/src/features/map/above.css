@@ -546,6 +546,9 @@
   .above-head:not([data-says]) {
     margin-top: 16px;
   }
+  .above-since {
+    display: none;
+  }
   .above-head > h2 {
     text-wrap: balance;
   }

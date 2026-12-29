@@ -2,6 +2,8 @@
 // Before joining it offers to join; in the room it holds microphone, camera, screen, the input floor
 // and leave. Nothing here changes project work. Its height (a note, a second row on a phone) is the room's
 // --dock-h, so the words and the video above always clear it.
+import { MAP } from '../../app/map.ts'
+import { haveDoor } from '../map/foot.ts'
 import { useQueryClient } from '@tanstack/react-query'
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -159,6 +161,7 @@ export function RoomDock(props: Props) {
             Talking. Let go of Space to mute again.
           </p>
         )}
+        {MAP && <div className="door-at" ref={haveDoor} />}
         <nav className="dock" aria-label="Room controls">
           {live ? (
             <LiveControls {...props} sophiaAllow={sound.sophiaAllow} />

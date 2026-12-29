@@ -93,7 +93,7 @@ export function MapTop({
       {order === 'map' && !inFront && <Yours {...{ press }} yours={yoursOn(islands)} at={at.spot?.piece.key ?? null} />}
       <TasksSaid {...tasks} />
       {order === 'map' && !land && !whole && <Changed {...changes} />}
-      {order === 'updates' && !land && !last && <News {...news} {...who} onSeen={changes.seen} />}
+      {order === 'updates' && !land && <News {...news} {...who} last={last} onSeen={changes.seen} />}
     </div>
   )
 }
@@ -147,19 +147,27 @@ interface NewsProps extends Pick<TopProps, 'identity'> {
   count: number
   /** Nothing where no record is kept of it, or it isn't read. */
   upTo: readonly UpTo[]
+  /** The last that came stand there instead. */
+  last: boolean
   /** What this device saw change is seen too. */
   onSeen: () => void
 }
 
 /** What is new, once it is seen, goes back to its place; and where nothing is, that is said. */
-function News({ count, upTo, identity, onSeen }: NewsProps) {
+function News({ count, upTo, identity, last, onSeen }: NewsProps) {
   const seen = useMarkSeen(identity)
   const help = useId()
-  if (count === 0) return <p className="map-tasks">Nothing new since you last looked.</p>
+  if (count === 0)
+    return (
+      <div className="map-news">
+        <p className="map-new">{`Nothing new since you last looked${last ? '. These came last' : ''}`}</p>
+      </div>
+    )
   // Where the project keeps no record of it there is only what this device saw.
   const mark = () => (upTo.length === 0 ? onSeen() : seen.mutate(upTo, { onSuccess: onSeen }))
   return (
-    <>
+    <div className="map-news">
+      <p className="map-new">{`${String(count)} new since you last looked`}</p>
       <button
         type="button"
         className="pill has-tip"
@@ -176,7 +184,7 @@ function News({ count, upTo, identity, onSeen }: NewsProps) {
       <span className="map-seen-said" role="status">
         {seen.isError ? seenWords(seen.error) : ''}
       </span>
-    </>
+    </div>
   )
 }
 

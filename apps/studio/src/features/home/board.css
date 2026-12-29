@@ -1196,6 +1196,16 @@ button.hb-next {
       var(--vn-motion-duration-board-invites) backwards,
     hb-invited var(--vn-motion-duration-enter) var(--vn-motion-duration-board-invited) forwards;
 }
+/* It stands where the press on one's figure is: that is there once this is read. */
+.hb[data-shape='narrow']:has(.hb-invites) .hb-own {
+  animation: hb-owns var(--vn-motion-duration-enter) var(--vn-motion-duration-board-invited) backwards;
+}
+@keyframes hb-owns {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
 @keyframes hb-invited {
   to {
     opacity: 0;

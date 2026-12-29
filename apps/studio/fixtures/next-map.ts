@@ -9,6 +9,7 @@
 // rooms, and with `map=twelve` there are eight more.
 // `map=goals-20` gives it that many goals (next-map-lots.ts).
 // Simulated.
+import { threeAtDoor } from './next-knocks.ts'
 import { keptReports } from './next-make.ts'
 import { personId } from './fake-people.ts'
 import type {
@@ -654,6 +655,7 @@ const listIn = (body: object, key: string): readonly object[] => {
 const KNOCKS = location.search.includes('knows')
 const isAnswered = () => (sessionStorage.getItem('fixture.next.seen') ?? '').includes('guest:')
 const atDoor = () => (isAnswered() ? [] : [waitingAtTheDoor])
+const whoKnocks = (fx: ReadonlySet<string>) => (fx.has('door=three') ? threeAtDoor() : KNOCKS ? atDoor() : [])
 const namedIn = (body: object) => listIn(body, 'discussion').map((m) => ({ ...m, authorName: 'Marco Ruiz' }))
 
 /** The goals the page's project has. */
@@ -673,7 +675,7 @@ async function snapshotNow(passOn: () => Promise<Response>, fx: ReadonlySet<stri
   return json({
     ...body,
     goals,
-    lobby: KNOCKS ? atDoor() : [],
+    lobby: whoKnocks(fx),
     discussion: namedIn(body),
     work: [...work, ...(asked ? [askedTask(asked)] : [])],
     artifacts: [...reports, ...out, ...keptReports()],
@@ -754,9 +756,23 @@ async function ownBrief(projectId: string, answer: Response): Promise<Response> 
   return json({ ...(typeof body === 'object' ? body : {}), projectId, pending: [], decided: [] })
 }
 
+const NOTHING_NEW: ProjectUpdates = {
+  fromSequence: '1',
+  toSequence: '1',
+  more: false,
+  decided: [],
+  made: [],
+  noted: [],
+  open: [],
+  work: [],
+  names: {},
+}
+
 /** Another project of the person's: its own goals and what came of them, and all else as this one has it. */
 async function otherRead({ projectId, title, from, goals }: OtherProject, pathname: string): Promise<Response> {
   if (pathname.endsWith('/plans')) return board(goals, from, projectId)
+  // What changed in the page's own is no other's.
+  if (pathname.endsWith('/since')) return json(NOTHING_NEW)
   const answer = await window.fetch(pathname.replace(projectId, PROJECT))
   if (pathname.endsWith('/mission') && answer.ok) return ownBrief(projectId, answer)
   const body: unknown = pathname.endsWith('/snapshot') && answer.ok ? await answer.json() : null

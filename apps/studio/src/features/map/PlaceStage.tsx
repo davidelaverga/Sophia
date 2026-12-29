@@ -11,7 +11,7 @@ import { Lamp, RoomStage } from './room-stage.tsx'
 import { useClear } from './room-view.ts'
 import { METRE, PITCH, roomsOf } from './rooms.ts'
 import { RoomTools } from './set/RoomTools.tsx'
-import { MOST, shelfOf } from './shelf.ts'
+import { MOST, shelfOf, type Shelved } from './shelf.ts'
 import { useRooms, useRoomsHere, type Lived } from './use-rooms.ts'
 import { useShelved } from './use-shelved.ts'
 import { useMedia } from '../../app/useMedia.ts'
@@ -24,6 +24,8 @@ export interface PlaceStageProps {
   identity: Identity
   /** The projects in the list, in its order. */
   projects: readonly (Lived & { title: string })[]
+  /** Those the person is invited to, which stand after them with nothing on them yet. */
+  invited: readonly { id: string; title: string }[]
   /** Opens a project's map, at a place of it when one is named. */
   onMap: (projectId: string, hash: string) => void
   onHome: () => void
@@ -116,8 +118,9 @@ function pointAt(land: Land | null) {
 }
 
 /** Each in its room; or, with those open and clear, on the floor. */
-function useSetOut({ projects, identity, calls }: PlaceStageProps, on: string | null) {
-  const shelved = useShelved(projects, identity)
+function useSetOut({ projects, identity, calls, invited }: PlaceStageProps, on: string | null) {
+  const own = useShelved(projects, identity)
+  const shelved = useMemo(() => [...own, ...invited.map((one): Shelved => ({ ...one, islands: [] }))], [own, invited])
   const here = useRoomsHere(!useClear(), projects)
   const rooms = useMemo(() => roomsOf(shelved), [shelved])
   const shelf = useMemo(() => shelfOf(shelved), [shelved])
@@ -126,7 +129,10 @@ function useSetOut({ projects, identity, calls }: PlaceStageProps, on: string | 
 }
 
 function Shelf(props: PlaceStageProps) {
-  const { onMap, onHome } = props
+  const { onHome, invited } = props
+  // One that is not theirs yet has nothing to go into: what there is to do with it is on its name.
+  const onMap = (of: string, hash: string) =>
+    invited.some((one) => one.id === of) ? rowOf(of)?.querySelector('button')?.focus() : props.onMap(of, hash)
   const [on, setOn] = useState<string | null>(null)
   const { chart, here } = useSetOut(props, on)
   const told = useRows(chart)
@@ -154,7 +160,7 @@ const PHONE = '(max-width: 760px)'
 export function PlaceStage(props: PlaceStageProps) {
   const section = props.place === 'work' ? 'projects' : 'personal'
   const narrow = useMedia(PHONE)
-  const shelf = section === 'projects' && !narrow && props.projects.length <= MOST
+  const shelf = section === 'projects' && !narrow && props.projects.length + props.invited.length <= MOST
   const world = useWorld()
   // Personal, and a list too long to stand there, have nothing in the Studio's room.
   useEffect(() => {

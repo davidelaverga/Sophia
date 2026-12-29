@@ -1,0 +1,205 @@
+/* Who is at the door (DoorLine.tsx), on the foot beside the call. It is what waits on this person, so it is warm; and it has no paper of its own: the foot
+   is its ground. */
+.door-at:empty {
+  display: none;
+}
+.door-at {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.map-room > .door-at {
+  order: 1;
+}
+.door {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  min-width: 0;
+  padding: 0 3px 0 5px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--warm) 11%, transparent);
+  color: var(--text);
+  font-size: 13.5px;
+  white-space: nowrap;
+  animation: door-comes var(--motion-slow) var(--ease) backwards;
+}
+@keyframes door-comes {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .door {
+    animation: none;
+  }
+}
+.door-faces {
+  display: flex;
+  flex: none;
+}
+.door-face {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--warm);
+  color: var(--surface-raised);
+  font-size: 12px;
+  font-weight: 600;
+}
+.door-face + .door-face {
+  margin-left: -7px;
+  box-shadow: 0 0 0 2px var(--surface-raised);
+}
+.door .door-says {
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.door b {
+  font-weight: 600;
+}
+.door:not(:has(.door-face)) {
+  padding-left: 14px;
+}
+.door-more {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.door-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.door .round {
+  position: relative;
+  flex: none;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  box-shadow: none;
+  color: var(--text-2);
+}
+.door .round[aria-expanded='true'] > svg {
+  rotate: 180deg;
+}
+:root[data-next-room][data-theme] .door .door-acts :is(.ghost, .pill) {
+  height: 30px;
+  min-height: 0;
+  padding: 0 13px;
+  border-radius: 15px;
+  font-size: 13.5px;
+}
+:root[data-next-room][data-theme] .shell .door .pill.warm {
+  border-color: transparent;
+  background: var(--warm);
+  color: var(--surface-raised);
+}
+:root[data-next-room][data-theme] .shell .door .pill.warm:hover:not(:disabled) {
+  background: var(--warm-hover);
+}
+/* All of them, each with their own answers: it comes out of the foot (voice/Ledge.tsx), over the line. */
+.door-list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 16px);
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(440px, calc(100vw - 32px));
+  max-height: 46dvh;
+  margin: 0;
+  padding: 10px 8px 10px 12px;
+  overflow: auto;
+  border-radius: 24px;
+  list-style: none;
+}
+.door-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 40px;
+}
+.door-one {
+  display: grid;
+  flex: 1;
+  min-width: 90px;
+}
+.door-one b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.door-none {
+  justify-content: flex-end;
+}
+:root[data-next-room][data-theme] .door-none .ghost {
+  height: 32px;
+  min-height: 0;
+  padding: 0 13px;
+  border-radius: 16px;
+  font-size: 13.5px;
+}
+/* While it asks, the question stands alone. */
+.door-list li:has(.confirm) > .door-acts {
+  display: none;
+}
+
+/* In the room it is a line of its own over the dock, as wide as what it says, out of the same surface. */
+.room-stage .door {
+  background: none;
+  height: 40px;
+}
+
+/* On a phone there is no room beside the call: it is one more line of the foot, all across, and the page leaves it its place (use-flights.ts). */
+@media (max-width: 719px) {
+  .map-room > .door-at {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 60px);
+    width: calc(100vw - 28px);
+  }
+  .door {
+    flex: 1;
+    height: 40px;
+    border-radius: 20px;
+  }
+  .room-stage .door-at {
+    width: calc(100vw - 40px);
+  }
+  .room-stage .door {
+    padding: 0;
+  }
+  .door .door-says {
+    flex: 1;
+  }
+  .door {
+    gap: 4px;
+    font-size: 13px;
+  }
+  :root[data-next-room][data-theme] .door .door-acts :is(.ghost, .pill) {
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 17px;
+    font-size: 13px;
+  }
+  /* What is written goes out before it gets under it. */
+  .shell:has(.map-room .door) .map .lands {
+    mask-image: linear-gradient(to top, transparent 178px, var(--ink) 210px);
+  }
+  .shell:has(.map-room .door) .map-people {
+    bottom: 180px;
+  }
+}

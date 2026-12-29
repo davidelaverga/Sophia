@@ -55,7 +55,7 @@ test('whoever waits at the door is beside it, and not over it', async ({ context
     const page = await listed(context, 'work', size)
     await opens(page).click()
     await rests(page)
-    const [paper, door] = await Promise.all([full(page).boundingBox(), page.locator('.lobby').boundingBox()])
+    const [paper, door] = await Promise.all([full(page).boundingBox(), page.locator('.door').boundingBox()])
     if (!paper || !door) throw new Error('nobody is at the door')
     expect(door.y + door.height <= paper.y + 1 || door.y >= paper.y + paper.height - 1).toBe(true)
     await page.close()

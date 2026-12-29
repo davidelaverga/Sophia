@@ -150,7 +150,8 @@ export const aloneStraight = (island: Island, narrow = false): Land[] =>
 
 /** With the room open and clear a goal is its name and, under it, one strip of all its work, as long as every other's: how far
  * it is, is how much of that is built. What came of it is under that. From straight over them. */
-const STRIP = { w: 372, h: 54, gap: 5, most: 96, name: 84, under: 18, tall: 10 }
+/** Its name has room for two lines of it, with how far it is and what is next, in a small window too. */
+const STRIP = { w: 372, h: 54, gap: 5, most: 96, name: 112, under: 18, tall: 10 }
 const LEAF = { w: 44, h: 54, gap: 12, most: 6, tall: 9 }
 const CELL = { x: 72, y: 58, cols: 3 }
 /** In the hand two are beside each other, and their names take more of the floor. */

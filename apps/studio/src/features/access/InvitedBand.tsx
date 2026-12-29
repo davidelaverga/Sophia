@@ -10,15 +10,14 @@ import { invitedLine, inviterName } from './pending-invitations.ts'
 import { pendingKey, usePendingInvitations } from './pending-read.ts'
 import { rememberWelcome } from './welcome.ts'
 
-function Row({
-  invitation,
-  identity,
-  onOpen,
-}: {
+interface RowProps {
   invitation: PendingInvitation
   identity: Identity
   onOpen: (projectId: string) => void
-}) {
+}
+
+/** Accepts it, and says how that goes. */
+function useAccepts({ invitation, identity, onOpen }: RowProps) {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -44,6 +43,12 @@ function Row({
       void queryClient.invalidateQueries({ queryKey: pendingKey(identity.name) })
     }
   }
+  return { busy, error, accept }
+}
+
+function Row(props: RowProps) {
+  const { invitation } = props
+  const { busy, error, accept } = useAccepts(props)
   return (
     <li className="invited-row">
       <span className="invited-line">{invitedLine(invitation)}</span>
@@ -76,4 +81,38 @@ export function InvitedBand({ identity, onOpen }: { identity: Identity; onOpen: 
       </ul>
     </section>
   )
+}
+
+/** Where one stands among the projects on the floor, by the id it has there (map/PlaceStage.tsx). */
+export const invitedAt = (id: string) => `invited:${id}`
+
+/**
+ * In the pilot a project one is invited to stands with the others, in the place it will have (docs/plans/nothing-over-the-page.md): its name, who asks, and
+ * the one thing there is to do with it.
+ */
+function InvitedProject(props: RowProps) {
+  const { id, projectTitle, inviter, role } = props.invitation
+  const { busy, error, accept } = useAccepts(props)
+  const as = role === 'viewer' ? 'a viewer' : 'an editor'
+  return (
+    <article className="c3-proj" data-project={invitedAt(id)} data-invited>
+      <h3>{projectTitle}</h3>
+      <button
+        type="button"
+        className="pill primary"
+        aria-disabled={busy || undefined}
+        onClick={() => !busy && void accept()}
+      >
+        {busy ? 'Accepting…' : 'Accept'}
+      </button>
+      <span className="meta" role={error ? 'alert' : undefined}>
+        {error ?? `${inviter ? `${inviterName(inviter)} invited you` : 'You’re invited'} as ${as}`}
+      </span>
+    </article>
+  )
+}
+
+export function InvitedProjects({ identity, onOpen }: Omit<RowProps, 'invitation'>) {
+  const invitations = usePendingInvitations(identity).data?.invitations ?? []
+  return invitations.map((invitation) => <InvitedProject key={invitation.id} {...{ invitation, identity, onOpen }} />)
 }

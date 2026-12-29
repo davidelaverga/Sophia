@@ -93,6 +93,8 @@ export interface Land {
   more?: Point
   /** What is said under its name of what is no piece (Updates). */
   lines?: readonly Said[]
+  /** Where they have a sheet of their own (order-ledge.ts). */
+  note?: Point & { w: number; h: number }
   /** Nothing is new: these are the last that came in (Updates). */
   last?: boolean
   /** What of a goal is to be done first, said under how far it is (order-goals.ts). */

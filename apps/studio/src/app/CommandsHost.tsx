@@ -9,6 +9,7 @@ import { KeysTip, TypeTip } from './KeysTip.tsx'
 import { Palette } from './Palette.tsx'
 import { ShortcutScope, useShortcuts } from './shortcuts.ts'
 import { ShortcutIndex } from './ShortcutIndex.tsx'
+import { MAP } from './map.ts'
 import { grows } from './panel/worn.ts'
 import { setTheme } from './theme.ts'
 import { useCommands } from './useCommands.ts'
@@ -113,8 +114,10 @@ export function CommandsHost({ onSearch, tips = true }: Props) {
     <>
       {open === 'palette' && <Palette onClose={close} onSearch={onSearch} />}
       {open === 'index' && <ShortcutIndex onClose={close} />}
+      {/* In the pilot nothing is said over the page to teach a key: the search has them all, and the account's menu
+          (docs/plans/nothing-over-the-page.md). */}
       {/* The host in scope says them, the keys' first (type-anywhere-tip.md); one out of sight says nothing. */}
-      {scoped && tips && (
+      {scoped && tips && !MAP && (
         <>
           <KeysTip />
           <TypeTip />

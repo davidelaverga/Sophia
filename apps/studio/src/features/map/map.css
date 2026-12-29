@@ -1180,6 +1180,26 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   padding-left: 15px;
   color: var(--ink);
 }
+/* What is new, beside the section's name: said on the page itself, with no paper of its own. */
+.map-new {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.map-news {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* A phone has only the name in that line, with how it is seen: this is under it, over the first of what there is. */
+@media (max-width: 719px) {
+  .map-news {
+    position: absolute;
+    top: calc(100% + 12px);
+    left: 4px;
+  }
+}
 /* The room, in the middle of the foot (Here.tsx): the shell's small dock, with what goes on in the call. */
 .map-room {
   position: absolute;
@@ -1602,17 +1622,28 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map[data-shelf] :is(.piece-words, .piece > .piece-note) {
   opacity: 1;
 }
-/* On the ledge (order-ledge.ts) each says what it is and what became of it; the note over them is on paper, for behind it is
-   the window. With nothing new there is nothing to say of it. */
+/* On the ledge (order-ledge.ts) each says what it is and what became of it, and what is no piece is on a sheet beside them. How much there is of it, or that
+   there is nothing, is said at the head, by the section's name: nothing hangs before the window. */
 .map[data-ledge] .land-name {
-  padding: 11px 15px 12px;
-  border-radius: 12px;
+  position: absolute;
+  clip-path: inset(50%);
+}
+.land-note {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: calc(var(--wide) * var(--k) * 1px);
+  height: calc(var(--high) * var(--k) * 1px);
+  padding: 13px 15px;
+  overflow: hidden;
+  border-radius: 8px;
   background: var(--paper);
   box-shadow: var(--vn-shadow-map-bar);
 }
-.map[data-ledge=''] .land-name:not(:has(.land-lines)) {
-  position: absolute;
-  clip-path: inset(50%);
+.land-note > .land-lines {
+  margin: 0;
 }
 .map[data-ledge] .piece:is([data-face='row'], [data-face='sheet']) {
   --read: clamp(1, calc(0.86 / var(--k, 1)), 1.4);

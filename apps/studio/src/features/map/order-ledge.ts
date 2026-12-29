@@ -1,6 +1,6 @@
 // Updates on the ledge of the room's window (docs/plans/studio-room.md): what changed since the person last looked stands
 // there, as what comes in is left by a window, what waits on them first, each saying what became of it. What is new and is
-// no piece is on a note over them. With nothing new the ledge is empty. More than it holds are counted, and are all on the
+// no piece is on a sheet of its own, before them. With nothing new the ledge is empty. More than it holds are counted, and are all on the
 // floor once that is pressed (arrange.ts). With the room open and clear they are the same. Pure.
 import { rad, type Pose } from './camera.ts'
 import type { Box, Chart, Land, Spot } from './map-layout.ts'
@@ -13,13 +13,15 @@ const METRE = 300
 const WIDE = LEDGE.w * METRE
 const TALL = 0.46 * METRE
 const CARD = { task: 0.58 * METRE, sheet: 0.38 * METRE, gap: 0.05 * METRE, tall: 9 }
-/** How far over the ledge the note begins. */
-const NOTE = { room: 1.42 * METRE, clear: 0.86 * METRE }
+/** What is new and is no piece is on a sheet that stands before the others. */
+const NOTE = 1.02 * METRE
+/** What is over it that is seen too, with nothing round it. */
+const AIR = 0.86 * METRE
 
 const POSE: Pose = { turn: 0, up: rad(90), held: 1, leans: 0.3 }
 /** The section's name is on the light of the wall over the rail. */
 const WHOLE: Box = { left: -0.3 * METRE, top: -1.84 * METRE, right: WIDE + 0.3 * METRE, bottom: 0.24 * METRE }
-const BARE: Box = { left: -20, top: -NOTE.clear - 10, right: WIDE + 20, bottom: 30 }
+const BARE: Box = { left: -20, top: -AIR - 10, right: WIDE + 20, bottom: 30 }
 const LENS = 1.35
 
 export interface News {
@@ -31,16 +33,16 @@ const across = ({ piece }: News) => (piece.kind === 'task' ? CARD.task : CARD.sh
 
 /** The fewer they are the wider each is, up to so many times. */
 const WIDER = 1.28
-const wider = (news: readonly News[]) => {
+const wider = (news: readonly News[], from: number) => {
   const gaps = (news.length - 1) * CARD.gap
   const all = news.reduce((sum, one) => sum + across(one), 0)
-  return Math.max(1, Math.min(WIDER, (WIDE - gaps) / all))
+  return Math.max(1, Math.min(WIDER, (WIDE - from - gaps) / all))
 }
 
 /** As many as stand beside each other. */
-function stood(news: readonly News[]): Spot[] {
-  const by = wider(news)
-  let x = 0
+function stood(news: readonly News[], from: number): Spot[] {
+  const by = wider(news, from)
+  let x = from
   return news.flatMap((one): Spot[] => {
     // A report stands: it is never wider than it is tall.
     const w = Math.min(across(one) * by, one.piece.kind === 'task' ? WIDE : TALL * 0.92)
@@ -73,19 +75,23 @@ function standing(is: readonly News[], lines: Asked['lines'], known: readonly Is
 
 export function ledgeOf(is: readonly News[], { page, room, lines }: Asked, known: readonly Island[] = []): Chart {
   const { group: of, news, told, unsaid, own } = standing(is, lines, known)
-  const all = stood(news)
+  // What is no piece is on a sheet of its own, that stands there before them.
+  const says = told.length > 0 && !('last' in own)
+  const sheet = says ? NOTE + CARD.gap : 0
+  const all = stood(news, sheet)
   // The place of the last is for how many more there are.
   const spots = all.length < news.length ? all.slice(0, -1) : all
   const beyond = news.length - spots.length
   const land: Land = {
     ...groupOn(of, {
       box: { left: 0, top: -TALL, right: WIDE, bottom: 0 },
-      name: { x: 0, y: -(room ? NOTE.room : NOTE.clear) },
+      name: { x: 0, y: -TALL },
       spots: page ? before(spots, page) : spots,
       beyond: beyond > 0 ? beyond : unsaid,
     }),
     ...own,
     lines: told,
+    ...(says && { note: { x: 0, y: -TALL, w: NOTE, h: TALL } }),
     ...(beyond > 0 && { enters: true, more: { x: endOf(spots) + 22, y: -TALL * 0.6 } }),
   }
   const whole = room ? WHOLE : BARE

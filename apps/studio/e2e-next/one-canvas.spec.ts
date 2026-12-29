@@ -216,7 +216,7 @@ test('beside a report every section is read from the first of it on', async ({ c
       .locator('.map .land-name')
       .evaluateAll((all) => Math.min(...all.map((el) => el.getBoundingClientRect().left)))
     if (Number.isFinite(first)) expect(first, section).toBeGreaterThanOrEqual(0)
-    const door = await edges(page.locator('.lobby'))
+    const door = await edges(page.locator('.door'))
     expect(door.left, `${section}: who is at the door`).toBeGreaterThanOrEqual(0)
     expect(door.right, `${section}: who is at the door`).toBeLessThanOrEqual((await edges(report)).left)
   }

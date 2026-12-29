@@ -8,6 +8,7 @@ import type { ProjectCreated, ProjectRelease, ProjectSummary } from '@sophia/con
 import { EmptyState, Icon, Search, Segmented, Tip } from '@sophia/ui'
 import { createProject } from '../../api/client.ts'
 import { useAdmission, type AdmissionState } from '../../api/useAdmission.ts'
+import { MAP } from '../../app/map.ts'
 import { useMounted } from '../../app/useMounted.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { AdmissionNote } from '../access/AdmissionNote.tsx'
@@ -418,7 +419,7 @@ export function WorkSpace(props: Props) {
       </header>
       {finder.offered && <Finder finder={finder} />}
       <div className="c3-projects">
-        {props.invited}
+        {!MAP && props.invited}
         <ReadNotes reads={[props.read]} />
         {newProject.open && (
           <NewProject
@@ -444,6 +445,8 @@ export function WorkSpace(props: Props) {
         {list.map((p) => (
           <Card key={p.projectId} project={p} props={props} now={now} />
         ))}
+        {/* In the one room each stands with them, after them: nothing moves as one comes. */}
+        {MAP && props.invited}
         <ArchivedFold archived={props.archived} onOpen={actions.open} />
       </div>
     </main>

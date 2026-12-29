@@ -34,6 +34,7 @@ import type { Chart, Land, Spot } from './map-layout.ts'
 import { piecesOf, todosOf, type Piece, type Island } from './map-model.ts'
 import { useTasksOf } from '../home/tasks-of.ts'
 import { useForYouTold } from './use-for-you.ts'
+import { useKnocks } from './foot.ts'
 import { MapSide } from './map-side.tsx'
 import { Under, useKeptGo } from './make/Under.tsx'
 import { Here } from './Here.tsx'
@@ -255,7 +256,7 @@ const isRound = ({ lies, clear, above }: Chart, { land }: At) =>
   above !== undefined || (lies?.on === 'table' && !clear && land === null)
 
 /** What is over the stage as this stands, and from where it is looked at (use-flights.ts). */
-function overOn({ chart, at, rows, figures, list }: Looking, flat: boolean) {
+function overOn({ chart, at, rows, figures, list }: Looking, flat: boolean, door: boolean) {
   const page = at.spot?.page === true
   return {
     panel: at.spot !== null && !page,
@@ -269,6 +270,7 @@ function overOn({ chart, at, rows, figures, list }: Looking, flat: boolean) {
     pose: poseOf(at, chart),
     lens: chart.look?.lens,
     round: isRound(chart, at),
+    door,
   }
 }
 
@@ -277,7 +279,7 @@ function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) 
   const { order, stage, size, chart, spots, records, where, go, at, rows, beyond, list, roll, shown: found } = on
   const model = useSight()
   const { flat, seen } = model
-  const view = useView(size, overOn(on, flat))
+  const view = useView(size, overOn(on, flat, useKnocks()))
   const before = useCallback(() => lookBefore(stage.current), [stage])
   const chosen = at.spot?.piece ?? null
   const follows = order === 'map' && !list && !chart.above
@@ -468,7 +470,8 @@ function useFoot(stage: RefObject<HTMLElement | null>, props: StageProps) {
   const size = useSize(stage)
   const table = useTable(props)
   const listing = useList(size, props.onUncover !== undefined, props.all?.flat === true)
-  return { size, table, ...listing, pages: usePages(freeOf(size, table.figures, listing.list !== undefined)) }
+  const free = freeOf(size, table.figures, listing.list !== undefined, useKnocks())
+  return { size, table, ...listing, pages: usePages(free) }
 }
 
 /** As a list, how much of the stage it has, and what goes under the window; kept from one section to the next. */

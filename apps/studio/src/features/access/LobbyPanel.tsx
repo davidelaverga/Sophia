@@ -5,17 +5,22 @@
 // member sees it change. A new knock chimes for those who can answer, and notifies while the tab is hidden
 // (knock-alert.md).
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { LobbyEntry } from '@sophia/contracts'
 import { Button, ConfirmButton } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
 import { knockNote } from './access-view.ts'
 import { keptAfter, nextExpiry, undoable, type Declined } from './lobby-undo.ts'
 import { useLobbyDecision } from './useAccess.ts'
-import { lasted } from '../../app/time-words.ts'
 import { useNow } from '../../app/use-now.ts'
 import { WAY } from '../../app/way.ts'
 import { initialOf } from '../../app/profile.ts'
 import { useKnockAlert } from './useKnockAlert.ts'
+import { useDoor } from '../map/foot.ts'
+import { DoorLine, type DoorLineProps } from './DoorLine.tsx'
+import { useNotifyOffer } from './notify-offer.ts'
+import { usePaperOver } from './use-paper-over.ts'
+import { waitedFor } from './waited.ts'
 
 interface Props {
   projectId: string
@@ -25,12 +30,6 @@ interface Props {
   canDecide: boolean
   /** The project's title, for a knock's notification. */
   projectTitle: string | undefined
-}
-
-/** How long they have waited: "just now", then "5 min" (app/time-words.ts). */
-function waitedFor(requestedAt: string, now: number): string {
-  const waited = now - Date.parse(requestedAt)
-  return waited < 60_000 ? 'just now' : lasted(waited)
 }
 
 /**
@@ -71,12 +70,26 @@ function useJustDeclined(
 export function LobbyPanel({ projectId, identity, lobby, canDecide, projectTitle = '' }: Props) {
   const now = useNow(30_000)
   const { busy, error, decide } = useLobbyDecision(projectId, identity)
-  const just = useJustDeclined(lobby, decide)
-  const declined = just.declined
+  const { declined, decline, clear } = useJustDeclined(lobby, decide)
   const waiting = (lobby ?? []).filter((e) => e.status === 'waiting' && !declined.some((d) => d.id === e.id))
   useKnockAlert(waiting, { projectId, projectTitle, canDecide, loaded: lobby !== undefined })
+  const [door, over] = [useDoor(), usePaperOver()]
   if (waiting.length === 0 && declined.length === 0) return null
-  const decline = just.decline
+  const letIn = (who: readonly LobbyEntry[]) => void decide(who, 'admit')
+  const letInAfterAll = () => {
+    clear()
+    letIn(declined)
+  }
+  const answers = { busy, letIn, letInAfterAll, decline, block: (e: LobbyEntry) => void decide([e], 'block') }
+  const said = { waiting, declined, now, canDecide, answers, error }
+  return door && !over ? createPortal(<DoorLine {...said} />, door) : <Panel {...said} />
+}
+
+/** Over the page, where it has no foot to say it on. */
+function Panel({ waiting, declined, now, canDecide, answers, error }: DoorLineProps) {
+  const { busy, letIn, letInAfterAll, decline, block } = answers
+  const answerFor = (e: LobbyEntry) =>
+    canDecide ? { busy, onAdmit: () => letIn([e]), onDecline: () => decline([e]), onBlock: () => block(e) } : null
   return (
     <aside className="lobby arrive" aria-label="Waiting to come in">
       <LobbyHead
@@ -85,38 +98,16 @@ export function LobbyPanel({ projectId, identity, lobby, canDecide, projectTitle
         canDecide={canDecide}
         busy={busy}
         onDeclineAll={() => decline(waiting)}
-        onAdmitAll={() => void decide(waiting, 'admit')}
+        onAdmitAll={() => letIn(waiting)}
       />
       {waiting.length > 0 && (
         <ul>
           {waiting.map((e) => (
-            <LobbyRow
-              key={e.id}
-              entry={e}
-              now={now}
-              answer={
-                canDecide
-                  ? {
-                      busy,
-                      onAdmit: () => void decide([e], 'admit'),
-                      onDecline: () => decline([e]),
-                      onBlock: () => void decide([e], 'block'),
-                    }
-                  : null
-              }
-            />
+            <LobbyRow key={e.id} entry={e} now={now} answer={answerFor(e)} />
           ))}
         </ul>
       )}
-      {declined.length > 0 && (
-        <Undo
-          declined={declined}
-          onLetIn={() => {
-            just.clear()
-            void decide(declined, 'admit')
-          }}
-        />
-      )}
+      {declined.length > 0 && <Undo declined={declined} onLetIn={letInAfterAll} />}
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -176,25 +167,6 @@ function LobbyHead({ names, count, canDecide, busy, onDeclineAll, onAdmitAll }: 
 }
 
 /** While notifications have never been asked for, one offer to hear of the next knock in another tab. */
-/** Where a dismissed prompt is remembered on this device: the browser's choice stays «default», and the offer away. */
-const NOTIFY_ASKED = 'sophia.knock.notify.asked'
-
-const askedBefore = () => {
-  try {
-    return localStorage.getItem(NOTIFY_ASKED) === '1'
-  } catch {
-    return false
-  }
-}
-
-const rememberAsked = () => {
-  try {
-    localStorage.setItem(NOTIFY_ASKED, '1')
-  } catch {
-    // Storage refused: the offer may come back after a reload, nothing worse.
-  }
-}
-
 /**
  * The offer to be notified of knocks, asked once; pressed, it goes and hands the focus back (`onAsked`). Blocked (the
  * answer, or the site's setting since the door opened), it says where knocks show instead, in a polite live region
@@ -202,25 +174,16 @@ const rememberAsked = () => {
  * left unmade, nothing. Not `role="status"`: the door's title is its one status.
  */
 function NotifyOffer({ onAsked }: { onAsked: () => void }) {
-  const [asked, setAsked] = useState(
-    () => typeof Notification === 'undefined' || Notification.permission !== 'default' || askedBefore(),
-  )
-  const [blocked, setBlocked] = useState(false)
+  const { offered, blocked, ask } = useNotifyOffer()
   return (
     <>
-      {!asked && (
+      {offered && (
         <button
           type="button"
           className="text-button lobby-notify"
           onClick={() => {
-            setAsked(true)
             onAsked()
-            // Asked once, the browser's answer is final here, even a prompt closed with no choice (Codex P2 on #362).
-            rememberAsked()
-            // An old browser's callback form answers nothing here, and one that fails says nothing either.
-            void Promise.resolve(Notification.requestPermission())
-              .then((answer) => setBlocked(answer === 'denied'))
-              .catch(() => undefined)
+            ask()
           }}
         >
           Notify me when someone knocks

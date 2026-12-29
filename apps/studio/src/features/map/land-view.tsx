@@ -311,7 +311,7 @@ function Name({ land, on, opened, said, acts, onEnter, onOver }: NameProps) {
       <h2 className="land-name" {...place} aria-hidden={form === 'far'}>
         {words}
         {beyond > 0 && <span className="land-beyond">{`${String(beyond)} more in the full view`}</span>}
-        {lines && lines.length > 0 && <Lines lines={lines} />}
+        {lines && lines.length > 0 && !land.note && <Lines lines={lines} />}
       </h2>
     )
   return (
@@ -344,6 +344,15 @@ const Lines = ({ lines }: { lines: NonNullable<Land['lines']> }) => (
     ))}
   </span>
 )
+
+/** On a sheet that stands with what is new. */
+const Note = ({ note, lines }: Pick<Land, 'note' | 'lines'>) =>
+  note &&
+  lines && (
+    <div className="land-note" {...placed(note)} style={{ ['--wide' as string]: note.w, ['--high' as string]: note.h }}>
+      <Lines lines={lines} />
+    </div>
+  )
 
 interface HeartProps {
   land: Land
@@ -456,6 +465,7 @@ export function LandView({
     >
       <Name {...{ land, on, opened, said, acts, onEnter, onOver }} />
       <ActsBeside {...{ land, acts }} />
+      <Note {...land} />
       <ul className="land-pieces" aria-label={land.island.title}>
         {land.spots.map((spot, i) => (
           <li key={spot.piece.key}>

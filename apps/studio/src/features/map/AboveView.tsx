@@ -253,9 +253,14 @@ export function AboveView(props: AboveProps) {
   )
 }
 
+const SINCE = ' since you last looked'
 const GoesTo = ({ to, says }: { to: Order; says: string }) => (
   <button type="button" data-on="" onClick={() => linkTo(to)?.click()}>
-    {says}
+    {/* On a phone only what there is: since when is what Updates says. */}
+    <span>
+      {says.replace(SINCE, '')}
+      {says.endsWith(SINCE) && <span className="above-since">{SINCE}</span>}
+    </span>
     <Icon name="chevron" size={12} />
   </button>
 )

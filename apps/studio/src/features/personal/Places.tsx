@@ -3,7 +3,8 @@
 // the hairline with the lock is always at the edge you crossed. This component owns what is open over the places (the
 // notes, the sheets, the small menus) and wires the keys; the places render; the words come from the view modules. The
 // toast is the app's (SignedIn), so a result is said the same way in a project and here.
-import { InvitedBand } from '../access/InvitedBand.tsx'
+import { InvitedBand, InvitedProjects, invitedAt } from '../access/InvitedBand.tsx'
+import { usePendingInvitations } from '../access/pending-read.ts'
 import {
   lazy,
   Suspense,
@@ -115,6 +116,9 @@ const AllMap =
   import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
     ? atOnce(async () => (await import('../map/AllMap.tsx')).AllMap)
     : null
+
+/** Those one is invited to. */
+const Invited = MAP ? InvitedProjects : InvitedBand
 
 /** A sheet asked for from outside the places (a project's account menu, or the pilot's Home): it opens once the person is home. `personal`: the way
  * into their own space, which asks that it's them first while that is shut. */
@@ -663,7 +667,7 @@ function Work({ v }: { v: View }) {
       hidden={!v.shown.includes('work') || props.all !== null}
       token={props.identity.token}
       projects={v.projects.data?.projects}
-      invited={<InvitedBand identity={props.identity} onOpen={(id) => props.onOpenProject(id, false)} />}
+      invited={<Invited identity={props.identity} onOpen={(id) => props.onOpenProject(id, false)} />}
       archived={archived}
       onList={v.list}
       read={projectsRead(v)}
@@ -692,6 +696,11 @@ function Behind({ v }: { v: View }) {
     () => (listed ? listed.flatMap((id) => projects?.find((p) => p.projectId === id) ?? []) : (projects ?? [])),
     [projects, listed],
   )
+  const invitations = usePendingInvitations(identity).data?.invitations
+  const invited = useMemo(
+    () => (invitations ?? []).map(({ id, projectTitle: title }) => ({ id: invitedAt(id), title })),
+    [invitations],
+  )
   // A person's own space is a page of its own, as Home is.
   if (!PlaceStage || place !== 'work' || v.props.all) return null
   const onMap = (projectId: string, hash: string) => {
@@ -702,7 +711,7 @@ function Behind({ v }: { v: View }) {
   return (
     <Suspense fallback={null}>
       <PlaceStage
-        {...{ place, identity, onMap }}
+        {...{ place, identity, onMap, invited }}
         onHome={() => v.nav.enter('home')}
         projects={shown}
         calls={v.props.call?.projectId ?? null}
