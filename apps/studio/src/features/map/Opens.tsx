@@ -2,7 +2,7 @@
 // how it goes and what can be done; once it is there she goes from here to where the section has her. The same for every section: there is one way to
 // wait for a project, and one for what went wrong.
 import { triesAgain } from '../light/her/now.ts'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useSlow } from '../../app/useSlow.ts'
 import { useOnline } from '../personal/online.ts'
 import { HerLamp } from './HerLamp.tsx'
@@ -57,7 +57,21 @@ export function opensSays(shut: Shut | null, who: string, { online, late }: { on
     : { words: 'Opening your project', more: null, act: null }
 }
 
-export function Opens({ shut, who, also, acts }: OpensProps) {
+/**
+ * It is tried again by itself every few seconds, and each of those begins as an opening does: what is said stays, with what can be done, until it is open or
+ * the person tries it, and then that is what is seen.
+ */
+function useStays(shut: Shut | null): { is: Shut | null; tries: () => void } {
+  const [stays, setStays] = useState<'no' | 'failed' | 'tried'>('no')
+  if (shut === 'unreachable' && stays === 'no') setStays('failed')
+  if (shut === null && stays === 'tried') setStays('no')
+  if (shut !== null && shut !== 'unreachable' && stays !== 'no') setStays('no')
+  const is = stays === 'failed' ? 'unreachable' : stays === 'tried' ? null : shut
+  return { is, tries: () => setStays('tried') }
+}
+
+export function Opens({ shut: now, who, also, acts }: OpensProps) {
+  const { is: shut, tries } = useStays(now)
   const online = useOnline()
   const late = useSlow(shut === null)
   useLampOf('.opens-her')
@@ -80,7 +94,10 @@ export function Opens({ shut, who, also, acts }: OpensProps) {
           type="button"
           className="pill primary"
           onClick={() => {
-            if (act.does === 'retry') triesAgain()
+            if (act.does === 'retry') {
+              tries()
+              triesAgain()
+            }
             acts[act.does]()
           }}
         >

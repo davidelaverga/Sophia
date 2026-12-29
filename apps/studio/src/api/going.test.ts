@@ -75,6 +75,13 @@ describe('what was asked of the server', () => {
     await apiFetch('/api/x', { method: 'GET' })
     assert.equal(linkNow().is, 'here')
   })
+  it('that one part of it can’t be reached is the server’s own word, and it answers', async () => {
+    mock.method(globalThis, 'fetch', () =>
+      Promise.resolve(Response.json({ code: 'dependency_unavailable' }, { status: 503 })),
+    )
+    for (let i = 0; i < 4; i += 1) await apiFetch('/api/x', { method: 'GET' })
+    assert.equal(linkNow().is, 'here')
+  })
 })
 
 describe('with no connection', () => {

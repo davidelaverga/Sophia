@@ -37,11 +37,17 @@ let now: HerNow = {
   missing: false,
 }
 const told = new Set<() => void>()
+/** When something last went well. */
+let gladAt = -Infinity
 function set(next: Partial<HerNow>): void {
+  if ((next.glad ?? 0) > now.glad) gladAt = performance.now()
   now = { ...now, ...next }
   for (const one of told) one()
 }
 export const herNow = (): HerNow => now
+/** It went well just now: whoever sees her come to another place sees it there too. */
+const JUST = 1200
+export const isJustGlad = (): boolean => performance.now() - gladAt < JUST
 
 const NEAR = { here: 'here', quiet: 'weak', offline: 'far' } as const
 /** Nobody answers, or not for something the page needs: it is the same to whoever waits for it. */

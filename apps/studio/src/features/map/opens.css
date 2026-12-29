@@ -23,7 +23,7 @@
   animation: opens-says var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
   animation-delay: 300ms;
 }
-.opens:not([data-shut]) > .opens-her > .her-orb {
+.opens > .opens-her > .her-orb {
   animation: opens-her var(--vn-motion-duration-enter) backwards;
   animation-delay: 300ms;
 }
@@ -56,11 +56,11 @@
   margin-top: 16px;
 }
 /* Under her there is nothing of the project yet: neither its places nor what is pressed in them. */
-.shell:has(> .opens) main:not(.opens) {
+.shell:has(> .opens) > :is(main:not(.opens), .studio) {
   opacity: 0;
   pointer-events: none;
 }
-.shell:has(> .opens) main:not(.opens) * {
+.shell:has(> .opens) > :is(main:not(.opens), .studio) * {
   visibility: hidden !important;
 }
 @media (max-width: 760px) {
@@ -86,7 +86,7 @@
 @media (prefers-reduced-motion: reduce) {
   .opens-says,
   .opens > .pill,
-  .opens:not([data-shut]) > .opens-her > .her-orb {
+  .opens > .opens-her > .her-orb {
     animation: none;
   }
 }

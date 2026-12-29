@@ -642,7 +642,10 @@ const dockKey = (el: Element) =>
   el.getAttribute('data-dock-key') ?? el.getAttribute('aria-label') ?? el.textContent.trim()
 
 /** The views that have the room's dock: not the Studio (the room is the view), not behind a shut door. */
-const dockShown = (view: View, blocked: Blocked | null) => view !== 'studio' && !blocked
+/** In the pilot she says it while it opens (features/map/Opens.tsx): the bar has nothing of its own to say of it, nor comes and goes at each try. */
+const opening = (loaded: boolean) => Opens !== null && !loaded
+const dockShown = (view: View, blocked: Blocked | null, loaded: boolean) =>
+  view !== 'studio' && !blocked && !opening(loaded)
 
 /**
  * The dock moving across the breakpoint is mounted anew under another parent: a control of it that had the focus would
@@ -785,7 +788,7 @@ function ProjectShellBody(props: ProjectShellBodyProps) {
   const { snapshot, feed, connection, checkedAt, room, membership } = props.project
   const { loaded, blocked, shown } = props.door
   const { inviting, setInviting, searching, setSearching, invite, search } = useShellSheets(props)
-  const dockAt = useDockPlace(props, room, snapshot.data, dockShown(view, blocked))
+  const dockAt = useDockPlace(props, room, snapshot.data, dockShown(view, blocked, loaded))
   const work = useTasksWork(props, feed, membership, blocked, searching)
   const viewer = { me: membership?.actorId ?? null, plans: work.plans, reads: snapshot }
   const { whileAway, callEnded, waiting } = useBeyondTheView(props, snapshot.data, room, blocked, viewer)
@@ -796,13 +799,13 @@ function ProjectShellBody(props: ProjectShellBodyProps) {
   return (
     <CallKeptInReach room={room} background={!!props.background} elsewhere={props.elsewhere}>
       <div className="shell" data-view={view}>
-        <ProjectHeader
+        <ShellHead
           title={<ShellTitle {...{ snapshot, membership, projectId, identity, room, onWork }} />}
-          connection={{ state: shownConnection(connection, blocked, isStale(snapshot.error, loaded)), checkedAt }}
-          nav={blocked ? null : <ViewNav {...{ projectId, view, onShow, waiting }} />}
+          state={shownConnection(connection, blocked, isStale(snapshot.error, loaded))}
+          nav={<ViewNav {...{ projectId, view, onShow, waiting }} />}
           dock={dockAt.inHeader}
           share={shown && <HeadActions may={canInvite(membership)} projectId={projectId} go={{ invite, search }} />}
-          {...{ account, onLeave, onWork }}
+          {...{ loaded, blocked, checkedAt, account, onLeave, onWork }}
         />
         <UnderTheBar shell={props} {...{ loaded, blocked, room, snapshot: snapshot.data }} />
         <CommandsHost onSearch={SEARCHABLE && shown ? search : undefined} />
@@ -837,6 +840,20 @@ function ProjectShellBody(props: ProjectShellBodyProps) {
         <NowInPill {...{ room, projectId }} on={!!props.background} snapshot={snapshot.data} />
       </div>
     </CallKeptInReach>
+  )
+}
+
+type ShellHeadProps = Omit<HeaderProps, 'connection'> & {
+  state: Connection | null
+  checkedAt: () => number | null
+  loaded: boolean
+  blocked: Blocked | null
+}
+/** The bar of a project that is open, that opens, or that can't. */
+function ShellHead({ state, checkedAt, loaded, blocked, nav, ...head }: ShellHeadProps) {
+  const views = !blocked || (Opens !== null && blocked === 'unreachable')
+  return (
+    <ProjectHeader {...head} connection={{ state: opening(loaded) ? null : state, checkedAt }} nav={views && nav} />
   )
 }
 

@@ -148,6 +148,9 @@ for (const [section, there] of [
     await page.goto(at(`/p/${PROJECT}/${section}`))
     await expect(page.locator('.opens')).toContainText('Opening your project', { timeout: 20_000 })
     await expect.poll(() => seen(page)).toEqual(['opens-her thinks'])
+    // Nor does another come once the rest of the page has had its time to.
+    await page.waitForTimeout(3000)
+    expect(await seen(page)).toEqual(['opens-her thinks'])
     await now(page, 'well')
     await expect(page.locator('.opens')).toHaveCount(0)
     await expect.poll(() => seen(page), { timeout: 15_000 }).toEqual([`${there} calm`])
@@ -167,6 +170,14 @@ test('one that couldn’t be opened says why and what to do, tries by itself, an
   await expect.poll(() => seen(page)).toEqual(['opens-her faint'])
   // It is said once, and not at the foot of the page too.
   await expect(page.locator('.goes-said')).toBeHidden()
+  // It is tried again meanwhile, and what is said and what can be done stay as they are, with the bar over them.
+  const bar = page.locator('header.topbar')
+  const was = await bar.innerText()
+  for (let i = 0; i < 30; i += 1) {
+    await page.waitForTimeout(300)
+    expect(await says.innerText()).toContain('Couldn’t open your project')
+    expect(await bar.innerText()).toBe(was)
+  }
   await now(page, 'well')
   // Nobody presses anything.
   await expect(says).toHaveCount(0, { timeout: 15_000 })

@@ -5,7 +5,7 @@ import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { nightNow } from '../../../app/night.ts'
 import { calm } from '../../home/moves.ts'
 import type { Mode } from './feels.ts'
-import { herNow, onHer } from './now.ts'
+import { herNow, isJustGlad, onHer } from './now.ts'
 import { BALL } from './orb.ts'
 import { Presence, type Lives, type Stands } from './presence.ts'
 import './her.css'
@@ -45,7 +45,8 @@ export function HerOrb(props: HerProps): ReactNode {
     const [el, place] = [canvas.current, props.place.current]
     if (!el || !place) return undefined
     const loud = () => (now.current.loud ?? silent)(place)
-    const her = new Presence(el, livesOf(now.current, loud))
+    const is = livesOf(now.current, loud)
+    const her = new Presence(el, isJustGlad() ? { ...is, glad: is.glad - 1 } : is)
     let [frame, last, tinted] = [0, performance.now(), 0]
     const step = (at: number) => {
       const dt = lapse(at, last) / 1000

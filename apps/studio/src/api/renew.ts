@@ -41,8 +41,7 @@ export async function apiFetch(input: string, init: ResendableInit, mayRenew?: (
   const ends = READS.has(init.method ?? 'GET') ? null : sets()
   try {
     const reply = await renewing(input, init, mayRenew)
-    // A proxy's own word that nobody is there is no answer of the server's.
-    const is = !NOBODY.has(reply.status)
+    const is = isAnswer(reply)
     answered(is)
     ends?.(reply.ok ? 'done' : is ? 'refused' : 'lost')
     return reply
@@ -56,6 +55,12 @@ export async function apiFetch(input: string, init: ResendableInit, mayRenew?: (
 
 const READS: ReadonlySet<string> = new Set(['GET', 'HEAD'])
 const NOBODY: ReadonlySet<number> = new Set([502, 503, 504])
+/**
+ * A proxy's own word that nobody is there is no answer of the server's. The API says in its own words (JSON) that one part of it can't be reached just
+ * now: the rest of it answers, and only that is missing.
+ */
+const isAnswer = ({ status, headers }: Response): boolean =>
+  !NOBODY.has(status) || (headers.get('content-type') ?? '').includes('json')
 
 async function renewing(input: string, init: ResendableInit, mayRenew?: () => boolean): Promise<Response> {
   const reply = await fetch(input, init)
