@@ -189,7 +189,9 @@ function bySheet(box: HTMLElement): Place | 'away' | null {
   const style = getComputedStyle(box)
   const [x = 0, y = 0, r = 0] = ['--lx', '--ly', '--lr'].map((name) => parseFloat(style.getPropertyValue(name)))
   // Put away for a talk, she is in that, and there is one of her.
-  const own = Math.abs(r - said(box, '--lr')) > 1 ? { x, y, r: r * BALL } : null
+  // The engine may have said nothing yet: what the sheet says is so from the first moment.
+  const isSame = Math.abs(r - said(box, '--lr')) <= 1
+  const own = r > 0 && !isSame ? { x, y, r: r * BALL } : null
   const is = style.visibility === 'hidden' ? 'away' : own
   sheets.set(box, { at: performance.now(), is })
   return is
