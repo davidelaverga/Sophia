@@ -1,7 +1,7 @@
 // Whether it is night in the pilot (docs/plans/night.md): one answer for all of it, so that no section is ever lit while the one beside it is
 // dark. It is as the person said for this browser (theme.ts); where they said nothing, as the hour is.
 import { useSyncExternalStore } from 'react'
-import { keptTheme, onTheme, resolveTheme, type Theme } from './theme.ts'
+import { KEY, keptTheme, onTheme, resolveTheme, type Theme } from './theme.ts'
 import { isEvening } from './time-words.ts'
 
 /** What it goes by; `hour`: nobody chose. */
@@ -43,9 +43,13 @@ function follow(): () => void {
   const quiet = onTheme(look)
   const comes = () => isNight() !== shown && byItself(look)
   const clock = setInterval(comes, OFTEN)
+  // Another tab of the app chose: it is this one's too.
+  const theirs = ({ key }: StorageEvent) => key === KEY && comes()
   system.addEventListener('change', comes)
+  window.addEventListener('storage', theirs)
   return () => {
     quiet()
+    window.removeEventListener('storage', theirs)
     clearInterval(clock)
     system.removeEventListener('change', comes)
     shown = null

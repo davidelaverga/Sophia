@@ -143,7 +143,7 @@ test('from all of a section to another Sophia is there all along', async ({ cont
 })
 
 // ── What is said for a moment
-test('a notice comes out of what was pressed, with no line under it, and its time is told by its press', async ({
+test('a notice comes out of the foot of the page, with no line under it, and its time is told by its press', async ({
   context,
 }) => {
   const page = await signedIn(context, ON)
@@ -153,7 +153,8 @@ test('a notice comes out of what was pressed, with no line under it, and its tim
   await page.getByRole('button', { name: /^Lock now/ }).click()
   const said = page.locator('.toast[data-shown]')
   await expect(said).toBeVisible()
-  expect(await said.evaluate((el) => el.getAnimations().length)).toBeGreaterThan(0)
+  await expect(page.locator('html')).toHaveAttribute('data-rise')
+  await expect(page.locator('.rise')).toHaveCount(1)
   await expect(said.locator('.toast-time')).toBeHidden()
   expect(await said.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px')
 })

@@ -209,7 +209,9 @@
   --self-glow: radial-gradient(
     closest-side,
     rgb(var(--by, var(--feels)) / var(--self-glow-near)),
+    rgb(var(--by, var(--feels)) / calc(var(--self-glow-near) * 0.62)) 20%,
     rgb(var(--by, var(--feels)) / var(--self-glow-far)) 44%,
+    rgb(var(--by, var(--feels)) / calc(var(--self-glow-far) * 0.3)) 70%,
     transparent
   );
 }

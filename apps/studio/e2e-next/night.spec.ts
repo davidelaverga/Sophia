@@ -75,6 +75,9 @@ test.describe('one night for all of it', () => {
     const page = await opened(context, `/p/${PROJECT}/studio`, 11)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect(page.getByRole('button', { name: /^Join the/ }).first()).toBeVisible()
+    // All that opens the page has been said: its keys are the page's from then on.
+    await expect(root(page)).toHaveAttribute('data-world', '')
+    await expect(root(page)).not.toHaveAttribute('data-said')
     await page.keyboard.press('ControlOrMeta+Shift+L')
     await expect(root(page)).toHaveAttribute('data-night', '')
     await expect(root(page)).not.toHaveAttribute('data-turns')
@@ -93,7 +96,7 @@ const boxOf = async (page: Page, sel: string) => {
 const NOTICE = '.toast[data-shown]'
 async function copied(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('button', { name: /^Your (personal )?data/ }).click()
+  await page.getByRole('menuitem', { name: /^Your (personal )?data/ }).click()
   await page.getByRole('button', { name: 'Copy everything as text' }).click()
   await expect(page.locator(NOTICE)).toBeVisible()
 }
@@ -137,7 +140,7 @@ test.describe('what is said for a moment comes out of the page', () => {
     const page = await opened(context, `/p/${PROJECT}/studio`, 21)
     await expect(page.locator('.room-stage[data-ledge]')).toBeVisible()
     await page.getByRole('button', { name: 'Account' }).click()
-    await page.getByRole('button', { name: /^Your (personal )?data/ }).click()
+    await page.getByRole('menuitem', { name: /^Your (personal )?data/ }).click()
     await page.getByRole('button', { name: 'Copy everything as text' }).click()
     await expect(page.locator(NOTICE)).toBeVisible()
     await expect(root(page)).not.toHaveAttribute('data-rise')

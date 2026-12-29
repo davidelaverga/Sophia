@@ -6,7 +6,8 @@ import { useSyncExternalStore } from 'react'
 
 export type Theme = 'dark' | 'light' | 'system'
 
-const KEY = 'sophia.theme'
+/** Where this browser keeps it. */
+export const KEY = 'sophia.theme'
 const THEMES: readonly Theme[] = ['dark', 'light', 'system']
 const listeners = new Set<() => void>()
 let asked: Theme | null = null
