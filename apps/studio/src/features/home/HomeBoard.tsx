@@ -253,15 +253,21 @@ function useLate(waits: boolean): boolean {
 
 const of = (known: boolean, is = true): Has => (known ? (is ? 'here' : 'none') : 'coming')
 
+/** Where nothing was said, written or made there is nothing to go on from: one writes to her at the foot of the page. */
+function talked({ makes, said }: HomeBoardProps, { is, read }: ReturnType<typeof useSpaceGlance>): Has {
+  const isThere = Boolean(makes) || Boolean(said)
+  return isThere ? 'here' : of(read, is?.turns.some((t) => t.author === 'person') === true)
+}
+
 /** What there is of each piece so far. */
 function useHas(
-  { given, listed }: HomeBoardProps,
+  props: HomeBoardProps,
   space: ReturnType<typeof useSpaceGlance>,
   read: boolean,
   live: boolean,
   few: boolean,
 ): { has: Record<Piece, Has>; day: boolean } {
-  const said = space.is?.turns.some((t) => t.author === 'person') === true
+  const { given, listed } = props
   const late = useLate(listed === 'here')
   const day = late || read
   const has: Record<Piece, Has> = {
@@ -271,8 +277,7 @@ function useHas(
     live: listed === 'here' && !live ? 'none' : listed,
     // The day it is today is known from the beginning, and what is on it goes under that.
     today: few ? (listed === 'coming' ? 'coming' : 'none') : 'here',
-    // Where nothing was said there is nothing to go on from: one writes to her at the foot of the page.
-    space: of(space.read, said),
+    space: talked(props, space),
     notes: of(space.read, (space.is?.notes.length ?? 0) > 0),
   }
   return { has, day: listed === 'here' && day }

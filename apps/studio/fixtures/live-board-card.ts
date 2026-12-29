@@ -8,6 +8,7 @@ import { copiesPicture, savesPaper, savesPicture } from './live-board-files.ts'
 import { alive, Brush, on, ONE_LIGHT, shareOf, toldOn, triesAt, uncovers, writtenOn } from './live-board-hand.ts'
 import { Plan } from './live-board-plan.ts'
 import { atOf, footOf, goalOf, kindOf, nameFor, nameOf, newsOf, pictureIn } from './live-board-says.ts'
+import { knowsScenes } from './live-scenes.ts'
 import type { Board, Model, Piece, PieceVersion, Stage, Step, Used } from './live-board-types.ts'
 import './live-board.css'
 
@@ -297,6 +298,7 @@ export class LiveBoard extends Sheet<number> {
     const host = this.board.tells.hostOf(this.piece)
     if (!host || host.parentElement === this.on) return
     this.on.replaceChildren(host)
+    knowsScenes(host)
     this.el.toggleAttribute('data-runs', true)
   }
   private written(p: Piece): void {

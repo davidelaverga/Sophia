@@ -22,7 +22,15 @@ const stops = (why) => {
 }
 const key = process.env.OPENAI_API_KEY ?? stops('Set OPENAI_API_KEY first.')
 const PORT = 4762
-const LIMIT = Number(process.env.LIMIT ?? 2)
+/** Whoever pays may let it spend more without giving the key again: so many dollars more from its next start on, written in runs/more. */
+const more = () => {
+  try {
+    return Math.max(0, Number(readFileSync(join(here, 'runs', 'more'), 'utf8').trim()) || 0)
+  } catch {
+    return 0
+  }
+}
+const LIMIT = Number(process.env.LIMIT ?? 2) + more()
 if (!(LIMIT > 0 && LIMIT < Infinity))
   stops(`LIMIT has to be an amount in dollars, such as 1.50. It is "${String(process.env.LIMIT)}".`)
 const PAGE = join(here, process.env.PAGE ?? 'page')

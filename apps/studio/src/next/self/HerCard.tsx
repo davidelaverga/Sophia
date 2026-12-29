@@ -150,11 +150,22 @@ function Runs({ work: { says, step, since } }: { work: Work }) {
 }
 /** Two at most are read at a glance. */
 const FEW = 2
+/** What runs besides what is said by her name. */
+export function Running({ works, her }: Pick<Props, 'works' | 'her'>) {
+  const runs = besides(works, her)
+  if (!her || runs.length === 0) return null
+  return (
+    <ul className="self-runs" aria-label="What is running now">
+      {runs.slice(-FEW).map((work) => (
+        <Runs key={work.key} work={work} />
+      ))}
+    </ul>
+  )
+}
 
 export function HerCard({ card, her, did, works }: Props) {
   const [told, setTold] = useState(false)
   useAway(told, () => setTold(false))
-  const runs = besides(works, her)
   return (
     <>
       <p className="sr-only" role="status">
@@ -179,13 +190,7 @@ export function HerCard({ card, her, did, works }: Props) {
             </button>
           </Said>
         )}
-        {her && runs.length > 0 && (
-          <ul className="self-runs" aria-label="What is running now">
-            {runs.slice(-FEW).map((work) => (
-              <Runs key={work.key} work={work} />
-            ))}
-          </ul>
-        )}
+        <Running {...{ works, her }} />
         {told && <Did did={did} />}
       </div>
     </>

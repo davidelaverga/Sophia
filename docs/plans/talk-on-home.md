@@ -64,6 +64,10 @@ wide and as high on the way as it is then, so that what is in it is read all the
 
 ## What she makes while one is on Home
 
+- **It is made on the board, and stays there while one talks** (`next/home/talk/Makes.tsx`): as the first piece, from the sheet she begins it on to the thing itself. Once she is done it is used there: a list is
+  ticked and written on, a page is tried. It is the same thing that lies in their own space.
+- **It is as large as there is room for.** A page of it has most of the board, and the rest makes way in one column.
+- **What runs meanwhile is said by her name**, with how long it has taken, as in their own space.
 - **While she is at it her light is at its piece**, and not at what comes first: she stands where she works. She asks nothing of whoever isn't with her: that waits.
 - **As it is ready, it comes up out of the piece**, with its colours; her light goes out from her twice, in rings, and the piece takes it. Then she goes back.
 - **Where that piece isn't in sight** (a phone, a low window) the thing itself comes up from the foot of the page, as what is put away does in their own space. It is opened by a press.

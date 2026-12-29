@@ -199,10 +199,20 @@
 .ht .ht-acts button:not([data-first]):hover {
   background: var(--hb-act-over);
 }
+.ht .self-runs {
+  margin: 0;
+  color: var(--hb-soft);
+  font-size: 13px;
+}
+.ht .self-runs li {
+  justify-content: center;
+  max-width: none;
+}
 .ht-made {
   position: relative;
   overflow: hidden;
   width: 100%;
+  margin-inline: auto;
   border-radius: 18px;
   text-align: left;
   box-shadow: var(--vn-shadow-board-made);

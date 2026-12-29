@@ -51,7 +51,7 @@ list of models, which costs nothing, and it says which model is not there for it
 - The board runs as it is. Its page's parts are taken from it as they run (`fixtures/live-board-loads.ts`); nothing of it is copied here. What was meant is
   first told apart from a letter or a trip here (`live/builds.mjs`), and then understood and done by the board.
 - The page asks only this server. It looks at who asks, passes on what is the board's (`live/board.mjs`), and the board goes on refusing everyone else.
-- Each keeps its own limit: `LIMIT` here, and `BOARD_LIMIT` for the board, 4 dollars if nothing is said.
+- Each keeps its own limit: `LIMIT` here, and `BOARD_LIMIT` for the board, 4 dollars if nothing is said. So many dollars more for this one, without giving the key again: write them in `runs/more`, and touch `runs/again`.
 - A prototype runs in a frame that reaches nothing of the page. "Save as a file" keeps it as one page that opens on any computer.
 - Without the board all else works as it did, and she says that she can't build.
 - Her light is the hand that works, as in the story (`fixtures/live-board-hand.ts`): she writes the name of it, goes to each part as so much of its page is

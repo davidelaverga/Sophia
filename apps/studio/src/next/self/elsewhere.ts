@@ -27,6 +27,8 @@ const listen = (hear: () => void) => {
     heard.delete(hear)
   }
 }
+/** She is talked with on Home: there, what she makes is seen only where it is open. */
+export const isElsewhere = (): boolean => since !== null
 export const useElsewhere = (): Since | null => useSyncExternalStore(listen, () => since)
 
 const LINES = 2

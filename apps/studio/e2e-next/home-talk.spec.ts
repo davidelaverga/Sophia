@@ -178,7 +178,10 @@ test('asked from Home for a picture, she paints it there, and it is in its place
   // It is made as the first piece of the board, and what waits is under it.
   await expect(home(page).locator('[data-front="space"] .ht-made canvas')).toBeVisible()
   await expect(home(page).locator('.hb-lead')).toHaveCount(0)
+  await expect(home(page).locator('.ht-made')).toHaveAttribute('inert')
   await expect(talk(page).getByText('You can move the sun', { exact: false })).toBeVisible({ timeout: 40_000 })
+  // Done, it stays there, and it is used there.
+  await expect(home(page).locator('.ht-made:not([inert]) canvas')).toBeVisible()
   await press(page, 'Close')
   await expect(home(page).locator('.hb-space .hb-made canvas')).toBeVisible()
   // And it is a thing of theirs, in their own space.

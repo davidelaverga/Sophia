@@ -25,6 +25,7 @@ It is seen by nobody else, and nothing is kept or sent of it.
 | One writes to Sophia, and sends it | It looks at the words, and then at her |
 | One talks with her aloud | It talks with one's own voice, turned to her; and hears her out, with a nod now and then |
 | She speaks of something of Home | It looks there with her |
+| She makes something there | It watches it being made, and claps once it is there; it nods at what she changed in it, and at what one ticks on it |
 | One answers, and it is saved | It looks at it, and nods |
 | It isn't saved | It goes on looking at what is said of it, with its head to one side |
 | One finishes a task; the last one | It claps; it jumps |

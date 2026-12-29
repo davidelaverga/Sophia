@@ -10,13 +10,13 @@ import type { HomeBoardProps } from '../../../features/home/HomeBoard.tsx'
 import { useSpaceGlance } from '../../../features/personal/usePersonal.ts'
 import { directorNow } from '../../self/director.ts'
 import { comesHome, isAt, useElsewhere, useLooks } from '../../self/elsewhere.ts'
-import { useSelf, type Self } from '../../self/store.ts'
+import { runsOf, useSelf, type Self } from '../../self/store.ts'
 import { Composer, ComposerHeld } from '../Composer.tsx'
 import { IDLE, type Phase } from '../composer-view.ts'
 import { HomeTalk } from './HomeTalk.tsx'
 import { lastTurn } from './lines.ts'
 import { takes } from './does.ts'
-import { Made, useMade } from './Makes.tsx'
+import { Made, useMade, useWatches } from './Makes.tsx'
 import { Mic } from './Mic.tsx'
 import { toField, useInvites, useWritesToHer } from './use-calls.ts'
 import { Talk } from './Voice.tsx'
@@ -81,10 +81,12 @@ function useOnBoard(on: boolean, turns: SpaceRead['turns']) {
   const self = useSelf()
   const looks = useLooks()
   const made = useMade(self, on)
+  const runs = runsOf(self)
+  useWatches(made, self.her?.is === 'write' || runs === 'makes' || runs === 'looksUp')
   return {
     talks: on,
     looks: looks && { ...looks, item: isAt(looks, self.her?.is ?? 'rest') ? looks.item : null },
-    makes: made && <Made key={made} id={made} />,
+    makes: made && <Made key={made} id={made} busy={self.her?.is === 'write'} />,
     said: on ? null : saidLast(self.live, turns),
   }
 }

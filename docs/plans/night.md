@@ -19,7 +19,7 @@ It isn't the day turned round. It is a room at night with the lamps on.
 - The colours are in `next/theme/night.css`, but for what only Home's board and Sophia's things have (`board.css`, `self.css`).
 - In the 3D room (`features/map/scene`) the day goes out, the lamps light what one is at, the board is dark glass with light words, and there are stars and lit windows outside. The app's bar is read against a dark wall. `u_dark` says how far into the night it is, 0…1.
 - What is under way or waits is lit from inside, at its edge and its foot. What is written on it is on the dark of it.
-- What she explains was drawn for white, in colours of its own. Its light is turned round and its colours are kept: a green arrow stays green. Photos and what runs are left as they are.
+- What she explains was drawn for white, in colours of its own. Its light is turned round and its colours are kept: a green arrow stays green. Photos and what runs are left as they are, and so is a drawing with a ground of its own, such as a sky and a beach (`fixtures/live-scenes.ts`): it is a picture, seen by lamplight. Turned round, its sun was brown.
 
 Checked by measuring every text against the pixels really behind it: at least 4.5:1, or 3:1 for large ones.
 

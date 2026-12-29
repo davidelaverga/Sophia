@@ -2,6 +2,7 @@
 // makes lies on the same table as the letter and the trip, each a sheet (live-board-card.ts). Nothing of it is a script: what is not running on this
 // computer is not there, and is said not to be.
 import { adds, asks, glad, note, opens, removes, thingOf } from '../src/next/self/acts.ts'
+import { isElsewhere } from '../src/next/self/elsewhere.ts'
 import { space } from '../src/next/self/made.ts'
 import { now, set, type Act } from '../src/next/self/store.ts'
 import type { Point } from '../src/next/self/types.ts'
@@ -153,11 +154,14 @@ function goesAlong(): void {
   front = at.focus
   if (at.view === 'open') brings()
 }
-/** What takes her a while and has the table to itself is seen from its first line; beside anything else it waits below, as the board means it to. */
+/**
+ * What takes her a while and has the table to itself is seen from its first line; beside anything else it waits below, as the board means it to. On
+ * Home there is no below.
+ */
 function comesUp(): void {
   const { pieces, at } = board?.pieces ?? {}
   const p = pieces?.findLast((one) => works.has(one.id))
-  if (!p || !at || now().open !== null || seen.has(p.id)) return
+  if (!p || !at || seen.has(p.id) || (now().open !== null && !isElsewhere())) return
   seen.add(p.id)
   at.focus = front = p.id
   brings()

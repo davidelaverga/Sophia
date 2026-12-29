@@ -96,7 +96,7 @@ export function Waiting({ given, spoken, lead, rest, most, acts, calm, onChoose 
         </ul>
       )}
       {more > 0 && (
-        <button type="button" className="hb-more" onClick={() => setAll(true)}>
+        <button type="button" className="hb-more" data-moves="more" onClick={() => setAll(true)}>
           {`Show ${String(more)} more`}
         </button>
       )}

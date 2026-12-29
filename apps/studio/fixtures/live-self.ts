@@ -601,14 +601,11 @@ function isOfWeek(latest: string): boolean {
 }
 /** What they asked last stands beside them: it is answered from there. */
 let isKnown = false
+/** What is known by its words alone, written or said aloud, and done at once. */
+const isInWords = (latest: string): boolean =>
+  awayWords(latest) || turnsLight(latest) || drawsIt(latest) || laysWeek(latest) || showsInRoom(latest)
 /** Understood, and done where there is something to do; whether there was. */
-const understands = async (latest: string): Promise<boolean> =>
-  awayWords(latest) ||
-  turnsLight(latest) ||
-  drawsIt(latest) ||
-  laysWeek(latest) ||
-  showsInRoom(latest) ||
-  does(await decides(latest), latest)
+const understands = async (latest: string): Promise<boolean> => isInWords(latest) || does(await decides(latest), latest)
 function drawsIt(latest: string): boolean {
   if (!hasBoard() || !isDrawnAsked(latest)) return false
   toBoard(latest)
@@ -824,7 +821,7 @@ async function looksAt(latest: string, late: boolean): Promise<void> {
   isUnderstood()
   means(null)
   isKept = false
-  if (!is || !does(is, latest)) leftToSay(owed, why)
+  if (!isInWords(latest) && (!is || !does(is, latest))) leftToSay(owed, why)
   if (!isGoing() && now().her?.is === 'think') seems()
 }
 /** They have paused, and there is nothing left that wasn't understood. */

@@ -16,6 +16,7 @@ import { useSpaceGlance } from '../../../features/personal/usePersonal.ts'
 import { answers } from '../../self/acts.ts'
 import { directorNow } from '../../self/director.ts'
 import { isAt, isShown, leavesHome, useLooks, type Looks, type Since } from '../../self/elsewhere.ts'
+import { Running } from '../../self/HerCard.tsx'
 import { Comes, Words } from '../../self/Said.tsx'
 import { now as selfNow, runsOf, useSelf, workOf, type Act, type HerIs, type Self } from '../../self/store.ts'
 import { useSounds } from '../../self/use-self.ts'
@@ -291,6 +292,7 @@ export function HomeTalk(props: HomeTalkProps) {
         {talks && <Call />}
       </div>
       <Says key={`${her.name} ${her.says}`} her={her} />
+      <Running works={self.works} her={her} />
       <Field {...{ field, talks }} onClose={close} />
     </section>
   )

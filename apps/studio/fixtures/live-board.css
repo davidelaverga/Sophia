@@ -90,6 +90,10 @@
 [data-evening] .live-made .deep .pages :is(img, video, canvas, iframe, image) {
   filter: invert(1) hue-rotate(180deg);
 }
+/* A picture with a ground of its own (live-scenes.ts) is one too: by lamplight, and in its colours. */
+[data-evening] .live-made .deep .pages svg[data-scene] {
+  filter: brightness(0.84) saturate(1.2) invert(1) hue-rotate(180deg);
+}
 [data-evening] .live-made .deep > .back {
   background: var(--hb-ink);
   color: var(--hb-on-ink);
