@@ -2,7 +2,7 @@
 // do, and dozes while they are away (attending.ts, dozing.ts, docs/plans/figure-at-home.md).
 import { nightNow } from '../../app/night.ts'
 import { AT_REST, born, live, samePose, type Living, type Pose } from './alive.ts'
-import { attendsNow, doesIt, doingNow, type Spot } from './attending.ts'
+import { attendsNow, doesIt, doesNow, type Spot } from './attending.ts'
 import { asleep, dozes } from './dozing.ts'
 import { LASTS, moved, posed, type Moved } from './gestures.ts'
 import type { Look } from './look.ts'
@@ -82,7 +82,7 @@ export class Own {
     this.nodded = now
   }
   private does(now: number): Moved | null {
-    const act = doingNow()
+    const act = doesNow(now)
     return act && now - act.since < LASTS[act.gesture] ? moved(act.gesture, now - act.since) : null
   }
   private draws(does: Moved | null, now: number): void {

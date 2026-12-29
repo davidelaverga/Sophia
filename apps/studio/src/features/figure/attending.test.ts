@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
-import { attendsNow, doesIt, doingNow, looksTo, talksAloud } from './attending.ts'
+import { attendsNow, doesIt, doesNow, doingNow, looksTo, talksAloud } from './attending.ts'
 
 let now = 0
 beforeEach(() => {
@@ -39,5 +39,13 @@ describe('what one’s own figure attends to on Home', () => {
     doesIt('nod')
     doesIt('clap', 40)
     assert.deepEqual(doingNow(), { gesture: 'clap', since: 1040 })
+  })
+  it('begins with the first picture of it, and not at all once that is too late', () => {
+    doesIt('hello')
+    // It is drawn 1.2 s after it was asked for, and all of it is seen.
+    assert.equal(doesNow(2200)?.since, 2200)
+    assert.equal(doesNow(2240)?.since, 2200)
+    doesIt('clap')
+    assert.equal(doesNow(9000), null)
   })
 })

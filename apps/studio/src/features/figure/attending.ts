@@ -35,7 +35,11 @@ const LOOKS = 1700
 const LATE = 90
 
 let looked: Looked | null = null
-let doing: { gesture: Gesture; since: number } | null = null
+interface Doing {
+  gesture: Gesture
+  since: number
+}
+let doing: Doing | null = null
 let aloud: Aloud | null = null
 
 /** Something happened there. */
@@ -60,3 +64,14 @@ export function attendsNow(now: number): { at: Spot | null; loud: number | null;
   return { at, loud: aloud && !hers ? aloud.loud() : null, hears: hers }
 }
 export const doingNow = () => doing
+
+/** What is asked of it while it can't be drawn yet waits for that, and no longer than this: later it would be for nothing one remembers. */
+const WAITS = 5000
+let begun: Doing | null = null
+/** What it does, for whoever draws it: it begins with the first picture of it, however long that took to come. */
+export function doesNow(now: number): Doing | null {
+  if (!doing || doing === begun || now < doing.since) return doing
+  begun = now - doing.since < WAITS ? { ...doing, since: now } : null
+  doing = begun
+  return doing
+}

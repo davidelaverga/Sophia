@@ -43,8 +43,8 @@ test.describe('the room in the pilot’s light', () => {
     const page = await signedIn(context, ON)
     await keeps(page, 'light')
     await page.goto(`${ON}/p/${PROJECT}/studio?work=lost&fx=`)
-    await expect(root(page)).toHaveAttribute('data-next-room', '')
     await expect(join(page)).toBeVisible({ timeout: 20_000 })
+    await expect(root(page)).toHaveAttribute('data-next-room', '')
     await expect(join(page)).toHaveCSS('background-color', INK)
     // What another tab's choice does to this one (app/theme.ts): the kept appearance is put on the root again.
     await page.evaluate(() => {
