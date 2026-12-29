@@ -173,7 +173,8 @@ export class Presence {
     else if (this.live.mode === 'think') wants.listen = 0
     if (this.live.near === 'far') wants.pale = tries ? 0 : 0.6
     // It comes and goes, slowly and never evenly: that is how it is heard too.
-    if (this.live.near === 'weak') wants.pale = calm() ? 0.5 : 0.45 + 0.4 * Math.sin(now / 310) * Math.sin(now / 137)
+    if (this.live.near === 'weak')
+      wants.pale = tries ? 0 : calm() ? 0.5 : 0.45 + 0.4 * Math.sin(now / 310) * Math.sin(now / 137)
   }
   /** How large she is seen, of what there is room for. */
   seenAs(now: number): number {

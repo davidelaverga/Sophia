@@ -1,5 +1,6 @@
 // The stage and what React draws, together (stage.ts, SelfSpace.tsx): after each change of what there is, where all of it stands is worked
 // out again, and it goes there.
+import { useGlad } from '../../features/light/her/now.ts'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useMedia } from '../../app/useMedia.ts'
 import { thingOf } from './acts.ts'
@@ -276,6 +277,7 @@ const toldOf = (self: Self) => ({
   heirs: self.heirs,
 })
 export function useStage({ self, mode, near, evening, hidden }: Goes) {
+  const glad = useGlad(self.glad)
   const refs = useRefs()
   const stage = useRef<Stage | null>(null)
   const first = useRef(true)
@@ -321,7 +323,7 @@ export function useStage({ self, mode, near, evening, hidden }: Goes) {
   }, [refs, hidden, lays])
   useEffect(() => stage.current?.evening(evening), [evening, hidden])
   useLayoutEffect(() => {
-    stage.current?.tells({ mode, near, ...toldOf(self) })
+    stage.current?.tells({ mode, near, ...toldOf(self), glad })
     lays()
   })
   return useMemo(() => ({ refs, stage, last, lays }), [refs, lays])

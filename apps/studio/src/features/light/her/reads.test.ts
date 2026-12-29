@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { readsOf } from './reads.ts'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
+import { readsNow, readsOf } from './reads.ts'
 
 type Read = Parameters<typeof readsOf>[0][number]
 const read = (queryHash: string, state: Partial<Read['state']>, seen = 1): Read => ({
@@ -51,5 +52,30 @@ describe('what the page still has to read', () => {
     readsOf([read('a', { status: 'error', error: down })], lost)
     assert.equal(readsOf([], lost).missing, false)
     assert.equal(readsOf([read('a', { data: 1, status: 'success' })], lost).recovered, 0)
+  })
+})
+
+describe('trying again', () => {
+  it('asks at this moment, though it waits between two tries of its own', async () => {
+    const client = new QueryClient()
+    let [asked, well] = [0, false]
+    const seen = new QueryObserver(client, {
+      queryKey: ['a'],
+      queryFn: () => {
+        asked += 1
+        return well ? Promise.resolve('here') : Promise.reject(down)
+      },
+      retry: 3,
+      retryDelay: 1500,
+    })
+    const stops = seen.subscribe(() => undefined)
+    await new Promise((goes) => setTimeout(goes, 20))
+    // It has failed once and waits to ask again.
+    assert.equal(asked, 1)
+    well = true
+    await readsNow(client)
+    assert.deepEqual([asked, seen.getCurrentResult().data], [2, 'here'])
+    stops()
+    client.clear()
   })
 })

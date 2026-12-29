@@ -57,7 +57,7 @@ test('what isn’t answered says why, and that it can be pressed again', async (
   const page = await onTask(context)
   await server(page, 'gone')
   await choice(page).click()
-  await expect(page.getByText('We couldn’t confirm your answer was saved. Press it again: it’s safe.')).toBeVisible()
+  await expect(page.getByText('We couldn’t confirm your answer was saved. Try again: it’s safe.')).toBeVisible()
   await server(page, 'well')
   await choice(page).click()
   await expect(page.getByText('Your answer is saved.').first()).toBeVisible()

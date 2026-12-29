@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { linkNow, onGoing, onLink } from '../../../api/going.ts'
 import type { Near } from '../../personal/face/told.ts'
-import { followsReads } from './reads.ts'
+import { followsReads, readsNow } from './reads.ts'
 
 export interface HerNow {
   near: Near
@@ -12,6 +12,8 @@ export interface HerNow {
   works: number
   /** How many times something went well, or was tried again. */
   glad: number
+  /** And how many times what couldn't be read could be, after all. */
+  back: number
   tried: number
   /** Something was just lost, or refused. */
   lost: boolean
@@ -27,6 +29,7 @@ let now: HerNow = {
   near: 'here',
   works: 0,
   glad: 0,
+  back: 0,
   tried: 0,
   lost: false,
   troubled: false,
@@ -64,13 +67,26 @@ const works = (): void => {
   setTimeout(() => now.works !== atWork() && set({ works: atWork() }), AFTER)
 }
 /** She is seen at what the page still has to read, wherever she is; and what couldn't be is out of her reach, until it is. */
-export const readsSeen = (client: QueryClient): (() => void) =>
-  followsReads(client, ({ reading: reads, failed, missing, recovered }) => {
+let account: QueryClient | null = null
+export function readsSeen(client: QueryClient): () => void {
+  account = client
+  const stopsReading = followsReads(client, ({ reading: reads, failed, missing, recovered }) => {
     reading = reads
-    if (recovered > 0) set({ glad: now.glad + 1 })
+    if (recovered > 0) set({ glad: now.glad + 1, back: now.back + 1 })
     if (failed !== now.unread || missing !== now.missing) set({ unread: failed, missing, near: nearNow(failed) })
     works()
   })
+  return () => {
+    if (account === client) account = null
+    stopsReading()
+  }
+}
+/** One presses to try again: what is missing is asked for now, and that she is reached for is seen in her. */
+export function triesAgain(): void {
+  if (!account) return
+  set({ tried: now.tried + 1 })
+  void readsNow(account)
+}
 
 let stops: (() => void) | null = null
 function follow(): () => void {
@@ -141,4 +157,6 @@ export const useNear = (near: Near): Near => {
   const reached = useHerNow().near
   return near === 'here' && reached === 'weak' ? reached : near
 }
+/** What went well, for a place that counts its own: she is glad too that what it couldn't read is there. */
+export const useGlad = (own: number): number => own + useHerNow().back
 export const useHerNow = (): HerNow => useSyncExternalStore(onHer, herNow)

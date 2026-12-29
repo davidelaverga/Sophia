@@ -68,3 +68,19 @@ export function followsReads(client: QueryClient, tell: (reads: Reads) => void):
     tell({ reading: false, failed: false, missing: false, recovered: 0 })
   }
 }
+
+/** There is nothing of it, and it was tried in vain. */
+const lacks = ({ state }: Query) =>
+  state.data === undefined &&
+  (state.status === 'error' || (state.fetchStatus === 'fetching' && state.fetchFailureCount > 0))
+/**
+ * What couldn't be read is asked for at this moment. One that is between two tries of its own would let a press pass, and nothing would be seen of it
+ * for some seconds: that wait is over.
+ */
+export async function readsNow(client: QueryClient): Promise<void> {
+  const all = client.getQueryCache().findAll({ type: 'active', predicate: lacks })
+  const these = new Set(all.map(({ queryHash }) => queryHash))
+  const predicate = ({ queryHash }: Query) => these.has(queryHash)
+  await client.cancelQueries({ predicate }, { silent: true })
+  await client.refetchQueries({ type: 'active', predicate })
+}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { followsGoing, linkNow, onGoing, onLink, type Link } from '../../api/going.ts'
 import { readsSeen, useHerNow } from '../../features/light/her/now.ts'
-import { isMissing } from '../../features/light/her/reads.ts'
+import { readsNow } from '../../features/light/her/reads.ts'
 import { drops } from './drops.ts'
 import { saysHowItGoes } from './goes.ts'
 import './drops.css'
@@ -73,7 +73,7 @@ function useReadsAgain(client: QueryClient, unread: boolean, is: Link['is']) {
     if (is !== 'here' || !unread) return undefined
     const reads = () => {
       away.current = false
-      void client.refetchQueries({ type: 'active', predicate: isMissing })
+      void readsNow(client)
     }
     const again = setTimeout(reads, away.current ? 0 : READS_AGAIN)
     return () => clearTimeout(again)

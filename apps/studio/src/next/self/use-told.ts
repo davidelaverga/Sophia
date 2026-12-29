@@ -1,5 +1,6 @@
 // What goes on with the talk that is served, as the person's own space says it by her name (features/personal/face/told.ts): the words are
 // there, and here is what each way on is called and does, and the clock that makes a wait long.
+import { triesAgain } from '../../features/light/her/now.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MINUTE, useNow } from '../../app/use-now.ts'
 import type { SelfSpaceProps } from '../../features/personal/face/self-props.ts'
@@ -56,7 +57,13 @@ function useWays(props: SelfSpaceProps, reads: () => void): Readonly<Record<Way,
     signIn,
     send: { label: 'Send it again', run: onSend },
     stop: { label: 'Stop sending', run: onStop, quiet: true },
-    open: { label: 'Try again', run: reads },
+    open: {
+      label: 'Try again',
+      run: tried(() => {
+        triesAgain()
+        reads()
+      }),
+    },
     check: { label: 'Check again', run: reads },
     ask: { label: 'Reconnect now', run: tried(waits.ask) },
     // One and the same button, on or off.

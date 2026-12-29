@@ -1,6 +1,7 @@
 // A project that opens, or that couldn't be opened (docs/plans/one-sophia.md). She is in the middle, as in the person's own space, and by her it is said
 // how it goes and what can be done; once it is there she goes from here to where the section has her. The same for every section: there is one way to
 // wait for a project, and one for what went wrong.
+import { triesAgain } from '../light/her/now.ts'
 import type { ReactNode } from 'react'
 import { useSlow } from '../../app/useSlow.ts'
 import { useOnline } from '../personal/online.ts'
@@ -75,7 +76,14 @@ export function Opens({ shut, who, also, acts }: OpensProps) {
         {also && <p>{also}</p>}
       </div>
       {act && (
-        <button type="button" className="pill primary" onClick={acts[act.does]}>
+        <button
+          type="button"
+          className="pill primary"
+          onClick={() => {
+            if (act.does === 'retry') triesAgain()
+            acts[act.does]()
+          }}
+        >
           {act.words}
         </button>
       )}
