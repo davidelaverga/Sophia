@@ -34,6 +34,8 @@ const LOOKS = 400
 const SUM = 62
 /** Narrower than this a page needs all the width there is. */
 const NARROW = 760
+/** From this on three of them have room. */
+const WIDE = 1500
 
 const px = (n: number) => `${n.toFixed(1)}px`
 
@@ -87,7 +89,7 @@ export class Browser {
       shuts: (id) => this.turns(() => this.shuts(id)),
       begins: () => this.turns(() => this.begins()),
       sees: () => this.turns(() => this.sees(this.view === 'all' ? 'one' : 'all')),
-      sides: () => this.turns(() => this.stands(this.view === 'side' ? [] : [...this.all.keys()].slice(-3))),
+      sides: () => this.turns(() => this.stands(this.view === 'side' ? [] : this.lastSeen())),
       with: () => (this.isWith ? this.alone() : this.withHer()),
       orders: (id, order) => this.orders(id, order),
     })
@@ -97,6 +99,11 @@ export class Browser {
     // Only a hand of the person's: hers presses too, and isn't one.
     for (const what of ['pointerdown', 'wheel', 'keydown'] as const)
       this.sheet.addEventListener(what, (e) => e.isTrusted && this.isTouched(), { passive: true })
+  }
+  /** The ones one was at last: as many as can be read side by side. */
+  private lastSeen(): readonly string[] {
+    const last = this.stayed().toSorted((a, b) => b.seen - a.seen)
+    return last.slice(0, window.innerWidth < WIDE ? 2 : 3).map(({ id }) => id)
   }
   private isTouched(): void {
     this.bar.isLeft()
@@ -138,7 +145,9 @@ export class Browser {
     const tab = this.all.get(id)
     if (!tab) return
     tab.seen = performance.now()
-    if (tab.is.asleep) this.driver.orders(id, { is: 'sleep', on: false })
+    if (!tab.is.asleep) return
+    tab.is = { ...tab.is, asleep: false }
+    this.driver.orders(id, { is: 'sleep', on: false })
   }
   private tabs(): readonly Tab[] {
     return [...this.all.values()]
@@ -223,14 +232,14 @@ export class Browser {
   goes(text: string, picture?: HTMLElement): void {
     this.bar.rests()
     this.turns(() => {
-      const from = this.here === 'start' ? this.start.field : null
+      const written = this.here === 'start' ? this.start.field.value.trim() : ''
       const at = picture?.getBoundingClientRect()
       const to = this.bar.address('start').getBoundingClientRect()
       const page = this.driver.goes(text)
       this.opens(page)
       const pane = this.all.get(page.id)?.pane
       if (at && pane) grows(pane, at, this.sheet.getBoundingClientRect())
-      if (from) rises(from, this.bar.address(page.id), { at: to, says: page.address })
+      if (written !== '') rises(this.start.field, this.bar.address(page.id), { at: to, says: written })
     })
   }
   /** That page has a place among the others: one goes there, or it is opened behind the one that is seen. */
@@ -342,9 +351,19 @@ export class Browser {
         stayed: () => this.stayed(),
         here: this.here,
         isOf: (id) => this.isOf(id),
-        shows: (id) => this.shows(id),
-        stands: (ids) => this.stands(ids),
-        sees: (view) => this.sees(view),
+        // It may be put away: what was asked for is seen.
+        shows: (id) => {
+          this.open()
+          this.shows(id)
+        },
+        stands: (ids) => {
+          this.open()
+          this.stands(ids)
+        },
+        sees: (view) => {
+          this.open()
+          this.sees(view)
+        },
         sleeps: (ids) => this.sleeps(ids),
         shutsAll: (ids) => this.shutsAll(ids),
         back: () => this.back(),

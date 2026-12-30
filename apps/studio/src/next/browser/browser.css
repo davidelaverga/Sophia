@@ -935,7 +935,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .br,
-  .br * {
+  .br *,
+  .br *::before,
+  .br *::after {
     animation: none;
     transition: none;
   }

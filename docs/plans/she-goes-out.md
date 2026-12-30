@@ -74,27 +74,27 @@ The app holds no page. It says what the person wants, and shows what it is told;
 |---|---|---|
 | 0:03 «Where to?» | `offers(text)` | where one was: title, address, mark, a picture of it, whether it was kept |
 | 0:05 the page opens | `goes(address)` | a page: `id`, title, address, mark; `loads`, and its pictures as they change |
-| 0:09 one rolls and presses | `press`, `roll`, `key`, at a place of the page; `size` when its room is another | the next pictures |
-| 0:11 Keep, Save as PDF | `keep`, `save` | `isKept`; a file with its name, its size and how much of it is here |
-| 0:13 Find | `find` with the text, and which way | `found`: which one, and of how many |
+| 0:07 one rolls and presses | `press`, `roll`, `key`, at a place of the page; `size` when its room is another | the next pictures |
+| 0:10 Keep, Save as PDF | `keep`, `save` | `isKept`; a file with its name, its size and how much of it is here |
+| 0:14 Find | `find` with the text, and which way | `found`: which one, and of how many |
 | 0:18 With Sophia | what was said or written | what she does (`works`), and what she says |
-| 0:23 she reads | | `along`: the lines of the page she goes along |
-| 0:29 she opens two | | `opens` behind the one that is seen, and `note`: what she learned |
-| 0:33 cookies | | where she goes (`to`) and where she presses (`gives`) |
-| 0:41 one touches the page | `touched` | `yours`: she steps back, with what gives it back |
+| 0:24 she reads | | `along`: the lines of the page she goes along |
+| 0:30 she opens two | | `opens` behind the one that is seen, and `note`: what she learned |
+| 0:34 cookies | | where she goes (`to`) and where she presses (`gives`) |
+| 0:42 one touches the page | `touched` | `yours`: she steps back, with what gives it back |
 | 0:46 one goes elsewhere | | she goes on: what she does is still told |
 | 0:52 the two side by side | `size` for each | `stands`: which ones; each sets itself out for its room |
-| 1:08 the nights | | `isWritten`: something was written there |
-| 1:15 «The next press is yours» | | `yours`: she stops before what can't be undone |
+| 1:05 the nights | | `isWritten`: something was written there |
+| 1:14 «The next press is yours» | | `yours`: she stops before what can't be undone |
 | 1:21 the map asks | `answer`: only this time, or not now | `asks`: what it would like |
-| 1:41 eleven pages | | `about`: what each is for; `uses`: how much, in megabytes |
+| 1:42 eleven pages | | `about`: what each is for; `uses`: how much, in megabytes |
 | 1:45 «put them to sleep» | `sleep` | `asleep`: the page is frozen, and uses nothing |
 | 1:52 «back to the guide» | `sleep`, off | it wakes as it was |
 
 What the voice may call are the same acts: go, side by side, sleep, close, bring back, find, size, keep, save, load again, new page, back.
 
 In a real Chromium each has something that does it: `Page.startScreencast`, `Input.dispatchMouseEvent`, `Page.setWebLifecycleState` (`frozen`), `Runtime.getHeapUsage`,
-`Page.printToPDF`, `Browser.setPermission`. The film was made with those. Two things were learned: only the pages that are seen should send pictures (three at once took the app to 10 a second), and a page's size is changed once its room stops moving, not while it does.
+`Page.printToPDF`, `Browser.setPermission`. The film was made with those. Three things were learned: the picture of the last time stays until the page is whole; only the pages that are seen should send pictures (three at once took the app to 10 a second), and a page's size is changed once its room stops moving, not while it does.
 
 ## What there is
 

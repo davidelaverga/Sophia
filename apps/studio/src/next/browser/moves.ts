@@ -62,6 +62,8 @@ export function rises(from: HTMLElement, to: HTMLElement, { at: b, says }: { at:
     { duration: RISES, easing: 'cubic-bezier(.35,.05,.15,1)' },
   )
   to.animate([{ opacity: 0 }, { opacity: 0, offset: 0.84 }, { opacity: 1 }], { duration: RISES })
+  // It is the word itself that goes, and not another over it.
+  from.animate([{ opacity: 0 }, { opacity: 0 }], { duration: RISES })
   goes.addEventListener('finish', () => el.remove())
 }
 

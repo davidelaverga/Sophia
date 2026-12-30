@@ -32,6 +32,8 @@ test('her mark, the three places and the account are where they were on every pa
     )
     return boxes.map((b) => Math.round(b?.x ?? -1))
   }
+  // The page may still be coming: none of the three is missing before it is looked at.
+  await expect.poll(where).not.toContain(-1)
   const home = await where()
   for (const path of ['/personal', '/work', '/work/tasks', `${IN}/work`, `${IN}/studio`]) {
     await page.goto(at(path))
