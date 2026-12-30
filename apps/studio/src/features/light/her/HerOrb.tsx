@@ -2,6 +2,7 @@
 // feels, her breath and how near she is. The place says where she is and what she does there; the rest is one for all of them (now.ts).
 import { lapse } from '../../../app/spring.ts'
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { levelNow } from '../../../app/graphics.ts'
 import { nightNow } from '../../../app/night.ts'
 import { calm } from '../../home/moves.ts'
 import type { Mode } from './feels.ts'
@@ -51,9 +52,10 @@ export function HerOrb(props: HerProps): ReactNode {
     const out = new Out()
     let [frame, last, tinted] = [0, performance.now(), 0]
     const step = (at: number) => {
+      frame = requestAnimationFrame(step)
+      if (at - last < (levelNow() === 'low' ? SPARED : 0)) return
       const dt = lapse(at, last) / 1000
       last = at
-      frame = requestAnimationFrame(step)
       const own = now.current.at(place)
       el.toggleAttribute('data-out', !own)
       if (!own) return
@@ -95,6 +97,8 @@ export function HerOrb(props: HerProps): ReactNode {
   return <canvas ref={canvas} className="her-orb" aria-hidden />
 }
 
+/** Where little is to be drawn she is every other time; her own way there is as long. */
+const SPARED = 30
 /** What is lit by her on Home has her colour, as that goes from one to another; not in every frame, for the page is reckoned anew by it. */
 const LIT = '.vh-home'
 const TINTS = 90

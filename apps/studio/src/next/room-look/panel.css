@@ -628,6 +628,9 @@
   text-align: center;
   text-wrap: balance;
 }
+.sheet-backdrop[data-grows] .settings-panel section > .panel-says {
+  margin-top: 8px;
+}
 /* It is read by a camera: dark on light at any hour. */
 .panel-qr {
   display: grid;

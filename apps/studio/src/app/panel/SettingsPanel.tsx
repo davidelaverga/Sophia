@@ -5,8 +5,11 @@ import { Button, ConfirmButton, Icon, Segmented } from '@sophia/ui'
 import { authMode, passkeysOffered } from '../auth.ts'
 import { reportsOn } from '../crash-report.ts'
 import type { Identity } from '../dev-identity.ts'
+import { chooseGraphics, useGraphics, useLevel, type Graphics } from '../graphics.ts'
+import { LEVEL_SAID } from '../graphics-said.ts'
 import { useLight, type Light } from '../night.ts'
 import { chooseLight } from '../turn-light.ts'
+import { MAP } from '../map.ts'
 import { shortName } from '../../features/voice/room-view.ts'
 import { signedInWith } from '../profile.ts'
 import { Sheet } from '../Sheet.tsx'
@@ -97,6 +100,26 @@ function Appearance() {
   )
 }
 
+const DRAWS: readonly { id: Graphics; label: string; says: string }[] = [
+  { id: 'auto', label: 'Automatic', says: 'now. It changes by itself, and says so.' },
+  { id: 'low', label: 'Low', says: 'No reflections. Uses the least battery.' },
+  { id: 'medium', label: 'Medium', says: 'Soft reflections.' },
+  { id: 'high', label: 'High', says: 'Clear reflections and finer edges. Uses more battery.' },
+]
+
+/** How much of the room is drawn: it is seen behind the panel as it is chosen, and is only for this browser. */
+function InTheRoom() {
+  const [graphics, level] = [useGraphics(), useLevel()]
+  const says = DRAWS.find(({ id }) => id === graphics)?.says
+  return (
+    <section>
+      <h3 className="field-label">Graphics</h3>
+      <Segmented role="group" label="Graphics" size="sm" items={DRAWS} value={graphics} onChange={chooseGraphics} />
+      <p className="panel-says">{graphics === 'auto' ? `${LEVEL_SAID[level]} ${says ?? ''}` : says}</p>
+    </section>
+  )
+}
+
 export function SettingsPanel({ identity, onPage, onSignOutEverywhere, onClose, from }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   // Once the panel took the focus (useDialog, in the child Sheet, runs first).
@@ -112,6 +135,7 @@ export function SettingsPanel({ identity, onPage, onSignOutEverywhere, onClose, 
     <Sheet id="settings-title" title="Settings" onClose={onClose} panelRef={panel} className="settings-panel">
       <You identity={identity} onName={() => onPage('name')} />
       <Appearance />
+      {MAP && <InTheRoom />}
       <InACall />
       <section>
         <h3 className="field-label">Your account</h3>

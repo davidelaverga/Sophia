@@ -230,6 +230,8 @@ export class LightEngine {
   /** When a result last arrived (`arrive`), for her one soft bloom. */
   private bloomAt = Number.NEGATIVE_INFINITY
   private frameId = 0
+  /** Something is drawn on the page's canvas. */
+  private wrote = true
   private last = performance.now() / 1000
   private slowFor = 0
   private flow = 0
@@ -443,6 +445,10 @@ export class LightEngine {
     if (this.glCanvas?.offsetParent) this.gl?.draw(frame)
     if (this.paper) this.publish(frame)
     if (!this.trace) return
+    // Most of the time there is nothing on it: it is as large as the window, and isn't wiped for that.
+    const writes = this.springs.workLine.value > 0.01 || flight !== null
+    if (!writes && !this.wrote) return
+    this.wrote = writes
     this.trace.clearRect(0, 0, this.size.width, this.size.height)
     const inks = inksFor(this.paper)
     drawWorkLine(this.trace, this.edge, this.springs.workLine.value, inks)

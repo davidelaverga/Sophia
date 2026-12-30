@@ -155,13 +155,31 @@ describe('what of the board is pressed', () => {
 
 describe('what matters most', () => {
   it('is read whole in two lines, and none of the rest is behind her light for it', () => {
-    const large = { w: 720, h: 246 }
+    const large = { w: 600, h: 246 }
     const { words, rows } = pageOf({ ...QUIET, head: '5 things wait on you', knows: knows(5) }, large, measure)
     const first = words.filter((w) => w.id.startsWith('0 text')).map((w) => w.text)
     assert.equal(first.length, 2)
     assert.equal(first.join(' '), knows(1)[0]?.text)
     assert.ok(rows.length >= 3 && rows.length < 5, String(rows.length))
     assert.ok(rows.every((r, i) => i === 0 || r.y >= (rows[i - 1]?.y ?? 0) + (rows[i - 1]?.h ?? 0)))
+  })
+
+  it('has a side of its own, and what else goes on the other, with her light between them', () => {
+    const [wide, said] = [
+      { w: 675, h: 277 },
+      { ...SAID, bar: false },
+    ]
+    const { words, rows } = pageOf({ ...QUIET, said, head: 'One thing waits on you', knows: knows(3) }, wide, measure)
+    const [mine, ...others] = rows
+    assert.deepEqual([mine?.key, ...others.map((r) => r.key)], ['0', '1', '2'])
+    assert.ok(others.every((r) => r.x > (mine?.x ?? 0) + (mine?.w ?? 0)))
+    assert.ok(rows.every((r) => r.y + r.h <= wide.h - 40))
+    // Under a head that says so, it isn't said again.
+    assert.ok(!words.some((w) => w.text === 'Waits on you'))
+    const boxes = words.map(boxOf)
+    for (const [i, a] of boxes.entries())
+      for (const b of boxes.slice(i + 1))
+        assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, words[i]?.text)
   })
 
   it('leaves no line out on the board of a small laptop', () => {

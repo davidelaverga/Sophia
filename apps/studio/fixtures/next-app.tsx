@@ -23,10 +23,12 @@
 //   talk        the others in the room take turns to speak (next-talk.ts; `people=4`, its own query, says how many)
 //   lively      once the call is on, the others react, write, ask Sophia and raise a hand, one after another
 //               (next-lively.ts)
+//   graphics    how much of the room is drawn is told by an event, and not held still (next-graphics.ts)
 //   floor       the first of the others holds the floor as the page opens (app.tsx)
 //   stays       Sophia is asked in from the page, and notes what one said if they let her (next-stays.ts; `stays=off`, `stays=refuse`)
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
+import { toldGraphics } from './next-graphics.ts'
 import { answersOne } from './next-knocks.ts'
 import { INSIDE, othersListed, sessionIn } from './next-map-many.ts'
 import { flagsOf, answerFor } from './next-home-data.ts'
@@ -90,6 +92,7 @@ startCall()
 if (fx.has('talk')) talking()
 if (fx.has('figures')) figured()
 if (fx.has('lively')) lively()
+toldGraphics(fx.has('graphics'))
 const flags: HomeFlags = flagsOf(
   new URLSearchParams({
     slow: fx.has('slow') ? '1' : '0',

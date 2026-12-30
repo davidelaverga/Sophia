@@ -76,3 +76,8 @@
   background: var(--panel-ink);
   color: var(--panel-on-ink);
 }
+/* With a panel over the page there is no foot to come out of: it has its own paper until that is back. */
+:root[data-next-room][data-theme][data-panel='page'] .toast.toast.toast.toast {
+  background: var(--panel-paper);
+  box-shadow: var(--vn-shadow-panel);
+}

@@ -205,6 +205,19 @@ export function lined(text: string, width: number, most: number, wide: (text: st
   return [...kept.slice(0, most - 1), `${last}…`]
 }
 
+/** In as many lines as `lined` has it, and about as long as each other: none is a word by itself. */
+function evenly(text: string, width: number, most: number, wide: (text: string) => number): string[] {
+  let lines = lined(text, width, most, wide)
+  if (lines.length === 1 || lines.at(-1)?.endsWith('…')) return lines
+  for (let less = width - EVEN; less > width / 2; less -= EVEN) {
+    const next = lined(text, less, most, wide)
+    if (next.length > lines.length || next.at(-1)?.endsWith('…')) return lines
+    lines = next
+  }
+  return lines
+}
+const EVEN = 10
+
 /** Nothing else is on it: how the room is has the middle of the board. */
 function aloneOn({ text, note, session }: Said, { w, h }: Size, measure: Measure): Page {
   const words: Word[] = []
@@ -292,8 +305,115 @@ const goesOn = (key: string, at: { x: number; y: number }, over: string | null):
   from: 'end',
 })
 
+/** Beside each other: what waits on whoever looks, large, and at the other side of her light what else goes on in the project. Under this
+ * width there is only room for one of them, over the other. */
+const SIDES = {
+  least: 540,
+  between: 44,
+  left: 0.52,
+  from: 63,
+  large: 16,
+  lines: 20.5,
+  row: 31,
+  says: 17,
+  gap: 13,
+  head: 40,
+  under: 26,
+} as const
+const isYours = ({ why }: Known) => why === 'yours'
+/** What waits on them is told from the rest only where there are both, and what is being talked of is no other's line. */
+const hasSides = ({ knows, news, said }: Written, { w }: Size) =>
+  w >= SIDES.least && news === null && said.bar === false && knows.some(isYours) && !knows.every(isYours)
+
+/** What waits on them: under the head, that says so of all of it. The first is what matters most, and is read whole. */
+function waiting({ knows, over }: Written, { x, w }: Column, foot: number, measure: Measure): Page {
+  const words: Word[] = []
+  const [marks, rows]: [Mark[], Row[]] = [[], []]
+  const yours = knows.filter(isYours)
+  let top: number = SIDES.from
+  yours.forEach(({ key, text, about }, i) => {
+    const left = foot - top - (yours.length - 1 - i) * SIDES.row
+    const most = i > 0 ? 1 : Math.min(3, Math.max(1, Math.floor((left - SIDES.gap) / SIDES.lines)))
+    const lines = evenly(text, w - LIST.mark, most, (t) => measure(t, SIDES.large, 500))
+    const h = SIDES.row + (lines.length - 1) * SIDES.lines
+    if (top + h > foot + 1) return
+    const y = top + SIDES.row / 2
+    rows.push({ key, x: x - OUT, y: top, w: w + OUT * 2, h, kind: 'line', look: lookOf(key, over, about) })
+    marks.push({ id: `${key} mark yours`, x: x + 6, y, why: 'yours' })
+    words.push(
+      ...lines.map((line, nth): Word => ({
+        id: `${key} text${nth === 0 ? '' : ` ${String(nth)}`}`,
+        text: line,
+        x: x + LIST.mark,
+        y: y + SIDES.large * 0.35 + nth * SIDES.lines,
+        size: SIDES.large,
+        weight: 500,
+        ink: 'ink',
+      })),
+    )
+    top += h
+  })
+  return { words, marks, rows }
+}
+
+/** What else goes on, each with how it stands right under it. */
+function goingOn(
+  { knows, over }: Written,
+  { x, w }: Column,
+  at: { from: number; foot: number },
+  measure: Measure,
+): Page {
+  const words: Word[] = []
+  const [marks, rows]: [Mark[], Row[]] = [[], []]
+  const [least, room] = [SIDES.row + SIDES.says, at.foot - at.from + SIDES.gap]
+  const others = knows.filter((one) => !isYours(one)).slice(0, Math.floor(room / least))
+  // Read whole wherever there is the height for it.
+  const most = room >= others.length * (least + SECOND) ? 2 : 1
+  let top = at.from
+  for (const { key, text, says, why, about } of others) {
+    const [wide, y] = [w - LIST.mark, top + SIDES.row / 2]
+    const lines = evenly(text, wide, most, (t) => measure(t, 15, 500))
+    const more = (lines.length - 1) * SECOND
+    const look = lookOf(key, over, about)
+    rows.push({ key, x: x - OUT, y: top, w: w + OUT * 2, h: least + more - 2, kind: 'line', look })
+    marks.push({ id: `${key} mark ${why}`, x: x + 7, y, why })
+    words.push(
+      ...lines.map((line, nth): Word => ({
+        id: `${key} text${nth === 0 ? '' : ` ${String(nth)}`}`,
+        text: line,
+        x: x + LIST.mark,
+        y: y + 5 + nth * SECOND,
+        size: 15,
+        weight: 500,
+        ink: 'ink',
+      })),
+      under(`${key} says`, says, { x: x + LIST.mark, y: y + 11 + more, w: wide }, measure),
+    )
+    top += least + more
+  }
+  return { words, marks, rows }
+}
+
+function beheld(written: Written, { w, h }: Size, measure: Measure): Page {
+  const all = w - SIDE * 2 - SIDES.between
+  const left = { x: SIDE, w: all * SIDES.left }
+  const right = { x: SIDE + left.w + SIDES.between, w: all - left.w }
+  // When they meet next has the corner: what goes on is under that.
+  const down = written.said.soon === null ? 0 : SIDES.under
+  const [mine, others] = [
+    waiting(written, left, h - HERS, measure),
+    goingOn(written, right, { from: SIDES.from + down, foot: h - HERS }, measure),
+  ]
+  const head = { ...headAt('In the project', right.x), y: SIDES.head + down, size: 13 }
+  return {
+    words: [head, ...mine.words, ...others.words],
+    marks: [...mine.marks, ...others.marks],
+    rows: [...mine.rows, ...others.rows],
+  }
+}
+
 /** All the room knows, a line each across the board. */
-function listed({ knows, over }: Written, { w, h: tall }: Size, measure: Measure): Page {
+function listed({ head, knows, over }: Written, { w, h: tall }: Size, measure: Measure): Page {
   const words: Word[] = []
   const [marks, rows]: [Mark[], Row[]] = [[], []]
   // Each goes somewhere, and says so at its end.
@@ -301,8 +421,10 @@ function listed({ knows, over }: Written, { w, h: tall }: Size, measure: Measure
   const { from, row } = spaced(knows.length, tall)
   let next = from
   let seconds = 0
-  knows.forEach(({ key, text, says, why, about }, i) => {
+  knows.forEach(({ key, text, says: how, why, about }, i) => {
     const top = next
+    // Under a head that says they wait on one, none of them says it again.
+    const says = why === 'yours' && head !== null ? '' : how
     // A first line that took two leaves room for one less: none is behind her light.
     if (seconds > 0 && top + row > tall - HERS) return
     const [said = ''] = lined(says, (w - SIDE * 2) * ALL.says, 1, (t) => measure(t, 13, 500))
@@ -500,7 +622,8 @@ export function pageOf(written: Written, size: Size, measure: Measure): Page {
     ]
     return { ...alone, words: [...alone.words, ...other.words], rows: other.rows }
   }
-  const page = asked.length > 0 ? talked(written, size, measure) : listed(written, size, measure)
+  const lays = asked.length > 0 ? talked : hasSides(written, size) ? beheld : listed
+  const page = lays(written, size, measure)
   const other = aside(written, size, measure)
   return {
     ...page,

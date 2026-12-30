@@ -36,6 +36,12 @@
         "$description": "The field drawn over everything behind a focus view, with the focus blur."
       }
     },
+    "bar": {
+      "here": {
+        "$value": "#1d1b2217",
+        "$description": "Under the name of where one is, on the bar (next/room-look/bar.css)."
+      }
+    },
     "card": {
       "surface": {
         "$value": "#ffffffe0",

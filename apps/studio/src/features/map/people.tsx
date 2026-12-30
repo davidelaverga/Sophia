@@ -92,7 +92,7 @@ export function People({ seats, more, level, sophia, round, onRoom }: PeopleProp
               </span>
             )}
             <span className="seat-name">
-              {s.you ? `${s.name} · you` : s.name}
+              {s.you ? 'You' : s.name}
               {s.muted && (
                 <>
                   <Icon name="micOff" size={11} />

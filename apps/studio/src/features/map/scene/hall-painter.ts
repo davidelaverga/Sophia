@@ -208,6 +208,8 @@ export interface HallNow {
   dark: number
   /** Where the eye is, in metres. */
   eye: Place3
+  /** How much the table gives back, 0…2 (finish.ts). */
+  gives: number
 }
 
 /** After the room's own pictures and the page on its board. */
@@ -320,14 +322,15 @@ const layBy = (gl: Gl) => (p: Program, lie: Lie) => gl.uniformMatrix4fv(p.at('u_
 /** Who sits there: the program is in use, and knows the camera. */
 function seatsOn(gl: Gl, seat: Program, square: (given: readonly number[]) => void) {
   const show = facesOn(gl)
-  return ({ shown, eye }: HallNow) => {
+  return ({ shown, eye, gives }: HallNow) => {
     layBy(gl)(seat, shown.lie)
+    gl.uniform1f(seat.at('u_gives_back'), gives)
     gl.uniform1i(seat.at('u_face'), FIRST)
     gl.uniform3f(seat.at('u_eye3'), eye.x, eye.y, eye.z)
     gl.depthMask(false)
     const all = shown.seats.toSorted((a, b) => far(b.at, eye) - far(a.at, eye))
     // The table gives them back first; not to an eye that is as high over it as the map's.
-    const given = eye.z < GIVES_BACK && shown.open === 0 ? [TABLE.z, -1] : [-1]
+    const given = gives > 0 && eye.z < GIVES_BACK && shown.open === 0 ? [TABLE.z, -1] : [-1]
     for (const [back, who] of given.flatMap((b) => all.map((one) => [b, one] as const))) {
       gl.uniform1f(seat.at('u_back'), back)
       const { up, tall } = who.is()
@@ -375,8 +378,9 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
         }
     },
     /** The program is in use, and knows the camera and Sophia's colours. */
-    room: ({ shown, evening, dark, eye }: HallNow) => {
+    room: ({ shown, evening, dark, eye, gives }: HallNow) => {
       page.lend(room)
+      gl.uniform1f(room.at('u_gives_back'), gives)
       dress(gl, room, shown)
       // From over its walls, and with them down, it has no ceiling.
       const roofed = shown.open === 0 && !shown.rooms && eye.z < CEILING

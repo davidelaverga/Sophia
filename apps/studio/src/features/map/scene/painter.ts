@@ -1,5 +1,7 @@
 // Draws one look at the model (docs/plans/project-map.md): the room, the shadows and outlines on its floor, what stands
 // there, and Sophia's light over it all. Everything it draws is given; what moves, and when to draw again, is scene.ts's, and how light gets about is light.ts's.
+import { graphicsNow } from '../../../app/graphics.ts'
+import type { Finish } from './finish.ts'
 import type { Camera, View } from '../camera.ts'
 import { middle, planeOf } from '../camera.ts'
 import { copies, program, type Program } from './gl.ts'
@@ -46,6 +48,8 @@ export interface Frame {
   panes: number
   /** Her orb is the page's own now, over where this one was: it isn't drawn. */
   paged: boolean
+  /** How much its table gives back, 0…2 (finish.ts): from her light outwards, as that changes. */
+  gives: number
   /** The Studio's room (hall.ts); null everywhere else. */
   hall: HallShown | null
   /** How far it is into the night, 0…1; and what is in its sky. */
@@ -179,7 +183,7 @@ const OUTSIDE: Record<'day' | 'night' | 'dark', Colour> = {
 /** The Studio's room, and once it is there nothing of the floor under it. */
 function drawHall(d: Drawing, shown: HallShown) {
   const { gl, on, f, palette } = d
-  const now = { shown, evening: d.hour.evening, dark: f.night, eye: eyeIn(shown.lie, f.look, f.view) }
+  const now = { shown, evening: d.hour.evening, dark: f.night, eye: eyeIn(shown.lie, f.look, f.view), gives: f.gives }
   gl.enable(gl.DEPTH_TEST)
   if (shown.rooms) {
     shared(d, on.shell)
@@ -288,13 +292,16 @@ function drawPeople(d: Drawing) {
 /** The first few are timed, once all is compiled: at more than this, in milliseconds, it is a card to be spared. */
 const TIMED = { from: 3, to: 7 }
 const SLOW = 14
+/** And at less than this it can take all there is (finish.ts). */
+const QUICK = 3.5
 
-/** Whether this card is slow at it. The answer waits for what was drawn, so it is asked only of those. */
+/** How this card is at it, once that is known. The answer waits for what was drawn, so it is asked only of those. */
 function timing(gl: Gl) {
   const took: number[] = []
-  let [n, slow] = [0, false]
+  let n = 0
+  let card: 'slow' | 'even' | 'quick' | null = null
   return {
-    slow: () => slow,
+    card: () => card,
     around: (draw: () => boolean): boolean => {
       n += 1
       const [began, asked] = [performance.now(), n > TIMED.from && n <= TIMED.to]
@@ -302,17 +309,20 @@ function timing(gl: Gl) {
       if (!asked) return whole
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
       took.push(performance.now() - began)
-      if (n === TIMED.to) slow = Math.min(...took) > SLOW
+      if (n === TIMED.to) {
+        const least = Math.min(...took)
+        card = least > SLOW ? 'slow' : least < QUICK ? 'quick' : 'even'
+      }
       return whole
     },
   }
 }
 
 export interface Painter {
-  /** This card takes too long for all of it: fewer dots, and nothing moves for its own sake. */
-  slow: () => boolean
-  /** With so many dots for one of the page's; and as finely as it can be, or as quickly. */
-  size: (view: View, px: number, fine: boolean) => void
+  /** How this card was with the first few of them; null until that is known. */
+  card: () => 'slow' | 'even' | 'quick' | null
+  /** With so many dots for one of the page's; what of it is drawn; and whether it is at rest, or has to be quick. */
+  size: (view: View, px: number, finish: Finish, rests: boolean) => void
   /** Draws it, and says whether the light on it is still being worked out. */
   draw: (f: Frame) => boolean
   /** The room's shape and pictures, once they are read. */
@@ -359,7 +369,11 @@ function begin(gl: Gl, { width, height }: HTMLCanvasElement, behind: Colour | nu
 
 /** Null where the room can't be drawn: the map then shows its flat plan (map.css). */
 export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | null {
-  const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' })
+  const gl = canvas.getContext('webgl2', {
+    antialias: false,
+    // Where a device has two cards, the strong one only for whoever asked for all of it.
+    powerPreference: graphicsNow() === 'high' ? 'high-performance' : 'low-power',
+  })
   if (!gl) return null
   const release = () => gl.getExtension('WEBGL_lose_context')?.loseContext()
   let on: Parts
@@ -374,11 +388,11 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
   let [px, colours] = [1, palette]
   const timed = timing(gl)
   return {
-    slow: timed.slow,
-    size: (view, ratio, fine) => {
+    card: timed.card,
+    size: (view, ratio, finish, rests) => {
       const [w, h] = [view.w, view.h].map((n) => Math.max(1, Math.round(n * ratio))) as [number, number] // oxlint-disable-line typescript/no-unsafe-type-assertion
       px = ratio
-      target?.size(w, h, fine && !timed.slow())
+      target?.size(w, h, finish.fine && rests)
       // Given a size again a canvas is wiped: only another one is given.
       if (canvas.width === w && canvas.height === h) return
       canvas.width = w

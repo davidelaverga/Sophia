@@ -48,7 +48,7 @@
   border: 0;
   border-radius: 18px;
   background: transparent;
-  color: var(--hb-soft, var(--vn-color-ink-secondary));
+  color: var(--hb-ink, var(--vn-color-ink-primary));
   font: inherit;
   font-size: var(--vn-type-meta-size);
   font-weight: var(--vn-font-weight-emphasis);
@@ -56,8 +56,7 @@
   cursor: pointer;
 }
 .bar-place[aria-current] {
-  background: var(--vn-color-card-tile);
-  color: var(--hb-ink, var(--vn-color-ink-primary));
+  background: var(--vn-color-bar-here);
 }
 .bar-place[aria-current='page'] {
   cursor: default;
@@ -68,6 +67,41 @@
 .bar-place:focus-visible {
   outline: 2px solid var(--vn-color-violet-halo);
   outline-offset: 2px;
+}
+/* What there is here and where one can go are written in one ink, all of it: nothing on the bar is fainter than the rest, and where one is has its tile. */
+:root[data-next-room][data-theme] .bar :is(.view-nav a, .topbar-end > .pill, .topbar-end > button) {
+  color: var(--vn-color-ink-primary);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+:root[data-next-room][data-theme] .bar .view-nav::after {
+  background: var(--vn-color-bar-here);
+}
+/* Whoever it is: their figure, or their initial in their own light; never a ring. */
+:root[data-next-room] .bar .account-light > .panel-someone > :is(.avatar, .face) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 50%;
+  background: var(--vn-light-person);
+  color: var(--vn-color-person-ink);
+}
+/* As near as someone is told by their face, as on the foot of the room (map/call/call-now.css). */
+:root[data-next-room] .bar .account-light > .panel-someone:has(> .face) {
+  position: relative;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--vn-light-person);
+}
+:root[data-next-room] .bar .account-light > .panel-someone > .face.face {
+  position: absolute;
+  top: -12%;
+  left: -42%;
+  width: 184%;
+  height: 184%;
+  border-radius: 0;
+  background: none;
 }
 /* Something came to it since it was last open. */
 .bar-place[data-fresh]::after {
@@ -91,7 +125,7 @@
   margin: 0;
   padding: 0 10px 0 15px;
   border-radius: 18px;
-  background: var(--vn-color-card-tile);
+  background: var(--vn-color-bar-here);
   color: var(--vn-color-ink-primary);
   font-size: var(--vn-type-meta-size);
   font-weight: var(--vn-font-weight-emphasis);

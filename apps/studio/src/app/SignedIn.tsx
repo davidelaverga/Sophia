@@ -40,6 +40,8 @@ import { ProjectResources } from '../features/resources/ProjectResources.tsx'
 import { CONVERSATIONS, VISION } from './vision.ts'
 import { ShortcutScope } from './shortcuts.ts'
 import { SIGN_OUT_FAILED } from './sign-out.ts'
+import { useGraphicsSaid } from './graphics-said.ts'
+import { MAP } from './map.ts'
 import { Toast, useToast, type ShowToast } from './Toast.tsx'
 import type { useProjectRoute } from './useProjectRoute.ts'
 import { useMyProfile } from './useMyProfile.ts'
@@ -501,6 +503,7 @@ function SignedIn(props: SignedInProps) {
   const openProject = opening(join.ask, open, join.askInvite)
   useProviderReturn({ project, place: route.place, setLock, goTo, say: toast.show })
   useSayings({ ended, say: toast.show, project, notice })
+  useGraphicsSaid(MAP, toast.show)
   const sheets = useSheetsAtHome(leave)
   const out = signOuts(toast.show, props)
   const actions = accountActions(sheets, onChooseDev, out)

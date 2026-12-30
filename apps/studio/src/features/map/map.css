@@ -1563,16 +1563,13 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map-people[data-round] li[data-side] > .seat-name {
   position: absolute;
   max-width: none;
-  padding: 1px 7px 2px;
-  border-radius: 6px;
-  outline: 1.5px solid transparent;
-  background: var(--paper);
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 600;
   translate: -50% -50%;
 }
+/* Whoever is heard is named in their own light, as at the table of the Studio. */
 .map-people[data-round] li[data-side][data-speaking] > .seat-name {
-  outline-color: var(--you);
+  color: var(--you);
 }
 /* From one place to another who speaks is named anew, once the eye is there: on the way their seat is elsewhere. */
 .map-people[data-round='board'] li[data-side] > .seat-name {

@@ -13,6 +13,9 @@ import type { PlaceIn, Ray } from '../set/places-in.ts'
 import { hallOn, type Hall, type HallOn, type HallShown, type Seated3, type Voice, type Works } from './hall.ts'
 import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
+import { hearGraphics, levelNow, onGraphics } from '../../../app/graphics.ts'
+import { WATCH, watched, type Watch } from './watch.ts'
+import { dotsOf, finishOf, type Finish } from './finish.ts'
 import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
 import { AT, KINDS, type Palette, type Solid } from './solids.ts'
 import { isClear } from '../room-view.ts'
@@ -67,7 +70,6 @@ export interface Shown {
 
 /** A solid that changes, or goes elsewhere, takes the time the words on it take (tween.ts). */
 const TIMES = { travel: 1150, dusk: 900, arc: 900, rise: 940, sink: 700, first: 60, each: 15 }
-const PX = 2
 
 /** From how far her light gives half of what it does: at work, over what she reads; and from the page, over the room. */
 const REACH = { works: 126, room: 640 }
@@ -432,6 +434,8 @@ interface Moment {
   lights: Goings
   /** Whether anything stands otherwise than when it was last drawn. */
   moved: boolean
+  /** How much the table gives back, 0…2 (finish.ts). */
+  gives?: number
   /** The way she is on, or came by. */
   way: Way | null
   now: number
@@ -543,6 +547,7 @@ function frameAt(m: Moment): Frame {
     view,
     // Where she has come to a place her orb is the page's own (world/lamp.ts): only its light on the room is drawn.
     paged: m.lamp?.whole === true,
+    gives: m.gives ?? 1,
     time: m.time,
     dusk: lights.value('dusk', now)[0] ?? 0,
     pieces: pieces.filter((s) => s.kind !== KINDS.sheets).flatMap((s) => pieceFours(s, of(s), leaves, borne(s))),
@@ -605,8 +610,13 @@ interface Run {
   swings: boolean
   /** This drawing was due as soon as the last one was done. */
   often: boolean
-  /** The card is slow at it, and is spared (painter.ts). */
-  slow: boolean
+  /** How much is drawn of all it could be, as someone chose or as the card can (finish.ts). */
+  finish: Finish
+  /** How far the table has come to give back what it does then, and how it goes while something moves (watch.ts). */
+  gives: Going
+  watch: Watch
+  /** How the card is was told. */
+  isTold: boolean
   /** How far it is into the night, 0…1. */
   night: number
   answer: Answer | null
@@ -643,36 +653,30 @@ function momentOf(run: Run, now: number): Standing | null {
   }
 }
 
-/** Never fewer than this for a pixel of the page: under it an edge is a stair. */
-const LEAST_PX = 0.9
-/** On a card that is slow at it a stair is better than a page that waits; and one dot for each is enough. */
-const SPARED = { least: 0.66, most: 1 }
-function dotsOf(part: number, slow: boolean) {
-  const [least, most] = slow ? [SPARED.least, SPARED.most] : [LEAST_PX, PX]
-  return Math.max(least, Math.min(most, window.devicePixelRatio || 1) * part)
-}
+const sizes = ({ paint, part, finish }: Run, view: View) =>
+  paint.size(view, dotsOf(part, finish, window.devicePixelRatio), finish, part === 1)
 
 /** Drawn this finely from now on: what it had drawn is gone, so it is drawn again at once. */
 function fine(run: Run, part: number) {
-  const slow = run.paint.slow()
-  if ((run.part === part && run.slow === slow) || !run.view) return
-  Object.assign(run, { part, slow })
-  run.paint.size(run.view, dotsOf(part, slow), part === 1)
+  const finish = finishOf(levelNow(), run.paint.card() === 'slow')
+  if ((run.part === part && run.finish === finish) || !run.view) return
+  Object.assign(run, { part, finish })
+  sizes(run, run.view)
 }
 
 /** A look this long ago is where the camera stands. */
 const STANDS = 130
 
 /** By itself the room is drawn this often, in milliseconds, and until so long after someone last did anything. */
-const LIVES = { each: 30, spared: 66, until: 90_000 }
+const LIVES = { looked: 60, until: 90_000 }
 /** After a rest it goes on from where it was, no further than this. */
 const MOST_LATE = 50
 
 /** Light goes on in it while there is someone to see it, on a card that keeps up. In the Studio's room only people do. */
-function lives({ met, sharp, crowd, hall, slow }: Run, now: number): boolean {
+function lives({ met, sharp, crowd, hall, finish }: Run, now: number): boolean {
   if (calm()) return false
   if (hall.speaks()) return true
-  if (slow || hall.whole(now)) return false
+  if (!finish.lives || hall.whole(now)) return false
   // While she works on something her light goes over it.
   if (hall.marks.lives()) return true
   // Open and clear, it rests: that is also the way out for a machine all this is too much for.
@@ -692,15 +696,38 @@ function tellRoom(run: Run, hall: HallShown | null, { look, view }: Pick<Moment,
   run.tell?.(hall && seeing(hall, look, view))
 }
 
+/** One more frame of a move, so long after the one before: how many dots the next has, and how it goes with as much as there is. */
+function pace(run: Run, gap: number) {
+  run.sharp = paced(run.sharp, gap)
+  const { watch, went } = watched(run.watch, gap, run.sharp.level)
+  run.watch = watch
+  if (went) hearGraphics({ is: 'went', ...went })
+}
+
+/** What the table gives back goes out from her over it, or back to her. */
+const GIVES_IN = 1500
+function givesNow(run: Run, now: number): number {
+  run.gives = headFor(run.gives, [run.finish.gives], now, calm() ? 0 : GIVES_IN)
+  return at(valueAt(run.gives, now), 0)
+}
+
+/** How the card is, as soon as that is known: it is said once. */
+function tellCard(run: Run) {
+  const card = run.paint.card()
+  if (run.isTold || card === null) return
+  run.isTold = true
+  hearGraphics({ is: 'starts', card })
+}
+
 function drawIt(run: Run) {
   const now = performance.now()
   if (!calm()) run.time += Math.min(MOST_LATE, now - run.drawn) / 1000
   run.mind.steps(Math.min(MOST_LATE, now - run.drawn) / 1000, calm())
   const moves = goes(run, now)
   // Only what is drawn as often as it can be says how fast the card is.
-  if (moves && run.often && run.drawn > 0 && now - run.drawn > 5) run.sharp = paced(run.sharp, now - run.drawn)
+  if (moves && run.often && run.drawn > 0 && now - run.drawn > 5) pace(run, now - run.drawn)
   // As soon as nothing moves, every dot of it.
-  fine(run, moves ? partOf(run.sharp) : 1)
+  fine(run, moves ? Math.min(run.finish.moves, partOf(run.sharp)) : 1)
   run.leaves = run.leaves.filter((s) => run.solids.busy(s.id, now))
   const going = run.solids.any(now)
   const m = momentOf(run, now)
@@ -708,10 +735,11 @@ function drawIt(run: Run) {
   const people = run.crowd.shine(now, Math.min(MOST_LATE, now - run.drawn) / 1000)
   const hall = run.hall.shows(now, run.lamp?.loud ?? 0, { c: m.look, view: m.view, lamp: orbAt(m) })
   tellRoom(run, hall, m)
-  run.more = run.paint.draw(frameAt({ ...m, people, hall, moved: run.moved || going }))
+  run.more = run.paint.draw(frameAt({ ...m, people, hall, gives: givesNow(run, now), moved: run.moved || going }))
   // One more after the last step: where it came to rest.
   run.moved = going
   run.drawn = now
+  tellCard(run)
 }
 
 /** Whether the next frame is one of a move, or of light that is still being worked out. */
@@ -720,8 +748,9 @@ const lasts = ({ answer, sky, mind }: Run, now: number) =>
   mind.changes || (!calm() && ((answer !== null && now - answer.at < MOVES[answer.is]) || inSky(sky, now)))
 
 const goesOn = (run: Run, now: number) => lasts(run, now) || goesBy(run, now)
-const goesBy = ({ more, moved, part, shown, solids, lights, crowd, hall }: Run, now: number) =>
+const goesBy = ({ more, moved, part, shown, solids, lights, crowd, hall, gives }: Run, now: number) =>
   more ||
+  moving(gives, now) ||
   hall.goes(now) ||
   crowd.goes(now) ||
   moved ||
@@ -737,8 +766,8 @@ const EACH = 5
 /** How long after the last drawing the next is due. While the camera goes it draws what lives with it: not both do. */
 function eachFor(run: Run, now: number): number {
   if (goesOn(run, now)) return EACH
-  if (now - run.looked < LIVES.each * 2) return LIVES.each * 2
-  return run.slow ? LIVES.spared : LIVES.each
+  if (now - run.looked < LIVES.looked) return LIVES.looked
+  return run.finish.each
 }
 
 function wake(run: Run) {
@@ -836,7 +865,7 @@ function showIt(run: Run, next: Shown) {
 /** Drawn with the page's own move, not a frame after it: the words stay on their solids. */
 function lookAt(run: Run, c: Camera, v: View, drifts: boolean) {
   run.often = !drifts
-  if (v.w !== run.view?.w || v.h !== run.view.h) run.paint.size(v, dotsOf(run.part, run.slow), run.part === 1)
+  if (v.w !== run.view?.w || v.h !== run.view.h) sizes(run, v)
   run.look = c
   run.view = v
   run.looked = performance.now()
@@ -982,11 +1011,23 @@ const runOf = (paint: Painter): Run => ({
   answer: null,
   sky: { falls: null, party: null },
   mind: new Mind(),
-  slow: false,
+  finish: finishOf(levelNow(), false),
+  gives: still([finishOf(levelNow(), false).gives]),
+  watch: WATCH,
+  isTold: false,
   time: 0,
   moved: true,
   more: false,
 })
+
+/** Chosen otherwise, it is seen at once (app/graphics.ts). */
+const asChosen = (run: Run) =>
+  onGraphics(() => {
+    run.moved = true
+    // How it went was with another amount of it.
+    Object.assign(run, { sharp: SHARP, watch: WATCH })
+    wake(run)
+  })
 
 /** Null where it can't be drawn. */
 export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | null {
@@ -994,6 +1035,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
   if (!paint) return null
   const run = runOf(paint)
   const quiet = onStrike(() => wake(run))
+  const other = asChosen(run)
   const alone = onHand(() => {
     run.met = performance.now()
     if (lives(run, run.met)) wake(run)
@@ -1040,6 +1082,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     ...marks3(run),
     stop: () => {
       quiet()
+      other()
       alone()
       cancelAnimationFrame(run.frame)
       paint.release()

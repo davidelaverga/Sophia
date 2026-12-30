@@ -9,6 +9,7 @@ import { Menu, MenuHead, MenuItem, MenuSep, type Popover, Tip, usePopover } from
 import { authMode, passkeysOffered } from './auth.ts'
 import { accountOf } from './auth-callback.ts'
 import { Avatar } from './Avatar.tsx'
+import { Me } from './panel/Someone.tsx'
 import { devIdentities, type Identity } from './dev-identity.ts'
 import { askCommands } from './CommandsHost.tsx'
 import { PasskeySheet } from './PasskeySheet.tsx'
@@ -371,7 +372,7 @@ function AccountButton(props: {
     >
       {/* The same light the menu and Settings are about: it goes there, and comes back (panel/travels.ts). */}
       <span className="account-light" data-travels="me">
-        <Avatar identity={props.identity} />
+        {grows() ? <Me identity={props.identity} size={28} /> : <Avatar identity={props.identity} />}
       </span>
       <Tip label="Account" side="bottom" align="end" />
     </button>
