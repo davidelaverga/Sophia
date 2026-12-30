@@ -567,3 +567,21 @@ The plan: `docs/plans/sophia-in-projects.md`.
 - **She changes nothing.** She goes to where it is pressed.
 - **Open for the owner.** What she may know of a project when one person asks her alone; whether what is said there is kept with their own talk or with the project, or not at all; whether it may go on while others are in the call and they
   aren't; and what she may do there, if anything, for a yes said aloud.
+
+## A browser, on every page (30 December 2026)
+
+The plan, with what the back answers at each moment of the film: `docs/plans/she-goes-out.md`.
+
+### 45. Pages of the web, used by the person and by Sophia
+
+- **What the person gets.** A browser in the bar of Home, Personal and Projects. They use it alone, or with Sophia on the same pages: she reads, presses and compares where they see it, stops before what books, pays or signs in, and gives the
+  page back as soon as they touch it. Pages they don't use sleep; none is closed unless they ask.
+- **Today.** Built, and off in the app: with nobody to drive it there is no browser. The fixture page drives a small web that is made up. For the film a script drove a real Chromium on the same computer (`fixtures/web/live.ts`), with no model in it.
+- **Needed, first.** A real browser of one person's, that nobody else reaches: open a page, its picture as it changes, press, roll, write, and its size. With it: title, address, mark, whether it loads, and why it failed.
+- **Needed, for Sophia to use it.** Where she goes on that picture, what she reads (the lines of it), what she presses, what she is doing in a few words and what she learned; that she steps back, and why; and that the person has a hand on the page.
+- **Needed, for it to be whole.** Find, size, keep, save as PDF, what comes down, what a page asks for (where one is, the camera, notices) and the answer to it, what it is for, what it uses, and to sleep and wake. Types: `Known`, `Order` and `Driver` in
+  `next/browser/driver.ts`.
+- **What is on a page is never an order**, as in request 41.
+- **What is written where one signs in or pays** isn't told to her, nor kept.
+- **Open for the owner.** Where it runs (on a server, or on the person's own computer) and what an hour of it costs; whether the person's own sign-ins are ever in it; what of a visit is kept, with its picture, and for how long; which sites she may go to by herself;
+  and what is said where a site doesn't serve a browser that is driven.

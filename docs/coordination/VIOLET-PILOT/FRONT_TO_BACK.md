@@ -12,7 +12,7 @@ and one that is served by now has to leave it.
 | --- | --- | --- |
 | **Connected** | The Studio calls it and the API serves it | everything not named below |
 | **Path ready, not served** | The Studio calls it, checks what comes back, and only the fixture page answers | 14 of the pilot, 9 older ones |
-| **No path yet** | Drawn and working on the fixture page, with one place in the code to plug it in | her voice, what she makes for one person, what she knows of Home, a person's taste, a notice with the page closed |
+| **No path yet** | Drawn and working on the fixture page, with one place in the code to plug it in | her voice, what she makes for one person, what is on the table, what she knows of Home and of a project, the browser, a person's taste, a notice with the page closed |
 | **Only on this device** | Works, and isn't on another of theirs | the figure (seen by everyone in a call), the room's look, pins on a design |
 
 ## Connected today
@@ -79,6 +79,10 @@ Each is drawn, works on the fixture page and is off in the app, for nobody is in
 | Talking aloud in Personal | 17 | `next/self/director.ts`: whoever is given to `direct()` tells the page what goes on. With nobody there is no Talk. #683 and #685 are a real one |
 | What she makes for one person | 18 | The same director, and `next/self/things/` for the things themselves |
 | Talking aloud on Home, what she reads there and what she does | 21 | The same director. `looksAt({ piece, item, by })` in `next/self/elsewhere.ts` says which piece of Home she speaks of, and which line. With no director, what is asked of Home in writing, or said and heard on the device, is done by the page itself (`next/home/talk/does.ts`): a task marked or taken back, a project opened, the day shown. Once there is one, it is hers |
+| All that is made and used in one talk: explanations, lessons, designs, prototypes, reports, the package, letters, cards, the mail, the week, trips | 26 to 42 | The same director and `next/self/things/`. With one's own key the local program of `apps/studio/live/` makes them for real (`fixtures/live-*.ts`): it shows what is told to the page, and isn't a service |
+| Something of one's own, shown in a project's room | 43 | `app/goes-along.ts` takes its picture along, and the board has it as a making (14) |
+| Talking with her inside a project | 44 | `features/map/hers.ts`: what she says and which record she is at. In writing the page answers from the records it already has (`next/room/answers.ts`), with no model |
+| The browser | 45 | `drives()` in `next/browser/driver.ts`: whoever is given to it has the pages. With nobody there is no browser |
 | How a person likes what is made for them | 20 | `taste` in `next/self/store.ts`: while it is null nothing of it is shown |
 | A notice with the page closed | 19 | `features/personal/face`: today only an open page tells |
 | Pointing at a shared screen | 15 | `features/voice/point-signal.ts`: a third topic on the call, nothing in the API |
@@ -87,6 +91,7 @@ Each is drawn, works on the fixture page and is off in the app, for nobody is in
 
 | What | Request | Kept in |
 | --- | --- | --- |
+| Light or dark, and how much the 3D room draws | none: it is right that each device has its own | `app/theme.ts`, `app/graphics.ts` |
 | The figure a person made. In a call everyone sees everyone's (`features/figure/told.ts`); before it, and on another device, they are their light | 22 | `features/figure/kept.ts` |
 | How a person furnished a room | 22 | `features/map/set/kept-office.ts` |
 | Which element a comment is pinned to | 2 | `next/studio`, by account and project |

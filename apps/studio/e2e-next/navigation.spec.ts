@@ -110,8 +110,19 @@ for (const [where, path] of [
 ] as const)
   test(`the search has everything from ${where}`, async ({ context }) => {
     const page = await opened(context, path)
-    await page.keyboard.press('Control+k')
     const field = page.getByRole('combobox', { name: 'Command' })
+    // A key pressed as the page is only just there is heard by nobody yet.
+    const isOpen = () =>
+      field.waitFor({ timeout: 900 }).then(
+        () => true,
+        () => false,
+      )
+    await expect
+      .poll(async () => {
+        await page.keyboard.press('Control+k')
+        return isOpen()
+      })
+      .toBe(true)
     await field.fill('who wrote about')
     const row = page.getByRole('option', { name: /Who wrote about shared rooms/u })
     // All of the projects are read as one looks: it says so meanwhile.
