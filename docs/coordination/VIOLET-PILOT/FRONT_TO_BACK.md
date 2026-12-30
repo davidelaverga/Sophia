@@ -76,7 +76,7 @@ Each is drawn, works on the fixture page and is off in the app, for nobody is in
 
 | What | Request | Where it is plugged in |
 | --- | --- | --- |
-| Talking aloud in Personal | 17 | `next/self/director.ts`: whoever is given to `direct()` tells the page what goes on. With nobody there is no Talk. #683 and #685 are a real one |
+| Talking aloud in Personal | 17 | `next/self/director.ts`: whoever is given to `direct()` tells the page what goes on. With nobody there is no Talk. For a talk with nothing made it is written, on Home too: `next/self/talk/port.ts` is all a service has to answer, by one function ([talking-alone.md](../../plans/talking-alone.md)). #683 and #685 are a real one |
 | What she makes for one person | 18 | The same director, and `next/self/things/` for the things themselves |
 | Talking aloud on Home, what she reads there and what she does | 21 | The same director. `looksAt({ piece, item, by })` in `next/self/elsewhere.ts` says which piece of Home she speaks of, and which line. With no director, what is asked of Home in writing, or said and heard on the device, is done by the page itself (`next/home/talk/does.ts`): a task marked or taken back, a project opened, the day shown. Once there is one, it is hers |
 | All that is made and used in one talk: explanations, lessons, designs, prototypes, reports, the package, letters, cards, the mail, the week, trips | 26 to 42 | The same director and `next/self/things/`. With one's own key the local program of `apps/studio/live/` makes them for real (`fixtures/live-*.ts`): it shows what is told to the page, and isn't a service |

@@ -4,6 +4,7 @@ import { goesWithAccount } from '../../app/own-things.ts'
 import type { Mode } from './store.ts'
 import { useSyncExternalStore } from 'react'
 import { directorNow } from './director.ts'
+import { hers, rest } from './acts.ts'
 import { now } from './store.ts'
 
 /** From where on it is this talk: what was said before that is in their own space. */
@@ -64,6 +65,18 @@ export function carriesToRoom(): void {
     if (!seen) leavesRoom()
   }, OPENS)
 }
+/** Into a project with a talk on: she goes along where she can know of it; else the talk is over there, and it is said where one can talk with her. */
+export function goesToRoom(): void {
+  const { talks } = now()
+  if (!talks || directorNow()?.inProject) return carriesToRoom()
+  directorNow()?.ends()
+  comesToRoom()
+  hers('stopped', '', {
+    name: 'The talk ended as you came in',
+    short: 'You can talk with Sophia on Home and in Personal.',
+    acts: [{ label: 'OK', quiet: true, run: rest }],
+  })
+}
 /** She is spoken to there. */
 export function comesToRoom(): void {
   if (inRoom !== null) return
@@ -88,7 +101,7 @@ export function goesOnFrom(path: string): void {
   clearTimeout(waits)
   inRoom = null
   if (path === '/') return carriesHome()
-  if (path !== '/personal') return carriesToRoom()
+  if (path !== '/personal') return goesToRoom()
   tells(null)
 }
 

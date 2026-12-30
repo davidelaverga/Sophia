@@ -17,6 +17,7 @@ import type { PersonalNote, PersonalSuggestion, ProjectSummary } from '@sophia/c
 import { isControlled, type ShownTurn, type SpaceRead as Space } from '../../api/personal.ts'
 import { Icon, Tip } from '@sophia/ui'
 import { copyWords } from './copy.ts'
+import { saidInTalk } from './face/in-talk.ts'
 import type { SelfSpaceProps } from './face/self-props.ts'
 import { useFace } from './face/use-face.ts'
 import { useAway } from './face/use-looked.ts'
@@ -615,6 +616,7 @@ interface Grows {
 const sender =
   (writes: PersonalWrites, epoch: number | undefined, onFailed: (err: unknown) => void, sent: Sent) =>
   async (text: string, key: string): Promise<SendOutcome> => {
+    if (saidInTalk(text)) return 'sent'
     sent.begins()
     try {
       await writes.send(text, key)

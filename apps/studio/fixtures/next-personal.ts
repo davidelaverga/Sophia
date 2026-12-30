@@ -81,8 +81,12 @@ export function startPersonal(fx: ReadonlySet<string>) {
   const which = ['tonight', 'first', 'taste', 'many', 'day', 'do', 'goes', 'table'].find((one) => fx.has(`self=${one}`))
   // `self=live`: the same place with the real Sophia, asked by a server on this computer (live-self.ts, live/server.mjs).
   const live = fx.has('self=live')
-  const self = which || live || fx.has('self') ? new SelfServer(fx, space(opened)) : null
+  // A talk by voice and nothing more (next/self/talk): over a service that is made up, or over her real voice in the live program.
+  const [talk, voice] = [[...fx].some((one) => one.startsWith('self=talk')), fx.has('self=voice')]
+  const self = which || live || talk || voice || fx.has('self') ? new SelfServer(fx, space(opened)) : null
   if (self && live) void import('./live-self.ts').then((m) => m.startLive(self))
+  else if (self && talk) void import('./talk-service.ts').then((m) => m.startTalk(self, fx))
+  else if (voice) void import('./live-talk.ts').then((m) => m.startVoice())
   else if (self) void import('./self-strip.ts').then((m) => (which ? m.startEvening(which, self) : m.startServer(self)))
   // Nobody has written in it yet (`self=new`), or not since all of it went.
   const bare = () => ({ ...space(opened), turns: [], notes: [], days: 0 })

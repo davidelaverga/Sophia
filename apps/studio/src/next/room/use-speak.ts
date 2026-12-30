@@ -41,7 +41,7 @@ export function useSpeak(inCall: boolean, talks: boolean): void {
       director?.talks()
     }
     if (isAloud) canSpeak({ label: 'Talk to Sophia', on: false, run: talk })
-    else if (director === null && available)
+    else if ((director === null || director.onlyTalks) && available)
       canSpeak({ label: listening ? 'Stop' : 'Speak instead', on: listening, run: listening ? stop : start })
     return () => canSpeak(null)
   }, [inCall, talks, isAloud, director, available, listening, start, stop])

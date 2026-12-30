@@ -65,8 +65,31 @@ function marked(all: readonly Entry[], rows: readonly Row[]): readonly Entry[] {
   return all.map((one, i) => ({ ...one, now: i >= from && one.kind !== 'day' }))
 }
 
+/** Something is opened to be looked at; and what had been said last by then. */
+export interface Looked {
+  open: string
+  last: string | null
+}
+export const lastSaid = (entries: readonly Entry[]): Entry | undefined =>
+  entries.findLast(({ kind }) => kind === 'said')
+/**
+ * What was said before that was opened isn't of it, unless it was said with it: it makes way until something else is said. Not while `goesOn`: a
+ * talk, something asked, or an answer that is waited for.
+ */
+export function makesWay(entries: readonly Entry[], looked: Looked | null, goesOn: boolean): boolean {
+  const last = lastSaid(entries)
+  if (!looked || goesOn || (last?.key ?? null) !== looked.last) return false
+  const live = last?.live
+  return !live || (live.with !== looked.open && live.shown >= live.words.length)
+}
+
+/** What was heard here is served too, once it is written down: it is seen once, as it was heard. */
+export const heardHere = (live: readonly Live[]): ReadonlySet<string> => new Set(live.flatMap(({ turn }) => turn ?? []))
+
 export function entriesOf(rows: readonly Row[], live: readonly Live[]): readonly Entry[] {
+  const heard = heardHere(live)
+  const others = rows.filter((row) => row.kind !== 'turn' || !row.turn || !heard.has(row.turn.id))
   // In order as they are, and of one time what is served first.
-  const all = [...served(rows), ...live.map(spoken)].toSorted((a, b) => a.at - b.at)
-  return marked(all, rows)
+  const all = [...served(others), ...live.map(spoken)].toSorted((a, b) => a.at - b.at)
+  return marked(all, others)
 }

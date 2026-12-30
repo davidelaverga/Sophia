@@ -7,11 +7,11 @@ import { seesMade } from '../../features/personal/face/making.ts'
 import type { SelfSpaceProps } from '../../features/personal/face/self-props.ts'
 import { closes, opens, thingOf } from './acts.ts'
 import { directorNow } from './director.ts'
-import { carriesHome, carriesToRoom } from './elsewhere.ts'
+import { carriesHome, goesToRoom } from './elsewhere.ts'
 import { bare } from './bare.ts'
 import { NOTES, notesPaper } from './notes.ts'
 import { knows, lookOf, TASTE, type Taste } from './taste.ts'
-import type { Entry } from './said.ts'
+import { lastSaid, makesWay, type Entry, type Looked } from './said.ts'
 import type { Stage } from './stage.ts'
 import { soundOf, sounds, type Heard } from './sounds.ts'
 import { empty, now as selfNow, set, type Mode, type Self } from './store.ts'
@@ -78,6 +78,15 @@ export function useFresh(entries: readonly Entry[]): (key: string) => boolean {
   return (key) => seen.current !== null && !seen.current.has(key)
 }
 
+/** Beside what is opened to be looked at is what was said with it, and no more of what had been said by then. */
+export function useOfIt(entries: readonly Entry[], { open, looks, talks, her, choices }: Self, waits: boolean) {
+  const looked = useRef<Looked | null>(null)
+  if (open === null || !looks) looked.current = null
+  else if (looked.current?.open !== open) looked.current = { open, last: lastSaid(entries)?.key ?? null }
+  const goesOn = talks || waits || her !== null || choices.length > 0
+  return makesWay(entries, looked.current, goesOn) ? entries.map((one) => ({ ...one, now: false })) : entries
+}
+
 /** What it could be told in writing now, while the field is where one is and has nothing in it. */
 export function useHints(box: RefObject<HTMLElement | null>, blocked: boolean): readonly string[] {
   const [on, setOn] = useState(false)
@@ -132,7 +141,7 @@ export function useBegins({ hidden, rows, write }: SelfSpaceProps, stage: Return
       // She hears nobody who isn't here; on Home one goes on being with her. Not where React only takes it up again.
       const [home, room] = [isAskedHome(), isAskedRoom()]
       gone.current = setTimeout(() => {
-        if (room) return carriesToRoom()
+        if (room) return goesToRoom()
         if (!selfNow().talks) return
         if (home) carriesHome()
         else directorNow()?.ends()

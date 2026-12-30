@@ -1,6 +1,7 @@
 // What is seen of a talk with Sophia on Home: the last thing the person said in it, and what she answered. Pure.
 import type { SpaceRead } from '../../../api/personal.ts'
 import type { Since } from '../../self/elsewhere.ts'
+import { heardHere } from '../../self/said.ts'
 import type { Live } from '../../self/store.ts'
 import type { Who } from '../../self/types.ts'
 
@@ -17,9 +18,10 @@ export const lastTurn = (turns: Turns): number => turns.at(-1)?.seq ?? 0
 
 /** `going`: what is on its way to her, and isn't served yet. */
 export function linesOf(turns: Turns, live: readonly Live[], since: Since, going: string | null) {
+  const heard = heardHere(live)
   const all: Line[] = [
     ...turns
-      .filter(({ seq }) => seq > since.turn)
+      .filter(({ id, seq }) => seq > since.turn && !heard.has(id))
       .map(({ id, author, text, createdAt }) => ({
         key: id,
         who: author === 'person' ? ('you' as const) : ('sophia' as const),

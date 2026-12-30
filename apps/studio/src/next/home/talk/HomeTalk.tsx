@@ -14,7 +14,7 @@ import { browserStore, sees } from '../../../features/personal/face/answered.ts'
 import { useOnline } from '../../../features/personal/online.ts'
 import { useSpaceGlance } from '../../../features/personal/usePersonal.ts'
 import { directorNow } from '../../self/director.ts'
-import { carriesToRoom, isAt, isShown, leavesHome, useLooks, type Looks, type Since } from '../../self/elsewhere.ts'
+import { goesToRoom, isAt, isShown, leavesHome, useLooks, type Looks, type Since } from '../../self/elsewhere.ts'
 import { Running } from '../../self/HerCard.tsx'
 import { now as selfNow, runsOf, useSelf, workOf, type Act, type Self } from '../../self/store.ts'
 import { useSounds } from '../../self/use-self.ts'
@@ -54,7 +54,7 @@ function useGoesOn(identity: Identity, epoch: number | undefined) {
         leavesHome()
         const { pathname: to } = window.location
         if (!selfNow().talks || to === HERS) return
-        if (to.startsWith(PROJECT)) carriesToRoom()
+        if (to.startsWith(PROJECT)) goesToRoom()
         else directorNow()?.ends()
       })
     }

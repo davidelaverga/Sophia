@@ -18,7 +18,17 @@ import { set, useSelf, type Act, type HerIs, type Mode, type Self } from './stor
 import { Talked } from './Talked.tsx'
 import { lookOf, TASTE } from './taste.ts'
 import { TasteSheet } from './Taste.tsx'
-import { AT_REST, useAnswered, useBegins, useHints, useNotes, useOwn, useSounds, useTaste } from './use-self.ts'
+import {
+  AT_REST,
+  useAnswered,
+  useBegins,
+  useHints,
+  useNotes,
+  useOfIt,
+  useOwn,
+  useSounds,
+  useTaste,
+} from './use-self.ts'
 import { useKeys } from './use-keys.ts'
 import { useStage } from './use-stage.ts'
 import { useTold } from './use-told.ts'
@@ -184,8 +194,10 @@ function useSaid(props: SelfSpaceProps, is: Self, page: boolean) {
   const talked = useRef(false)
   if (is.talks) talked.current = true
   const told = useTold(props, { begun, talked: talked.current, answered: useAnswered(entries, page) })
-  const more = entries.some((one) => !one.now && one.kind !== 'day')
-  return { entries, her: saysOf(is.her, told), more }
+  const waits = props.sending !== null || rows.some((row) => row.kind === 'typing')
+  const seen = useOfIt(entries, is, waits)
+  const more = seen.some((one) => !one.now && one.kind !== 'day')
+  return { entries: seen, her: saysOf(is.her, told), more }
 }
 
 export function SelfSpace(props: SelfSpaceProps) {

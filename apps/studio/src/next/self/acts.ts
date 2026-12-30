@@ -67,9 +67,10 @@ export function answers(choice: Act): void {
 export function says(who: Who, text: string, line: string | null, whole = false): string {
   const words = text.split(' ')
   const key = newKey()
-  const { live } = now()
+  const { live, open } = now()
+  const shown = whole ? words.length : 0
   set({
-    live: [...live, { key, who, words, line, shown: whole ? words.length : 0, at: new Date(), doubt: null, put: null }],
+    live: [...live, { key, who, words, line, shown, at: new Date(), doubt: null, put: null, with: open }],
     reads: false,
     held: null,
     back: null,

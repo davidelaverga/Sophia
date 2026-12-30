@@ -117,7 +117,10 @@ function writes(text: string, each = EACH, done: () => void = () => undefined): 
   const words = text.trim().split(/\s+/u)
   const key = `live-${String(performance.now())}`
   set({
-    live: [...now().live, { key, who: 'sophia', words, line: null, shown: 0, at: new Date(), doubt: null, put: null }],
+    live: [
+      ...now().live,
+      { key, who: 'sophia', words, line: null, shown: 0, at: new Date(), doubt: null, put: null, with: now().open },
+    ],
     reads: false,
     held: null,
     back: null,

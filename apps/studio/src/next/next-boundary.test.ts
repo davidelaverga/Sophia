@@ -106,6 +106,8 @@ const FEATURES = new Set([
   'features/personal/Conversation.tsx',
   'features/personal/conversation-view.ts',
   'features/personal/Find.tsx',
+  // What is written in the middle of a talk aloud is said in it (next/self/director.ts).
+  'features/personal/face/in-talk.ts',
   'features/personal/face/making.ts',
   // What she answered on Home was read there: it isn't told as news from then on.
   'features/personal/face/answered.ts',

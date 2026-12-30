@@ -1,4 +1,4 @@
-// Where one line of what she says aloud ends and the next begins (live-lines.ts): always while it is still read at a glance, so that no line has to be
+// Where one line of what she says aloud ends and the next begins (lines.ts): always while it is still read at a glance, so that no line has to be
 // made smaller in the middle of being said. Pure.
 
 /** So long, it ends with its sentence; longer, with a part of it; and by a word before it is longer than what is said large (170, Said.tsx). */

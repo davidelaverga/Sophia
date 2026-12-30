@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Row } from '../../features/personal/conversation-view.ts'
-import { entriesOf } from './said.ts'
+import { entriesOf, makesWay } from './said.ts'
 import type { Live } from './store.ts'
 
 const at = (minute: number) => `2026-12-25T20:${String(minute).padStart(2, '0')}:00.000Z`
@@ -52,5 +52,26 @@ describe('what was said, in the order it was', () => {
     const typing: Row = { kind: 'typing', key: 'typing', first: true }
     assert.deepEqual(seen([day, turn('b', 'person', 1), failed], []), ['day', '[b]', '[failed]'])
     assert.deepEqual(seen([day, turn('b', 'person', 1), typing], []), ['day', '[b]'])
+  })
+})
+
+describe('beside what is opened to be looked at', () => {
+  const gears = { ...aloud('gears', 'sophia', 3), with: 'gears-page' }
+  const all = (live: readonly Live[]) => entriesOf([turn('a', 'person', 1)], live)
+  const looked = { open: 'tides', last: 'gears' }
+  it('what was said of something else makes way', () => {
+    assert.equal(makesWay(all([gears]), looked, false), true)
+    assert.equal(makesWay(all([]), { open: 'tides', last: 'a' }, false), true)
+  })
+  it('what was said with it stays', () => {
+    assert.equal(makesWay(all([gears]), { ...looked, open: 'gears-page' }, false), false)
+  })
+  it('what is said after that is seen, and so is what is still being said', () => {
+    assert.equal(makesWay(all([gears, aloud('more', 'sophia', 4)]), looked, false), false)
+    assert.equal(makesWay(all([{ ...gears, words: ['one', 'two'] }]), looked, false), false)
+  })
+  it('nothing makes way while a talk or an answer goes on, or where nothing is looked at', () => {
+    assert.equal(makesWay(all([gears]), looked, true), false)
+    assert.equal(makesWay(all([gears]), null, false), false)
   })
 })

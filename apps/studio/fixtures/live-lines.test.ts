@@ -1,7 +1,7 @@
 // Her words are here before her voice is: what is seen is what is heard, and there is always something of hers while she speaks.
 import assert from 'node:assert/strict'
 import { beforeEach, mock, test } from 'node:test'
-import { endsBefore, inWords } from './live-line-full.ts'
+import { endsBefore, inWords } from '../src/next/self/talk/line-ends.ts'
 
 let clock = 0
 mock.method(performance, 'now', () => clock)

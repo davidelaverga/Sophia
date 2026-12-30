@@ -52,6 +52,10 @@ export interface Live {
   /** The word she isn't sure she heard, by its place; and the one that was put right. */
   doubt: number | null
   put: number | null
+  /** What was open as it was said: it is of that, wherever that is looked at again. */
+  with?: string | null
+  /** It is written down by the service too, under that id: what is served of it isn't seen besides (said.ts). */
+  turn?: string
 }
 /** Something that runs, whoever speaks meanwhile: what it is, and what of it she is at. */
 export interface Work {

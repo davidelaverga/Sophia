@@ -163,6 +163,10 @@ export class SelfServer {
     this.add('sophia', text, { replyTo: this.said[0]?.turn.id ?? null })
   }
 
+  /** Said aloud, and written down by whoever heard it (talk-service.ts): its id. */
+  spoken(author: PersonalTurn['author'], text: string): string {
+    return this.add(author, text, author === 'person' ? { reply: 'answered' } : {}).id
+  }
   private add(author: PersonalTurn['author'], text: string, more: Partial<PersonalTurn>, due: number | null = null) {
     const seq = (this.said.at(-1)?.turn.seq ?? 0) + 1
     const at = new Date().toISOString()

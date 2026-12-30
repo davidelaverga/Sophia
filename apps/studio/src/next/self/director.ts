@@ -1,6 +1,8 @@
 // Whoever tells the person's own space what goes on beyond what is served there: her voice, and the things she makes. Neither is served
 // today (docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md, 17 and 18), so in the app there is nobody here, and nothing of it is shown;
 // the pilot's fixture page has one, simulated (fixtures/self-story.ts).
+import { saidInTalkBy } from '../../features/personal/face/in-talk.ts'
+import { now } from './store.ts'
 import type { Point } from './types.ts'
 
 /** What the space can do for whoever tells it. */
@@ -9,6 +11,10 @@ export interface Can {
   keep: (text: string) => Promise<boolean>
 }
 export interface Director {
+  /** She is only talked with: what is asked for in writing, on Home or in a project, the page goes on doing by itself. */
+  onlyTalks?: true
+  /** What is written in the middle of a talk is said to her in it, and isn't sent as a message besides; whether it was. */
+  writes?: (text: string) => boolean
   /** The space is there to be told. */
   begins: (can: Can) => void
   talks: () => void
@@ -48,5 +54,6 @@ export interface Director {
 let director: Director | null = null
 export const direct = (is: Director | null): void => {
   director = is
+  saidInTalkBy(is && ((text) => now().talks && is.writes?.(text) === true))
 }
 export const directorNow = (): Director | null => director
