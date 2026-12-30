@@ -129,9 +129,9 @@ const answers = {
   mail: async (asked, signal) => ({ ...(await ask.mail(asked, signal)), sends: Boolean(process.env.RESEND_API_KEY) }),
   /** Only ever asked for by a press on Send. */
   send: mailer({ key: process.env.RESEND_API_KEY, folder: join(here, 'runs', 'mail') }),
-  async voice({ sdp }) {
+  async voice({ sdp, alone }) {
     hold(0.05)()
-    const { transport } = await ask.voice(sdp)
+    const { transport } = await ask.voice(sdp, alone === true)
     const call = randomUUID()
     calls.set(call, { from: Date.now(), heard: Date.now() })
     return { sdp: transport.sdp, call }

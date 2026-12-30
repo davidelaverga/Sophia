@@ -4,6 +4,7 @@ import { goesWithAccount } from '../../../app/own-things.ts'
 import { fixes, hers, note, rest, says } from '../acts.ts'
 import type { Director } from '../director.ts'
 import { follows, now, set, type Act, type Mode } from '../store.ts'
+import { endsOf } from './line-ends.ts'
 import { Lines } from './lines.ts'
 import { NoTalk, type Hears, type Line, type Opens, type Over } from './port.ts'
 import { CANNOT, LABEL, leftSays, OVER, type Told, type Way } from './told.ts'
@@ -34,6 +35,8 @@ class Talk {
   private isOn = false
   private isJoined = false
   private speaks = false
+  /** The person speaks while she does: if she stops at that, what she had still to say wasn't said. */
+  private both = false
   /** The page is at what was asked for: it says itself how that goes. */
   private acts = false
   private minutes: number | null = null
@@ -58,7 +61,7 @@ class Talk {
   async begins(): Promise<void> {
     if (this.isOn) return
     const mine = (this.nth += 1)
-    Object.assign(this, { isOn: true, isJoined: false, speaks: false, acts: false, minutes: null })
+    Object.assign(this, { isOn: true, isJoined: false, speaks: false, both: false, acts: false, minutes: null })
     set({ talks: true, muted: false, deaf: null })
     hers('check', 'is on her way')
     this.watches()
@@ -134,7 +137,10 @@ class Talk {
     return {
       joined: ifOn(() => this.joins()),
       words: ifOn((who, delta, from, to) => {
-        if (who === 'you') clearTimeout(this.silence)
+        if (who === 'you') {
+          clearTimeout(this.silence)
+          this.both ||= this.speaks
+        }
         this.lines.hears(who, delta, from, to)
         if (who === 'you' && now().her?.is === 'think') this.seems()
       }),
@@ -144,6 +150,7 @@ class Talk {
       sounds: ifOn((on) => {
         this.speaks = on
         if (on) this.lines.sounds()
+        else if (this.both) this.isCut(this.lines.cutsOff().last)
         this.seems()
       }),
       weak: ifOn((on) => this.weakens(on)),
@@ -185,15 +192,16 @@ class Talk {
   }
   /** It is done here if it can be, by what the person would press themselves; and she says what came of it. */
   private async isAsked(id: string, mine: number): Promise<void> {
-    const what = await this.tries(this.lines.lastOf('you'))
+    const what = await this.tries(endsOf(this.lines.lastOf('you')))
     if (mine !== this.nth) return
     this.line?.did(id, what)
     // What the page did says itself how that went; else she is about to answer.
     if (what === null && !this.speaks) hers('think', 'is thinking')
     else if (now().her?.is === 'think') this.seems()
   }
-  private async tries(text: string): Promise<string | null> {
-    const doing = this.does(text)
+  private async tries(all: readonly string[]): Promise<string | null> {
+    let doing: Promise<string | null> | null = null
+    for (const text of all) doing ??= this.does(text)
     if (!doing) return null
     this.acts = true
     try {
@@ -281,8 +289,12 @@ class Talk {
     const { last, at } = this.lines.cutsOff()
     this.line.cuts(at)
     this.speaks = false
-    note(last ? `You cut in after “${last}”` : 'You cut in', 'stop')
+    this.isCut(last)
     this.seems()
+  }
+  private isCut(last: string): void {
+    this.both = false
+    note(last ? `You cut in after “${last}”` : 'You cut in', 'stop')
   }
   /** It isn't what one said: it is put right where it is, and she hears nothing meanwhile. */
   wrong(key: string, word: number | null): void {
@@ -324,7 +336,7 @@ class Talk {
     const [mine, { line }] = [this.nth, this]
     if (!line) return false
     this.lines.adds('you', says('you', text, null, true), text)
-    void this.tries(text).then((what) => {
+    void this.tries([text]).then((what) => {
       if (mine !== this.nth) return
       line.wrote(text, what)
       if (what === null && !this.speaks) hers('think', 'is thinking')

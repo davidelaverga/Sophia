@@ -228,7 +228,8 @@ function noMic(e: unknown): NoTalk {
   return new NoTalk('The microphone can’t be used. Another program may have it.', 'none')
 }
 
-export async function begins(hears: Hears): Promise<void> {
+/** `alone`: she only talks, and nothing is made (live-talk.ts). */
+export async function begins(hears: Hears, alone = false): Promise<void> {
   if (talk) return
   const mic = await micOf().catch((e: unknown) => {
     throw noMic(e)
@@ -265,7 +266,7 @@ export async function begins(hears: Hears): Promise<void> {
   try {
     await peer.setLocalDescription(await peer.createOffer())
     await gathered(peer)
-    const { sdp, call } = await ask('voice', { sdp: peer.localDescription?.sdp })
+    const { sdp, call } = await ask('voice', { sdp: peer.localDescription?.sdp, alone })
     // Ended while it was still beginning: the server is told, for it counts from now on.
     if (talk !== is) return void ask('ended', { call })
     is.call = call

@@ -1,5 +1,5 @@
 // The same talk over her real voice (`fx=map,self=voice` in the live program, live/server.mjs): the page's own (next/self/talk), with the voice that was tried
-// (live-voice.ts) behind its port. She only talks: what she could make in the live program is told her not to be here. It costs what the voice costs.
+// (live-voice.ts) behind its port. She is told so as it begins (live/alone.mjs). It costs what the voice costs.
 import { direct } from '../src/next/self/director.ts'
 import { set } from '../src/next/self/store.ts'
 import { NoTalk, type Opens } from '../src/next/self/talk/port.ts'
@@ -7,27 +7,27 @@ import { talksBy } from '../src/next/self/talk/talk.ts'
 import { doesAsked } from '../src/next/home/talk/does.ts'
 import * as voice from './live-voice.ts'
 
-const ONLY =
-  'In this talk you only talk. You can’t write, paint, plan, search, book or send anything here, and you have no list of what you can do. Hand over whatever they ask to be done, and wait to be told what came of it. Speak in the language they speak, briefly.'
 const HELLO = 'Greet them warmly in one short sentence, in English, and ask openly what is on their mind. Then wait.'
 
 const opens: Opens = async (hears) => {
   try {
-    await voice.begins({
-      joined: () => {
-        voice.tells('does', ONLY)
-        voice.tells('says', HELLO)
-        hears.joined()
+    await voice.begins(
+      {
+        joined: () => {
+          voice.tells('says', HELLO)
+          hears.joined()
+        },
+        words: (who, delta, from, to) => {
+          if (who === 'you' || !voice.isCut()) hears.words(who, delta, from, to)
+        },
+        asked: hears.asked,
+        sounds: hears.sounds,
+        weak: hears.weak,
+        unplugged: hears.unplugged,
+        over: (why) => hears.over(why?.includes('limit') ? 'limit' : 'lost'),
       },
-      words: (who, delta, from, to) => {
-        if (who === 'you' || !voice.isCut()) hears.words(who, delta, from, to)
-      },
-      asked: hears.asked,
-      sounds: hears.sounds,
-      weak: hears.weak,
-      unplugged: hears.unplugged,
-      over: (why) => hears.over(why?.includes('limit') ? 'limit' : 'lost'),
-    })
+      true,
+    )
   } catch (e) {
     const mic = e instanceof voice.NoTalk ? e.mic : null
     throw new NoTalk(mic === 'blocked' ? 'blocked' : mic === 'none' ? 'noMic' : 'unavailable')
@@ -36,14 +36,18 @@ const opens: Opens = async (hears) => {
     mutes: voice.mutes,
     cuts: () => {
       voice.cutsHer()
-      voice.tells('knows', 'They cut in: the rest wasn’t heard. Say nothing now, and listen.')
+      // Only to know it, she would go on where she was once she is heard again: this ends it.
+      voice.tells(
+        'does',
+        'They cut in. Stop now, and don’t go on with what you were saying. Say nothing until they speak.',
+      )
     },
     did: (id, what) =>
       voice.tells(
         'says',
         what
           ? `It was done on their page: ${what} Say so in one short sentence.`
-          : 'Nothing was done on their page. If they only wanted to talk, answer them. If they asked for something to be made or done, say in one sentence that you can’t do that here yet.',
+          : 'Nothing was done on their page. If they only wanted to talk, answer them; else say that you can’t do that here yet.',
         id,
       ),
     puts: ({ text, isLast }) => {

@@ -22,9 +22,15 @@ const wordsIn = (text: string): readonly string[] =>
     .toLowerCase()
     .match(/[\p{L}\p{N}]+/gu) ?? []
 
-/** Said round what is asked, and no part of it. */
-const ROUND = /^(?:(?:hey|hi|ok|please|sophia|can you|could you|would you|will you|i want to|i d like to|let s) )+/u
-const AFTER = /(?: (?:please|now|for me|thanks|thank you|sophia))+$/u
+/** Said round what is asked, and no part of it: aloud there is more of it than in writing. */
+const ROUND = new RegExp(
+  `^(?:(?:${[
+    'hey|hi|ok|okay|please|sophia|now|and|so|then|well|um|uh|erm|alright|all right|actually|just|also|yes|yeah|no|great|perfect|thanks|thank you',
+    'can you|could you|would you|will you|i want to|i want you to|i d like to|i d like you to|let s',
+  ].join('|')}) )+`,
+  'u',
+)
+const AFTER = /(?: (?:please|now|right now|then|again|as well|for me|thanks|thank you|ok|okay|sophia))+$/u
 const LITTLE = new Set([
   'the',
   'a',
@@ -60,7 +66,7 @@ const SHOWS: readonly (readonly [RegExp, Shows])[] = [
   [/^(?:my )?notes$/u, 'notes'],
   [/^(?:my |our )?projects$/u, 'projects'],
 ]
-const LOOKS = /^(?:show(?: me)?|read(?: me)?|what s|what are|what is|see|go to|go over)(?: on)? /u
+const LOOKS = /^(?:show(?: me)?|open(?: up)?|read(?: me)?|what s|what are|what is|see|go to|go over)(?: on)? /u
 const OPENS = /^(?:open|enter|go to|go in|go into|take me to|bring me to) /u
 const MARKS = [
   /^mark (.+?) (?:as )?(?:done|finished|complete|completed)$/u,

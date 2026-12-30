@@ -17,5 +17,14 @@ const isFull = (text: string): boolean =>
 export const endsBefore = (text: string, next: string): boolean =>
   (/\s$/u.test(text) || /^(?:\s|\p{Lu})/u.test(next)) && isFull(text)
 
+/**
+ * What was said last asks for something, whatever was said before it: all of it, and then without its first sentence, and so on. Never half of a sentence:
+ * «Don’t» may be in the other.
+ */
+export function endsOf(text: string): readonly string[] {
+  const all = text.match(/[^.?!…]+[.?!…]*\s*/gu) ?? []
+  return all.map((_, i) => all.slice(i).join('').trim())
+}
+
 /** Several words come at once, and one of them may end a line. */
 export const inWords = (delta: string): readonly string[] => delta.match(/\s*\S+(?:\s+$)?|^\s+$/gu) ?? []

@@ -1,6 +1,7 @@
 // Everything that asks a model something for the live space: what was meant, the letter, a change to it, an answer in writing, and the voice.
 // The key is read by the server and passed in; it never reaches the page. Astra writes, answers and thinks out a picture; Sunburst paints it;
 // Sol looks things up on the web; Luna only decides, looks and phrases a note.
+import { ALONE } from './alone.mjs'
 import { changer } from './changes.mjs'
 import { saidOf } from './mail.mjs'
 import { datesOf } from './now.mjs'
@@ -73,9 +74,9 @@ If they cut in, stop and listen. If they ask for quiet, be quiet until they spea
 You know what day and what time it is: that stands at the end of this. "Tomorrow" is the day after it, and every date has the weekday it really has. If they say a weekday and a date that do not go together, or take tomorrow for another day than it is, say kindly which day it is and ask which they mean.
 Never mention models, tools, messages, buttons you were told about, or delegation.`
 /** What the voice is asked for as a talk begins: it knows what day that is. */
-export const sessionAt = (now = new Date()) => ({
+export const sessionAt = (now = new Date(), alone = false) => ({
   model: MODEL.voice,
-  instructions: `${VOICE}\n${datesOf(now)}`,
+  instructions: `${alone ? ALONE : VOICE}\n${datesOf(now)}`,
   audio: { output: { voice: 'marin' } },
   delegation: { type: 'client', acknowledgement_delay_ms: 800 },
 })
@@ -711,8 +712,10 @@ export function asker({ key, charge, hold, travel, maps = '', note = () => {} })
         keep: 0.002,
         signal,
       }),
-    async voice(sdp) {
-      return read(await post('live/sessions', { session: sessionAt(), transport: { type: 'webrtc', sdp } }), 'voice')
+    /** `alone`: she only talks, and nothing is made. */
+    async voice(sdp, alone = false) {
+      const session = sessionAt(new Date(), alone)
+      return read(await post('live/sessions', { session, transport: { type: 'webrtc', sdp } }), 'voice')
     },
   }
 }

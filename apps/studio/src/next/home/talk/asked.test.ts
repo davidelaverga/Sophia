@@ -28,6 +28,15 @@ describe('what is written asks for something Home has', () => {
     assert.deepEqual(is('Sophia, take me to the clinic launch now'), { does: 'opens', name: 'Clinic launch' })
     assert.deepEqual(is('open diseno'), { does: 'opens', name: 'Diseño de la reserva' })
   })
+  it('as it is said aloud, with all that comes round it', () => {
+    assert.deepEqual(is('Now open the clinic launch.'), { does: 'opens', name: 'Clinic launch' })
+    assert.deepEqual(is('Okay, so, um, just show me my day then'), { does: 'shows', piece: 'today' })
+    assert.deepEqual(is('Great, thank you. And could you mark the two contracts as done, please?'), {
+      does: 'marks',
+      name: 'Send Ana the two contracts',
+    })
+    assert.equal(is('No, don’t open the clinic launch'), null)
+  })
   it('and asks which where more than one is meant, or none was named', () => {
     assert.deepEqual(is('Open the campaign'), {
       does: 'which',
@@ -50,6 +59,7 @@ describe('what is written asks for something Home has', () => {
       assert.deepEqual(is(text), { does: 'shows', piece: 'today' }, text)
     assert.deepEqual(is('Read me my notes'), { does: 'shows', piece: 'notes' })
     assert.deepEqual(is('show my projects'), { does: 'shows', piece: 'projects' })
+    assert.deepEqual(is('Now open my notes.'), { does: 'shows', piece: 'notes' })
   })
   it('and nothing that is for her to answer, whatever words of theirs it has', () => {
     for (const text of [

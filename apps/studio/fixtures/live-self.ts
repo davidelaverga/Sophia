@@ -1099,9 +1099,10 @@ function cutsIn(): void {
   const last = said.cutsOff()
   speaking = false
   note(last ? `You cut in after “${last}”` : 'You cut in', 'stop')
+  // Only to know it, she would go on where she was once she is heard again: this ends it.
   voice.tells(
-    'knows',
-    `They cut in${last ? ` after “${last}”: nothing after that was heard` : ''}. Say nothing now, and listen.`,
+    'does',
+    `They cut in${last ? ` after “${last}”: nothing after that was heard` : ''}. Stop now, and don’t go on with what you were saying. Say nothing until they speak.`,
   )
   seems()
 }

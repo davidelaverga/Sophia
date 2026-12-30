@@ -115,18 +115,24 @@ async function shows(piece: keyof typeof LINES, mine: number): Came {
   hers('think', 'is on it')
   at(piece)
   await wait(COMES)
+  if (!goesOn(mine)) return null
+  // It is there: asked aloud she says so by now, and goes along its lines as she does.
+  void reads(piece, mine)
+  return `${THEIRS[piece]} ${piece === 'today' ? 'is' : 'are'} in front of them, to be read.`
+}
+async function reads(piece: keyof typeof LINES, mine: number): Promise<void> {
   const items = [...document.querySelectorAll<HTMLElement>(`.hb :is(${LINES[piece]})`)].flatMap(
     ({ dataset: { item } }) => item ?? [],
   )
   for (const item of items.slice(0, MOST)) {
-    if (!goesOn(mine)) return null
+    if (!goesOn(mine)) return
     at(piece, item)
     await wait(EACH)
   }
-  if (!goesOn(mine)) return null
+  if (!goesOn(mine)) return
   stays(piece)
-  rest()
-  return `${THEIRS[piece]} ${piece === 'today' ? 'is' : 'are'} in front of them, to be read.`
+  // In a talk she goes on by herself.
+  if (now().her?.is === 'think') rest()
 }
 
 const IS: Record<Kind, (name: string) => Came> = {

@@ -126,6 +126,23 @@ describe('the person goes in on her', () => {
     assert.equal(her(), 'listen · Sophia · is listening')
     assert.match(said()[0] ?? '', /six…$/)
   })
+  it('spoken over, she stops: what she had still to say wasn’t said', async () => {
+    await begins()
+    says('sophia', 'On a cliff there stood', 0)
+    hears.words('sophia', 'a lighthouse, and in it lived ', 9000, 9900)
+    says('you', 'Wait, stop', 600)
+    hears.sounds(false)
+    passes(3000)
+    assert.deepEqual(said(), ['sophia: On a cliff there stood…', 'you: Wait, stop'])
+    assert.equal(now().did.at(-1)?.what, 'You cut in after “cliff there stood”')
+  })
+  it('only heard out, with a word meanwhile, all of it was said', async () => {
+    await begins()
+    says('sophia', 'It was a long way.', 0)
+    says('you', 'Yes', 300)
+    hears.sounds(false)
+    assert.deepEqual(said(), ['sophia: It was a long way.', 'you: Yes'])
+  })
   it('does nothing while she says nothing', async () => {
     await begins()
     talk.cutsIn()
@@ -191,6 +208,23 @@ describe('what is asked for', () => {
     await soon()
     assert.equal(asked, 'Please mark the contracts')
     assert.deepEqual(told, ['d1: It is marked.'])
+  })
+  it('is what was said last, whatever was said before it; and never half of a sentence', async () => {
+    const all: string[] = []
+    const one = talksBy(opens, (text) => {
+      all.push(text)
+      return null
+    })
+    one.talks()
+    await soon()
+    hears.joined()
+    says('you', 'Wait, stop there.', 0)
+    says('you', 'Show me my day', 4000)
+    hears.words('you', ' .', 5400, 5450)
+    hears.asked('d3')
+    await soon()
+    assert.deepEqual(all, ['Wait, stop there. Show me my day.', 'Show me my day.'])
+    one.ends()
   })
   it('is hers where it can’t', async () => {
     await begins()

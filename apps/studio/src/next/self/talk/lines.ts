@@ -43,6 +43,7 @@ const PAUSE = 1500
 /** So long after they came her words are seen, where no sound says when. */
 const LATEST = 1800
 const EACH = 50
+const MARK = /^\s*[.,;:?!…]+\s*$/u
 const ENDS = /[.?!…][”"’)]?$/u
 const wordsOf = (text: string) => text.trim().split(/\s+/u).filter(Boolean)
 const changes = (key: string | null, is: Partial<Live>): void =>
@@ -120,7 +121,7 @@ export class Lines {
     const [last = ''] = words.slice(-1)
     // All that came of it was heard, and it was a sentence by then.
     const whole = is.shown === is.words.length && rest.length === 0 && ENDS.test(last)
-    const put = whole ? words : [...words.slice(0, -1), `${last.replace(/[.,;:]$/u, '')}…`]
+    const put = whole ? words : [...words.slice(0, -1), `${last.replace(/[.,;:—–-]+$/u, '')}…`]
     changes(line.key, { words: put, shown: put.length })
     const at = line.parts.findLast(({ upTo }) => upTo <= line.shown)?.at ?? null
     return { last: words.slice(-3).join(' '), at }
@@ -176,9 +177,7 @@ export class Lines {
       if (who === 'you') this.yours = line
       else this.hers.push(line)
     }
-    // Two sentences that came apart from each other may come without the space between them.
-    const apart = from - line.end > 200 && /\S$/u.test(line.text) && /^\p{Lu}/u.test(delta)
-    line.text += apart ? ` ${delta}` : delta
+    line.text = withMore(line, delta, from)
     line.is.text = wordsOf(line.text).join(' ')
     line.end = to
     line.parts.push({ upTo: wordsOf(line.text).length, at: from, came: performance.now() })
@@ -206,3 +205,10 @@ export class Lines {
 }
 const isOver = (line: Growing, from: number, next: string): boolean =>
   line.closed || from - line.end > PAUSE || (line.who === 'sophia' && endsBefore(line.text, next))
+function withMore({ text, end }: Growing, delta: string, from: number): string {
+  // A mark may come by itself, after a space: it is of the word before it.
+  if (MARK.test(delta)) return text.trimEnd() + delta.trimStart()
+  // Two sentences that came apart from each other may come without the space between them.
+  const apart = from - end > 200 && /\S$/u.test(text) && /^\p{Lu}/u.test(delta)
+  return text + (apart ? ` ${delta}` : delta)
+}

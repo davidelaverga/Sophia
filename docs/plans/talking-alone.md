@@ -57,7 +57,19 @@ while she speaks or asks, while a talk is on, and where nothing is open.
 - `next/self/talk/*.test.ts`: every row of the table above, the words as they are heard, a turn that is kept, and a talk that is ended before it began.
 - `next/self/said.test.ts`: what stays beside what is open, and no turn seen twice.
 - `e2e-next/talking-alone.spec.ts`, over a service that is made up (`fixtures/talk-service.ts`, `fx=self=talk`): Home and their own space, in writing and aloud, and into a project.
-- The same function over the real voice (`fixtures/live-talk.ts`, `self=talk` in the live program). It costs money and needs a key, so it is run by hand.
+- The same function over the real voice (`fixtures/live-talk.ts`, `self=voice` in the live program). It costs money and needs a key, so it is run by hand: `/?work=lost&demo=1&people=6&clean=1&scene=1&fx=map,map=many,map=at-11,knows,figures,self=voice`.
+
+## With her real voice
+
+30 December 2026: seven talks with `gpt-live-1.2` in the live program, on Home and in Personal, spoken by a synthetic voice. They cost 37 cents. What she is told as such a talk begins is in
+`apps/studio/live/alone.mjs`, for whoever serves one. A task was marked, the day shown and a project opened by voice; asked for a letter she said that she can't write it here yet.
+
+What only the real voice showed, and is put right:
+
+- People begin with «Now», «Okay, so» or «Thanks, and», and a pause makes two lines of one wish. What is asked is looked for in all that was said, and then in its last sentences.
+- Spoken over, she stops by herself. What she had still to say was written down as said. Now it ends where she was heard.
+- **Cut in on by the button, she was silent for four seconds and went on with her story.** Told only to know it, she goes on. A direct instruction ends it. A service has to do the same.
+- The day was in front of the person for eight seconds before she said so. Now she says it as it comes.
 
 ## Not done here
 
