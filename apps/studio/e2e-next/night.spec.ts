@@ -55,9 +55,13 @@ test.describe('one night for all of it', () => {
     const light1 = page.getByRole('group', { name: 'Appearance' })
     await expect(page.getByText('Dark from 7 in the evening until 6 in the morning.')).toBeVisible()
     await light1.getByRole('button', { name: 'Dark', exact: true }).click()
+    // As ink, that runs from what was pressed and dries into the page.
+    await expect(root(page)).toHaveAttribute('data-turns', 'ink')
+    await expect(page.locator('.turn-ink')).toBeAttached()
     await expect(root(page)).toHaveAttribute('data-night', '')
     // The light has gone out over all of it, and nothing of that is left.
     await expect(root(page)).not.toHaveAttribute('data-turns')
+    await expect(page.locator('.turn-ink')).toHaveCount(0)
     expect(await kept(page)).toBe('dark')
     await page.reload()
     await expect(root(page)).toHaveAttribute('data-night', '')

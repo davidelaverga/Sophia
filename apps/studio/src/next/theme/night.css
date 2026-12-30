@@ -223,19 +223,20 @@
   --vn-shadow-slab-down: 0 2px 0 -0.5px var(--front, #14151b), 0 4px 8px -4px rgb(4 4 8 / 0.5);
 }
 
-/* From the one to the other (app/turn-light.ts): out from what was pressed, with a soft edge, as light goes; or slowly, all of it, when only the hour
-   has come. */
-@property --turn {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
+/* From the one to the other (app/turn-light.ts): as ink that runs over it (app/ink.ts), which is over both and has the seam under it; or slowly, all of it, when
+   only the hour has come. */
 :root[data-turns] {
-  --vn-motion-duration-night: 900ms;
   --vn-motion-duration-night-comes: 1800ms;
   --vn-motion-easing-night: cubic-bezier(0.45, 0.05, 0.3, 1);
 }
-:root[data-turns]::view-transition-group(root) {
+/* All of the page is one: nothing of it goes by itself. */
+:root[data-turns] *:not(.turn-ink) {
+  view-transition-name: none !important;
+}
+:root[data-turns]::view-transition {
+  pointer-events: none;
+}
+:root[data-turns]::view-transition-group(*) {
   animation: none;
 }
 :root[data-turns]::view-transition-old(root) {
@@ -246,21 +247,26 @@
   animation: night-comes var(--vn-motion-duration-night-comes) var(--vn-motion-easing-night) both;
   mix-blend-mode: normal;
 }
-:root[data-turns='out']::view-transition-new(root) {
-  mask: radial-gradient(circle at var(--turn-x) var(--turn-y), #000 calc(var(--turn) - 180px), transparent var(--turn));
-  animation: night-goes-out var(--vn-motion-duration-night) var(--vn-motion-easing-night) both;
+:root[data-turns='ink']::view-transition-new(root) {
+  clip-path: circle(0);
+  animation: none;
+}
+.turn-ink {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  view-transition-name: turn-ink;
+}
+:root[data-turns]::view-transition-new(turn-ink) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 @keyframes night-comes {
   from {
     opacity: 0;
-  }
-}
-@keyframes night-goes-out {
-  from {
-    --turn: 0px;
-  }
-  to {
-    --turn: calc(var(--turn-far) + 180px);
   }
 }
 

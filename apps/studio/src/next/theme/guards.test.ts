@@ -2,8 +2,8 @@
 // sheets out, because the pilot speaks its own tokens. This holds those sheets to the same rule in the pilot's words:
 // a hand-written sheet under src/next/, of the project's map or of Home's board, takes every shadow, every glow, every duration and
 // every easing from a --vn- token, and writes no colour of its own. Only the generated violet.css holds values, and
-// map-tokens.css, board.css, panel.css and self.css those the map, Home's board, a panel and the things Sophia makes with one
-// person add.
+// map-tokens.css, board.css, panel.css, self.css and browser.css those the map, Home's board, a panel, the things Sophia makes with one
+// person and the browser add.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
@@ -16,6 +16,7 @@ const VALUES = [
   'next/theme/panel.css',
   'next/theme/self.css',
   'next/theme/night.css',
+  'next/theme/browser.css',
   'features/map/map-tokens.css',
 ]
 

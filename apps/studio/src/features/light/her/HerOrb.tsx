@@ -95,7 +95,7 @@ export function HerOrb(props: HerProps): ReactNode {
       her.light.stop()
     }
   }, [props.place])
-  return <canvas ref={canvas} className="her-orb" aria-hidden />
+  return <canvas data-her-light ref={canvas} className="her-orb" aria-hidden />
 }
 
 /** Where little is to be drawn she is every other time; her own way there is as long. */

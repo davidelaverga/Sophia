@@ -8,7 +8,8 @@ Until now only Home, Personal and Projects were dark in the evening. The six sec
 
 - **One answer.** `src/app/night.ts` says whether it is night, and everything asks it. All of the page turns at the same moment (`data-night` on the root, by `room-look/wear.ts`).
 - **By the hour, or as one chose.** Dark from 7 in the evening until 6 in the morning. In Settings one can choose Light, Dark or By the hour, and `Ctrl+Shift+L` changes it. It is kept in this browser under the same name as today's app (`sophia.theme`).
-- **The other light goes out from what was pressed** until it has all of the page (`src/app/turn-light.ts`, a view transition). When only the hour has come, one goes slowly into the other. With reduced motion it changes at once.
+- **From one to the other it is ink** (Luis, 30 December 2026): black over the light page, white over the dark one. It runs from what was pressed, or from Sophia where it was said to her: arms go ahead, drops go before them and are joined, and behind its wet edge it dries into the page that comes, which is where the other was. When only the hour has come, one goes slowly into the other. With reduced motion it changes at once.
+  - `src/app/ink.ts` draws it on the graphics card, only where its edge is; `src/app/turn-light.ts` has the page that comes under it (a view transition, whose seam is always under wet ink). It takes 1.7 s, at 119 pictures a second on Luis's computer; the first picture takes 24 to 35 ms. With graphics on Low it is drawn with an eighth of the points.
 
 ### How it looks
 

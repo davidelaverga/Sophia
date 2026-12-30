@@ -1,0 +1,264 @@
+/* What the bar grows for (under.ts), and what is told in it of the page that is seen: that it loads, is heard, brought something down, or isn't there. */
+.br-under {
+  overflow: hidden;
+  min-height: 0;
+}
+.br-under > * {
+  animation: br-comes var(--vn-motion-duration-br-goes) var(--vn-motion-easing-br-soft);
+}
+.br-bar[data-grown] .br-out {
+  grid-template-rows: 42px 1fr;
+}
+.br-under .br-row {
+  width: calc(100% - 12px);
+  margin: 0 6px;
+}
+.br-under .br-row:last-child {
+  margin-bottom: 6px;
+}
+.br-row:disabled {
+  cursor: default;
+}
+.br-page {
+  position: relative;
+  padding: 10px 14px 12px;
+}
+.br-safe {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--br-soft);
+  font-size: 14px;
+}
+.br-safe[data-not] {
+  color: var(--br-yours);
+}
+.br-uses {
+  position: absolute;
+  top: 11px;
+  right: 18px;
+  color: var(--br-soft);
+  font-size: 14px;
+}
+.br-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+}
+.br .br-way {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 38px;
+  padding: 0 15px 0 10px;
+  border-radius: 19px;
+  background: var(--br-day);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color var(--vn-motion-duration-br-press);
+}
+.br .br-way:is(:hover, :focus-visible) {
+  background: var(--br-over);
+}
+.br-way[aria-pressed='true'] path {
+  fill: currentcolor;
+}
+.br-sizes {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+.br .br-size {
+  min-width: 58px;
+  height: 34px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.br-find {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 52px;
+  padding: 0 9px 4px 14px;
+}
+.br .br-find input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 8px;
+  outline: none;
+  box-shadow: none;
+  font-size: 17px;
+}
+.br-find input::placeholder {
+  color: var(--br-soft);
+  opacity: 1;
+}
+.br-count {
+  padding: 0 8px;
+  color: var(--br-soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.br-asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px 12px 14px;
+}
+.br-asks img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+.br-asks p {
+  flex: 1 1 240px;
+  padding-left: 4px;
+  font-size: 15px;
+}
+.br-asks strong {
+  font-weight: 600;
+}
+.br :is(.br-asks, .br-fails) button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 19px;
+  background: var(--br-ink);
+  color: var(--br-on-ink);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.br .br-asks button[data-quiet] {
+  background: var(--br-day);
+  color: var(--br-ink);
+}
+
+/* ── In the bar ── What comes down closes a ring round its mark. */
+.br-down {
+  position: relative;
+}
+.br-down::before {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: conic-gradient(var(--br-hers) calc(var(--br-here, 1) * 1turn), var(--br-over) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), currentcolor calc(100% - 2px));
+  content: '';
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-br-goes);
+}
+.br-down[data-comes]::before {
+  opacity: 1;
+}
+.br-again .br-glyph {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--vn-motion-duration-br-goes),
+    rotate var(--vn-motion-duration-br-goes) var(--vn-motion-easing-br-soft);
+}
+.br-again:not([data-loads]) .br-glyph:last-child,
+.br-again[data-loads] .br-glyph:first-child {
+  opacity: 0;
+  rotate: 90deg;
+}
+/* It is heard, or was hushed: its name makes room for that. */
+.br-chip:has(.br-sound:not([hidden])) .br-chip-name {
+  padding-right: 32px;
+}
+.br-chip:has(.br-sound:not([hidden])) form {
+  right: 60px;
+}
+.br .br-sound {
+  display: flex;
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  gap: 2px;
+  align-items: center;
+  height: 28px;
+  padding: 0 4px;
+}
+.br .br-chip:is([data-on], :hover, :focus-within) .br-sound {
+  right: 32px;
+}
+.br-sound i {
+  width: 2.5px;
+  height: 12px;
+  border-radius: 2px;
+  background: currentcolor;
+  animation: br-sounds var(--vn-motion-duration-br-loads) var(--vn-motion-easing-br-soft) infinite alternate;
+}
+.br-sound i:nth-child(2) {
+  animation-direction: alternate-reverse;
+}
+.br-sound[data-hushed] i {
+  height: 3px;
+  animation: none;
+}
+@keyframes br-sounds {
+  from {
+    scale: 1 0.3;
+  }
+}
+
+/* ── It isn't there ── Why is said where it would be. */
+.br-fails {
+  display: grid;
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  gap: 10px;
+  align-content: center;
+  justify-items: start;
+  padding: 0 clamp(20px, 9vw, 150px) 8vh;
+  background: var(--br-paper);
+}
+.br-fails strong {
+  font-size: clamp(28px, 3.4vw, 52px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.br-fails p {
+  color: var(--br-soft);
+  font-size: 16px;
+}
+.br .br-fails button {
+  margin-top: 14px;
+  padding-left: 12px;
+}
+/* What the person marked on the page, beside where one asks about it. */
+.br-marked {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 12px 14px 0 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--br-hers);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--br-soft);
+  font-size: 15px;
+  line-height: 1.4;
+}
+@media (max-width: 759px) {
+  .br-page .br-uses {
+    position: static;
+  }
+  .br-sizes {
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .br-under > *,
+  .br-sound i {
+    animation: none;
+  }
+}

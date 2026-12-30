@@ -2,56 +2,54 @@
 // opens what there is, goes to the page of each place that could be it for what the first one doesn't say, puts them side by side, and fills in the form of the
 // one that is taken: the last press is the person's. One steers her by talking as she is at it, or takes the page by touching it. Nothing is made of what
 // she finds: it is lit where she read it, and said under the page's name. Simulated: this web is made up (web/places.ts).
-import { adds, asks, closes, glad, hers, note, opens, thingOf } from '../src/next/self/acts.ts'
-import { space } from '../src/next/self/made.ts'
+import { browserNow, type Browser } from '../src/next/browser/browser.ts'
+import type { Driver } from '../src/next/browser/driver.ts'
+import type { Heard } from '../src/next/browser/hears.ts'
+import { asks, glad, hers, note } from '../src/next/self/acts.ts'
+import { directorNow } from '../src/next/self/director.ts'
 import { now } from '../src/next/self/store.ts'
-import { Browser } from '../src/next/self/things/browser.ts'
 import { act, hears, isGoing, nudge, pause, tale, tells, until, writes, type Going } from './self-act.ts'
 import { follows, quietly, talk } from './table-talk.ts'
 import { Hand, page, waits, works } from './web/hand.ts'
-import { euros, NIGHTS, pageAt, saysBooked, siteOf, STAYS, wantsPerson, type StayId } from './web/places.ts'
+import { knows, orders, reads } from './web/orders.ts'
+import { euros, NIGHTS, offersOf, pageAt, saysBooked, siteOf, STAYS, wantsPerson, type StayId } from './web/places.ts'
 import { links } from './web/site.ts'
 
-export const browserNow = (): Browser | null => {
-  const is = thingOf('browser')
-  return is instanceof Browser ? is : null
-}
 /** How far she is, and what was asked for since: what else is said meanwhile is done, and then she goes on from there. */
 const far = { part: 0, breakfast: false, isBooked: false }
 
-/** The browser there is, open: it comes out of the field one writes in, and goes back there. */
+/** The browser there is, open, and with her beside it. */
 export function opensBrowser(): Browser {
-  const is = browserNow()
-  if (is) {
-    opens('browser')
-    return is
-  }
-  const browser = new Browser(space, {
-    id: 'browser',
-    name: 'Browser',
-    file: 'Browser.txt',
-    goes: pageAt,
-    touched: takesPage,
-    turned: takesPage,
-    closes,
-  })
-  links.goes = (to) => {
-    const site = pageAt(to)
-    // From where she is on it, a link opens behind the page; from a hand of the person's, one goes there.
-    browser.opens(site, page.isHers)
-  }
-  adds(browser)
-  opens('browser')
-  browser.comesFrom(document.querySelector('.message-bar'))
+  const browser = browserNow()
+  if (!browser) throw new Error('Nobody mounted the browser')
+  browser.withHer()
+  if (!browser.isSeen) browser.open()
   return browser
 }
-/** By hand, from the field: the page that was written there, or where one was. */
+/** By hand: the page that was written there, or where one was. */
 export const browses = (address: string | null): (() => void) =>
   act((_a) => {
-    const browser = opensBrowser()
-    if (address !== null || browser.showing === null) browser.opens(pageAt(address ?? 'staynear.example'))
+    const browser = browserNow()
+    if (address === null) browser?.open()
+    else browser?.opens(pageAt(address))
     return Promise.resolve()
   })
+/** What drives it on this page (src/next/browser/driver.ts). */
+export function webOf(asked: (text: string) => void): Driver {
+  // From where she is on it, a link opens behind the page; from a hand of the person's, one goes there.
+  links.goes = (to) => browserNow()?.opens(pageAt(to), page.isHers)
+  return {
+    goes: pageAt,
+    offers: offersOf,
+    orders,
+    reads,
+    knows,
+    touched: takesPage,
+    asks: asked,
+    talks: () => directorNow()?.talks(),
+    ends: () => directorNow()?.ends(),
+  }
+}
 /** Touched while she is on it, it is the person's, and she waits; with nobody on it, it is only used. */
 function takesPage(): void {
   if (page.isYours || !isGoing() || now().her?.is !== 'check') return
@@ -270,31 +268,59 @@ const NAMED = /\b(mill|alta|vega)\b/u
 const WHERE = /\bwhere did (?:you|it)\b|\bhow do you know\b|\bshow me where\b/u
 const BESIDE = /\bside by side\b|\bcompare\b/u
 const OPENS = /\bopen (?:the |a |your )?(?:browser|page|web)\b/u
-const isStay = (id: string | undefined): id is StayId => id !== undefined && id in STAYS
-/** More to look for, one of them taken, or where she read it; null where it is none of that. */
-export function stayAsked(text: string): ((a: Going) => Promise<void>) | null {
-  if (OPENS.test(text)) return () => Promise.resolve(browses(null)())
+const PAGES = /\b(?:pages?|tabs?|browser)\b/u
+/** While they are seen, or are named as what they are. */
+function pagesAsked(text: string): Heard | null {
   const browser = browserNow()
-  if (!browser || far.part === 0) return null
-  const named = NAMED.exec(text)?.[1]
-  const id = isStay(named) ? named : 'mill'
-  if (BREAKFASTS.test(text) && !far.breakfast)
-    return async (a) => {
-      far.breakfast = true
-      opens('browser')
-      if (far.part <= PARTS.indexOf(withBreakfast)) return
-      await leavesOut(browser, a)
-      await asksBreakfast('mill', browser, a)
-      await writes('The Mill House has it in the price, and so has Hotel Vega.', a)
-    }
-  if (BOOKS.test(text)) return (a) => booksStay(a, id)
-  if (BESIDE.test(text)) return (a) => compares(browser, a)
-  if (!WHERE.test(text)) return null
+  return browser && (browser.isSeen || PAGES.test(text)) ? browser.hears(text) : null
+}
+/** It is about the pages themselves: she goes to the one that is meant, does it, and says what was done. */
+async function doesIt({ at, does }: Heard, a: Going): Promise<void> {
+  const tab = at === null ? null : browserNow()?.tabOf(at)
+  if (tab) {
+    works('is going back to it', tab)
+    await pause(460, a)
+  }
+  const says = does()
+  if (says !== '') await writes(says, a)
+}
+const isStay = (id: string | undefined): id is StayId => id !== undefined && id in STAYS
+/** Breakfast is asked for once she has been at it. */
+function breakfastToo(browser: Browser): (a: Going) => Promise<void> {
   return async (a) => {
-    opens('browser')
+    far.breakfast = true
+    opensBrowser()
+    if (far.part <= PARTS.indexOf(withBreakfast)) return
+    await leavesOut(browser, a)
+    await asksBreakfast('mill', browser, a)
+    await writes('The Mill House has it in the price, and so has Hotel Vega.', a)
+  }
+}
+/** Where she read it is shown. */
+const readAt =
+  (id: StayId) =>
+  async (a: Going): Promise<void> => {
+    const hand = new Hand(opensBrowser(), a)
     siteOf(id).at('[data-r="night"]').removeAttribute('data-lit')
-    const hand = new Hand(browser, a)
     await hand.goes(siteOf(id), 'read it here')
     await hand.reads(siteOf(id), '[data-r="night"]')
   }
+/** Of what she found: more to look for, one of them taken, all of them side by side, or where she read it. */
+function placesAsked(text: string, browser: Browser): ((a: Going) => Promise<void>) | null {
+  const named = NAMED.exec(text)?.[1]
+  const id = isStay(named) ? named : 'mill'
+  if (BREAKFASTS.test(text) && !far.breakfast) return breakfastToo(browser)
+  if (BOOKS.test(text)) return (a) => booksStay(a, id)
+  if (BESIDE.test(text)) return (a) => compares(browser, a)
+  return WHERE.test(text) ? readAt(id) : null
+}
+/** What is asked of the browser, of its pages, or of what is on them; null where it is none of that. */
+export function stayAsked(text: string): ((a: Going) => Promise<void>) | null {
+  if (OPENS.test(text)) return () => Promise.resolve(browses(null)())
+  const heard = pagesAsked(text)
+  if (heard) return (a) => doesIt(heard, a)
+  const browser = browserNow()
+  // From when she begins to look, and not only once she has something.
+  const isAtIt = far.part > 0 || talk.left?.goesOn === goesOnLooking
+  return browser && isAtIt ? placesAsked(text, browser) : null
 }

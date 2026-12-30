@@ -325,8 +325,7 @@ export class Stage {
   }
   /** What she makes comes out of her light; what is said, from a little under its place. */
   private bornAt(item: Item, at: { x: number; y: number; o: number; s: number }, first: boolean) {
-    // A place is there, and comes out of the field by itself (things/browser.ts).
-    if (first || item.thing?.isPlace) return at
+    if (first) return at
     const from = item.thing?.cameFrom
     if (from) {
       const { left, top } = this.parts.root.getBoundingClientRect()

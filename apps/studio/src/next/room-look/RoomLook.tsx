@@ -1,5 +1,6 @@
 // Mounted by app/SignedIn.tsx at every signed-in place while the pilot is on: it wears the look, and has what is said for a moment come out of the page.
 import { useLayoutEffect, type ReactNode } from 'react'
+import { BrowserPlace } from '../browser/Browser.tsx'
 import { Goes } from './Goes.tsx'
 import { Rise } from './Rise.tsx'
 import { wearRoomLook } from './wear.ts'
@@ -24,6 +25,7 @@ export default function RoomLook({ inside = false }: { inside?: boolean }): Reac
     <>
       <Rise />
       {inside && <Goes />}
+      {inside && <BrowserPlace />}
     </>
   )
 }

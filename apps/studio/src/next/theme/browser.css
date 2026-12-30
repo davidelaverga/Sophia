@@ -1,0 +1,104 @@
+/* The browser's own values (docs/plans/she-goes-out.md). What is round a page is near white, or near black at night, and has no colour: the page has them. */
+/* The page that is under it goes as it comes. */
+:root[data-browses] {
+  --vn-motion-duration-br-goes: 460ms;
+}
+.br {
+  --br-ground: linear-gradient(#f5f5f7, #ebecef);
+  --br-paper: #ffffff;
+  --br-ink: #17161c;
+  --br-soft: #5d5b66;
+  --br-day: rgb(23 22 28 / 0.05);
+  --br-over: rgb(23 22 28 / 0.09);
+  --br-faint: rgb(23 22 28 / 0.24);
+  --br-hers: #6d5bd0;
+  --br-yours: #8f4714;
+  --br-on-ink: #ffffff;
+  --br-lamps: none;
+  --br-asleep: linear-gradient(rgb(31 32 40 / 0.74), rgb(20 20 27 / 0.84));
+  --br-drop: radial-gradient(closest-side, rgb(125 104 236 / 0.3), rgb(125 104 236 / 0.14) 58%, rgb(125 104 236 / 0));
+  --vn-shadow-br-bar: 0 0 0 1px rgb(30 28 44 / 0.05), 0 6px 22px -8px rgb(30 28 44 / 0.2);
+  --vn-shadow-br-sheet: 0 0 0 1px rgb(30 28 44 / 0.05), 0 24px 60px -24px rgb(30 28 44 / 0.28);
+  --vn-shadow-br-many: inset 0 0 0 1.6px currentcolor;
+  --vn-shadow-br-tile: 0 0 0 1px rgb(30 28 44 / 0.06), 0 30px 60px -26px rgb(30 28 44 / 0.4);
+  --vn-motion-duration-br-press: 160ms;
+  --vn-motion-duration-br-goes: 460ms;
+  --vn-motion-duration-br-draws: 620ms;
+  --vn-motion-duration-br-moves: 720ms;
+  --vn-motion-duration-br-loads: 1100ms;
+  --vn-motion-easing-br-soft: linear(
+    0,
+    0.039,
+    0.131,
+    0.248,
+    0.371,
+    0.489,
+    0.595,
+    0.687,
+    0.764,
+    0.827,
+    0.876,
+    0.914,
+    0.943,
+    0.964,
+    0.979,
+    0.99,
+    0.996,
+    1.001,
+    1.003,
+    1.005,
+    1.005,
+    1.005,
+    1.004,
+    1.004,
+    1.003,
+    1.003,
+    1
+  );
+  --vn-motion-easing-br-lively: linear(
+    0,
+    0.048,
+    0.161,
+    0.307,
+    0.459,
+    0.602,
+    0.727,
+    0.829,
+    0.908,
+    0.966,
+    1.005,
+    1.029,
+    1.042,
+    1.046,
+    1.044,
+    1.04,
+    1.033,
+    1.026,
+    1.019,
+    1.014,
+    1.009,
+    1.005,
+    1.002,
+    1,
+    0.999,
+    0.998,
+    1
+  );
+}
+:root[data-night] .br {
+  --br-ground: linear-gradient(#17181d, #111216);
+  --br-paper: #1f2027;
+  --br-ink: #f2f1f6;
+  --br-soft: #a9a8b4;
+  --br-day: rgb(255 255 255 / 0.07);
+  --br-over: rgb(255 255 255 / 0.12);
+  --br-faint: rgb(255 255 255 / 0.3);
+  --br-hers: #b8abff;
+  --br-yours: #f0a468;
+  --br-on-ink: #17161c;
+  --br-lamps: rgb(16 15 24 / 0.12);
+  --br-asleep: linear-gradient(rgb(26 27 34 / 0.72), rgb(14 14 19 / 0.84));
+  --vn-shadow-br-bar: 0 0 0 1px rgb(255 255 255 / 0.06), 0 8px 26px -8px rgb(4 4 8 / 0.7);
+  --vn-shadow-br-sheet: 0 0 0 1px rgb(255 255 255 / 0.05), 0 24px 60px -20px rgb(4 4 8 / 0.8);
+  --vn-shadow-br-tile: 0 0 0 1px rgb(255 255 255 / 0.07), 0 30px 60px -22px rgb(4 4 8 / 0.9);
+}

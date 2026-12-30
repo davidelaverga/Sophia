@@ -227,7 +227,7 @@ export function SelfSpace(props: SelfSpaceProps) {
         {is.taste && createPortal(<TasteSheet taste={is.taste} />, sheet)}
         {page && <Rail {...{ self, rows }} />}
         <Beside box={refs.margin} {...{ self, entries }} />
-        <canvas ref={refs.orb} className="self-orb" aria-hidden />
+        <canvas ref={refs.orb} className="self-orb" data-her-light aria-hidden />
         <Hints box={refs.hints} hints={hints} onSay={(words) => void props.actions.start(words)} />
         <Rest spreads={self.spreads} />
         <Turn button={refs.back} page={elsewhere} hidden={needsAll || !(elsewhere || more)} open={self.open !== null} />

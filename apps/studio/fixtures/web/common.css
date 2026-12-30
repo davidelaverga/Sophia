@@ -116,3 +116,10 @@ form button {
     animation: none !important;
   }
 }
+
+::highlight(found) {
+  background-color: rgb(255 205 86 / 0.55);
+}
+::highlight(found-here) {
+  background-color: rgb(255 150 60 / 0.95);
+}

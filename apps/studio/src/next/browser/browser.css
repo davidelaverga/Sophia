@@ -1,0 +1,942 @@
+/* The browser of the app (docs/plans/she-goes-out.md): kept in the middle of the bar, and all there is under it once it is open. */
+.br {
+  --br-side: 12px;
+  --br-left: 372px;
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  color: var(--br-ink);
+  font-family: var(--vn-font-family-body, inherit);
+  pointer-events: none;
+}
+.br :is(button, input) {
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.br button {
+  cursor: pointer;
+}
+.br :is(button, input):focus-visible {
+  outline: 2px solid var(--br-hers);
+  outline-offset: 2px;
+}
+/* Where one writes is told by its caret: it is all there is there, or lit as a whole. */
+.br .br-bar input,
+.br .br-start input,
+.br .br-field input {
+  outline: none;
+  box-shadow: none;
+}
+.br [hidden] {
+  display: none;
+}
+/* The page one was at is behind it, and is nobody's to press or to read. */
+:root[data-browses] :is(.vh-board, .vh-footer, .hb, .self, .shell > main, .places main) {
+  visibility: hidden;
+  transition: visibility 0s var(--vn-motion-duration-br-goes);
+}
+:root[data-browses] {
+  overflow: hidden;
+}
+:root[data-browses] .chip-wrap {
+  visibility: hidden;
+}
+.br-ground {
+  position: absolute;
+  inset: calc(var(--br-top) - 8px) 0 0;
+  background: var(--br-ground);
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-br-goes);
+}
+.br[data-is='open'] .br-ground {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── Where the address is ── A small thing in the middle of the bar, drawn out to both sides. */
+.br-bar {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--br-y) - 21px);
+  left: var(--br-x, 50%);
+  overflow: hidden;
+  width: var(--br-kept, 44px);
+  border-radius: 21px;
+  background: var(--br-day);
+  translate: -50% 0;
+  pointer-events: auto;
+  transition:
+    width var(--vn-motion-duration-br-draws) var(--vn-motion-easing-br-lively),
+    background-color var(--vn-motion-duration-br-goes),
+    box-shadow var(--vn-motion-duration-br-goes);
+}
+.br[data-is='closed'] .br-bar:hover {
+  background: var(--br-over);
+}
+.br[data-is='open'] .br-bar {
+  width: var(--br-wide);
+  background: var(--br-paper);
+  box-shadow: var(--vn-shadow-br-bar);
+}
+.br-kept {
+  display: flex;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  min-width: 44px;
+  height: 42px;
+  padding: 0 11px;
+  translate: -50% 0;
+  transition: opacity var(--vn-motion-duration-br-press);
+}
+.br[data-is='open'] .br-kept {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Her light is in it, at its left. */
+.br-kept[data-hers] {
+  padding-left: 40px;
+}
+.br-marks {
+  display: flex;
+  align-items: center;
+}
+.br-marks img {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+.br-marks img + img {
+  margin-left: 5px;
+}
+.br-kept[data-hers] .br-marks {
+  order: 2;
+}
+.br-kept-says {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.br-kept-says:empty {
+  display: none;
+}
+.br-kept-says > span,
+.br-note > span {
+  display: inline-block;
+  animation: br-comes var(--vn-motion-duration-br-goes) var(--vn-motion-easing-br-soft);
+}
+@keyframes br-comes {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+.br-glyph {
+  display: grid;
+}
+.br-glyph path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+.br-out {
+  display: grid;
+  grid-template-rows: 42px 0fr;
+  width: var(--br-wide);
+  margin-left: calc((var(--br-wide) - 100%) / -2);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--vn-motion-duration-br-goes),
+    visibility 0s var(--vn-motion-duration-br-goes),
+    grid-template-rows var(--vn-motion-duration-br-goes) var(--vn-motion-easing-br-soft);
+}
+.br[data-is='open'] .br-out {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.br-tools {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 5px;
+}
+.br-press,
+.br-with {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 17px;
+  color: var(--br-soft);
+  transition:
+    background-color var(--vn-motion-duration-br-press),
+    color var(--vn-motion-duration-br-press),
+    opacity var(--vn-motion-duration-br-press);
+}
+/* Her light is in it; while she is beside the page, how to have all of it again. */
+.br-with .br-glyph {
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-br-goes);
+}
+.br[data-with] .br-with .br-glyph {
+  opacity: 1;
+}
+.br .br-press:enabled:hover,
+.br .br-with:hover {
+  background: var(--br-day);
+  color: var(--br-ink);
+}
+.br-press:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.br .br-press[aria-pressed='true'] {
+  background: var(--br-over);
+  color: var(--br-ink);
+}
+.br-chips {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  height: 42px;
+}
+.br-chip {
+  position: relative;
+  flex: 1 1 0;
+  overflow: hidden;
+  min-width: 0;
+  max-width: 190px;
+  margin: 4px 0;
+  border-radius: 17px;
+  animation: br-chip-comes var(--vn-motion-duration-br-draws) var(--vn-motion-easing-br-soft);
+  transition:
+    flex-grow var(--vn-motion-duration-br-draws) var(--vn-motion-easing-br-soft),
+    max-width var(--vn-motion-duration-br-draws) var(--vn-motion-easing-br-soft),
+    background-color var(--vn-motion-duration-br-goes),
+    opacity var(--vn-motion-duration-br-goes);
+}
+@keyframes br-chip-comes {
+  from {
+    flex-grow: 0.001;
+    max-width: 0;
+    opacity: 0;
+  }
+}
+.br-chip:hover {
+  background: var(--br-day);
+}
+/* The one that is seen is where its address is: it has the most of it. */
+.br-chip[data-on] {
+  flex-grow: 2.4;
+  max-width: 100%;
+  background: var(--br-day);
+}
+.br-chip[data-gone] {
+  flex-grow: 0.001;
+  max-width: 0;
+  opacity: 0;
+}
+.br-chip-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  text-align: left;
+}
+.br-chip img {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+.br-words {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.br-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.br-words strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.br-note {
+  color: var(--br-soft);
+  font-size: 11.5px;
+}
+.br-chip:not([data-tells]) .br-note,
+.br-note:empty {
+  display: none;
+}
+/* What she learned of it is told there for a while: it makes room for that. */
+.br-chip[data-tells]:not([data-on]) {
+  flex-grow: 2.4;
+  max-width: 270px;
+  background: var(--br-day);
+}
+.br-chip form {
+  position: absolute;
+  inset: 0 34px 0 36px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--vn-motion-duration-br-goes);
+}
+.br-chip input {
+  width: 100%;
+  height: 100%;
+  font-size: 14.5px;
+  text-overflow: ellipsis;
+}
+.br-chip input::placeholder {
+  color: var(--br-soft);
+  opacity: 1;
+}
+.br-chip[data-on] form {
+  opacity: 1;
+  pointer-events: auto;
+}
+.br-chip[data-on] .br-words {
+  visibility: hidden;
+}
+.br-shut {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 28px;
+  height: 28px;
+  background: inherit;
+  opacity: 0;
+}
+.br-shut svg {
+  width: 16px;
+}
+.br-chip:is(:hover, :focus-within) .br-shut {
+  opacity: 1;
+}
+.br-chip:is(:hover, :focus-within) .br-words {
+  mask-image: linear-gradient(90deg, currentcolor calc(100% - 44px), transparent calc(100% - 20px));
+}
+/* It is on its way: a light goes along it. */
+.br-chip::after {
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  left: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--br-hers);
+  content: '';
+  opacity: 0;
+  scale: 0.1 1;
+  transform-origin: 0 50%;
+}
+.br-chip[data-loads]::after {
+  animation: br-loads var(--vn-motion-duration-br-loads) var(--vn-motion-easing-br-soft) infinite;
+}
+@keyframes br-loads {
+  30% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+    scale: 1 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1 1;
+  }
+}
+
+.br-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  text-align: left;
+}
+.br .br-row:is(:hover, :focus-visible) {
+  background: var(--br-day);
+}
+.br-row img {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+.br-row strong {
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+}
+.br-row span {
+  overflow: hidden;
+  color: var(--br-soft);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.br-row i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, var(--br-paper), var(--br-hers) 62%);
+}
+
+/* ── The page ── It has all there is, to its edges; and makes room for her at its left. */
+.br-sheet {
+  position: absolute;
+  z-index: 1;
+  inset: var(--br-top) var(--br-side) var(--br-side);
+  overflow: hidden;
+  border-radius: 20px;
+  box-shadow: var(--vn-shadow-br-sheet);
+  visibility: hidden;
+  transition:
+    left var(--vn-motion-duration-br-moves) var(--vn-motion-easing-br-soft),
+    box-shadow var(--vn-motion-duration-br-goes) var(--vn-motion-duration-br-goes);
+}
+.br[data-is='open'] .br-sheet {
+  visibility: visible;
+  pointer-events: auto;
+}
+.br[data-with] .br-sheet {
+  left: var(--br-left);
+}
+.br:is([data-starts], :not([data-view='one'])) .br-sheet {
+  box-shadow: none;
+  transition-delay: 0s;
+}
+/* With nothing on it yet there is no page: what is there is on the ground of the app. */
+.br-pane[data-page='start'] {
+  background: none;
+}
+.br[data-view='all'] .br-sheet {
+  overflow: visible;
+}
+.br-pane {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  background: var(--br-paper);
+  transform-origin: 0 0;
+  visibility: hidden;
+  /* The one that goes is seen until it is gone; those it passes are not. */
+  transition:
+    transform var(--vn-motion-duration-br-moves) var(--vn-motion-easing-br-soft),
+    width var(--vn-motion-duration-br-moves) var(--vn-motion-easing-br-soft),
+    top var(--vn-motion-duration-br-moves) var(--vn-motion-easing-br-soft),
+    height var(--vn-motion-duration-br-moves) var(--vn-motion-easing-br-soft),
+    border-radius var(--vn-motion-duration-br-moves),
+    box-shadow var(--vn-motion-duration-br-goes),
+    opacity var(--vn-motion-duration-br-goes),
+    visibility 0s var(--vn-motion-duration-br-moves);
+}
+/* What a page puts over its own things is only over those. */
+.br-pane > :first-child {
+  isolation: isolate;
+  height: 100%;
+}
+/* At night a page is seen by the light of the lamps, as a photo is: less white, and with all its colours. */
+.br :is(.br-pane, .br-view)::after {
+  position: absolute;
+  inset: 0;
+  background: var(--br-lamps);
+  content: '';
+  pointer-events: none;
+}
+.br-pane[data-on] {
+  visibility: inherit;
+  transition-delay: 0s;
+}
+.br-pane[data-gone] {
+  opacity: 0;
+}
+.br[data-view='side'] .br-pane {
+  top: 46px;
+  height: calc(100% - 46px);
+}
+.br[data-view='side'] .br-pane[data-on] {
+  box-shadow: var(--vn-shadow-br-sheet);
+}
+.br[data-view='all'] .br-pane {
+  box-shadow: var(--vn-shadow-br-tile);
+}
+.br-tile {
+  position: absolute;
+  z-index: 2;
+  border-radius: 18px;
+  animation: br-tile-comes var(--vn-motion-duration-br-moves) var(--vn-motion-easing-br-soft);
+}
+@keyframes br-tile-comes {
+  0%,
+  35% {
+    opacity: 0;
+  }
+}
+.br-label {
+  display: flex;
+  position: absolute;
+  bottom: 0;
+  left: 2px;
+  gap: 9px;
+  align-items: center;
+  max-width: 100%;
+  height: 40px;
+}
+.br-label img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+.br-label strong {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.br-label span {
+  flex: 0 0 auto;
+  max-width: 60%;
+  overflow: hidden;
+  color: var(--br-soft);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── With nothing on it yet ── */
+.br-start {
+  display: grid;
+  align-content: center;
+  padding: 0 clamp(16px, 7vw, 118px) 3vh;
+}
+.br-start form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(12px, 2.6vh, 26px);
+}
+.br .br-start input {
+  width: 100%;
+  height: 1.24em;
+  padding: 0;
+  font-size: clamp(38px, 6vw, 96px);
+  transform-origin: 0 50%;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  caret-color: var(--br-hers);
+}
+.br-start input::placeholder {
+  color: var(--br-faint);
+  opacity: 1;
+}
+.br-start .br-rows {
+  display: grid;
+  gap: 2px;
+  min-height: 52px;
+  margin-left: -14px;
+}
+/* The pages one was at: all as tall, and the first of those that are meant has the most of the room. */
+.br-pasts {
+  --br-tall: clamp(150px, 45vh, 470px);
+  display: flex;
+  gap: 22px;
+}
+.br-pasts:empty {
+  display: none;
+}
+.br .br-past {
+  display: grid;
+  position: relative;
+  flex: 1 1 0;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: calc(var(--br-tall) * var(--br-shape));
+  height: calc(var(--br-tall) + 44px);
+  padding: 0;
+  text-align: left;
+  animation: br-rises var(--vn-motion-duration-br-moves) var(--vn-motion-easing-br-soft) backwards;
+  transition:
+    flex-grow var(--vn-motion-duration-br-draws) var(--vn-motion-easing-br-soft),
+    margin var(--vn-motion-duration-br-draws) var(--vn-motion-easing-br-soft),
+    opacity var(--vn-motion-duration-br-press);
+}
+.br-past:nth-child(2) {
+  animation-delay: 70ms;
+}
+.br-past:nth-child(3) {
+  animation-delay: 140ms;
+}
+.br-past:nth-child(4) {
+  animation-delay: 210ms;
+}
+@keyframes br-rises {
+  from {
+    opacity: 0;
+    translate: 0 70px;
+    scale: 0.94;
+  }
+}
+.br .br-past[data-first] {
+  flex-grow: 1.9;
+}
+/* Another is meant: it goes, and leaves its room to that. */
+.br .br-past[data-out] {
+  flex-grow: 0.0001;
+  margin-right: -22px;
+  opacity: 0;
+  cursor: default;
+}
+.br-view {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  height: var(--br-tall);
+  border-radius: 18px;
+  background: var(--br-paper);
+  box-shadow: var(--vn-shadow-br-tile);
+  transition: translate var(--vn-motion-duration-br-goes) var(--vn-motion-easing-br-lively);
+}
+.br-past:is(:hover, :focus-visible) .br-view {
+  translate: 0 -6px;
+}
+.br-view > * {
+  transform-origin: 0 0;
+}
+.br-start .br-row {
+  min-height: 52px;
+}
+.br-start .br-row strong {
+  font-size: 18px;
+}
+.br-start .br-row span {
+  font-size: 16px;
+}
+.br-rises {
+  position: fixed;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  font-size: 14.5px;
+  white-space: nowrap;
+  transform-origin: 0 50%;
+}
+
+/* ── Sophia, beside it ── */
+.br-beside {
+  display: flex;
+  position: absolute;
+  z-index: 1;
+  top: var(--br-top);
+  bottom: var(--br-side);
+  left: var(--br-side);
+  flex-direction: column;
+  width: calc(var(--br-left) - var(--br-side) - 14px);
+  padding: 14px 10px 0 16px;
+  opacity: 0;
+  translate: -26px 0;
+  visibility: hidden;
+  transition:
+    opacity var(--vn-motion-duration-br-goes),
+    translate var(--vn-motion-duration-br-moves) var(--vn-motion-easing-br-soft),
+    visibility 0s var(--vn-motion-duration-br-goes);
+}
+.br[data-is='open'][data-with] .br-beside {
+  opacity: 1;
+  translate: 0;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+.br-at {
+  min-height: 44px;
+  padding: 4px 0 0 58px;
+  transition: translate var(--vn-motion-duration-br-moves) var(--vn-motion-easing-br-soft);
+}
+.br-beside[data-out] .br-at {
+  margin-right: -58px;
+  translate: -58px 0;
+}
+.br-does {
+  color: var(--br-soft);
+  font-size: 15px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.br-does strong {
+  color: var(--br-ink);
+  font-weight: 600;
+}
+.br-short {
+  margin-top: 2px;
+  color: var(--br-soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.br-short:empty {
+  display: none;
+}
+.br-said {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  overflow: auto;
+  min-height: 0;
+  margin-top: 26px;
+  scrollbar-width: none;
+}
+.br-yours {
+  color: var(--br-yours);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.br-says {
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+.br-says span {
+  animation: br-word var(--vn-motion-duration-br-goes) var(--vn-motion-easing-br-soft);
+}
+@keyframes br-word {
+  from {
+    opacity: 0;
+  }
+}
+.br-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.br .br-acts button {
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 21px;
+  background: var(--br-ink);
+  color: var(--br-on-ink);
+  font-size: 15px;
+  font-weight: 500;
+  animation: br-comes var(--vn-motion-duration-br-goes) var(--vn-motion-easing-br-soft);
+}
+.br .br-acts button[data-quiet] {
+  background: var(--br-day);
+  color: var(--br-ink);
+}
+.br-learned {
+  display: grid;
+  gap: 2px;
+  margin: auto 0 0 -8px;
+  padding-top: 12px;
+  transition: opacity var(--vn-motion-duration-br-goes);
+}
+/* Over each page it is told there. */
+.br:not([data-view='one']) .br-learned {
+  opacity: 0;
+  visibility: hidden;
+}
+.br .br-learned button {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px 0 8px;
+  border-radius: 14px;
+  color: var(--br-soft);
+  font-size: 15px;
+  text-align: left;
+  animation: br-comes var(--vn-motion-duration-br-goes) var(--vn-motion-easing-br-soft);
+  transition:
+    background-color var(--vn-motion-duration-br-press),
+    color var(--vn-motion-duration-br-goes);
+}
+.br .br-learned button:is(:hover, :focus-visible) {
+  background: var(--br-day);
+}
+.br .br-learned button[aria-current='true'] {
+  color: var(--br-ink);
+}
+.br-learned img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+.br-learned span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.br-field {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 54px;
+  padding: 6px;
+  margin: 12px 6px 2px 0;
+  border-radius: 27px;
+  background: var(--br-paper);
+  box-shadow: var(--vn-shadow-br-bar);
+}
+.br .br-talk {
+  flex: none;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 21px;
+  background: var(--br-ink);
+  color: var(--br-on-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+/* Whoever speaks is seen in it. */
+.br-heard {
+  flex: none;
+  width: 0;
+  height: 26px;
+  color: var(--br-yours);
+  transition: width var(--vn-motion-duration-br-goes) var(--vn-motion-easing-br-soft);
+}
+.br-heard[data-who='sophia'] {
+  color: var(--br-hers);
+}
+.br-field[data-talks] .br-heard {
+  width: 74px;
+  margin-left: 8px;
+}
+.br-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px;
+  font-size: 16px;
+}
+.br-field input::placeholder {
+  color: var(--br-soft);
+  opacity: 1;
+}
+.br-her {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  width: 320px;
+  height: 320px;
+  visibility: hidden;
+  pointer-events: none;
+}
+.br-drop {
+  position: absolute;
+  z-index: 4;
+  width: 200px;
+  height: 200px;
+  margin: -100px;
+  border-radius: 50%;
+  background: var(--br-drop);
+  pointer-events: none;
+}
+
+/* ── On a phone ── The address has a line of its own, and she is under the page. */
+@media (max-width: 759px) {
+  .br {
+    --br-side: 6px;
+  }
+  .br-bar {
+    transition:
+      width var(--vn-motion-duration-br-draws) var(--vn-motion-easing-br-lively),
+      left var(--vn-motion-duration-br-draws) var(--vn-motion-easing-br-soft),
+      top var(--vn-motion-duration-br-draws) var(--vn-motion-easing-br-soft),
+      background-color var(--vn-motion-duration-br-goes);
+  }
+  .br[data-is='open'] .br-bar {
+    top: calc(var(--br-y) + 26px);
+    left: 50%;
+  }
+  /* Only the last of them, or her light. */
+  .br-kept-says,
+  .br-marks img:not(:last-child),
+  .br-kept[data-hers] .br-marks,
+  .br-press[aria-label='Side by side'] {
+    display: none;
+  }
+  .br-pasts {
+    overflow: auto hidden;
+    margin: 0 calc(clamp(16px, 7vw, 118px) * -1);
+    padding: 0 clamp(16px, 7vw, 118px) 4px;
+    scrollbar-width: none;
+  }
+  .br .br-past {
+    min-width: 40vw;
+  }
+  .br .br-past[data-out] {
+    min-width: 0;
+  }
+  .br-chip:not([data-on]),
+  .br[data-is='open'] .br-press:is([aria-label='The page after'], .br-again) {
+    display: none;
+  }
+  .br[data-with] .br-sheet {
+    left: var(--br-side);
+    bottom: 236px;
+  }
+  .br-beside {
+    top: auto;
+    bottom: 6px;
+    right: 6px;
+    width: auto;
+    height: 226px;
+    padding: 10px 8px 0 10px;
+    translate: 0 26px;
+  }
+  .br-said {
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .br-yours {
+    display: none;
+  }
+  .br-says {
+    font-size: 18px;
+  }
+  .br-acts {
+    flex-wrap: nowrap;
+    margin: 8px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .br,
+  .br * {
+    animation: none;
+    transition: none;
+  }
+}

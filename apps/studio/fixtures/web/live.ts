@@ -1,31 +1,44 @@
 // A real page in the browser of the person's space (`fx=out=live`, docs/plans/she-goes-out.md): whoever drives a real browser beside this one hands its pictures over
 // as they come, says where Sophia is on them and what she does, and is told what the person does. It is what computer use would tell, by the names it has
 // there; here a script drives it (nothing of it is in the app). Nothing goes out by itself.
-import { closes, herTo, hers, note } from '../../src/next/self/acts.ts'
+import { chooseLight } from '../../src/app/turn-light.ts'
+import { herTo, hers, note } from '../../src/next/self/acts.ts'
 import { now, set } from '../../src/next/self/store.ts'
-import type { PageOut } from '../../src/next/self/things/browser.ts'
+import { markOf } from './site.ts'
+import { browserNow, type Browser } from '../../src/next/browser/browser.ts'
+import { drives, type FileOut, type Offer, type PageOut } from '../../src/next/browser/driver.ts'
 import { hears, tells, writes, type Going } from '../self-act.ts'
 import type { LineId } from '../self-lines.ts'
-import { opensBrowser } from '../table-stay.ts'
 
 /** What the person does on a page, as whoever drives it is told. */
-type Told = (what: 'press' | 'roll' | 'key' | 'size', id: string, a: number | string, b: number) => void
+type Told = (
+  what: 'press' | 'roll' | 'key' | 'size' | 'goes' | 'touched' | 'asks' | 'talks' | 'goes-on' | 'order' | 'reads',
+  id: string,
+  a: number | string,
+  b: number,
+) => void
+
+/** A page before it is here, and how it looked the last time, if it was. */
+type Known = Omit<PageOut, 'el'> & { still?: string }
 
 class Seen implements PageOut {
   readonly id: string
   readonly title: string
   readonly address: string
+  readonly icon: string
   readonly el = document.createElement('div')
   private readonly canvas = document.createElement('canvas')
   /** So large its page is, in its own pixels. */
   private is = { w: 1, h: 1 }
-  constructor({ id, title, address }: Pick<PageOut, 'id' | 'title' | 'address'>, told: Told) {
-    Object.assign(this, { id, title, address })
+  constructor({ id, title, address, icon, still }: Known, told: Told) {
     this.id = id
     this.title = title
     this.address = address
+    this.icon = icon
     this.canvas.style.cssText = 'display:block'
     this.el.style.cssText = 'position:relative;overflow:hidden;height:100%;outline:none'
+    // Until its first picture comes it is as it looked the last time.
+    if (still) this.el.style.background = `url(${still}) 0 0 no-repeat`
     this.el.tabIndex = 0
     this.el.append(this.canvas)
     const at = (e: MouseEvent) => {
@@ -33,7 +46,11 @@ class Seen implements PageOut {
       return [((e.clientX - r.left) / r.width) * this.is.w, ((e.clientY - r.top) / r.width) * this.is.w] as const
     }
     this.el.addEventListener('click', (e) => told('press', id, ...at(e)))
-    this.el.addEventListener('wheel', (e) => told('roll', id, e.deltaX, e.deltaY), { passive: true })
+    this.el.addEventListener('wheel', (e) => {
+      // It is that page that rolls, and nothing under it.
+      e.preventDefault()
+      told('roll', id, e.deltaX, e.deltaY)
+    })
     this.el.addEventListener('keydown', (e) => told('key', id, e.key, 0))
     new ResizeObserver(([one]) => one && told('size', id, one.contentRect.width, one.contentRect.height)).observe(
       this.el,
@@ -46,6 +63,7 @@ class Seen implements PageOut {
     if (this.canvas.width !== picture.width) this.canvas.width = picture.width
     if (this.canvas.height !== picture.height) this.canvas.height = picture.height
     this.is = { w, h }
+    this.el.style.removeProperty('background')
     // As large as it is there: while its room changes it is cut, and set out anew as the next pictures come.
     Object.assign(this.canvas.style, { width: `${String(w)}px`, height: `${String(h)}px` })
     this.canvas.getContext('2d')?.drawImage(picture, 0, 0)
@@ -56,21 +74,6 @@ class Seen implements PageOut {
     const r = this.canvas.getBoundingClientRect()
     return r.width > 0 ? { x: r.left + (x / this.is.w) * r.width, y: r.top + (y / this.is.w) * r.width } : null
   }
-  /** Something was pressed there: what is under it gives way, as water does. */
-  presses(x: number, y: number): void {
-    const [drop, r] = [document.createElement('i'), this.canvas.getBoundingClientRect()]
-    const k = r.width / this.is.w
-    drop.style.cssText = `position:absolute;left:${String(x * k)}px;top:${String(y * k)}px;width:220px;height:220px;margin:-110px;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side, rgb(125 104 236 / .34), rgb(125 104 236 / .16) 58%, rgb(125 104 236 / 0))`
-    this.el.append(drop)
-    const goes = drop.animate(
-      [
-        { transform: 'scale(.12)', opacity: 1 },
-        { transform: 'scale(1)', opacity: 0 },
-      ],
-      { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)' },
-    )
-    goes.addEventListener('finish', () => drop.remove())
-  }
 }
 
 const pages = new Map<string, Seen>()
@@ -79,31 +82,80 @@ const a: Going = { over: false, cut: false }
 type Cues = Readonly<Record<string, readonly [id: string, x: number, y: number]>>
 const to = (id: string, x: number, y: number) => herTo(() => pages.get(id)?.at(x, y) ?? null)
 
+const there = (): Browser => {
+  const browser = browserNow()
+  if (!browser) throw new Error('Nobody mounted the browser')
+  return browser
+}
+/** Pages that are known before they are here: what one may mean by what one writes. */
+let known: readonly (Known & { url: string })[] = []
+const pictureOf = (src: string): HTMLElement => {
+  const el = new Image()
+  el.src = src
+  el.style.cssText = 'display:block;object-fit:cover;object-position:0 0'
+  return el
+}
+const seenOf = (page: Known): Seen => {
+  const is = pages.get(page.id) ?? new Seen(page, (...all) => outside.told(...all))
+  pages.set(page.id, is)
+  return is
+}
+
 /** What whoever drives the real browser can say here. */
 export const outside = {
   told: (() => undefined) as Told,
-  room: () => {
-    const r = opensBrowser().piece('view').getBoundingClientRect()
-    return { w: r.width, h: r.height }
+  begins(all: typeof known): void {
+    known = all
+    drives({
+      goes: (text) => {
+        const is = known.find(({ address }) => address === text)
+        if (is) outside.told('goes', is.id, 0, 0)
+        return seenOf(is ?? { id: 'none', title: text, address: text, icon: markOf('?', '#8a8794') })
+      },
+      offers: (text): readonly Offer[] => {
+        const words = text.toLowerCase().split(/\s+/u).filter(Boolean)
+        return known
+          .filter(({ title, address }) => words.every((one) => `${title} ${address}`.toLowerCase().includes(one)))
+          .map(({ title, address, icon, still }) => ({
+            title,
+            address,
+            icon,
+            ...(still && { shows: () => pictureOf(still) }),
+          }))
+      },
+      orders: (id, order) => outside.told('order', id, JSON.stringify(order), 0),
+      reads: (file) => outside.told('reads', file, 0, 0),
+      knows: () => ({}),
+      touched: () => outside.told('touched', '', 0, 0),
+      asks: (text) => outside.told('asks', text, 0, 0),
+      talks: () => outside.told('talks', '', 0, 0),
+      ends: () => outside.talks(false),
+    })
   },
-  opens(page: Pick<PageOut, 'id' | 'title' | 'address'>, isBehind = false): void {
-    const is = pages.get(page.id) ?? new Seen(page, (...all) => outside.told(...all))
-    pages.set(page.id, is)
-    opensBrowser().opens(is, isBehind)
-  },
+  room: () => there().roomOf(),
+  open: () => there().open(),
+  close: () => there().close(),
+  withHer: () => there().withHer(),
+  alone: () => there().alone(),
+  sees: (view: 'one' | 'side' | 'all') => there().sees(view),
+  opens: (page: Omit<PageOut, 'el'>, isBehind = false) => there().opens(seenOf(page), isBehind),
   frame: (id: string, jpeg: string, w: number, h: number) => pages.get(id)?.shows(jpeg, w, h),
-  shows: (id: string) => opensBrowser().shows(id),
-  stands: (ids: readonly string[]) => opensBrowser().stands(ids),
-  shuts: (id: string) => opensBrowser().shuts(id),
-  notes: (id: string, says: string) => opensBrowser().notes(id, says),
-  address: (text: string) => opensBrowser().types(text),
-  /** Where a tab, or the address, is: for her to go to. */
+  shows: (id: string) => there().shows(id),
+  stands: (ids: readonly string[]) => there().stands(ids),
+  shuts: (id: string) => there().shuts(id),
+  notes: (id: string, says: string) => there().notes(id, says),
+  /** What is known of it now: all that is told of a page is told by this. */
+  knows: (id: string, some: Parameters<Browser['tells']>[1]) => there().tells(id, some),
+  files: (all: readonly FileOut[]) => there().files(all),
+  /** Something was said of the pages: it is done, and what is to be answered is what comes back. */
+  said: (text: string) => there().hears(text)?.does() ?? null,
+  address: (text: string) => there().types(text),
+  /** By a tab, or the address: for her to go to. */
   at(what: string): void {
-    const browser = opensBrowser()
-    const el = what === 'address' ? browser.piece('address') : browser.tabOf(what)
+    const el = what === 'address' ? there().piece('address') : there().tabOf(what)
     herTo(() => {
       const r = el?.getBoundingClientRect()
-      return r && r.width > 0 ? { x: r.left + Math.min(90, r.width / 2), y: r.top + r.height / 2 } : null
+      return r && r.width > 0 ? { x: r.left + Math.min(20, r.width / 2), y: r.bottom - 2 } : null
     })
   },
   works: (says: string) => hers('check', says, { at: now().her?.at ?? null }),
@@ -122,18 +174,23 @@ export const outside = {
     if (on) hers('listen', 'is listening')
     else set({ her: null })
   },
-  presses: (id: string, x: number, y: number) => pages.get(id)?.presses(x, y),
+  gives(id: string, x: number, y: number): void {
+    const at = pages.get(id)?.at(x, y)
+    if (at) there().gives(at.x, at.y)
+  },
   yours(name: string, short: string, label: string | null): void {
-    opensBrowser().isYours(true)
-    const acts = label === null ? [] : [{ label, run: () => outside.told('key', 'goes-on', label, 0) }]
+    there().isYours(true)
+    const acts = label === null ? [] : [{ label, run: () => outside.told('goes-on', label, 0, 0) }]
     hers('wait', '', { name, short, acts })
   },
-  hers: () => opensBrowser().isYours(false),
+  hers: () => there().isYours(false),
   hears: (id: LineId) => hears(id, a),
   tells: (id: LineId, cues: Cues = {}) =>
     tells(id, a, Object.fromEntries(Object.entries(cues).map(([word, at]) => [word, () => to(...at)]))),
   writes: (text: string) => writes(text, a),
+  rests: () => set({ her: null }),
+  /** She puts the light out, or on. */
+  light: (is: 'light' | 'dark') => chooseLight(is),
   listens: () => hers('listen', 'is listening'),
   notesDown: note,
-  closes,
 }

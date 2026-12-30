@@ -13,7 +13,10 @@ import vega from '../images/stay/vega.webp'
 import common from './common.css?inline'
 import listed from './list.css?inline'
 import placed from './places.css?inline'
-import { Site } from './site.ts'
+import type { Offer } from '../../src/next/browser/driver.ts'
+import { MORE, moreOf } from './more.ts'
+import { isKept, known } from './orders.ts'
+import { markOf, Site } from './site.ts'
 
 export type StayId = 'mill' | 'alta' | 'vega'
 export interface Stay {
@@ -131,7 +134,7 @@ const DAYS = Array.from({ length: 31 }, (_, i) => i + 1)
 /** The first of that month is a Friday. */
 const FIRST = 5
 const list = `
-  <header><b>StayNear</b><span>Valdoro, near Mill Street</span><button type="button" class="when">Which nights?</button><span>1 person</span></header>
+  <header><b>StayNear</b><button type="button" class="near">Valdoro, near Mill Street</button><button type="button" class="when">Which nights?</button><span>1 person</span></header>
   <div class="month"><div>${DAYS.map((d) => `<button type="button" data-day="${String(d)}"${d === 1 ? ` style="grid-column:${String(FIRST)}"` : ''}>${String(d)}</button>`).join('')}</div></div>
   <main>
     <aside><h2>Only show</h2>
@@ -144,7 +147,11 @@ const list = `
   <div class="cookies"><p>We and 214 partners would like to follow you around.</p><button type="button">Accept all</button><button type="button" class="needed">Only what’s needed</button></div>`
 
 function listPage(): Site {
-  const site = new Site({ id: 'list', title: 'StayNear', address: 'staynear.example' }, common + listed, list)
+  const site = new Site(
+    { id: 'list', title: 'StayNear', address: 'staynear.example', icon: ICONS.list },
+    common + listed,
+    list,
+  )
   const only = new Set<string>()
   const counts = () => {
     let many = 0
@@ -260,31 +267,55 @@ const pageOf = ({ id, name, picture, price }: Stay): string => {
 }
 function placePage(stay: Stay): Site {
   const address = `${stay.name.toLowerCase().replaceAll(' ', '-')}.example`
-  const site = new Site({ id: stay.id, title: stay.name, address }, common + placed, pageOf(stay))
+  const site = new Site({ id: stay.id, title: stay.name, address, icon: ICONS[stay.id] }, common + placed, pageOf(stay))
   site.on('.to-book', () => site.at('.book').scrollIntoView({ behavior: 'smooth', block: 'start' }))
   return site
 }
 
+const ICONS: Readonly<Record<'list' | StayId, string>> = {
+  list: markOf('S', '#0d6b62'),
+  mill: markOf('M', '#365442'),
+  alta: markOf('C', '#c0532f'),
+  vega: markOf('V', '#14171f', '#ff6a5c'),
+}
+/** What one may mean by what is written so far; with nothing written, where one may begin. */
+export function offersOf(text: string): readonly Offer[] {
+  const is = text.trim().toLowerCase()
+  const ids = ['list', ...Object.keys(STAYS), ...MORE]
+  return ids
+    .map(pageAt)
+    .filter(({ title, address }) => address.includes(is) || title.toLowerCase().includes(is))
+    .toSorted((a, b) => Number(isKept(b.id)) - Number(isKept(a.id)))
+    .map((site) => ({
+      title: site.title,
+      address: site.address,
+      icon: site.icon,
+      isKept: isKept(site.id),
+      shows: () => site.still(),
+    }))
+}
 /** An address nobody made a page for: it is said, and there is a way to where there is one. */
 export function nowhere(address: string): Site {
   const page = `<div class="alta nowhere"><h2>There is no page here</h2><p>This is a simulation, and its web has four pages. <a href="#" data-to="list">Go to staynear.example</a></p></div>`
-  return new Site({ id: 'nowhere', title: 'No page', address }, common + placed, page)
+  return new Site({ id: 'nowhere', title: 'No page', address, icon: markOf('?', '#8a8794') }, common + placed, page)
 }
 /** What is meant by what one writes where the address is: one of its pages, by its address or its name. */
 export function pageAt(text: string): Site {
   const is = text.toLowerCase().replace(/^(?:https?:\/\/)?(?:www\.)?/u, '')
-  if (/^list$|staynear|hotels?\b|somewhere to stay/u.test(is)) return siteOf('list')
   const isMeant = ({ id, name }: Stay) =>
     is === id || is.includes(name.toLowerCase()) || is.startsWith(siteOf(id).address)
   const stay = Object.values(STAYS).find(isMeant)
-  return stay ? siteOf(stay.id) : nowhere(text)
+  if (stay) return siteOf(stay.id)
+  const more = MORE.map(moreOf).find((site) => site !== null && (is === site.id || is.startsWith(site.address)))
+  if (more) return known(more)
+  return /^list$|staynear|hotels?\b|somewhere to stay/u.test(is) ? siteOf('list') : nowhere(text)
 }
 /** Each page as it was left: a page is opened once, and gone back to. */
 const open = new Map<string, Site>()
 export function siteOf(id: 'list' | StayId): Site {
   const was = open.get(id)
   if (was) return was
-  const site = id === 'list' ? listPage() : placePage(STAYS[id])
+  const site = known(id === 'list' ? listPage() : placePage(STAYS[id]))
   open.set(id, site)
   return site
 }

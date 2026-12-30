@@ -2,7 +2,7 @@
 // the person touches the page it is theirs, and she waits until it is given back. A real browser is driven by the same few acts.
 import { herTo, hers, note } from '../../src/next/self/acts.ts'
 import { now } from '../../src/next/self/store.ts'
-import type { Browser } from '../../src/next/self/things/browser.ts'
+import type { Browser } from '../../src/next/browser/browser.ts'
 import type { Point } from '../../src/next/self/types.ts'
 import { check, pause, until, type Going } from '../self-act.ts'
 import type { Site } from './site.ts'
@@ -13,6 +13,10 @@ export const page = { isYours: false, isHers: false, says: 'is looking' }
 const middle = (el: Element): Point | null => {
   const r = el.getBoundingClientRect()
   return r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null
+}
+const cornerOf = (el: Element): Point | null => {
+  const r = el.getBoundingClientRect()
+  return r.width > 0 ? { x: r.right - Math.min(10, r.width / 5), y: r.bottom + 4 } : null
 }
 /** What she is doing there: said by her name, with her on the page. */
 export function works(says: string, at: Element | null = null): void {
@@ -96,14 +100,22 @@ export class Hand {
     await pause(ms, this.a)
   }
   async pushes(site: Site, what: string): Promise<void> {
-    await this.over(site, what)
+    // First by its corner, so that what it says is read; and then on it.
     await this.turn()
     const el = site.at(what)
+    herTo(() => cornerOf(el))
+    await pause(460, this.a)
+    await this.turn()
+    const at = middle(el)
+    herTo(() => middle(el))
+    await pause(150, this.a)
+    if (at) this.browser.gives(at.x, at.y)
     el.toggleAttribute('data-down', true)
     await pause(130, this.a).finally(() => el.removeAttribute('data-down'))
     page.isHers = true
     el.click()
     page.isHers = false
+    herTo(() => cornerOf(el))
     await pause(360, this.a)
   }
   /** She goes along it as she reads, and it is lit behind her. */
@@ -120,7 +132,8 @@ export class Hand {
       const line =
         k < 1 && first !== last ? (el.getClientRects()[Math.floor(k * el.getClientRects().length)] ?? last) : last
       const along = first === last ? k : (k * el.getClientRects().length) % 1
-      return { x: line.left + line.width * (k === 1 ? 1 : along) + 6, y: line.top + line.height / 2 }
+      // Under the line, and not on it: it is read by the person too.
+      return { x: line.left + line.width * (k === 1 ? 1 : along), y: line.bottom + 7 }
     })
     el.style.setProperty('--reads', `${String(ms)}ms`)
     el.toggleAttribute('data-lit', true)
