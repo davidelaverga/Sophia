@@ -150,7 +150,10 @@ vec4 one(vec2 uv){
   vec3 ro=vec3(0,1.42,8.6), at=vec3(0,.985,0); vec3 f=normalize(at-ro), r=normalize(cross(f,vec3(0,1,0))), u=cross(r,f);
   vec3 rd=normalize(f*7.55+r*uv.x+u*uv.y);
   float t=7.4; vec2 m=vec2(0.); bool hit=false;
-  for(int i=FROM;i<90;i++){ m=map(ro+rd*t); if(m.x<.0008){ hit=true; break; } t+=m.x*.80; if(t>10.4) break; }
+  // Drawn plainly, once for each dot, its edge has no steps either: a way that goes by it is the more of it the nearer it went.
+  float wide=2.36*8.6/7.55/uRes.y, over=1.; vec4 by=vec4(1e3,0.,0.,0.);
+  for(int i=FROM;i<90;i++){ m=map(ro+rd*t); if(m.x<.0008){ hit=true; break; } if(m.x<by.x) by=vec4(m,t,0.); t+=m.x*.80; if(t>10.4) break; }
+  if(!hit&&uAA<2&&by.x<wide){ hit=true; m=by.xy; t=by.z; over=1.-by.x/wide; }
   float voice=uBody.z;
   if(!hit&&rd.y>=0.) return vec4(0.);
   vec3 p=ro+rd*(hit?t:-ro.y/rd.y), n=hit?nor(p):vec3(0,1,0);
@@ -181,7 +184,7 @@ vec4 one(vec2 uv){
   if(id<1.5) c+=lin(uSkin)*vec3(1.,.55,.45)*fr*.35*oc;
   if(id>4.5&&id<5.5){ vec2 e=vec2(abs(h.x)-.15,h.y-1.262); vec2 q=vec2(h.x-sign(h.x)*.15+.011,e.y-.021)/vec2(.0112,.0132); c=mix(c,vec3(1.),smoothstep(1.15,.85,length(q))*(1.-uFace.x)); }
   c=1.-exp(-c*1.62); c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.06); c=pow(clamp(c,0.,1.),vec3(1./2.2));
-  return vec4(c,1.);
+  return vec4(c,1.)*over;
 }
 void main(){
   vec4 s=vec4(0.); int n=uAA;

@@ -27,6 +27,18 @@ that is typed never moves it. Nothing of the picture is kept or sent.
 
 ## The sun
 
-The room's light is worked out beforehand with the sun in one place. It is now worked out with it in three: early, at noon and late (`tools/room-set/solid.py`,
-`sun=`), and at any hour the day is between the two nearest (`map/set/sun.ts`, `solid.ts`). It is mixed before the room is seen, and again every ten minutes, in which
-it goes less than a twentieth: nobody sees it move. The two others are asked for only when their hour is near, and where they can't be had it is noon's all day.
+The room's light is worked out beforehand with the sun in one place. It is now worked out with it in five, from early to late (`tools/room-set/solid.py`, `sun=`,
+and `pack.py`, `as=`), and the room has the one of the hour (`map/set/sun.ts`, `solid.ts`). What it lights has an edge, so a mix of two is seen twice: in the
+library there were two lamps in the shade all morning. So the light is in one of its places and goes to the next in half an hour, half way between them, a
+fifteenth every two minutes: nobody sees it move, and hardly anyone sees it on its way. The first is set before the room is seen. Only the one of the hour is
+asked for besides noon's; where it can't be had it is noon's.
+
+| Place | Hour | `sun=` |
+|---|---|---|
+| early | 7:30 | 222, 1.5 |
+| morning | 9:45 | 227.2, 1.66 |
+| noon | 12:00 | 232.5, 1.75 (the room's own) |
+| afternoon | 14:30 | 237.8, 1.62 |
+| late | 17:00 | 243, 1.4 |
+
+A new room needs the four besides its own, each with and without `wall`.

@@ -167,7 +167,7 @@
     0 2px 26px rgb(52 24 18 / 0.55);
 }
 .room-stage:is([data-wood='ash'], [data-wood='garden'], [data-clear]) {
-  --vn-color-chalk: #2a2024;
+  --vn-color-chalk: #160f12;
   --vn-shadow-chalk-mark: none;
   --vn-shadow-chalk: none;
 }

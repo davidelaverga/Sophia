@@ -63,8 +63,8 @@ interface Follows {
   stop: () => void
 }
 
-/** So often the sun is seen to have gone on: in that time it goes less than anyone sees (sun.ts). At night there is none. */
-const SUN_EACH = 600_000
+/** So often it is seen whether the sun has gone on: in that time it goes less than anyone sees (sun.ts). At night there is none. */
+const SUN_EACH = 120_000
 function sunGoesOn() {
   if (nightNow()) return
   for (const building of neededFor(officeOf(roomHere())))
@@ -102,6 +102,7 @@ function follow(el: Element, box: () => Box): Follows {
       .catch(() => undefined)
   }
   look()
+  sunGoesOn()
   const sun = setInterval(sunGoesOn, SUN_EACH)
   const still = el instanceof HTMLElement ? looking(el) : null
   const views = asSaid(el)

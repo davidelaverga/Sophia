@@ -217,6 +217,7 @@ uniform vec4 u_sheet;
 uniform float u_time3;
 uniform vec4 u_voices[${String(VOICES)}];
 uniform vec4 u_chairs[${String(CHAIRS_AT)}];
+uniform float u_seats;
 /** How far it is into the night, 0…1; and what her light is now. */
 uniform float u_dark;
 uniform vec3 u_herself;
@@ -291,6 +292,54 @@ float skylight() {
   float bar = u_size.x < 761.0 ? 92.0 : 56.0, down = u_size.y - gl_FragCoord.y / u_px;
   return smoothstep(bar * 3.4, bar * 0.6, down) * (1.0 - u_dark) * clamp(u_gives.x * 1.4, 0.0, 1.0);
 }
+/** A round thing between a place and the light, so far from there: softer the farther off it is, and less. */
+float behindOf(vec3 to, float r, vec3 light) {
+  float t = dot(to, light), off = length(to - light * t), soft = 0.06 + 0.3 * max(t, 0.0);
+  return smoothstep(r + soft, max(r - soft, 0.0), off) * smoothstep(0.0, r, t) / (1.0 + 0.8 * t * t);
+}
+/** What is left of the light where something stands in it, or close by (docs/plans/room-shade.md): the light that was worked out for the room is a whole sky's,
+    which gives hardly any shade, and whoever sits there is not in it. */
+float unshaded() {
+  bool is_floor = v_at.z < 0.012, is_top = abs(v_at.z - u_table) < 0.004 && dot(v_at.xy, v_at.xy) < 3.3, is_chair = u_seats > 0.5;
+  if (!is_floor && !is_top && !is_chair) {
+    // The board stands before the wall, and its shade is on that, under it and a little to its right.
+    if (dot(v_at.xy, v_at.xy) < 16.0 || v_at.y < BOARD.x + 0.02 || isRound()) return 1.0;
+    vec2 off = max(abs(vec2(v_at.x - 0.07, v_at.z - BOARD.y + 0.13)) - vec2(BOARD.z, BOARD.w) * 0.5, 0.0);
+    return 1.0 - 0.5 * exp(-dot(off, off) / 0.045) * (1.0 - 0.4 * u_dark);
+  }
+  // By day it comes from the window, over the left shoulder, and on the table from behind whoever sits there too, where the board and the garden are; and at
+  // night from the lamps, over the table.
+  float lamps = u_gives.y / (u_gives.x + u_gives.y + 0.001);
+  vec3 light = normalize(mix(normalize(vec3(-0.5, -0.56, 0.8)), normalize(vec3(0.0, 0.0, 2.7) - v_at), lamps));
+  float left = 1.0;
+  // The garden's three trees, each in its pot (tools/room-set/looks.py).
+  if (is_floor && u_leafy > 0.0)
+    for (int i = 0; i < 3; i++) {
+      vec2 pot = (i == 0 ? vec2(3.665, 3.021) : i == 1 ? vec2(-3.639, 3.053) : vec2(4.656, 1.161)) - v_at.xy;
+      left *= 1.0 - max(0.6 * smoothstep(0.56, 0.17, length(pot)), 0.34 * behindOf(vec3(pot, 1.7), 0.5, light));
+    }
+  if (!is_top) {
+    vec2 on = v_at.xy + light.xy * (u_table - v_at.z) / light.z;
+    float soft = 0.1 + 0.5 * max(u_table - v_at.z, 0.0);
+    left *= 1.0 - 0.46 * smoothstep(1.78 + soft, 1.78 - soft, length(on)) * step(v_at.z, u_table);
+  }
+  for (int i = 0; i < ${String(CHAIRS_AT)}; i++) {
+    float who = 1.0 - u_chairs[i].z, there = 1.0 - u_chairs[i].w;
+    vec3 seat = vec3(u_chairs[i].xy * (${String(CHAIR_AT)} - ${String(TUCKED)} * u_chairs[i].z), 0.5) - v_at;
+    if (is_floor) left *= 1.0 - there * max(0.6 * smoothstep(0.52, 0.2, length(seat.xy)), 0.5 * behindOf(seat, 0.36, light));
+    if (who <= 0.0) continue;
+    vec3 body = vec3(u_chairs[i].xy * 2.0, 0.86) - v_at;
+    // On the table and on their own chair it is darkest right by them.
+    float by = max(length(vec3(body.xy, max(abs(body.z) - 0.24, 0.0))) - 0.23, 0.0);
+    if (is_top) {
+      vec3 back = normalize(vec3(0.0, 5.4, 3.0) - v_at);
+      float thrown = max(behindOf(body, 0.25, back), behindOf(body + vec3(0.0, 0.0, 0.42), 0.21, back)) * (1.0 - 0.45 * u_dark);
+      left *= 1.0 - who * max(0.6 * exp(-by / 0.13), 0.38 * thrown);
+    }
+    if (is_chair) left *= 1.0 - who * 0.72 * exp(-by / 0.12);
+  }
+  return left;
+}
 float paper() { return mix(0.8 + 0.2 * clamp(u_gives.x * 1.2, 0.0, 1.0), 0.16, u_dark); }
 void main() {
   // Between one part of the wall and the next there is nothing.
@@ -315,16 +364,14 @@ void main() {
   float away = u_soft * 2.6;
   vec3 hue = lin(u_herself) / max(max(lin(u_herself).r, lin(u_herself).g), lin(u_herself).b);
   vec3 her = mix(vec3(1.0), hue, 0.3 + 0.35 * u_gives.z) * u_gives.z;
-  // Where a chair isn't, its shadow isn't either: the light there is that of the floor behind it; and it has one where it is.
-  float gone = 0.0, under = 0.0;
+  // Where a chair isn't, its shadow isn't either: the light there is that of the floor behind it.
+  float gone = 0.0;
   vec2 behind = vec2(0.0);
   if (v_at.z < 0.012 && u_open == 0.0 && u_bare.x < ALL_PAPER)
     for (int i = 0; i < ${String(CHAIRS_AT)}; i++) {
       vec2 its = u_chairs[i].xy * ${String(CHAIR_AT)}, by = v_at.xy - its;
       float is = max(smoothstep(0.0, 0.5, u_chairs[i].z), u_chairs[i].w) * smoothstep(0.7, 0.42, length(by));
       if (is > gone) { gone = is; behind = u_chairs[i].xy; }
-      by += u_chairs[i].xy * u_chairs[i].z * ${String(TUCKED)};
-      under = max(under, u_chairs[i].z * (1.0 - u_chairs[i].w) * exp(-dot(by, by) * 9.0));
     }
   vec2 on_wall = vec2(at_in.x, at_in.y / STRIP);
   float fine = u_fine * step(at_in.y, STRIP);
@@ -358,7 +405,8 @@ void main() {
     vec3 by = v_at - u_her3;
     light += her * hue * u_away * 0.55 / (0.32 + dot(by, by) * 1.5);
   }
-  light *= 1.0 - 0.62 * under;
+  float left = mix(unshaded(), 1.0, u_open);
+  light *= left;
   // A screen that has the board lights what is by it in its own colour: a little, and more at night, when it is what there is.
   if (u_screen.a > 0.0) {
     vec3 off = v_at - vec3(clamp(v_at.x, -2.2, 2.2), BOARD.x, BOARD.y);
@@ -396,13 +444,6 @@ void main() {
     float along = max(dot(way, back), 0.0), off = length(way - back * along) / (0.2 + 0.09 * along);
     float grazes = 0.10 + 0.9 * pow(1.0 - abs(to.z), 4.0);
     // And the board before it, softly: the farther off it is, the less sharp.
-    // Whoever sits at it is between the light and the wood before them.
-    float shades = 0.0;
-    for (int i = 0; i < ${String(CHAIRS_AT)}; i++) {
-      vec2 by = v_at.xy - u_chairs[i].xy * 1.98;
-      shades += (1.0 - u_chairs[i].z) * exp(-dot(by, by) * 5.2);
-    }
-    c *= 1.0 - 0.5 * min(shades, 1.0) * (1.0 - u_open);
     float any = givenAt(length(v_at.xy), u_gives_back), is_clear = givenAt(length(v_at.xy), u_gives_back - 1.0);
     if (back.y > 0.0 && any > 0.0) {
       vec3 there = v_at + back * ((BOARD.x - v_at.y) / back.y);
@@ -431,6 +472,8 @@ void main() {
       float gone = u_voices[i].w, ring = (length(by) - 0.16 - gone * 1.15) / 0.075;
       lit += step(0.001, gone) * u_voices[i].z * exp(-ring * ring) * (1.0 - gone) * smoothstep(0.0, 0.18, gone) * 0.8;
     }
+    // Right by whoever sits there it gives less back too: they are what is over it.
+    c *= mix(1.0, left, 0.75);
     c += (1.0 - u_soft) * lit * (0.25 + c) * mix(vec3(1.0), lin(u_you) / lin(u_you).r, 0.8) * 1.9;
   }
   c += u_ring.y * exp(-pow((u_ring.x - off) / 0.24, 2.0)) * mix(vec3(1.0), hue, 0.55) * (0.1 + 0.7 * c);
@@ -561,7 +604,7 @@ void main() {
   float turned = clamp((at.x - 0.5) * 3.6, -1.0, 1.0);
   float window = turned * v_lit.y * u_day_in, hers = pow(max(turned * v_lit.x + 0.12, 0.0), 1.3);
   colour.rgb *= 1.0 + vec3(0.17, 0.14, 0.09) * window;
-  colour.rgb *= 1.0 - 0.3 * smoothstep(0.66, 0.95, at.y);
+  colour.rgb *= 1.0 - 0.42 * smoothstep(0.64, 0.95, at.y);
   colour.rgb *= mix(vec3(1.0), u_screen.rgb * 1.08, u_screen.a * mix(0.2, 0.34, u_dark));
   colour.rgb += u_her_light * hers * (0.12 * colour.a + 0.34 * colour.rgb);
   if (colour.a < 0.01) discard;
