@@ -24,7 +24,11 @@ export function answersInRoom(): () => void {
     const now = herNow()
     const [isGlad, runs] = [now.glad > glad, now.works > 0 ? 'thinks' : null] as const
     glad = now.glad
-    scene.feels(feelingOf(now.lost || (now.troubled && now.works === 0) ? 'stuck' : 'rest', now.near, false, runs), runs, PALE[now.near])
+    scene.feels(
+      feelingOf(now.lost || (now.troubled && now.works === 0) ? 'stuck' : 'rest', now.near, false, runs),
+      runs,
+      PALE[now.near],
+    )
     if (isGlad) scene.rings()
     const [before, is] = [was, answerOf(now, isGlad)]
     was = is

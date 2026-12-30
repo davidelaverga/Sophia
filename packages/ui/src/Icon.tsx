@@ -179,7 +179,9 @@ const PATHS: Record<IconName, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
   // What Sophia keeps in writing, and that she keeps none.
-  notes: <path d="M12.5 5H7a1.8 1.8 0 0 0-1.8 1.8v10.4A1.8 1.8 0 0 0 7 19h10.2a1.8 1.8 0 0 0 1.8-1.8V12M17.6 4.6l1.9 1.9-6.6 6.6-2.6.7.7-2.6z" />,
+  notes: (
+    <path d="M12.5 5H7a1.8 1.8 0 0 0-1.8 1.8v10.4A1.8 1.8 0 0 0 7 19h10.2a1.8 1.8 0 0 0 1.8-1.8V12M17.6 4.6l1.9 1.9-6.6 6.6-2.6.7.7-2.6z" />
+  ),
   notesOff: (
     <>
       <path d="M12.5 5H7a1.8 1.8 0 0 0-1.8 1.8v10.4A1.8 1.8 0 0 0 7 19h10.2a1.8 1.8 0 0 0 1.8-1.8V12M17.6 4.6l1.9 1.9-6.6 6.6-2.6.7.7-2.6z" />

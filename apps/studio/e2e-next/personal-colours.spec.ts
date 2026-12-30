@@ -123,13 +123,14 @@ test('many opened one after the other, and changed at once: the page is never qu
   expect(quickest).toBeLessThan(6)
 })
 
+/** One side of a card, seen from where it is turned to. */
+const side = (turned: number, colour: string): string =>
+  `<div style="position:absolute;inset:0;backface-visibility:hidden;transform:rotateY(${String(turned)}deg);background:${colour}"></div>`
 test('of a card it is the side one sees, whichever way it is turned', async ({ context }) => {
   const page = await open(context, 'self=table')
   await send(page, 'Which paint is safe for him?')
   await expect(now(page).last()).toContainText('no paint on the teeth', LONG)
   await done(page)
-  const side = (turned: number, colour: string) =>
-    `<div style="position:absolute;inset:0;backface-visibility:hidden;transform:rotateY(${String(turned)}deg);background:${colour}"></div>`
   const card = (turned: number) =>
     `<div ${TALL}position:relative;transform-style:preserve-3d;transform:rotateY(${String(turned)}deg)">${side(180, '#2f62c8')}${side(0, '#fff')}</div>`
   // Its written side is white, with the picture behind it.
