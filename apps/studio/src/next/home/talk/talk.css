@@ -103,6 +103,10 @@
   font-size: var(--self-text-label);
   animation: ht-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes) backwards;
 }
+/* As a talk breaks off she comes up from between its buttons: the words are there once she has gone by, and not under her. */
+.ht:not([data-talks]) .ht-says:is([data-is='stuck'], [data-is='yours'], [data-is='stopped']) {
+  animation-delay: var(--vn-motion-duration-piece);
+}
 .ht :is(.ht-says, .ht-said) p {
   margin: 0;
   color: inherit;
@@ -466,9 +470,10 @@
   .ht .ht-acts button {
     transition: none;
   }
-  .ht-says,
+  .ht .ht-says,
   .ht-said,
   .ht-made {
     animation-duration: 0s;
+    animation-delay: 0s;
   }
 }

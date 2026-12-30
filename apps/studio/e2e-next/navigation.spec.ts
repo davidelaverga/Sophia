@@ -38,7 +38,8 @@ test('her mark, the three places and the account are where they were on every pa
   for (const path of ['/personal', '/work', '/work/tasks', `${IN}/work`, `${IN}/studio`]) {
     await page.goto(at(path))
     await expect(places(page)).toBeVisible()
-    await expect.poll(where, { message: path }).toEqual(home)
+    // A room that is drawn without a graphics card takes its time to come.
+    await expect.poll(where, { message: path, timeout: 20_000 }).toEqual(home)
   }
 })
 

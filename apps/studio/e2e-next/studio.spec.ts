@@ -338,15 +338,14 @@ test('the simulated parts say so on screen, and the room keeps its way in', asyn
   const page = await open(context)
   await expect(loop(page).getByText('Simulated', { exact: true })).toBeVisible()
   await expect(loop(page)).toContainText('comes from a recorded map')
-  await expect(page.getByRole('button', { name: 'Join the call' }).first()).toBeVisible()
-  await page.getByRole('tab', { name: 'Converse' }).click()
+  await expect(page.getByRole('button', { name: /^Join the call/ }).first()).toBeVisible()
+  await page.getByRole('tab', { name: /^Room/ }).click()
   await expect(loop(page)).toHaveCount(0)
-  // Two lenses are offered and two are drawn: Explore is not in the bar at all, hidden or otherwise.
+  // The room and the design are offered, and no more: nothing hidden is in the bar.
   await expect(page.getByRole('tab')).toHaveCount(2)
-  await expect(page.getByRole('tab', { name: 'Build' })).toBeVisible()
   await expect(page.locator('#lens-explore')).toHaveCount(0)
-  // The key the Build tab names is the key that opens it.
-  await page.getByRole('tab', { name: 'Converse' }).blur()
+  // The key that the design's name shows is the key that opens it.
+  await page.getByRole('tab', { name: /^Room/ }).blur()
   await page.keyboard.press('2')
   await expect(loop(page)).toBeVisible()
 })

@@ -35,6 +35,24 @@ const herTo = (page: Page, name: string) =>
     return Math.hypot(x, y)
   }, name)
 const PLACE = '.ht-place'
+/** From here until the talk is gone: how near she comes to her place, and how much is seen of where one writes. */
+const seenUntilGone = (page: Page) =>
+  page.evaluate(
+    (is) =>
+      new Promise<{ near: number; field: number }>((done) => {
+        let [near, field] = [Infinity, 0]
+        const look = () => {
+          const [her, one] = ['.ht-her', is].map((at) => document.querySelector(at)?.getBoundingClientRect())
+          const box = document.querySelector('.ht-field')
+          if (!her || !one || !box) return done({ near, field })
+          near = Math.min(near, Math.hypot(her.x - one.x - one.width / 2, her.y - one.y - one.height / 2))
+          field = Math.max(field, Number(getComputedStyle(box).opacity))
+          requestAnimationFrame(look)
+        }
+        look()
+      }),
+    PLACE,
+  )
 /** Whether all of it is seen: in the window, under its bar, and over what is said. */
 const inSight = (page: Page, name: string) =>
   page.evaluate((is) => {
@@ -131,8 +149,10 @@ test('hung up as she reads, she is back at once, nothing is left lit, and no fie
   await expect(spoken(page)).toHaveCount(1, { timeout: 20_000 })
   await page.getByRole('button', { name: 'Hang up' }).click()
   await expect(spoken(page)).toHaveCount(0)
-  await expect.poll(() => herTo(page, PLACE)).toBeLessThan(4)
-  await expect(page.locator('.ht-field')).toHaveCSS('opacity', '0')
+  // She is there for a moment, and the talk goes with her: it is looked at all along, and not now and then.
+  const { near, field } = await seenUntilGone(page)
+  expect(near).toBeLessThan(4)
+  expect(field).toBe(0)
   await expect(home(page).locator('.hb-lead h2')).toBeVisible({ timeout: 9000 })
 })
 

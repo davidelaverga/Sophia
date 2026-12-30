@@ -34,3 +34,16 @@ One rule: **it comes out of the foot of the place one is in, as a drop, and goes
 - One thing at a time. That there is a newer Sophia, or that Google isn't connected, goes back in while something else is said.
 
 That Google isn't connected was a card in the corner from the first moment, whatever one did. Now it is said once, when a way or a place is made without it. After that the button is on the thing that lacks it.
+
+### The ink in the 3D room, measured on 30 December
+
+On the computer it is made on, with six people in the call, in a window of 1600 by 900. One picture is long as it begins, for the other light of the room is made then.
+
+| | Pictures a second | The longest |
+| --- | --- | --- |
+| Personal, to dark and back | 101 to 103 | 65 and 31 ms |
+| The room, to dark and back | 100 to 101 | 106 and 113 ms |
+| Personal, with the processor four times slower | 97 | 106 ms |
+| The room, with the processor four times slower | 53 | **1 second, once, as it ends** |
+
+That second is still to be taken out: a weak device would stop in the middle of the change.
