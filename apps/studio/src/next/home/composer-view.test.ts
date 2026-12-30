@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  canSend,
+  FIELD_NAME,
+  IDLE,
+  keyAction,
+  lengthOfWords,
+  MOST,
+  offersPersonal,
+  offersTryAgain,
+  overBy,
+  SCOPE_LINE,
+  statusWords,
+  type Phase,
+} from './composer-view.ts'
+
+describe('the composer’s words', () => {
+  it('names the field and says who sees what is written', () => {
+    assert.equal(FIELD_NAME, 'Message Sophia')
+    assert.equal(SCOPE_LINE, 'private to you')
+  })
+
+  it('says something for every phase but rest, and a failure keeps the text in words', () => {
+    assert.equal(statusWords(IDLE), null)
+    assert.equal(statusWords({ kind: 'sending' }), 'Sending…')
+    assert.match(statusWords({ kind: 'sent' }) ?? '', /^Sent\./)
+    assert.match(statusWords({ kind: 'failed', why: 'unsent' }) ?? '', /still here/)
+    assert.match(statusWords({ kind: 'failed', why: 'unconfirmed' }) ?? '', /may have been sent/)
+    assert.match(statusWords({ kind: 'failed', why: 'unconfirmed' }) ?? '', /same key/)
+    assert.match(statusWords({ kind: 'failed', why: 'erased' }) ?? '', /erased/)
+    assert.match(statusWords({ kind: 'waiting' }) ?? '', /Another tab/)
+  })
+
+  it('offers Try again after a failure that can be tried again, and Personal after a send', () => {
+    assert.equal(offersTryAgain({ kind: 'failed', why: 'unsent' }), true)
+    assert.equal(offersTryAgain({ kind: 'failed', why: 'unconfirmed' }), true)
+    assert.equal(offersTryAgain({ kind: 'failed', why: 'erased' }), false)
+    assert.equal(offersTryAgain(IDLE), false)
+    assert.equal(offersPersonal({ kind: 'sent' }), true)
+    assert.equal(offersPersonal(IDLE), false)
+  })
+})
+
+const ready = (text: string, phase: Phase = IDLE, epoch: number | null = 3) =>
+  canSend({ epoch: epoch ?? undefined, text, phase })
+
+describe('when Send can go', () => {
+  it('needs words, not only spaces', () => {
+    assert.equal(ready('Hello'), true)
+    assert.equal(ready(''), false)
+    assert.equal(ready('  \n '), false)
+  })
+
+  it('waits for the epoch and for a message on its way', () => {
+    assert.equal(ready('Hello', IDLE, null), false)
+    assert.equal(ready('Hello', { kind: 'sending' }), false)
+    assert.equal(ready('Hello', { kind: 'failed', why: 'unsent' }), true)
+    assert.equal(ready('Hello', { kind: 'sent' }), true)
+  })
+
+  it('does not go past the most one message holds, counting characters and not the spaces around them', () => {
+    assert.equal(ready('a'.repeat(MOST)), true)
+    assert.equal(ready(`  ${'a'.repeat(MOST)}  `), true)
+    assert.equal(ready('a'.repeat(MOST + 1)), false)
+    assert.equal(overBy('a'.repeat(MOST + 5)), 5)
+    assert.equal(overBy('short'), 0)
+    assert.equal(lengthOfWords('😀😀'), 2)
+  })
+})
+
+describe('the field’s keys', () => {
+  it('Enter sends, Shift+Enter is a new line, other keys are the field’s own', () => {
+    assert.equal(keyAction('Enter', false, false), 'send')
+    assert.equal(keyAction('Enter', true, false), 'newline')
+    assert.equal(keyAction('a', false, false), 'none')
+  })
+
+  it('leaves Enter to the input method while composing', () => {
+    assert.equal(keyAction('Enter', false, true), 'none')
+  })
+})

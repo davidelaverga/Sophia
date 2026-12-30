@@ -1,0 +1,99 @@
+// The words on a Home card, from typed fields with fixed templates (04 section 1: no model writes card text). Pure.
+// Where today's Home already has words for the same need (NEED_WORDS, untilWords, guestWaited) they are imported, so the
+// pilot never says something different for the same need. Other people's words appear only as quoted text.
+import { NEED_WORDS, guestWaited, untilWords } from '../../features/personal/needs-you.ts'
+import type { Candidate } from './candidates.ts'
+import type { NeedFacts } from './to-candidates.ts'
+
+/** The most a sentence may hold (the catalog's limit, 04 section 2). */
+export const SENTENCE_MAX = 160
+const HOUR = 3_600_000
+const QUOTE_MIN = 12
+
+type Parts = Candidate['sentence'][number][]
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+/**
+ * `text` cut to at most `max` UTF-16 units, at a character boundary (a whole emoji, a letter with its combining marks),
+ * ending in an ellipsis when it was cut.
+ */
+export function cutText(text: string, max: number): string {
+  if (text.length <= max) return text
+  if (max <= 1) return max === 1 ? '…' : ''
+  let out = ''
+  for (const { segment } of graphemes.segment(text)) {
+    if (out.length + segment.length > max - 1) break
+    out += segment
+  }
+  return `${out.trimEnd()}…`
+}
+
+/** A lead-in, then the record's words in quotes (cut to fit), then an optional tail. Never longer than SENTENCE_MAX. */
+function quoting(lead: string, quote: string, tail = ''): Parts {
+  const head = cutText(lead, SENTENCE_MAX - QUOTE_MIN - 2 - tail.length)
+  const room = SENTENCE_MAX - head.length - tail.length - 2
+  const parts: Parts = [{ text: head }, { text: `“${cutText(quote, room)}”`, strong: true }]
+  return tail === '' ? parts : [...parts, { text: tail }]
+}
+
+export const NOTHING = 'Something is waiting for you.'
+
+/** The sentence for a need: a fixed template per kind over its typed fields. */
+export function sentenceFor(need: NeedFacts): Parts {
+  const title = need.title.trim()
+  if (title === '') return [{ text: NOTHING }]
+  switch (need.kind) {
+    case 'decision':
+      return quoting('A decision is waiting: ', title)
+    case 'permission':
+      return quoting('Permission is asked: ', title)
+    case 'mention':
+      // The words themselves are the card's evidence (evidence-view.ts): the sentence says only who.
+      return [
+        { text: cutText(need.detail?.trim() || 'You were mentioned', SENTENCE_MAX - 1), strong: true },
+        { text: '.' },
+      ]
+    case 'guest':
+    case 'reply':
+      return [{ text: cutText(title, SENTENCE_MAX) }]
+    default:
+      return quoting('Something is waiting: ', title)
+  }
+}
+
+/** Where a need's expiry stands, in the words of today's Home ("expires in 20 min", "expired"). */
+function expiryState(at: number, now: number): NonNullable<Candidate['state']> {
+  const left = at - now
+  if (left <= 0) return { tone: 'stop', words: 'Expired' }
+  return { tone: left <= HOUR ? 'stop' : 'wait', words: `Expires ${untilWords(at, now)}` }
+}
+
+/** The state beside the scope: the deadline when there is one, a guest's wait, else that it waits on the person. */
+export function stateFor(need: NeedFacts, now: number): Candidate['state'] {
+  const at = need.expiresAt === null ? Number.NaN : Date.parse(need.expiresAt)
+  if (!Number.isNaN(at)) return expiryState(at, now)
+  if (need.kind === 'guest') {
+    const waited = guestWaited(need.at, now)
+    if (waited !== null) return { tone: 'wait', words: waited }
+  }
+  return need.kind === 'reply' || need.kind === 'mention' ? null : { tone: 'wait', words: 'Waiting on you' }
+}
+
+/** What a press can do: the need's own word (today's NEED_WORDS), and for a reply, Mark seen. Plain: Open only. */
+export function actionsFor(need: NeedFacts): Candidate['actions'] {
+  switch (need.kind) {
+    case 'decision':
+    case 'permission':
+    case 'guest':
+    case 'mention':
+      return [{ name: 'openRecord', label: NEED_WORDS[need.kind], primary: true }]
+    case 'reply':
+      return [
+        { name: 'openRecord', label: NEED_WORDS.reply, primary: false },
+        { name: 'markSeen', label: 'Mark seen', primary: true },
+      ]
+    default:
+      return [{ name: 'openRecord', label: 'Open', primary: true }]
+  }
+}

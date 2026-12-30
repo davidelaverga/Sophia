@@ -1,0 +1,71 @@
+/* Today's room in the pilot's light: the Violet field (VP-07; chosen among three, 2026-12-18). The room keeps
+   its own design; this sheet changes only the ground it stands on, the primary press, and the shape of the two bars on
+   the stage. It answers to the root's mark (wear.ts), which holds the root on the Studio's paper, so every rule here
+   starts from the Studio's own light appearance. Colours, shadows and blurs are --vn- tokens. */
+:root[data-next-room][data-theme='light'] {
+  --void: var(--vn-color-atmosphere-base);
+  --plane: var(--vn-color-atmosphere-deep);
+  --glass-stage: var(--vn-color-card-surface);
+  background: var(--vn-color-atmosphere-base);
+}
+:root[data-next-room][data-theme='light'] body {
+  background: var(--vn-color-atmosphere-base);
+}
+/* The Home's atmosphere, still: a warm bloom from the top corner, a violet one from the floor, the ground deepening
+   across. On the room only: it fills the window, where the other views scroll under a bar that must stay a bar. */
+:root[data-next-room][data-theme='light'] .shell[data-view='studio'] {
+  background:
+    radial-gradient(60% 45% at 0% 0%, var(--vn-color-atmosphere-bloom-warm), transparent),
+    radial-gradient(70% 40% at 40% 100%, var(--vn-color-atmosphere-bloom-violet), transparent),
+    linear-gradient(160deg, transparent 45%, var(--vn-color-atmosphere-deep)), var(--vn-color-atmosphere-base);
+}
+/* The bar lets the field through. */
+:root[data-next-room][data-theme='light'] .shell[data-view='studio'] .topbar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Sophia's aura behind her light, in place of the paper's vignette. */
+:root[data-next-room][data-theme='light'] .room-stage::before {
+  background: radial-gradient(
+    46% 50% at 50% var(--ly),
+    color-mix(in srgb, var(--vn-color-atmosphere-aura) 60%, transparent),
+    transparent 70%
+  );
+}
+:root[data-next-room][data-theme='light'] .side-panel {
+  background: var(--vn-color-card-surface);
+  -webkit-backdrop-filter: blur(var(--vn-blur-card));
+  backdrop-filter: blur(var(--vn-blur-card));
+}
+/* The dock and the corner as the Home's cards float: pills, a white hairline, the card's shadow. */
+:root[data-next-room][data-theme='light'] :is(.dock, .panel-toggles) {
+  padding-inline: 6px;
+  border-color: var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-pill);
+  box-shadow: var(--vn-shadow-card);
+}
+:root[data-next-room][data-theme='light'] :is(.dock .pill, .dock .round, .panel-toggles .round) {
+  border-radius: var(--vn-radius-pill);
+}
+/* The primary press is ink, as on Home (pill.primary): violet stays Sophia's and what is live. */
+:root[data-next-room][data-theme='light'] .dock .pill.primary:not(:disabled, [aria-disabled='true']),
+:root[data-next-room][data-theme='light'] .panel-toggles .round:is([aria-pressed='true'], [aria-expanded='true']) {
+  border-color: transparent;
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+  box-shadow: none;
+}
+/* Under the pointer the ink lifts a step, as today's violet press does. */
+:root[data-next-room][data-theme='light'] .dock .pill.primary:hover:not(:disabled, [aria-disabled='true']),
+:root[data-next-room][data-theme='light']
+  .panel-toggles
+  .round:is([aria-pressed='true'], [aria-expanded='true']):hover {
+  background: color-mix(in srgb, var(--vn-pill-primary) 84%, var(--vn-color-ink-on-ink));
+}
+@media (max-width: 760px) {
+  /* On a phone the chat covers the stage: an opaque sheet, so the words are read over nothing. */
+  :root[data-next-room][data-theme='light'] .side-panel {
+    background: linear-gradient(var(--vn-color-card-lead), var(--vn-color-card-lead)), var(--vn-color-atmosphere-base);
+  }
+}

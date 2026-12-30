@@ -3,7 +3,11 @@
 // assistive technology hears it as the group's description. The tip also carries the lens's key: a key drawn
 // inside the button, hidden until hover, would reserve room on one side and push the label off its center.
 import { Segmented } from '@sophia/ui'
-import { LENSES, type Lens } from './viewer-state.ts'
+import { VISION } from '../../app/vision.ts'
+import { lensesShown, type Lens } from './viewer-state.ts'
+
+/** The lenses the bar draws: the ones offered (all of them under the vision flag; Converse and Build in the pilot). */
+const LENSES = lensesShown(VISION)
 
 export const LENS_LABEL: Record<Lens, string> = { converse: 'Converse', explore: 'Explore', build: 'Build' }
 

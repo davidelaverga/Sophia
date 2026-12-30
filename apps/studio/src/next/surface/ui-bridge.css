@@ -1,0 +1,126 @@
+/* The bridge from @sophia/ui to the Violet look. The kit's components read the Studio's roles (--text, --line-2, --core,
+   --r-2 ...), and the pilot root keeps its own light ground whatever the Studio's appearance is (theme/field.css). Inside
+   [data-next] each role the kit reads is pointed at a --vn- token, and the few rules the kit draws that the pilot does
+   differently are told so here. Nothing in this file is layout (surface.css) and nothing writes a colour: tokens only. */
+
+/* 1. The roles. A role the tokens have no step for (a hover wash) takes the nearest token. */
+[data-next] {
+  --text: var(--vn-color-ink-primary);
+  --text-2: var(--vn-color-ink-secondary);
+  --text-3: var(--vn-color-ink-secondary);
+  --text-4: var(--vn-color-ink-secondary);
+  --line: var(--vn-color-card-tile);
+  --line-2: var(--vn-color-ink-secondary);
+  --line-3: var(--vn-color-ink-secondary);
+  --void: var(--vn-color-ink-on-ink);
+  --plane: var(--vn-color-card-surface);
+  --plane-2: var(--vn-color-card-surface);
+  --surface-well: var(--vn-color-card-surface);
+  --glass: var(--vn-color-card-surface);
+  --field: var(--vn-color-card-surface);
+  --field-focus: var(--vn-color-card-surface);
+  --control: var(--vn-color-card-surface);
+  --control-quiet: var(--vn-color-card-surface);
+  --state-hover: var(--vn-color-card-tile);
+  --focus-ring: var(--vn-color-violet-halo);
+  --halo: var(--vn-color-violet-halo);
+  --halo-text: var(--vn-color-violet-text);
+  --core: var(--vn-pill-primary);
+  --core-hover: var(--vn-color-ink-secondary);
+  --lift: none;
+  --bevel: none;
+  --elev-menu: var(--vn-shadow-card);
+  --elev-tip: var(--vn-shadow-card);
+  --elev-card: var(--vn-shadow-card);
+  --r-2: var(--vn-radius-pill);
+  --r-3: var(--vn-radius-tile);
+  --r-4: var(--vn-radius-card);
+  --motion-fast: var(--vn-motion-duration-press);
+  --motion-base: var(--vn-motion-duration-enter);
+  --motion-slow: var(--vn-motion-duration-enter);
+  --ease: var(--vn-motion-easing-settle);
+  /* The touch size of a control: the token's own on a fine pointer, 44 on a phone and on a coarse pointer. */
+  --vs-touch: var(--vn-size-touch-min);
+}
+@media (max-width: 760px), (pointer: coarse) {
+  [data-next] {
+    --vs-touch: 44px;
+  }
+}
+
+/* 2. Pills, ghost presses, inline actions and square presses: the touch size and the pilot's weight. The kit's heights
+   (24 to 36) are for a dense tool; a card is touched. A label may wrap rather than push its pill wider than its cell. */
+[data-next] :is(.pill, .ghost, .round, .text-button) {
+  min-height: var(--vs-touch);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] :is(.pill, .ghost) {
+  height: auto;
+  min-width: var(--vs-touch);
+  padding-block: 8px;
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .text-button {
+  min-width: var(--vs-touch);
+  padding-inline: 8px;
+}
+[data-next] .round {
+  width: var(--vs-touch);
+  height: var(--vs-touch);
+  border-radius: var(--vn-radius-pill);
+}
+[data-next] :is(.pill, .ghost, .round, .text-button):focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+[data-next] .pill:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--vn-color-card-tile);
+  border-color: var(--vn-color-ink-primary);
+}
+[data-next] .pill.primary:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--vn-color-ink-secondary);
+}
+/* The kit turns a waiting primary into an outline in the third ink. Here it stays the ink it was, a little quieter, so
+   the pill that was pressed is still seen to be the pill that was pressed. */
+[data-next] .pill.primary:is(:disabled, [aria-disabled='true']) {
+  border-color: transparent;
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+  opacity: 0.72;
+}
+/* The kit pins a pressed square to --core on --void; a marker needs its violet when it is selected. */
+[data-next] .round[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--vn-color-violet-text);
+  color: var(--vn-color-violet-on-violet);
+}
+
+/* 3. Card: the pilot's surface (hairline, blur, card shadow) over the kit's flat plane. */
+[data-next] .card {
+  border-color: var(--vn-color-card-hairline);
+  -webkit-backdrop-filter: blur(var(--vn-blur-card));
+  backdrop-filter: blur(var(--vn-blur-card));
+  box-shadow: var(--vn-shadow-card);
+}
+[data-next] .card.card-tile {
+  background: var(--vn-color-card-tile);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .menu,
+  [data-next] .card {
+    animation-duration: var(--vn-motion-duration-reduced);
+  }
+}
+
+/* 4. Tip and menu: the kit's planes are the card surface here, so they blur what is behind them. */
+[data-next] :is(.menu, .tip) {
+  -webkit-backdrop-filter: blur(var(--vn-blur-card));
+  backdrop-filter: blur(var(--vn-blur-card));
+}
+[data-next] .menu [role^='menuitem']:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: -2px;
+}

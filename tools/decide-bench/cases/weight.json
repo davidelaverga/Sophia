@@ -1,0 +1,852 @@
+[
+  {
+    "id": "weight-001",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": true,
+      "beside": 4,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "Four other cards are on screen: a large card would crowd them."
+    }
+  },
+  {
+    "id": "weight-002",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "A small change reads well as a sentence."
+    }
+  },
+  {
+    "id": "weight-003",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": false,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-004",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": false,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "There is no preview to show large."
+    }
+  },
+  {
+    "id": "weight-005",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-006",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": false,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-007",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": false,
+      "changedElements": 5,
+      "firstVersion": true,
+      "beside": 2,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "There is no preview to show large."
+    }
+  },
+  {
+    "id": "weight-008",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "On a phone with other cards waiting, small is kinder."
+    }
+  },
+  {
+    "id": "weight-009",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-010",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-011",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "On a phone with other cards waiting, small is kinder."
+    }
+  },
+  {
+    "id": "weight-012",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": true,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-013",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": false,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "There is no preview to show large."
+    }
+  },
+  {
+    "id": "weight-014",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "On a phone with other cards waiting, small is kinder."
+    }
+  },
+  {
+    "id": "weight-015",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": false,
+      "changedElements": 2,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-016",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 7,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-017",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "A small change reads well as a sentence."
+    }
+  },
+  {
+    "id": "weight-018",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-019",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-020",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-021",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": true
+    },
+    "label": {
+      "value": "media",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-022",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "A small change reads well as a sentence."
+    }
+  },
+  {
+    "id": "weight-023",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 5,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-024",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-025",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "On a phone with other cards waiting, small is kinder."
+    }
+  },
+  {
+    "id": "weight-026",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": true,
+      "beside": 4,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "Four other cards are on screen: a large card would crowd them."
+    }
+  },
+  {
+    "id": "weight-027",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 2,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-028",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "A small change reads well as a sentence."
+    }
+  },
+  {
+    "id": "weight-029",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": true
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-030",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-031",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "On a phone with other cards waiting, small is kinder."
+    }
+  },
+  {
+    "id": "weight-032",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 2,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "Four other cards are on screen: a large card would crowd them."
+    }
+  },
+  {
+    "id": "weight-033",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-034",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-035",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": false,
+      "changedElements": 5,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "There is no preview to show large."
+    }
+  },
+  {
+    "id": "weight-036",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 8,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": true
+    },
+    "label": {
+      "value": "media",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-037",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "A small change reads well as a sentence."
+    }
+  },
+  {
+    "id": "weight-038",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": false,
+      "changedElements": 2,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "There is no preview to show large."
+    }
+  },
+  {
+    "id": "weight-039",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 2,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-040",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": false,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "There is no preview to show large."
+    }
+  },
+  {
+    "id": "weight-041",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-042",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": false,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-043",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "Four other cards are on screen: a large card would crowd them."
+    }
+  },
+  {
+    "id": "weight-044",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-045",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": true
+    },
+    "label": {
+      "value": "media",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-046",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 8,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "Four other cards are on screen: a large card would crowd them."
+    }
+  },
+  {
+    "id": "weight-047",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 7,
+      "firstVersion": true,
+      "beside": 0,
+      "phone": true
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "A first version is worth seeing at once."
+    }
+  },
+  {
+    "id": "weight-048",
+    "heldOut": true,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "corrected",
+      "reason": "Labelled by the owner."
+    }
+  },
+  {
+    "id": "weight-049",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "status": "draft",
+      "reason": "Enough changed that the picture says more than a sentence."
+    }
+  },
+  {
+    "id": "weight-050",
+    "heldOut": false,
+    "use": "weight",
+    "input": {
+      "hasPreview": true,
+      "changedElements": 2,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "status": "draft",
+      "reason": "A small change reads well as a sentence."
+    }
+  }
+]

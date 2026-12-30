@@ -1,0 +1,216 @@
+# Violet pilot · backend requests
+
+Written in VP-08 (Studio loop) for the Design-to-Build mission. **The pilot builds none of this.** Each request names
+the behaviour a person would see once it is served, and what the pilot does today in its place. Everything the pilot
+does in their place is simulated and says so on screen.
+
+What exists today, read at the pilot's branch: feedback on a version is scoped by version, manifest and entry checksum
+and by the view shown (`saveExploreFeedback`, `ManagedExploreFeedbackRequest`); a revision is started from **one**
+saved feedback with a quote, a grant and terms (`startRevision`, `NativeInteractiveRevisionStartRequest`). Nothing
+stamps element ids into generated HTML, and no request carries one.
+
+## 1. The generator stamps a stable id on every element
+
+**Ask.** Every element of a generated page carries a stable id (for example `data-el-id`), and an element that
+survives into the next version keeps its id. With it, a way for the Studio to learn where each element sits in a
+render without reaching into the frame: an element map per version and entry checksum (id, a name in words, and its
+box in the fixed viewport), produced when the version is rendered.
+
+**What it unlocks.** A person points at the note field and says "make this required", and the comment stays on that
+field. On the next version the same comment can be shown on the same field, or said to be on an element that is gone.
+
+**Today in the pilot.** The pilot asks for `GET …/explore/sessions/{sessionId}/versions/{versionId}/elements?entrySha256=`
+and expects `{ elements: [{ id, label, x, y, w, h }] }` with the box as fractions of the frame. No deployment serves
+it, so only the fixture answers, from a recorded map. Where nothing answers, the page says a comment cannot be pinned
+to an element of that version. The path and shape are a proposal, not a contract.
+
+## 2. Preview feedback accepts an optional element id
+
+**Ask.** `ManagedExploreFeedbackTarget` gains an optional `elementId` beside `viewId`, `manifestSha256` and
+`entrySha256`, validated against the version's element map, and returned on the saved feedback.
+
+**What it unlocks.** A pinned comment is one record that everyone in the project sees pinned to the same element, on
+any device. Today only the words are shared; where they are pinned is known to one browser.
+
+**Today in the pilot.** The words are saved through the existing feedback client against the version and its
+checksums. The element id is kept with the pin on the person's device (`sophia.next.studio.pins.v1.<account>.<project>`)
+and is simulated. A pin made on another device is not seen, and comments by other people do not appear in the column.
+
+## 3. A new version from a set of pinned comments
+
+**Ask.** A route that asks for a new version of a design from the comments pinned to one exact version (its id and
+both checksums), each comment with its element id, under the same admission, funding and idempotency rules as a
+revision today. It answers with the receipt of the work started, and the new version arrives in the session with the
+version it came from as its parent.
+
+**What it unlocks.** "Regenerate" on the comment column: several pinned comments become one new version, the old one
+stays beside it for comparison, and each comment can be marked as answered by the version that answered it.
+
+**Why the existing route does not fit.** `startRevision` takes a single `feedbackId` and needs a quote, a grant and
+terms the pilot has no surface for. Sending several comments as several revisions would make several versions and
+spend several times.
+
+**Today in the pilot.** The pilot posts the comments to
+`POST …/versions/{versionId}/pinned-revisions` (`{ entrySha256, manifestSha256, comments: [{ elementId, text }] }`).
+No deployment serves it, so the button's result says in words that a new version cannot be asked for yet and that
+nothing was sent. Only the fixture answers, with a recorded version, and the page calls that a replay.
+
+## Also needed, smaller
+
+- **Which design a project's Build shows.** Nothing tells the Studio which design session is the project's current
+  one. The pilot takes it from an Explore result's address, or from `?loop=<sessionId>` in a link. A person cannot
+  reach the loop from the lens bar alone until a project names its current design.
+- **Comments by everyone.** A read of the feedback saved on a version, by every member, with authors' names, so the
+  column can show the team's comments and not only the person's own pins.
+
+## Working live with Sophia (cooperation mode)
+
+The pilot shows what working side by side with Sophia on a design would be: she is on the Build stage, one press shows
+what a live session costs and how it is bounded, and during the session she proposes a pin aloud and makes a version in
+the background that is offered, never shown by itself. All of it is a recording in the pilot (`GET
+…/explore/sessions/{sessionId}/cooperation` is answered by the fixture alone, and everywhere else the page says the
+mode is not served). The pilot builds none of the four requests below. **Their owner is the duplex voice experiment,
+outside this pilot**; the pilot hands over the surface and the words.
+
+### 4. Sophia receives what is on screen as live context
+
+The viewed version, its checksum, the pins on it and where the person points, sent to the live session as they change.
+
+**Unlocks.** "This button" and "the note here" mean something to her; she talks about the version the person is
+looking at and not about the newest one; a pin made by hand is something she can answer at once.
+
+### 5. A declared tool for a spoken pin, with a confirm
+
+A tool the live model may call with `{ versionId, entrySha256, elementId, text }` that creates a **proposal**, not
+feedback. The person's confirm writes the feedback (requests 1 and 2); a dismissal writes nothing.
+
+**Unlocks.** "Pin that" while talking. Nothing is pinned in a person's name without their press, and a proposal about a
+render that is no longer on screen cannot be confirmed.
+
+### 6. Session start and stop with a budget, a pause on quiet, and caps; the cost shown before start
+
+A read of the terms before anything starts (cost a minute, who pays, the session's budget, the quiet after which it
+pauses, what is left under the month's caps per person and per project), a start that only an explicit press makes, a
+pause after the quiet, a stop at the budget, and the running cost while live.
+
+**Unlocks.** The opt-in the cooperation mode was decided with: a person sees the spend before choosing it, a forgotten
+session stops costing after 45 s of quiet, and no session outruns its 20 minutes or the month's cap.
+
+### 7. Progress of a background revision as events
+
+When Sophia starts a version during a session: an event that it started, from which version and comments; progress;
+and an event when it is there, with its id. The Studio offers it and never switches to it.
+
+**Unlocks.** "Sophia is editing · B3 on the way" while the talk goes on, and "B3 is ready · Compare" the moment it is,
+without the person waiting on a spinner or losing the version they were looking at.
+
+In the pilot this is one read, `GET …/explore/sessions/{sessionId}/cooperation/edit`, answered by the fixture alone.
+The pilot never asks for a version on the person's behalf during a session.
+
+### Also for «Tell Sophia»
+
+A typed message to Sophia from Build reaches her today only inside the room's live exchange. The pilot therefore puts
+the words in the room's chat as a draft without a recipient and opens the chat on it. A route that takes a typed turn
+about `{ versionId, entrySha256, pins }` outside a call would let the composer send from where the person is, with the
+version and the pins travelling with the words.
+
+### A note on prices (18 December 2026)
+
+The pilot's page names no price. Before a session starts it says only that live mode uses credit faster, with a link
+to a page of prices that is still to be written. What a session costs the provider is not what a customer pays, so no
+per-minute figure, payer or cap belongs on this screen; where requests 4 to 7 above speak of showing a cost, read
+"showing that live mode uses credit faster, and where to read more". The budget and the pause on quiet stay as
+behaviour.
+
+### 8. A typed turn inside a live session, and her spoken reply as text while she says it (18 December 2026)
+
+A live session has two modes in the pilot, voice and text, and both are simulated. For either to be real:
+
+- **A typed turn reaches her in the session under way.** In text mode the person types to Sophia without leaving the
+  session. Today the page keeps the words on the page and a recording answers with its next recorded answer; nothing is
+  sent. Needed: the session accepts a typed turn (the words, with the same `{ versionId, entrySha256, pins }` context as
+  request 4) and treats it as a turn of the same conversation as the spoken ones, in order, with the same reply path.
+  A typed turn counts as activity for the pause on quiet (request 6).
+- **Her reply as text, as it is spoken.** In voice mode her words appear under her light while she says them. The pilot
+  draws a recorded line word by word on the session's clock. Needed: the transcript of her reply as incremental events
+  aligned with the audio (partial text, then a final event carrying the whole turn), so the page shows the words as
+  they are said and reads the finished turn out once. In text mode the same reply is wanted as text without audio:
+  switching mode must not start a second session or lose the conversation.
+- **The person's spoken turns as text**, final only, so the one turn on the stage and the conversation card can show
+  what was heard.
+
+Switching mode is a client matter and needs nothing from the service, provided one session carries both kinds of turn.
+
+## Approval and the Build report (VP-09, 18 December 2026)
+
+Approval and the handoff use routes that exist: `sendExploreApproval` records one exact version, the Build record of an
+approval is read with `getAvailableBuildDestination`, and the handoff is the `exports` action of `sendBuildAction`.
+Two things the report needs are served nowhere; the pilot simulates the first on its fixture page and does without the
+second.
+
+### 9. The run of a Build as ordered events
+
+- **What the person gets.** The report moves from «Handed over» to «Building» to «Returned» to «Checked» while they
+  look at it, and says when a builder claims to have finished before anything came back.
+- **Today.** The Build record changes only when someone reports a return or a check; nothing says that a builder
+  accepted the handoff, started, or says it is done. The page reads the record again every twenty seconds once a
+  handoff exists.
+- **Needed.** Per approval, a stream (or a read `?after=<seq>`) of events with a sequence number from 1 with none
+  missing: `accepted`, `started`, `provider_done`, `returned`, `checked`. A whole-run read for after a gap. The events
+  are prompts only: the page marks a stage done from the Build record alone, so an event never has to be trusted as a
+  result. The pilot's fixture answers `GET …/handoff/{approvalId}/events?after=N` and `&snapshot=1`; any shape with
+  the same guarantees will do.
+- **Also wanted on the record:** when the handoff, each return and each check were recorded, so a stage can say when.
+
+### 10. A Build's stage as something Home can show
+
+- **What the person gets.** On Home, a card for each Build of theirs that is out or just came back, on any device.
+- **Today.** Home is built from needs (`/api/v1/me/needs`), and no need speaks of a Build. The pilot's card knows only
+  the handoff made from the same browser, kept in that browser.
+- **Needed.** Either a need kind for «a Build you handed over changed stage» carrying the project, the design session
+  and the approval, or a per-person read of open Builds with the same three identifiers.
+
+### 11. Who builds an approved version
+
+- **What the person gets.** Before approving and before handing over: which resource will build it, whose it is, how
+  much of a subscription's window is left and when it resets, and where the work runs (cloud, an owner's computer, a
+  virtual machine). The same is kept on the card and in the Build report.
+- **Today.** Nothing names a Build's resource. The record of a handoff says only `transport: manual_owner_codex` (an
+  owner's own Codex, by hand, in their checkout), and only after the handoff. The native resource catalog
+  (`/api/v1/projects/{id}/native-resources`) gives a resource's tool and owner but is not tied to a Build, carries no
+  quota and no execution environment; the Studio's quota observations (`sophia.capacity.observation.v1`) are served by
+  no route (Resources passes an empty list).
+- **Needed.** Per design session (and, once handed over, per approval): the resource chosen or `null` while none is,
+  with its tool, whether it is a subscription, its owner (label, `isYou`), the quota window that will be charged
+  (percent left, reset time, both nullable) and the execution environment (`cloud`, `owner_computer`, `vm`). The
+  pilot's fixture answers `GET …/explore/sessions/{sessionId}/build-resource`; any shape with these facts will do. No
+  price is wanted: a quota is a share of the subscription's own window.
+- **Open for the owner.** Whether a spent quota should hold the handoff. The pilot only warns.
+
+### Also for «What changed»
+
+The report's «What B2 changes» is drawn from the version's own summary and, where element maps exist (request 1), from
+which elements are new, moved, resized or gone between a version and its parent. What the *Build* changed in the
+repository, said from component up to page instead of as commits, has no record: it would need the return to carry a
+short structured list (level, name, changes) written by the builder and kept with the return.
+
+## The adaptive Home (19 December 2026)
+
+### 12. A place to keep corrections and the feedback log
+
+Home now takes corrections (pin, "not this", a move) and keeps a log of what it showed and what was done with it. Both
+live in one browser's `localStorage`: they do not follow the person to another device, and nothing can be measured from
+them. Wanted: a per-person store, readable and erasable by that person, for
+
+- corrections: lists of candidate ids (pinned, set aside, moved, and `[a, b]` pairs meaning a before b, which must not
+  go round in a circle);
+- feedback entries: `{ at, what, id, kind, place, order }`, where `what` is shown, acted, pinned, unpinned, aside, back
+  or moved, and `order` says whether a decision or the default shaped the order.
+
+Ids, kinds, places and times only. No title, no name, no message text. Whether this history may leave the person's device
+for the personal space is the owner's open question; until it is answered nothing is sent anywhere.
+
+### 13. Signals a decision would use and no read serves
+
+Who else already answered an item, and the quota level of the resource behind it. Today the first is kept as unknown and
+not sent, and the second is sent as unknown (`decide/signals.ts`). The person's role is read from the project list.

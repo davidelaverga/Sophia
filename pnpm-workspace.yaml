@@ -14,6 +14,9 @@ packages:
 allowBuilds:
   '@deepseek-ai/dsh-subprocess-local': true
   '@google/genai': false
+  # Storybook's builder brings esbuild in (VP-03). Its install script only re-checks the binary, which comes from the
+  # platform package; not allowed.
+  esbuild: false
   koffi: true
   node-pty: true
   protobufjs: false

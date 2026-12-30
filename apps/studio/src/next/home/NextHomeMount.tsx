@@ -1,0 +1,305 @@
+// The pilot's Home inside the signed-in Studio (VP-06): the real needs read through today's own client with the
+// person's token, the real projects list, the composer on the private send path and the room entrance. SignedIn mounts
+// this, lazily, in place of Places' home when the flag and the person's preference are on (app/next.ts). It adapts
+// SignedIn's own functions to NextHome; it decides nothing about a press itself.
+import { useQuery } from '@tanstack/react-query'
+import { useCallback, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
+import type { NeedAt } from '../../api/needs.ts'
+import { listNeeds, markNeedSeen } from '../../api/needs.ts'
+import { listProjects } from '../../api/personal.ts'
+import type { Identity } from '../../app/dev-identity.ts'
+import { accountOf } from '../../app/auth-callback.ts'
+import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
+import { Mark } from '../../app/Mark.tsx'
+import { leaveNext } from '../../app/next.ts'
+import type { Place, View } from '../../app/route.ts'
+import { HomeBuild } from '../build/HomeBuild.tsx'
+import { Composer, ComposerHeld } from './Composer.tsx'
+import { HOME_NAME } from './home-view.ts'
+import type { Destination } from './handlers.ts'
+import {
+  hiddenWords,
+  type HiddenBy,
+  BACK_TO_ROOM,
+  inCallWords,
+  LOCK_NOW,
+  PERSONAL_LABEL,
+  PLACES_NAME,
+  PROJECTS_LABEL,
+  readsNeeds,
+  todaysHomeChoice,
+} from './mount-view.ts'
+import { combineReads } from './needs-read.ts'
+import type { ProjectsRead } from './needs-read.ts'
+import { moveFor } from './navigation.ts'
+import { NextHome } from './NextHome.tsx'
+import { RoomEntrance } from './RoomEntrance.tsx'
+import { entranceFor, leadProjectId } from './room-entrance-view.ts'
+import type { Entrance } from './room-entrance-view.ts'
+import { CARRY_NOTE, carryDraft, showChat, wouldCarry } from '../room-entry/carry-draft.ts'
+import { useNeedsRead } from './use-needs-read.ts'
+import './dock.css'
+
+/** The call that is still going, wherever the person is: where, and the way back to it. */
+interface Call {
+  title: string
+  onReturn: () => void
+}
+
+export interface NextHomeMountProps {
+  identity: Identity
+  /** `useProjectRoute().openAt`: a project at one of its views, at the record a need names. */
+  openAt: (projectId: string, view: View, at: NeedAt) => void
+  /** SignedIn's opening of a project (`join` asks the room to join as it opens: this mount never asks it). */
+  onOpenProject: (projectId: string, join: boolean) => void
+  onGo: (place: Place) => void
+  /** The same sign-out the project's expired notice offers: signing in again starts from the sign-in. */
+  onSignIn: () => void
+  /** The call that is still going, wherever the person is. */
+  call: Call | null
+  /** The personal space is hidden, by the padlock or a shared screen: nothing personal is read while it is. */
+  locked: boolean
+  /** What hid it, for the words; null while the tabs are still asked whether one shares a screen. */
+  hiddenBy: HiddenBy | null
+  /** Today's account menu, as SignedIn draws it over a project: sign out, your data, privacy and the rest. */
+  account: ReactNode
+  /** Shuts the personal padlock (the places' "Lock now"). */
+  onLock: () => void
+}
+
+interface Top {
+  onGo: (place: Place) => void
+  account: ReactNode
+  /** A call is live: going back to today's Home would end it, so it is not offered. */
+  inCall: boolean
+  onLock: (() => void) | null
+}
+
+/** The top row: where to go, the way back to today's Home, and the account menu (sign out, your data, privacy, lock). */
+/** Her name beside her mark, as the bar of today's Studio says it. */
+const BRAND_WORD = 'Sophia'
+
+function Places({ onGo, account, inCall, onLock }: Top) {
+  const home = todaysHomeChoice(inCall)
+  return (
+    <div className="vp-top">
+      <span className="vp-brand" data-brand>
+        <Mark size={24} />
+        <span className="vp-brand-word">{BRAND_WORD}</span>
+      </span>
+      <nav className="vp-places" aria-label={PLACES_NAME}>
+        <button type="button" className="vp-link" onClick={() => onGo('work')}>
+          {PROJECTS_LABEL}
+        </button>
+        <button type="button" className="vp-link" onClick={() => onGo('personal')}>
+          {PERSONAL_LABEL}
+        </button>
+        {home.kind === 'button' ? (
+          <button type="button" className="vp-link" onClick={leaveNext}>
+            {home.label}
+          </button>
+        ) : (
+          <span className="vp-words">{home.text}</span>
+        )}
+      </nav>
+      <div className="vp-account">
+        {onLock && (
+          <button type="button" className="vp-link" onClick={onLock}>
+            {LOCK_NOW}
+          </button>
+        )}
+        {account}
+      </div>
+    </div>
+  )
+}
+
+function Locked({ onGo, account, call, hiddenBy, onLock }: NextHomeMountProps) {
+  const words = hiddenWords(hiddenBy)
+  return (
+    <main data-next className="vh-home" aria-label={HOME_NAME}>
+      <div className="vh-page">
+        {words && (
+          <section className="vh-notice" data-notice={hiddenBy === 'screen' ? 'hidden' : 'locked'} role="status">
+            <h1 className="vh-notice-title">{words.title}</h1>
+            <p>{words.body}</p>
+            {words.unlock && (
+              <button type="button" className="vn-pill vh-button" onClick={() => onGo('personal')}>
+                {words.unlock}
+              </button>
+            )}
+          </section>
+        )}
+        <div className="vh-footer">
+          {/* Over a shared screen Lock now still locks: the padlock then stays after the share, as in today's places. */}
+          <Places onGo={onGo} account={account} inCall={call !== null} onLock={hiddenBy === 'screen' ? onLock : null} />
+          {call && <CallRow call={call} />}
+        </div>
+      </div>
+    </main>
+  )
+}
+
+export function NextHomeMount(props: NextHomeMountProps) {
+  return props.locked ? <Locked {...props} /> : <Open {...props} />
+}
+
+/** How the projects read stands, for Home's one state: a list (even an empty one) is an answer; no list and an error is not. */
+const projectsRead = (q: { data: unknown; isError: boolean }): ProjectsRead =>
+  q.data !== undefined ? 'answered' : q.isError ? 'failed' : 'pending'
+
+/**
+ * What Home reads: the needs through today's own client (where today's Home reads them: `NEEDS_SHOWN`), and the person's
+ * projects (whose list carries the space's epoch). Home is ready only once both have answered: a need's project is found in
+ * the projects list, so a need read first waits for it instead of being dropped as "who can see it is not known".
+ */
+function useReads(identity: Identity, locked: boolean) {
+  const { token } = identity
+  const read = useCallback((signal: AbortSignal) => listNeeds(token, signal), [token])
+  const reading = useNeedsRead(read, readsNeeds(NEEDS_SHOWN, locked))
+  // The projects list is Work's and Places' own read (one key, one pace): its epoch is the personal space's too.
+  const projects = useQuery({
+    queryKey: ['projects', identity.name],
+    queryFn: ({ signal }) => listProjects(token, signal),
+    refetchInterval: 20_000,
+    retry: 1,
+  })
+  const answered = projectsRead(projects)
+  const state = combineReads(reading.state, answered)
+  const list = useMemo(() => projects.data?.projects ?? [], [projects.data])
+  // The leading card's project: the entrance names its room. Home says which card leads once it is drawn (a correction
+  // may have changed it); until then it is the one the default order leads with.
+  const [shownLead, setShownLead] = useState<string | null | undefined>(undefined)
+  const byDefault = useMemo(
+    () => (state.kind === 'ready' ? leadProjectId(state.needs, list, state.now) : null),
+    [state, list],
+  )
+  const lead = state.kind === 'ready' && shownLead !== undefined ? shownLead : byDefault
+  const entrance = useMemo(() => entranceFor(list, lead), [list, lead])
+  const { retry } = reading
+  const { refetch } = projects
+  const again = useCallback(() => {
+    if (answered === 'failed') void refetch()
+    retry()
+  }, [answered, refetch, retry])
+  return {
+    reading,
+    state,
+    list,
+    entrance,
+    epoch: projects.data?.personalEpoch,
+    failed: answered === 'failed',
+    again,
+    onLead: setShownLead,
+  }
+}
+
+function CallRow({ call }: { call: Call }) {
+  return (
+    <p className="vp-call" role="status">
+      <span>{inCallWords(call.title)}</span>
+      <button type="button" className="vn-pill vp-back" onClick={call.onReturn}>
+        {BACK_TO_ROOM}
+      </button>
+    </p>
+  )
+}
+
+interface DockProps {
+  identity: Identity
+  entrance: Entrance | null
+  epoch: number | undefined
+  failed: boolean
+  again: () => void
+  inCall: boolean
+  onEnter: (projectId: string) => void
+  onOpenPersonal: () => void
+}
+
+/**
+ * The Room entrance over the composer. Entering takes the composer's unsent words into the room (carry-draft.ts) and
+ * sends nothing; while there are words that would go, the entrance says so.
+ */
+function Dock({ identity, entrance, epoch, failed, again, inCall, onEnter, onOpenPersonal }: DockProps) {
+  const account = accountOf(identity)
+  const [typed, setTyped] = useState(false)
+  // Said only when it is true of the room the pill names, as things stand now.
+  const main = entrance?.main.projectId
+  const promised =
+    typed && main !== undefined && wouldCarry({ account, epoch, projectId: main, inCall }).kind === 'carry'
+  const enter = (projectId: string) => {
+    const carried = carryDraft({ account, epoch, projectId, inCall }).kind === 'carry'
+    onEnter(projectId)
+    // The words are in the room's chat: it opens on them (the Studio reads the address as it mounts).
+    if (carried) showChat()
+  }
+  return (
+    <div className="vn-dock vc-dock">
+      {entrance && <RoomEntrance entrance={entrance} onEnter={enter} note={promised ? CARRY_NOTE : null} />}
+      {epoch === undefined ? (
+        <ComposerHeld failed={failed} onRetry={again} />
+      ) : (
+        <Composer
+          key={account}
+          account={account}
+          name={identity.name}
+          token={identity.token}
+          epoch={epoch}
+          onOpenPersonal={onOpenPersonal}
+          onWords={setTyped}
+        />
+      )}
+    </div>
+  )
+}
+
+function Open(props: NextHomeMountProps) {
+  const { identity, openAt, onOpenProject, onGo, onSignIn, call, account, onLock } = props
+  const { reading, state, list, entrance, epoch, failed, again, onLead } = useReads(identity, props.locked)
+  const { token } = identity
+  const navigate = useCallback(
+    (destination: Destination) => {
+      const move = moveFor(destination)
+      if (move.kind === 'place') onGo(move.place)
+      else openAt(move.projectId, move.view, move.at)
+    },
+    [onGo, openAt],
+  )
+  const markSeen = useCallback((id: string) => markNeedSeen(token, id), [token])
+  const top = (
+    <>
+      <Places onGo={onGo} account={account} inCall={call !== null} onLock={onLock} />
+      {call && <CallRow call={call} />}
+    </>
+  )
+  const footer = (
+    <>
+      <HomeBuild identity={identity} inCall={call !== null} />
+      <Dock
+        {...{ identity, entrance, epoch, failed, again }}
+        inCall={call !== null}
+        onEnter={(id) => onOpenProject(id, false)}
+        onOpenPersonal={() => onGo('personal')}
+      />
+    </>
+  )
+  return (
+    <NextHome
+      state={state}
+      account={accountOf(identity)}
+      refreshFailed={reading.refreshFailed}
+      projects={list}
+      source="live"
+      inCall={call !== null}
+      onLead={onLead}
+      navigate={navigate}
+      markSeen={markSeen}
+      onRetry={again}
+      onStopWaiting={reading.stop}
+      onSignIn={onSignIn}
+      top={top}
+      footer={footer}
+    />
+  )
+}
