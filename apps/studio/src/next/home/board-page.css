@@ -112,6 +112,9 @@
   }
   [data-next] .vh-page[data-board] .vp-top {
     flex-wrap: nowrap;
+  }
+  /* Its own over the bar's (room-look/bar.css), whichever of the two sheets comes last. */
+  [data-next] .vh-page[data-board] :is(.vp-top.vp-top, .vp-places.vp-places) {
     gap: 0;
   }
   [data-next] .vh-page[data-board] .vp-brand-word {
@@ -122,7 +125,6 @@
     flex: 1;
     flex-wrap: nowrap;
     justify-content: flex-start;
-    gap: 0;
   }
   [data-next] .vh-page[data-board] .vp-link {
     padding: 0 10px;

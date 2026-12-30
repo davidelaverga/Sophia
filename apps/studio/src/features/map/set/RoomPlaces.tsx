@@ -80,11 +80,15 @@ function usePlaceUnder({ stage, isRoom, busy }: Props) {
       pressedBy(null)
       setOn(null)
     }
+    // Something has the board now, and the eye goes there: what the pointer was on isn't under it any more, though it is still.
+    const made = new MutationObserver(() => el.hasAttribute('data-made') && out())
+    made.observe(el, { attributes: true, attributeFilter: ['data-made'] })
     el.addEventListener('pointermove', see)
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointerleave', out)
     return () => {
+      made.disconnect()
       el.removeEventListener('pointermove', see)
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointerup', up)

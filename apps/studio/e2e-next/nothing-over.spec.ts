@@ -1,5 +1,6 @@
 // What is said has a place of its own in the page, and is over nothing (docs/plans/nothing-over-the-page.md). Simulated: every account and word is made up.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { lowContrast } from '../e2e/contrast.ts'
 import { ON, PROJECT, signedIn } from './support.ts'
 
 const at = (path: string, more = '') =>
@@ -77,6 +78,8 @@ test('@phone over the chat, which has all of the window, they are let in too', a
 test('let in from the foot, they are gone from it', async ({ context }) => {
   const page = await opened(context, `${IN}/work`)
   await expect(door(page)).toContainText('Ana Ruiz wants to join')
+  // Its press is filled, and what it says is read on that.
+  expect(await lowContrast(page, '.door')).toEqual([])
   await door(page).getByRole('button', { name: 'Let in' }).click()
   await expect(door(page)).toHaveCount(0)
 })

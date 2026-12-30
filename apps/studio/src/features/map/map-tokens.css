@@ -4,7 +4,7 @@
 .map,
 .vt,
 .vw,
-:root[data-world] {
+:root:root[data-world] {
   /* The model's own colours, a top and its side in the shade; scene/palette.ts reads them, so each is a plain #rrggbb. */
   --vn-color-map-base: #fdfcfb;
   --vn-color-map-base-side: #bab6c4;
@@ -124,7 +124,7 @@
 }
 
 /* What is written on the room itself, on no slab: the second ink and the warm one, darker as the room is in the evening. */
-:root[data-world],
+:root:root[data-world],
 :root[data-world] :is([data-next], .shell, .places) {
   --text-2: rgb(29 27 34 / calc(0.78 + 0.12 * var(--room-evening, 0)));
   --text-3: rgb(29 27 34 / calc(0.72 + 0.16 * var(--room-evening, 0)));
@@ -170,6 +170,14 @@
   --vn-color-chalk: #2a2024;
   --vn-shadow-chalk-mark: none;
   --vn-shadow-chalk: none;
+}
+/* While something has the board she is beside it, and what is under the words there is the wall or the garden outside: ink with some light round it, as chalk
+   has its shade. */
+:root:not([data-night])
+  .room-stage[data-made]:is([data-wood='ash'], [data-wood='garden']):not([data-clear])
+  > .her-name {
+  --vn-shadow-chalk-mark: drop-shadow(0 0 3px rgb(255 248 236 / 0.85));
+  --vn-shadow-chalk: 0 0 2px rgb(255 248 236 / 0.85), 0 0 6px rgb(255 248 236 / 0.8), 0 0 14px rgb(255 248 236 / 0.75);
 }
 /* With everyone as a face there is no table: it is on the page. And each one's name is on their own picture. */
 .room-stage.room-stage.room-stage:not([data-mode='light']) {

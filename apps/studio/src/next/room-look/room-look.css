@@ -731,7 +731,7 @@
   background-color: var(--panel-filled);
 }
 /* What is hers or the way out keeps its colour, as its ground; whoever is at the door is let in by one that is filled with it (app/theme.css). */
-:root[data-next-room][data-theme] .shell .pill.warm:not(.lobby-actions *) {
+:root[data-next-room][data-theme] .shell .pill.warm:not(.lobby-actions *, .door *) {
   background-color: color-mix(in srgb, var(--warm) 12%, transparent);
 }
 :root[data-next-room][data-theme] .shell .round.leave {

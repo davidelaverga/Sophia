@@ -15,3 +15,10 @@ And what it draws takes less:
 - The room's board is written on one canvas, and not on a new one in each frame while it goes from one page to the next.
 - The figures' pictures are kept up to some 40 MB in all; on a sharp screen they went to 126.
 - Sophia's orb has as many dots as it is seen with: in a section's corner 205 across, and not 640. Off her ball only her glow is worked out.
+
+## Whichever sheet comes last
+
+The look (`next/room-look`) and the rest of the app are asked for apart, and a sheet stands where it came: before the others on one load and after them on
+the next. Two rules that weigh the same are settled by which came last. Six did: the press that lets someone in, which was white on almost nothing; the
+room's near white, which went to violet; the bar's line; and the room between the places on a phone's Home. One of each two weighs more now, and
+`e2e-next/sheets-any-order.spec.ts` puts the look's sheets first and then last, by day and by night, and nothing may change.

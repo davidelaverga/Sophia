@@ -70,8 +70,8 @@
 :root[data-world] .places .places-bar {
   padding-inline: var(--ws-side);
 }
-:root[data-world] .shell > .topbar,
-:root[data-world] .places .places-bar {
+:root:root[data-world] .shell > .topbar,
+:root:root[data-world] .places .places-bar {
   border-bottom-color: transparent;
   background: transparent;
   -webkit-backdrop-filter: none;
