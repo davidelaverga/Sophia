@@ -1032,8 +1032,7 @@
 .live-route-in,
 .live-photos-in,
 .live-pages-in,
-.live-weather-in,
-.live-options-in {
+.live-weather-in {
   padding: 24px 28px 22px;
 }
 /* The forecast they asked for: what they want to know first, and then each hour. */
@@ -1352,254 +1351,22 @@
   text-wrap: nowrap;
 }
 
-/* Some of a kind next to each other (live-options.ts): what answers the same question stands on the same line, and the question once at its left. */
-.live-options-in {
-  container-type: inline-size;
+/* A place on the finished sheet of options (live-options.ts), as Google's own small card has it: all of it is seen, and who it is from. */
+.self-options .self-figure:has(gmp-place-details-compact:not([data-waits])) {
+  aspect-ratio: auto;
 }
-.live-options-all {
+.live-google {
   display: grid;
-  grid-template-columns: 84px repeat(var(--many, 3), minmax(0, 1fr));
-  gap: 0 20px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
+  place-items: center;
 }
-.live-options-all > li {
-  display: grid;
-  grid-row: span var(--span, 10);
-  grid-template-rows: subgrid;
-  align-content: start;
-  min-width: 0;
-}
-.live-options-all dl {
-  display: grid;
-  grid-row: span var(--rows, 3);
-  grid-template-rows: subgrid;
-  margin: 0;
-}
-.live-options-all dl > div,
-.live-options-rows > span {
-  padding: 8px 0;
-  border-top: 1px solid color-mix(in srgb, var(--hb-ink) 12%, transparent);
-}
-.live-options-rows::before {
-  grid-row: span 5;
-  content: '';
-}
-.live-options-rows > span {
-  font-size: var(--self-text-note);
-  line-height: 20px;
-  opacity: 0.72;
-}
-.live-options-all dt {
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  font-size: var(--self-text-tiny);
-  opacity: 0.72;
-}
-.live-options-all dd {
-  margin: 0;
-  font-size: var(--self-text-label);
-  font-weight: var(--self-strong);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.live-options-all [data-none] dd {
-  font-weight: 400;
-  opacity: 0.6;
-}
-.live-options-all h3 {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  margin: 0 0 10px;
-  font-size: var(--self-text-read);
-  font-weight: var(--self-strong);
-  line-height: 1.25;
-}
-.live-options-all h3 span {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 10px;
-  background: var(--self-day);
-  font-size: var(--self-text-tiny);
-  line-height: 20px;
-  text-align: center;
-}
-.live-options-all p {
-  margin: 10px 0 0;
-  font-size: var(--self-text-label);
-  line-height: 1.4;
-}
-.live-options-all .live-options-best {
-  margin: 12px 0 10px;
-  font-weight: var(--self-strong);
-}
-.live-options-all .live-options-but:empty {
-  margin: 0;
-}
-.live-options-all .live-options-but:not(:empty) {
-  margin: 10px 0 0;
-  color: var(--hb-stop);
-  font-size: var(--self-text-note);
-}
-.live-options-all li > small {
-  overflow: hidden;
-  margin-top: 8px;
-  font-size: var(--self-text-tiny);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.live-options-all li > button {
-  align-self: end;
-  min-height: 40px;
-  margin-bottom: 14px;
-  border-radius: 20px;
-  background: var(--self-day);
-  color: var(--hb-ink);
-  font-weight: var(--self-strong);
-  cursor: pointer;
-}
-.live-options-all li > button:hover {
-  background: color-mix(in srgb, var(--hb-hers) 20%, var(--self-day));
-}
-.live-options-all [data-on] > button {
-  background: color-mix(in srgb, var(--hb-hers) 34%, var(--hb-paper));
-}
-.live-options-picture {
-  position: relative;
-  display: grid;
-  overflow: hidden;
-  min-height: 140px;
-  border-radius: 16px;
-  background: var(--self-day);
-}
-.live-options-picture img {
-  width: 100%;
-  height: 140px;
-  object-fit: cover;
-}
-.live-options-picture b {
-  place-self: center;
-  font-size: 44px;
-  font-weight: 300;
-  opacity: 0.35;
-}
-.live-options-all .live-options-none {
-  place-self: center;
-  margin: 0;
-  padding: 0 16px;
-  font-size: var(--self-text-note);
-  text-align: center;
-  opacity: 0.7;
-}
-.live-options-picture small {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  padding: 1px 7px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--hb-paper) 86%, transparent);
-  font-size: var(--self-text-tiny);
-}
-.live-options-picture gmp-place-details-compact {
+.live-google gmp-place-details-compact {
   width: 100%;
   border: 0;
 }
-.live-options-picture [data-waits] {
+.live-google [data-waits] {
   position: absolute;
   inset: 0;
   opacity: 0;
-}
-/* One by itself is seen whole at one glance: its picture, and all that is known of it beside that. */
-@container (width >= 560px) {
-  .live-options-all[data-one] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .live-options-all[data-one] > .live-options-rows {
-    display: none;
-  }
-  .live-options-all[data-one] > li {
-    grid-template-rows: none;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 28px;
-  }
-  .live-options-all[data-one] > li > * {
-    grid-column: 2;
-  }
-  .live-options-all[data-one] > li > h3 {
-    grid-column: 1 / -1;
-  }
-  .live-options-all[data-one] > li > .live-options-picture {
-    grid-row: 2 / span 7;
-    grid-column: 1;
-    align-self: start;
-  }
-  .live-options-all[data-one] dl {
-    grid-row: auto;
-    grid-template-rows: none;
-  }
-  .live-options-all[data-one] dl > div {
-    display: grid;
-    grid-template-columns: 96px minmax(0, 1fr);
-  }
-  .live-options-all[data-one] dt {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
-  }
-  .live-options-all[data-one] .live-options-best:empty {
-    margin: 0;
-  }
-}
-/* Four have no room in one row beside her: two and two, each with its own questions. */
-@container (width < 980px) {
-  .live-options-all[data-four] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .live-options-all[data-four] > li:nth-last-child(-n + 2) {
-    margin-top: 28px;
-  }
-  .live-options-all[data-four] > .live-options-rows {
-    display: none;
-  }
-  .live-options-all[data-four] dt {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
-  }
-}
-@container (width < 600px) {
-  .live-options-all,
-  .live-options-all[data-four],
-  .live-options-all > li,
-  .live-options-all dl {
-    display: block;
-  }
-  .live-options-all > li {
-    margin-bottom: 30px;
-  }
-  .live-options-all > .live-options-rows {
-    display: none;
-  }
-  .live-options-all dt {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
-  }
-  .live-options-all li > small {
-    display: block;
-  }
-  .live-options-all li > button {
-    width: 100%;
-  }
 }
 /* What is known of a step stands under it. */
 .live-trip-steps li small {

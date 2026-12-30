@@ -119,12 +119,25 @@ export abstract class Sheet<Is> implements Thing {
     this.el.toggleAttribute('data-old', !this.isLast)
     this.puts(version.is)
   }
+  /** Where it is kept elsewhere that is told as well: which of them is to be the last one again. */
+  wentBack: ((to: number) => void) | null = null
+  /** It is kept elsewhere, and is as it is there: whoever looks at an earlier one goes on looking at it. */
+  hasVersions(all: readonly Version<Is>[]): void {
+    const wasLast = this.at === this.versions.length - 1
+    this.versions.splice(0, this.versions.length, ...all)
+    this.at = wasLast ? all.length - 1 : Math.min(this.at, all.length - 1)
+    this.el.toggleAttribute('data-old', !this.isLast)
+    if (this.now !== undefined) this.puts(this.now)
+    this.told()
+  }
   goBack(): void {
     const version = this.versions[this.at]
     if (!version || this.isLast) return
+    const to = this.at
     const what = `You went back to version ${String(this.at + 1)}`
     this.adds({ by: 'you', what, is: structuredClone(version.is), when: new Date() })
     this.show(this.versions.length - 1)
+    this.wentBack?.(to)
   }
   undo(): void {
     // The first is what there is of it: without that there would be nothing to see.

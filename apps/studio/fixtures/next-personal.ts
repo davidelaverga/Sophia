@@ -74,20 +74,39 @@ const NOTHING_ELSE: Readonly<Record<string, () => Promise<Response>>> = {
   '/api/v1/me/invitations': () => json({ invitations: [] }),
 }
 
+const EVENINGS = ['tonight', 'first', 'taste', 'many', 'day', 'do', 'goes', 'table'] as const
+/** Who stands behind the page, each asked for by its name; the first that is. */
+const BEHIND: readonly { is: (one: string) => boolean; begins: (self: SelfServer, fx: ReadonlySet<string>) => void }[] =
+  [
+    // The same place with the real Sophia, asked by a server on this computer (live-self.ts, live/server.mjs).
+    {
+      is: (one) => one === 'self=live',
+      begins: (self) => void import('./live-self.ts').then((m) => m.startLive(self)),
+    },
+    // A talk by voice and nothing more (next/self/talk): over a service that is made up, or over her real voice in the live program.
+    {
+      is: (one) => one.startsWith('self=talk'),
+      begins: (self, fx) => void import('./talk-service.ts').then((m) => m.startTalk(self, fx)),
+    },
+    { is: (one) => one === 'self=voice', begins: () => void import('./live-talk.ts').then((m) => m.startVoice()) },
+    // What a service keeps of what she made, laid out by the page's own code (records.ts).
+    { is: (one) => one === 'self=records', begins: () => void import('./records.ts').then((m) => m.startRecords()) },
+  ]
+function startsSelf(fx: ReadonlySet<string>, first: () => PersonalSpace): SelfServer | null {
+  const which = EVENINGS.find((one) => fx.has(`self=${one}`))
+  const behind = BEHIND.find(({ is }) => [...fx].some(is))
+  if (!which && !behind && !fx.has('self')) return null
+  const self = new SelfServer(fx, first())
+  if (behind) behind.begins(self, fx)
+  else void import('./self-strip.ts').then((m) => (which ? m.startEvening(which, self) : m.startServer(self)))
+  return self
+}
+
 /** The answer of the person's own reads and of the erasure, or null for any other request; and the space's epoch now. */
 export function startPersonal(fx: ReadonlySet<string>) {
   const [on, opened] = [fx.has('map'), Date.now()]
   let epoch = 1
-  const which = ['tonight', 'first', 'taste', 'many', 'day', 'do', 'goes', 'table'].find((one) => fx.has(`self=${one}`))
-  // `self=live`: the same place with the real Sophia, asked by a server on this computer (live-self.ts, live/server.mjs).
-  const live = fx.has('self=live')
-  // A talk by voice and nothing more (next/self/talk): over a service that is made up, or over her real voice in the live program.
-  const [talk, voice] = [[...fx].some((one) => one.startsWith('self=talk')), fx.has('self=voice')]
-  const self = which || live || talk || voice || fx.has('self') ? new SelfServer(fx, space(opened)) : null
-  if (self && live) void import('./live-self.ts').then((m) => m.startLive(self))
-  else if (self && talk) void import('./talk-service.ts').then((m) => m.startTalk(self, fx))
-  else if (voice) void import('./live-talk.ts').then((m) => m.startVoice())
-  else if (self) void import('./self-strip.ts').then((m) => (which ? m.startEvening(which, self) : m.startServer(self)))
+  const self = startsSelf(fx, () => space(opened))
   // Nobody has written in it yet (`self=new`), or not since all of it went.
   const bare = () => ({ ...space(opened), turns: [], notes: [], days: 0 })
   const now = (): PersonalSpace =>

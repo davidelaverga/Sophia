@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "kind": "works",
+  "id": "tea",
+  "name": "Tea timer",
+  "versions": [
+    {
+      "by": "sophia",
+      "what": "A timer for three kinds of tea",
+      "at": "2026-12-30T15:04:00Z",
+      "is": {
+        "page": {
+          "url": "PAGES/tea.html",
+          "sha256": "011fe701141117e36ab31faa9f1e1b89d931fdcc10f67b52a3500e8b90b0543f",
+          "size": null
+        },
+        "shot": null
+      },
+      "check": {
+        "state": "partial",
+        "tried": ["It starts and stops", "The minutes change it"],
+        "left": ["Each kind of tea"]
+      }
+    }
+  ],
+  "rests": null
+}

@@ -38,10 +38,14 @@ function makesOptions(): Options {
     id: 'how',
     name: 'Three ways there',
     file: 'Three ways there.txt',
-    title: 'To Inés, on Friday the 15th',
-    asks: places.ASKS,
-    options: places.WAYS_THERE.map((one) => ({ ...one, figure: lands[one.id] })),
-    from: places.SIMULATED,
+    is: {
+      title: 'To Inés, on Friday the 15th',
+      asks: places.ASKS,
+      options: places.WAYS_THERE.map((one) => ({ ...one, ...places.UNSAID })),
+      from: places.SIMULATED,
+      taken: null,
+    },
+    figure: ({ id }) => (isWay(id) ? lands[id] : null),
     takes: (id) => {
       if (isWay(id)) follows('y15', (a) => goesBy(id, a))()
     },

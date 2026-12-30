@@ -31,7 +31,7 @@ const wrong = await talks(
     {
       says: 'Okay, back to the event.',
       waits: 20_000,
-      so: { 'what was found is open again': isOpen('live-options') },
+      so: { 'what was found is open again': isOpen('self-options-made') },
     },
     {
       says: 'Okay, we go to the first one. We can confirm and we can put it on the calendar.',
@@ -49,7 +49,7 @@ const wrong = await talks(
     {
       says: 'And when is the archaeological museum in Ancona open on Saturday the second?',
       waits: 60_000,
-      so: { 'what was looked up is seen': isOpen('live-options'), 'and told': has(/You looked it up/u) },
+      so: { 'what was looked up is seen': isOpen('self-options-made'), 'and told': has(/You looked it up/u) },
     },
   ],
   { before, pictures: process.env.PICTURES ?? null },

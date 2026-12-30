@@ -259,6 +259,82 @@
   font-weight: var(--self-strong);
 }
 
+/* A page she built, in its frame: how it looked where it was tried is under it, and it is seen as soon as it is there. Where there is less height it has less of it,
+   and what is said under it stays. */
+.self-works-page {
+  display: flex;
+  flex-direction: column;
+}
+.self-works-page .self-figure {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.self-checked {
+  flex: none;
+}
+.self-works-page .self-figure > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.self-works-page .self-figure > img {
+  object-fit: cover;
+  object-position: top;
+}
+.self-page {
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-self-comes);
+}
+.self-works-page[data-runs] .self-page {
+  opacity: 1;
+}
+.self-page > div {
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+.self-page iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  transform-origin: 0 0;
+}
+.self-works-page[data-mini] .self-page iframe {
+  pointer-events: none;
+}
+.self-checked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 20px 8px 4px;
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+}
+.self-works-page[data-mini] .self-checked {
+  display: none;
+}
+.self-made .self-checked button {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  background: var(--hb-ink);
+  color: var(--hb-on-ink);
+  font-weight: 500;
+}
+/* As on a phone: the page is as wide as it is seen, and has more height. */
+@container sheet (max-width: 620px) {
+  .self-works-page .self-figure {
+    aspect-ratio: 0.78;
+  }
+}
+
 /* It lies down to be a plan: there is only its drawing, on the page. */
 .self-works .self-figure {
   transition:

@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { mergeConfig, type Plugin } from 'vite'
 import app from './vite.app.config.ts'
@@ -51,6 +52,35 @@ const previews: Plugin = {
   },
 }
 
+// The pages and pictures of the records on the table (fixtures/records.ts), from that other origin too: what is in one runs, and reaches nothing.
+const RECORD = /^\/v1\/records\/([\w-]+\.(html|svg|jpg|png))$/u
+const RUNS =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox allow-scripts"
+const TYPES: Readonly<Record<string, string>> = {
+  html: 'text/html; charset=utf-8',
+  svg: 'image/svg+xml',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+}
+const records: Plugin = {
+  name: 'sophia-fixture-next-records',
+  enforce: 'pre',
+  configureServer: (server) => {
+    server.middlewares.use((req, res, next) => {
+      const [, name = '', type = ''] = RECORD.exec(new URL(req.url ?? '/', 'http://fixture').pathname) ?? []
+      const at = ['./fixtures/records/', './fixtures/records/real/']
+        .map((folder) => fileURLToPath(new URL(folder + name, import.meta.url)))
+        .find((one) => name !== '' && existsSync(one))
+      if (req.method !== 'GET' || !at) return next()
+      res.setHeader('content-type', TYPES[type] ?? '')
+      res.setHeader('content-security-policy', RUNS)
+      res.setHeader('access-control-allow-origin', '*')
+      res.setHeader('cache-control', 'no-store')
+      res.end(readFileSync(at))
+    })
+  },
+}
+
 const HOUR = `{
   const fx = new URLSearchParams(location.search).get('fx') ?? sessionStorage.getItem('fixture.next.fx') ?? ''
   const at = /map=at-(\\d+)/.exec(fx)?.[1]
@@ -93,7 +123,7 @@ const hour: Plugin = {
 }
 
 export default mergeConfig(app, {
-  plugins: [previews, addresses, hour, page, wayInPage()],
+  plugins: [previews, records, addresses, hour, page, wayInPage()],
   server: {
     port,
     warmup: {

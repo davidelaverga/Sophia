@@ -1,0 +1,218 @@
+// What a service keeps of what Sophia made, on the finished sheets (docs/plans/real-results.md): laid out from plain data, changed by a newer record, and what is done
+// with it told in one way. The records are samples (fixtures/records), laid out by the page's own code.
+import { expect, test, type Page } from '@playwright/test'
+import type { OptionsRecord, WorksRecord } from '../src/next/self/things/record.ts'
+import { her, open, SIZES } from './self-support.ts'
+
+test.setTimeout(90_000)
+const FX = 'self=records'
+/** What the fixture's page has for whoever tries it (fixtures/records.ts). */
+interface OnTable {
+  touched: readonly Told[]
+  mended: readonly unknown[]
+  lays: (record: unknown) => void
+  opens: (id: string) => void
+  sample: { (name: 'lamps'): OptionsRecord; (name: 'tea'): WorksRecord }
+  uses: (id: string, steps: readonly { name: string; value: string }[]) => Promise<unknown>
+  model: (id: string) => unknown
+  herAt: (id: string) => unknown
+}
+declare global {
+  interface Window {
+    records: OnTable
+  }
+}
+interface Told {
+  thing: string
+  version: number
+  seq: number
+  by: string
+  did: Record<string, unknown>
+}
+const sheet = (page: Page, id: string) => page.locator(`.self-thing[data-id="${id}"][data-open]`)
+async function shows(page: Page, id: string): Promise<void> {
+  await expect(page.locator('.self-tab[data-of="tea"], .self-thing[data-id="tea"]').first()).toBeAttached()
+  await page.evaluate((is) => window.records.opens(is), id)
+  await expect(sheet(page, id)).toBeVisible()
+}
+const told = (page: Page): Promise<Told[]> =>
+  page.evaluate(() =>
+    window.records.touched.map(({ thing, version, seq, by, did }) => ({ thing, version, seq, by, did })),
+  )
+/** The three lamps as a service would keep them, for another version to be made of them, and what the one version of them is. */
+async function lamps(page: Page) {
+  const was = await page.evaluate(() => window.records.sample('lamps'))
+  const first = was.versions[0]
+  return { was, first, is: first.is, options: first.is.options }
+}
+const lays = (page: Page, record: unknown): Promise<string> =>
+  page.evaluate((is) => {
+    try {
+      window.records.lays(is)
+      return ''
+    } catch (e) {
+      return e instanceof Error ? e.message : 'no error'
+    }
+  }, record)
+
+test('options say where each is from, what wasn’t found and what isn’t as they wanted, and one is taken by all of it', async ({
+  context,
+}) => {
+  const page = await open(context, FX)
+  await shows(page, 'lamps')
+  const all = sheet(page, 'lamps')
+  await expect(all.locator('[data-option]')).toHaveCount(3)
+  const pebble = all.locator('[data-option="pebble"]')
+  await expect(pebble.locator('dd').last()).toHaveText('not found')
+  await expect(pebble).toContainText('It doesn’t dim')
+  await expect(pebble.getByRole('link')).toHaveAttribute('href', 'https://example.org/pebble')
+  await expect(page.getByText('Press the one you want.')).toBeVisible()
+  // Its answers are pressed as well as its picture; where it is from is not.
+  const { x, y } = await pebble.locator('dl').evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  })
+  await page.mouse.click(x, y)
+  await expect(pebble.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Press another one to change it.')).toBeVisible()
+  expect(await told(page)).toEqual([
+    { thing: 'lamps', version: 0, seq: 1, by: 'you', did: { is: 'choose', option: 'pebble' } },
+  ])
+  await all.locator('[data-option="arc"]').getByRole('button').focus()
+  await page.keyboard.press('Enter')
+  await expect(all.locator('[aria-pressed="true"]')).toContainText('Arc')
+  expect((await told(page)).at(-1)).toMatchObject({ seq: 2, did: { option: 'arc' } })
+})
+
+test('the service has the last word, on what one took and on what one went back to', async ({ context }) => {
+  const page = await open(context, FX)
+  await shows(page, 'lamps')
+  const all = sheet(page, 'lamps')
+  await all.locator('[data-option="arc"]').getByRole('button').click()
+  const { was, first, is, options } = await lamps(page)
+  // It wasn't taken there: it isn't here.
+  expect(await lays(page, was)).toBe('')
+  await expect(all.locator('[aria-pressed="true"]')).toHaveCount(0)
+  const cheaper = { ...first, what: 'Cheaper ones', is: { ...is, title: 'Under $50', options: options.slice(1, 2) } }
+  expect(await lays(page, { ...was, versions: [first, cheaper] })).toBe('')
+  await expect(all.locator('h2')).toHaveText('Under $50')
+  await expect(all.locator('[data-option]')).toHaveCount(1)
+  await page.getByRole('button', { name: 'The version before' }).click()
+  await expect(all.locator('[data-option]')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Go back to this one' }).click()
+  await expect(page.getByText('Version 3 of 3')).toBeVisible()
+  expect((await told(page)).at(-1)).toMatchObject({ did: { is: 'back', to: 0 } })
+  // It has another word for it: there are still two, and the last is the cheaper one.
+  expect(await lays(page, { ...was, versions: [first, cheaper] })).toBe('')
+  await expect(page.getByText('Version 2 of 2')).toBeVisible()
+  await expect(all.locator('h2')).toHaveText('Under $50')
+})
+
+test('a page she built is used by hand and by her, and each is told by whom', async ({ context }) => {
+  const page = await open(context, FX)
+  await shows(page, 'tea')
+  const tea = sheet(page, 'tea')
+  await expect(tea).toHaveAttribute('data-runs', '')
+  await expect(tea.locator('footer')).toContainText('You can try it. I couldn’t finish checking it.')
+  // It is locked in: it has no origin, and reaches nothing of this page.
+  await expect(tea.locator('iframe')).toHaveAttribute('sandbox', 'allow-scripts')
+  const within = tea.frameLocator('iframe')
+  await expect(within.getByText('Green tea, ready to start.')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.records.model('tea') !== null)).toBe(true)
+  await within.getByRole('slider').focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(within.getByText('5:00')).toBeVisible()
+  // Where it came to rest, once.
+  await expect
+    .poll(() => told(page))
+    .toEqual([
+      { thing: 'tea', version: 0, seq: 1, by: 'you', did: { is: 'set', control: 'Minutes', value: 5, was: 3 } },
+    ])
+  const done = page.evaluate(() =>
+    window.records.uses('tea', [
+      { name: 'Tea', value: 'Mint' },
+      { name: 'Minutes', value: '2' },
+    ]),
+  )
+  // She is there where she presses.
+  await expect.poll(() => page.evaluate(() => window.records.herAt('tea') !== null)).toBe(true)
+  await expect(within.getByText('Mint tea, ready to start.')).toBeVisible()
+  expect(await done).toMatchObject([{ ok: true }, { ok: true }])
+  expect((await told(page)).slice(1).map(({ by, did }) => [by, did['control'], did['value']])).toEqual([
+    ['sophia', 'Minutes', 2],
+    ['sophia', 'Tea', 'Mint'],
+  ])
+  // One goes away and comes back: it begins anew, which nobody did, and it is heard as before.
+  const before = (await told(page)).length
+  await page.locator('#root .bar-places').getByRole('button', { name: /^Home/u }).click()
+  await expect(tea).toBeHidden()
+  await page
+    .locator('#root .bar-places')
+    .getByRole('button', { name: /^Personal/u })
+    .click()
+  await page.evaluate(() => window.records.opens('tea'))
+  await expect(within.getByRole('slider')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.records.model('tea') !== null)).toBe(true)
+  expect((await told(page)).length).toBe(before)
+  await within.getByRole('button', { name: 'Start' }).click()
+  await expect.poll(async () => (await told(page)).at(-1)?.did).toEqual({ is: 'press', control: 'Start' })
+  await tea.getByRole('button', { name: 'Check it again' }).click()
+  expect(await page.evaluate(() => window.records.mended)).toEqual([{ thing: 'tea', version: 0, what: 'check' }])
+})
+
+test('what isn’t a record, or runs a page of somebody else’s, is not laid on the table', async ({ context }) => {
+  const page = await open(context, FX)
+  await shows(page, 'lamps')
+  const things = await page.locator('.self-thing').count()
+  expect(await lays(page, { kind: 'works' })).toContain('schema: missing')
+  const tea = await page.evaluate(() => window.records.sample('tea'))
+  const [is] = tea.versions
+  const elsewhere = { ...is, is: { ...is.is, page: { ...is.is.page, url: 'https://example.com/tea.html' } } }
+  expect(await lays(page, { ...tea, id: 'other', versions: [elsewhere] })).toContain(
+    'versions[0].is.page.url: a page of http',
+  )
+  expect(await page.locator('.self-thing').count()).toBe(things)
+})
+
+for (const size of [SIZES[0], SIZES[1], SIZES[3]])
+  test(`nothing of them is cut off or lies on anything else at ${String(size.width)}`, async ({ context }) => {
+    const page = await open(context, FX, size)
+    await shows(page, 'lamps')
+    const wide = await sheet(page, 'lamps').evaluate((el) => [el.scrollWidth, el.clientWidth])
+    expect(wide[0]).toBeLessThanOrEqual(wide[1] ?? 0)
+    await shows(page, 'tea')
+    await expect(her(page)).toBeVisible()
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const foot = document.querySelector('.self-thing[data-open] footer')?.getBoundingClientRect()
+          const beside = document.querySelector('.self-margin')?.getBoundingClientRect()
+          if (!foot || !beside) return 'nothing there'
+          const isOver =
+            foot.right > beside.left &&
+            foot.left < beside.right &&
+            foot.bottom > beside.top + 1 &&
+            foot.top < beside.bottom
+          return isOver || foot.right > window.innerWidth ? 'over' : 'fits'
+        }),
+      )
+      .toBe('fits')
+  })
+
+test('four of them are seen at once, each a line', async ({ context }) => {
+  const page = await open(context, FX)
+  await shows(page, 'lamps')
+  const { was, first, is, options } = await lamps(page)
+  const four = [
+    ...options,
+    { ...options[0], id: 'bow', name: 'Bow', says: ['$70 with the bulb in it', 'Warm', '150 cm'] },
+  ]
+  expect(await lays(page, { ...was, id: 'four', versions: [{ ...first, is: { ...is, options: four } }] })).toBe('')
+  const all = sheet(page, 'four')
+  await expect(all.locator('[data-option]').last()).toBeInViewport({ ratio: 1 })
+  const tops = await all
+    .locator('[data-option] dl > :first-child')
+    .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x)))
+  expect(new Set(tops).size).toBe(1)
+})

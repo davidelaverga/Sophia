@@ -2,6 +2,7 @@
 // first word on, as large as it will be: first what it is going to be, each part as it is known, and then the thing itself in the same place.
 // What was built runs in a frame that reaches nothing of this page; how it looked where it was tried lies under it, and the page takes its colour there.
 import { make, saveFile, Sheet } from '../src/next/self/things/thing.ts'
+import { InPage, type ByWhom, type PageModel } from '../src/next/self/things/in-page.ts'
 import type { Named, News, Point, Space } from '../src/next/self/types.ts'
 import { Designs } from './live-board-designs.ts'
 import { drawnNow } from './live-board-loads.ts'
@@ -12,12 +13,11 @@ import { atOf, footOf, goalOf, kindOf, nameFor, nameOf, newsOf, pictureIn } from
 import { tidy, type Drawn } from './live-drawing.ts'
 import { Easel } from './live-easel.ts'
 import { knowsScenes } from './live-scenes.ts'
-import type { Board, Explained, Model, Piece, PieceVersion, Stage, Step, Used } from './live-board-types.ts'
+import type { Board, Explained, Piece, PieceVersion, Stage, Step, Used } from './live-board-types.ts'
 import './live-board.css'
 
 const SIZE = { width: 1280, height: 800 }
 const WIDE = 960
-const STAYS = 2800
 const jpeg = (picture: string): string => `data:image/jpeg;base64,${picture}`
 /** What was written with one star on either side is said with weight, and the stars are no part of it. */
 function leans(paper: HTMLElement): void {
@@ -47,16 +47,6 @@ export interface Hands {
   again: (p: Piece) => void
   stops: (p: Piece) => void
 }
-/** What a page in its frame tells: how it can be used and how it stands, and what came of what was asked of it. */
-interface Said {
-  studio?: number
-  used?: number
-  done?: Used
-  model?: Model
-  /** Where on it she presses something; null once she has. */
-  light?: Point | null
-}
-
 async function inlined(file: string): Promise<string> {
   const blob = await fetch(file).then((r) => r.blob())
   return new Promise((done) => {
@@ -80,8 +70,8 @@ export class LiveBoard extends Sheet<number> {
   /** What each part of it was drawn from: it is only drawn anew where that is another. */
   private readonly drawn = new Map<string, string>()
   private wasSeen = false
-  private uses = 0
-  private readonly used = new Map<number, (all: Used) => void>()
+  /** The page as it runs, as the finished sheet has it too (next/self/things/in-page.ts). */
+  private readonly inPage = new InPage({ stands: (is, _was, by) => this.stands(is, by) })
 
   constructor(space: Space, board: Board, piece: Piece, hands: Hands, wasSeen = false) {
     super(space, { id: `board-${piece.id}`, name: nameOf(piece), file: 'Piece.txt' }, 'live-made', WIDE)
@@ -91,9 +81,6 @@ export class LiveBoard extends Sheet<number> {
     this.wasSeen = wasSeen
     this.on.append(this.seen, this.plan.el)
     this.el.append(this.on, this.foot)
-    window.addEventListener('message', (e: MessageEvent<Said>) => {
-      if (e.data.studio === 1 && this.stage?.is(e.source) === true) this.hears(e.data)
-    })
   }
   readonly keepsShape = true
   private get version(): PieceVersion | null {
@@ -214,6 +201,7 @@ export class LiveBoard extends Sheet<number> {
     this.stage ??= ui.stage('computer', SIZE)
     if (!this.stage.box.isConnected) this.on.append(this.stage.box)
     this.piece.model = null
+    this.inPage.begins(this.stage)
     const html = await this.page(v, (file) => `${window.location.origin}/board/fonts/${file}`)
     await this.stage.show(`${html}${ONE_LIGHT}`)
     // It has just come, and is seen: she uncovers it, or it was painted until now.
@@ -229,8 +217,6 @@ export class LiveBoard extends Sheet<number> {
   private isOpen = false
   /** Where she is on what she uncovers. */
   private bare: Point | null = null
-  /** Where the page itself has her press something. */
-  private light: Point | null = null
   draw(dt: number): void {
     const { piece: p } = this
     this.draws()
@@ -246,7 +232,7 @@ export class LiveBoard extends Sheet<number> {
   /** On the page; nothing where she isn't at it, or it is put away. */
   get herAt(): Point | null {
     if (this.bare) return on(this.on, this.bare)
-    if (this.light) return on(this.stage?.box, this.light)
+    if (this.inPage.light) return on(this.stage?.box, this.inPage.light)
     if (this.piece.kind === 'explain') return this.placeOnPages()
     return this.board.pieces.busy(this.piece) ? alive(this.placeAtWork()) : null
   }
@@ -404,61 +390,23 @@ export class LiveBoard extends Sheet<number> {
   }
 
   /* ── It is used, by hand and by her ── */
-  /** From one thing she presses to the next she stays on it, and goes back to her place only once there is no other. */
-  private leaves: ReturnType<typeof setTimeout> | undefined
-  private pressesAt(is: Point | null): void {
-    clearTimeout(this.leaves)
-    if (is) this.light = is
-    else this.leaves = setTimeout(() => (this.light = null), STAYS)
-  }
-  private hears(is: Said): void {
+  /** What the page says of itself: how it stands is the piece's as well, and the board is told of it but where it is by what she did there. */
+  private stands(is: PageModel, by: ByWhom): void {
     const { piece: p } = this
-    const { used, done = [], model, light } = is
-    if (light !== undefined) this.pressesAt(light)
-    if (used !== undefined) {
-      const last = done.at(-1)
-      if (last?.controls) p.model = { ...p.model, controls: last.controls, state: last.state }
-      this.used.get(used)?.(done)
-      this.used.delete(used)
-      return
-    }
-    if (!model) return
+    p.model = is
+    if (by === 'came') return
     const was = p.stage
-    p.model = model
-    if (model.round) {
-      p.stage = model.round.stage
+    if (is.round) {
+      p.stage = is.round.stage
       if (was !== p.stage) this.board.mind.rounded(p, was, p.stage)
     }
     this.board.mind.inform()
   }
-  private asks(what: 'use' | 'round', is: object, most: number): Promise<Used> {
-    this.uses += 1
-    const id = this.uses
-    return new Promise((done, fail) => {
-      const late = setTimeout(() => {
-        this.used.delete(id)
-        fail(new Error('it does not answer'))
-      }, most)
-      this.used.set(id, (all) => {
-        clearTimeout(late)
-        done(all)
-      })
-      this.stage?.post({ [what]: { id, ...is } })
-    })
+  operates(steps: readonly Step[]): Promise<Used> {
+    return this.inPage.operates(steps)
   }
-  /** Until its page is there and has said how it can be used. */
-  private async ready(): Promise<void> {
-    for (let i = 0; i < 100 && !this.piece.model; i += 1) await new Promise((r) => setTimeout(r, 100))
-    if (!this.piece.model) throw new Error('it did not come to the front')
-  }
-  async operates(steps: readonly Step[]): Promise<Used> {
-    await this.ready()
-    return this.asks('use', { steps }, 24_000 * steps.length)
-  }
-  async round(what: object): Promise<Used[number]> {
-    await this.ready()
-    const all = await this.asks('round', what, 24_000)
-    return all.at(-1) ?? { ok: false, why: 'the lesson does not answer' }
+  round(what: object): Promise<Used[number]> {
+    return this.inPage.round(what)
   }
   /** As it was when it was opened first. */
   async fresh(): Promise<void> {

@@ -1,17 +1,16 @@
 // What the board's own program (prototypes/board) hands to its page, as far as it is used here: its pieces, what they are made of, and the one who
 // understands what was meant and does it. All of it is asked for as it runs (live-board.ts), and nothing of it is copied here.
 
+import type {
+  PageControl as Control,
+  PageModel as Model,
+  PageStep as Step,
+  PageUsed as Used,
+  Runs,
+} from '../src/next/self/things/in-page.ts'
+
+export type { Control, Model, Step, Used }
 export type PieceKind = 'page' | 'picture' | 'proto' | 'explain' | 'report' | 'package'
-export interface Control {
-  name: string
-  kind: 'value' | 'choice' | 'do'
-  min?: number | null
-  max?: number | null
-  unit?: string
-  options?: readonly string[]
-  does?: string
-  now?: unknown
-}
 export interface Round {
   question: string
   answers: readonly { text: string }[]
@@ -47,12 +46,6 @@ export interface Direction {
   picture64: string | null
   error: string | null
   busy?: unknown
-}
-/** What a page that is used says of itself: how it can be used, and how it stands. */
-export interface Model {
-  controls: readonly Control[]
-  state: unknown
-  round?: { stage: string; question: string; answers: readonly string[] } | null
 }
 export interface Piece {
   id: string
@@ -100,11 +93,6 @@ export interface Pieces {
   again: (p: Piece) => void
   repair: (p: Piece, words: string) => unknown
 }
-export interface Step {
-  name: string
-  value?: string
-}
-export type Used = readonly { ok: boolean; why?: string | null; state?: unknown; controls?: readonly Control[] }[]
 export interface Mind {
   io: {
     say: (text: string, who?: string) => void
@@ -151,11 +139,8 @@ export interface Tells {
   know: (p: Piece) => { words: string } | null
 }
 /** A box in which a whole page runs, locked in: it reaches neither this page nor the web. */
-export interface Stage {
-  box: HTMLElement
+export interface Stage extends Runs {
   show: (html: string) => Promise<unknown>
-  post: (message: object) => void
-  is: (from: MessageEventSource | null) => boolean
 }
 export interface Ui {
   ask: (what: string, body: object) => Promise<unknown>

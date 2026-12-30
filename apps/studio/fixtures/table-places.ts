@@ -12,6 +12,8 @@ export const WAYS_THERE: readonly { id: WayId; name: string; says: readonly stri
   { id: 'car', name: 'Car', says: ['3 h 20', '20:35', 'Snow on the pass'] },
   { id: 'bus', name: 'Bus', says: ['4 h 25', '23:50', 'Dark all the way'] },
 ]
+/** Nothing more is known of any of them, for they are made up. */
+export const UNSAID = { best: null, but: null, picture: null, source: null }
 export const SIMULATED = 'Simulated: no timetable, road or forecast was looked up.'
 /** The train one takes, by when it leaves; the next one goes an hour later. */
 export const trainAt = (leaves: number): TripIs => ({

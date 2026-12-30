@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Tea timer</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html, body { height: 100%; }
+      body { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 6vw; padding: 7vh 8vw; background: #eef3ea; color: #1f2a22; font: 500 22px/1.4 system-ui, sans-serif; }
+      svg { width: 100%; max-height: 78vh; }
+      h1 { font-size: 64px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+      p { margin: 10px 0 34px; color: #55665a; }
+      label, fieldset { display: block; margin-bottom: 26px; border: 0; padding: 0; }
+      label span, legend { display: block; margin-bottom: 8px; padding: 0; }
+      input { width: 100%; accent-color: #3d7a4f; }
+      fieldset div { display: flex; gap: 8px; }
+      button { min-height: 52px; padding: 0 26px; border: 0; border-radius: 26px; background: #dbe6d6; color: inherit; font: inherit; cursor: pointer; }
+      button[aria-pressed='true'], #go { background: #1f2a22; color: #fff; }
+      #water { transition: fill 600ms; }
+      @media (max-width: 700px) { body { grid-template-columns: 1fr; gap: 14px; padding: 20px; font-size: 17px; align-content: center; } svg { max-height: 30vh; } h1 { font-size: 46px; } p { margin-bottom: 16px; } label, fieldset { margin-bottom: 14px; } button { min-height: 44px; padding: 0 18px; } }
+    </style>
+  </head>
+  <body>
+    <svg viewBox="0 0 400 320" role="img" aria-label="A cup of tea">
+      <ellipse cx="190" cy="288" rx="150" ry="14" fill="#d3dfcf" />
+      <path d="M296 130q74-6 70 48t-92 52" fill="none" stroke="#fff" stroke-width="22" />
+      <path d="M60 96h260q0 176-130 184Q60 272 60 96z" fill="#fff" />
+      <ellipse cx="190" cy="96" rx="130" ry="26" fill="#f4f7f2" />
+      <ellipse id="water" cx="190" cy="98" rx="116" ry="20" fill="#e9dcae" />
+    </svg>
+    <main>
+      <h1 id="left">3:00</h1>
+      <p id="says">Green tea, ready to start.</p>
+      <label><span>Minutes</span><input id="minutes" data-control="Minutes" type="range" min="1" max="8" step="1" value="3" /></label>
+      <fieldset>
+        <legend>Tea</legend>
+        <div id="teas"></div>
+      </fieldset>
+      <button id="go" data-control="Start">Start</button>
+    </main>
+    <script>
+      const TEAS = { Green: '#e9dcae', Black: '#a5542a', Mint: '#cfe3a6' }
+      const is = { Minutes: 3, Tea: 'Green', seconds: 180, goes: false }
+      const say = (m) => parent !== window && parent.postMessage({ studio: 1, ...m }, '*')
+      const $ = (id) => document.getElementById(id)
+      const controls = () => [
+        { name: 'Minutes', kind: 'value', min: 1, max: 8, unit: 'min', now: is.Minutes },
+        { name: 'Tea', kind: 'choice', options: Object.keys(TEAS), now: is.Tea },
+        { name: 'Start', kind: 'do' },
+      ]
+      const state = () => ({ left: is.seconds, goes: is.goes })
+      for (const tea of Object.keys(TEAS)) {
+        const one = document.createElement('button')
+        one.textContent = tea
+        one.dataset.control = `Tea ${tea}`
+        one.onclick = () => { is.Tea = tea; draws(); settles() }
+        $('teas').append(one)
+      }
+      function draws() {
+        $('left').textContent = `${Math.floor(is.seconds / 60)}:${String(is.seconds % 60).padStart(2, '0')}`
+        $('says').textContent = `${is.Tea} tea, ${is.goes ? 'drawing' : is.seconds === 0 ? 'ready to drink' : 'ready to start'}.`
+        $('go').textContent = is.goes ? 'Stop' : 'Start'
+        $('minutes').value = is.Minutes
+        $('water').style.fill = TEAS[is.Tea]
+        for (const one of $('teas').children) one.setAttribute('aria-pressed', String(one.textContent === is.Tea))
+      }
+      const sets = (n) => { is.Minutes = n; is.seconds = n * 60; draws() }
+      const starts = () => { is.goes = !is.goes; if (is.goes && is.seconds === 0) sets(is.Minutes); draws() }
+      let later = 0
+      // Told once the hand rests, and not at every step.
+      const settles = () => { clearTimeout(later); later = setTimeout(() => say({ model: { controls: controls(), state: state() } }), 450) }
+      $('minutes').oninput = (e) => { sets(Number(e.target.value)); settles() }
+      $('go').onclick = () => { starts(); say({ pressed: 'Start' }) }
+      setInterval(() => { if (!is.goes) return; is.seconds -= 1; if (is.seconds === 0) is.goes = false; draws() }, 1000)
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+      async function does({ name, value }) {
+        const el = name === 'Tea' ? [...$('teas').children].find((one) => one.textContent === value) : document.querySelector(`[data-control="${name}"]`)
+        if (!el) return { name, ok: false, why: `“${name}” is not there`, state: state(), controls: controls() }
+        const r = el.getBoundingClientRect()
+        say({ light: { x: (r.right - 14) / innerWidth, y: (r.top + r.height / 2) / innerHeight } })
+        await wait(700)
+        if (name === 'Minutes') sets(Number(value))
+        else if (name === 'Tea') { is.Tea = value; draws() } else starts()
+        await wait(300)
+        return { name, ok: true, why: null, state: state(), controls: controls() }
+      }
+      addEventListener('message', async ({ data }) => {
+        if (!data?.use) return
+        const done = []
+        for (const step of data.use.steps) done.push(await does(step))
+        say({ used: data.use.id, done })
+        say({ light: null })
+      })
+      draws()
+      settles()
+    </script>
+  </body>
+</html>

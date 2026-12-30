@@ -3,8 +3,11 @@
 // and what becomes of it then is up to what it was looked for.
 import { adds, asks, hers, note, nowSays, opens, rest } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
-import { now } from '../src/next/self/store.ts'
-import { make, Sheet } from '../src/next/self/things/thing.ts'
+import { now, set } from '../src/next/self/store.ts'
+import type { Figure } from '../src/next/self/things/figure.ts'
+import { firstOf, Options as Sheets } from '../src/next/self/things/options.ts'
+import type { OptionsIs } from '../src/next/self/things/record.ts'
+import { make } from '../src/next/self/things/thing.ts'
 import type { Space } from '../src/next/self/types.ts'
 import { asksLong, type Option, type Options, type Tell } from './live-ask.ts'
 import { isIn, type Before } from './live-one-asked.ts'
@@ -15,186 +18,127 @@ import { plainly } from './live-draft-says.ts'
 import { lines } from './live-lines.ts'
 import { keepsPage } from './live-pages.ts'
 import { placeCard } from './live-photos.ts'
-import { link } from './live-plan-card.ts'
-import { hasGoogle } from './live-connected.ts'
 import { loadsPlaces } from './live-trip-map.ts'
 
 /** What becomes of the one they take; with the words they said for it, where it wasn’t pressed. */
 type Chosen = (option: Option, card: LiveOptions, latest: string) => void
-interface Is {
-  options: Options
-  /** The one they took. */
-  chosen: string | null
-}
-const NOTHING: Options = { title: '', seeks: '', kind: 'other', for: 'none', rows: [], options: [] }
-/** So wide that each can be read, and all of them still stand next to each other. */
-const WIDE: Readonly<Record<number, number>> = { 1: 720, 2: 720, 3: 960 }
-const FOUR = 1120
 const plain = (name: string): string =>
   name
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-
-const noPicture = (): HTMLElement =>
-  make(
-    'p',
-    { class: 'live-options-none' },
-    hasGoogle() ? 'No pictures found' : 'No pictures found, and Google isn’t connected',
-  )
 /** Where it is, as a map finds it. */
 const whereOf = ({ venue, town }: Option): string => [venue, town].filter(Boolean).join(', ')
-
-export class LiveOptions extends Sheet<Is> {
-  private is: Is = { options: NOTHING, chosen: null }
-  private readonly heading = make('h2')
-  private readonly sub = make('p', { class: 'self-sub' })
-  private readonly all = make('ol', { class: 'live-options-all' })
-  private readonly takes: Chosen
-  /** Google’s own small card of each place: made once, for each time it is made it is asked for. */
-  private readonly google = new Map<string, HTMLElement>()
-
-  constructor(on: Space, id: string, is: Options, takes: Chosen) {
-    super(on, { id, name: is.title, file: 'Options.txt' }, 'live-options', WIDE[is.options.length] ?? FOUR)
-    this.takes = takes
-    this.el.append(make('div', { class: 'live-options-in' }, this.heading, this.sub, this.all))
-    this.becomes({ options: is, chosen: null })
+const orNull = (is: string): string | null => (is === '' ? null : is)
+/** What is said of it by its name: an answer is that, and of some to choose from what sets it apart; and where it takes place. */
+const saidOf = (o: Option, isAnswer: boolean): string | null =>
+  orNull(
+    [(isAnswer ? '' : o.best) || o.what, o.venue === '' ? '' : `At ${whereOf(o)}.`]
+      .filter(Boolean)
+      .map((one, i, all) => (i < all.length - 1 ? `${one.replace(/\.$/u, '')}.` : one))
+      .join(' '),
+  )
+/** As the sheet has it, and as a service would keep it (next/self/things/record.ts). */
+const asRecord = ({ title, rows, options, isAnswer = false }: Options): OptionsIs => ({
+  title,
+  asks: rows,
+  options: options.map((o) => ({
+    id: o.id,
+    // An answer has its name over it already.
+    name: isAnswer && plain(o.name) === plain(title) ? '' : o.name,
+    says: rows.map((_, i) => orNull(o.facts[i] ?? '')),
+    best: saidOf(o, isAnswer),
+    but: orNull(o.but),
+    picture: orNull(o.picture),
+    source: o.source === '' ? null : { name: o.name, url: o.source, at: null },
+  })),
+  from: null,
+  taken: null,
+})
+/** What only answers a question is no choice, but where it can go into their days. */
+const isToTake = ({ isAnswer, for: goes }: Options): boolean => !isAnswer || goes === 'trip'
+function howOf({ isAnswer, for: goes }: Options, isTaken: boolean): string | null {
+  if (isAnswer) return goes === 'trip' && !isTaken ? 'Press it to put it in your days.' : null
+  if (isTaken) return 'Press another one to change it.'
+  return goes === 'stop' ? 'Press the one to stop at, or tell me.' : 'Press the one you want, or tell me.'
+}
+/** A place without a picture of its own is seen on Google’s own small card of it; made once, for each time it is made it is asked for. */
+function googleOf(is: Options): (one: { id: string }) => Figure | null {
+  if (is.kind !== 'place' && is.kind !== 'event') return () => null
+  const made = new Map<string, Figure>()
+  return ({ id }) => {
+    const o = is.options.find((one) => one.id === id)
+    if (!o || o.picture !== '' || o.place === '') return null
+    const figure = made.get(id) ?? { el: make('div', { class: 'live-google' }, firstOf(o.name)) }
+    if (!made.has(id)) void putsGoogle(figure.el, o.place)
+    made.set(id, figure)
+    return figure
   }
-  get options(): Options {
-    return this.is.options
+}
+async function putsGoogle(el: HTMLElement, place: string): Promise<void> {
+  if (!(await loadsPlaces())) return
+  const { el: card, ok } = placeCard(place, true)
+  // It draws itself only where it is seen.
+  card.dataset['waits'] = ''
+  el.append(card)
+  if (!(await ok)) return card.remove()
+  delete card.dataset['waits']
+  el.replaceChildren(card)
+  space.sized()
+}
+
+export class LiveOptions extends Sheets {
+  readonly options: Options
+  private readonly goes: Chosen
+
+  constructor(on: Space, id: string, is: Options, goes: Chosen) {
+    const its: { card: LiveOptions | null } = { card: null }
+    super(on, {
+      id,
+      name: is.title,
+      file: 'Options.txt',
+      is: asRecord(is),
+      figure: googleOf(is),
+      how: ({ taken }) => howOf(is, taken !== null),
+      ...(isToTake(is) && { takes: (o: string) => its.card?.pressed(o) }),
+    })
+    its.card = this
+    this.options = is
+    this.goes = goes
+    this.comes()
   }
   get chosen(): Option | null {
-    return this.is.options.options.find(({ id }) => id === this.is.chosen) ?? null
+    return this.options.options.find(({ id }) => id === this.is.taken) ?? null
   }
   /** Its number is the first or the second of its card; among all that lie there it is told by both. */
   idOf({ id }: Option): string {
     return `${this.id}/${id}`
   }
+  private pressed(id: string): void {
+    const o = this.options.options.find((one) => one.id === id)
+    if (o && o !== this.chosen) this.takesIt(o)
+  }
   /** Pressed or said: it is that one. */
   takesIt(o: Option, latest = ''): void {
-    this.takes(o, this, latest)
+    set({ choices: [] })
+    this.goes(o, this, latest)
   }
   chooses(id: string | null): void {
-    this.becomes({ ...this.is, chosen: id })
-  }
-  private becomes(is: Is): void {
-    this.is = is
-    const { title, options } = is.options
-    this.name = title
-    this.el.setAttribute('aria-label', title)
-    this.heading.textContent = title
-    this.sub.textContent = this.saysHow()
-    this.sub.hidden = this.sub.textContent === ''
-    this.all.style.setProperty('--many', String(options.length))
-    this.all.style.setProperty('--rows', String(is.options.rows.length))
-    this.all.style.setProperty('--span', String(is.options.rows.length + 7))
-    this.all.toggleAttribute('data-four', options.length > 3)
-    this.all.toggleAttribute('data-one', options.length === 1)
-    // What each line is about stands once at its left, where there is room for it.
-    const names = is.options.rows.map((row) => make('span', {}, row))
-    const labels = make('li', { class: 'live-options-rows', 'aria-hidden': 'true' }, ...names)
-    this.all.replaceChildren(labels, ...options.map((o, i) => this.optionIn(o, i)))
-    this.space.sized()
-  }
-  private saysHow(): string {
-    const { isAnswer, options } = this.is.options
-    if (isAnswer) return options[0]?.what ?? ''
-    return this.chosen === null
-      ? 'Press the one you want, or tell me. Only what a page says stands here.'
-      : `You took ${this.chosen.name}. Another one is a press away.`
-  }
-  /** What one presses to take it; what was only asked about is taken into their days or not at all. */
-  private pressOf(o: Option): HTMLElement | '' {
-    const { for: goes, isAnswer } = this.is.options
-    const isIt = o.id === this.is.chosen
-    if (isAnswer && goes !== 'trip') return ''
-    const says = isAnswer ? 'Put it in my days' : goes === 'stop' ? 'Stop here' : 'Take this one'
-    const press = make(
-      'button',
-      { type: 'button', 'aria-pressed': isIt ? 'true' : 'false' },
-      isIt ? 'This one it is' : says,
-    )
-    press.addEventListener('click', () => this.takesIt(o))
-    return press
-  }
-  private optionIn(o: Option, i: number): HTMLElement {
-    const { rows } = this.is.options
-    const { isAnswer } = this.is.options
-    const isIt = o.id === this.is.chosen
-    const facts = rows.map((row, n) => {
-      const says = o.facts[n] ?? ''
-      return make(
-        'div',
-        { 'data-none': says === '' },
-        make('dt', {}, row),
-        make('dd', {}, says === '' ? 'not found' : says),
-      )
-    })
-    return make(
-      'li',
-      { 'data-o': o.id, 'data-on': isIt },
-      isAnswer ? '' : make('h3', {}, make('span', {}, String(i + 1)), o.name),
-      this.pictureOf(o),
-      make('p', { class: 'live-options-best' }, o.best),
-      this.pressOf(o),
-      make('p', { class: 'live-options-but' }, o.but),
-      make('dl', {}, ...facts),
-      make('p', {}, isAnswer ? '' : o.what, o.venue === '' ? '' : ` At ${whereOf(o)}.`),
-      make('small', {}, o.source === '' ? '' : link(o.source)),
-    )
-  }
-  /** A place is seen on Google’s own card; an event, or a place without a photo there, in the picture of its own page; a thing to buy in that too, or by its first letter. */
-  private pictureOf(o: Option): HTMLElement {
-    const el = make('div', { class: 'live-options-picture' })
-    const known = this.google.get(o.id)
-    if (known) {
-      el.append(known)
-      return el
-    }
-    const isOnMap = this.is.options.kind === 'place' || this.is.options.kind === 'event'
-    if (!isOnMap || o.picture !== '') this.ownPicture(el, o)
-    else if (o.place === '') el.replaceChildren(noPicture())
-    else void this.putsGoogle(el, o)
-    return el
-  }
-  private ownPicture(el: HTMLElement, { picture, name, source }: Option): void {
-    const isThing = this.is.options.kind === 'product' || this.is.options.kind === 'other'
-    const none = isThing ? make('b', { 'aria-hidden': true }, name.charAt(0).toUpperCase()) : noPicture()
-    if (picture === '') {
-      el.replaceChildren(none)
-      return
-    }
-    const img = make('img', { src: picture, alt: name, referrerpolicy: 'no-referrer', decoding: 'async' })
-    const from = make('small', {}, 'Picture: ', link(source))
-    img.addEventListener('error', () => el.replaceChildren(none))
-    el.replaceChildren(img, from)
-  }
-  private async putsGoogle(el: HTMLElement, o: Option): Promise<void> {
-    if (!(await loadsPlaces())) return el.replaceChildren(noPicture())
-    if (!el.isConnected) return
-    const { el: card, ok } = placeCard(o.place, true)
-    // It draws itself only where it is seen.
-    card.dataset['waits'] = ''
-    el.append(card)
-    if (!(await ok)) return el.replaceChildren(noPicture())
-    delete card.dataset['waits']
-    this.google.set(o.id, card)
-    el.replaceChildren(card)
-    this.space.sized()
+    this.takes(id)
   }
   /** Each with its number, for whoever has to know which one is meant. */
   get choices(): { id: string; says: string; isTaken: boolean }[] {
-    const { isAnswer, for: goes } = this.is.options
+    const { isAnswer, for: goes } = this.options
     if (isAnswer && goes !== 'trip') return []
-    return this.is.options.options.map((o, i) => ({
+    return this.options.options.map((o, i) => ({
       id: this.idOf(o),
-      says: `${String(i + 1)}. ${o.name}: ${o.what}${o.id === this.is.chosen ? ' (taken already)' : ''}`,
-      isTaken: o.id === this.is.chosen,
+      says: `${String(i + 1)}. ${o.name}: ${o.what}${o.id === this.is.taken ? ' (taken already)' : ''}`,
+      isTaken: o.id === this.is.taken,
     }))
   }
   /** What stands there, name by name, so that a question about one of them is answered from here and not looked up once more. */
   get inShort(): string {
-    const { rows, options, isAnswer } = this.is.options
+    const { rows, options, isAnswer } = this.options
     const each = options.map((o) => {
       const facts = rows.flatMap((row, n) => (o.facts[n] ? [`${row}: ${o.facts[n] ?? ''}`] : []))
       return `${o.name}: ${[isAnswer ? o.what : o.best, ...facts].filter(Boolean).join('; ')}`
@@ -202,8 +146,8 @@ export class LiveOptions extends Sheet<Is> {
     return `${isAnswer ? '' : `${options.map(({ name }) => name).join(', ')}. `}${each.join(' | ')}`
   }
   get inWords(): string {
-    const { title, rows, options } = this.is.options
-    const { isAnswer } = this.is.options
+    const { title, rows, options } = this.options
+    const { isAnswer } = this.options
     const each = options.map((o, i) => {
       const facts = rows.flatMap((row, n) => (o.facts[n] ? [`${row}: ${o.facts[n] ?? ''}`] : []))
       const but = o.but === '' ? '' : `Not as they wanted: ${o.but}.`
@@ -215,16 +159,6 @@ export class LiveOptions extends Sheet<Is> {
       return `Looked up, and open to look at:\n${each.join('\n')}${this.chosen ? '\nThey took it into their days.' : ''}`
     const taken = this.chosen === null ? 'None of them is chosen yet.' : `They took ${this.chosen.name}.`
     return `Next to each other to choose from, “${title}”:\n${each.join('\n')}\n${taken}`
-  }
-
-  protected snapshot(): Is {
-    return this.is
-  }
-  protected puts(is: Is): void {
-    this.becomes(is)
-  }
-  protected override text(): string {
-    return this.inWords
   }
 }
 
@@ -256,9 +190,23 @@ export function showsOptions(is: Options, takes: Chosen): LiveOptions | null {
   note(`Found ${is.options.map(({ name }) => name).join(', ')}`)
   return card
 }
-/** What she says of them: what sets each apart, and no more than one can listen to. */
+/** As one says it: what stands behind a colon or in brackets is no part of that. */
+const calledIn = (name: string): string => /^(.{3,}?)(?::\s| \(| [–|] )/u.exec(name)?.[1] ?? name
+const COUNT = ['', '', 'two', 'three', 'four', 'five', 'six']
+/** In writing it isn’t said once more: all of it stands beside her words. */
+function writtenOf(options: readonly Option[], question: string): string {
+  const [one] = options
+  if (one && options.length === 1) return `I found one: ${one.name}. ${question}`
+  const none = options.every(({ but }) => but !== '')
+    ? ' None has all you asked for, and each says what is missing.'
+    : ''
+  return `I found ${COUNT[options.length] ?? String(options.length)}.${none} ${question}`
+}
+/** What she says of them: what sets each apart, and no more than one can listen to. By their names they can be answered too. */
 export function tellsOptions(card: LiveOptions, question: string): void {
   const { options } = card.options
+  if (options.length > 1)
+    asks(options.map((o) => ({ label: calledIn(o.name), equal: true, run: () => card.takesIt(o) })))
   const each = options.map(
     (o) =>
       `${o.name}: ${[o.best || o.what, ...o.facts.filter(Boolean).slice(0, 3)].join(', ')}.${o.but === '' ? '' : ` Not as they wanted: ${o.but}.`}`,
@@ -275,7 +223,7 @@ export function tellsOptions(card: LiveOptions, question: string): void {
     : 'You found only this one, and they see it'
   saysIt(
     `${options.length === 1 ? `${only}${(further ?? 0) > 0 ? '; others lie further off the way than they want' : ''}` : `You found these ${String(options.length)}, and they see them next to each other`}: ${each.join(' ')} Say in two short sentences what sets them apart, not everything that stands there${isMissed ? '; where one is not as they wanted, say that honestly and in few words' : ''}, and ask: “${question}”${unseen}`,
-    `${options.map(({ name, best, what, but }) => `${name}: ${(best || what).replace(/[.\s]+$/, '')}.${but === '' ? '' : ` ${but.replace(/[.\s]+$/, '')}.`}`).join(' ')} ${question}`,
+    writtenOf(options, question),
   )
 }
 /** An answer that was looked up, to be seen while she says it. */

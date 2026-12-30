@@ -15,6 +15,8 @@ dist/
 # Playwright's run outputs (apps/studio/e2e): results and traces of a local run.
 /apps/studio/test-results/
 /apps/studio/playwright-report/
+# What real models made, put on the pilot's table to be looked at (apps/studio/fixtures/records.ts): of real websites, never committed.
+/apps/studio/fixtures/records/real/
 # Python bytecode from running the UML launchers' unit tests locally.
 __pycache__/
 # The reliability report (scripts/reliability-report.mjs): its output, its gh cache, and what the @reliability suite

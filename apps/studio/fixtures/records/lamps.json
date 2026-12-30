@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "kind": "options",
+  "id": "lamps",
+  "name": "Lamps to read by",
+  "versions": [
+    {
+      "by": "sophia",
+      "what": "Three to choose from",
+      "at": "2026-12-30T15:01:00Z",
+      "is": {
+        "title": "Lamps to read by",
+        "asks": ["Price", "Light", "How high"],
+        "options": [
+          {
+            "id": "arc",
+            "name": "Arc",
+            "says": ["$84", "Warm, dims", "142 cm"],
+            "best": "Reaches over the chair",
+            "but": null,
+            "picture": "PAGES/arc.svg",
+            "source": { "name": "Arc floor lamp", "url": "https://example.com/arc", "at": "2026-12-30T15:00:00Z" }
+          },
+          {
+            "id": "pebble",
+            "name": "Pebble",
+            "says": ["$39", "Warm", null],
+            "best": "The smallest of them",
+            "but": "It doesn’t dim",
+            "picture": "PAGES/pebble.svg",
+            "source": { "name": "Pebble table lamp", "url": "https://example.org/pebble", "at": "2026-12-30T15:00:00Z" }
+          },
+          {
+            "id": "post",
+            "name": "Post",
+            "says": ["$61", "Warm to cold", "120 cm"],
+            "best": "Stands on its own",
+            "but": null,
+            "picture": null,
+            "source": { "name": "Post lamp", "url": "https://example.net/post", "at": null }
+          }
+        ],
+        "from": null,
+        "taken": null
+      },
+      "check": null
+    }
+  ],
+  "rests": null
+}

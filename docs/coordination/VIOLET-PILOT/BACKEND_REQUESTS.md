@@ -589,3 +589,19 @@ The plan, with what the back answers at each moment of the film: `docs/plans/she
 - **What is written where one signs in or pays** isn't told to her, nor kept.
 - **Open for the owner.** Where it runs (on a server, or on the person's own computer) and what an hour of it costs; whether the person's own sign-ins are ever in it; what of a visit is kept, with its picture, and for how long; which sites she may go to by herself;
   and what is said where a site doesn't serve a browser that is driven.
+
+## What she made, as it is kept (30 December 2026)
+
+Real results on the finished sheets, beginning with options and prototypes ([plan](../../plans/real-results.md)).
+
+### 46. One record for each thing she made
+
+- **What the person gets.** The same sheet whether it is a sample or a real result. It says where each option is from, what wasn't found, and whether everything in a prototype was tried.
+- **Today.** Written, and tried with samples and with what the real models made: two searches and four prototypes. No service gives such a record yet.
+- **Needed.** A record as `next/self/things/record.ts` has it, for `options` and `works`: plain data, each version with its own `check`, and for a prototype its page (address, sha256, the size it was laid out
+  for) on the origin of the previews. The whole record again whenever any of it is another. `wrongWith(record)` names what is wrong, and a test of the service may call it.
+- **Told by the page.** `Touched` in the same file: what was taken, set or gone back to, on which version, by the person or by Sophia, each with its number. `new Records(space, { pagesFrom, touched, mends })` in
+  `from-record.ts` is all there is to join.
+- **A page may say one thing more.** A button that is pressed by hand isn't told today, for the board's pages don't say it. `{ studio: 1, pressed: 'Start' }` from the page is enough.
+- **To see one of yours.** Put it in `apps/studio/fixtures/records/real/` (never committed) and open the fixture page with `fx=map,self=records`.
+- **On a phone.** Three of four real prototypes were laid out for 1280 by 800 and nothing else. They are seen by their height there, and moved sideways. One that goes along with any width (`size: null`) is better.

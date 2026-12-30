@@ -1,5 +1,7 @@
 // Where a piece of the board's stands, in few words: under it, by its name while it is put away, and for whoever decides what was meant. Only what was
 // really tried is said to work (live-board-types.ts). Pure.
+import { checkSays } from '../src/next/self/things/check.ts'
+import type { CheckIs } from '../src/next/self/things/record.ts'
 import { asSaid } from './live-draft-says.ts'
 import type { Piece, PieceVersion } from './live-board-types.ts'
 
@@ -98,14 +100,20 @@ function triedOf({ plan, ways }: PieceVersion): string {
   if (good < 3) return good === 1 ? 'The way through it works' : 'Both ways through it work'
   return `All ${countOf(good).toLowerCase()} ways through it work`
 }
+/** Whether it was tried, as a service would keep it (next/self/things/record.ts); null where there was nothing to try. */
+export function checkOf(p: Piece, v: PieceVersion | null, broken: readonly string[]): CheckIs | null {
+  if (!v) return null
+  const tried = (v.ways ?? []).filter(({ ok }) => ok).map(({ name }) => name)
+  if (v.fresh || p.state === 'testing') return { state: 'running', tried, left: [] }
+  if (v.unchecked) return { state: 'partial', tried, left: [v.unchecked] }
+  // What it is she has said already: it isn't said twice.
+  if (broken.length > 0) return { state: 'failed', tried, left: [] }
+  return (v.ways ?? []).length > 0 ? { state: 'passed', tried, left: [] } : null
+}
 function builtSays(p: Piece, v: PieceVersion | null, broken: readonly string[]): string {
   if (p.lost) return `The next version couldn’t be built. ${plainWhy(p.lost.why)}`
-  if (!v) return ''
-  if (v.fresh || p.state === 'testing') return 'You can try it already. I’m trying everything in it.'
-  if (v.unchecked) return 'You can try it. I couldn’t finish checking it.'
-  // What it is she has said already: it isn't said twice.
-  if (broken.length > 0) return 'Not all of it is right yet.'
-  return (v.ways ?? []).length > 0 ? `${triedOf(v)}.` : ''
+  const check = checkOf(p, v, broken)
+  return v && check?.state === 'passed' ? `${triedOf(v)}.` : checkSays(check)
 }
 /** What is true of it now, said under it. */
 export function footOf(p: Piece, v: PieceVersion | null, broken: readonly string[]): string {
