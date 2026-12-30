@@ -19,7 +19,7 @@ export const follow: { quiet: boolean; last: readonly string[] } = { quiet: fals
 function sheets(): string | null {
   const ready = readyNow()
   if (!ready) return null
-  const next = readyWith(toy)
+  const { is: next } = readyWith(toy)
   if (next.brief === ready.brief) return null
   const isTeeth = toy.teeth !== was.teeth
   const how = isTeeth ? `Drawn again: ${String(toy.teeth)} teeth` : 'Brought up to date'

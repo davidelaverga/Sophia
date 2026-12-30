@@ -2,7 +2,7 @@
 // do is done by it, and is as new as it is. They ask for one another and for its server by addresses of their own; those lead to it from here
 // (live/board.mjs). The voice they speak with is the one of this space.
 import { Drawing, type Drawn } from './live-drawing.ts'
-import type { Board, Kit, Mind, Papers, Pieces, Tells, Ui } from './live-board-types.ts'
+import type { Board, Kit, Mind, Pieces, Tells, Ui } from './live-board-types.ts'
 
 const PARTS = ['ui.js', 'pieces.js', 'mind.js', 'tell.js', 'brought.js', 'house.js', 'parts.js', 'paper.js', 'join.js']
 const KITS = ['kit.mjs', 'look.mjs']
@@ -114,14 +114,13 @@ export async function loads(voice: Voice, on: (what: string, run: Promise<Respon
   names()
   asks(on)
   await looks()
-  const [pieces, mind, tells, ui, kit, papers, { LOOK: look }] = await Promise.all([
+  const [pieces, mind, tells, ui, kit, { LOOK: look }] = await Promise.all([
     part<Pieces>('/pieces.js'),
     part<Mind>('/mind.js'),
     part<Tells>('/tell.js'),
     part<Ui>('/ui.js'),
     part<Kit>('/kit.mjs'),
-    part<Papers>('/paper.js'),
     part<{ LOOK: object }>('/house.js'),
   ])
-  return { pieces, mind, tells, ui, kit, papers, look }
+  return { pieces, mind, tells, ui, kit, look }
 }

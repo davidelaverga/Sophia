@@ -2,12 +2,14 @@
 // first word on, as large as it will be: first what it is going to be, each part as it is known, and then the thing itself in the same place.
 // What was built runs in a frame that reaches nothing of this page; how it looked where it was tried lies under it, and the page takes its colour there.
 import { make, saveFile, Sheet } from '../src/next/self/things/thing.ts'
+import { fits, pageIn, toMiddle } from '../src/next/self/things/framed.ts'
 import { InPage, type ByWhom, type PageModel } from '../src/next/self/things/in-page.ts'
 import type { Named, News, Point, Space } from '../src/next/self/types.ts'
 import { Designs } from './live-board-designs.ts'
 import { drawnNow } from './live-board-loads.ts'
 import { copiesPicture, savesPaper, savesPicture } from './live-board-files.ts'
 import { alive, Brush, on, ONE_LIGHT, shareOf, toldOn, triesAt, uncovers, writtenOn } from './live-board-hand.ts'
+import { paperOf, partsOf, partsSaid } from './live-board-papers.ts'
 import { Plan } from './live-board-plan.ts'
 import { atOf, footOf, goalOf, kindOf, nameFor, nameOf, newsOf, pictureIn } from './live-board-says.ts'
 import { tidy, type Drawn } from './live-drawing.ts'
@@ -19,16 +21,6 @@ import './live-board.css'
 const SIZE = { width: 1280, height: 800 }
 const WIDE = 960
 const jpeg = (picture: string): string => `data:image/jpeg;base64,${picture}`
-/** What was written with one star on either side is said with weight, and the stars are no part of it. */
-function leans(paper: HTMLElement): void {
-  const walk = document.createTreeWalker(paper, NodeFilter.SHOW_TEXT)
-  const all: Text[] = []
-  while (walk.nextNode()) if (walk.currentNode instanceof Text) all.push(walk.currentNode)
-  for (const text of all) {
-    const parts = text.data.split(/\*(\S(?:[^*]*\S)?)\*/u)
-    if (parts.length > 1) text.replaceWith(...parts.map((part, i) => (i % 2 === 1 ? make('em', {}, part) : part)))
-  }
-}
 const isDocument = ({ kind }: Piece): boolean => kind === 'report' || kind === 'package'
 /** Of what was written more than once only the last is kept (live-drawing.ts); what one had set on it stays set. */
 function tidies(page: Explained): void {
@@ -196,14 +188,20 @@ export class LiveBoard extends Sheet<number> {
       this.told()
     })
   }
+  /** It is seen as large as the finished sheet has it: on a phone by its height, and moved sideways. */
+  private stageOf(stage: Stage): Stage {
+    fits(stage.box, SIZE, (k) => stage.box.style.setProperty('--seen', String(k)))
+    return stage
+  }
   private async runs(v: PieceVersion): Promise<void> {
     const { ui } = this.board
-    this.stage ??= ui.stage('computer', SIZE)
+    this.stage ??= this.stageOf(ui.stage('computer', SIZE))
     if (!this.stage.box.isConnected) this.on.append(this.stage.box)
     this.piece.model = null
     this.inPage.begins(this.stage)
     const html = await this.page(v, (file) => `${window.location.origin}/board/fonts/${file}`)
     await this.stage.show(`${html}${ONE_LIGHT}`)
+    toMiddle(this.stage.box)
     // It has just come, and is seen: she uncovers it, or it was painted until now.
     if (v.fresh && this.isOpen && !this.brush) await uncovers(this.stage.box, (at) => (this.bare = at))
     await this.brush?.finishes()
@@ -232,7 +230,7 @@ export class LiveBoard extends Sheet<number> {
   /** On the page; nothing where she isn't at it, or it is put away. */
   get herAt(): Point | null {
     if (this.bare) return on(this.on, this.bare)
-    if (this.inPage.light) return on(this.stage?.box, this.inPage.light)
+    if (this.inPage.light) return on(pageIn(this.stage?.box), this.inPage.light)
     if (this.piece.kind === 'explain') return this.placeOnPages()
     return this.board.pieces.busy(this.piece) ? alive(this.placeAtWork()) : null
   }
@@ -294,6 +292,7 @@ export class LiveBoard extends Sheet<number> {
     const paper = isDocument(this.piece) ? this.on.querySelector<HTMLElement>('.paper') : null
     if (this.piece.kind === 'proto' && this.version?.body !== undefined) void this.saves(this.version)
     else if (painting) savesPicture(painting.name, painting.picture64)
+    else if (this.piece.pack) paper?.querySelector<HTMLElement>('.self-folder a')?.click()
     else if (paper) savesPaper(this.name, paper)
     else super.save()
   }
@@ -324,16 +323,21 @@ export class LiveBoard extends Sheet<number> {
     this.on.replaceChildren(host)
     this.easel = new Easel(host)
     knowsScenes(host)
+    // What else there is of it comes, and is explained, on the page itself.
+    new MutationObserver(() => this.once('foot', this.footKey(), () => this.drawsFoot())).observe(host, {
+      attributeFilter: ['data-is'],
+      childList: true,
+      subtree: true,
+    })
     this.el.toggleAttribute('data-runs', true)
   }
+  /** What it says, as it is copied. */
+  private says = ''
   private written(p: Piece): void {
     this.once('plan', `${p.state} ${String(p.text?.length)}`, () => {
-      const { papers } = this.board
-      const paper = p.kind === 'report' ? papers.report(p) : papers.pack(p)
-      // Who of her helpers wrote it is nothing one has to know to read it.
-      if (p.kind === 'report') paper.querySelector('.note')?.remove()
-      leans(paper)
-      this.on.replaceChildren(paper)
+      const { el, says } = paperOf(p, this.board.pieces.pieces)
+      this.says = says
+      this.on.replaceChildren(el)
       this.el.toggleAttribute('data-runs', true)
       this.space.sized()
     })
@@ -342,18 +346,27 @@ export class LiveBoard extends Sheet<number> {
   /* ── Under it ── */
   private footKey(): string {
     const { piece: p, version: v, broken } = this
-    const all = [p.state, footOf(p, v, broken), broken.length, Boolean(v?.unchecked), Boolean(p.lost), this.looked]
+    const all = [
+      p.state,
+      footOf(p, v, broken),
+      broken.length,
+      Boolean(v?.unchecked),
+      Boolean(p.lost),
+      this.looked,
+      partsSaid(this.on),
+    ]
     return JSON.stringify(all)
   }
   private drawsFoot(): void {
     const { piece: p, version: v, broken, looked } = this
     if (looked !== null) return this.drawsLooked(p, looked)
-    const acts = [
-      this.mends(p, v, broken),
-      this.board.pieces.busy(p) ? this.press('Stop', this.hands.stops) : null,
-      p.pack ? this.download(p.pack.name) : null,
-    ]
-    this.foot.replaceChildren(make('p', {}, footOf(p, v, broken)), ...acts.filter((one) => one !== null))
+    const acts = [this.mends(p, v, broken), this.board.pieces.busy(p) ? this.press('Stop', this.hands.stops) : null]
+    const parts = p.kind === 'explain' ? partsOf(this.on) : null
+    this.foot.replaceChildren(
+      ...(parts ? [parts] : []),
+      make('p', {}, footOf(p, v, broken)),
+      ...acts.filter((one) => one !== null),
+    )
   }
   /** Where something of it is not as it should be, what can be done about it. */
   private mends(p: Piece, v: PieceVersion | null, broken: readonly string[]): HTMLElement | null {
@@ -380,13 +393,6 @@ export class LiveBoard extends Sheet<number> {
     const button = make('button', { type: 'button', 'data-first': isFirst }, label)
     button.addEventListener('click', () => does(this.piece))
     return button
-  }
-  private download(name: string): HTMLElement {
-    return make(
-      'a',
-      { 'data-first': true, href: `/board/packages/${name}.zip`, download: `${name}.zip` },
-      'Download the folder',
-    )
   }
 
   /* ── It is used, by hand and by her ── */
@@ -427,6 +433,7 @@ export class LiveBoard extends Sheet<number> {
   protected override text(): string {
     const { piece: p, board } = this
     // What was explained, as it was said; what is known of it inside is written for her, and for nobody else.
-    return p.text ?? board.tells.know(p)?.words ?? [this.name, ...goalOf(p, this.version)].join('\n')
+    const known = this.says || board.tells.know(p)?.words
+    return known || [this.name, ...goalOf(p, this.version)].join('\n')
   }
 }

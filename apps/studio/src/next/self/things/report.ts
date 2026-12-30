@@ -1,70 +1,97 @@
-// What she found out while one was at something else (docs/plans/one-table.md): it grows behind the field, with what she is reading by its name, and
-// when it is there it waits to be asked for. The answer is first, then what follows from it, and what was read, each with its page.
+// What she found out (docs/plans/one-table.md): the answer first and large, why under it, and what she read, page by page. Each page is there as she
+// opens it, and one that couldn't be opened is said too. Of a long one each part is a line, and opens in its place (docs/plans/real-results.md).
 import type { News, Space } from '../types.ts'
+import { blocksIn, wordsIn } from './blocks.ts'
+import { fold } from './fold.ts'
+import { plainOf, type ReportIs, type ReportSource } from './read-report.ts'
 import { make, Sheet, type About } from './thing.ts'
 import './table.css'
 
-export interface ReportSource {
-  name: string
-  of: string
+export type ReportContent = About & { is: ReportIs }
+/** A longer answer than that isn’t written as large. */
+const LONG = 64
+/** So many pages stand under each other; more of them are two beside each other. */
+const MANY = 6
+
+const sourceIn = ({ name, of, url }: ReportSource): HTMLElement => {
+  const words = make('strong', {}, name)
+  const link = { href: url, target: '_blank', rel: 'noreferrer noopener' }
+  return make('li', {}, url === undefined ? words : make('a', link, words), make('span', {}, of))
 }
-export interface ReportContent extends About {
-  title: string
-  answer: string
-  points: readonly { says: string; why: string }[]
-  sources: readonly ReportSource[]
+/** All of it, for wherever it is hung in. */
+export function reportIn({ title, answer, lead, points, sources }: ReportIs): HTMLElement {
+  const all = points.map(({ says, why, rest }) =>
+    fold({ says: wordsIn(says), why: wordsIn(why), rest: blocksIn(rest) }),
+  )
+  const read = make('ol', { class: 'self-sources', 'data-many': sources.length > MANY }, ...sources.map(sourceIn))
+  return make(
+    'div',
+    { class: 'self-in' },
+    make('p', { class: 'self-asked' }, title),
+    make('h2', { 'data-long': plainOf(answer).length > LONG }, ...wordsIn(answer)),
+    lead.length > 0 ? make('div', { class: 'self-lead' }, ...blocksIn(lead)) : null,
+    make('ul', { class: 'self-points' }, ...all),
+    sources.length > 0 ? make('section', {}, make('h3', {}, 'What she read'), read) : null,
+  )
+}
+const wordsOf = (blocks: ReportIs['lead']): string =>
+  blocksIn(blocks)
+    .map((el) => el.textContent)
+    .join('\n')
+export function reportSays({ title, answer, lead, points, sources }: ReportIs): string {
+  const all = points.map(({ says, why, rest }) =>
+    [plainOf(says), plainOf(why), wordsOf(rest)].filter(Boolean).join('\n'),
+  )
+  const read = sources.map(({ name, of, url }) => `- ${[name, of, url].filter(Boolean).join(', ')}`)
+  return [title, plainOf(answer), wordsOf(lead), ...all, sources.length > 0 ? ['Read:', ...read].join('\n') : '']
+    .filter(Boolean)
+    .join('\n\n')
 }
 
-export class Report extends Sheet<number> {
+export class Report extends Sheet<ReportIs> {
   /** What is said of it by its name, while it is put away. */
   news: News | null = null
-  private readonly content: ReportContent
-  private readonly sources: readonly HTMLElement[]
+  private is: ReportIs
   /** How many of them were read. */
   read = 0
 
-  constructor(space: Space, { title, answer, points, sources, ...about }: ReportContent) {
+  constructor(space: Space, { is, ...about }: ReportContent) {
     super(space, about, 'self-report', 640)
-    this.content = { title, answer, points, sources, ...about }
-    this.sources = sources.map(({ name, of }) => make('li', {}, make('strong', {}, name), make('span', {}, of)))
-    const all = points.map(({ says, why }) => make('li', {}, make('strong', {}, says), make('span', {}, why)))
-    this.el.append(
-      make(
-        'div',
-        { class: 'self-in' },
-        make('p', { class: 'self-asked' }, title),
-        make('h2', {}, answer),
-        make('ul', { class: 'self-points' }, ...all),
-        make('section', {}, make('h3', {}, 'What she read'), make('ol', { class: 'self-sources' }, ...this.sources)),
-      ),
-    )
+    this.is = is
+    this.el.append(reportIn(is))
+  }
+  private get sources(): readonly HTMLElement[] {
+    return [...this.el.querySelectorAll<HTMLElement>('.self-sources > li')]
   }
   /** One more of them was read, or could not be. */
   reads(opened = true): void {
-    const el = this.sources[this.read]
+    const { sources } = this
+    const el = sources[this.read]
     this.read += 1
     el?.toggleAttribute('data-on', true)
     el?.toggleAttribute('data-shut', !opened)
-    this.tells(`Page ${String(Math.min(this.read + 1, this.sources.length))} of ${String(this.sources.length)}`)
+    this.tells(`Page ${String(Math.min(this.read + 1, sources.length))} of ${String(sources.length)}`)
   }
   tells(says: string | null, isReady = false): void {
     this.news = says === null ? null : { says, isReady }
     this.told()
   }
   /** All of it is there. */
-  ready(says: string): void {
+  ready(says: string | null): void {
     this.el.toggleAttribute('data-made', true)
     this.tells(says, true)
   }
-  protected snapshot(): number {
-    return this.read
+  protected snapshot(): ReportIs {
+    return this.is
   }
-  protected puts(): void {
-    // There is one version of what was found.
+  protected puts(is: ReportIs): void {
+    // What one opened of it stays open where nothing of it is another.
+    if (JSON.stringify(is) === JSON.stringify(this.is)) return
+    this.is = is
+    this.el.replaceChildren(reportIn(is))
+    this.space.sized()
   }
   protected override text(): string {
-    const { title, answer, points, sources } = this.content
-    const all = points.map(({ says, why }) => `- ${says} ${why}`)
-    return [title, answer, ...all, '', 'Read:', ...sources.map(({ name, of }) => `- ${name}, ${of}`)].join('\n')
+    return reportSays(this.is)
   }
 }

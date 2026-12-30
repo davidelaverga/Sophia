@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "kind": "report",
+  "id": "kettle",
+  "name": "Keeping a kettle clean",
+  "versions": [
+    {
+      "by": "sophia",
+      "what": "Three pages, and what they say",
+      "at": "2026-12-30T15:06:00Z",
+      "is": {
+        "asked": "How do I keep a kettle clean?",
+        "text": "Boil it once a month with **vinegar and water**, and pour it out. The white in it is lime: it does no harm, but the water takes longer to boil.\n\n## Half and half is enough\n\nOne part of vinegar to one of water loosens the lime in ten minutes. More doesn’t work faster.\n\n| Water | How often |\n| --- | --- |\n| Soft | Twice a year |\n| Hard | Once a month |\n\nThen boil it twice with nothing but water, or the tea tastes of it.\n\n## Not every kettle takes it\n\nBare iron rusts. For that one a brush does, and it is dried right after.\n\n- Steel and glass: vinegar\n- Enamel: lemon juice\n- Iron: a brush, and no water left in it\n\n## Not settled\n\nNone of the pages says how much more power the lime costs.",
+        "sources": [
+          {
+            "name": "What lime is",
+            "url": "https://example.com/lime",
+            "at": "2026-12-30T15:05:00Z"
+          },
+          {
+            "name": "Looking after a kettle",
+            "url": "https://example.org/kettle",
+            "at": "2026-12-30T15:05:00Z"
+          },
+          {
+            "name": "example.net / iron-pots.html",
+            "url": "https://example.net/iron-pots.html",
+            "at": null
+          }
+        ]
+      },
+      "check": null
+    }
+  ],
+  "rests": null
+}

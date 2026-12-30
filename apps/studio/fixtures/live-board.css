@@ -2,6 +2,8 @@
    stands in it until the thing itself is there, in the same place. */
 .self-thing.live-made {
   container: sheet / inline-size;
+  display: flex;
+  flex-direction: column;
   overflow: visible;
   border-radius: 0;
   background: none;
@@ -15,6 +17,7 @@
 }
 .live-made-on {
   position: relative;
+  flex: none;
   overflow: hidden;
   aspect-ratio: 1.6;
   border-radius: 22px;
@@ -40,6 +43,12 @@
 
 /* ── What runs, in its frame ── */
 .live-made .stage {
+  overflow: auto hidden;
+  /* The board's own program gives it the shape of its page: here it is as large as its sheet. */
+  width: 100%;
+  height: 100%;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   opacity: 0;
   transition: opacity var(--vn-motion-duration-self-comes);
 }
@@ -48,7 +57,7 @@
   left: 0;
   top: 0;
   border: 0;
-  transform: scale(var(--k, 1));
+  transform: scale(var(--seen, var(--k, 1)));
   transform-origin: 0 0;
 }
 .live-made[data-runs] .stage {
@@ -105,6 +114,10 @@
 }
 .live-made .deep .rings .named {
   outline: none;
+}
+/* All there is of it is under it, in one line (live-board-papers.ts). */
+.live-made .deep .offer {
+  display: none;
 }
 /* What a drawing is used by, and what says how, come once it is there (live-easel.ts). */
 .live-made .deep [data-waits] {
@@ -405,69 +418,26 @@
   animation: self-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes) both;
 }
 
-/* ── What is read: it rolls in its place ── */
+/* ── What is read: it rolls in its place, as the finished sheet has it (next/self/things/table.css) ── */
 .live-made .paper {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 44px 56px 48px;
-  line-height: 1.55;
-}
-.live-made .paper > * {
-  max-width: 68ch;
-}
-.live-made .paper > p + p {
-  margin-top: 12px;
-}
-.live-made .paper h2 {
-  margin: 4px 0 14px;
-  font-size: calc(var(--self-text-title) + 6px);
-}
-.live-made .paper :is(h3, h4) {
-  margin: 26px 0 6px;
-  font-weight: var(--self-strong);
-}
-.live-made .paper .note {
-  color: var(--self-soft);
-  font-size: var(--self-text-label);
-}
-.live-made .paper :is(ul, ol) {
-  display: grid;
-  gap: 4px;
-  padding-left: 18px;
-  list-style: disc;
-}
-.live-made .paper ol {
-  list-style: decimal;
-}
-.live-made .paper .two {
-  max-width: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 0 48px;
-}
-.live-made .paper table {
-  width: 100%;
-  margin: 14px 0;
-  border-collapse: collapse;
-}
-.live-made .paper :is(th, td) {
-  padding: 8px 20px 8px 0;
-  text-align: left;
-  vertical-align: top;
-}
-.live-made .paper th {
-  color: var(--self-soft);
-  font-size: var(--self-text-label);
-}
-.live-made .paper a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 /* On a phone what is read has more height; what was built keeps its shape. */
 @container sheet (max-width: 560px) {
-  :not([data-kind='prototype'], [data-kind='lesson']) > .live-made-on {
+  .live-made:not([data-kind='prototype'], [data-kind='lesson']) > .live-made-on {
     aspect-ratio: 0.84;
+  }
+  /* It has all the height there is, and what is said under it stays. */
+  .live-made:is([data-kind='explanation'], [data-kind='report'], [data-kind='package']) > .live-made-on,
+  .live-made:is([data-kind='prototype'], [data-kind='lesson'])[data-runs] > .live-made-on {
+    flex: 0 1 auto;
+    aspect-ratio: 0.62;
+    min-height: 0;
+  }
+  .live-made:is([data-kind='prototype'], [data-kind='lesson'])[data-runs] > .live-made-on {
+    aspect-ratio: 0.78;
   }
   .live-made-plan {
     padding: 26px 24px 22px;
@@ -485,9 +455,6 @@
   }
   .live-made-plan:has(.live-made-designs) {
     padding: 22px 20px;
-  }
-  .live-made .paper {
-    padding: 26px 24px 30px;
   }
 }
 

@@ -24,6 +24,19 @@ export interface Plan {
   learnings: readonly unknown[]
   round?: Round | null
 }
+export interface PackIs {
+  title: string
+  name: string
+  goal?: string
+  build?: readonly string[]
+  checks?: readonly string[]
+  simulated?: readonly string[]
+  open?: readonly string[]
+  decisions?: readonly string[]
+  first?: string
+  files?: readonly string[]
+  version?: number | null
+}
 export interface PieceVersion {
   /** The page itself, or for a picture what is painted. */
   body?: string
@@ -36,6 +49,8 @@ export interface PieceVersion {
   fresh?: boolean
   unchecked?: string | null
   ways?: readonly { ok: boolean; name: string; steps: readonly { ok?: boolean; why?: string | null }[] }[] | null
+  /** How each of its states looked as it was tried. */
+  states?: readonly { id: string; name: string; shot: string }[] | null
   places?: object | null
   cuts?: object | null
   plan?: Plan
@@ -75,7 +90,9 @@ export interface Piece {
   lost?: { why: string } | null
   text?: string
   read?: readonly { title: string; url?: string | null }[]
-  pack?: { title: string; name: string }
+  /** What another one can go on from; `version` is the one of `belongs` it was made from, the first being 1. */
+  pack?: PackIs
+  belongs?: string | null
   from: number
 }
 
@@ -151,10 +168,6 @@ export interface Kit {
   frame: (is: object) => string
   is3d: (body: string) => boolean
 }
-export interface Papers {
-  report: (p: Piece) => HTMLElement
-  pack: (p: Piece) => HTMLElement
-}
 /** All of it, once it is there. */
 export interface Board {
   pieces: Pieces
@@ -162,6 +175,5 @@ export interface Board {
   tells: Tells
   ui: Ui
   kit: Kit
-  papers: Papers
   look: object
 }

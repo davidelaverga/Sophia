@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Why tea gets bitter</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        padding: 34px 38px;
+        background: #fff;
+        color: #1b1a20;
+        font:
+          400 17px/1.5 system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+      }
+      p {
+        margin: 6px 0 20px;
+        color: #5d5966;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        max-height: 52vh;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-top: 18px;
+        font-weight: 500;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        accent-color: #a5542a;
+      }
+      output {
+        min-width: 52px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      @media (max-width: 600px) {
+        body {
+          padding: 26px 24px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Why tea gets bitter</h1>
+    <p>Its taste comes out first, and what is bitter after that. Move the minutes.</p>
+    <svg viewBox="0 0 700 260" role="img" aria-label="What comes out of the leaves, minute by minute">
+      <path id="taste" fill="#cfe3a6" />
+      <path id="bitter" fill="#a5542a" opacity="0.85" />
+      <text x="0" y="252" font-size="15" fill="#5d5966">What tastes</text>
+      <text x="360" y="252" font-size="15" fill="#5d5966">What is bitter</text>
+    </svg>
+    <label
+      >Minutes <input id="minutes" data-control="Minutes" type="range" min="1" max="8" value="3" />
+      <output id="now"></output
+    ></label>
+    <script>
+      const $ = (id) => document.getElementById(id)
+      const say = (m) => parent !== window && parent.postMessage({ studio: 1, ...m }, '*')
+      const hill = (x, share) => `M${x} 226 q0 ${-share * 200} 150 ${-share * 200} t150 ${share * 200} z`
+      let later = 0
+      function draws() {
+        const m = Number($('minutes').value)
+        $('taste').setAttribute('d', hill(0, 1 - Math.exp(-m / 1.6)))
+        $('bitter').setAttribute('d', hill(360, Math.max(0, (m - 1.5) / 7)))
+        $('now').textContent = `${m} min`
+        clearTimeout(later)
+        // Told once the hand rests.
+        later = setTimeout(
+          () =>
+            say({
+              model: { controls: [{ name: 'Minutes', kind: 'value', min: 1, max: 8, unit: 'min', now: m }], state: {} },
+            }),
+          450,
+        )
+      }
+      $('minutes').oninput = draws
+      draws()
+    </script>
+  </body>
+</html>

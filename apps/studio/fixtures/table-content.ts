@@ -1,7 +1,9 @@
 // What the evening at the table is about (table-story.ts, docs/plans/one-table.md): a toy Mara makes for her nephew, from how two gears turn each other
 // to the sheets she cuts along. All of it is simulated. What is said of paint is the name of the standard toys are painted by.
-import type { ExplainsPage, SubjectPart } from '../src/next/self/things/explains.ts'
+import type { ExplainsPage } from '../src/next/self/things/explains.ts'
 import type { LetterContent } from '../src/next/self/things/letter.ts'
+import type { SubjectPart } from '../src/next/self/things/parts.ts'
+import { said } from '../src/next/self/things/read-report.ts'
 import type { ReadyContent, ReadySheet } from '../src/next/self/things/ready.ts'
 import type { ReportContent } from '../src/next/self/things/report.ts'
 import type { WeekendContent } from '../src/next/self/things/weekend.ts'
@@ -57,24 +59,32 @@ export const REPORT: ReportContent = {
   id: 'paint',
   name: 'Safe paint',
   file: 'Safe paint for him.txt',
-  title: 'Which paint is safe for a seven-year-old?',
-  answer: 'Look for EN 71-3 on the tin.',
-  points: [
-    {
-      says: 'It’s Europe’s rule for toys.',
-      why: 'It says how much of a metal may come off when a child touches or licks it.',
-    },
-    { says: 'Leave the teeth bare.', why: 'Paint makes them thicker, and then they stick.' },
-    { says: 'Let it dry as long as the tin says.', why: 'Dry to the touch isn’t dry all through.' },
-  ],
-  sources: [
-    { name: 'EN 71-3', of: 'Safety of toys, part 3' },
-    { name: 'Directive 2009/48/EC', of: 'Safety of toys, the law it belongs to' },
-    { name: 'A maker of milk paint', of: 'What is in the tin' },
-    { name: 'A maker of acrylic paint', of: 'What is in the tin' },
-    { name: 'A toymaker’s notebook', of: 'Wooden gears that turn' },
-    { name: 'A shop in town', of: 'Couldn’t be opened' },
-  ],
+  is: {
+    title: 'Which paint is safe for a seven-year-old?',
+    answer: said('Look for EN 71-3 on the tin.'),
+    lead: [],
+    points: [
+      {
+        says: said('It’s Europe’s rule for toys.'),
+        why: said('It says how much of a metal may come off when a child touches or licks it.'),
+        rest: [],
+      },
+      { says: said('Leave the teeth bare.'), why: said('Paint makes them thicker, and then they stick.'), rest: [] },
+      {
+        says: said('Let it dry as long as the tin says.'),
+        why: said('Dry to the touch isn’t dry all through.'),
+        rest: [],
+      },
+    ],
+    sources: [
+      { name: 'EN 71-3', of: 'Safety of toys, part 3' },
+      { name: 'Directive 2009/48/EC', of: 'Safety of toys, the law it belongs to' },
+      { name: 'A maker of milk paint', of: 'What is in the tin' },
+      { name: 'A maker of acrylic paint', of: 'What is in the tin' },
+      { name: 'A toymaker’s notebook', of: 'Wooden gears that turn' },
+      { name: 'A shop in town', of: 'Couldn’t be opened' },
+    ],
+  },
 }
 
 export const LETTER: LetterContent = {
@@ -149,7 +159,9 @@ const page = (what: string) =>
 const cross = (x: number, y: number, pen: Pen) =>
   `<path d="M${String(x - 4)} ${String(y)}h8M${String(x)} ${String(y - 4)}v8" ${ink(pen)}/>`
 /** The same drawing twice: with the pen it is cut by, and with the one it is seen by. */
-const drawnBy = (draws: (pen: Pen) => string) => ({ svg: page(draws(CUTS)), picture: page(draws(SEEN)) })
+/** As a picture: nothing in it can do anything. */
+const asPicture = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
+const drawnBy = (draws: (pen: Pen) => string) => ({ svg: page(draws(CUTS)), picture: asPicture(page(draws(SEEN))) })
 const MID = { x: PAGE.wide / 2, y: PAGE.tall / 2 }
 /** How far from one axle to the other, in millimetres: with less they stick, and with more they slip. */
 export const axles = (teeth: number): number => {
@@ -191,25 +203,39 @@ export function readyWith({ teeth, look }: Toy): ReadyContent {
     id: 'ready',
     name: 'Ready to build',
     file: 'Ready to build.txt',
-    title: 'Ready to build',
-    sheets: [gearSheet(teeth), gearSheet(BIG), boardSheet(teeth)],
-    gets: [
-      'Beech or birch, 12 mm thick',
-      `Two dowels, ${String(DOWEL)} mm`,
-      ...(look.handle ? ['A round stick for the handle, 16 mm'] : []),
-      ...(isPainted ? [`Paint with EN 71-3 on the tin${look.bare ? ', and none for the teeth' : ''}`] : []),
-    ],
-    files: [
-      { name: 'The toy as it works', says: 'One page, with everything you changed' },
-      { name: 'How it should behave', says: `${turns} turns of the small one for one of the big one` },
-      { name: 'How it looks', says: 'Its colours, its wood and four pictures' },
-    ],
-    brief: [
-      'Build this toy as a page.',
-      `Two gears, ${String(teeth)} and ${String(BIG)} teeth: ${turns} turns of the small one for one of the big one.`,
-      `Their axles are ${String(axles(teeth))} mm apart.`,
-      `Made of: ${COLOURED(look)}. It can be turned by hand, and by a button with a speed from 0.2 to 3 turns a second.`,
-      'The teeth have a little room, or they stick.',
-    ].join('\n'),
+    how: 'Print them as they are: each fits a page. Nothing was sent.',
+    is: {
+      title: 'Ready to build',
+      goal: null,
+      sheetsAre: 'For your hands',
+      sheets: [gearSheet(teeth), gearSheet(BIG), boardSheet(teeth)],
+      lists: [
+        {
+          name: 'What to get',
+          items: [
+            'Beech or birch, 12 mm thick',
+            `Two dowels, ${String(DOWEL)} mm`,
+            ...(look.handle ? ['A round stick for the handle, 16 mm'] : []),
+            ...(isPainted ? [`Paint with EN 71-3 on the tin${look.bare ? ', and none for the teeth' : ''}`] : []),
+          ],
+        },
+      ],
+      folder: {
+        name: 'For Claude Code',
+        url: null,
+        files: [
+          { name: 'The toy as it works', says: 'One page, with everything you changed' },
+          { name: 'How it should behave', says: `${turns} turns of the small one for one of the big one` },
+          { name: 'How it looks', says: 'Its colours, its wood and four pictures' },
+        ],
+      },
+      brief: [
+        'Build this toy as a page.',
+        `Two gears, ${String(teeth)} and ${String(BIG)} teeth: ${turns} turns of the small one for one of the big one.`,
+        `Their axles are ${String(axles(teeth))} mm apart.`,
+        `Made of: ${COLOURED(look)}. It can be turned by hand, and by a button with a speed from 0.2 to 3 turns a second.`,
+        'The teeth have a little room, or they stick.',
+      ].join('\n'),
+    },
   }
 }

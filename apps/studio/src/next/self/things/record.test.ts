@@ -22,13 +22,15 @@ describe('a record', () => {
     const all = readdirSync(SAMPLES).filter((name) => name.endsWith('.json'))
     assert.ok(all.length >= 2)
     for (const name of all) assert.deepEqual(wrongWith(sample(name)), [], name)
-    const tea = sample('tea.json') as WorksRecord
-    const page = read('tea.html').replaceAll('\r\n', '\n')
-    assert.equal(tea.versions[0]?.is.page.sha256, createHash('sha256').update(page).digest('hex'))
+    for (const name of ['tea', 'bitter']) {
+      const { versions } = sample(`${name}.json`) as WorksRecord
+      const page = read(`${name}.html`).replaceAll('\r\n', '\n')
+      assert.equal(versions[0]?.is.page.sha256, createHash('sha256').update(page).digest('hex'), name)
+    }
   })
   it('names what is wrong by where it is', () => {
-    assert.deepEqual(wrongWith(null), ['kind: one of options, works'])
-    assert.deepEqual(wrongWith({ kind: 'poem' }), ['kind: one of options, works'])
+    assert.deepEqual(wrongWith(null), ['kind: one of options, works, explains, report, ready'])
+    assert.deepEqual(wrongWith({ kind: 'poem' }), ['kind: one of options, works, explains, report, ready'])
     assert.deepEqual(wrongWith(withIs({ asks: 'Price' })), ['versions[0].is.asks: a list, not string'])
     assert.deepEqual(wrongWith({ ...lamps(), schema: 2 }), ['schema: 1'])
     assert.deepEqual(wrongWith({ ...lamps(), versions: [] }), ['versions: 1 to 200 entries'])
@@ -54,6 +56,25 @@ describe('a record', () => {
 })
 
 const is = (state: 'running' | 'passed' | 'partial' | 'failed', left: string[] = []) => ({ state, tried: [], left })
+describe('the other kinds', () => {
+  const change = (name: string, more: object): unknown => {
+    const one = sample(name) as { versions: { is: object }[] }
+    return { ...one, versions: one.versions.map((v) => ({ ...v, is: { ...v.is, ...more } })) }
+  }
+  it('name a part that is there, a text that says something, and pages one can go to', () => {
+    assert.deepEqual(wrongWith(change('bitter.json', { part: 'cold' })), [
+      'versions[0].is.part: the id of one of parts',
+    ])
+    assert.deepEqual(wrongWith(change('kettle.json', { text: '' })), ['versions[0].is.text: 1 to 60000 characters'])
+    assert.deepEqual(wrongWith(change('kettle.json', { sources: [{ name: 'x', url: 'ftp://x', at: null }] })), [
+      'versions[0].is.sources[0].url: an address that begins with http',
+    ])
+    assert.deepEqual(wrongWith(change('tea-package.json', { lists: [{ name: 'Nothing', items: [] }] })), [
+      'versions[0].is.lists[0].items: 1 to 24 entries',
+    ])
+  })
+})
+
 describe('whether it was tried', () => {
   it('is said as it is, and only what was tried is said to work', () => {
     assert.equal(checkSays(null), '')

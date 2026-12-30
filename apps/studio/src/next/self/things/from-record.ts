@@ -1,11 +1,26 @@
 // What a service keeps of what Sophia made is laid on the table with the finished sheets (docs/plans/real-results.md), and what is done with it, by hand or by her,
 // is told in one way. The service has the last word: the same id is the same thing, and is then as its record says.
-import type { Space, Version, Who } from '../types.ts'
+import type { Space, Thing, Version, Who } from '../types.ts'
 import type { Mends } from './check.ts'
 import type { ByWhom, PageControl, PageModel, Tells } from './in-page.ts'
 import { Options } from './options.ts'
-import { recordOf, type Did, type OptionsRecord, type ThingRecord, type Touched, type WorksRecord } from './record.ts'
-import type { VersionIs } from './record.ts'
+import { readsReport } from './read-report.ts'
+import { Ready, type ReadyIs } from './ready.ts'
+import {
+  recordOf,
+  type Did,
+  type ExplainsRecord,
+  type OptionsRecord,
+  type PackageIs,
+  type ReadyRecord,
+  type ReportRecord,
+  type ThingRecord,
+  type Touched,
+  type VersionIs,
+  type WorksRecord,
+} from './record.ts'
+import { Report } from './report.ts'
+import type { About } from './thing.ts'
 import { WorksPage, type WorksPageIs } from './works-page.ts'
 
 export interface Hands {
@@ -15,7 +30,12 @@ export interface Hands {
   /** What wasn’t tried is tried once more, or what isn’t right put right; left out where nobody does that. */
   mends?: (thing: string, version: number, what: Mends) => void
 }
-type Laid = Options | WorksPage
+type Sheets = Options | WorksPage | Report | Ready
+/** What lies there, and how it goes on by another record of it; false where that is of another kind. */
+interface Lying {
+  sheet: Sheets
+  follows: (record: ThingRecord) => boolean
+}
 /** As a file may be called on any computer. */
 const fileOf = (name: string): string =>
   name
@@ -29,7 +49,20 @@ const last = <Is>(all: readonly VersionIs<Is>[]): VersionIs<Is> => {
   if (!one) throw new Error('A record has at least one version')
   return one
 }
-const pageOf = ({ is, check }: WorksRecord['versions'][number]): WorksPageIs => ({ ...is, check })
+type Paged = WorksRecord | ExplainsRecord
+function pageOf({ is, check }: Paged['versions'][number]): WorksPageIs {
+  const { page, shot } = is
+  return { page, shot, check, ...('parts' in is && { subject: { parts: is.parts, part: is.part, from: is.from } }) }
+}
+const packageOf = ({ title, goal, pictures, lists, folder }: PackageIs): ReadyIs => ({
+  title,
+  goal,
+  sheetsAre: null,
+  sheets: pictures.map(({ id, name, says, url }) => ({ id, name, size: says ?? '', picture: url })),
+  lists,
+  folder,
+  brief: '',
+})
 const who = (by: ByWhom): Who => (by === 'hand' ? 'you' : 'sophia')
 const isSet = (is: unknown): is is string | number => typeof is === 'string' || typeof is === 'number'
 /** What it is set to otherwise than before. */
@@ -45,7 +78,7 @@ function setOf({ controls }: PageModel, was: PageModel): Did[] {
 export class Records {
   private readonly space: Space
   private readonly hands: Hands
-  private readonly laid = new Map<string, Laid>()
+  private readonly laid = new Map<string, Lying>()
   private readonly seq = new Map<string, number>()
 
   constructor(space: Space, hands: Hands) {
@@ -53,43 +86,48 @@ export class Records {
     this.hands = hands
   }
   /** Laid on the table, or as it is now where it lies there already. Throws, and says what is wrong, where it is no such record. */
-  lays(is: unknown): { sheet: Laid; isNew: boolean } {
+  lays(is: unknown): { sheet: Thing; isNew: boolean } {
     const record = recordOf(is)
     this.onlyOurs(record)
     const was = this.laid.get(record.id)
-    const sheet = was ?? this.makes(record)
-    if (record.kind === 'options' && sheet instanceof Options) sheet.hasVersions(as(record.versions, (one) => one.is))
-    else if (record.kind === 'works' && sheet instanceof WorksPage) sheet.hasVersions(as(record.versions, pageOf))
-    else throw new Error(`“${record.id}” is another kind of thing already`)
+    const { sheet, follows } = was ?? this.makes(record)
+    if (!follows(record)) throw new Error(`“${record.id}” is another kind of thing already`)
     sheet.name = record.name
     sheet.el.setAttribute('aria-label', record.name)
     sheet.stays(record.rests)
-    this.laid.set(record.id, sheet)
+    this.laid.set(record.id, { sheet, follows })
     return { sheet, isNew: !was }
   }
-  of(id: string): Laid | undefined {
-    return this.laid.get(id)
+  of(id: string): Sheets | undefined {
+    return this.laid.get(id)?.sheet
   }
-  private onlyOurs({ kind, versions }: ThingRecord): void {
-    if (kind !== 'works') return
+  private onlyOurs(record: ThingRecord): void {
+    if (record.kind !== 'works' && record.kind !== 'explains') return
     const { pagesFrom } = this.hands
-    const at = versions.findIndex((one) => new URL(one.is.page.url).origin !== pagesFrom)
+    const urls = record.versions.map((one) => one.is.page.url)
+    const at = urls.findIndex((url) => new URL(url).origin !== pagesFrom)
     if (at >= 0) throw new Error(`versions[${String(at)}].is.page.url: a page of ${pagesFrom}, and of no other origin`)
   }
 
   /* ── Each kind ── */
-  private makes(record: ThingRecord): Laid {
-    const sheet = record.kind === 'options' ? this.options(record) : this.works(record)
-    sheet.wentBack = (to) => this.tells(record.id, 'you', { is: 'back', to }, null)
-    return sheet
+  private makes(record: ThingRecord): Lying {
+    const lying = this.lying(record)
+    lying.sheet.wentBack = (to) => this.tells(record.id, 'you', { is: 'back', to }, null)
+    return lying
   }
-  private options({ id, name, versions }: OptionsRecord): Options {
+  private lying(record: ThingRecord): Lying {
+    if (record.kind === 'options') return this.options(record)
+    if (record.kind === 'report') return this.report(record)
+    return record.kind === 'ready' ? this.ready(record) : this.page(record)
+  }
+  private about({ id, name, versions }: ThingRecord, kind: 'txt' | 'html'): About {
+    return { id, name, file: `${fileOf(name)}.${kind}`, made: new Date(versions[0]?.at ?? Date.now()) }
+  }
+  private options(record: OptionsRecord): Lying {
+    const { id } = record
     const sheet: Options = new Options(this.space, {
-      id,
-      name,
-      file: `${fileOf(name)}.txt`,
-      made: new Date(versions[0]?.at ?? Date.now()),
-      is: last(versions).is,
+      ...this.about(record, 'txt'),
+      is: last(record.versions).is,
       takes: (option) => {
         // An earlier version is only looked at.
         if (sheet.at !== sheet.versions.length - 1) return
@@ -99,9 +137,39 @@ export class Records {
       how: ({ taken }) => (taken === null ? 'Press the one you want.' : 'Press another one to change it.'),
     })
     sheet.comes()
-    return sheet
+    return {
+      sheet,
+      follows: (is) => {
+        if (is.kind === 'options') sheet.hasVersions(as(is.versions, (one) => one.is))
+        return is.kind === 'options'
+      },
+    }
   }
-  private works({ id, name, versions }: WorksRecord): WorksPage {
+  private report(record: ReportRecord): Lying {
+    const sheet = new Report(this.space, { ...this.about(record, 'txt'), is: readsReport(last(record.versions).is) })
+    sheet.ready(null)
+    return {
+      sheet,
+      follows: (is) => {
+        if (is.kind === 'report') sheet.hasVersions(as(is.versions, (one) => readsReport(one.is)))
+        return is.kind === 'report'
+      },
+    }
+  }
+  private ready(record: ReadyRecord): Lying {
+    const sheet = new Ready(this.space, { ...this.about(record, 'txt'), is: packageOf(last(record.versions).is) })
+    sheet.allThere()
+    return {
+      sheet,
+      follows: (is) => {
+        if (is.kind === 'ready') sheet.hasVersions(as(is.versions, (one) => packageOf(one.is)))
+        return is.kind === 'ready'
+      },
+    }
+  }
+  /** What works, and what explains: a page of its own, in its frame. */
+  private page(record: Paged): Lying {
+    const { id, kind } = record
     const tells: Tells = {
       stands: (is, was, by) => {
         // The first time it only says how it is.
@@ -111,20 +179,25 @@ export class Records {
     }
     const { mends } = this.hands
     const sheet: WorksPage = new WorksPage(this.space, {
-      id,
-      name,
-      file: `${fileOf(name)}.html`,
-      made: new Date(versions[0]?.at ?? Date.now()),
-      is: pageOf(last(versions)),
+      ...this.about(record, 'html'),
+      is: pageOf(last<Paged['versions'][number]['is']>(record.versions)),
       tells,
+      onPart: (part) => this.tells(id, 'you', { is: 'part', part }, null),
       ...(mends && { mends: (what: Mends) => mends(id, sheet.at, what) }),
     })
-    return sheet
+    return {
+      sheet,
+      follows: (is) => {
+        if ((is.kind !== 'works' && is.kind !== 'explains') || is.kind !== kind) return false
+        sheet.hasVersions(as<Paged['versions'][number]['is'], WorksPageIs>(is.versions, pageOf))
+        return true
+      },
+    }
   }
   private tells(thing: string, by: Who, did: Did, state: unknown): void {
     const seq = (this.seq.get(thing) ?? 0) + 1
     this.seq.set(thing, seq)
-    const version = Math.max(0, this.laid.get(thing)?.at ?? 0)
+    const version = Math.max(0, this.laid.get(thing)?.sheet.at ?? 0)
     this.hands.touched({ thing, version, seq, by, at: new Date().toISOString(), did, state })
   }
 }

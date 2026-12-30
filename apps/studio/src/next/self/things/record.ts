@@ -54,6 +54,31 @@ export interface PageIs {
   shot: string | null
 }
 
+/** Something explained on a page of its own, and all there is of that subject. */
+export interface ExplainsIs extends PageIs {
+  parts: readonly { id: string; name: string }[]
+  /** The part that is on that page; null where it is all of it at once. */
+  part: string | null
+  /** What it rests on, said under it. */
+  from: string | null
+}
+export interface ReportTextIs {
+  asked: string
+  /** In Markdown: its answer first, and then each part under a heading. Nothing in it is run. */
+  text: string
+  /** The pages that were read, in their order. */
+  sources: readonly SourceIs[]
+}
+/** What another one can go on from. */
+export interface PackageIs {
+  title: string
+  goal: string | null
+  pictures: readonly { id: string; name: string; says: string | null; url: string }[]
+  lists: readonly { name: string; items: readonly string[] }[]
+  /** `url` is where all of it is taken from, as one file. */
+  folder: { name: string; files: readonly { name: string; says: string }[]; url: string | null }
+}
+
 export interface VersionIs<Is> {
   by: Who
   /** What it is, or what is another in it, in few words. */
@@ -74,13 +99,18 @@ interface Kept<Kind extends string, Is> {
 }
 export type OptionsRecord = Kept<'options', OptionsIs>
 export type WorksRecord = Kept<'works', PageIs>
-export type ThingRecord = OptionsRecord | WorksRecord
+export type ExplainsRecord = Kept<'explains', ExplainsIs>
+export type ReportRecord = Kept<'report', ReportTextIs>
+export type ReadyRecord = Kept<'ready', PackageIs>
+export type ThingRecord = OptionsRecord | WorksRecord | ExplainsRecord | ReportRecord | ReadyRecord
 
 /* ── What was done with it ── */
 export type Did =
   | { is: 'set'; control: string; value: string | number; was: string | number | null }
   | { is: 'press'; control: string }
   | { is: 'choose'; option: string }
+  /** Another part of the subject is asked for. */
+  | { is: 'part'; part: string }
   /** That version is to be the last one again. */
   | { is: 'back'; to: number }
 /** Told where it came to rest, and not at every step on the way. */
@@ -98,7 +128,7 @@ export interface Touched {
 }
 
 /* ── Whether it is one ── */
-const [WORD, LINE, MANY, MOST] = [120, 600, 24, 200]
+const [WORD, LINE, MANY, MOST, REPORT] = [120, 600, 24, 200, 60_000]
 const url: Check = text(2000, { ok: (is) => /^https?:\/\//u.test(is), says: 'an address that begins with http' })
 const line = text(LINE)
 const word = text(WORD)
@@ -107,6 +137,7 @@ const checked = record({
   tried: list(line, MANY),
   left: list(line, MANY),
 })
+const source = record({ name: line, url, at: orNull(instant) })
 const option = record({
   id: word,
   name: text(LINE),
@@ -114,7 +145,7 @@ const option = record({
   best: orNull(line),
   but: orNull(line),
   picture: orNull(url),
-  source: orNull(record({ name: line, url, at: orNull(instant) })),
+  source: orNull(source),
 })
 const options = record({
   title: line,
@@ -125,7 +156,22 @@ const options = record({
 })
 const sha256 = text(64, { ok: (is) => /^[0-9a-f]{64}$/u.test(is), says: '64 small hexadecimal digits' })
 const size = record({ width: whole(200), height: whole(200) })
-const page = record({ page: record({ url, sha256, size: orNull(size) }), shot: orNull(url) })
+const paged = { page: record({ url, sha256, size: orNull(size) }), shot: orNull(url) }
+const page = record(paged)
+const explains = record({
+  ...paged,
+  parts: list(record({ id: word, name: word }), MANY),
+  part: orNull(word),
+  from: orNull(line),
+})
+const report = record({ asked: line, text: text(REPORT), sources: list(source, MANY) })
+const ready = record({
+  title: line,
+  goal: orNull(line),
+  pictures: list(record({ id: word, name: word, says: orNull(line), url }), 12),
+  lists: list(record({ name: word, items: list(text(LINE * 2), MANY, { min: 1 }) }), 8),
+  folder: record({ name: word, files: list(record({ name: word, says: line }), MANY), url: orNull(url) }),
+})
 const kept = (kind: string, is: Check): Check =>
   record({
     schema: (value, at, problems) => {
@@ -141,7 +187,13 @@ const kept = (kind: string, is: Check): Check =>
     ),
     rests: orNull(oneOf(['unfinished', 'later', 'unsaved'])),
   })
-const KINDS: Readonly<Record<string, Check>> = { options: kept('options', options), works: kept('works', page) }
+const KINDS: Readonly<Record<string, Check>> = {
+  options: kept('options', options),
+  works: kept('works', page),
+  explains: kept('explains', explains),
+  report: kept('report', report),
+  ready: kept('ready', ready),
+}
 
 /** What only holds between its parts. */
 function betweenParts({ asks, options: all, taken }: OptionsIs, at: string): string[] {
@@ -166,8 +218,13 @@ const isShaped = (is: unknown): is is ThingRecord => shapeOf(is).length === 0
 /** All that is wrong with it, each by where it is; nothing where it can be laid on the table. */
 export function wrongWith(is: unknown): readonly string[] {
   if (!isShaped(is)) return shapeOf(is)
-  if (is.kind !== 'options') return []
-  return is.versions.flatMap((one, i) => betweenParts(one.is, `versions[${String(i)}].is`))
+  if (is.kind === 'options') return is.versions.flatMap((one, i) => betweenParts(one.is, `versions[${String(i)}].is`))
+  if (is.kind !== 'explains') return []
+  return is.versions.flatMap(({ is: { part, parts } }, i) =>
+    part === null || parts.some(({ id }) => id === part)
+      ? []
+      : [`versions[${String(i)}].is.part: the id of one of parts`],
+  )
 }
 export function recordOf(is: unknown): ThingRecord {
   const wrong = wrongWith(is)

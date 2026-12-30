@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "kind": "ready",
+  "id": "tea-package",
+  "name": "Tea timer, ready",
+  "versions": [
+    {
+      "by": "sophia",
+      "what": "All another one needs",
+      "at": "2026-12-30T15:08:00Z",
+      "is": {
+        "title": "Tea timer",
+        "goal": "A timer for one cup, that is set with one hand.",
+        "pictures": [
+          {
+            "id": "start",
+            "name": "At the start",
+            "says": null,
+            "url": "PAGES/tea-start.svg"
+          },
+          {
+            "id": "ready",
+            "name": "It is ready",
+            "says": null,
+            "url": "PAGES/tea-ready.svg"
+          }
+        ],
+        "lists": [
+          {
+            "name": "What has to exist at the end",
+            "items": [
+              "The minutes go from one to eight, and are set by a slider that is as wide as the page.",
+              "Three kinds of tea, each of which gives its colour to the water in the cup.",
+              "Start becomes Stop while it goes, and Start again once it is over."
+            ]
+          },
+          {
+            "name": "How to check that it is done",
+            "items": [
+              "Set three minutes and press Start: it counts down from 3:00, and says that the tea is drawing.",
+              "Press Stop in the middle of it: it stands where it is, and goes on from there."
+            ]
+          },
+          {
+            "name": "Still open",
+            "items": ["Whether it rings"]
+          }
+        ],
+        "folder": {
+          "name": "For a coding tool",
+          "files": [
+            {
+              "name": "What to build",
+              "says": "Read this one first"
+            },
+            {
+              "name": "The prototype",
+              "says": "It opens in any browser"
+            }
+          ],
+          "url": "PAGES/tea.html"
+        }
+      },
+      "check": null
+    }
+  ],
+  "rests": null
+}

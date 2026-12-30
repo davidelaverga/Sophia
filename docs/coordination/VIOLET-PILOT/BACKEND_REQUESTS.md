@@ -592,15 +592,16 @@ The plan, with what the back answers at each moment of the film: `docs/plans/she
 
 ## What she made, as it is kept (30 December 2026)
 
-Real results on the finished sheets, beginning with options and prototypes ([plan](../../plans/real-results.md)).
+Real results on the finished sheets ([plan](../../plans/real-results.md)).
 
 ### 46. One record for each thing she made
 
 - **What the person gets.** The same sheet whether it is a sample or a real result. It says where each option is from, what wasn't found, and whether everything in a prototype was tried.
-- **Today.** Written, and tried with samples and with what the real models made: two searches and four prototypes. No service gives such a record yet.
-- **Needed.** A record as `next/self/things/record.ts` has it, for `options` and `works`: plain data, each version with its own `check`, and for a prototype its page (address, sha256, the size it was laid out
+- **Today.** Written, and tried with samples and with what the real models made: three searches, four prototypes, three reports, a package and three explanations. No service gives such a record yet.
+- **Needed.** A record as `next/self/things/record.ts` has it, for `options`, `works`, `explains`, `report` and `ready`: plain data, each version with its own `check`. A report is given as the Markdown it is, with
+  the pages that were read. For a prototype, and for what is explained, its page (address, sha256, the size it was laid out
   for) on the origin of the previews. The whole record again whenever any of it is another. `wrongWith(record)` names what is wrong, and a test of the service may call it.
-- **Told by the page.** `Touched` in the same file: what was taken, set or gone back to, on which version, by the person or by Sophia, each with its number. `new Records(space, { pagesFrom, touched, mends })` in
+- **Told by the page.** `Touched` in the same file: what was taken, set, asked for next or gone back to, on which version, by the person or by Sophia, each with its number. `new Records(space, { pagesFrom, touched, mends })` in
   `from-record.ts` is all there is to join.
 - **A page may say one thing more.** A button that is pressed by hand isn't told today, for the board's pages don't say it. `{ studio: 1, pressed: 'Start' }` from the page is enough.
 - **To see one of yours.** Put it in `apps/studio/fixtures/records/real/` (never committed) and open the fixture page with `fx=map,self=records`.

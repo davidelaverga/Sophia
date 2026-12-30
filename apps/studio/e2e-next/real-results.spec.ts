@@ -216,3 +216,61 @@ test('four of them are seen at once, each a line', async ({ context }) => {
     .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x)))
   expect(new Set(tops).size).toBe(1)
 })
+
+test('a report has its answer first, each part opens in its place, and its pages are a press away', async ({
+  context,
+}) => {
+  const page = await open(context, FX)
+  await shows(page, 'kettle')
+  const all = sheet(page, 'kettle')
+  await expect(all.locator('h2')).toHaveText('Boil it once a month with vinegar and water, and pour it out.')
+  const part = all.getByRole('button', { name: /^Half and half is enough/u })
+  await expect(part).toHaveAttribute('aria-expanded', 'false')
+  await expect(all.getByRole('table')).toBeHidden()
+  await part.focus()
+  await page.keyboard.press('Enter')
+  await expect(all.getByRole('table')).toBeVisible()
+  await expect(all.getByRole('cell', { name: 'Once a month' })).toBeInViewport()
+  await part.click()
+  await expect(part).toHaveAttribute('aria-expanded', 'false')
+  // What has nothing behind it is only said.
+  await expect(all.getByText('Not settled')).toBeVisible()
+  await expect(all.getByRole('button', { name: /^Not settled/u })).toHaveCount(0)
+  await expect(all.getByRole('link', { name: 'example.org' })).toHaveAttribute('href', 'https://example.org/kettle')
+})
+
+for (const size of [SIZES[0], SIZES[3]])
+  test(`what another one can go on from is taken along from its first screen, at ${String(size.width)}`, async ({
+    context,
+  }) => {
+    const page = await open(context, FX, size)
+    await shows(page, 'tea-package')
+    const all = sheet(page, 'tea-package')
+    await expect(all.getByRole('button', { name: /^What has to exist at the end 3/u })).toBeVisible()
+    const takes = all.getByRole('link', { name: 'Download the folder' })
+    await takes.scrollIntoViewIfNeeded()
+    await expect(takes).toBeInViewport()
+    await expect(takes).toHaveAttribute('href', /\/v1\/records\/tea\.html$/u)
+    // What is only looked at isn't pressed.
+    await expect(all.locator('.self-cuts button')).toHaveCount(0)
+    const wide = await all.evaluate((el) => [el.scrollWidth, el.clientWidth])
+    expect(wide[0]).toBeLessThanOrEqual(wide[1] ?? 0)
+  })
+
+test('of what is explained all there is stands in one line, and another part is asked for there', async ({
+  context,
+}) => {
+  const page = await open(context, FX)
+  await shows(page, 'bitter')
+  const all = sheet(page, 'bitter')
+  await expect(all.locator('[aria-current="step"]')).toHaveText('The minutes')
+  await all.getByRole('button', { name: 'How hot' }).click()
+  expect((await told(page)).at(-1)).toMatchObject({ thing: 'bitter', by: 'you', did: { is: 'part', part: 'heat' } })
+  const within = all.frameLocator('iframe')
+  await expect.poll(() => page.evaluate(() => window.records.model('bitter') !== null)).toBe(true)
+  await within.getByRole('slider').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect
+    .poll(async () => (await told(page)).at(-1)?.did)
+    .toEqual({ is: 'set', control: 'Minutes', value: 4, was: 3 })
+})

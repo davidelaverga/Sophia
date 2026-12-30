@@ -2,20 +2,24 @@
 // tried, and what can be done where it wasn't. It is used by hand and by her, who goes to the one she means (in-page.ts). What she draws herself is works.ts.
 import type { Point, Space } from '../types.ts'
 import { checkSays, mendsOf, type Mends } from './check.ts'
-import { framed } from './framed.ts'
+import { framed, pageIn } from './framed.ts'
 import { InPage, type PageStep, type PageUsed, type Tells } from './in-page.ts'
-import type { CheckIs, PageIs } from './record.ts'
+import { Parts } from './parts.ts'
+import type { CheckIs, ExplainsIs, PageIs } from './record.ts'
 import { make, saveFile, Sheet, type About } from './thing.ts'
 import './table.css'
 
 export interface WorksPageIs extends PageIs {
   check: CheckIs | null
+  /** Of a page that explains: all there is of the subject, which of it that is, and what it rests on. */
+  subject?: Pick<ExplainsIs, 'parts' | 'part' | 'from'>
 }
 export interface WorksPageContent extends About {
   is: WorksPageIs
   tells: Tells
   /** Left out where nobody can do that. */
   mends?: (what: Mends) => void
+  onPart?: (id: string) => void
 }
 const WIDE = 960
 
@@ -30,7 +34,7 @@ export class WorksPage extends Sheet<WorksPageIs> {
   private runs = ''
 
   constructor(space: Space, content: WorksPageContent) {
-    super(space, content, 'self-works self-works-page', WIDE)
+    super(space, content, `self-works self-works-page${content.is.subject ? ' self-explains-page' : ''}`, WIDE)
     this.content = content
     this.is = content.is
     this.page = new InPage(content.tells)
@@ -45,6 +49,16 @@ export class WorksPage extends Sheet<WorksPageIs> {
     this.is = is
     if (this.runs !== is.page.url) this.shows(is)
     this.stands(is.check)
+    this.has(is.subject)
+  }
+  /** All there is of its subject, in one line under it. */
+  private has(subject: WorksPageIs['subject']): void {
+    if (!subject) return
+    const { parts, part, from } = subject
+    const line = new Parts(parts, (id) => this.content.onPart?.(id))
+    line.marks(part, new Set())
+    this.foot.hidden = false
+    this.foot.replaceChildren(...(parts.length > 0 ? [line.el] : []), make('p', { class: 'self-sub' }, from))
   }
   /** How it looked where it was tried is there until the page itself is. */
   private shows({ page: { url, size }, shot }: WorksPageIs): void {
@@ -77,7 +91,7 @@ export class WorksPage extends Sheet<WorksPageIs> {
   /** Where the page has her press something. */
   get herAt(): Point | null {
     const { light, runs } = this.page
-    const r = light && runs?.box.getBoundingClientRect()
+    const r = light && pageIn(runs?.box)?.getBoundingClientRect()
     return light && r && r.width > 0 ? { x: r.left + r.width * light.x, y: r.top + r.height * light.y } : null
   }
 

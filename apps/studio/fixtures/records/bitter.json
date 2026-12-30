@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "kind": "explains",
+  "id": "bitter",
+  "name": "Why tea gets bitter",
+  "versions": [
+    {
+      "by": "sophia",
+      "what": "Explained on one page",
+      "at": "2026-12-30T15:10:00Z",
+      "is": {
+        "page": {
+          "url": "PAGES/bitter.html",
+          "sha256": "649fedf3414ffbc3225d916e9a019d172b2b9768164a229f6560612a6ebd2e53",
+          "size": null
+        },
+        "shot": null,
+        "parts": [
+          {
+            "id": "minutes",
+            "name": "The minutes"
+          },
+          {
+            "id": "heat",
+            "name": "How hot"
+          },
+          {
+            "id": "leaf",
+            "name": "Whole or cut"
+          }
+        ],
+        "part": "minutes",
+        "from": "From what she knows. Nothing was looked up."
+      },
+      "check": null
+    }
+  ],
+  "rests": null
+}

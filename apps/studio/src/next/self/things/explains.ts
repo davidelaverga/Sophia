@@ -2,14 +2,10 @@
 // moved by her words and by hand. Under it is all there is of the subject, a part to each page, and any of them is one press away.
 import type { Space } from '../types.ts'
 import type { Figure, Reading } from './figure.ts'
+import { Parts, type SubjectPart } from './parts.ts'
 import { make, Sheet, type About } from './thing.ts'
 import './table.css'
 
-/** One part of the subject: behind, this one, or still to come. */
-export interface SubjectPart {
-  id: string
-  name: string
-}
 export interface ExplainsPage {
   part: string
   title: string
@@ -34,35 +30,28 @@ export class Explains extends Sheet<ExplainsPage> {
   private readonly heading = make('h2')
   private readonly lead = make('p', { class: 'self-lead' })
   private readonly reads = make('dl', { class: 'self-reads' })
-  private readonly parts: HTMLElement
+  private readonly parts: Parts
   private readonly pieces: Readonly<Record<Piece, HTMLElement>>
   private readonly done = new Set<string>()
-  private readonly list = make('ol')
-  private readonly onPart: (id: string) => void
 
   constructor(space: Space, { figure, parts, page, from, onPart, ...about }: ExplainsContent) {
     super(space, about, 'self-explains', WIDE)
     this.figure = figure
     this.page = page
-    this.onPart = onPart
-    this.parts = make('nav', { class: 'self-parts', 'aria-label': 'All of it' }, this.list)
-    for (const part of parts) this.has(part)
+    this.parts = new Parts(parts, onPart)
     this.pieces = {
       title: make('header', {}, this.heading, this.lead),
       figure: make('div', { class: 'self-figure' }, figure.el),
       reads: this.reads,
-      parts: make('footer', {}, this.parts, make('p', { class: 'self-sub' }, from)),
+      parts: make('footer', {}, this.parts.el, make('p', { class: 'self-sub' }, from)),
     }
     this.el.append(make('div', { class: 'self-in' }, ...Object.values(this.pieces)))
     this.puts(page)
   }
 
   /** The subject has that part too: what was asked about it makes it grow. */
-  has({ id, name }: SubjectPart, isNew = false): void {
-    if (this.list.querySelector(`[data-part="${CSS.escape(id)}"]`)) return
-    const button = make('button', { type: 'button', 'data-part': id, 'data-new': isNew }, name)
-    button.addEventListener('click', () => this.onPart(id))
-    this.list.append(make('li', {}, button))
+  has(part: SubjectPart, isNew = false): void {
+    this.parts.has(part, isNew)
   }
 
   /* ── As she leads through it ── */
@@ -93,16 +82,10 @@ export class Explains extends Sheet<ExplainsPage> {
   }
   /** The first part one hasn’t been through; null once there is none. */
   get next(): string | null {
-    const all = [...this.list.querySelectorAll('button')].map((one) => one.dataset['part'] ?? '')
-    return all.find((id) => id !== this.page.part && !this.done.has(id)) ?? null
+    return this.parts.all.find((id) => id !== this.page.part && !this.done.has(id)) ?? null
   }
   private marks(): void {
-    for (const button of this.parts.querySelectorAll('button')) {
-      const id = button.dataset['part'] ?? ''
-      if (id === this.page.part) button.setAttribute('aria-current', 'step')
-      else button.removeAttribute('aria-current')
-      button.toggleAttribute('data-done', this.done.has(id))
-    }
+    this.parts.marks(this.page.part, this.done)
   }
 
   protected snapshot(): ExplainsPage {

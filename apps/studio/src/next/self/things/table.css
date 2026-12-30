@@ -282,6 +282,20 @@
   object-fit: cover;
   object-position: top;
 }
+.self-explains-page .self-figure {
+  aspect-ratio: 1.34;
+}
+.self-checked .self-parts ol {
+  justify-content: center;
+  margin: 0;
+}
+.self-checked .self-sub {
+  flex: 1 0 100%;
+  text-align: center;
+}
+.self-checked .self-sub:empty {
+  display: none;
+}
 .self-page {
   overflow: auto hidden;
   overscroll-behavior: contain;
@@ -320,7 +334,7 @@
 .self-works-page[data-mini] .self-checked {
   display: none;
 }
-.self-made .self-checked button {
+.self-made .self-checked > button {
   min-height: 40px;
   padding: 0 18px;
   border-radius: 20px;
@@ -411,7 +425,7 @@
 .self-report .self-asked {
   color: var(--self-soft);
 }
-.self-made.self-report h2 {
+.self-report .self-in > h2 {
   margin: 4px 0 20px;
   font-size: calc(var(--self-text-title) + 6px);
   line-height: 1.16;
@@ -465,6 +479,151 @@
   opacity: 0;
 }
 
+/* ── A long one, a line for each part of it ── */
+.self-report .self-in > h2[data-long] {
+  margin-bottom: 12px;
+  font-size: var(--self-text-title);
+  line-height: 1.26;
+}
+/* All of it is large already. */
+.self-report h2 b {
+  font-weight: inherit;
+}
+.self-report .self-lead {
+  margin-bottom: 20px;
+}
+.self-made .self-lead p + p {
+  margin-top: 10px;
+}
+.self-made .self-opens {
+  position: relative;
+  display: grid;
+  width: 100%;
+  padding-right: 34px;
+  text-align: left;
+}
+.self-fold .self-opens span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.self-fold .self-opens[aria-expanded='true'] span {
+  display: block;
+}
+.self-fold .self-opens i {
+  margin-left: 4px;
+  color: var(--self-soft);
+  font-style: normal;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+/* That there is more behind it: a small mark at its right, which turns as it opens. */
+.self-fold .self-opens::after {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--self-soft);
+  border-width: 0 2px 2px 0;
+  border-radius: 1px;
+  rotate: 45deg;
+  content: '';
+  transition: rotate var(--vn-motion-duration-self-word) var(--vn-motion-easing-self-goes);
+}
+.self-fold .self-opens[aria-expanded='true']::after {
+  rotate: 225deg;
+}
+.self-fold .self-opens:hover strong {
+  text-decoration: underline;
+  text-decoration-color: var(--self-track);
+  text-underline-offset: 4px;
+}
+.self-behind {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  /* Closed, it is there for nobody: neither to be read out nor to be gone to. */
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes),
+    opacity var(--vn-motion-duration-self-quote),
+    visibility var(--vn-motion-duration-self-comes);
+}
+.self-opens[aria-expanded='true'] + .self-behind {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+.self-behind > div {
+  overflow: hidden;
+  min-height: 0;
+}
+.self-made .self-behind > div > * {
+  margin-top: 10px;
+}
+.self-made .self-behind > div > :last-child {
+  margin-bottom: 8px;
+}
+.self-made .self-behind :is(ul, ol) {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+  list-style: disc;
+}
+.self-made .self-behind ol {
+  list-style: decimal;
+}
+.self-behind li[data-in]:not([data-in='0']) {
+  margin-left: 18px;
+}
+.self-behind b {
+  font-weight: var(--self-strong);
+}
+.self-behind :is(code, pre) {
+  font-family: var(--mono);
+  font-size: var(--self-text-label);
+  white-space: pre-wrap;
+}
+.self-table {
+  overflow-x: auto;
+}
+.self-table table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: var(--self-text-label);
+}
+.self-table :is(th, td) {
+  padding: 7px 18px 7px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.self-table th {
+  color: var(--self-soft);
+  font-size: var(--self-text-note);
+  font-weight: 500;
+}
+.self-table :is(th, td)[data-align='right'] {
+  text-align: right;
+}
+.self-made :is(.self-report, .self-behind, .self-lead, .self-sources) a,
+.self-report a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--self-track);
+  text-underline-offset: 3px;
+}
+.self-report a:hover {
+  text-decoration-color: currentColor;
+}
+@container sheet (min-width: 560px) {
+  .self-report .self-sources[data-many] {
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 24px;
+  }
+}
+
 /* ── What one brought ── */
 .self-thing.self-brought {
   overflow: hidden;
@@ -485,19 +644,38 @@
   gap: 24px 30px;
   padding: 32px 36px 34px;
 }
-.self-ready :is(h2, h2 + section) {
+.self-ready :is(header, .self-hands) {
   grid-column: 1 / -1;
 }
-.self-ready h2 {
+.self-ready header {
   margin-bottom: -8px;
+}
+.self-ready .self-lead {
+  color: var(--self-soft);
+}
+/* What has to be read is wide, and the folder is beside it from the first on. */
+.self-ready .self-in[data-long] {
+  grid-template-columns: 1.45fr 1fr;
+}
+.self-ready .self-lists {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+}
+.self-ready .self-points {
+  gap: 14px;
+}
+.self-ready .self-points strong {
+  display: block;
 }
 .self-ready .self-cuts {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--many, 3), minmax(0, 1fr));
   gap: 16px;
 }
-.self-ready .self-cuts button {
+.self-ready .self-cuts > * {
   display: grid;
+  align-content: start;
   text-align: left;
 }
 .self-ready .self-cut {
@@ -514,6 +692,15 @@
 }
 .self-ready .self-cuts button:hover .self-cut {
   scale: 1.02;
+}
+/* What is only looked at is a page, and no sheet of paper. */
+.self-ready .self-cuts > div .self-cut {
+  aspect-ratio: 1.6;
+  object-fit: cover;
+}
+.self-ready .self-cuts > div strong {
+  font-size: var(--self-text-label);
+  line-height: 1.3;
 }
 /* Drawn again, for what it is made from is another. */
 .self-ready .self-cuts button[data-new] .self-cut {
@@ -553,18 +740,35 @@
 .self-ready .self-folder li strong {
   margin-right: 7px;
 }
+.self-ready .self-folder a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  margin: 12px 0 16px;
+  padding: 0 20px;
+  border-radius: 21px;
+  background: var(--self-train-ink);
+  color: var(--self-train);
+  font-weight: 500;
+  text-decoration: none;
+}
+.self-ready .self-folder a:active {
+  scale: 0.97;
+}
 .self-ready .self-folder span {
   color: inherit;
   opacity: 0.72;
 }
-.self-ready :is(.self-cuts button, li, .self-folder) {
+.self-ready :is(.self-cuts > *, li, .self-folder) {
   opacity: 0;
   translate: 0 12px;
   transition:
     opacity var(--vn-motion-duration-self-quote),
     translate var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
 }
-.self-ready :is(.self-cuts button, li, .self-folder)[data-on] {
+.self-ready :is(.self-cuts > *, li, .self-folder)[data-on],
+.self-ready .self-behind li,
+.self-ready[data-made] :is(.self-cuts > *, li, .self-folder) {
   opacity: 1;
   translate: 0;
 }
@@ -659,7 +863,21 @@
   .self-report .self-in {
     padding: 24px 22px;
   }
-  .self-ready .self-in {
+  /* All there is of a subject stays one line, and is moved sideways. */
+  .self-parts {
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+  .self-made .self-parts ol {
+    flex-wrap: nowrap;
+    justify-content: start;
+    width: max-content;
+  }
+  .self-parts button {
+    white-space: nowrap;
+  }
+  .self-ready :is(.self-in, .self-in[data-long]) {
     grid-template-columns: 1fr;
     gap: 18px;
     padding: 20px 18px;
@@ -667,5 +885,23 @@
   .self-ready .self-cuts {
     grid-template-columns: 1fr 1fr;
     gap: 12px;
+  }
+  /* Many of them are one line there, which is moved sideways: what has to be read isn’t pushed away. */
+  .self-ready .self-cuts[data-many] {
+    grid-auto-flow: column;
+    grid-auto-columns: 44%;
+    grid-template-columns: none;
+    overflow-x: auto;
+    margin: 0 -18px;
+    padding: 0 18px 14px;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    scroll-padding: 18px;
+  }
+  .self-ready .self-cuts[data-many] > * {
+    scroll-snap-align: start;
+  }
+  .self-report .self-in > h2[data-long] {
+    font-size: calc(var(--self-text-letter) + 1px);
   }
 }

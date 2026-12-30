@@ -2,6 +2,7 @@
 // Simulated: no page is opened, and what it says is written here.
 import { adds, hers, herTo, note, opens, opensWith, thingOf } from '../src/next/self/acts.ts'
 import { space } from '../src/next/self/made.ts'
+import { said } from '../src/next/self/things/read-report.ts'
 import { Report, type ReportContent } from '../src/next/self/things/report.ts'
 import { nudge, pause, points, tells, writes, type Going } from './self-act.ts'
 import { kept, puts } from './table-changes.ts'
@@ -14,18 +15,25 @@ const learned = (link: string): ReportContent => ({
   id: 'notebook',
   name: 'What you brought',
   file: 'What you brought.txt',
-  title: nameOf(link),
-  answer: 'Small hands need something to hold.',
-  points: [
-    { says: 'A handle, as thick as a finger.', why: 'He turns it by that, and not by its teeth.' },
-    { says: 'Round every edge.', why: 'Yours are round already.' },
-    { says: 'A little room between the teeth.', why: 'Yours have it already.' },
-  ],
-  sources: [
-    { name: 'Gears for small hands', of: 'What to change for a child' },
-    { name: 'What breaks first', of: 'Ten years of toys' },
-    { name: 'Drawings', of: 'With their measures' },
-  ],
+  is: {
+    title: nameOf(link),
+    answer: said('Small hands need something to hold.'),
+    lead: [],
+    points: [
+      {
+        says: said('A handle, as thick as a finger.'),
+        why: said('He turns it by that, and not by its teeth.'),
+        rest: [],
+      },
+      { says: said('Round every edge.'), why: said('Yours are round already.'), rest: [] },
+      { says: said('A little room between the teeth.'), why: said('Yours have it already.'), rest: [] },
+    ],
+    sources: [
+      { name: 'Gears for small hands', of: 'What to change for a child' },
+      { name: 'What breaks first', of: 'Ten years of toys' },
+      { name: 'Drawings', of: 'With their measures' },
+    ],
+  },
 })
 /** Somebody is about to bring one, and the talk waits for it: only as the evening plays itself (table-play.ts). */
 export const brings = { link: false }

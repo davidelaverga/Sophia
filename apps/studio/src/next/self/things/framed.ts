@@ -8,6 +8,25 @@ import { make } from './thing.ts'
 const NOTHING_OF_THIS_COMPUTER =
   "camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'; clipboard-write 'none'"
 
+/** The page itself, wherever it was moved to: where she is on it is told by that. */
+export const pageIn = (box: HTMLElement | undefined): HTMLElement | null => box?.querySelector('iframe') ?? null
+/** Where it is wider than it is seen, its middle is. */
+export const toMiddle = (box: HTMLElement): void => {
+  box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2
+}
+/** Told how large it is seen as often as its box is another; it begins at its middle, and stays where one moved it. */
+export function fits(box: HTMLElement, size: Size, seen: (k: number) => void): void {
+  let was = 0
+  new ResizeObserver(([is]) => {
+    const { width = 0, height = 0 } = is?.contentRect ?? {}
+    // Put away or off the page it has no size, and stays as it was.
+    if (width === 0) return
+    const k = seenAs(size, { width, height })
+    seen(k)
+    if (k !== was) toMiddle(box)
+    was = k
+  }).observe(box)
+}
 interface Framed {
   title: string
   size: Size | null
@@ -24,20 +43,15 @@ export function framed(url: string, { title, size, here }: Framed): Runs {
   frame.addEventListener('load', here)
   const within = make('div', {}, frame)
   const box = make('div', { class: 'self-page' }, within)
-  const lays = ({ width, height }: Size): void => {
-    // Put away or off the page it has no size, and stays as it was.
-    if (width === 0 || !size) return
-    const k = seenAs(size, { width, height })
-    const wasIn = box.scrollWidth > box.clientWidth ? box.scrollLeft : null
-    Object.assign(frame.style, {
-      width: `${String(size.width)}px`,
-      height: `${String(size.height)}px`,
-      transform: `scale(${String(k)})`,
+  if (size)
+    fits(box, size, (k) => {
+      Object.assign(frame.style, {
+        width: `${String(size.width)}px`,
+        height: `${String(size.height)}px`,
+        transform: `scale(${String(k)})`,
+      })
+      Object.assign(within.style, { width: `${String(size.width * k)}px`, height: `${String(size.height * k)}px` })
     })
-    Object.assign(within.style, { width: `${String(size.width * k)}px`, height: `${String(size.height * k)}px` })
-    box.scrollLeft = wasIn ?? (size.width * k - width) / 2
-  }
-  new ResizeObserver(([is]) => is && lays(is.contentRect)).observe(box)
   return {
     box,
     // It has no origin of its own that could be named, and nothing private is ever said to it.
