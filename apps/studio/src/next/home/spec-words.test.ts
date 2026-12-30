@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { looksUnsafe } from '../surface/validate.ts'
+import { looksUnsafe } from '../surface/limits.ts'
 import { cutText } from './sentence-view.ts'
 import { fitted, neutral, safeParts, safeScope } from './spec-words.ts'
 

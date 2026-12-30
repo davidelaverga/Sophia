@@ -4,7 +4,7 @@
 import type { Need as WireNeed } from '@sophia/contracts'
 import type { ProjectSummary } from '@sophia/contracts'
 import { whereOf } from '../../api/needs.ts'
-import { LIMITS } from '../surface/catalog.ts'
+import { LIMITS } from '../surface/limits.ts'
 import { evidenceFor } from './evidence-view.ts'
 import { actionsFor, cutText, SENTENCE_MAX, sentenceFor, stateFor } from './sentence-view.ts'
 import type { Candidate, CandidateKind, CardWeight } from './candidates.ts'

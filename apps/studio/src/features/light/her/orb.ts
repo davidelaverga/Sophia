@@ -27,11 +27,22 @@ float fb(vec3 p){return noise(p)*.68+noise(p*2.03+vec3(1.3,7.1,3.7))*.32;}
 vec3 lit(vec3 dp,vec3 md,vec3 lt,vec3 rn,float a,float b,float v){
  vec3 c=mix(dp,md,smoothstep(.22,.62,a)); c=mix(c,lt,smoothstep(.40,.86,b)*.9); c=mix(c,rn,smoothstep(.30-.13*h_work,.86-.13*h_work,v)*(.78+.12*h_work));
  return mix(c,vec3(.985,.975,1.),smoothstep(.66,.98,b)*.42);}
+// How far what she feels now has come over what she felt, there.
+float come(vec2 p,float a){ float far=length(p-h_from.xy)*.5+(a-.5)*.34; far=h_from.z>0.?far:1.-far; return smoothstep(0.,1.,(h_over*1.75-far)/.62); }
+// Round her: her glow, a ring that goes out with her voice, and one that comes in with who she listens to.
+vec4 about(float r,float R,vec3 mid,vec3 runs){
+ float o=max(r-R,0.); float glow=exp(-o*(6.2-2.6*h_amp))*(.15+.22*h_amp*(h_speak+.6*h_listen)+.10*h_night)*(1.-h_pale*.8);
+ float k=fract(h_t*.62); float ring=exp(-pow((r-(R+k*.52))/.022,2.))*(1.-k)*h_speak*(.10+.42*h_amp);
+ float ki=1.-k; ring+=exp(-pow((r-(R+ki*.52))/.02,2.))*(1.-ki)*h_listen*.55*h_amp;
+ float ga=(glow+ring)*(1.-smoothstep(1.42,1.62,r)); return vec4(mix(mid,runs,.3+.3*h_listen)*ga,ga);
+}
 vec4 herself(vec2 p,float px){
- float r=length(p); vec2 d=p/max(r,1e-4);
+ float r=length(p); if(r>1.62) return vec4(0.); vec2 d=p/max(r,1e-4);
  float wob=(noise(vec3(d*1.7,h_t*1.6))-.5)*(.05*h_amp*h_speak+.035*h_amp*h_listen)+.012*sin(h_t*1.3);
  float R=1.+.05*h_amp*h_speak+wob-.05*h_think; float q=r/R; 
  float inside=1.-smoothstep(1.-px,1.+px,q);
+ // Off her there is none of her weather: most of what she is drawn on is that, and it is told by itself.
+ if(inside<=0.){ float on=come(p,.5); return about(r,R,mix(h_was[1],h_is[1],on),mix(h_was[3],h_is[3],on)); }
  float z=sqrt(max(0.,1.-min(q,1.)*min(q,1.))); vec3 N=vec3(p/R,z);
  // The weather: it turns with her, and more at the heart while she thinks or works. Nothing of it is ever drawn round her (docs/plans/one-table.md).
  float tw=h_spin+(h_think*1.5+h_work*1.2)*(1.-q); float cs=cos(tw),sn=sin(tw); vec3 M=vec3(mat2(cs,-sn,sn,cs)*N.xy,N.z);
@@ -39,8 +50,7 @@ vec4 herself(vec2 p,float px){
  float a=fb(w*1.15+fb(w*.9+h_t*.05)*1.25); float b=fb(w*1.6+4.7-a*.8);
  float v=fb(w*1.05+vec3(8.3,2.1,b*1.4));
  // What she feels now comes over what she felt, from where it is, and not evenly.
- float far=length(p-h_from.xy)*.5+(a-.5)*.34; far=h_from.z>0.?far:1.-far;
- float over=smoothstep(0.,1.,(h_over*1.75-far)/.62);
+ float over=come(p,a);
  vec3 c=mix(lit(h_was[0],h_was[1],h_was[2],h_was[3],a,b,v),lit(h_is[0],h_is[1],h_is[2],h_is[3],a,b,v),over);
  vec3 deep=mix(h_was[0],h_is[0],over),mid=mix(h_was[1],h_is[1],over),lite=mix(h_was[2],h_is[2],over),runs=mix(h_was[3],h_is[3],over),white=vec3(.985,.975,1.);
  vec2 hc=vec2(.05,-.12-.16*h_listen)+h_look*.34; float heart=exp(-dot(p-hc,p-hc)*(2.6-1.1*h_amp));
@@ -50,12 +60,7 @@ vec4 herself(vec2 p,float px){
  float gl=smoothstep(1.,.35,length((p-vec2(-.32,.54)-h_look*.07)/vec2(.25,.15))); c=mix(c,vec3(1.),gl*.93);
  c+=vec3(1.)*.10*smoothstep(1.,.2,length((p-vec2(-.05,.72))/vec2(.62,.3)));
  float g=dot(c,vec3(.33)); c=mix(c,vec3(g)*vec3(.93,.92,1.)+.05,h_pale*.8);
- // Round it: her glow, a ring that goes out with her voice, and one that comes in with who she listens to.
- float o=max(r-R,0.); float glow=exp(-o*(6.2-2.6*h_amp))*(.15+.22*h_amp*(h_speak+.6*h_listen)+.10*h_night)*(1.-h_pale*.8);
- float k=fract(h_t*.62); float ring=exp(-pow((r-(R+k*.52))/.022,2.))*(1.-k)*h_speak*(.10+.42*h_amp);
- float ki=1.-k; ring+=exp(-pow((r-(R+ki*.52))/.02,2.))*(1.-ki)*h_listen*.55*h_amp;
- float fall=1.-smoothstep(1.42,1.62,r); float ga=(glow+ring)*fall*(1.-inside);
- vec3 gc=mix(mid,runs,.3+.3*h_listen); return vec4(c*inside+gc*ga,inside+ga);
+ return vec4(c,1.)*inside+about(r,R,mid,runs)*(1.-inside);
 }`
 const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
 const FRAGMENT = `precision highp float;
@@ -157,8 +162,12 @@ export class Mind {
   }
 }
 
+/** Few sizes, and not one for each moment of the way from one place to another: at each she has a little more than it takes. */
+const PARTS = [0.32, 0.6, 1]
+const sizeAt = (part: number) => Math.round(CANVAS * part * Math.min(2, window.devicePixelRatio || 1))
+
 export class Orb extends Mind {
-  private readonly size: number
+  private size: number
   private readonly canvas: HTMLCanvasElement
   private gl: WebGLRenderingContext | null = null
   private readonly at = new Map<string, WebGLUniformLocation | null>()
@@ -166,7 +175,7 @@ export class Orb extends Mind {
   constructor(canvas: HTMLCanvasElement) {
     super()
     this.canvas = canvas
-    this.size = Math.round(CANVAS * Math.min(2, window.devicePixelRatio || 1))
+    this.size = sizeAt(1)
     canvas.width = this.size
     canvas.height = this.size
     this.begins()
@@ -195,6 +204,14 @@ export class Orb extends Mind {
     this.at.set('size', gl.getUniformLocation(program, 'u_size'))
     for (const name of ['t', 'spin', 'look', 'over', 'from', 'was', 'is', ...NAMES])
       this.at.set(name, gl.getUniformLocation(program, `h_${name}`))
+  }
+  /** So large she is seen, as a part of her own size: she has as many dots as that takes, and not as many as she could be. */
+  fits(part: number): void {
+    const next = sizeAt(PARTS.find((one) => one >= part) ?? 1)
+    if (next === this.size) return
+    this.size = next
+    Object.assign(this.canvas, { width: next, height: next })
+    this.gl?.viewport(0, 0, next, next)
   }
   draw(dt: number, isStill = false): void {
     this.steps(dt, isStill)

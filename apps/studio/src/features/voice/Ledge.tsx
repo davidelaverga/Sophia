@@ -72,12 +72,18 @@ function wideOf(stage: HTMLElement, name: string): number {
 }
 const GAP = 18
 /** So laid, how wide each part is. `up`: what goes over the line is, and is no part of it. */
-function readAs({ stage, of: { line } }: Under, main: HTMLElement, step: number, up: boolean): Wide {
+function readAs(under: Under, main: HTMLElement, step: number, up: boolean): Wide {
+  const { stage } = under
+  const { line } = under.of
   const folds = line.folds.slice(0, step)
   stage.dataset.folds = folds.join(' ')
   stage.toggleAttribute('data-up', up)
   main.toggleAttribute('data-tight', folds.includes('tight'))
   main.toggleAttribute('data-fold', folds.includes('more'))
+  return widthsOf(under, up)
+}
+/** As it is laid now. */
+function widthsOf({ stage, of: { line } }: Under, up: boolean): Wide {
   const side = stage.querySelector<HTMLElement>(line.left)?.offsetLeft ?? 24
   const [middle, right] = [wideOf(stage, line.middle), wideOf(stage, line.right)]
   return {
@@ -91,23 +97,32 @@ function readAs({ stage, of: { line } }: Under, main: HTMLElement, step: number,
 }
 /** What goes aside with it. It is told only to that: on the stage all of the section would be worked out again for it. */
 const standsAside = (main: HTMLElement): HTMLElement => main.closest<HTMLElement>('.dock-wrap') ?? main
+const WIDE = ['stage', 'side', 'left', 'middle', 'right'] as const
+const isSame = (a: Wide, b: Wide) => WIDE.every((part) => Math.abs(a[part] - b[part]) < 1)
+/** What it was fitted as. */
+interface Fit {
+  wide: Wide | null
+  up: boolean
+}
 /** All of it on one line (foot-fit.ts), told to the page's sheets by what has given way and how far its middle goes. On a phone it is
  * more than one, and the dock has its own (useDockFit.ts). */
-function fitted(under: Under): void {
+function fitted(under: Under): Fit | null {
   const { stage, of } = under
   const main = stage.querySelector<HTMLElement>(of.line.middle)
-  if (!main) return
+  if (!main) return null
   if (stage.clientWidth <= PHONE) {
     delete stage.dataset.folds
     stage.removeAttribute('data-up')
     standsAside(main).style.removeProperty('--foot-shift')
     if (of === ROOM) fitDock(main, stage)
-    return
+    return null
   }
   const steps = of.line.folds.length
-  const low = firstThatFits(steps, (step) => readAs(under, main, step, false))
-  const is = low ?? firstThatFits(steps, (step) => readAs(under, main, step, true))
+  let wide: Wide | null = null
+  const low = firstThatFits(steps, (step) => (wide = readAs(under, main, step, false)))
+  const is = low ?? firstThatFits(steps, (step) => (wide = readAs(under, main, step, true)))
   standsAside(main).style.setProperty('--foot-shift', `${(is?.shift ?? 0).toFixed(1)}px`)
+  return { wide, up: low === null }
 }
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -243,12 +258,17 @@ const onIt = ({ x, y, w, h }: Part, at: { x: number; y: number }) =>
   at.y > y - 2 && at.y < y + h && at.x > x + 18 && at.x < x + w - 18
 
 /** Told whenever anything of it may be elsewhere. */
-function watch(under: Under, goo: HTMLElement, again: () => void, atOnce: () => void): () => void {
+function watch(
+  under: Under,
+  goo: HTMLElement,
+  { again, atOnce, isAsFitted }: Record<'again' | 'atOnce', () => void> & { isAsFitted: () => boolean },
+): () => void {
   const { stage, of } = under
-  // Before anything of it is drawn: it is never seen on two lines, nor over what is beside it. As it is first told it was fitted just now.
+  // Before anything of it is drawn: it is never seen on two lines, nor over what is beside it. As it is first told it was fitted just now, and isn't
+  // again unless something came to it, or grew, since then.
   let first = true
   const sizes = new ResizeObserver(() => {
-    if (!first) fitted(under)
+    if (!first || !isAsFitted()) fitted(under)
     first = false
     again()
   })
@@ -351,12 +371,15 @@ function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void
     uncovers(stands, parts)
     again()
   }
-  const quiet = watch(under, goo, again, atOnce)
+  let fit: Fit | null = null
+  /** Whether all of it is as wide as it was when it was fitted. */
+  const isAsFitted = () => fit?.wide !== null && fit !== null && isSame(fit.wide, widthsOf(under, fit.up))
+  const quiet = watch(under, goo, { again, atOnce, isAsFitted })
   const letGo = underHand(under, goo, now, again)
   // Drawn with it where that is known (RoomStage.tsx): put there afterwards, the page is worked out once more for it.
   if (!stage.hasAttribute(of.mark)) stage.setAttribute(of.mark, '')
   stage.toggleAttribute('data-goes-on', goesOn())
-  fitted(under)
+  fit = fitted(under)
   if (document.fonts.status !== 'loaded') void document.fonts.ready.then(() => fitted(under))
   // Before it is seen: what the last one left is over it until then.
   atOnce()

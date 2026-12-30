@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { decideSurface } from '../surface/host-view.ts'
+import { decideSurface } from '../surface/decide-surface.ts'
 import { catalog, LIMITS } from '../surface/catalog.ts'
 import { validateSpec } from '../surface/validate.ts'
 import type { SurfaceSpec } from '../surface/validate.ts'

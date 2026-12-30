@@ -15,8 +15,10 @@ type Gl = WebGL2RenderingContext
 
 /** What a hood, a blazer or glasses have besides the person's own colour. */
 /** What was drawn is kept, and shown again when someone looks the same: who speaks goes through a few faces, over and
- * over, and one more of them costs nothing. As many as this, the last ones; and in how many steps a face changes. */
+ * over, and one more of them costs nothing. As many as this, the last ones, and as large as so many dots in all, which is some 40 MB: on a sharp screen
+ * two hundred of them were three times that. And in how many steps a face changes. */
 const KEPT = 200
+const KEPT_DOTS = 10_500_000
 /** Larger than this, across, it is one's own while it is made: it is drawn each time, for so many of those would be the page's. */
 const KEEPS = 420
 const STEPS = {
@@ -50,6 +52,15 @@ const nameOf = (look: Look, pose: Pose, size: number) =>
 /** The last ones drawn, by what they are of. */
 function keeping() {
   const all = new Map<string, HTMLCanvasElement>()
+  let dots = 0
+  /** The oldest one goes, and its canvas is another's. */
+  const lets = (): HTMLCanvasElement | null => {
+    const [oldest] = all
+    if (!oldest) return null
+    all.delete(oldest[0])
+    dots -= oldest[1].width ** 2
+    return oldest[1]
+  }
   return {
     get: (name: string) => {
       const was = all.get(name)
@@ -59,11 +70,13 @@ function keeping() {
     },
     /** A canvas to keep it on: the oldest one's, once there are enough. */
     room: (name: string, size: number) => {
-      const [oldest] = all.size >= KEPT ? all : []
-      if (oldest) all.delete(oldest[0])
-      const on = oldest?.[1] ?? document.createElement('canvas')
+      const isFull = () => all.size > 0 && (all.size >= KEPT || dots + size ** 2 > KEPT_DOTS)
+      let free: HTMLCanvasElement | null = null
+      while (isFull()) free = lets()
+      const on = free ?? document.createElement('canvas')
       if (on.width !== size || on.height !== size) Object.assign(on, { width: size, height: size })
       all.set(name, on)
+      dots += size ** 2
       return on
     },
   }

@@ -94,7 +94,14 @@ const hour: Plugin = {
 
 export default mergeConfig(app, {
   plugins: [previews, addresses, hour, page, wayInPage()],
-  server: { port, warmup: { clientFiles: [fileURLToPath(new URL('./src/app/SignedIn.tsx', import.meta.url))] } },
+  server: {
+    port,
+    warmup: {
+      clientFiles: ['./src/app/SignedIn.tsx', './src/features/studio/ProjectShell.tsx'].map((f) =>
+        fileURLToPath(new URL(f, import.meta.url)),
+      ),
+    },
+  },
   cacheDir: fileURLToPath(new URL(`./node_modules/.vite-next${off ? '-off' : ''}`, import.meta.url)),
   optimizeDeps: { entries: ['**/*.html', 'next-app.tsx'] },
 })

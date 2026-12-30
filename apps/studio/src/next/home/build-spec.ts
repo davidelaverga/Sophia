@@ -3,7 +3,7 @@
 import type { ActionName } from '../surface/actions.ts'
 import type { SurfaceElement, SurfaceSpec } from '../surface/validate.ts'
 import type { Candidate, CandidateKind } from './candidates.ts'
-import { LIMITS } from '../surface/catalog.ts'
+import { LIMITS } from '../surface/limits.ts'
 import { fitted, NO_LABEL, NO_TILE, safeParts, safeScope } from './spec-words.ts'
 import { NOTHING } from './sentence-view.ts'
 import { asideFor } from './aside-words.ts'

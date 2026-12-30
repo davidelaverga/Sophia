@@ -3,8 +3,7 @@
 // (a project's title, a need's text) can hold both, so the builder neutralises and cuts them here; the plain row keeps the
 // candidate's own words. Nothing in this file loosens the validator: a link is said as its host in words, angle brackets
 // are dropped, and what is cut ends in an ellipsis at a character boundary.
-import { LIMITS } from '../surface/catalog.ts'
-import { looksUnsafe } from '../surface/validate.ts'
+import { LIMITS, looksUnsafe } from '../surface/limits.ts'
 import { cutText } from './sentence-view.ts'
 import type { Candidate } from './candidates.ts'
 

@@ -92,7 +92,7 @@ startCall()
 if (fx.has('talk')) talking()
 if (fx.has('figures')) figured()
 if (fx.has('lively')) lively()
-toldGraphics(fx.has('graphics'))
+toldGraphics(fx.has('graphics'), fx.has('graphics=real'))
 const flags: HomeFlags = flagsOf(
   new URLSearchParams({
     slow: fx.has('slow') ? '1' : '0',

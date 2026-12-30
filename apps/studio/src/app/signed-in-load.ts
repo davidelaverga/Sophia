@@ -38,4 +38,8 @@ export function warmSignedIn(): void {
 // after the first render (one more round of requests, which a slow connection or a dev server's modules pay in full).
 // Terms, privacy and Build review each open without the Studio.
 const path = window.location.pathname
-if (sessionLikely() && legalDoc(path) === null && !isBuildReviewPath(path)) warmSignedIn()
+if (sessionLikely() && legalDoc(path) === null && !isBuildReviewPath(path)) {
+  warmSignedIn()
+  // At a project's own address its screen comes beside it, and not after it (project-part.ts).
+  if (path.startsWith('/p/')) void import('../features/studio/ProjectShell.tsx').catch(() => undefined)
+}

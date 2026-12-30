@@ -1,8 +1,9 @@
 // The gate a spec passes before anything renders (contract 04 sections 2, 3 and 6). Pure, and it never throws: whatever
 // it is given, it answers with the spec or with every problem it found, each with a stable code and the element id.
 import { isActionName } from './actions.ts'
-import { BINDABLE, checkProps, componentInfo, LIMITS } from './catalog.ts'
+import { BINDABLE, checkProps, componentInfo } from './catalog.ts'
 import type { ActionName } from './actions.ts'
+import { HTML, LIMITS, URL_LIKE } from './limits.ts'
 
 export interface ActionBinding {
   action: ActionName
@@ -64,11 +65,6 @@ const MAX_PROBLEMS = 60
 const ELEMENT_FIELDS = ['type', 'props', 'children', 'slots', 'on']
 const STYLE_KEYS = new Set(['style', 'classname', 'class', 'dangerouslysetinnerhtml'])
 const URL_KEYS = new Set(['href', 'src', 'srcset', 'url', 'uri', 'link'])
-const HTML = /<\/?[a-z!?]/i
-const URL_LIKE =
-  /(?:^|[\s(<"'“‘«])(?:[a-z][a-z0-9+.-]*:\/\/|\/\/[^\s/]|www\.|(?:javascript|data|vbscript|file|blob|mailto|tel):)/i
-/** Whether text would be refused as HTML or as a web address inside a prop (builders neutralise such text first). */
-export const looksUnsafe = (text: string): boolean => HTML.test(text) || URL_LIKE.test(text)
 const BIND_PATH = /^\/[\w/-]{0,120}$/
 const CONTAINERS = new Set(['Card', 'FocusView'])
 /** What each slot of a Card or FocusView may hold (contract 04 section 2). */

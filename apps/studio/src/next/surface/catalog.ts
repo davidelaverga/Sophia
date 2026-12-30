@@ -1,11 +1,13 @@
 // The surface catalog: the twelve components a spec may use (contract 04 section 2), as json-render's catalog so that
 // @json-render/react can build a registry from it later. This is the one file in the pilot that reads by zod.
 export { READS } from './no-eval.ts'
+export { LIMITS } from './limits.ts'
 import { defineCatalog } from '@json-render/core'
 import { schema } from '@json-render/react/schema'
 import { z } from 'zod'
 import { ACTIONS } from './actions.ts'
 import type { ActionName } from './actions.ts'
+import { LIMITS } from './limits.ts'
 
 export const CARD_WEIGHTS = ['pill', 'sentence', 'media', 'action'] as const
 export const CARD_SOURCES = ['live', 'replayed', 'simulated'] as const
@@ -14,26 +16,6 @@ export const TONES = ['ok', 'wait', 'stop'] as const
 export const TILE_KINDS = ['report', 'transcript', 'request', 'version', 'time', 'asked', 'quote'] as const
 export const STAGE_STATES = ['done', 'now', 'next', 'unknown'] as const
 export const CHANGE_LEVELS = ['component', 'section', 'page'] as const
-
-/** The limits the validator reports on, in one place. */
-export const LIMITS = {
-  sentenceCharacters: 160,
-  pills: 2,
-  tiles: 2,
-  elements: 200,
-  /** A PillButton's label, a ScopeLine's project title and state words, a Tile's label and sub, a FocusView's title. */
-  pillLabel: 40,
-  scopeTitle: 80,
-  stateWords: 80,
-  tileLabel: 80,
-  tileSub: 120,
-  focusTitle: 160,
-  /** An Aside's words, a person's name in People, and how many People shows by name. */
-  asideText: 200,
-  personName: 40,
-  peopleShown: 4,
-  candidateId: 120,
-} as const
 
 const words = (max: number) => z.string().min(1).max(max)
 const id = z.string().min(1).max(LIMITS.candidateId)

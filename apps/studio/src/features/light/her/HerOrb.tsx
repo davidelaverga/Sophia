@@ -66,6 +66,7 @@ export function HerOrb(props: HerProps): ReactNode {
       her.light.wants.night = nightNow() ? 1 : 0
       if (now.current.pale) her.light.wants.pale = Math.max(her.light.wants.pale, PALE)
       her.goes(at)
+      her.light.fits((stands.r / BALL) * SWELLS)
       her.light.draw(dt, calm())
       if (at - tinted > TINTS && (tinted === 0 || her.light.changes)) {
         tinted = at
@@ -104,6 +105,8 @@ const LIT = '.vh-home'
 const TINTS = 90
 /** Not with the others yet, she is quieter, and still her own colour. */
 const PALE = 0.22
+/** She may be so much larger than her place says, as she talks. */
+const SWELLS = 1.12
 /** Her edge, as so much of what she is drawn on. */
 const EDGE = 0.3
 const HEARD = { capture: true, passive: true } as const

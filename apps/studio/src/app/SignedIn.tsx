@@ -23,7 +23,9 @@ import { OPEN, shownLock, type Lock } from '../features/personal/lock.ts'
 import { browserScreens } from '../features/personal/screen-shared.ts'
 import { useLock, useScreenShared, useUnlockOnReturn } from '../features/personal/useLock.ts'
 import { useCallSeen } from '../features/personal/useSinceNews.ts'
-import { ProjectShell, type ProjectCall } from '../features/studio/ProjectShell.tsx'
+import type { ProjectCall } from '../features/studio/ProjectShell.tsx'
+import { projectPart } from './project-part.ts'
+import { whenQuiet } from './warm.ts'
 import { AccountMenu } from './AccountMenu.tsx'
 import { PersonalLocked, forgetPersonalReads } from './account-cache.ts'
 import { accountOf } from './auth-callback.ts'
@@ -36,7 +38,6 @@ import { ATTENTION } from './attention.ts'
 import { fetchWorld, RoomBehind } from './RoomBehind.tsx'
 import { NEXT } from './next.ts'
 import { NATIVE_RESOURCES } from './native-resources.ts'
-import { ProjectResources } from '../features/resources/ProjectResources.tsx'
 import { CONVERSATIONS, VISION } from './vision.ts'
 import { ShortcutScope } from './shortcuts.ts'
 import { SIGN_OUT_FAILED } from './sign-out.ts'
@@ -70,6 +71,11 @@ const Watch = fetchWorld
 const Cleared = fetchWorld
   ? lazy(() => import('../features/map/world/Cleared.tsx').catch(() => ({ default: () => null })))
   : null
+
+// A51's catalog, only where the build reads it: it brings the assisted design with it (docs/plans/home-lighter.md).
+const ProjectResources = lazy(() =>
+  import('../features/resources/ProjectResources.tsx').then((m) => ({ default: m.ProjectResources })),
+)
 
 // Its own key: without one this boundary would take the place of the pilot Home's, and while the look's chunk loads
 // React would keep that Home hidden, alive, and show it again on Back with the words it held before they were carried.
@@ -369,7 +375,7 @@ function ProjectShells(props: ShellsProps) {
       {ids.map((id) => (
         <div key={id} hidden={id !== onScreen}>
           <ShortcutScope.Provider value={id === onScreen}>
-            <ProjectShell
+            <projectPart.Part
               key={`${accountOf(identity)}:${id}`}
               projectId={id}
               view={id === route.projectId ? shownView(route.view, VISION, CONVERSATIONS, ATTENTION) : 'studio'}
@@ -397,13 +403,15 @@ function ProjectShells(props: ShellsProps) {
               // default): keyed by account and project, so another's rows never show here (INC01-DES-002).
               resources={
                 NATIVE_RESOURCES ? (
-                  <ProjectResources
-                    key={`${accountOf(identity)}:${id}`}
-                    projectId={id}
-                    identity={identity}
-                    // A final 401's Sign in again: the same sign-out the project's expired notice offers (UX04).
-                    onSignIn={onSignOut}
-                  />
+                  <Suspense fallback={null}>
+                    <ProjectResources
+                      key={`${accountOf(identity)}:${id}`}
+                      projectId={id}
+                      identity={identity}
+                      // A final 401's Sign in again: the same sign-out the project's expired notice offers (UX04).
+                      onSignIn={onSignOut}
+                    />
+                  </Suspense>
                 ) : undefined
               }
             />
@@ -491,6 +499,11 @@ const Beyond = ({ goTo, toast, ...rest }: BeyondProps) => (
   </>
 )
 
+/** Once Home has nothing else to do, what a press on a project needs is had (warm.ts); not on a connection that asks to save data. */
+function useWarmProject() {
+  useEffect(() => whenQuiet(projectPart.fetch), [])
+}
+
 function SignedIn(props: SignedInProps) {
   const { identity, notice, routing, onChooseDev } = props
   const { route, open, openAt, openLink, leave, goTo, goAll } = routing
@@ -504,6 +517,7 @@ function SignedIn(props: SignedInProps) {
   useProviderReturn({ project, place: route.place, setLock, goTo, say: toast.show })
   useSayings({ ended, say: toast.show, project, notice })
   useGraphicsSaid(MAP, toast.show)
+  useWarmProject()
   const sheets = useSheetsAtHome(leave)
   const out = signOuts(toast.show, props)
   const actions = accountActions(sheets, onChooseDev, out)

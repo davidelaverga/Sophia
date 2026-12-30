@@ -231,8 +231,12 @@ function drawShapes(
   for (const box of over) drawBox(on, box, inks, thin)
 }
 
+/** What it is drawn on is one and the same each time (scene/hall-painter.ts takes it from there at once): on its way from one page to the next that is some forty pictures. */
+let sheet: HTMLCanvasElement | null = null
+
 export function drawn(page: Page, { w, h }: Size, fine: number, inks: Inks, looks = NO_LOOKS): HTMLCanvasElement {
-  const canvas = document.createElement('canvas')
+  const canvas = (sheet ??= document.createElement('canvas'))
+  // Given a size it is wiped, and all that was said of how it draws is forgotten.
   canvas.width = Math.round(w * fine)
   canvas.height = Math.round(h * fine)
   const on = canvas.getContext('2d')

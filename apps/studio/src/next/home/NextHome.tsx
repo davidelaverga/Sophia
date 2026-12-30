@@ -2,7 +2,7 @@
 // leading. It renders; the words are in home-view.ts and sentence-view.ts, the order in decide/rules.ts. The places row, the Room entrance and the
 // composer are the mount's (NextHomeMount.tsx): `top` and `footer` are their places.
 import type { ProjectSummary } from '@sophia/contracts'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { ComponentProps, KeyboardEvent, ReactNode } from 'react'
 import { useNow } from '../../app/use-now.ts'
@@ -10,7 +10,8 @@ import { useSlow } from '../../app/useSlow.ts'
 import { useNight } from '../../app/night.ts'
 import { SophiaLight } from '../../features/light/SophiaLight.tsx'
 import { GONE_MS } from '../surface/leave.ts'
-import { SurfaceHost } from '../surface/SurfaceHost.tsx'
+import '../surface/ui-bridge.css'
+import '../surface/surface.css'
 import { specsFor } from './build-spec.ts'
 import { cardAfter, movesCard } from './card-keys.ts'
 import type { Candidate } from './candidates.ts'
@@ -54,7 +55,7 @@ import {
 import type { HomeView, ProblemTally } from './home-view.ts'
 import { advance } from './home-track.ts'
 import type { Track } from './home-track.ts'
-import type { HostProblem } from '../surface/host-view.ts'
+import type { HostProblem } from '../surface/decide-surface.ts'
 import { handlersFor } from './handlers.ts'
 import type { Destination } from './handlers.ts'
 import type { ReadState } from './needs-read.ts'
@@ -79,6 +80,11 @@ import './home.css'
 import '../theme/board.css'
 import '../theme/night.css'
 import './board-page.css'
+
+/** The cards, where Home is drawn with them: over the board they aren't, and what reads and checks a card is not asked for (docs/plans/home-lighter.md). */
+const SurfaceHost = lazy(() =>
+  import('../surface/SurfaceHost.tsx').then((m) => ({ default: m.SurfaceHost<Candidate> })),
+)
 
 export interface NextHomeProps {
   state: ReadState
@@ -392,7 +398,9 @@ function Cards({ props, needs, now, home, fresh, rows, news, onProblem }: CardsP
       {front.length + view.waiting.length > 0 && (
         <>
           <Field onFront={onFront} onSwap={desk.swap} spots={desk.spots} onLeave={desk.leave}>
-            <SurfaceHost specs={specs} candidates={front} {...{ handlers, onProblem, fresh, left, art, more }} />
+            <Suspense fallback={null}>
+              <SurfaceHost specs={specs} candidates={front} {...{ handlers, onProblem, fresh, left, art, more }} />
+            </Suspense>
           </Field>
           <div className="vh-beside">
             {news}

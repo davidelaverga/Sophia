@@ -12,7 +12,8 @@ import { RuntimeContext } from './runtime-context.ts'
 import { useCardActions } from './use-card-actions.ts'
 import type { ReactNode, RefObject } from 'react'
 import type { ActionHandlers } from './perform.ts'
-import type { CardEntry, SurfaceCandidate } from './host-view.ts'
+import type { SurfaceCandidate } from './host-view.ts'
+import type { CardEntry } from './decide-surface.ts'
 import type { ActionName } from './actions.ts'
 
 interface Props<C extends SurfaceCandidate> {

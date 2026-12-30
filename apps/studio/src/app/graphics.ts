@@ -39,7 +39,10 @@ export const holdGraphics = (): void => {
 
 /** Something is known of how it goes: it may be otherwise from now on, and is said. */
 export function hearGraphics(heard: Heard): void {
-  if (isHeld && heard.is !== 'chose') return
+  if (!isHeld || heard.is === 'chose') tellGraphics(heard)
+}
+/** Said by such a page itself. */
+export function tellGraphics(heard: Heard): void {
   const was = now()
   const next = hears(was, heard)
   mind = next.mind

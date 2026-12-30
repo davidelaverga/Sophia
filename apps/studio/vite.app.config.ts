@@ -54,7 +54,11 @@ export default mergeConfig(fixtures, {
   // Named by its own path: the fixtures' root is not the Studio's.
   server: {
     port,
-    warmup: { clientFiles: [fileURLToPath(new URL('./src/app/SignedIn.tsx', import.meta.url))] },
+    warmup: {
+      clientFiles: ['./src/app/SignedIn.tsx', './src/features/studio/ProjectShell.tsx'].map((f) =>
+        fileURLToPath(new URL(f, import.meta.url)),
+      ),
+    },
   },
   // Its own dependency cache: the two fixture servers start together, and Vite renews a cache whose config differs from
   // its own, so sharing one, either could replace the files the other is serving. The app's page is served, not a file,

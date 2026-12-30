@@ -36,13 +36,27 @@ export async function warmProjects(client: QueryClient, ids: readonly string[], 
   )
 }
 
+const isSaving = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
+
+/** Once the page is quiet, and no later than so long, in ms. */
+const QUIET = 2000
+export function whenQuiet(run: () => void): () => void {
+  if (isSaving()) return () => undefined
+  // Safari has no such callback.
+  if (!('requestIdleCallback' in window)) {
+    const timer = setTimeout(run, QUIET)
+    return () => clearTimeout(timer)
+  }
+  const asked = window.requestIdleCallback(run, { timeout: QUIET })
+  return () => window.cancelIdleCallback(asked)
+}
+
 /**
  * The code a project's room and its invite sheet load later, fetched now into the browser's cache. Never waited on,
  * and not on a connection that asks to save data.
  */
 export function warmCode(): void {
-  const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
-  if (saving) return
+  if (isSaving()) return
   void import('../features/voice/livekit-room.ts').catch(() => undefined)
   void import('../features/access/InviteSheet.tsx').catch(() => undefined)
 }

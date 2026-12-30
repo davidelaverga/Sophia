@@ -81,20 +81,23 @@ function shapeOn(gl: Gl, { points, faces, ends }: Solid3): Made['draw'] {
 function pageOn(gl: Gl) {
   const on = gl.createTexture()
   const sharp = gl.getExtension('EXT_texture_filter_anisotropic')
-  let [given, page]: [HTMLCanvasElement | null, HTMLCanvasElement | null] = [null, null]
+  let page: HTMLCanvasElement | null = null
+  // It is written on the same canvas each time: it is given to the card once for each time it was.
+  let isNew = false
   let bar = 0
   return {
     writes: (next: HTMLCanvasElement, from: number) => {
       page = next
       bar = from
+      isNew = true
     },
     lend: (room: Program) => {
       gl.activeTexture(gl.TEXTURE0 + FIRST + PARTS.length)
       gl.bindTexture(gl.TEXTURE_2D, on)
       gl.uniform1i(room.at('u_page'), FIRST + PARTS.length)
       gl.uniform1f(room.at('u_bar'), bar)
-      if (page === given || !page) return
-      given = page
+      if (!isNew || !page) return
+      isNew = false
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, page)
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
