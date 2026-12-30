@@ -3,6 +3,7 @@
 # the day, the lamps and Sophia's light, as light and to a gamma of 2.2; and its shape, twelve bytes for each point, in text
 # a build can carry: first the building, then its table, then its chairs, and last its ceiling, so that one can have the table
 # of one room and the chairs of another.
+# `as=early`: only the day, by another sun (solid.py, `sun=`), under that name.
 import sys, os, base64, numpy as np
 from PIL import Image
 SRC, DEST = sys.argv[1], os.path.join(sys.argv[2], 'solid', sys.argv[3]); os.makedirs(DEST, exist_ok=True)
@@ -27,6 +28,12 @@ def lit(name):
     """What is written on the board is read on it at any hour: it is as light as paper."""
     a = load(name).copy(); a[256:382, 1792:] *= {'day': 1.3, 'night': 1.45}.get(name, 1); return a
 enc = lambda c, m: (np.clip(c / m, 0, 1) ** (1 / 2.2) * 255 + rng.random(c.shape[:2] + (1,)) - 0.5).clip(0, 255).round().astype(np.uint8)
+AS = next((a[3:] for a in sys.argv[4:] if a.startswith('as=')), None)
+if AS:
+    if 'wall' in sys.argv[4:]: a, name = spread(calm(load('day') * DAY, 1.6)), 'wall-day'
+    else:
+        a = load('day').copy(); k = a.shape[0] / 2048; a[int(256 * k):int(382 * k), int(1792 * k):] *= 1.3; a, name = spread(calm(a * DAY, 0.8)), 'day'
+    Image.fromarray(enc(a, 3.2)).save(f'{DEST}/{name}-{AS}.webp', quality=84, method=6); print(name, AS, os.path.getsize(f'{DEST}/{name}-{AS}.webp') // 1024); sys.exit(0)
 if 'wall' in sys.argv[4:]:
     Image.fromarray(enc(spread(made), 1)).save(f'{DEST}/wall-made.webp', quality=84, method=6)
     Image.fromarray(enc(spread(calm(load('day') * DAY, 1.6)), 3.2)).save(f'{DEST}/wall-day.webp', quality=84, method=6)

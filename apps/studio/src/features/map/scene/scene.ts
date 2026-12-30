@@ -15,6 +15,7 @@ import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
 import { hearGraphics, levelNow, onGraphics } from '../../../app/graphics.ts'
 import { WATCH, watched, type Watch } from './watch.ts'
+import { NO_TINT, type Tint } from '../call/tint.ts'
 import { dotsOf, finishOf, type Finish } from './finish.ts'
 import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
 import { AT, KINDS, type Palette, type Solid } from './solids.ts'
@@ -22,7 +23,7 @@ import { isClear } from '../room-view.ts'
 import { onStrike, stirred, strike, swellAt } from '../touch.ts'
 import { eyeIn, onMapFrom, rayIn } from '../set/lie.ts'
 import { HERS as OVER_TABLE, type Place3 } from '../set/place.ts'
-import type { Solid3 } from '../set/solid.ts'
+import type { Day3, Solid3 } from '../set/solid.ts'
 import { bentAt, wayFrom, type Way, type Words } from './way.ts'
 import { leanOf, headFor, moving, sendTo, settle, still, valueAt, type Going } from './tween.ts'
 
@@ -275,6 +276,8 @@ export interface Scene {
   /** The Studio's room: its shape and pictures once they are read, how it lies, or that it isn't there, who at its table is
    * heard, and who sits there; and that a face of theirs is another. */
   furnish: (room: Solid3) => void
+  /** The sun has gone on, in that room (set/sun.ts). */
+  suns: (day: Day3) => void
   hall: (to: Hall | null | 'gone' | 'opens') => void
   /** How much of it is paper, 0…1: it goes there, or is as far as a hand has it. */
   bares: (to: number, how: 'goes' | 'is') => void
@@ -304,6 +307,8 @@ export interface Scene {
   writes: (page: HTMLCanvasElement | null, bar?: number) => void
   /** What of it is pointed at: the light is on that. */
   points: (place: PlaceIn | null) => void
+  /** The colour of the screen that has the board, which lights the room a little; `NO_TINT` for none (call/tint.ts). */
+  tints: (tint: Tint) => void
   /** What she feels, and how pale she is by it: her light in the room is that. */
   feels: (feeling: Feeling, runs: Runs, pale: number) => void
   /** Whether the sky is seen; a star falls in it; and there are fireworks over the town, or not. */
@@ -437,6 +442,7 @@ interface Moment {
   /** How much the table gives back, 0…2 (finish.ts). */
   gives?: number
   air?: readonly [number, number]
+  tint?: readonly number[]
   /** The way she is on, or came by. */
   way: Way | null
   now: number
@@ -550,6 +556,7 @@ function frameAt(m: Moment): Frame {
     paged: m.lamp?.whole === true,
     gives: m.gives ?? 1,
     airs: m.air ?? NO_AIR,
+    tint: m.tint ?? NO_TINT,
     time: m.time,
     dusk: lights.value('dusk', now)[0] ?? 0,
     pieces: pieces.filter((s) => s.kind !== KINDS.sheets).flatMap((s) => pieceFours(s, of(s), leaves, borne(s))),
@@ -618,6 +625,8 @@ interface Run {
   gives: Going
   /** How much its leaves stir, and the light of its window. */
   air: Going
+  /** The colour a shared screen lights it in. */
+  tint: Going
   watch: Watch
   /** How the card is was told. */
   isTold: boolean
@@ -709,6 +718,8 @@ function pace(run: Run, gap: number) {
   if (went) hearGraphics({ is: 'went', ...went })
 }
 
+/** Slowly: nobody sees the room take a screen's colour. */
+const TINTS_IN = 2600
 /** What the table gives back goes out from her over it, or back to her. */
 const GIVES_IN = 1500
 function givesNow(run: Run, now: number): number {
@@ -759,7 +770,15 @@ function drawIt(run: Run) {
   const hall = run.hall.shows(now, run.lamp?.loud ?? 0, { c: m.look, view: m.view, lamp: orbAt(m) })
   tellRoom(run, hall, m)
   run.more = run.paint.draw(
-    frameAt({ ...m, people, hall, gives: givesNow(run, now), air: airOf(run, now), moved: run.moved || going }),
+    frameAt({
+      ...m,
+      people,
+      hall,
+      gives: givesNow(run, now),
+      air: airOf(run, now),
+      tint: valueAt(run.tint, now),
+      moved: run.moved || going,
+    }),
   )
   // One more after the last step: where it came to rest.
   run.moved = going
@@ -773,9 +792,10 @@ const lasts = ({ answer, sky, mind }: Run, now: number) =>
   mind.changes || (!calm() && ((answer !== null && now - answer.at < MOVES[answer.is]) || inSky(sky, now)))
 
 const goesOn = (run: Run, now: number) => lasts(run, now) || goesBy(run, now)
-const goesBy = ({ more, moved, part, shown, solids, lights, crowd, hall, gives }: Run, now: number) =>
+const goesBy = ({ more, moved, part, shown, solids, lights, crowd, hall, gives, tint }: Run, now: number) =>
   more ||
   moving(gives, now) ||
+  moving(tint, now) ||
   hall.goes(now) ||
   crowd.goes(now) ||
   moved ||
@@ -925,7 +945,7 @@ function onHand(met: () => void): () => void {
 /** What of the room is only how it looks now: how much of it is paper, what is written in it, and what is pointed at. */
 const marks3 = (
   run: Run,
-): Pick<Scene, 'bares' | 'rings' | 'her' | 'works' | 'near' | 'sits' | 'writes' | 'points'> => ({
+): Pick<Scene, 'bares' | 'rings' | 'her' | 'works' | 'near' | 'sits' | 'writes' | 'points' | 'tints'> => ({
   bares: (to, how) => {
     run.hall.marks.bares(to, performance.now(), calm() ? 'is' : how)
     wake(run)
@@ -953,6 +973,10 @@ const marks3 = (
     run.moved = true
     wake(run)
   },
+  tints: (tint) => {
+    run.tint = headFor(run.tint, tint, performance.now(), calm() ? 0 : TINTS_IN)
+    wake(run)
+  },
   points: (place) => {
     run.hall.marks.points(place, performance.now(), calm())
     wake(run)
@@ -964,9 +988,13 @@ const inRoom3 = (
   run: Run,
 ): Pick<
   Scene,
-  'furnish' | 'hall' | 'voices' | 'seats' | 'stirs' | 'covered' | 'tells' | 'room' | 'ray' | 'where' | 'swings'
+  'furnish' | 'suns' | 'hall' | 'voices' | 'seats' | 'stirs' | 'covered' | 'tells' | 'room' | 'ray' | 'where' | 'swings'
 > => ({
   furnish: (room) => run.paint.furnish(room),
+  suns: (day) => {
+    run.paint.suns(day)
+    wake(run)
+  },
   hall: (to) => {
     run.hall.be(to, performance.now(), calm())
     wake(run)
@@ -1040,6 +1068,7 @@ const runOf = (paint: Painter): Run => ({
   finish: finishOf(levelNow(), false),
   gives: still([finishOf(levelNow(), false).gives]),
   air: still([0]),
+  tint: still(NO_TINT),
   watch: WATCH,
   isTold: false,
   time: 0,

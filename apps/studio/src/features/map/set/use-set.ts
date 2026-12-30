@@ -9,7 +9,9 @@ import { setSet, useSetPlace } from './now.ts'
 import { OWN } from './office.ts'
 import { layFor, placeIn, underTable, type SetPlace } from './place.ts'
 import { officeOf, roomHere, useOffices } from './kept-office.ts'
-import { furnitureFor } from './solid.ts'
+import { nightNow } from '../../../app/night.ts'
+import { neededFor } from './office.ts'
+import { dayAgain, furnitureFor } from './solid.ts'
 import type { Box } from '../map-layout.ts'
 import './set.css'
 
@@ -61,6 +63,14 @@ interface Follows {
   stop: () => void
 }
 
+/** So often the sun is seen to have gone on: in that time it goes less than anyone sees (sun.ts). At night there is none. */
+const SUN_EACH = 600_000
+function sunGoesOn() {
+  if (nightNow()) return
+  for (const building of neededFor(officeOf(roomHere())))
+    void dayAgain(building).then((day) => day && roomNow()?.scene.suns(day))
+}
+
 /** Follows the stage until told to stop; what it is seen as is asked for as it is needed, and shown once it is here. */
 function follow(el: Element, box: () => Box): Follows {
   let live = true
@@ -92,6 +102,7 @@ function follow(el: Element, box: () => Box): Follows {
       .catch(() => undefined)
   }
   look()
+  const sun = setInterval(sunGoesOn, SUN_EACH)
   const still = el instanceof HTMLElement ? looking(el) : null
   const views = asSaid(el)
   const sizes = new ResizeObserver(look)
@@ -101,6 +112,7 @@ function follow(el: Element, box: () => Box): Follows {
   states.observe(el, { attributes: true, attributeFilter: ['data-live', 'data-mode'], childList: true })
   const stop = () => {
     live = false
+    clearInterval(sun)
     sizes.disconnect()
     states.disconnect()
     still?.()

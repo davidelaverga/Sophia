@@ -11,6 +11,7 @@ import { Hand } from './Hand.tsx'
 import { Press } from './Press.tsx'
 import type { Pointed } from './shown.ts'
 import { useHung, useLast, usePicture, WIDE } from './use-hung.ts'
+import { useTint } from './use-tint.ts'
 
 export interface WallProps {
   /** The call's video; or, with none, what else is shown to everyone (`children`). */
@@ -130,6 +131,7 @@ export function OnTheWall(props: WallProps) {
   const [box, last] = [useRef<HTMLElement>(null), useRef<HTMLCanvasElement>(null)]
   const { shape, began } = usePicture(box, feed)
   useLast(box, last, feed !== null && began && !over)
+  useTint(box, main && feed !== null && began && !over)
   useEffect(() => onShape(shape), [shape, onShape])
   const beside = useHung(box, props, shape)
   return (

@@ -15,7 +15,7 @@ import * as shaders from './shaders.ts'
 import type { Colour, Palette } from './solids.ts'
 import type { Drawn } from '../../light/her/orb.ts'
 import { eyeIn } from '../set/lie.ts'
-import type { Solid3 } from '../set/solid.ts'
+import type { Day3, Solid3 } from '../set/solid.ts'
 import { drawSky, SKY_FRAGMENT, SKY_VERTEX, type Heavens } from './sky.ts'
 import { targetOn, type Target } from './target.ts'
 
@@ -52,6 +52,8 @@ export interface Frame {
   gives: number
   /** How much the room's leaves stir, and the light of its window, 0…1. */
   airs: readonly [number, number]
+  /** What a shared screen lights it in: red, green, blue, and how much of a colour that is. */
+  tint: readonly number[]
   /** The Studio's room (hall.ts); null everywhere else. */
   hall: HallShown | null
   /** How far it is into the night, 0…1; and what is in its sky. */
@@ -192,6 +194,7 @@ function drawHall(d: Drawing, shown: HallShown) {
     eye: eyeIn(shown.lie, f.look, f.view),
     gives: f.gives,
     airs: f.airs,
+    tint: f.tint,
   }
   gl.enable(gl.DEPTH_TEST)
   if (shown.rooms) {
@@ -336,6 +339,8 @@ export interface Painter {
   draw: (f: Frame) => boolean
   /** The room's shape and pictures, once they are read. */
   furnish: (room: Solid3) => void
+  /** The day in it with the sun where it is by now. */
+  suns: (day: Day3) => void
   /** What is written on the room's board; it is read from under the app's bar on. */
   writes: (page: HTMLCanvasElement, bar: number) => void
   /** Whether the sky is seen through the windows. */
@@ -422,6 +427,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
       return more || !whole
     },
     furnish: (room) => on.set.furnish(room),
+    suns: (day) => on.set.suns(day),
     writes: (page, bar) => on.set.writes(page, bar),
     seesSky: () => on.sees.sky,
     dyes: (next) => (colours = next),

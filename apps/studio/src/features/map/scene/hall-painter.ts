@@ -4,7 +4,7 @@
 import { tintOf, type Building, type Office, type Tint } from '../set/office.ts'
 import { beside, matrixOf, type Lie } from '../set/lie.ts'
 import { CHAIR_WAYS, HERS, SEATED, TABLE, type Place3 } from '../set/place.ts'
-import type { Part, Solid3 } from '../set/solid.ts'
+import type { Day3, Light, Part, Solid3 } from '../set/solid.ts'
 import type { Program } from './gl.ts'
 import { VOICES, type HallShown, type Sat3, type Seated3 } from './hall.ts'
 import { CHAIRS_AT } from './hall-shader.ts'
@@ -15,7 +15,7 @@ const PARTS: readonly Part[] = ['made', 'day', 'night', 'hers']
 /** After the light's own (light.ts). */
 const FIRST = 8
 
-function pictureOn(gl: Gl, from: ImageBitmap): WebGLTexture {
+function pictureOn(gl: Gl, from: Light): WebGLTexture {
   const made = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + FIRST)
   gl.bindTexture(gl.TEXTURE_2D, made)
@@ -30,12 +30,13 @@ function pictureOn(gl: Gl, from: ImageBitmap): WebGLTexture {
 /** Its wall is seen along itself as the eye turns: it is kept sharp there too. */
 function wallsOn(gl: Gl, { wall }: Solid3): WebGLTexture[] {
   if (wall.some(({ width }) => width > Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)))) return []
+  return wall.map((picture) => wallOn(gl, picture))
+}
+function wallOn(gl: Gl, picture: Light): WebGLTexture {
   const sharp = gl.getExtension('EXT_texture_filter_anisotropic')
-  return wall.map((picture) => {
-    const on = pictureOn(gl, picture)
-    if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4)
-    return on
-  })
+  const on = pictureOn(gl, picture)
+  if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4)
+  return on
 }
 
 type Layer = 'building' | 'table' | 'chairs' | 'ceiling'
@@ -215,6 +216,8 @@ export interface HallNow {
   gives: number
   /** How much its leaves stir, and the light of its window (finish.ts). */
   airs: readonly [number, number]
+  /** What a shared screen lights it in (call/tint.ts). */
+  tint: readonly number[]
 }
 
 /** After the room's own pictures and the page on its board. */
@@ -333,8 +336,9 @@ const layBy = (gl: Gl) => (p: Program, lie: Lie) => gl.uniformMatrix4fv(p.at('u_
 /** Who sits there: the program is in use, and knows the camera. */
 function seatsOn(gl: Gl, seat: Program, square: (given: readonly number[]) => void) {
   const show = facesOn(gl)
-  return ({ shown, eye, gives, evening, dark }: HallNow) => {
+  return ({ shown, eye, gives, evening, dark, tint }: HallNow) => {
     layBy(gl)(seat, shown.lie)
+    gl.uniform4fv(seat.at('u_screen'), tint)
     gl.uniform3f(seat.at('u_her_light'), 0.62 * shown.hers, 0.46 * shown.hers, 1.0 * shown.hers)
     gl.uniform1f(seat.at('u_day_in'), (1 - evening) * (1 - dark))
     gl.uniform1f(seat.at('u_gives_back'), gives)
@@ -362,6 +366,30 @@ function seatsOn(gl: Gl, seat: Program, square: (given: readonly number[]) => vo
   }
 }
 
+/** The same with another day on it; what it was is let go. */
+function sunned(gl: Gl, made: Made, { day, wall }: Day3): Made {
+  const at = PARTS.indexOf('day')
+  const [walls, wallDay] = made.wall
+  for (const gone of [made.pictures[at], wallDay]) if (gone) gl.deleteTexture(gone)
+  return {
+    ...made,
+    pictures: made.pictures.map((one, i) => (i === at ? pictureOn(gl, day) : one)),
+    wall: walls && wallDay ? [walls, wallOn(gl, wall)] : made.wall,
+  }
+}
+
+/** One part of a room, from whichever it was made for: what it is made of, in what colour, and what of it stirs. */
+function drawPart(gl: Gl, room: Program, made: Made, { of, part, tint, airs }: PartNow) {
+  lend(gl, room, made.pictures)
+  lendWall(gl, room, made.wall, part === 'building')
+  gl.uniform1f(room.at('u_seats'), part === 'chairs' ? 1 : 0)
+  gl.uniform2f(room.at('u_airs'), ...stirs(of, part, airs))
+  gl.uniform1f(room.at('u_leafy'), of === 'garden' && part === 'building' ? 1 : 0)
+  gl.uniform4f(room.at('u_tint'), ...tint, part === 'building' ? 1 : 0)
+  made.draw(part)
+}
+type PartNow = ReturnType<typeof partsOf>[number] & Pick<HallNow, 'airs'>
+
 export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given: readonly number[]) => void) {
   const all = new Map<Building, Made>()
   const shell = shellOn(gl)
@@ -375,6 +403,11 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
         wall: wallsOn(gl, from),
         draw: shapeOn(gl, from),
       })
+    },
+    /** The sun has gone on: the day in that room is another. */
+    suns: (day: Day3) => {
+      const made = all.get(day.building)
+      if (made) all.set(day.building, sunned(gl, made, day))
     },
     writes: page.writes,
     /** The walls of the rooms that are seen from outside; the program is in use. */
@@ -391,7 +424,8 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
         }
     },
     /** The program is in use, and knows the camera and Sophia's colours. */
-    room: ({ shown, evening, dark, eye, gives, airs }: HallNow) => {
+    room: ({ shown, evening, dark, eye, gives, airs, tint }: HallNow) => {
+      gl.uniform4fv(room.at('u_screen'), tint)
       page.lend(room)
       gl.uniform1f(room.at('u_gives_back'), gives)
       dress(gl, room, shown)
@@ -407,15 +441,9 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
           one.x === 0 && one.y === 0 ? chairsOf(shown.seats, shown.rooms ? 0 : awayFrom(eye)) : chairsOf([], 0),
         )
         gl.uniform4fv(room.at('u_voices'), [...one.voices, ...Array<number>(VOICES * 4 - one.voices.length).fill(0)])
-        for (const { of, part, tint } of partsOf(one.office, roofed)) {
-          const made = all.get(of)
-          if (!made) continue
-          lend(gl, room, made.pictures)
-          lendWall(gl, room, made.wall, part === 'building')
-          gl.uniform1f(room.at('u_seats'), part === 'chairs' ? 1 : 0)
-          gl.uniform2f(room.at('u_airs'), ...stirs(of, part, airs))
-          gl.uniform4f(room.at('u_tint'), ...tint, part === 'building' ? 1 : 0)
-          made.draw(part)
+        for (const of of partsOf(one.office, roofed)) {
+          const made = all.get(of.of)
+          if (made) drawPart(gl, room, made, { ...of, airs })
         }
       }
     },

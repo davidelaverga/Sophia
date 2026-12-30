@@ -74,9 +74,13 @@ void main() {
 const GIVEN = `
 float givenAt(float off, float how) { return smoothstep(0.0, 1.0, clamp(how * 3.0 - off, 0.0, 1.0)); }`
 
+/** The wind there at a place of the room, either way (docs/plans/room-alive.md): what stirs by it goes together, the leaves and their shade. */
+const WIND = `
+float windAt(vec2 p, float t) { return (0.6 * sin(t * 0.78 + p.x * 0.6) + 0.4 * sin(t * 0.47 + 1.7 + p.y * 0.5)) * (0.55 + 0.45 * sin(t * 0.19)); }`
+
 /** The leaves of the garden stir (docs/plans/room-alive.md): the crowns together, a hand's breadth at the most and more the higher they are, and each leaf a
  * little by itself. They are told by where in the room's pictures they are (tools/room-set/looks.py), and each by its own few dots there. */
-const STIRS = `
+const STIRS = `${WIND}
 uniform vec2 u_airs;
 uniform float u_time3;
 vec3 stirred(vec3 p, vec2 at) {
@@ -95,8 +99,7 @@ vec3 stirred(vec3 p, vec2 at) {
     high = clamp(p.z, 0.0, 1.0);
   } else return p;
   float t = u_time3, own = dot(cell, vec2(1.7, 2.9));
-  float wind = (0.6 * sin(t * 0.78 + p.x * 0.6) + 0.4 * sin(t * 0.47 + 1.7 + p.y * 0.5)) * (0.55 + 0.45 * sin(t * 0.19));
-  p.xy += vec2(0.8, 0.6) * wind * pow(high, 1.4) * 0.03 * u_airs.x;
+  p.xy += vec2(0.8, 0.6) * windAt(p.xy, t) * pow(high, 1.4) * 0.03 * u_airs.x;
   return p + vec3(sin(t * 2.1 + own), cos(t * 1.7 + own * 1.3), sin(t * 1.9 + own * 0.7)) * 0.007 * high * u_airs.x;
 }`
 
@@ -242,7 +245,18 @@ vec3 shown(vec3 c) {
   vec3 over = 0.7 + 0.3 * (1.0 - exp(-(c - 0.7) / 0.3));
   return pow(max(mix(c, over, step(0.7, c)), 0.0), vec3(1.0 / 2.2));
 }
-${GIVEN}
+${GIVEN}${WIND}
+// Its windows have leaves before them.
+uniform float u_leafy;
+// The screen that has the board: its colour, as light as it can be, and how much of a colour that is.
+uniform vec4 u_screen;
+float hashAt(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
+float dotsAt(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float low = mix(hashAt(i), hashAt(i + vec2(1.0, 0.0)), f.x), high = mix(hashAt(i + vec2(0.0, 1.0)), hashAt(i + 1.0), f.x);
+  return mix(low, high, f.y);
+}
 /** The board's face: how far off it is, its middle's height, and how wide and tall it is. */
 const vec4 BOARD = vec4(${[BOARD.y, BOARD.z, BOARD.w, BOARD.h].map((n) => n.toFixed(3)).join(', ')});
 const vec3 LAMPS = vec3(1.0, 0.86, 0.71);
@@ -345,6 +359,20 @@ void main() {
     light += her * hue * u_away * 0.55 / (0.32 + dot(by, by) * 1.5);
   }
   light *= 1.0 - 0.62 * under;
+  // A screen that has the board lights what is by it in its own colour: a little, and more at night, when it is what there is.
+  if (u_screen.a > 0.0) {
+    vec3 off = v_at - vec3(clamp(v_at.x, -2.2, 2.2), BOARD.x, BOARD.y);
+    float near = u_screen.a / (1.0 + dot(off, off) * 0.14);
+    light = light * mix(vec3(1.0), u_screen.rgb * 1.1, near * 0.6) + lin(u_screen.rgb) * near * mix(0.03, 0.14, u_dark);
+  }
+  // Where the sun comes in the leaves are before it: their shade lies on the wall and on the floor, and goes with them. Not on the table, which is read.
+  if (u_leafy > 0.0 && !round_it && u_dark < 1.0) {
+    float sunlit = smoothstep(0.42, 0.74, day.r) * (1.0 - u_dark) * clamp(u_gives.x * 1.3, 0.0, 1.0);
+    vec2 on = v_at.z < 0.02 ? v_at.xy : vec2(atan(v_at.y, v_at.x) * 5.2, v_at.z);
+    on += vec2(1.0, 0.45) * windAt(v_at.xy, u_time3) * 0.05 * u_airs.x;
+    float leaf = smoothstep(0.5, 0.68, 0.62 * dotsAt(on * 5.2) + 0.38 * dotsAt(on * 12.5 + 3.7));
+    light *= 1.0 - 0.24 * leaf * sunlit;
+  }
   // By day a cloud goes over, now and then: what the window lights is a little less lit and a little more, slowly, and never what is written.
   if (u_airs.y > 0.0 && !round_it) {
     float cloud = 0.6 * sin(v_at.x * 0.5 + v_at.y * 0.35 + u_time3 * 0.23) + 0.4 * sin(v_at.y * 0.8 - u_time3 * 0.14 + 2.0);
@@ -380,7 +408,7 @@ void main() {
       vec3 there = v_at + back * ((BOARD.x - v_at.y) / back.y);
       vec2 in2 = vec2(BOARD.z, BOARD.w) * 0.5 - abs(vec2(there.x, there.z - BOARD.y));
       vec2 soft = smoothstep(vec2(mix(-0.2, -0.1, is_clear)), vec2(mix(0.24, 0.13, is_clear)), in2);
-      vec3 gives = vec3(1.0, 0.985, 0.96) * soft.x * soft.y * grazes * paper() * mix(0.42, 0.46, is_clear) * any;
+      vec3 gives = mix(vec3(1.0, 0.985, 0.96), u_screen.rgb, u_screen.a * 0.85) * soft.x * soft.y * grazes * paper() * mix(0.42, 0.46, is_clear) * any;
       if (is_clear > 0.0 && u_ink > 0.0) {
         vec2 on = vec2(there.x / BOARD.z + 0.5, 0.5 - (there.z - BOARD.y) / BOARD.w);
         gives *= 1.0 - textureLod(u_page, clamp(on, 0.0, 1.0), 3.9).a * u_ink * 0.55;
@@ -509,6 +537,7 @@ in vec3 v_on;
 in vec2 v_lit;
 uniform vec3 u_her_light;
 uniform float u_day_in;
+uniform vec4 u_screen;
 uniform float u_back;
 uniform float u_gives_back;
 uniform sampler2D u_face;
@@ -533,6 +562,7 @@ void main() {
   float window = turned * v_lit.y * u_day_in, hers = pow(max(turned * v_lit.x + 0.12, 0.0), 1.3);
   colour.rgb *= 1.0 + vec3(0.17, 0.14, 0.09) * window;
   colour.rgb *= 1.0 - 0.3 * smoothstep(0.66, 0.95, at.y);
+  colour.rgb *= mix(vec3(1.0), u_screen.rgb * 1.08, u_screen.a * mix(0.2, 0.34, u_dark));
   colour.rgb += u_her_light * hers * (0.12 * colour.a + 0.34 * colour.rgb);
   if (colour.a < 0.01) discard;
 }`

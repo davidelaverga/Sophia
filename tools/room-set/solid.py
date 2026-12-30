@@ -4,11 +4,13 @@
 #   blender -b --factory-startup -P tools/room-set/solid.py -- <dir> [samples] [board]   (`board`: only it, over what is there)
 #   blender -b --factory-startup -P tools/room-set/solid.py -- <dir> [samples] <look> [still]   (looks.py: garden, library)
 #   blender -b --factory-startup -P tools/room-set/solid.py -- <dir> [samples] <look> wall   (only the wall, three times as fine)
+#   blender -b --factory-startup -P tools/room-set/solid.py -- <dir> [samples] <look> sun=222,1.5 [wall]   (only the day, with the sun there:
+#     from where round the room, in degrees, and how high at nine metres; in a <dir> of its own)
 #   python tools/room-set/pack.py <dir> apps/studio/src/features/map/set
 import sys, os, math
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, SAMPLES_ = argv[0], int(argv[1]) if len(argv) > 1 else 128; BOARD_ONLY = argv[2:3] == ['board']
-LOOK = argv[2] if len(argv) > 2 and not BOARD_ONLY else 'ash'; STILL = 'still' in argv[3:]; WALL_ONLY = 'wall' in argv[3:]  # `still`: only a picture of it, to look at
+LOOK = argv[2] if len(argv) > 2 and not BOARD_ONLY else 'ash'; STILL = 'still' in argv[3:]; WALL_ONLY = 'wall' in argv[3:]; SUN_AT = next((a[4:] for a in argv if a.startswith('sun=')), None)  # `still`: only a picture of it, to look at
 here = os.path.dirname(os.path.abspath(__file__)); os.makedirs(OUT, exist_ok=True)
 src = open(os.path.join(here, 'room.py'), encoding='utf-8').read()
 sys.argv = ['x', '--', 'still', OUT, str(SAMPLES_), 'wide']
@@ -64,6 +66,8 @@ exec(compile(open(os.path.join(here, 'meeting.py'), encoding='utf-8').read(), LO
 # ── The light, each by itself, worked out on all of it at once ───────────────────────────────────────────────────────
 exec(compile('# ── Light' + src.split('# ── Light')[1].split("# ── The person's eye")[0], 'room.py', 'exec'))
 lights()
+if SUN_AT:
+    q, up_ = (float(n) for n in SUN_AT.split(',')); q = math.radians(q); aim(sun, (9 * math.cos(q), 9 * math.sin(q), up_), (0, 0, 0))
 if STILL:
     # As one has it from the seat, by day and in the evening: only to look at it.
     c = bpy.data.objects.new('eye', bpy.data.cameras.new('eye')); S.collection.objects.link(c); S.camera = c
@@ -76,6 +80,8 @@ if STILL:
 S.cycles.samples = SAMPLES_; S.render.bake.margin = 6; S.render.bake.use_clear = False; S.cycles.bake_type = 'DIFFUSE'
 ONLY = PARTS[on_board:on_board + 2] if BOARD_ONLY else None
 WIDE, TALL = SIZE, SIZE
+# Light alone is soft: half as fine it is the same, and Blender keeps to a quarter of the memory.
+if SUN_AT: WIDE, TALL = SIZE // 2, SIZE // 2
 if WALL_ONLY:
     # The wall is 36 metres round, and has the first 250 rows of the picture: here it has one of its own.
     ONLY = [(wall, False)]; WIDE, TALL = SIZE * 3, 750; at_ = wall.data.uv_layers[0].data
@@ -92,7 +98,7 @@ def bake(name, light):
     bpy.ops.object.bake(type='DIFFUSE'); a = np.empty(WIDE * TALL * 4, np.float32); im.pixels.foreach_get(a)
     np.save(os.path.join(OUT, name + '.npy'), a.reshape(TALL, WIDE, 4)[::-1, :, :3].astype(np.float16)); bpy.data.images.remove(im); print('BAKED', name, flush=True)
 only('day'); S.cycles.samples = 8; bake('made', False); S.cycles.samples = SAMPLES_
-if WALL_ONLY: only('day'); bake('day', True); print('WALL done', flush=True); sys.exit(0)  # all else is what it was
+if WALL_ONLY or SUN_AT: only('day'); bake('day', True); print('WALL done' if WALL_ONLY else 'SUN done', flush=True); sys.exit(0)  # all else is what it was
 def again(name, light):
     """Only the board, in what was baked of all before."""
     was = np.load(os.path.join(OUT, name + '.npy')); bake(name, light); is_ = np.load(os.path.join(OUT, name + '.npy'))
