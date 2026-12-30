@@ -16,9 +16,10 @@ chairs, pots and the table over the floor.
 By day the light is the window's, over the left shoulder; at night, the lamps' over the table. The table gives back less right by whoever sits there, too: what it gave back
 of the board hid the shade. It moves with the chairs, and goes with the furniture where the room is seen from above.
 
-What is written on a light table is darker for it (`--vn-color-chalk`): each name is read at 5.4 or more on what is under it, by day, in the two light rooms.
+What is written on a light table is darker for it (`--vn-color-chalk`): each name is read at 5 or more on what is under it, by day, in the garden.
 
-On the card it can't be told from none: 2.0 ms a picture with it and 2.1 without, at 1920 by 1080 in High.
+On the card it is some 0.05 ms more a picture, 0.54 to 0.59 at 1920 by 1080 in High: only the chairs near a place are asked about it. Time it with the card kept awake by
+something else, or its own rest is what is timed: that gave from 0.5 to 2.8 ms for the same picture.
 
 ## An edge without steps
 

@@ -304,8 +304,8 @@ float unshaded() {
   if (!is_floor && !is_top && !is_chair) {
     // The board stands before the wall, and its shade is on that, under it and a little to its right.
     if (dot(v_at.xy, v_at.xy) < 16.0 || v_at.y < BOARD.x + 0.02 || isRound()) return 1.0;
-    vec2 off = max(abs(vec2(v_at.x - 0.07, v_at.z - BOARD.y + 0.13)) - vec2(BOARD.z, BOARD.w) * 0.5, 0.0);
-    return 1.0 - 0.5 * exp(-dot(off, off) / 0.045) * (1.0 - 0.4 * u_dark);
+    vec2 off = max(abs(vec2(v_at.x - 0.1, v_at.z - BOARD.y + 0.17)) - vec2(BOARD.z, BOARD.w) * 0.5, 0.0);
+    return 1.0 - 0.62 * exp(-dot(off, off) / 0.07) * (1.0 - 0.4 * u_dark);
   }
   // By day it comes from the window, over the left shoulder, and on the table from behind whoever sits there too, where the board and the garden are; and at
   // night from the lamps, over the table.
@@ -313,20 +313,24 @@ float unshaded() {
   vec3 light = normalize(mix(normalize(vec3(-0.5, -0.56, 0.8)), normalize(vec3(0.0, 0.0, 2.7) - v_at), lamps));
   float left = 1.0;
   // The garden's three trees, each in its pot (tools/room-set/looks.py).
-  if (is_floor && u_leafy > 0.0)
+  if (is_floor && u_leafy > 0.0 && v_at.y > 0.2)
     for (int i = 0; i < 3; i++) {
       vec2 pot = (i == 0 ? vec2(3.665, 3.021) : i == 1 ? vec2(-3.639, 3.053) : vec2(4.656, 1.161)) - v_at.xy;
-      left *= 1.0 - max(0.6 * smoothstep(0.56, 0.17, length(pot)), 0.34 * behindOf(vec3(pot, 1.7), 0.5, light));
+      left *= 1.0 - max(0.78 * smoothstep(0.62, 0.17, length(pot)), 0.45 * behindOf(vec3(pot, 1.7), 0.5, light));
     }
   if (!is_top) {
     vec2 on = v_at.xy + light.xy * (u_table - v_at.z) / light.z;
     float soft = 0.1 + 0.5 * max(u_table - v_at.z, 0.0);
-    left *= 1.0 - 0.46 * smoothstep(1.78 + soft, 1.78 - soft, length(on)) * step(v_at.z, u_table);
+    left *= 1.0 - 0.6 * smoothstep(1.78 + soft, 1.78 - soft, length(on)) * step(v_at.z, u_table);
   }
+  // Of the ten chairs only those near enough to give it any.
+  float reach = is_floor ? 1.7 : is_top ? 1.9 : 0.8;
   for (int i = 0; i < ${String(CHAIRS_AT)}; i++) {
+    vec2 far = u_chairs[i].xy * 2.05 - v_at.xy;
+    if (dot(far, far) > reach * reach) continue;
     float who = 1.0 - u_chairs[i].z, there = 1.0 - u_chairs[i].w;
     vec3 seat = vec3(u_chairs[i].xy * (${String(CHAIR_AT)} - ${String(TUCKED)} * u_chairs[i].z), 0.5) - v_at;
-    if (is_floor) left *= 1.0 - there * max(0.6 * smoothstep(0.52, 0.2, length(seat.xy)), 0.5 * behindOf(seat, 0.36, light));
+    if (is_floor) left *= 1.0 - there * max(0.78 * smoothstep(0.6, 0.2, length(seat.xy)), 0.66 * behindOf(seat, 0.42, light));
     if (who <= 0.0) continue;
     vec3 body = vec3(u_chairs[i].xy * 2.0, 0.86) - v_at;
     // On the table and on their own chair it is darkest right by them.
@@ -334,9 +338,9 @@ float unshaded() {
     if (is_top) {
       vec3 back = normalize(vec3(0.0, 5.4, 3.0) - v_at);
       float thrown = max(behindOf(body, 0.25, back), behindOf(body + vec3(0.0, 0.0, 0.42), 0.21, back)) * (1.0 - 0.45 * u_dark);
-      left *= 1.0 - who * max(0.6 * exp(-by / 0.13), 0.38 * thrown);
+      left *= 1.0 - who * max(0.62 * exp(-by / 0.13), 0.58 * thrown);
     }
-    if (is_chair) left *= 1.0 - who * 0.72 * exp(-by / 0.12);
+    if (is_chair) left *= 1.0 - who * 0.82 * exp(-by / 0.15);
   }
   return left;
 }
