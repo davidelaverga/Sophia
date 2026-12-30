@@ -66,8 +66,8 @@
     ):is(*, .round) {
     display: none;
   }
-  .room-stage .dock.dock :is(.dock-state, .dock-under, .dock-word, .dock-short),
-  .room-stage .dock.dock .round[data-under]::after {
+  .room-stage.room-stage .dock.dock :is(.dock-state, .dock-under, .dock-word, .dock-short),
+  .room-stage.room-stage .dock.dock .round[data-under]::after {
     display: none;
   }
   .room-stage .dock.dock :is(.round, .device-open, .pill) svg {

@@ -1,0 +1,20 @@
+// The sheets of what comes later than Home (project-part.ts, and the catalog in SignedIn.tsx), in the order they always had: the pilot's look
+// (next/room-look) comes after them and changes them, and with as much weight on both sides the last one wins. Their code comes when it is needed; if their
+// sheets did too they would come after the look, and undo it here and there. project-styles.test.ts holds this list to what those parts bring.
+import '../features/access/door-in-line.css'
+import '../features/access/door-line.css'
+import '../features/artifacts/artifacts.css'
+import '../features/artifacts/read-trail.css'
+import '../features/explore/managed-explore.css'
+import '../features/explore/native-interactive-work-question.css'
+import '../features/explore/native-brief-design.css'
+import '../features/explore/native-precision-review.css'
+import '../features/work/workspace-tasks.css'
+import '../features/connections/connections.css'
+import '../features/conversations/retained-b2.css'
+import '../features/conversations/conversations.css'
+import '../features/explore/native-finch-comparison.css'
+import '../features/voice/ledge.css'
+import '../features/resources/resources.css'
+import '../features/work/planning/plan.css'
+import '../features/work/planning/board.css'

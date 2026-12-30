@@ -24,6 +24,8 @@ import { browserScreens } from '../features/personal/screen-shared.ts'
 import { useLock, useScreenShared, useUnlockOnReturn } from '../features/personal/useLock.ts'
 import { useCallSeen } from '../features/personal/useSinceNews.ts'
 import type { ProjectCall } from '../features/studio/ProjectShell.tsx'
+// oxlint-disable-next-line import/no-unassigned-import -- only its sheets, in their place among the rest
+import './project-styles.ts'
 import { projectPart } from './project-part.ts'
 import { whenQuiet } from './warm.ts'
 import { AccountMenu } from './AccountMenu.tsx'
