@@ -14,7 +14,7 @@ interface Button {
   run: () => void
 }
 const DAY = 86_400_000
-type Fails = 'noStart' | 'stuck' | 'stuckAgain' | 'slow' | 'unchanged' | 'unsaved' | 'unjoined' | 'spent'
+type Fails = 'noStart' | 'stuck' | 'stuckAgain' | 'slow' | 'unchanged' | 'unsaved' | 'unjoined' | 'spent' | 'person'
 /** What she makes, as it is made to go wrong, each once. */
 const MADE: readonly (readonly [Fails, string])[] = [
   ['noStart', 'Fail to start it'],
@@ -25,6 +25,7 @@ const MADE: readonly (readonly [Fails, string])[] = [
   ['unsaved', 'Fail to save it'],
   ['unjoined', 'Fail to join them'],
   ['spent', 'Nothing more today'],
+  ['person', 'A page wants a person'],
 ]
 const madeOf = (): readonly Button[] =>
   MADE.map(([is, name]) => ({ label: () => name, on: () => tale[is], run: () => (tale[is] = !tale[is]) }))

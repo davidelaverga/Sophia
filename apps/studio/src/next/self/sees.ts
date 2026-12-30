@@ -80,6 +80,8 @@ const isLittle = (size: number): boolean => size > 0 && size < LEAST
 /** The side of a card that is behind it: it is there, and isn’t what one sees. */
 const isBehind = ({ backfaceVisibility }: CSSStyleDeclaration, turns: DOMMatrix | null): boolean =>
   backfaceVisibility === 'hidden' && turns !== null && turns.m33 < 0
+/** A page has a tree of its own (things/browser.ts). */
+const partsOf = (el: Element) => (el.shadowRoot ?? el).children
 class Small {
   private readonly pen: Pen
   /** The paper things are on where nobody chose one: it is the page's own, and no colour of theirs. */
@@ -114,7 +116,7 @@ class Small {
     if (style.display === 'none' || alpha < 0.05 || isBehind(style, turns)) return
     this.pen.globalAlpha = alpha
     if (size > 0 && style.visibility !== 'hidden') this.itself(el, box, style)
-    if (!isShown(el)) for (const child of el.children) this.draws(child, alpha, onwards(style, turns))
+    if (!isShown(el)) for (const child of partsOf(el)) this.draws(child, alpha, onwards(style, turns))
   }
   private itself(el: Element, box: Box, { backgroundColor, backgroundImage, fill }: CSSStyleDeclaration): void {
     if (!el.matches(MARKED)) this.grounds(box, backgroundColor, backgroundImage)

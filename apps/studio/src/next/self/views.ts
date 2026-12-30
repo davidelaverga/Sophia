@@ -439,11 +439,15 @@ export function face(c: Asked): Laid {
   if (c.open) onto(c, at)
   return { ...laid, rest: laid.rest ?? rest }
 }
+const isPlace = (item: Item | null): boolean => item?.thing?.isPlace === true
+function ofOpen(c: Asked, open: Item) {
+  if (c.phone) return c.h < LOWEST && !shows(c.choices) ? lowest : under
+  return isPlace(open) ? within : beside
+}
 function viewOf(c: Asked): (c: Asked, standing: Standing) => Laid {
   if (c.picks.length > 0) return c.leads === null ? apart : led
   if (c.open && c.also && c.w >= TWO) return both
-  if (c.open && c.phone) return c.h < LOWEST && !shows(c.choices) ? lowest : under
-  if (c.open) return beside
+  if (c.open) return ofOpen(c, c.open)
   return c.spreads ? spread : alone
 }
 
@@ -641,6 +645,30 @@ function beside(c: Asked, { at, foot, shelf, over, floor, now }: Standing): Laid
     margin: { x: x0 + col + 40 + sheet + 26, y: y + 4, w: mar, row: false, scrolls: false, least: 0 },
   }
 }
+/** A place is open: it has all there is beside her, from the top to the field. */
+function within(c: Asked, standing: Standing): Laid {
+  const { at, foot, shelf, over, floor } = standing
+  const { pad, w: col } = leftOf(c)
+  const [x, y] = [pad + col + 28, 8]
+  if (c.open) {
+    c.open.el.style.width = `${String(c.w - x - pad)}px`
+    fills(c.open.el, floor - y - overField(c, shelf))
+    at.set(c.open, { x, y, s: 1, o: 1 })
+  }
+  const left = atLeft(c, standing, { x: pad, w: col, y: 34 })
+  for (const [item, place] of left.at) at.set(item, place)
+  return { ...left, at, foot, over, papers: shelf, align: 'left', margin: null, roll: null }
+}
+/** No higher than that; and a place is as high as that. */
+function holds(item: Item, tall: number): void {
+  if (isPlace(item)) fills(item.el, tall)
+  else item.el.style.maxHeight = `${String(tall)}px`
+}
+/** It is as high as that, whatever is on it. */
+function fills(el: HTMLElement, tall: number): void {
+  el.style.maxHeight = ''
+  el.style.setProperty('--tall', `${String(Math.round(tall))}px`)
+}
 interface AtLeft {
   x: number
   w: number
@@ -791,7 +819,7 @@ function lowest(c: Asked, { at, foot, over, floor, now }: Standing): Laid {
   if (last) at.set(last, { x: 16, y: y + Math.max(row, 40) - 2, o: 1 })
   if (open) {
     open.el.style.width = `${String(c.w - 28)}px`
-    open.el.style.maxHeight = `${String(y - 10)}px`
+    holds(open, y - 10)
     at.set(open, { x: 14, y: 4, s: 1, o: 1 })
   }
   return {
@@ -817,14 +845,14 @@ function under(c: Asked, { at, foot, over, floor, now }: Standing): Laid {
   const card = Math.max(34, c.her.offsetHeight)
   const whole = last ? [measure(last.el, w, 'small')] : []
   // The sheet keeps enough of itself to be read; what is said rolls in what is left.
-  const sheet = isLow(c) ? 84 : 180
+  const sheet = isLow(c) ? 84 : isPlace(open) ? floor * 0.62 : 180
   const choices = shows(c.choices) ? c.choices.offsetHeight + 12 : 0
   const row = rowOf(c)
   const [words = 0] = fitted(last ? [last] : [], whole, floor - 22 - sheet - row - card - choices)
   const y = floor + 10 - (row + card + 8 + words + choices + 8)
   if (open) {
     open.el.style.width = `${String(c.w - 28)}px`
-    open.el.style.maxHeight = `${String(Math.max(sheet, y - 16))}px`
+    holds(open, Math.max(sheet, y - 16))
     at.set(open, { x: 14, y: 6, s: 1, o: 1 })
   }
   if (last) at.set(last, { x: 16, y: y + row + card + 6, o: 1 })

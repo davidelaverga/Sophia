@@ -59,11 +59,11 @@ for (const [where, width, height] of [
     await expect(page.locator('.gathered-seat[data-table]')).toHaveCount(4, { timeout: 20_000 })
     await expect(page.locator('.presences')).toHaveCount(0)
     await expect(page.locator('.gathered-seat canvas.face')).toHaveCount(0)
-    // Each name is on a card of its own, and not on whatever of the room is behind it.
+    // Each name is written on the table, with nothing under it (docs/plans/room-on-a-phone.md).
     const grounds = await page
       .locator('.gathered-seat .name')
       .evaluateAll((all) => all.map((el) => getComputedStyle(el).backgroundColor))
-    expect(new Set(grounds)).toEqual(new Set(['rgb(255, 255, 255)']))
+    expect(new Set(grounds)).toEqual(new Set(['rgba(0, 0, 0, 0)']))
   })
 
 const WORLD = `/@fs/${fileURLToPath(new URL('../src/features/map/world/world.ts', import.meta.url))

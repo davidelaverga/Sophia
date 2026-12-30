@@ -21,6 +21,8 @@ import { makesCard, postNow, readiesMail } from './table-card.ts'
 import { talkOf } from './table-chat.ts'
 import { besideABelt, threeInARow } from './table-grows.ts'
 import { showsInRoom } from './table-room.ts'
+import { booksStay, browses, findsStay, stayAsked } from './table-stay.ts'
+import { pageAt } from './web/places.ts'
 import { linkIn } from './table-addresses.ts'
 import { brings, linkNow, readsLink } from './table-link.ts'
 import { finds, tellsInes } from './table-goes.ts'
@@ -109,6 +111,12 @@ const STEPS: readonly Step[] = [
     },
   },
   {
+    says: 'y20',
+    is: /\b(?:somewhere|a place|a room|a hotel|hotels?|a bed)\b(?!.*\bletter\b)|\bwhere (?:can|do|will|should) i (?:stay|sleep)\b/iu,
+    run: findsStay,
+  },
+  { says: 'y22', is: /\bbook (?:it|me|that|the)\b|\btake (?:it|that one)\b/iu, run: (a) => booksStay(a) },
+  {
     says: 'y16',
     is: /\b(?:post|birthday )?card\b.*\b(?:letter|front|name|picture)\b|\bletter\b.*\bcard\b|\bpostcard\b/iu,
     run: makesCard,
@@ -130,6 +138,8 @@ const STEPS: readonly Step[] = [
 ]
 /** What is said may have a word of several: the one it can only be comes first. */
 const FIRST: readonly LineId[] = [
+  'y22',
+  'y20',
   'y18',
   'y17',
   'y16',
@@ -189,7 +199,9 @@ export function takesOfTable(text: string): (() => void) | null {
   const step = line ?? (said === null || said[0]?.does === 'missing' ? begun(text) : undefined)
   const meant = step ? null : said
   const [link, chat] = [linkIn(text), talkOf(clean(text))]
-  const way = line ? null : wayAsked(clean(text))
+  // An address of this web is where one wants to go, and no page she is brought.
+  if (link && pageAt(link).id !== 'nowhere') return browses(link)
+  const way = line ? null : (stayAsked(clean(text)) ?? wayAsked(clean(text)))
   return act(async (a) => {
     await thinks(a, 420)
     if (link) await readsLink(link, a)

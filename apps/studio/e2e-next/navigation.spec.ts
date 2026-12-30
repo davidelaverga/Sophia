@@ -112,7 +112,8 @@ for (const [where, path] of [
     const field = page.getByRole('combobox', { name: 'Command' })
     await field.fill('who wrote about')
     const row = page.getByRole('option', { name: /Who wrote about shared rooms/u })
-    await expect(row).toContainText('Spring launch')
+    // All of the projects are read as one looks: it says so meanwhile.
+    await expect(row).toContainText('Spring launch', { timeout: 15_000 })
     await field.fill('knowledge all')
     await expect(page.getByRole('option')).toHaveText([/Knowledge in all projects/u])
     await field.fill('personal')

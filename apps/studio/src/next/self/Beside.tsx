@@ -278,13 +278,21 @@ function Whole({ thing, part, entries, taste }: WholeProps) {
 }
 export function Beside({ box, self, entries }: Props) {
   const thing = self.things.find((one) => one.id === self.open)
-  const whole = thing && thing.versions.length > 0 && thing.rests !== 'unsaved'
-  const part = thing && thing.at === thing.versions.length - 1 ? self.part : null
   return (
     <aside ref={box} className="self-margin" aria-label="What you can do with it">
-      {thing && shuts(thing, whole === true, self) && <Shut />}
-      {whole && <Whole {...{ thing, part, entries }} taste={self.taste} />}
-      {thing && !whole && <Left thing={thing} at={self.her?.is ?? 'rest'} />}
+      {/* What can be done in a place is said there. */}
+      {thing && !thing.isPlace && <Can {...{ thing, self, entries }} />}
     </aside>
+  )
+}
+function Can({ thing, self, entries }: Omit<Props, 'box'> & { thing: Thing }) {
+  const whole = thing.versions.length > 0 && thing.rests !== 'unsaved'
+  const part = thing.at === thing.versions.length - 1 ? self.part : null
+  return (
+    <>
+      {shuts(thing, whole, self) && <Shut />}
+      {whole && <Whole {...{ thing, part, entries }} taste={self.taste} />}
+      {!whole && <Left thing={thing} at={self.her?.is ?? 'rest'} />}
+    </>
   )
 }

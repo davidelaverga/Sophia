@@ -1,0 +1,192 @@
+/* Three places, each with a page of its own: a house by a mill, one up some steps, and one by the station. */
+.web {
+  position: relative;
+  --side: 34px;
+}
+:is(.mill, .alta, .vega) {
+  min-height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--letters);
+}
+nav {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  width: 100%;
+  padding: 16px var(--side);
+  color: #fff;
+  font-size: 15px;
+}
+nav b {
+  margin-right: auto;
+  font-size: 17px;
+}
+.hero {
+  position: relative;
+  height: 300px;
+}
+.hero img {
+  height: 100%;
+}
+.hero::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(10 10 20 / 0.42), rgb(10 10 20 / 0) 34% 52%, rgb(10 10 20 / 0.62));
+  content: '';
+}
+.hero h1 {
+  position: absolute;
+  z-index: 1;
+  bottom: 22px;
+  left: var(--side);
+  color: #fff;
+  font-size: 44px;
+  font-weight: var(--heavy, 500);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+section {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+  align-items: center;
+  padding: 34px var(--side);
+}
+section img {
+  height: 210px;
+  border-radius: var(--round);
+}
+h2 {
+  margin-bottom: 10px;
+  font-size: 25px;
+  font-weight: var(--heavy, 500);
+  letter-spacing: -0.01em;
+}
+section p {
+  font-size: 16px;
+  line-height: 1.65;
+}
+section p + p {
+  margin-top: 10px;
+}
+section.said {
+  display: block;
+  background: var(--shade);
+}
+blockquote {
+  padding: 8px 0;
+  font-size: 17px;
+  line-height: 1.6;
+}
+blockquote cite {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+  font-style: normal;
+}
+section.book {
+  display: block;
+}
+.nowhere {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  justify-items: center;
+  min-height: 340px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+}
+.nowhere a {
+  color: var(--does);
+}
+.person {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  gap: 14px;
+  align-content: center;
+  justify-items: center;
+  background: var(--paper);
+  text-align: center;
+  transition: opacity 320ms;
+}
+.person button {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 34px;
+  border-radius: var(--round);
+  background: linear-gradient(var(--does), var(--does)) no-repeat 0 0 / 0% 100% var(--shade);
+  font-size: 17px;
+  font-weight: 600;
+  transition: background-size 520ms;
+}
+.person[data-done] button {
+  background-size: 100% 100%;
+}
+.person[data-done] {
+  opacity: 0;
+  transition-delay: 420ms;
+}
+.mill {
+  --paper: #f7f1e6;
+  --ink: #2c2a22;
+  --soft: #6d6756;
+  --shade: #ece2cf;
+  --field: #fffaf0;
+  --does: #365442;
+  --letters: Georgia, Cambria, 'Times New Roman', serif;
+  --round: 4px;
+}
+.alta {
+  --paper: #ffffff;
+  --ink: #1f3a5a;
+  --soft: #5a7290;
+  --shade: #e9f0f8;
+  --field: #f1f5fa;
+  --does: #c0532f;
+  --letters: 'Palatino Linotype', Palatino, 'Book Antiqua', serif;
+  --round: 18px;
+}
+.vega {
+  --paper: #14171f;
+  --ink: #eef0f5;
+  --soft: #a5acbd;
+  --shade: #1e222d;
+  --field: #2a2f3c;
+  --does: #ff6a5c;
+  --does-ink: #22100d;
+  --lit: rgb(168 150 255 / 0.42);
+  --letters: Bahnschrift, 'Arial Narrow', 'Helvetica Neue', sans-serif;
+  --round: 2px;
+  --heavy: 600;
+}
+@container (max-width: 620px) {
+  nav {
+    padding: 14px 18px;
+  }
+  nav a {
+    display: none;
+  }
+  .hero {
+    height: 220px;
+  }
+  .hero h1 {
+    left: 18px;
+    font-size: 32px;
+  }
+  section {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 24px 18px;
+  }
+  section img {
+    height: 160px;
+  }
+}

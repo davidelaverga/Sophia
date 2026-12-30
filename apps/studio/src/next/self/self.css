@@ -820,6 +820,15 @@ p:has(> .self-wrong) .self-w:hover {
   background: var(--hb-press);
   color: var(--hb-ink);
 }
+.self-browse {
+  right: 54px;
+}
+.self-browse svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
 /* Something is written: what is there then is how it is sent. */
 .self-foot:has(textarea:not(:placeholder-shown)) .self-bring {
   visibility: hidden;

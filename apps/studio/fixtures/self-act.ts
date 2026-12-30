@@ -28,6 +28,8 @@ export const tale = {
   unsaved: false,
   unjoined: false,
   spent: false,
+  /** One of the pages she opens wants a person before it shows anything (table-stay.ts). */
+  person: false,
   offered: false,
 }
 export interface Going {

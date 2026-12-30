@@ -148,7 +148,7 @@ export function turnsTo(id: string): void {
 }
 export function closes(): void {
   const thing = thingOf(now().open)
-  if (!thing || (busy() && thing.versions.length === 0)) return
+  if (!thing || (busy() && thing.versions.length === 0 && !thing.isPlace)) return
   // Whoever was in it by the keyboard is at the field again, and not at the top of the page; a finger gets no keyboard for it.
   if (document.activeElement instanceof HTMLElement && thing.el.contains(document.activeElement)) {
     document.activeElement.blur()

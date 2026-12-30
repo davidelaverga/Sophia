@@ -7,6 +7,7 @@ import { kiteFile } from './table-brings.ts'
 import { postNow } from './table-card.ts'
 import { brings, linkNow } from './table-link.ts'
 import { gears, toyNow, weekNow } from './table-made.ts'
+import { siteOf } from './web/places.ts'
 
 const offers = (label: string) => () => now().choices[0]?.label === label
 const isQuiet = () => now().her?.is === 'listen'
@@ -65,6 +66,12 @@ export const TABLE_STEPS: readonly ((p: Player) => Promise<void>)[] = [
     await until(() => now().also === 'week' && isQuiet(), 'the week beside it', LONG)
     await wait(500)
     await press('Connect it')
+  },
+  async ({ until, wait, press }) => {
+    // She has filled it in, and the last press is Mara's.
+    await until(() => now().her?.name === 'The last press is yours.', 'the last press', LONG)
+    await wait(900)
+    await press(() => siteOf('mill').at('.books'))
   },
   async ({ until, wait, press }) => {
     await until(() => postNow()?.goes === 'mail' && isQuiet(), 'the mail', LONG)

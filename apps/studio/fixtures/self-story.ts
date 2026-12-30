@@ -30,6 +30,7 @@ import { LINES, type LineId } from './self-lines.ts'
 import { savesAgain, throwsAway } from './self-fails.ts'
 import { goesOn } from './self-next.ts'
 import { brings } from './table-brings.ts'
+import { browses } from './table-stay.ts'
 import { joinsTable, TABLE_GOES, tableCorrected, tableHints, takesOfTable, talksOfTable } from './table-story.ts'
 import { dressed, startTaste } from './self-taste.ts'
 import { joinsCard, offersSea, paintsSea } from './self-sea.ts'
@@ -252,6 +253,7 @@ const table: Director = {
   hints: tableHints,
   joins: joinsTable,
   brings: (file, at) => void brings(file, at),
+  browses: browses(null),
   goesOn: (id) => (thingOf(id)?.rests === 'unsaved' ? savesAgain(id) : TABLE_GOES[id]?.()),
   throws: (id) => throwsAway(id, thingOf(id)?.name.toLowerCase() ?? 'it'),
 }
@@ -261,6 +263,9 @@ export function startStory(which: string): (text: string) => (() => void) | null
     ofHomes = talksOfTable
     adds(new Checklist(space, FLAT))
     direct(table)
+    // A real browser beside this page is driven from outside it (web/live.ts).
+    if (location.search.includes('out=live'))
+      void import('./web/live.ts').then(({ outside }) => Object.assign(window, { outside }))
     return (text) => answered(text) ?? takesOfTable(text)
   }
   if (which === 'taste') startTaste()

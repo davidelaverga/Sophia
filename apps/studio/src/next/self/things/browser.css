@@ -1,0 +1,289 @@
+/* A browser in the person's own space (docs/plans/she-goes-out.md): where one is, the pages that are open, and the page. It has all the room there is. */
+.self-browser {
+  display: flex;
+  flex-direction: column;
+  height: var(--tall, 640px);
+  padding: 8px;
+}
+/* What it comes out of the field as (browser.ts). */
+.self-drop {
+  position: absolute;
+  z-index: 1;
+  background: var(--hb-paper);
+  box-shadow: var(--vn-shadow-self-up);
+  pointer-events: none;
+}
+.self-bar {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  height: 44px;
+}
+.self-made .self-bar button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 14px;
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+  transition:
+    background-color var(--vn-motion-duration-self-press),
+    color var(--vn-motion-duration-self-press),
+    opacity var(--vn-motion-duration-self-press);
+}
+.self-made .self-bar button:has(.self-icon) {
+  padding: 0;
+}
+.self-made .self-bar button:is(:hover, :focus-visible):enabled {
+  background: var(--self-day);
+  color: inherit;
+}
+.self-made .self-bar button:disabled {
+  opacity: 0.38;
+}
+.self-made .self-bar .self-sides[aria-pressed='true'] {
+  background: var(--self-writes);
+  color: inherit;
+}
+.self-bar [hidden] {
+  display: none;
+}
+.self-icon {
+  display: grid;
+}
+.self-icon path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+.self-browser .self-address {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--self-day);
+  color: inherit;
+  font: inherit;
+  font-size: var(--self-text-label);
+  outline: none;
+  transition: background-color var(--vn-motion-duration-self-press);
+}
+.self-browser .self-address::placeholder {
+  color: var(--self-soft);
+  opacity: 1;
+}
+.self-browser .self-address:focus {
+  background: var(--self-writes);
+}
+
+/* ── The pages that are open ── One alone needs no name over it. */
+.self-tabs-out {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  height: 0;
+  opacity: 0;
+  transition:
+    height var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes),
+    opacity var(--vn-motion-duration-self-quote);
+}
+.self-tabs-out[data-any] {
+  height: 52px;
+  opacity: 1;
+}
+.self-tab-out {
+  position: relative;
+  flex: 1 1 0;
+  overflow: hidden;
+  min-width: 0;
+  margin: 4px 0;
+  border-radius: 14px;
+  animation: self-tab-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+  transition:
+    flex-grow var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes),
+    margin var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes),
+    opacity var(--vn-motion-duration-self-quote),
+    background-color var(--vn-motion-duration-self-quote);
+}
+@keyframes self-tab-comes {
+  from {
+    flex-grow: 0.001;
+    opacity: 0;
+  }
+}
+.self-tab-out[data-on] {
+  background: var(--self-day);
+}
+/* Its own share, and the room beside it, are given to the others. */
+.self-tab-out:is([data-aside], [data-gone]) {
+  flex-grow: 0.001;
+  margin-right: -12px;
+  opacity: 0;
+  pointer-events: none;
+}
+.self-made .self-tab-name {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  text-align: left;
+}
+.self-tab-name strong,
+.self-tab-note {
+  overflow: hidden;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.self-tab-name strong {
+  font-size: var(--self-text-label);
+  font-weight: var(--self-strong);
+  letter-spacing: -0.01em;
+}
+.self-tab-note {
+  color: var(--self-soft);
+  font-size: var(--self-text-note);
+}
+.self-tab-note:empty {
+  display: none;
+}
+.self-tab-note > span {
+  display: block;
+  overflow: hidden;
+  animation: self-note-comes var(--vn-motion-duration-self-marks) var(--vn-motion-easing-self-goes);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes self-note-comes {
+  from {
+    color: var(--hb-hers);
+    opacity: 0;
+    translate: 0 60%;
+  }
+  50% {
+    color: var(--hb-hers);
+    opacity: 1;
+    translate: 0;
+  }
+}
+.self-made .self-tab-shut {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--hb-paper);
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-self-press);
+}
+.self-tab-out:is(:hover, :focus-within) .self-tab-shut {
+  opacity: 1;
+}
+
+/* ── The page ── Each stands in its place, and goes to the next one: before, seen, after, or beside another. */
+.self-view {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+  border-radius: 20px;
+  background: var(--self-day);
+}
+.self-pane {
+  --gap: 12px;
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  width: calc((100% - (var(--many, 1) - 1) * var(--gap)) / var(--many, 1));
+  border-radius: 20px;
+  background: var(--hb-paper);
+  visibility: hidden;
+  transform: translateX(calc(var(--nth, 1) * (100% + var(--gap))));
+  /* The one that goes is seen until it is gone; those it passes are not. */
+  transition:
+    transform var(--vn-motion-duration-self-added) var(--vn-motion-easing-self-goes),
+    width var(--vn-motion-duration-self-added) var(--vn-motion-easing-self-goes),
+    opacity var(--vn-motion-duration-self-quote),
+    visibility 0s var(--vn-motion-duration-self-added);
+}
+.self-pane[data-on] {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.self-pane > * {
+  height: 100%;
+}
+.self-pane[data-gone] {
+  opacity: 0;
+}
+.self-browser[data-beside] .self-view {
+  background: none;
+}
+.self-browser[data-mini] :is(.self-bar, .self-tabs-out) {
+  display: none;
+}
+
+/* On a phone a page needs its width: beside each other they are gone through by hand. */
+@container sheet (max-width: 640px) {
+  .self-browser {
+    padding: 6px;
+  }
+  .self-made .self-bar .self-sides {
+    display: none;
+  }
+  .self-tabs-out {
+    gap: 6px;
+  }
+  .self-made .self-tab-name {
+    padding: 0 10px;
+  }
+  /* The one that is seen has the room to be read. */
+  .self-tab-out[data-on] {
+    flex-grow: 2.6;
+  }
+  .self-tab-out:not([data-on]) .self-tab-note {
+    display: none;
+  }
+  .self-made .self-tab-shut {
+    display: none;
+  }
+  .self-browser[data-beside] .self-view {
+    display: flex;
+    gap: 10px;
+    overflow: auto hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .self-browser[data-beside] .self-pane {
+    position: relative;
+    flex: none;
+    width: 84%;
+    scroll-snap-align: center;
+    transform: none;
+  }
+  .self-browser[data-beside] .self-pane:not([data-on]) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .self-pane,
+  .self-tabs-out,
+  .self-tab-out,
+  .self-tab-note > span {
+    animation: none;
+    transition: none;
+  }
+}

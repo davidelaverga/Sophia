@@ -93,6 +93,8 @@ export interface Thing {
   readonly keepsShape?: boolean
   /** It is the person’s, and no artifact: their notes, their taste, a picture they brought. */
   readonly own?: boolean
+  /** It is a place, and nothing that was made: it has all the room there is, and no versions, and nothing to take away with one. */
+  readonly isPlace?: boolean
   readonly news?: News | null
   /** Where she is on it while she is at it; null while she isn't. */
   readonly herAt?: Point | null

@@ -2,7 +2,7 @@
 // with (director.ts), how to begin, what is heard, and how to end.
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Icon, Tip } from '@sophia/ui'
-import { directorNow } from './director.ts'
+import { directorNow, type Director } from './director.ts'
 import { now, type Self } from './store.ts'
 import { wasCopied } from './use-told.ts'
 
@@ -121,6 +121,26 @@ function Bring() {
   )
 }
 
+/** The browser is a press away, where one was in it (things/browser.ts): it comes out of here, and goes back here. */
+function Browse({ browses }: { browses: () => void }) {
+  return (
+    <button type="button" className="self-bring self-browse has-tip" aria-label="Open the browser" onClick={browses}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.2" />
+        <path d="M3.8 12h16.4M12 3.8c2.6 2.3 3.8 5 3.8 8.2s-1.2 5.9-3.8 8.2c-2.6-2.3-3.8-5-3.8-8.2S9.4 6.1 12 3.8Z" />
+      </svg>
+      <Tip label="Open the browser" side="top" align="end" />
+    </button>
+  )
+}
+
+const Ways = ({ browses, brings }: Pick<Director, 'browses' | 'brings'>) => (
+  <>
+    {browses && <Browse browses={browses} />}
+    {brings && <Bring />}
+  </>
+)
+
 interface Props extends Mine {
   foot: RefObject<HTMLDivElement | null>
   composer: ReactNode
@@ -160,7 +180,7 @@ export function Foot({ foot, composer, talks, muted, deaf }: Props) {
           )}
         </div>
       )}
-      {director?.brings && composer && <Bring />}
+      {director && composer && <Ways {...director} />}
     </div>
   )
 }

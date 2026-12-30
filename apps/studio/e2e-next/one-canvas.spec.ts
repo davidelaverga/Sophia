@@ -294,6 +294,7 @@ test('@phone the chat is all of the window under the bar, and where one writes i
   const page = await signedIn(context, ON)
   await page.setViewportSize({ width: 390, height: 844 })
   await at(page, `${P}/studio`)
+  await page.getByRole('button', { name: 'More of the room' }).click()
   await page.locator('.panel-toggles [data-panel="chat"]').click()
   const panel = page.locator('.side-panel')
   await expect(panel).not.toHaveAttribute('data-moves')
