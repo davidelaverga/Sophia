@@ -1,31 +1,17 @@
-# The demo's room, alive
+# The room is alive, and nobody looks up for it
 
-> 2026-10-08 · Luis: «Sigue con R2». The second of two PRs after the «$20» look at the room (`room-honest.md`).
-> Fixture only: what Sophia says is the runtime's to write; the demo shows the bar. No API change.
+People are in a meeting. What stirs in the room has to be felt and not looked at, so all of it keeps to this:
 
-## What reads as unfinished
+- **At the edges**, never beside a face or over what is written.
+- **Small**: two or three pixels, or less than a tenth more or less light.
+- **Slow**: five seconds or more for each way, and it comes and goes in some three seconds, so nobody sees it begin.
+- **Less when it matters**: half as much while someone talks, and none where one reads (any section but the Studio, or with a panel over it).
+- **It rests**: after a minute and a half without anybody doing anything, with less motion asked for, without the decor, and in Low (`graphics.md`).
 
-- The demo's room opens empty: you join alone, and the room's point (a team, and Sophia among them) is never seen
-  unless the address asks for people.
-- Asked in, Sophia listens and says nothing: «Sophia is speaking» is never seen with her words, though the stage shows
-  captions as Meet does.
+| | From | What |
+| --- | --- | --- |
+| The leaves of the garden | Medium | the crowns go with the wind, more the higher they are, and each leaf a little by itself |
+| The light of the window | High | a cloud goes over now and then |
 
-## What changes (the demo's fixture only)
-
-- **The team is there:** Marco and Lucía, the project's people, are in the demo's room unless `people=` says
-  otherwise.
-- **Sophia's first words, captioned:** asked in, she says where the project stands, from its own report, and asks
-  where to start: «I’m here. Twelve of the fourteen pilot teams are still active; the two that left both changed their
-  admin in week three. Where do you want to start?», her words coming in as she says them. Then Marco takes the floor
-  (only the floor's holder is captioned, CX-0019) and asks aloud: «With the two that left. What would have kept
-  them?», and she listens to him.
-- **Her presses still stop her:** «Stop speaking» cuts her line, «End» ends the scene; a line under way ends cut off,
-  and nothing more is said after either.
-- Without the demo, nothing changes: no one is in the room unless asked, and she says nothing.
-
-## Checks (written first)
-
-- In the demo, Marco and Lucía are in the room on joining, with no `people=`.
-- Asked in, her line shows on the stage under her name, then Marco's under his, and she ends listening to him.
-- «Stop speaking» during her line: it ends cut off, no more of her words, and Marco's line never comes.
-- Without the demo, asked in, no caption is shown (`room-honest.spec.ts` keeps its checks).
+They are moved by the card and drawn some twenty times a second. Measured in the garden at 1440 × 900 with nobody talking: 21 drawings a second, and 5 % of the
+page's own thread where without them it is 2 %. Of the picture only the leaves change.

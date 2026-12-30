@@ -436,6 +436,7 @@ interface Moment {
   moved: boolean
   /** How much the table gives back, 0…2 (finish.ts). */
   gives?: number
+  air?: readonly [number, number]
   /** The way she is on, or came by. */
   way: Way | null
   now: number
@@ -548,6 +549,7 @@ function frameAt(m: Moment): Frame {
     // Where she has come to a place her orb is the page's own (world/lamp.ts): only its light on the room is drawn.
     paged: m.lamp?.whole === true,
     gives: m.gives ?? 1,
+    airs: m.air ?? NO_AIR,
     time: m.time,
     dusk: lights.value('dusk', now)[0] ?? 0,
     pieces: pieces.filter((s) => s.kind !== KINDS.sheets).flatMap((s) => pieceFours(s, of(s), leaves, borne(s))),
@@ -614,6 +616,8 @@ interface Run {
   finish: Finish
   /** How far the table has come to give back what it does then, and how it goes while something moves (watch.ts). */
   gives: Going
+  /** How much its leaves stir, and the light of its window. */
+  air: Going
   watch: Watch
   /** How the card is was told. */
   isTold: boolean
@@ -673,9 +677,10 @@ const LIVES = { looked: 60, until: 90_000 }
 const MOST_LATE = 50
 
 /** Light goes on in it while there is someone to see it, on a card that keeps up. In the Studio's room only people do. */
-function lives({ met, sharp, crowd, hall, finish }: Run, now: number): boolean {
+function lives(run: Run, now: number): boolean {
+  const { met, sharp, crowd, hall, finish } = run
   if (calm()) return false
-  if (hall.speaks()) return true
+  if (hall.speaks() || airOf(run, now)[0] > 0) return true
   if (!finish.lives || hall.whole(now)) return false
   // While she works on something her light goes over it.
   if (hall.marks.lives()) return true
@@ -711,6 +716,24 @@ function givesNow(run: Run, now: number): number {
   return at(valueAt(run.gives, now), 0)
 }
 
+/** What stirs by itself (docs/plans/room-alive.md): from one's own seat, and never over what is read; half as much while someone talks; and it rests once
+ * nobody has done anything for a while. It comes and goes slowly: nobody sees it begin. */
+const AIR = { comes: 2600, each: 48, talked: 0.5 }
+const NO_AIR = [0, 0] as const
+function airsTo({ finish, hall, met, seen }: Run, now: number): number {
+  const has = finish.airs === 2 || (finish.airs === 1 && hall.isGreen())
+  const isSeen = seen?.hall.own === true && now - met < LIVES.until
+  if (!has || !isSeen || calm() || isClear()) return 0
+  return hall.speaks() ? AIR.talked : 1
+}
+function airOf(run: Run, now: number): readonly [number, number] {
+  const { finish } = run
+  const to = airsTo(run, now)
+  run.air = headFor(run.air, [to], now, calm() ? 0 : AIR.comes)
+  const is = at(valueAt(run.air, now), 0)
+  return is < 0.002 && to === 0 ? NO_AIR : [Math.max(is, 0.002), finish.airs === 2 ? is : 0]
+}
+
 /** How the card is, as soon as that is known: it is said once. */
 function tellCard(run: Run) {
   const card = run.paint.card()
@@ -735,7 +758,9 @@ function drawIt(run: Run) {
   const people = run.crowd.shine(now, Math.min(MOST_LATE, now - run.drawn) / 1000)
   const hall = run.hall.shows(now, run.lamp?.loud ?? 0, { c: m.look, view: m.view, lamp: orbAt(m) })
   tellRoom(run, hall, m)
-  run.more = run.paint.draw(frameAt({ ...m, people, hall, gives: givesNow(run, now), moved: run.moved || going }))
+  run.more = run.paint.draw(
+    frameAt({ ...m, people, hall, gives: givesNow(run, now), air: airOf(run, now), moved: run.moved || going }),
+  )
   // One more after the last step: where it came to rest.
   run.moved = going
   run.drawn = now
@@ -767,7 +792,8 @@ const EACH = 5
 function eachFor(run: Run, now: number): number {
   if (goesOn(run, now)) return EACH
   if (now - run.looked < LIVES.looked) return LIVES.looked
-  return run.finish.each
+  // What only stirs is slow: twenty times a second there is nothing of it to be seen between one and the next.
+  return run.hall.speaks() || at(valueAt(run.air, now), 0) === 0 ? run.finish.each : Math.max(run.finish.each, AIR.each)
 }
 
 function wake(run: Run) {
@@ -1013,6 +1039,7 @@ const runOf = (paint: Painter): Run => ({
   mind: new Mind(),
   finish: finishOf(levelNow(), false),
   gives: still([finishOf(levelNow(), false).gives]),
+  air: still([0]),
   watch: WATCH,
   isTold: false,
   time: 0,

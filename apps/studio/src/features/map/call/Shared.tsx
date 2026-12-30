@@ -1,6 +1,6 @@
 // All that is shared with everyone, on the wall of the room (OnTheWall.tsx): the one that is looked at on the board, and the others beside it; and
 // what has just ended, on its way back to whoever shared it.
-import { useCallback, useEffect, useState, type ComponentProps, type RefObject } from 'react'
+import { useCallback, useEffect, useState, type ComponentProps, type RefObject, useSyncExternalStore } from 'react'
 import { shortName, type RoomParticipant } from '../../voice/room-view.ts'
 import type { VideoFeed } from '../../voice/livekit-room.ts'
 import type { Size } from '../set/ink.ts'
@@ -74,6 +74,7 @@ function Screens({ shares, shown, size, common }: Omit<Props, 'stage'> & { commo
   const { screen, others } = shown.screens
   const all = [screen, ...others].filter((f): f is VideoFeed => f !== undefined)
   const { hung, gone } = useHung(all, shares.people)
+  const points = useSyncExternalStore(shares.points.listen, shares.points.now)
   const beside = all.filter((f) => f !== screen || looks === 'aside')
   return hung.map(({ feed, person }) => {
     const [over, first] = [!all.includes(feed), feed === screen]
@@ -92,7 +93,7 @@ function Screens({ shares, shown, size, common }: Omit<Props, 'stage'> & { commo
         at={(shape) => (main || over ? onBoardAt(shape, size) : besideAt(shape, Math.max(0, beside.indexOf(feed))))}
         onGone={() => gone(feed)}
         weak={person?.weak === true}
-        points={pointsOn(shares.points, shares.people, feed.identity)}
+        points={pointsOn(points, shares.people, feed.identity)}
         onPress={opened && !shares.point ? null : press}
         onShape={main ? onShape : nothing}
       />

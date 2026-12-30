@@ -213,6 +213,8 @@ export interface HallNow {
   eye: Place3
   /** How much the table gives back, 0…2 (finish.ts). */
   gives: number
+  /** How much its leaves stir, and the light of its window (finish.ts). */
+  airs: readonly [number, number]
 }
 
 /** After the room's own pictures and the page on its board. */
@@ -271,6 +273,12 @@ function partsOf(office: Office, roofed: boolean): readonly { of: Building; part
     ...(roofed ? [{ ...own, part: 'ceiling' as const, tint: plain }] : []),
   ]
 }
+
+/** Of all the rooms the garden has leaves, and they are part of its building. */
+const stirs = (of: Building, part: Layer, [leaves, light]: HallNow['airs']): [number, number] => [
+  of === 'garden' && part === 'building' ? leaves : 0,
+  light,
+]
 
 /** How far from her light the paper has come, in metres, and how much light is on its edge: none once all of it is one or other. */
 const edgeAt = (n: number) => Math.min(1, Math.max(0, n / 0.05))
@@ -383,7 +391,7 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
         }
     },
     /** The program is in use, and knows the camera and Sophia's colours. */
-    room: ({ shown, evening, dark, eye, gives }: HallNow) => {
+    room: ({ shown, evening, dark, eye, gives, airs }: HallNow) => {
       page.lend(room)
       gl.uniform1f(room.at('u_gives_back'), gives)
       dress(gl, room, shown)
@@ -405,6 +413,7 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
           lend(gl, room, made.pictures)
           lendWall(gl, room, made.wall, part === 'building')
           gl.uniform1f(room.at('u_seats'), part === 'chairs' ? 1 : 0)
+          gl.uniform2f(room.at('u_airs'), ...stirs(of, part, airs))
           gl.uniform4f(room.at('u_tint'), ...tint, part === 'building' ? 1 : 0)
           made.draw(part)
         }

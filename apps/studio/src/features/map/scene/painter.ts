@@ -50,6 +50,8 @@ export interface Frame {
   paged: boolean
   /** How much its table gives back, 0…2 (finish.ts): from her light outwards, as that changes. */
   gives: number
+  /** How much the room's leaves stir, and the light of its window, 0…1. */
+  airs: readonly [number, number]
   /** The Studio's room (hall.ts); null everywhere else. */
   hall: HallShown | null
   /** How far it is into the night, 0…1; and what is in its sky. */
@@ -183,7 +185,14 @@ const OUTSIDE: Record<'day' | 'night' | 'dark', Colour> = {
 /** The Studio's room, and once it is there nothing of the floor under it. */
 function drawHall(d: Drawing, shown: HallShown) {
   const { gl, on, f, palette } = d
-  const now = { shown, evening: d.hour.evening, dark: f.night, eye: eyeIn(shown.lie, f.look, f.view), gives: f.gives }
+  const now = {
+    shown,
+    evening: d.hour.evening,
+    dark: f.night,
+    eye: eyeIn(shown.lie, f.look, f.view),
+    gives: f.gives,
+    airs: f.airs,
+  }
   gl.enable(gl.DEPTH_TEST)
   if (shown.rooms) {
     shared(d, on.shell)

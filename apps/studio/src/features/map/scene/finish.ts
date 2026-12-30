@@ -16,6 +16,8 @@ export interface Finish {
   /** Between one drawing and the next of what only lives, in milliseconds; and whether it does with nobody speaking. */
   each: number
   lives: boolean
+  /** What stirs by itself in the room: nothing; the leaves; or the light of the window too. */
+  airs: 0 | 1 | 2
   /** How finely the light on what stands on the table is worked out. */
   light: Fineness
 }
@@ -29,6 +31,7 @@ const MEDIUM: Finish = {
   gives: 1,
   each: 30,
   lives: true,
+  airs: 1,
   light: { places: 900_000, turns: 96, each: 1 },
 }
 const LOW: Finish = {
@@ -40,12 +43,13 @@ const LOW: Finish = {
   gives: 0,
   each: 66,
   lives: false,
+  airs: 0,
   light: { places: 160_000, turns: 40, each: 4 },
 }
 const AS: Readonly<Record<Level, Finish>> = {
   low: LOW,
   medium: MEDIUM,
-  high: { ...MEDIUM, least: 1, asks: 2, gives: 2, each: 14 },
+  high: { ...MEDIUM, least: 1, asks: 2, gives: 2, each: 14, airs: 2 },
 }
 /** On a card that was slow from the first a stair is better than a page that waits, at rest too. */
 const SPARED: Finish = { ...LOW, most: 1, moves: 1 }

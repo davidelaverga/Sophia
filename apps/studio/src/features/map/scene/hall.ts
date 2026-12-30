@@ -586,6 +586,8 @@ export function hallOn() {
       Object.values(comes.now()).some((g) => moving(g, now) || g.began > now),
     /** It covers the room behind it. */
     whole: (now: number) => at !== null && whole(comes.now().there, now) > 0.999,
+    /** It has leaves that stir. */
+    isGreen: () => at?.office.building === 'garden',
     /** `loud` is how loud she is, 0…1; `look`, how the map is looked at, and where in the window she is. */
     shows: (now: number, loud: number, look: Looked): HallShown | null => {
       const is = whole(comes.now().there, now)

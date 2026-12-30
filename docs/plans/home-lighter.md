@@ -8,6 +8,7 @@ card is drawn. By static imports, from the signed-in app: 782 modules (4.8 MB of
 - **A project's screen** is a chunk of its own (`app/project-part.ts`), had as soon as Home is quiet, so a press finds it here; at a project's own address it
   comes beside the signed-in app and not after it (`signed-in-load.ts`). Not on a connection that asks to save data.
 - **The catalog of native resources** comes only where the build reads it.
+- **Sentry**, where a build has crash reports on: only the four things they use of it, and not the recording of sessions.
 
 And what it draws takes less:
 

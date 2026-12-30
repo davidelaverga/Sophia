@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Snapshot } from '@sophia/contracts'
 import type { VideoFeed } from '../../voice/livekit-room.ts'
+import type { PointsNow } from '../../voice/people-kept.ts'
 import type { Point } from '../../voice/point-signal.ts'
 import { shortName, type RoomParticipant } from '../../voice/room-view.ts'
 import { choose, useScreens, type Screens } from '../../voice/screens.ts'
@@ -16,7 +17,7 @@ import { KEYS, onBoardAt, shownOn, type Looks, type Under } from './shown.ts'
 export interface Shares {
   people: readonly RoomParticipant[]
   feeds: readonly VideoFeed[]
-  points: ReadonlyMap<string, Point>
+  points: PointsNow
   /** This person points there; null where nobody would be told of it (a guest's token says nothing to the room). */
   point: ((at: Point | null) => void) | null
   /** This person stops sharing theirs. */

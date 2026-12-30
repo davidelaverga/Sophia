@@ -74,7 +74,33 @@ void main() {
 const GIVEN = `
 float givenAt(float off, float how) { return smoothstep(0.0, 1.0, clamp(how * 3.0 - off, 0.0, 1.0)); }`
 
-export const HALL_VERTEX = `${HEAD}${SEEN}${LAY}
+/** The leaves of the garden stir (docs/plans/room-alive.md): the crowns together, a hand's breadth at the most and more the higher they are, and each leaf a
+ * little by itself. They are told by where in the room's pictures they are (tools/room-set/looks.py), and each by its own few dots there. */
+const STIRS = `
+uniform vec2 u_airs;
+uniform float u_time3;
+vec3 stirred(vec3 p, vec2 at) {
+  if (u_airs.x <= 0.0) return p;
+  vec2 px = at * 2048.0, cell = vec2(0.0);
+  float high = 0.0;
+  if (px.x > 1792.0 && px.y > 608.0 && px.y < 1022.0) {
+    float one = floor((px.y - 608.0) / 138.0);
+    cell = (px - vec2(1792.0, 642.0 + 138.0 * one)) / vec2(256.0, 102.0);
+    if (cell.y < 0.0) return p;
+    cell = floor(cell * 22.0) + one * 31.0;
+    high = clamp((p.z - 0.5) / 1.6, 0.0, 1.0);
+  } else if (px.x > 1024.0 && px.x < 1660.0 && px.y > 1432.0 && px.y < 1528.0) {
+    vec2 one = floor((px - vec2(1024.0, 1432.0)) / vec2(106.0, 48.0));
+    cell = floor((px - vec2(1024.0, 1432.0) - one * vec2(106.0, 48.0)) / vec2(104.0, 46.0) * 11.0) + one * 17.0;
+    high = clamp(p.z, 0.0, 1.0);
+  } else return p;
+  float t = u_time3, own = dot(cell, vec2(1.7, 2.9));
+  float wind = (0.6 * sin(t * 0.78 + p.x * 0.6) + 0.4 * sin(t * 0.47 + 1.7 + p.y * 0.5)) * (0.55 + 0.45 * sin(t * 0.19));
+  p.xy += vec2(0.8, 0.6) * wind * pow(high, 1.4) * 0.03 * u_airs.x;
+  return p + vec3(sin(t * 2.1 + own), cos(t * 1.7 + own * 1.3), sin(t * 1.9 + own * 0.7)) * 0.007 * high * u_airs.x;
+}`
+
+export const HALL_VERTEX = `${HEAD}${SEEN}${LAY}${STIRS}
 layout(location = 0) in vec3 a_at;
 layout(location = 1) in vec2 a_in;
 uniform float u_open;
@@ -122,7 +148,7 @@ vec3 tucked(vec3 p) {
   return vec3(p.xy - its.xy * its.z * ${String(TUCKED)}, p.z - its.w * 1.2);
 }
 void main() {
-  v_at = tucked((a_at * 2.0 - 1.0) * float(${String(REACH)}));
+  v_at = stirred(tucked((a_at * 2.0 - 1.0) * float(${String(REACH)})), a_in);
   v_in = a_in;
   v_wall = 0.0;
   vec4 hangs = spot(laid(vec3(0.0, 0.0, 3.0)));
@@ -173,6 +199,7 @@ uniform float u_ink;
 uniform float u_bar;
 uniform vec2 u_size;
 uniform float u_px;
+uniform vec2 u_airs;
 uniform vec3 u_sophia;
 uniform vec3 u_you;
 /** The eye, and her light, in the room's own metres. */
@@ -318,6 +345,11 @@ void main() {
     light += her * hue * u_away * 0.55 / (0.32 + dot(by, by) * 1.5);
   }
   light *= 1.0 - 0.62 * under;
+  // By day a cloud goes over, now and then: what the window lights is a little less lit and a little more, slowly, and never what is written.
+  if (u_airs.y > 0.0 && !round_it) {
+    float cloud = 0.6 * sin(v_at.x * 0.5 + v_at.y * 0.35 + u_time3 * 0.23) + 0.4 * sin(v_at.y * 0.8 - u_time3 * 0.14 + 2.0);
+    light *= 1.0 + 0.085 * cloud * smoothstep(0.3, 0.7, day.g) * u_airs.y * (1.0 - u_dark) * (1.0 - u_reads);
+  }
   // Under the ceiling there is always some more of it: the page's own bar is read against that wall.
   light *= 1.0 + 0.5 * (1.0 - u_dark) * smoothstep(2.7, 3.5, v_at.z);
   // At night that wall is dark, for the same: the lamps light what one is at.

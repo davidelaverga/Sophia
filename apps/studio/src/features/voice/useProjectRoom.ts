@@ -1,3 +1,4 @@
+import { keptPeople, pointsNow, type People, type PointsNow } from './people-kept.ts'
 import type { ChatInput } from '@sophia/contracts/room-chat'
 import type { CaptionTurn } from '../conversation/captions.ts'
 import { arrivals, type ChatNoticeItem, type ChatTurn } from '../conversation/chat-view.ts'
@@ -140,7 +141,7 @@ export interface ProjectRoom {
    */
   setHand: (raised: boolean) => void
   /** Where each person points on a shared screen, by identity (point-signal.ts); and this person, there or no more. */
-  points: ReadonlyMap<string, Point>
+  points: PointsNow
   point: (at: Point | null) => void
   /** How loud each other person is here alone, by identity, full when not listed (people-volume.md). */
   volumes: ReadonlyMap<string, Level>
@@ -156,14 +157,7 @@ export interface ProjectRoom {
   putSoundNoticeAway: () => void
 }
 
-interface People {
-  participants: RoomParticipant[]
-  points: ReadonlyMap<string, Point>
-  feeds: VideoFeed[]
-  sophia: SophiaSignal | null
-  audioBlocked: boolean
-}
-const NOBODY: People = { participants: [], feeds: [], points: new Map(), sophia: null, audioBlocked: false }
+const NOBODY: People = { participants: [], feeds: [], sophia: null, audioBlocked: false }
 
 /** How this person gets a room token: as a member of the project, or as a guest the lobby admitted. */
 export type IssueToken = () => Promise<RoomToken>
@@ -869,7 +863,6 @@ const peopleOf = (c: RoomConnection | null): People =>
     ? {
         participants: c.participants(),
         feeds: c.feeds(),
-        points: c.points(),
         sophia: c.sophia(),
         audioBlocked: c.audioBlocked(),
       }
@@ -888,22 +881,37 @@ function useNewsWaits(inCall: boolean): void {
   useEffect(() => (inCall ? newVersion.holdWhile() : undefined), [inCall])
 }
 
+/** Who the call shows, and where they point. As it was where nothing changed: then nothing is drawn again (people-kept.ts). */
+function usePeople(calls: { current: RoomConnection | null }) {
+  const [people, setPeople] = useState<People>(NOBODY)
+  const [points] = useState(pointsNow)
+  const refresh = () => {
+    setPeople((was) => keptPeople(was, peopleOf(calls.current)))
+    points.is(calls.current?.points() ?? NO_POINTS)
+  }
+  const nobody = () => {
+    setPeople(NOBODY)
+    points.is(NO_POINTS)
+  }
+  return { people, points, refresh, nobody }
+}
+const NO_POINTS = new Map<string, never>()
+
 export function useRoomConnection(issue: IssueToken | null): ProjectRoom {
   const [calls] = useState(() => new CallFence<RoomConnection>())
   const [status, setStatus] = useState<DockStatus>('idle')
   const joining = useRef<Promise<boolean> | null>(null)
   const { error, setError, rest, joinOnline } = useRoomNote(() => calls.current !== null || joining.current !== null)
-  const [people, setPeople] = useState<People>(NOBODY)
+  const { people, points, refresh, nobody } = usePeople(calls)
 
   useEffect(() => () => void calls.end(), [calls])
 
-  const refresh = () => setPeople(peopleOf(calls.current))
   const { clearNote, arrive, silence, hostStopped, ...devices } = useDevices(calls, refresh)
   const { choices, resetChoices } = useCallChoices(calls)
   const typedChat = useConversation(calls, silence)
 
   const reset = () => {
-    setPeople(NOBODY)
+    nobody()
     clearNote()
     resetChoices()
   }
@@ -939,6 +947,7 @@ export function useRoomConnection(issue: IssueToken | null): ProjectRoom {
     ...joined,
     join,
     ...people,
+    points,
     ...devices,
     switchDevice: tellingCamera(devices.switchDevice, joined.liveSince),
     ...choices,

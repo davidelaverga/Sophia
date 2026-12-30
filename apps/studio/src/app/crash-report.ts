@@ -2,7 +2,7 @@
 // (VITE_SENTRY_DSN), and nothing at all where it doesn't. Sentry loads on its own chunk, after the Studio has started,
 // with no default personal data, no performance tracing and no replay; every event and breadcrumb passes through
 // crash-scrub.ts first.
-import type * as SentryApi from '@sentry/react'
+import type * as SentryApi from './crash-sentry-used.ts'
 import { CRASH_DSN } from './crash-dsn.ts'
 import { loadSentry } from './crash-sentry.ts'
 import { scrubBreadcrumb, scrubEvent } from './crash-scrub.ts'
