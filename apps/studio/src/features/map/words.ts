@@ -56,7 +56,9 @@ export const threadTo = (from: Edge, at: { x: number; y: number }, off: Off) => 
 
 export interface Words {
   /** The camera is here now. */
-  look: (c: Camera, view: View) => void
+  /** `nears`: how near it is to come, while it is on its way into a section: what is written is out of sight until it is all but there, and has that
+   * size from the first (docs/plans/no-catch.md). */
+  look: (c: Camera, view: View, nears?: number) => void
   /** Something may have been given another place, or be new. */
   follow: () => void
   stop: () => void
@@ -217,7 +219,7 @@ function writeOn(el: HTMLElement, going: Going, { lie, k, now }: { lie: Lie; k: 
 export function wordsOn(stage: HTMLElement): Words {
   const goingOf = goings(stage)
   let last: { c: Camera; view: View } | null = null
-  let k = 0
+  let [k, said] = [0, 0]
   let frame = 0
 
   /** Writes them all, and says whether any is still on its way. */
@@ -249,15 +251,16 @@ export function wordsOn(stage: HTMLElement): Words {
   }
   const quiet = onStrike(wake)
   return {
-    look: (c, view) => {
+    look: (c, view, nears = c.k) => {
       last = { c, view }
-      // What fades or grows with nearness reads this; a move that comes no nearer leaves it.
-      if (c.k !== k) {
-        stage.style.setProperty('--k', short(c.k))
-        stage.toggleAttribute('data-afar', c.k < UNREAD)
-        stage.toggleAttribute('data-small', c.k < SMALL)
-        stage.toggleAttribute('data-tiny', c.k < TINY)
+      // What fades or grows with nearness reads this, and with it all that is on the stage is worked out again; a move that comes no nearer leaves it.
+      if (nears !== said) {
+        stage.style.setProperty('--k', short(nears))
+        stage.toggleAttribute('data-afar', nears < UNREAD)
+        stage.toggleAttribute('data-small', nears < SMALL)
+        stage.toggleAttribute('data-tiny', nears < TINY)
       }
+      said = nears
       k = c.k
       if (put()) wake()
     },

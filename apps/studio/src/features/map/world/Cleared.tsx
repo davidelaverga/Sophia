@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { noRoom, useWorld } from './world.ts'
 
-const NOTHING = { solids: [], arcs: [], light: null, busy: false, named: false, words: [] }
+const NOTHING = { solids: [], arcs: [], light: null, busy: false, named: false, words: () => [] }
 
 export default function Cleared(): null {
   const world = useWorld()

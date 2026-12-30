@@ -569,10 +569,12 @@ function AtTheTable(props: Props & RoomParts & { account: string }) {
   )
 }
 
+/** A guest has no account, nor a figure of their own. */
+const accountIn = (identity: Props['identity']) => (identity.role === 'guest' ? '' : accountOf(identity))
+
 export function RoomStage(props: Props) {
   const { room, snapshot, projectId, identity, corner, captions, presented, showing } = props
-  const stage = useRef<HTMLElement>(null)
-  const light = useRef<SophiaLightHandle>(null)
+  const [stage, light] = [useRef<HTMLElement>(null), useRef<SophiaLightHandle>(null)]
   const { people, holder, floor, mode, faces, running, sophia, doing, layout, live } = useStageModel(props)
   const geometry = useStageGeometry(stage, floor.holder?.present ? floor.holder.identity : null, mode, layout)
   const passed = useFloorHandoff(stage, light, holder)
@@ -582,14 +584,14 @@ export function RoomStage(props: Props) {
   const back = useReloadOffer(projectId, identity, room)
   useRoomKeys(room, back)
   const stays = useStays({ projectId, identity, snapshot, floor, since: calledSince(room) })
-  // A guest has no account, nor a figure of their own.
-  const account = identity.role === 'guest' ? '' : accountOf(identity)
+  const account = accountIn(identity)
   return (
     <Account.Provider value={account}>
       <Stays.Provider value={stays}>
         <section
           ref={stage}
           className="room-stage"
+          data-ledge={DOCK.said ? '' : undefined}
           inert={props.inert}
           data-mode={mode}
           data-conversation-mode={conversationMode(room)}

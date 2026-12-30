@@ -89,6 +89,8 @@ function readAs({ stage, of: { line } }: Under, main: HTMLElement, step: number,
     right,
   }
 }
+/** What goes aside with it. It is told only to that: on the stage all of the section would be worked out again for it. */
+const standsAside = (main: HTMLElement): HTMLElement => main.closest<HTMLElement>('.dock-wrap') ?? main
 /** All of it on one line (foot-fit.ts), told to the page's sheets by what has given way and how far its middle goes. On a phone it is
  * more than one, and the dock has its own (useDockFit.ts). */
 function fitted(under: Under): void {
@@ -98,14 +100,14 @@ function fitted(under: Under): void {
   if (stage.clientWidth <= PHONE) {
     delete stage.dataset.folds
     stage.removeAttribute('data-up')
-    stage.style.removeProperty('--foot-shift')
+    standsAside(main).style.removeProperty('--foot-shift')
     if (of === ROOM) fitDock(main, stage)
     return
   }
   const steps = of.line.folds.length
   const low = firstThatFits(steps, (step) => readAs(under, main, step, false))
   const is = low ?? firstThatFits(steps, (step) => readAs(under, main, step, true))
-  stage.style.setProperty('--foot-shift', `${(is?.shift ?? 0).toFixed(1)}px`)
+  standsAside(main).style.setProperty('--foot-shift', `${(is?.shift ?? 0).toFixed(1)}px`)
 }
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -130,13 +132,46 @@ interface Under {
   of: Foot
 }
 
-/** The ledge itself, and what isn't in its row; null without a dock. */
-function lay({ stage, of }: Under, parts: Parts, from: DOMRect, here: Set<unknown>): Part | null {
+/** What stands on it, and what each of those is in, where that is one of them too. */
+interface Stands {
+  el: HTMLElement
+  part: Part | null
+  group: Part | null
+}
+/** All of it as the page has it, read together before anything is written: each time something is asked of a page that was written on since, all of the
+ * page is worked out again (docs/plans/no-catch.md). */
+interface Seen {
+  from: DOMRect
+  dock: Part | null
+  groups: readonly Part[]
+  outs: readonly (readonly [Element, Part])[]
+  over: Part | null
+}
+function standing({ stage, of }: Under, from: DOMRect): Stands[] {
+  const all = [of.main, ...of.on].join()
+  return [...stage.querySelectorAll<HTMLElement>(all)].map((el) => {
+    const within = el.parentElement?.closest(all)
+    return { el, part: partOf(el, from), group: within ? partOf(within, from) : null }
+  })
+}
+function seenOn({ stage, of }: Under, from: DOMRect, hand: Hand | null): Seen {
   const dock = stage.querySelector(of.main)
-  const at = dock && partOf(dock, from)
+  return {
+    from,
+    dock: dock && partOf(dock, from),
+    groups: of.on.flatMap((on) => [...stage.querySelectorAll(on)]).flatMap((el) => partOf(el, from) ?? []),
+    outs: [...document.querySelectorAll(of.out)].flatMap((el) => {
+      const part = partOf(el, from)
+      return part ? [[el, part] as const] : []
+    }),
+    over: hand?.over ? partOf(hand.over, from) : null,
+  }
+}
+
+/** The ledge itself, and what isn't in its row; null without a dock. */
+function lay({ from, dock: at, groups }: Seen, parts: Parts, here: Set<unknown>): Part | null {
   if (!at) return null
   const phone = from.width <= PHONE
-  const groups = of.on.flatMap((on) => [...stage.querySelectorAll(on)]).flatMap((el) => partOf(el, from) ?? [])
   const { on, off } = rowOf(at, groups, phone)
   const is = round(on, SIZES.around, phone ? SIZES.phone : SIZES.round) ?? at
   here.add('ledge')
@@ -154,13 +189,9 @@ function lay({ stage, of }: Under, parts: Parts, from: DOMRect, here: Set<unknow
  * What stands on it is seen as far as it has come, as what comes out of it is: the surface goes to its place on a spring, and nothing of the foot is ever
  * seen off the foot. Up and down, what is over a press (its menu, its tip) isn't cut.
  */
-function uncovers({ stage, of }: Under, parts: Parts, from: DOMRect): void {
+function uncovers(stands: readonly Stands[], parts: Parts): void {
   const is = parts.now()
-  const all = [of.main, ...of.on].join()
-  for (const el of stage.querySelectorAll<HTMLElement>(all)) {
-    const part = partOf(el, from)
-    const within = el.parentElement?.closest(all)
-    const group = within && partOf(within, from)
+  for (const { el, part, group } of stands) {
     // What is in one of them goes with it, but for what stands over it.
     const over = part && !(group && part.y + part.h > group.y + 1) ? beyondOf(part, is) : null
     if (!over) {
@@ -183,19 +214,17 @@ function tellsEnds(is: Part, from: DOMRect): void {
 }
 
 /** Everything as it is on the page now: `goo` is what melts into one, `light` what lies on that. */
-function measure(under: Under, goo: HTMLElement, parts: Parts, glide: Parts, hand: Hand | null): Part | null {
-  const from = goo.getBoundingClientRect()
+function measure(seen: Seen, parts: Parts, glide: Parts, hand: Hand | null): Part | null {
+  const { from, outs, over } = seen
   const here = new Set<unknown>()
-  const is = lay(under, parts, from, here)
+  const is = lay(seen, parts, here)
   if (!is) {
     parts.keep(here, (p) => p)
     glide.keep(here, (p) => p)
     return null
   }
   tellsEnds(is, from)
-  for (const el of document.querySelectorAll(under.of.out)) {
-    const out = partOf(el, from)
-    if (!out) continue
+  for (const [el, out] of outs) {
     here.add(el)
     parts.be(el, rooted(out, is), inLedge(out, is))
   }
@@ -205,7 +234,6 @@ function measure(under: Under, goo: HTMLElement, parts: Parts, glide: Parts, han
     parts.be('hand', swell, { ...swell, y: is.y + is.h / 4 })
   }
   parts.keep(here, (p) => inLedge(p, is))
-  const over = hand?.over ? partOf(hand.over, from) : null
   if (over) glide.be('over', over, over, 'ledge-over')
   glide.keep(new Set(over ? ['over'] : []), (p) => p)
   return is
@@ -217,9 +245,11 @@ const onIt = ({ x, y, w, h }: Part, at: { x: number; y: number }) =>
 /** Told whenever anything of it may be elsewhere. */
 function watch(under: Under, goo: HTMLElement, again: () => void, atOnce: () => void): () => void {
   const { stage, of } = under
-  // Before anything of it is drawn: it is never seen on two lines, nor over what is beside it.
+  // Before anything of it is drawn: it is never seen on two lines, nor over what is beside it. As it is first told it was fitted just now.
+  let first = true
   const sizes = new ResizeObserver(() => {
-    fitted(under)
+    if (!first) fitted(under)
+    first = false
     again()
   })
   // Whatever comes to be on it later is a part of it from then on: it is fitted again as that comes.
@@ -249,29 +279,22 @@ function watch(under: Under, goo: HTMLElement, again: () => void, atOnce: () => 
   }
 }
 
-function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void {
-  const { stage, of } = under
-  const [parts, glide] = [partsIn(goo), partsIn(light)]
-  const now = { frame: 0, last: 0, dirty: true, hand: null as Hand | null, ledge: null as Part | null }
-  const step = (at: number) => {
-    now.frame = 0
-    if (now.dirty) now.ledge = measure(under, goo, parts, glide, now.hand)
-    now.dirty = false
-    const seconds = now.last === 0 ? 1 / 60 : (at - now.last) / 1000
-    const moves = [parts, glide].map((all) => all.step(seconds, calm())).some(Boolean)
-    uncovers(under, parts, goo.getBoundingClientRect())
-    now.last = moves ? at : 0
-    if (moves) now.frame = requestAnimationFrame(step)
-  }
-  const again = () => {
-    now.dirty = true
-    if (now.frame === 0) now.frame = requestAnimationFrame(step)
-  }
-  const atOnce = () => {
-    now.ledge = measure(under, goo, parts, glide, now.hand)
-    uncovers(under, parts, goo.getBoundingClientRect())
-    again()
-  }
+/** How it is: what of it is still to be drawn, where the hand is on it, and where it was the last time it was read. */
+interface Now {
+  frame: number
+  last: number
+  dirty: boolean
+  hand: Hand | null
+  ledge: Part | null
+  from: DOMRect | null
+  /** What colour it was then. */
+  paper: string
+}
+const paperOf = (goo: HTMLElement) =>
+  goo.firstElementChild ? getComputedStyle(goo.firstElementChild).backgroundColor : ''
+
+/** It swells under the hand, and is told what of it that is over. */
+function underHand({ stage, of }: Under, goo: HTMLElement, now: Now, again: () => void): () => void {
   /** What was pressed is done with: its tip isn't there again until the hand goes on. */
   let pressed: { x: number; y: number } | null = null
   const still = (e: PointerEvent) => {
@@ -281,7 +304,7 @@ function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void
   }
   const move = (e: PointerEvent) => {
     still(e)
-    const { left, top } = goo.getBoundingClientRect()
+    const { left, top } = now.from ?? goo.getBoundingClientRect()
     const at = { x: e.clientX - left, y: e.clientY - top }
     const on = now.ledge !== null && e.pointerType === 'mouse' && onIt(now.ledge, at)
     if (!on && !now.hand) return
@@ -289,26 +312,65 @@ function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void
     now.hand = on ? { x: at.x, over, down: e.buttons > 0 } : null
     again()
   }
-  const quiet = watch(under, goo, again, atOnce)
   const ways = ['pointermove', 'pointerdown', 'pointerup'] as const
   for (const way of ways) window.addEventListener(way, move, { passive: true })
-  stage.setAttribute(of.mark, '')
+  return () => {
+    stage.removeAttribute('data-pressed')
+    for (const way of ways) window.removeEventListener(way, move)
+  }
+}
+
+function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void {
+  const { stage, of } = under
+  const [parts, glide] = [partsIn(goo), partsIn(light)]
+  const now: Now = { frame: 0, last: 0, dirty: true, hand: null, ledge: null, from: null, paper: '' }
+  const reads = () => {
+    const from = goo.getBoundingClientRect()
+    now.from = from
+    now.paper = paperOf(goo)
+    return { from, stands: standing(under, from) }
+  }
+  const step = (at: number) => {
+    now.frame = 0
+    const { from, stands } = reads()
+    if (now.dirty) now.ledge = measure(seenOn(under, from, now.hand), parts, glide, now.hand)
+    now.dirty = false
+    const seconds = now.last === 0 ? 1 / 60 : (at - now.last) / 1000
+    const moves = [parts, glide].map((all) => all.step(seconds, calm())).some(Boolean)
+    uncovers(stands, parts)
+    now.last = moves ? at : 0
+    if (moves) now.frame = requestAnimationFrame(step)
+  }
+  const again = () => {
+    now.dirty = true
+    if (now.frame === 0) now.frame = requestAnimationFrame(step)
+  }
+  const atOnce = () => {
+    const { from, stands } = reads()
+    now.ledge = measure(seenOn(under, from, now.hand), parts, glide, now.hand)
+    uncovers(stands, parts)
+    again()
+  }
+  const quiet = watch(under, goo, again, atOnce)
+  const letGo = underHand(under, goo, now, again)
+  // Drawn with it where that is known (RoomStage.tsx): put there afterwards, the page is worked out once more for it.
+  if (!stage.hasAttribute(of.mark)) stage.setAttribute(of.mark, '')
   stage.toggleAttribute('data-goes-on', goesOn())
   fitted(under)
-  void document.fonts.ready.then(() => fitted(under))
+  if (document.fonts.status !== 'loaded') void document.fonts.ready.then(() => fitted(under))
   // Before it is seen: what the last one left is over it until then.
   atOnce()
   return () => {
-    const from = goo.getBoundingClientRect()
-    if (now.ledge && goo.parentElement)
-      leave(goo.parentElement, { ...now.ledge, x: now.ledge.x + from.left, y: now.ledge.y + from.top })
+    // Where it was last: to ask it now would have the whole page worked out for it, as it goes.
+    const { from } = now
+    if (now.ledge && from && goo.parentElement)
+      leave(goo.parentElement, { ...now.ledge, x: now.ledge.x + from.left, y: now.ledge.y + from.top }, now.paper)
     cancelAnimationFrame(now.frame)
     quiet()
-    stage.removeAttribute('data-pressed')
-    for (const way of ways) window.removeEventListener(way, move)
+    letGo()
     stage.removeAttribute(of.mark)
-    goo.replaceChildren()
-    light.replaceChildren()
+    parts.ends()
+    glide.ends()
   }
 }
 
@@ -323,6 +385,9 @@ const Melts = (over: { id: string; y: string; height: string }) => (
     <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11" />
   </filter>
 )
+
+/** Its pieces are there from the first, and out of sight: to put another on the page, or take one off, has all of the page worked out again. */
+const SPARE = [0, 1, 2, 3, 4]
 
 function TheLedge({ of }: { of: Foot }) {
   const goo = useRef<HTMLDivElement>(null)
@@ -343,7 +408,11 @@ function TheLedge({ of }: { of: Foot }) {
         ref={goo}
         className="ledge-goo"
         style={{ ['--melts' as string]: `url(#${melts})`, ['--melts-high' as string]: `url(#${melts}-high)` }}
-      />
+      >
+        {SPARE.map((n) => (
+          <div key={n} hidden />
+        ))}
+      </div>
       <div ref={light} className="ledge-light" />
     </div>
   )

@@ -12,10 +12,9 @@ export function useSlidingThumb<T extends HTMLElement>(active: string) {
     if (!box) return undefined
     const place = () => {
       const el = box.querySelector<HTMLElement>(`[data-thumb="${CSS.escape(active)}"]`)
-      box.style.setProperty('--thumb-x', `${el?.offsetLeft ?? 0}px`)
-      box.style.setProperty('--thumb-y', `${el?.offsetTop ?? 0}px`)
-      box.style.setProperty('--thumb-w', `${el?.offsetWidth ?? 0}px`)
-      box.style.setProperty('--thumb-h', `${el?.offsetHeight ?? 0}px`)
+      // All four are read before the first is written: each read after a write has the page worked out again.
+      const at = { x: el?.offsetLeft, y: el?.offsetTop, w: el?.offsetWidth, h: el?.offsetHeight }
+      for (const [name, px] of Object.entries(at)) box.style.setProperty(`--thumb-${name}`, `${px ?? 0}px`)
     }
     place()
     const ready = requestAnimationFrame(() => box.setAttribute('data-thumb-ready', ''))

@@ -34,6 +34,24 @@ function uncover(of: unknown, { at, to }: Sprung) {
   else of.style.removeProperty('clip-path')
 }
 
+/** One that is there and of nothing (Ledge.tsx), or a new one. */
+function spareIn(under: HTMLElement): HTMLElement {
+  const spare = under.querySelector<HTMLElement>(':scope > [hidden]')
+  if (spare) {
+    spare.hidden = false
+    return spare
+  }
+  const el = document.createElement('div')
+  under.append(el)
+  return el
+}
+/** Out of sight, for the next one. */
+function put(el: HTMLElement) {
+  el.removeAttribute('style')
+  el.className = ''
+  el.hidden = true
+}
+
 const HURRY = 2.4
 
 /** All of them, by what each is of. */
@@ -47,9 +65,8 @@ export function partsIn(under: HTMLElement) {
         all.set(of, { ...was, is: { ...was.is, to }, goes: false })
         return
       }
-      const el = document.createElement('div')
+      const el = spareIn(under)
       el.className = kind
-      under.append(el)
       const one = { el, goes: false, is: { ...resting(from), to } }
       all.set(of, one)
       draw(one)
@@ -73,11 +90,15 @@ export function partsIn(under: HTMLElement) {
         if (!one.goes) uncover(id, is)
         if (!rests(is)) moves = true
         else if (one.goes) {
-          one.el.remove()
+          put(one.el)
           all.delete(id)
         }
       }
       return moves
+    },
+    ends: () => {
+      for (const { el } of all.values()) put(el)
+      all.clear()
     },
   }
 }

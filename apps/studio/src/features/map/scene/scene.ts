@@ -65,7 +65,7 @@ export interface Shown {
   /** What the threads go to is named where they begin, so from near they aren't drawn. */
   named: boolean
   /** What is written on the page: her light goes round it. */
-  words?: readonly Words[]
+  words?: () => readonly Words[]
 }
 
 /** A solid that changes, or goes elsewhere, takes the time the words on it take (tween.ts). */
@@ -856,7 +856,7 @@ function showIt(run: Run, next: Shown) {
   const elsewhere = !sameLight(next.light, shown.light)
   if ((next.light === null) === (shown.light === null)) take()
   else sendHer(run, take)
-  if (elsewhere) setOut(run, was, next.words ?? [])
+  if (elsewhere) setOut(run, was, next.words?.() ?? [])
   run.moved = true
   run.met = now
   wake(run)

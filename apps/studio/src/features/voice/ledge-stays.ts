@@ -17,16 +17,12 @@ function gone() {
   left = null
 }
 
-/** `at`: where it was, in the window. */
-export function leave(ledge: HTMLElement, at: Part): void {
+/** `at`: where it was, in the window; and `paper`, what colour, as it was last seen. */
+export function leave(ledge: HTMLElement, at: Part, paper: string): void {
   gone()
   const copy = ledge.cloneNode(true)
   if (!(copy instanceof HTMLElement)) return
-  const [was, is] = [ledge.querySelectorAll<HTMLElement>('div > div'), copy.querySelectorAll<HTMLElement>('div > div')]
-  is.forEach((el, i) => {
-    const from = was[i]
-    if (from) el.style.background = getComputedStyle(from).backgroundColor
-  })
+  for (const el of copy.querySelectorAll<HTMLElement>('.ledge-goo > div')) el.style.background = paper
   copy.classList.add('ledge-stays')
   document.body.append(copy)
   left = { el: copy, at, timer: setTimeout(gone, STAYS) }

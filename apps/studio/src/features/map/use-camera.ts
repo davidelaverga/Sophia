@@ -67,8 +67,8 @@ function useWords(stage: RefObject<HTMLElement | null>) {
     [],
   )
   return useCallback(
-    (c: Camera, view: View) => {
-      if (stage.current) (words.current ??= wordsOn(stage.current)).look(c, view)
+    (c: Camera, view: View, nears?: number) => {
+      if (stage.current) (words.current ??= wordsOn(stage.current)).look(c, view, nears)
     },
     [stage],
   )
@@ -115,6 +115,8 @@ function useLook(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>
   // The view another section left, while it is on its way to being this one's; and the last one drawn.
   const leaving = useRef<View | null>(null)
   const drawn = useRef<View | null>(null)
+  // How near it is to come, on its way into a section.
+  const nears = useRef<number | undefined>(undefined)
   const draw = useCallback(
     (to: Camera, t = 1) => {
       const c = { ...to, lean: lean.current }
@@ -126,18 +128,18 @@ function useLook(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>
       at.current = c
       handAt(onMap(c, view, touch.current), touch.current.there)
       drawn.current = view
-      place(c, view)
+      place(c, view, t < 1 ? nears.current : undefined)
       bounds.current.seen(c, view)
     },
     [place, bounds],
   )
   const had = useCallback((now: number): Pace => (now - pace.current.at < STANDS ? pace.current : STILL), [])
-  return { at, lean, touch, leaving, drawn, draw, had }
+  return { at, lean, touch, leaving, drawn, nears, draw, had }
 }
 
 /** The flight itself: one at a time, each from wherever the last one had got to. */
 function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>) {
-  const { at, lean, touch, leaving, drawn, draw, had } = useLook(stage, bounds)
+  const { at, lean, touch, leaving, drawn, nears, draw, had } = useLook(stage, bounds)
   const frame = useRef(0)
   const goal = useRef<Camera | null>(null)
   const halt = useCallback(() => {
@@ -147,6 +149,7 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
   const to = useCallback(
     (target: Camera, ms?: number) => {
       halt()
+      nears.current = undefined
       if (ms === 0 || calm()) {
         leaving.current = null
         return draw(target)
@@ -167,7 +170,7 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
       frame.current = requestAnimationFrame(step)
       return undefined
     },
-    [draw, halt, had, bounds, at, leaving, drawn],
+    [draw, halt, had, bounds, at, leaving, drawn, nears],
   )
   const open = useCallback(
     (target: Camera, ms: number) => {
@@ -178,8 +181,9 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
         drawn.current = before.view
       } else draw({ ...target, k: target.k * AFAR })
       to(target, ms)
+      nears.current = target.k
     },
-    [bounds, draw, to, at, leaving, drawn],
+    [bounds, draw, to, at, leaving, drawn, nears],
   )
   useEffect(() => halt, [halt])
   const bound = useCallback(() => (frame.current !== 0 && goal.current) || at.current, [at])

@@ -85,7 +85,7 @@ function useNotesHeight() {
       if (h > 0) root.setProperty('--dock-notes-h', `${String(Math.ceil(h) + 10)}px`)
       else root.removeProperty('--dock-notes-h')
     }
-    keep()
+    // It is told its size as it has one; asked for here, all of the page would be worked out for it.
     const sized = new ResizeObserver(keep)
     sized.observe(el)
     return () => {

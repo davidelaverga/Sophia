@@ -735,6 +735,8 @@ function Stage(props: StageProps) {
     <section
       ref={stage}
       className="map"
+      // It has a foot from the first (voice/Ledge.tsx): said afterwards, all of the page would be worked out again for it.
+      data-foot=""
       aria-label={`${NAMES[props.order]} of ${props.snapshot.title}`}
       data-order={props.order}
       {...layOf(chart)}

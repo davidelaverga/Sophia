@@ -81,9 +81,9 @@ function useScrollRow(ref: RefObject<HTMLElement | null>, current: string, count
     const onFocus = (e: FocusEvent) => {
       if (e.target instanceof Element && e.target.matches(':focus-visible')) clear(e.target)
     }
-    settle()
     row.addEventListener('scroll', mark, { passive: true })
     row.addEventListener('focusin', onFocus)
+    // It is told of both as soon as they have a size, before they are seen: asked for here, all of the page would be worked out for it.
     const observer = new ResizeObserver(settle)
     observer.observe(row)
     if (item) observer.observe(item)

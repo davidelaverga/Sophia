@@ -86,7 +86,7 @@ export function ModelView({ sight, chart, now, over, onFlat, goes, of }: Props) 
   }, [sight, world, goes, of])
   useEffect(() => {
     if (world && world !== 'none')
-      world.scene.show({ solids: solidsOf(chart, now, world.palette), ...over, words: writtenOn(place.current) })
+      world.scene.show({ solids: solidsOf(chart, now, world.palette), ...over, words: () => writtenOn(place.current) })
   }, [world, chart, now, over])
   return <div ref={place} className="map-model" data-coming={world === null || undefined} aria-hidden />
 }
