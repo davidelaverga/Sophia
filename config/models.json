@@ -6,7 +6,7 @@
     {
       "id": "voice-primary",
       "provider": "google-gemini-api",
-      "model": "gemini-3.8-live",
+      "model": "gemini-live-1",
       "role": "live_conversation",
       "endpoint_family": "live",
       "credential_ref": "GOOGLE_API_KEY",

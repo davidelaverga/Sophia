@@ -37,6 +37,9 @@ export interface TokenRates {
   context: number
 }
 
+// Gemini Live 1 (default from 18 Dec 2026): perFrame 258 already matches its 1 fps video billing, which costs about
+// 7x 3.8 Live's per minute. Live 1 also bills thinking tokens as text output, and these rates do not count them: no
+// cost at the default `minimal` thinking level, which the bridge never raises. Raising it needs a thinking allowance here.
 export const ASSUMED_RATES: TokenRates = {
   audioInPerSecond: 32,
   audioOutPerSecond: 32,

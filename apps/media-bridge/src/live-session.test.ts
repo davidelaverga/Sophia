@@ -119,15 +119,17 @@ describe('the provider setup frame (T19, T21)', () => {
     version: GuideVersion,
     resumptionHandle: string | null,
     maxOutputTokens?: number,
+    voiceName?: string,
   ): Promise<Setup> {
     const connect = geminiLive({ baseUrl })
     const options = {
       apiKey: 'test-key',
-      model: 'gemini-3.8-live',
+      model: 'gemini-live-1',
       systemInstruction: loadMissionGuide(TOOL_SETS[version].names, GUIDE_DIR, version).instruction,
       tools: TOOL_SETS[version].declarations,
       resumptionHandle,
       ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+      ...(voiceName === undefined ? {} : { voiceName }),
     }
     const link = await connect(options, noEvents)
     link.close()
@@ -153,7 +155,7 @@ describe('the provider setup frame (T19, T21)', () => {
         guide.operationNames,
       )
       assert.ok(declarations.every((d) => d.behavior === 'NON_BLOCKING'))
-      assert.match(setup.model, /gemini-3\.8-live$/)
+      assert.match(setup.model, /gemini-live-1$/)
       assert.deepEqual(setup.generationConfig.responseModalities, ['AUDIO'], 'the media configuration is unchanged')
       assert.deepEqual(setup.sessionResumption, {})
     })
@@ -229,5 +231,16 @@ describe('the provider setup frame (T19, T21)', () => {
     assert.equal(capped.generationConfig.maxOutputTokens, 512)
     delete capped.generationConfig.maxOutputTokens
     assert.deepEqual(capped, plain, 'nothing else changes')
+  })
+
+  it('with a pinned voice, the setup names that prebuilt voice; without one it names none', async () => {
+    const plain = await setupOf('v1.2', null)
+    assert.equal('speechConfig' in plain.generationConfig, false, 'no voice: the model default speaks, as before')
+    const pinned = await setupOf('v1.2', null, undefined, 'Kore')
+    assert.deepEqual(pinned.generationConfig.speechConfig, {
+      voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } },
+    })
+    delete pinned.generationConfig.speechConfig
+    assert.deepEqual(pinned, plain, 'nothing else changes')
   })
 })
