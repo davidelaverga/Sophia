@@ -14,7 +14,10 @@ export interface Shape {
 
 /** Its shape, from the text a build carries it in: how many points and where each part ends, then the points and the faces. */
 export function shapeOf(text: string): Shape {
-  const bytes = Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0))
+  // Letter by letter in a plain loop: `Uint8Array.from` with a function takes the page 20 to 50 ms for each of the rooms.
+  const letters = atob(text.trim())
+  const bytes = new Uint8Array(letters.length)
+  for (let i = 0; i < letters.length; i += 1) bytes[i] = letters.charCodeAt(i)
   const [points = 0, building = 0, table = 0, chairs = 0, all = 0] = new Uint32Array(bytes.buffer, 0, 5)
   const from = 20
   return {

@@ -336,6 +336,13 @@ void main() {
     float along = max(dot(way, back), 0.0), off = length(way - back * along) / (0.2 + 0.09 * along);
     float grazes = 0.10 + 0.9 * pow(1.0 - abs(to.z), 4.0);
     // And the board before it, softly: the farther off it is, the less sharp.
+    // Whoever sits at it is between the light and the wood before them.
+    float shades = 0.0;
+    for (int i = 0; i < ${String(CHAIRS_AT)}; i++) {
+      vec2 by = v_at.xy - u_chairs[i].xy * 1.98;
+      shades += (1.0 - u_chairs[i].z) * exp(-dot(by, by) * 5.2);
+    }
+    c *= 1.0 - 0.5 * min(shades, 1.0) * (1.0 - u_open);
     float any = givenAt(length(v_at.xy), u_gives_back), is_clear = givenAt(length(v_at.xy), u_gives_back - 1.0);
     if (back.y > 0.0 && any > 0.0) {
       vec3 there = v_at + back * ((BOARD.x - v_at.y) / back.y);
@@ -433,9 +440,12 @@ uniform vec3 u_eye3;
 uniform float u_back;
 out vec3 v_in;
 out vec3 v_on;
+// How far to its right each of the two lights is that fall on them: hers, over the table, and the window's.
+out vec2 v_lit;
 void main() {
   vec3 to = normalize(u_eye3 - u_foot);
   vec3 right = normalize(vec3(-to.y, to.x, 0.0));
+  v_lit = vec2(dot(normalize(-u_foot.xy), right.xy), dot(normalize(vec2(-1.0, -0.25)), right.xy));
   vec3 up = normalize(mix(vec3(0.0, 0.0, 1.0), cross(to, right), 0.7));
   float high = (a_unit.y * 0.5 + 0.45) * u_who.y + u_who.z;
   // What of them is under the table isn't given back by it.
@@ -464,6 +474,9 @@ void main() {
 export const SEAT_FRAGMENT = `${HEAD}${GIVEN}
 in vec3 v_in;
 in vec3 v_on;
+in vec2 v_lit;
+uniform vec3 u_her_light;
+uniform float u_day_in;
 uniform float u_back;
 uniform float u_gives_back;
 uniform sampler2D u_face;
@@ -483,5 +496,11 @@ void main() {
   colour = texture(u_face, at) * u_there;
   // By the lamps, and not by the day.
   colour.rgb *= mix(vec3(1.0), vec3(0.86, 0.81, 0.79), u_dark);
+  // They are round, and in the room: the window falls on one side of them and she on the side they have to her, and they are darker down where the table is.
+  float turned = clamp((at.x - 0.5) * 3.6, -1.0, 1.0);
+  float window = turned * v_lit.y * u_day_in, hers = pow(max(turned * v_lit.x + 0.12, 0.0), 1.3);
+  colour.rgb *= 1.0 + vec3(0.17, 0.14, 0.09) * window;
+  colour.rgb *= 1.0 - 0.3 * smoothstep(0.66, 0.95, at.y);
+  colour.rgb += u_her_light * hers * (0.12 * colour.a + 0.34 * colour.rgb);
   if (colour.a < 0.01) discard;
 }`

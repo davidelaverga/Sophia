@@ -9,7 +9,7 @@ import { HALL_FRAGMENT, HALL_VERTEX, SEAT_FRAGMENT, SEAT_VERTEX, SHELL_FRAGMENT,
 import { hallPainter } from './hall-painter.ts'
 import type { HallShown } from './hall.ts'
 import { lightAt, type Hour } from './hour.ts'
-import { lightOn, type Lit } from './light.ts'
+import { lightOn, type Fineness, type Lit } from './light.ts'
 import { block, FINE, SQUARE, strip, THIN } from './mesh.ts'
 import * as shaders from './shaders.ts'
 import type { Colour, Palette } from './solids.ts'
@@ -386,12 +386,14 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
     return null
   }
   let [px, colours] = [1, palette]
+  let light: Fineness | null = null
   const timed = timing(gl)
   return {
     card: timed.card,
     size: (view, ratio, finish, rests) => {
       const [w, h] = [view.w, view.h].map((n) => Math.max(1, Math.round(n * ratio))) as [number, number] // oxlint-disable-line typescript/no-unsafe-type-assertion
       px = ratio
+      light = finish.light
       target?.size(w, h, finish.fine && rests)
       // Given a size again a canvas is wiped: only another one is given.
       if (canvas.width === w && canvas.height === h) return
@@ -400,7 +402,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
     },
     draw: (f) => {
       if (gl.isContextLost()) return false
-      const more = f.lit.pieces.length > 0 && on.light.follow(f.lit)
+      const more = f.lit.pieces.length > 0 && light !== null && on.light.follow(f.lit, light)
       target?.open()
       const hour = lightAt(f.night)
       const through = mixed(mixed(OUTSIDE.day, OUTSIDE.night, hour.evening), OUTSIDE.dark, f.night)

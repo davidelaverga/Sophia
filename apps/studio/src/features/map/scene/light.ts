@@ -25,11 +25,16 @@ export interface Lit {
 
 export const HEIGHT_FOURS = 2
 
-/** How many places the picture has, at most, and how fine they are at the finest, in the map's units. */
-const PLACES = 900_000
+/** How much of it is worked out (finish.ts): how many places the picture has at most, how many times it is refined, and that while something moves only
+ * every so many frames ask. On a slow card this is most of what a section with pieces on it costs. */
+export interface Fineness {
+  places: number
+  turns: number
+  each: number
+}
+/** How fine the places are at the finest, in the map's units. */
 const FINEST = 1.5
-/** How many times it is refined, and the least a new answer counts. */
-const TURNS = 96
+/** The least a new answer counts. */
 const LEAST = 0.055
 /** When something moves, what was known goes back to this many answers, and the next few count this much: it is old. */
 const KEPT = 5
@@ -81,14 +86,14 @@ function drop(gl: Gl, p: Pictures) {
   for (const f of [p.onField, p.onLight, p.onHers]) gl.deleteFramebuffer(f)
 }
 
-const sizeOf = ([, , w, h]: Region) => {
-  const unit = Math.max(FINEST, Math.sqrt((w * h) / PLACES))
+const sizeOf = ([, , w, h]: Region, places: number) => {
+  const unit = Math.max(FINEST, Math.sqrt((w * h) / places))
   return { w: Math.ceil(w / unit), h: Math.ceil(h / unit) }
 }
 
 export interface Light {
   /** Brings the light up to date, and says whether there is more of it to work out. */
-  follow: (lit: Lit) => boolean
+  follow: (lit: Lit, fineness: Fineness) => boolean
   /** Lets a program look at it, by the names its shader has for them (shaders.ts). */
   lend: (p: Program) => void
 }
@@ -146,15 +151,16 @@ function ask({ gl, all }: Tools, on: Program, p: Pictures, { lit, sun, turn, par
 /** The pictures for a part of the map, made again when it needs others. */
 function gallery(gl: Gl) {
   let made: Pictures | null = null
-  let region: Region | null = null
+  let [region, had]: [Region | null, number] = [null, 0]
   return {
     now: () => made,
     region: () => region ?? ([0, 0, 1, 1] as const),
     /** Whether they are another part's than before. */
-    turnTo: (next: Region): { pictures: Pictures; other: boolean } => {
-      if (made && region && same(region, next)) return { pictures: made, other: false }
+    turnTo: (next: Region, places: number): { pictures: Pictures; other: boolean } => {
+      if (made && region && had === places && same(region, next)) return { pictures: made, other: false }
       region = next
-      const size = sizeOf(next)
+      had = places
+      const size = sizeOf(next, places)
       if (made?.w !== size.w || made.h !== size.h) {
         if (made) drop(gl, made)
         made = picturesOf(gl, size.w, size.h)
@@ -188,20 +194,33 @@ function resting() {
   }
 }
 
-/** Throws where the graphics card can't keep light finer than a screen's: the map then shows its plan. */
-export function lightOn(gl: Gl, { sun }: Hour): Light {
+/** While something moves only every so many frames ask; and what moved while nothing was asked is seen the next time, at rest too. */
+function skipping() {
+  let skipped = 0
+  return (moves: boolean, each: number): { skips: boolean; owed: boolean } => {
+    const owed = skipped > 0
+    skipped = moves ? (skipped + 1) % each : 0
+    return { skips: skipped > 0, owed }
+  }
+}
+
+function isAble(gl: Gl): void {
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))
     throw new Error('No light on the model here')
+}
+
+/** Throws where the graphics card can't keep light finer than a screen's: the map then shows its plan. */
+export function lightOn(gl: Gl, { sun }: Hour): Light {
+  isAble(gl)
   const kit = tools(gl)
   const { gather, reach } = kit
   const pictures = gallery(gl)
-  let turns = 0
-  let fresh = 0
-  let hersTurns = 0
+  let [turns, fresh, hersTurns] = [0, 0, 0]
   const rest = resting()
+  const skip = skipping()
 
-  const gathered = (p: Pictures, lit: Lit) => {
-    if (turns >= TURNS) return
+  const gathered = (p: Pictures, lit: Lit, most: number) => {
+    if (turns >= most) return
     gl.bindFramebuffer(gl.FRAMEBUFFER, p.onLight)
     gl.viewport(0, 0, p.w, p.h)
     gather.use()
@@ -209,13 +228,13 @@ export function lightOn(gl: Gl, { sun }: Hour): Light {
     turns += 1
     fresh -= 1
   }
-  const hers = (p: Pictures, lit: Lit) => {
+  const hers = (p: Pictures, lit: Lit, most: number) => {
     if (!lit.hers) {
       hersTurns = 0
       return
     }
     const rests = rest(lit.hers, lit.moved || hersTurns === 0)
-    if (rests > TURNS) return
+    if (rests > most) return
     gl.bindFramebuffer(gl.FRAMEBUFFER, p.onHers)
     gl.viewport(0, 0, Math.ceil(p.w / 2), Math.ceil(p.h / 2))
     reach.use()
@@ -229,22 +248,25 @@ export function lightOn(gl: Gl, { sun }: Hour): Light {
     hersTurns += 1
   }
   return {
-    follow: (lit) => {
+    follow: (lit, { places, turns: most, each }) => {
+      const { pictures: p, other } = pictures.turnTo(lit.region, places)
+      const { skips, owed } = skip(lit.moved && !other && turns > 0, each)
+      if (skips) return true
+      const moved = lit.moved || owed
       gl.disable(gl.DEPTH_TEST)
-      const { pictures: p, other } = pictures.turnTo(lit.region)
       if (other) {
         turns = 0
         hersTurns = 0
       }
-      if (lit.moved || turns === 0) shape(kit, p, lit)
-      if (lit.moved) {
+      if (moved || turns === 0) shape(kit, p, lit)
+      if (moved) {
         turns = Math.min(turns, KEPT)
         fresh = FRESH
       }
-      gathered(p, lit)
-      hers(p, lit)
+      gathered(p, lit, most)
+      hers(p, lit, most)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-      return turns < TURNS
+      return turns < most
     },
     lend: (p) => lend(gl, p, pictures.now(), pictures.region()),
   }

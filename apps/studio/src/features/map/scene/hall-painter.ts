@@ -322,8 +322,10 @@ const layBy = (gl: Gl) => (p: Program, lie: Lie) => gl.uniformMatrix4fv(p.at('u_
 /** Who sits there: the program is in use, and knows the camera. */
 function seatsOn(gl: Gl, seat: Program, square: (given: readonly number[]) => void) {
   const show = facesOn(gl)
-  return ({ shown, eye, gives }: HallNow) => {
+  return ({ shown, eye, gives, evening, dark }: HallNow) => {
     layBy(gl)(seat, shown.lie)
+    gl.uniform3f(seat.at('u_her_light'), 0.62 * shown.hers, 0.46 * shown.hers, 1.0 * shown.hers)
+    gl.uniform1f(seat.at('u_day_in'), (1 - evening) * (1 - dark))
     gl.uniform1f(seat.at('u_gives_back'), gives)
     gl.uniform1i(seat.at('u_face'), FIRST)
     gl.uniform3f(seat.at('u_eye3'), eye.x, eye.y, eye.z)

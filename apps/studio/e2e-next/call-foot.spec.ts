@@ -56,7 +56,8 @@ const before = async (page: Page, width: number, who: string) => {
   await page.setViewportSize({ width, height: 800 })
   await page.goto(`${PROJECT}?${QUERY.replace(HERE, who)}`)
   // The foot is fitted for good once the switch is on it, which comes with the room.
-  await page.locator('.ways').waitFor({ timeout: 20_000 })
+  // On a phone it is with the rest of the room, a press away (docs/plans/room-on-a-phone.md).
+  await page.locator(width > 600 ? '.ways' : '.foot-more').waitFor({ timeout: 20_000 })
   return page.locator('.dock .pill.primary')
 }
 
