@@ -65,11 +65,11 @@ export function carriesToRoom(): void {
     if (!seen) leavesRoom()
   }, OPENS)
 }
-/** Into a project with a talk on: she goes along where she can know of it; else the talk is over there, and it is said where one can talk with her. */
+/** Into a project with a talk on she goes along. Only talked with, she knows nothing of it: the talk is over there, and it is said where it can go on. */
 export function goesToRoom(): void {
-  const { talks } = now()
-  if (!talks || directorNow()?.inProject) return carriesToRoom()
-  directorNow()?.ends()
+  const is = directorNow()
+  if (!now().talks || !is?.onlyTalks) return carriesToRoom()
+  is.ends()
   comesToRoom()
   hers('stopped', '', {
     name: 'The talk ended as you came in',
