@@ -13,13 +13,14 @@ const LONG = 64
 /** So many pages stand under each other; more of them are two beside each other. */
 const MANY = 6
 
-const sourceIn = ({ name, of, url }: ReportSource): HTMLElement => {
+const sourceIn = ({ name, of, url, n }: ReportSource): HTMLElement => {
   const words = make('strong', {}, name)
   const link = { href: url, target: '_blank', rel: 'noreferrer noopener' }
-  return make('li', {}, url === undefined ? words : make('a', link, words), make('span', {}, of))
+  const number = n === undefined ? null : make('sup', {}, String(n))
+  return make('li', {}, number, url === undefined ? words : make('a', link, words), make('span', {}, of))
 }
 /** All of it, for wherever it is hung in. */
-export function reportIn({ title, answer, lead, points, sources }: ReportIs): HTMLElement {
+export function reportIn({ title, answer, lead, points, sources, file }: ReportIs): HTMLElement {
   const all = points.map(({ says, why, rest }) =>
     fold({ says: wordsIn(says), why: wordsIn(why), rest: blocksIn(rest) }),
   )
@@ -32,6 +33,9 @@ export function reportIn({ title, answer, lead, points, sources }: ReportIs): HT
     lead.length > 0 ? make('div', { class: 'self-lead' }, ...blocksIn(lead)) : null,
     make('ul', { class: 'self-points' }, ...all),
     sources.length > 0 ? make('section', {}, make('h3', {}, 'What she read'), read) : null,
+    file
+      ? make('p', { class: 'self-file' }, make('a', { href: file.url, download: file.name }, `Download “${file.name}”`))
+      : null,
   )
 }
 const wordsOf = (blocks: ReportIs['lead']): string =>
@@ -93,5 +97,11 @@ export class Report extends Sheet<ReportIs> {
   }
   protected override text(): string {
     return reportSays(this.is)
+  }
+  /** As it was laid out to be printed, where there is that; or else as it is written. */
+  override save(): void {
+    const file = this.el.querySelector<HTMLElement>('.self-file a')
+    if (file) file.click()
+    else super.save()
   }
 }

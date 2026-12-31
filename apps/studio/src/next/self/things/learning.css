@@ -1,0 +1,131 @@
+/* Something one learns by setting it (learning.ts): what comes of it is large, and how it is set is under that. */
+.self-learning .self-in {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 26px;
+  padding: 34px 40px 32px;
+}
+.self-learning h3 {
+  color: inherit;
+  font-size: var(--self-text-label);
+  font-weight: var(--self-strong);
+}
+.self-observed > span {
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+}
+.self-observed strong {
+  display: block;
+  font-size: 72px;
+  font-weight: var(--self-strong);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.self-observed small {
+  color: var(--self-soft);
+  font-size: var(--self-text-title);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+/* As high as two lines, so that nothing under it moves as it is set. */
+.self-made .self-observed .self-note {
+  min-height: 3em;
+  margin: 8px 0 14px;
+}
+.self-made .self-offers {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--self-day);
+  text-align: left;
+  transition: background var(--vn-motion-duration-self-press);
+}
+.self-made .self-offers:hover {
+  background: var(--hb-press);
+}
+.self-offers strong {
+  font-weight: var(--self-strong);
+}
+.self-offers span {
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+}
+.self-bars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+.self-made .self-bars button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: end;
+  gap: 6px;
+  height: 200px;
+  color: var(--self-soft);
+  font-size: var(--self-text-label);
+  text-align: center;
+}
+.self-bars b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.self-bars i {
+  height: calc(6px + 126px * var(--share, 0));
+  border-radius: 10px;
+  background: var(--self-track);
+  transform-origin: bottom;
+  animation: self-bar-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+  transition: background var(--vn-motion-duration-self-word);
+}
+.self-made .self-bars button:hover i {
+  background: color-mix(in srgb, var(--hb-hers) 34%, var(--self-track));
+}
+.self-made .self-bars button[aria-pressed='true'] {
+  color: var(--hb-ink);
+}
+.self-made .self-bars button[aria-pressed='true'] i {
+  background: var(--hb-hers);
+}
+@keyframes self-bar-comes {
+  from {
+    scale: 1 0;
+  }
+}
+.self-learning tr {
+  color: var(--self-soft);
+}
+.self-learning tr[data-now] {
+  color: var(--hb-ink);
+  font-weight: var(--self-strong);
+}
+.self-learning footer a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.self-learning footer > * + * {
+  margin-left: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .self-bars i {
+    animation: none;
+  }
+}
+@container sheet (max-width: 560px) {
+  .self-learning .self-in {
+    gap: 22px;
+    padding: 24px 22px 26px;
+  }
+  .self-observed strong {
+    font-size: 56px;
+  }
+  .self-bars {
+    gap: 8px;
+  }
+}

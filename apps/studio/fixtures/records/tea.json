@@ -20,7 +20,8 @@
         "state": "partial",
         "tried": ["It starts and stops", "The minutes change it"],
         "left": ["Each kind of tea"]
-      }
+      },
+      "ref": null
     }
   ],
   "rests": null

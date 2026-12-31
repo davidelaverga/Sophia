@@ -598,11 +598,11 @@ Real results on the finished sheets ([plan](../../plans/real-results.md)).
 
 - **What the person gets.** The same sheet whether it is a sample or a real result. It says where each option is from, what wasn't found, and whether everything in a prototype was tried.
 - **Today.** Written, and tried with samples and with what the real models made: three searches, four prototypes, three reports, a package and three explanations. No service gives such a record yet.
-- **Needed.** A record as `next/self/things/record.ts` has it, for `options`, `works`, `explains`, `report` and `ready`: plain data, each version with its own `check`. A report is given as the Markdown it is, with
+- **Needed.** A record as `next/self/things/record.ts` has it, for `options`, `works`, `explains`, `report`, `ready`, `deck` and `learning`: plain data, each version with its own `check` and its own `ref`. A report is given as the Markdown it is, with
   the pages that were read. For a prototype, and for what is explained, its page (address, sha256, the size it was laid out
   for) on the origin of the previews. The whole record again whenever any of it is another. `wrongWith(record)` names what is wrong, and a test of the service may call it.
 - **Told by the page.** `Touched` in the same file: what was taken, set, asked for next or gone back to, on which version, by the person or by Sophia, each with its number. `new Records(space, { pagesFrom, touched, mends })` in
-  `from-record.ts` is all there is to join.
+  `from-record.ts` is all there is to join. What `live/options.mjs` finds becomes a record by `foundAs` in `found.ts`, which has nothing of the browser in it.
 - **A page may say one thing more.** A button that is pressed by hand isn't told today, for the board's pages don't say it. `{ studio: 1, pressed: 'Start' }` from the page is enough.
 - **To see one of yours.** Put it in `apps/studio/fixtures/records/real/` (never committed) and open the fixture page with `fx=map,self=records`.
 - **On a phone.** Three of four real prototypes were laid out for 1280 by 800 and nothing else. They are seen by their height there, and moved sideways. One that goes along with any width (`size: null`) is better.

@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "kind": "deck",
+  "id": "floor",
+  "name": "A kettle for the third floor",
+  "versions": [
+    {
+      "by": "sophia",
+      "what": "Four slides",
+      "at": "2026-12-30T15:12:00Z",
+      "is": {
+        "title": "A kettle for the third floor",
+        "slides": [
+          {
+            "id": "cover",
+            "title": "A kettle for the third floor",
+            "says": "What it costs, and what it saves",
+            "picture": {
+              "url": "PAGES/floor-1.svg",
+              "sha256": "08d2768b1fff7d22a9a73315113d69202db592b47cb4bb55dd7f986be8046393"
+            }
+          },
+          {
+            "id": "cups",
+            "title": "Forty cups a day are fetched from downstairs",
+            "says": "Four minutes each way, by eleven people.",
+            "picture": {
+              "url": "PAGES/floor-2.svg",
+              "sha256": "7fd7359fcebb75a7ce7068f7aad879923d0c4abadaafcaaa7c15d7059cf7e007"
+            }
+          },
+          {
+            "id": "days",
+            "title": "Most of them are fetched on Monday",
+            "says": "Cups fetched on each day of one week: 38, 44, 41, 46 and 31.",
+            "picture": {
+              "url": "PAGES/floor-3-a.svg",
+              "sha256": "bd07a042c4ffb35a0c7201137b6272c51cbe1e22fb6e05a3842314a97454d84f"
+            }
+          },
+          {
+            "id": "try",
+            "title": "Try it for a month, and count again",
+            "says": "If fewer than ten are fetched, it stays.",
+            "picture": {
+              "url": "PAGES/floor-4.svg",
+              "sha256": "b137dc9943d5b3176972c125515a4f850d04819522565209f7a2b980d53132d1"
+            }
+          }
+        ],
+        "file": null
+      },
+      "check": null,
+      "ref": {
+        "id": "deck-floor",
+        "revision": "1",
+        "selection": null,
+        "sourceSha": null,
+        "candidateSha": null
+      }
+    },
+    {
+      "by": "sophia",
+      "what": "The third says Thursday, as the numbers do",
+      "at": "2026-12-30T15:14:00Z",
+      "is": {
+        "title": "A kettle for the third floor",
+        "slides": [
+          {
+            "id": "cover",
+            "title": "A kettle for the third floor",
+            "says": "What it costs, and what it saves",
+            "picture": {
+              "url": "PAGES/floor-1.svg",
+              "sha256": "08d2768b1fff7d22a9a73315113d69202db592b47cb4bb55dd7f986be8046393"
+            }
+          },
+          {
+            "id": "cups",
+            "title": "Forty cups a day are fetched from downstairs",
+            "says": "Four minutes each way, by eleven people.",
+            "picture": {
+              "url": "PAGES/floor-2.svg",
+              "sha256": "7fd7359fcebb75a7ce7068f7aad879923d0c4abadaafcaaa7c15d7059cf7e007"
+            }
+          },
+          {
+            "id": "days",
+            "title": "Most of them are fetched on Thursday",
+            "says": "Cups fetched on each day of one week: 38, 44, 41, 46 and 31.",
+            "picture": {
+              "url": "PAGES/floor-3.svg",
+              "sha256": "ed57913780674cbdffa4bd5230be58565fd1e50ba526a708481023bde5ba310a"
+            }
+          },
+          {
+            "id": "try",
+            "title": "Try it for a month, and count again",
+            "says": "If fewer than ten are fetched, it stays.",
+            "picture": {
+              "url": "PAGES/floor-4.svg",
+              "sha256": "b137dc9943d5b3176972c125515a4f850d04819522565209f7a2b980d53132d1"
+            }
+          }
+        ],
+        "file": null
+      },
+      "check": null,
+      "ref": {
+        "id": "deck-floor",
+        "revision": "2",
+        "selection": null,
+        "sourceSha": null,
+        "candidateSha": null
+      }
+    }
+  ],
+  "rests": null
+}

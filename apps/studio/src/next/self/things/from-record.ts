@@ -2,17 +2,22 @@
 // is told in one way. The service has the last word: the same id is the same thing, and is then as its record says.
 import type { Space, Thing, Version, Who } from '../types.ts'
 import type { Mends } from './check.ts'
+import { Deck } from './deck.ts'
 import type { ByWhom, PageControl, PageModel, Tells } from './in-page.ts'
+import { Learning } from './learning.ts'
 import { Options } from './options.ts'
 import { readsReport } from './read-report.ts'
 import { Ready, type ReadyIs } from './ready.ts'
 import {
   recordOf,
+  type DeckRecord,
   type Did,
   type ExplainsRecord,
+  type LearningRecord,
   type OptionsRecord,
   type PackageIs,
   type ReadyRecord,
+  type RefIs,
   type ReportRecord,
   type ThingRecord,
   type Touched,
@@ -30,12 +35,15 @@ export interface Hands {
   /** What wasn’t tried is tried once more, or what isn’t right put right; left out where nobody does that. */
   mends?: (thing: string, version: number, what: Mends) => void
 }
-type Sheets = Options | WorksPage | Report | Ready
+type Sheets = Options | WorksPage | Report | Ready | Deck | Learning
 /** What lies there, and how it goes on by another record of it; false where that is of another kind. */
 interface Lying {
   sheet: Sheets
+  /** Exactly which one each of its versions is. */
+  refs: readonly (RefIs | null)[]
   follows: (record: ThingRecord) => boolean
 }
+type New = Omit<Lying, 'refs'>
 /** As a file may be called on any computer. */
 const fileOf = (name: string): string =>
   name
@@ -91,11 +99,12 @@ export class Records {
     this.onlyOurs(record)
     const was = this.laid.get(record.id)
     const { sheet, follows } = was ?? this.makes(record)
+    const refs = record.versions.map((one) => one.ref)
     if (!follows(record)) throw new Error(`“${record.id}” is another kind of thing already`)
     sheet.name = record.name
     sheet.el.setAttribute('aria-label', record.name)
     sheet.stays(record.rests)
-    this.laid.set(record.id, { sheet, follows })
+    this.laid.set(record.id, { sheet, follows, refs })
     return { sheet, isNew: !was }
   }
   of(id: string): Sheets | undefined {
@@ -110,20 +119,22 @@ export class Records {
   }
 
   /* ── Each kind ── */
-  private makes(record: ThingRecord): Lying {
+  private makes(record: ThingRecord): New {
     const lying = this.lying(record)
     lying.sheet.wentBack = (to) => this.tells(record.id, 'you', { is: 'back', to }, null)
     return lying
   }
-  private lying(record: ThingRecord): Lying {
+  private lying(record: ThingRecord): New {
     if (record.kind === 'options') return this.options(record)
     if (record.kind === 'report') return this.report(record)
-    return record.kind === 'ready' ? this.ready(record) : this.page(record)
+    if (record.kind === 'ready') return this.ready(record)
+    if (record.kind === 'deck') return this.deck(record)
+    return record.kind === 'learning' ? this.learning(record) : this.page(record)
   }
   private about({ id, name, versions }: ThingRecord, kind: 'txt' | 'html'): About {
     return { id, name, file: `${fileOf(name)}.${kind}`, made: new Date(versions[0]?.at ?? Date.now()) }
   }
-  private options(record: OptionsRecord): Lying {
+  private options(record: OptionsRecord): New {
     const { id } = record
     const sheet: Options = new Options(this.space, {
       ...this.about(record, 'txt'),
@@ -145,7 +156,7 @@ export class Records {
       },
     }
   }
-  private report(record: ReportRecord): Lying {
+  private report(record: ReportRecord): New {
     const sheet = new Report(this.space, { ...this.about(record, 'txt'), is: readsReport(last(record.versions).is) })
     sheet.ready(null)
     return {
@@ -156,7 +167,7 @@ export class Records {
       },
     }
   }
-  private ready(record: ReadyRecord): Lying {
+  private ready(record: ReadyRecord): New {
     const sheet = new Ready(this.space, { ...this.about(record, 'txt'), is: packageOf(last(record.versions).is) })
     sheet.allThere()
     return {
@@ -167,8 +178,39 @@ export class Records {
       },
     }
   }
+  private deck(record: DeckRecord): New {
+    const { id } = record
+    const sheet = new Deck(this.space, {
+      ...this.about(record, 'txt'),
+      is: last(record.versions).is,
+      onSlide: (part) => this.tells(id, 'you', { is: 'part', part }, null),
+    })
+    return {
+      sheet,
+      follows: (is) => {
+        if (is.kind === 'deck') sheet.hasVersions(as(is.versions, (one) => one.is))
+        return is.kind === 'deck'
+      },
+    }
+  }
+  private learning(record: LearningRecord): New {
+    const { id } = record
+    const sheet: Learning = new Learning(this.space, {
+      ...this.about(record, 'txt'),
+      is: last(record.versions).is,
+      onStep: (part, value, was) => this.tells(id, 'you', { is: 'set', control: part, value, was }, sheet.state),
+      onVisual: (part) => this.tells(id, 'you', { is: 'part', part }, sheet.state),
+    })
+    return {
+      sheet,
+      follows: (is) => {
+        if (is.kind === 'learning') sheet.hasVersions(as(is.versions, (one) => one.is))
+        return is.kind === 'learning'
+      },
+    }
+  }
   /** What works, and what explains: a page of its own, in its frame. */
-  private page(record: Paged): Lying {
+  private page(record: Paged): New {
     const { id, kind } = record
     const tells: Tells = {
       stands: (is, was, by) => {
@@ -197,7 +239,9 @@ export class Records {
   private tells(thing: string, by: Who, did: Did, state: unknown): void {
     const seq = (this.seq.get(thing) ?? 0) + 1
     this.seq.set(thing, seq)
-    const version = Math.max(0, this.laid.get(thing)?.sheet.at ?? 0)
-    this.hands.touched({ thing, version, seq, by, at: new Date().toISOString(), did, state })
+    const lying = this.laid.get(thing)
+    const version = Math.max(0, lying?.sheet.at ?? 0)
+    const ref = lying?.refs[version] ?? null
+    this.hands.touched({ thing, version, ref, seq, by, at: new Date().toISOString(), did, state })
   }
 }

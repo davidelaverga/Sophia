@@ -19,7 +19,12 @@
             "best": "Reaches over the chair",
             "but": null,
             "picture": "PAGES/arc.svg",
-            "source": { "name": "Arc floor lamp", "url": "https://example.com/arc", "at": "2026-12-30T15:00:00Z" }
+            "source": {
+              "id": null,
+              "name": "Arc floor lamp",
+              "url": "https://example.com/arc",
+              "at": "2026-12-30T15:00:00Z"
+            }
           },
           {
             "id": "pebble",
@@ -28,7 +33,12 @@
             "best": "The smallest of them",
             "but": "It doesn’t dim",
             "picture": "PAGES/pebble.svg",
-            "source": { "name": "Pebble table lamp", "url": "https://example.org/pebble", "at": "2026-12-30T15:00:00Z" }
+            "source": {
+              "id": null,
+              "name": "Pebble table lamp",
+              "url": "https://example.org/pebble",
+              "at": "2026-12-30T15:00:00Z"
+            }
           },
           {
             "id": "post",
@@ -37,13 +47,19 @@
             "best": "Stands on its own",
             "but": null,
             "picture": null,
-            "source": { "name": "Post lamp", "url": "https://example.net/post", "at": null }
+            "source": {
+              "id": null,
+              "name": "Post lamp",
+              "url": "https://example.net/post",
+              "at": null
+            }
           }
         ],
         "from": null,
         "taken": null
       },
-      "check": null
+      "check": null,
+      "ref": null
     }
   ],
   "rests": null

@@ -44,12 +44,15 @@ function pictureOf({ name, picture }: OptionIs): HTMLElement {
   img.addEventListener('error', () => img.replaceWith(firstOf(name)))
   return img
 }
-const linkTo = ({ name, url }: SourceIs, of: string): HTMLElement =>
-  make(
+/** Where it is from: a page of the web is gone to, and what is none is named. */
+const linkTo = ({ name, url }: SourceIs, of: string): HTMLElement | string => {
+  if (url === null) return name
+  return make(
     'a',
     { href: url, target: '_blank', rel: 'noreferrer noopener', title: name, 'aria-label': `${hostOf(url)}, on ${of}` },
     hostOf(url),
   )
+}
 
 export class Options extends Sheet<OptionsIs> {
   protected is: OptionsIs
@@ -161,7 +164,7 @@ export class Options extends Sheet<OptionsIs> {
         best,
         ...says.map((is, i) => `${asks[i] ?? ''}: ${is ?? NOT_FOUND}`),
         but && `Not as wanted: ${but}`,
-        source?.url,
+        source && (source.url ?? source.name),
       ]
         .filter(Boolean)
         .join('\n'),

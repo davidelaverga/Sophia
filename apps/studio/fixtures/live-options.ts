@@ -5,8 +5,8 @@ import { adds, asks, hers, note, nowSays, opens, rest } from '../src/next/self/a
 import { space } from '../src/next/self/made.ts'
 import { now, set } from '../src/next/self/store.ts'
 import type { Figure } from '../src/next/self/things/figure.ts'
+import { foundAs, plain, whereOf } from '../src/next/self/things/found.ts'
 import { firstOf, Options as Sheets } from '../src/next/self/things/options.ts'
-import type { OptionsIs } from '../src/next/self/things/record.ts'
 import { make } from '../src/next/self/things/thing.ts'
 import type { Space } from '../src/next/self/types.ts'
 import { asksLong, type Option, type Options, type Tell } from './live-ask.ts'
@@ -22,39 +22,6 @@ import { loadsPlaces } from './live-trip-map.ts'
 
 /** What becomes of the one they take; with the words they said for it, where it wasn’t pressed. */
 type Chosen = (option: Option, card: LiveOptions, latest: string) => void
-const plain = (name: string): string =>
-  name
-    .toLowerCase()
-    .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-/** Where it is, as a map finds it. */
-const whereOf = ({ venue, town }: Option): string => [venue, town].filter(Boolean).join(', ')
-const orNull = (is: string): string | null => (is === '' ? null : is)
-/** What is said of it by its name: an answer is that, and of some to choose from what sets it apart; and where it takes place. */
-const saidOf = (o: Option, isAnswer: boolean): string | null =>
-  orNull(
-    [(isAnswer ? '' : o.best) || o.what, o.venue === '' ? '' : `At ${whereOf(o)}.`]
-      .filter(Boolean)
-      .map((one, i, all) => (i < all.length - 1 ? `${one.replace(/\.$/u, '')}.` : one))
-      .join(' '),
-  )
-/** As the sheet has it, and as a service would keep it (next/self/things/record.ts). */
-const asRecord = ({ title, rows, options, isAnswer = false }: Options): OptionsIs => ({
-  title,
-  asks: rows,
-  options: options.map((o) => ({
-    id: o.id,
-    // An answer has its name over it already.
-    name: isAnswer && plain(o.name) === plain(title) ? '' : o.name,
-    says: rows.map((_, i) => orNull(o.facts[i] ?? '')),
-    best: saidOf(o, isAnswer),
-    but: orNull(o.but),
-    picture: orNull(o.picture),
-    source: o.source === '' ? null : { name: o.name, url: o.source, at: null },
-  })),
-  from: null,
-  taken: null,
-})
 /** What only answers a question is no choice, but where it can go into their days. */
 const isToTake = ({ isAnswer, for: goes }: Options): boolean => !isAnswer || goes === 'trip'
 function howOf({ isAnswer, for: goes }: Options, isTaken: boolean): string | null {
@@ -97,7 +64,7 @@ export class LiveOptions extends Sheets {
       id,
       name: is.title,
       file: 'Options.txt',
-      is: asRecord(is),
+      is: foundAs(is),
       figure: googleOf(is),
       how: ({ taken }) => howOf(is, taken !== null),
       ...(isToTake(is) && { takes: (o: string) => its.card?.pressed(o) }),

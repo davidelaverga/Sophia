@@ -1,7 +1,7 @@
 // What a report says, taken apart to be seen at a glance (docs/plans/real-results.md): its answer first, then each part of it by its heading with the first sentence of
 // what it says, and the rest of that behind it. It is read by the product's own parser (@sophia/report), which gives no HTML. Pure.
 import { parseMarkdown, type Block, type Inline } from '@sophia/report/markdown'
-import type { SourceIs } from './record.ts'
+import type { FileIs, ReportTextIs, SourceIs } from './record.ts'
 
 export interface ReportPoint {
   says: readonly Inline[]
@@ -14,6 +14,8 @@ export interface ReportSource {
   name: string
   of: string
   url?: string
+  /** The number it is cited by in the text; left out where it isn’t. */
+  n?: number
 }
 export interface ReportIs {
   /** What was asked. */
@@ -23,6 +25,8 @@ export interface ReportIs {
   lead: readonly Block[]
   points: readonly ReportPoint[]
   sources: readonly ReportSource[]
+  /** The same, laid out to be printed. */
+  file?: FileIs | null
 }
 export const plainOf = (all: readonly Inline[]): string =>
   all
@@ -67,7 +71,7 @@ function partsOf(blocks: readonly Block[]): { before: Block[]; parts: { says: In
 
 const hostOf = (url: string): string => new URL(url).hostname.replace(/^www\./u, '')
 /** What a page is called, where that is more than its address said once more. */
-function calledAs({ name, url }: SourceIs): string {
+function calledAs(name: string, url: string): string {
   const host = hostOf(url)
   const own = name.startsWith(host) ? name.slice(host.length).replace(/^[\s/·|–-]+/u, '') : name
   if (own === '' || own === url) return ''
@@ -80,29 +84,45 @@ function calledAs({ name, url }: SourceIs): string {
         .trim()
     : own
 }
-export const sourceOf = (one: SourceIs): ReportSource => ({ name: hostOf(one.url), of: calledAs(one), url: one.url })
+/** A page by whose it is; what is no page of the web by its name. */
+export const sourceOf = ({ name, url }: SourceIs): ReportSource =>
+  url === null ? { name, of: '' } : { name: hostOf(url), of: calledAs(name, url), url }
+/** Those that are cited come first, each by its number; then whatever else was read. */
+function inOrder(sources: readonly SourceIs[], cited: readonly string[]): ReportSource[] {
+  const numbered = cited.flatMap((id, i) => {
+    const one = sources.find((is) => is.id?.toLowerCase() === id.toLowerCase())
+    return one ? [{ one, n: i + 1 }] : []
+  })
+  const others = sources.filter((is) => !numbered.some(({ one }) => one === is))
+  return [...numbered.map(({ one, n }) => ({ ...sourceOf(one), n })), ...others.map(sourceOf)]
+}
 
-export function readsReport({
-  asked,
-  text,
-  sources,
-}: {
-  asked: string
-  text: string
-  sources: readonly SourceIs[]
-}): ReportIs {
-  const { blocks } = parseMarkdown(text)
+/** Without any heading there are no parts to tell apart: all but how it begins is one. */
+function asOne(before: readonly Block[]): { lead: readonly Block[]; points: readonly ReportPoint[] } {
+  const [first, ...others] = before
+  if (!first || others.length === 0) return { lead: before, points: [] }
+  // Seen of it is the first that is a sentence, and no line of a table that was written out; all of it is behind.
+  const sentence = others.find(
+    (one) => one.kind === 'paragraph' && /[.!?]\s*(?:\p{P}*)$|[.!?]\s/u.test(plainOf(one.children)),
+  )
+  const why = sentence?.kind === 'paragraph' ? firstOf(sentence.children).first : []
+  return { lead: [first], points: [{ says: said('The rest of it'), why, rest: others }] }
+}
+
+export function readsReport({ asked, text, sources, file }: ReportTextIs): ReportIs {
+  const { blocks, citations } = parseMarkdown(text)
   // Its own title is what was asked, and is over it already.
   const { before, parts } = partsOf(blocks.filter((one, i) => !(i === 0 && one.kind === 'heading' && one.level === 1)))
   const { first, rest } = opened(before)
+  const points = parts.map((part) => {
+    const { first: why, rest: more } = opened(part.blocks)
+    return { says: part.says, why, rest: more }
+  })
   return {
     title: asked,
     answer: first,
-    lead: rest,
-    points: parts.map((part) => {
-      const { first: why, rest: more } = opened(part.blocks)
-      return { says: part.says, why, rest: more }
-    }),
-    sources: sources.map(sourceOf),
+    ...(points.length > 0 ? { lead: rest, points } : asOne(rest)),
+    sources: inOrder(sources, citations),
+    file,
   }
 }

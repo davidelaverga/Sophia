@@ -53,7 +53,7 @@ const previews: Plugin = {
 }
 
 // The pages and pictures of the records on the table (fixtures/records.ts), from that other origin too: what is in one runs, and reaches nothing.
-const RECORD = /^\/v1\/records\/([\w-]+\.(html|svg|jpg|png))$/u
+const RECORD = /^\/v1\/records\/([\w-]+\.(html|svg|jpg|png|pdf|pptx))$/u
 const RUNS =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox allow-scripts"
 const TYPES: Readonly<Record<string, string>> = {
@@ -61,6 +61,8 @@ const TYPES: Readonly<Record<string, string>> = {
   svg: 'image/svg+xml',
   jpg: 'image/jpeg',
   png: 'image/png',
+  pdf: 'application/pdf',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 }
 const records: Plugin = {
   name: 'sophia-fixture-next-records',

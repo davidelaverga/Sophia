@@ -1,0 +1,136 @@
+/* Slides she made (deck.ts): one is large, and all of them are under it. */
+.self-slide {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: 18px;
+  background: var(--self-sheet);
+  box-shadow: var(--vn-shadow-self-up);
+  cursor: pointer;
+}
+.self-deck[data-mini] .self-slide {
+  border-radius: 0;
+  box-shadow: none;
+}
+.self-deck[data-mini] :is(.self-slide-name, .self-slides) {
+  display: none;
+}
+.self-slide > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: self-slide-comes var(--vn-motion-duration-self-comes) var(--vn-motion-easing-self-goes);
+}
+.self-slide[data-back] > * {
+  animation-name: self-slide-back;
+}
+.self-slide img {
+  object-fit: contain;
+}
+@keyframes self-slide-comes {
+  from {
+    opacity: 0;
+    translate: 40px 0;
+  }
+}
+@keyframes self-slide-back {
+  from {
+    opacity: 0;
+    translate: -40px 0;
+  }
+}
+/* Without a picture of it there is what it says. */
+.self-slide-says {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  padding: 7%;
+  color: var(--self-knob-ink);
+  white-space: pre-line;
+}
+.self-slide .self-slide-says strong {
+  font-size: calc(var(--self-text-title) + 14px);
+  font-weight: var(--self-strong);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+.self-made .self-slide-name {
+  margin: 16px 0 6px;
+  font-weight: 500;
+  text-align: center;
+}
+.self-slide-name b {
+  margin-right: 4px;
+  color: var(--self-soft);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.self-slide-name i {
+  margin-left: 10px;
+  color: var(--hb-hers);
+  font-style: normal;
+}
+.self-slides {
+  position: relative;
+  display: flex;
+  justify-content: safe center;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 8px 6px 18px;
+  scrollbar-width: none;
+}
+.self-made .self-slides button {
+  position: relative;
+  flex: 0 0 clamp(92px, 16%, 148px);
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: 9px;
+  background: var(--self-sheet);
+  box-shadow: var(--vn-shadow-self-away);
+  scale: 0.92;
+  transition:
+    scale var(--vn-motion-duration-self-lifts) var(--vn-motion-easing-self-goes),
+    translate var(--vn-motion-duration-self-lifts) var(--vn-motion-easing-self-goes);
+}
+.self-made .self-slides button:hover {
+  scale: 0.97;
+}
+/* The one that is large comes a little forward, and no line goes round it. */
+.self-made .self-slides button[aria-current] {
+  scale: 1;
+  translate: 0 -4px;
+}
+.self-slides :is(img, .self-slide-says) {
+  width: 100%;
+  height: 100%;
+}
+.self-slides img {
+  display: block;
+  object-fit: cover;
+}
+.self-slides .self-slide-says {
+  gap: 0;
+  font-size: var(--self-text-tiny);
+  line-height: 1.2;
+  text-align: left;
+}
+.self-slides .self-slide-says span {
+  display: none;
+}
+.self-slides button[data-changed]::after {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--hb-hers);
+  box-shadow: var(--vn-shadow-self-knob);
+  content: '';
+}
+@media (prefers-reduced-motion: reduce) {
+  .self-slide > * {
+    animation: none;
+  }
+}

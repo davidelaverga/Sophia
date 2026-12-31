@@ -25,6 +25,8 @@ so, and whether it was checked. `from-record.ts` lays it on the table, and says 
 - **What is explained** is such a page too, with all there is of the subject in one line under it (`parts.ts`): what was gone through, what is there, what is to come.
 - **A report** (`read-report.ts`, `report.ts`) comes as the Markdown it is, and is taken apart here: its first sentence is the answer, and each heading is a line with the first sentence of what it says. The
   rest opens in its place (`fold.ts`). It is read by the product's own parser, which gives no HTML.
+- **Slides** (`deck.ts`) have one of them large and all of them under it. What is another since the version before says so, and that is where one begins. The file is taken along as it is.
+- **A lesson** (`learning.ts`) is one thing with a few steps, and what comes of each is seen large as it is set. It is drawn from plain data, with no frame.
 - **A package** (`ready.ts`) has its pictures in one row, its lists as lines that open, and the folder beside them, where it can be taken from the first screen.
 - **What a page says of itself** (`in-page.ts`) is the board's own protocol (`prototypes/board/kit.mjs`): how it can be used and how it stands, and what came of what was asked of it. The
   live space takes it from here as well (`fixtures/live-board-card.ts`).
@@ -38,14 +40,19 @@ Each version has its own page and its own check, for a new version isn't as well
 | `options` | `title`, `asks`, `options` (`id`, `name`, `says`, where an answer that wasn't found is null, `best`, `but`, `picture`, `source`), `from`, `taken` |
 | `works` | `page` (its address, its sha256, and the size it was laid out for, null where it goes along with any width) and `shot`, how it looked where it was tried |
 | `explains` | as `works`, and `parts` (`id`, `name`), `part`, the one that is on that page, and `from`, what it rests on |
-| `report` | `asked`, `text` in Markdown, and `sources` (`name`, `url`, `at`) |
+| `report` | `asked`, `text` in Markdown, `sources` (`id`, by which the text cites it, `name`, `url`, null for what is no page of the web, `at`), and `file`, the same laid out to be printed |
 | `ready` | `title`, `goal`, `pictures`, `lists` (`name`, `items`), and `folder` (`name`, `files`, `url`) |
+| `deck` | `title`, `slides` (`id`, the same from one version to the next, `title`, `says`, `picture` with its sha256), and `file` |
+| `learning` | `title`, `parts` (a `control` with its steps, a `visual`, a `lesson`), `state` (`step`, `visual`, `sequence`), and `sources` |
+
+`ref` says exactly which one a version is, with the fields an artifact has in SC1-GOAL/1. The page reads nothing out of it, and gives it back with all that is done with that version.
 
 `check` is null where nothing was tried, or `running`, `passed`, `partial` or `failed`, with what was tried and what is left.
 
 - **A record that isn't as it has to be is not laid on the table.** What is wrong is named by where it is: `versions[0].is.asks: a list`.
 - **Only pages of the origin it is given are run**, in a frame that reaches nothing of the page around it. The sha256 says which page is meant; whether it is that one is for the
   origin to see to, for the browser may not read another origin's page.
+- **Nothing the page tells is an authority.** `by` is whose hand it looked to be. Who may do what, and whether something was verified, is for the service to know.
 - **The same id is the same thing.** A record with one version more, or whose check is over, changes what lies there.
 
 ## What is told
@@ -60,6 +67,8 @@ the one that was taken. Three of the four prototypes had been laid out for 1280 
 
 ## What it doesn't do
 
+- A report without any heading has no parts to tell apart: it is seen as how it begins, and the rest of it.
+- A slide is a picture here. It is changed in its file, or by asking her for it.
 - What a prototype is before there is a page (its plan, the painting, how it comes to life) is still the live space's, and goes along with P3.
 - A button that is pressed by hand within a page is told only where the page says so (`pressed`), and the board's pages don't yet.
 - What the real models explain is drawn on the page by the board's own program, and not in a frame. The record is for a page that is served, as Davide's will be.

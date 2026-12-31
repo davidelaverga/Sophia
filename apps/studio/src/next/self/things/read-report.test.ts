@@ -18,10 +18,10 @@ Every time a tin is opened some of it goes. A **small tin** loses less.
 
 Nobody measured it at home.`
 
-const of = (name: string, url: string) => sourceOf({ name, url, at: null })
+const of = (name: string, url: string) => sourceOf({ id: null, name, url, at: null })
 describe('a report', () => {
   it('has its answer first, and each part by its heading with one sentence', () => {
-    const is = readsReport({ asked: 'How long does tea keep?', text: TEXT, sources: [] })
+    const is = readsReport({ asked: 'How long does tea keep?', text: TEXT, sources: [], file: null })
     assert.equal(is.title, 'How long does tea keep?')
     assert.equal(plainOf(is.answer), 'Tea keeps for about two years where it is dry.')
     assert.deepEqual(is.lead, [
@@ -46,8 +46,35 @@ describe('a report', () => {
     assert.deepEqual([plainOf(first), plainOf(rest)], ['It opens.', 'Then it shuts.'])
   })
   it('leaves out its own title, and has one without any heading as its answer alone', () => {
-    const is = readsReport({ asked: 'Tea', text: '# Tea\n\nIt keeps.', sources: [] })
+    const is = readsReport({ asked: 'Tea', text: '# Tea\n\nIt keeps.', sources: [], file: null })
     assert.deepEqual([plainOf(is.answer), is.lead, is.points], ['It keeps.', [], []])
+  })
+  it('without any heading is its beginning, and all else as one', () => {
+    const text = 'Half of it was late. The rest was not.\n\nLate 12\n\nIn time 12\n\nMeasure it again. Then decide.'
+    const { answer, lead, points } = readsReport({ asked: 'Was it late?', text, sources: [], file: null })
+    assert.deepEqual([plainOf(answer), lead.length], ['Half of it was late.', 1])
+    // Seen of the rest is a sentence, and all of it is behind.
+    assert.deepEqual(
+      points.map(({ says, why, rest }) => [plainOf(says), plainOf(why), rest.length]),
+      [['The rest of it', 'Measure it again.', 3]],
+    )
+  })
+  it('numbers what is cited, puts that first, and names what is no page of the web', () => {
+    const [a, b] = ['00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b2']
+    const { answer, sources } = readsReport({
+      asked: 'Is it so?',
+      text: `It is so [${b}]`,
+      sources: [
+        { id: a, name: 'Read, and not cited', url: 'https://example.org/a', at: null },
+        { id: b, name: 'The register', url: null, at: null },
+      ],
+      file: null,
+    })
+    assert.equal(answer.at(-1)?.kind, 'cite')
+    assert.deepEqual(sources, [
+      { name: 'The register', of: '', n: 1 },
+      { name: 'example.org', of: 'Read, and not cited', url: 'https://example.org/a' },
+    ])
   })
   it('says of each page whose it is, and what it is called', () => {
     assert.deepEqual(of('example.org / keeping-tea_dry.html', 'https://www.example.org/a/keeping-tea_dry.html'), {

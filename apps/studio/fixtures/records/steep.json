@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "kind": "learning",
+  "id": "steep",
+  "name": "How long to leave it in",
+  "versions": [
+    {
+      "by": "sophia",
+      "what": "To be tried",
+      "at": "2026-12-30T15:16:00Z",
+      "is": {
+        "title": "How long to leave it in",
+        "parts": [
+          {
+            "id": "minutes",
+            "kind": "control",
+            "title": "Minutes in the water",
+            "measure": "How strong it is",
+            "unit": "of 10",
+            "steps": [
+              {
+                "label": "1 min",
+                "value": 2.5,
+                "note": "Its colour is there, and little of its taste."
+              },
+              {
+                "label": "2 min",
+                "value": 5,
+                "note": "Its taste is there. Nothing of it is bitter yet."
+              },
+              {
+                "label": "3 min",
+                "value": 7,
+                "note": "As most people like it."
+              },
+              {
+                "label": "5 min",
+                "value": 8.5,
+                "note": "What is bitter begins to be tasted."
+              },
+              {
+                "label": "8 min",
+                "value": 9,
+                "note": "Hardly any stronger than at five, and bitter."
+              }
+            ]
+          },
+          {
+            "id": "all",
+            "kind": "visual",
+            "title": "See all of them at once",
+            "mode": "bars",
+            "reason": "Then one sees where it stops getting stronger."
+          },
+          {
+            "id": "why",
+            "kind": "lesson",
+            "title": "What happens in the cup",
+            "text": "Its taste comes out of the leaves fast and is soon all there. What is bitter comes slowly, and goes on coming."
+          }
+        ],
+        "state": {
+          "step": 2,
+          "visual": null,
+          "sequence": 0
+        },
+        "sources": []
+      },
+      "check": null,
+      "ref": {
+        "id": "lesson-steep",
+        "revision": "1",
+        "selection": null,
+        "sourceSha": null,
+        "candidateSha": null
+      }
+    }
+  ],
+  "rests": null
+}

@@ -8,8 +8,8 @@ import { make } from '../src/next/self/things/thing.ts'
 import type { PackIs, Piece } from './live-board-types.ts'
 
 const reportOf = ({ title, words, text = '', read = [] }: Piece): ReportIs => {
-  const sources = read.flatMap(({ title: name, url }) => (url ? [{ name, url, at: null }] : []))
-  return readsReport({ asked: title || words, text, sources })
+  const sources = read.flatMap(({ title: name, url }) => (url ? [{ id: null, name, url, at: null }] : []))
+  return readsReport({ asked: title || words, text, sources, file: null })
 }
 
 /* ── What another one can go on from ── */

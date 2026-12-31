@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, it } from 'node:test'
 import { checkSays, mendsOf } from './check.ts'
-import { recordOf, wrongWith, type OptionsRecord, type WorksRecord } from './record.ts'
+import { recordOf, wrongWith, type DeckRecord, type OptionsRecord, type WorksRecord } from './record.ts'
 import { seenAs } from './seen-as.ts'
 
 const SAMPLES = fileURLToPath(new URL('../../../../fixtures/records/', import.meta.url))
@@ -29,8 +29,10 @@ describe('a record', () => {
     }
   })
   it('names what is wrong by where it is', () => {
-    assert.deepEqual(wrongWith(null), ['kind: one of options, works, explains, report, ready'])
-    assert.deepEqual(wrongWith({ kind: 'poem' }), ['kind: one of options, works, explains, report, ready'])
+    assert.deepEqual(wrongWith(null), ['kind: one of options, works, explains, report, ready, deck, learning'])
+    assert.deepEqual(wrongWith({ kind: 'poem' }), [
+      'kind: one of options, works, explains, report, ready, deck, learning',
+    ])
     assert.deepEqual(wrongWith(withIs({ asks: 'Price' })), ['versions[0].is.asks: a list, not string'])
     assert.deepEqual(wrongWith({ ...lamps(), schema: 2 }), ['schema: 1'])
     assert.deepEqual(wrongWith({ ...lamps(), versions: [] }), ['versions: 1 to 200 entries'])
@@ -66,11 +68,45 @@ describe('the other kinds', () => {
       'versions[0].is.part: the id of one of parts',
     ])
     assert.deepEqual(wrongWith(change('kettle.json', { text: '' })), ['versions[0].is.text: 1 to 60000 characters'])
-    assert.deepEqual(wrongWith(change('kettle.json', { sources: [{ name: 'x', url: 'ftp://x', at: null }] })), [
-      'versions[0].is.sources[0].url: an address that begins with http',
-    ])
+    assert.deepEqual(
+      wrongWith(change('kettle.json', { sources: [{ id: null, name: 'x', url: 'ftp://x', at: null }] })),
+      ['versions[0].is.sources[0].url: an address that begins with http'],
+    )
     assert.deepEqual(wrongWith(change('tea-package.json', { lists: [{ name: 'Nothing', items: [] }] })), [
       'versions[0].is.lists[0].items: 1 to 24 entries',
+    ])
+  })
+})
+
+describe('slides and lessons', () => {
+  const change = (name: string, more: object): unknown => {
+    const one = sample(name) as { versions: { is: object }[] }
+    return { ...one, versions: one.versions.slice(-1).map((v) => ({ ...v, is: { ...v.is, ...more } })) }
+  }
+  it('name a slide twice, a step that isn’t there, and a part of no kind there is', () => {
+    const [slide] = (sample('floor.json') as DeckRecord).versions[0]?.is.slides ?? []
+    assert.deepEqual(wrongWith(change('floor.json', { slides: [slide, slide] })), [
+      'versions[0].is.slides: each its own id',
+    ])
+    const state = { step: 9, visual: 'why', sequence: 0 }
+    assert.deepEqual(wrongWith(change('steep.json', { state })), [
+      'versions[0].is.state.step: one of the steps of its control',
+      'versions[0].is.state.visual: the id of one of its visuals',
+    ])
+    assert.deepEqual(wrongWith(change('steep.json', { parts: [{ id: 'x', title: 'x', kind: 'game' }] })), [
+      'versions[0].is.parts[0].kind: one of control, visual, lesson',
+    ])
+  })
+  it('say exactly which one a version is, by ids that are only that', () => {
+    const one = sample('floor.json') as DeckRecord
+    const as = (ref: object) => ({ ...one, versions: one.versions.slice(0, 1).map((v) => ({ ...v, ref })) })
+    const ref = { id: 'deck:1/a', revision: '2', selection: null, sourceSha: null, candidateSha: 'ab12' }
+    assert.deepEqual(wrongWith(as(ref)), [])
+    assert.deepEqual(wrongWith(as({ ...ref, id: 'Mara’s deck' })), ['versions[0].ref.id: an id without spaces'])
+    assert.deepEqual(wrongWith(as({ id: 'a', revision: '2' })), [
+      'versions[0].ref.selection: missing',
+      'versions[0].ref.sourceSha: missing',
+      'versions[0].ref.candidateSha: missing',
     ])
   })
 })

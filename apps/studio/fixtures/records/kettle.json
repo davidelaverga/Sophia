@@ -13,23 +13,28 @@
         "text": "Boil it once a month with **vinegar and water**, and pour it out. The white in it is lime: it does no harm, but the water takes longer to boil.\n\n## Half and half is enough\n\nOne part of vinegar to one of water loosens the lime in ten minutes. More doesn’t work faster.\n\n| Water | How often |\n| --- | --- |\n| Soft | Twice a year |\n| Hard | Once a month |\n\nThen boil it twice with nothing but water, or the tea tastes of it.\n\n## Not every kettle takes it\n\nBare iron rusts. For that one a brush does, and it is dried right after.\n\n- Steel and glass: vinegar\n- Enamel: lemon juice\n- Iron: a brush, and no water left in it\n\n## Not settled\n\nNone of the pages says how much more power the lime costs.",
         "sources": [
           {
+            "id": null,
             "name": "What lime is",
             "url": "https://example.com/lime",
             "at": "2026-12-30T15:05:00Z"
           },
           {
+            "id": null,
             "name": "Looking after a kettle",
             "url": "https://example.org/kettle",
             "at": "2026-12-30T15:05:00Z"
           },
           {
+            "id": null,
             "name": "example.net / iron-pots.html",
             "url": "https://example.net/iron-pots.html",
             "at": null
           }
-        ]
+        ],
+        "file": null
       },
-      "check": null
+      "check": null,
+      "ref": null
     }
   ],
   "rests": null

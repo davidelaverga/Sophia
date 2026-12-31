@@ -1,7 +1,7 @@
 // What a service keeps of what Sophia made, on the finished sheets (docs/plans/real-results.md): laid out from plain data, changed by a newer record, and what is done
 // with it told in one way. The records are samples (fixtures/records), laid out by the page's own code.
 import { expect, test, type Page } from '@playwright/test'
-import type { OptionsRecord, WorksRecord } from '../src/next/self/things/record.ts'
+import type { LearningRecord, OptionsRecord, WorksRecord } from '../src/next/self/things/record.ts'
 import { her, open, SIZES } from './self-support.ts'
 
 test.setTimeout(90_000)
@@ -12,7 +12,7 @@ interface OnTable {
   mended: readonly unknown[]
   lays: (record: unknown) => void
   opens: (id: string) => void
-  sample: { (name: 'lamps'): OptionsRecord; (name: 'tea'): WorksRecord }
+  sample: { (name: 'lamps'): OptionsRecord; (name: 'tea'): WorksRecord; (name: 'steep'): LearningRecord }
   uses: (id: string, steps: readonly { name: string; value: string }[]) => Promise<unknown>
   model: (id: string) => unknown
   herAt: (id: string) => unknown
@@ -28,6 +28,8 @@ interface Told {
   seq: number
   by: string
   did: Record<string, unknown>
+  state: { sequence?: number } | null
+  ref: { id: string } | null
 }
 const sheet = (page: Page, id: string) => page.locator(`.self-thing[data-id="${id}"][data-open]`)
 async function shows(page: Page, id: string): Promise<void> {
@@ -35,7 +37,7 @@ async function shows(page: Page, id: string): Promise<void> {
   await page.evaluate((is) => window.records.opens(is), id)
   await expect(sheet(page, id)).toBeVisible()
 }
-const told = (page: Page): Promise<Told[]> =>
+const told = (page: Page): Promise<Omit<Told, 'state' | 'ref'>[]> =>
   page.evaluate(() =>
     window.records.touched.map(({ thing, version, seq, by, did }) => ({ thing, version, seq, by, did })),
   )
@@ -273,4 +275,60 @@ test('of what is explained all there is stands in one line, and another part is 
   await expect
     .poll(async () => (await told(page)).at(-1)?.did)
     .toEqual({ is: 'set', control: 'Minutes', value: 4, was: 3 })
+})
+
+test('of slides what is another says so, one goes through them, and each that is looked at is told', async ({
+  context,
+}) => {
+  const page = await open(context, FX)
+  await shows(page, 'floor')
+  const all = sheet(page, 'floor')
+  const name = all.locator('.self-slide-name')
+  // It begins where the last version is another than the one before.
+  await expect(name).toHaveText('3 Most of them are fetched on ThursdayChanged')
+  await all.getByRole('button', { name: '4. Try it for a month, and count again' }).click()
+  await expect(name).toHaveText('4 Try it for a month, and count again')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(all.locator('[aria-current]')).toHaveAccessibleName('2. Forty cups a day are fetched from downstairs')
+  expect((await told(page)).map(({ did }) => did['part'])).toEqual(['try', 'days', 'cups'])
+  // A press on the large one goes on.
+  await all.locator('.self-slide').click()
+  await expect(name).toContainText('3 Most of them')
+  await page.getByRole('button', { name: 'The version before' }).click()
+  await expect(all.getByRole('button', { name: '3. Most of them are fetched on Monday' })).toBeVisible()
+  await expect(all.locator('[data-changed]')).toHaveCount(0)
+})
+
+test('a lesson is set by hand, all of it is seen once one asks, and the service has the last word', async ({
+  context,
+}) => {
+  const page = await open(context, FX)
+  await shows(page, 'steep')
+  const all = sheet(page, 'steep')
+  await expect(all.locator('.self-observed strong')).toHaveText('7 of 10')
+  await all.getByRole('slider', { name: 'Minutes in the water' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(all.locator('.self-observed strong')).toHaveText('8.5 of 10')
+  await all.getByRole('button', { name: /^See all of them at once/u }).click()
+  await expect(all.locator('.self-bars [aria-pressed="true"]')).toHaveAccessibleName('5 min: 8.5 of 10')
+  await all.getByRole('button', { name: '1 min: 2.5 of 10' }).click()
+  await expect(all.locator('.self-observed')).toContainText('Its colour is there')
+  expect((await told(page)).map(({ did }) => did)).toEqual([
+    { is: 'set', control: 'minutes', value: 3, was: 2 },
+    { is: 'part', part: 'all' },
+    { is: 'set', control: 'minutes', value: 0, was: 3 },
+  ])
+  // Each says on which use of it it was done, and exactly which lesson that is.
+  const each = await page.evaluate(() => window.records.touched.map(({ state, ref }) => [state?.sequence, ref?.id]))
+  expect(each).toEqual([
+    [0, 'lesson-steep'],
+    [1, 'lesson-steep'],
+    [2, 'lesson-steep'],
+  ])
+  // The next record says otherwise: it is as that says, and what one asked to see stays only if it says so.
+  const was = await page.evaluate(() => window.records.sample('steep'))
+  expect(await lays(page, was)).toBe('')
+  await expect(all.locator('.self-observed strong')).toHaveText('7 of 10')
+  await expect(all.locator('.self-bars')).toHaveCount(0)
 })
