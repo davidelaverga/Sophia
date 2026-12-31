@@ -99,7 +99,9 @@ export class Ways extends Sheet<WaysIs> {
   }
   override get how(): string | null {
     const { ways, taken } = this.is
-    if (taken !== null) return 'Press another one to have it made that way.'
+    const isOne = ways.filter(({ picture }) => picture !== null).length === 1
+    if (taken !== null) return isOne ? null : 'Press another one to have it made that way.'
+    if (isOne) return 'Press it to have it built.'
     return ways.some(({ picture }) => picture !== null) ? 'Press the one you want built.' : null
   }
 }

@@ -3,7 +3,7 @@
 import type { Look } from '../taste.ts'
 import { checkedSays, mendsOf, type Mends } from './check.ts'
 import type { CheckIs } from './record.ts'
-import type { Rests, Space, Thing, Version, Who } from '../types.ts'
+import type { News, Rests, Space, Thing, Version, Who } from '../types.ts'
 import '../../theme/self.css'
 import './things.css'
 
@@ -73,6 +73,8 @@ export abstract class Sheet<Is> implements Thing {
   compares = false
   rests: Rests | null = null
   look: Look | null = null
+  /** What is said of it by its name, while it is put away. */
+  news: News | null = null
   protected readonly space: Space
   protected file: string
 
@@ -112,6 +114,11 @@ export abstract class Sheet<Is> implements Thing {
     this.look = look
     this.el.dataset['paper'] = look.paper
     this.el.dataset['letters'] = look.letters
+    this.told()
+  }
+  isNews(news: News | null): void {
+    if (this.news === news) return
+    this.news = news
     this.told()
   }
   stays(rests: Rests | null): void {

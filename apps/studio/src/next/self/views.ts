@@ -235,7 +235,7 @@ interface Shelf {
   shown: number
   rest: Rest | null
 }
-/** One's notes, what is spoken of, and then the last there is; each where it was among the others. */
+/** One's notes, what is spoken of or has something to say, and then the last there is; each where it was among the others. */
 function firstOf(all: readonly Item[], most: number, calls: readonly string[]): readonly Item[] {
   const [notes, ...others] = all
   const last = others.toReversed()
@@ -249,7 +249,8 @@ function roomFor(all: readonly Item[], c: Asked, w: number) {
   const room = w - 40 - (c.more && !c.phone ? WAY : 0)
   const fits = Math.max(2, Math.floor((room + 10) / ((c.phone ? 78 : 92) + 10)))
   const many = all.length > fits ? all.length - (fits - 1) : 0
-  const seen = many > 0 ? firstOf(all, all.length - many, [...c.fresh, ...c.calls]) : all
+  const news = all.flatMap(({ key, thing }) => (thing?.news ? [key] : []))
+  const seen = many > 0 ? firstOf(all, all.length - many, [...c.fresh, ...c.calls, ...news]) : all
   const slots = seen.length + (many > 0 ? 1 : 0)
   return { seen, many, slots, wide: Math.min(124, (room - (slots - 1) * 10) / slots) }
 }

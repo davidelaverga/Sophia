@@ -1,7 +1,7 @@
 // All that is needed to make it (docs/plans/one-table.md): pictures of it, or sheets one cuts along at their real size; what has to be got, done or checked; and a folder
 // a coding tool can go on from. It is made from what was built, so where that changes it is drawn again, and the one before is kept. It is taken with one; nothing
 // of it is sent anywhere.
-import type { News, Space, Who } from '../types.ts'
+import type { Space, Who } from '../types.ts'
 import { fold } from './fold.ts'
 import { make, saveFile, Sheet, type About } from './thing.ts'
 import './table.css'
@@ -105,8 +105,6 @@ export const readySays = ({ title, goal, lists, brief }: ReadyIs): string =>
     .join('\n\n')
 
 export class Ready extends Sheet<ReadyIs> {
-  /** What is said of it by its name, while it is put away. */
-  news: News | null = null
   private is: ReadyIs
   private readonly says: string
   /** All of it was seen to come. */
@@ -165,8 +163,7 @@ export class Ready extends Sheet<ReadyIs> {
     }
   }
   tells(says: string | null): void {
-    this.news = says === null ? null : { says, isReady: true }
-    this.told()
+    this.isNews(says === null ? null : { says, isReady: true })
   }
   protected snapshot(): ReadyIs {
     return this.is

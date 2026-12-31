@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { mergeConfig, type Plugin } from 'vite'
 import app from './vite.app.config.ts'
@@ -6,6 +6,7 @@ import { studioPageAs } from './vite.fixtures.config.ts'
 import { isMask, pageHtml as madeHtml } from './fixtures/next-make-data.ts'
 import { screenHtml } from './fixtures/next-make-flow.ts'
 import { isPageKey, PAGE_POLICY, pageHtml } from './fixtures/next-studio-data.ts'
+import { TriedTable } from './live/tried-table.mjs'
 import { wayInPage } from './way-in-page.ts'
 
 // The Violet pilot's Home inside the signed-in Studio (VP-06, e2e-next/): the app's fixture page (fixtures/app.tsx) behind
@@ -83,6 +84,30 @@ const records: Plugin = {
   },
 }
 
+// A service of results behind the table (fixtures/results-table.ts, docs/plans/results-from-a-service.md): the one of live/results.mjs, with the samples. Each table that is asked for by
+// its name is another one, so tests don't meet; `/results/<table>/try` puts a record on it, throws one away, tells how far things are, or has it not answer.
+const RESULTS = /^\/results\/(?:([\w-]+)\/)?(events|touched|mend|try)$/u
+const samples = (): unknown[] => {
+  const folder = fileURLToPath(new URL('./fixtures/records/', import.meta.url))
+  const all = readdirSync(folder).filter((name) => name.endsWith('.json'))
+  const from = `${process.env.VITE_SOPHIA_PREVIEW_ORIGIN ?? ''}/v1/records`
+  return all.map((name) => JSON.parse(readFileSync(folder + name, 'utf8').replaceAll('PAGES', from)) as unknown)
+}
+const results: Plugin = {
+  name: 'sophia-fixture-next-results',
+  enforce: 'pre',
+  configureServer: (server) => {
+    const tables = new Map<string, TriedTable>()
+    server.middlewares.use((req, res, next) => {
+      const [is, name = '', what = ''] = RESULTS.exec(new URL(req.url ?? '/', 'http://fixture').pathname) ?? []
+      if (!is) return next()
+      const table = tables.get(name) ?? new TriedTable(samples())
+      tables.set(name, table)
+      void table.handles(req, res, `/${what}`)
+    })
+  },
+}
+
 const HOUR = `{
   const fx = new URLSearchParams(location.search).get('fx') ?? sessionStorage.getItem('fixture.next.fx') ?? ''
   const at = /map=at-(\\d+)/.exec(fx)?.[1]
@@ -125,7 +150,7 @@ const hour: Plugin = {
 }
 
 export default mergeConfig(app, {
-  plugins: [previews, records, addresses, hour, page, wayInPage()],
+  plugins: [previews, records, results, addresses, hour, page, wayInPage()],
   server: {
     port,
     warmup: {

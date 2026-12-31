@@ -597,14 +597,20 @@ Real results on the finished sheets ([plan](../../plans/real-results.md)).
 ### 46. One record for each thing she made
 
 - **What the person gets.** The same sheet whether it is a sample or a real result. It says where each option is from, what wasn't found, and whether everything in a prototype was tried.
-- **Today.** Written, and tried with samples and with what the real models made: three searches, four prototypes, three reports, a package and three explanations. No service gives such a record yet.
+- **Today.** Written, and tried with samples and with what the real models made: three searches, four prototypes, three reports, a package and three explanations. No service in production gives such a record yet. One on one's own computer does, with what the real models made
+  ([how a record gets to the page](../../plans/results-from-a-service.md)).
 - **Needed.** A record as `next/self/things/record.ts` has it, for `options`, `works`, `explains`, `report`, `ready`, `deck`, `learning` and `ways`: plain data, each version with its own `check` and its own `ref`. A report is given as the Markdown it is, with
   the pages that were read. For a prototype, and for what is explained, its page (address, sha256, the size it was laid out
   for) on the origin of the previews. The whole record again whenever any of it is another. `wrongWith(record)` names what is wrong, and a test of the service may call it.
 - **Told by the page.** `Touched` in the same file: what was taken, set, asked for next or gone back to, on which version, by the person or by Sophia, each with its number. `new Records(space, { pagesFrom, touched, mends })` in
-  `from-record.ts` is all there is to join. What `live/options.mjs` finds becomes a record by `foundAs` in `found.ts`, which has nothing of the browser in it.
+  `from-record.ts` lays them on the table. What `live/options.mjs` finds becomes a record by `foundAs` in `found.ts`, which has nothing of the browser in it.
 - **How far each goal is.** `goalsAre(goals, events)` in `next/self/follow-goals.ts`: of each goal its `id`, `what` in words that may be shown, and `dependsOn`; of each event its `type`, `goal`, and `at`, when
   the service wrote it down. Then it is said by her name what waits for what, and that a change was heard before it is in it.
 - **A page may say one thing more.** A button that is pressed by hand isn't told today, for the board's pages don't say it. `{ studio: 1, pressed: 'Start' }` from the page is enough.
+- **To join a service.** Three addresses, or one object. Over HTTP it is `joinsResults(resultsOver({ base, fetch, headers, mends }), pagesFrom)` in `next/self/results/`: a stream that says all there is and then each change, a
+  request for each `Touched` with an `idempotency-key`, and one for what is to be checked again. Any other way it is the `Results` of `results/port.ts`. The page joins again by itself, tells each change once and in order,
+  never lays a record that is older than what one did, and says what isn't saved yet and what was refused, and why.
+- **What the service has to do.** Count its changes, and give each record the number of its last one. Answer a kept change with that number, and a refused one with 409 and `why`, in words that may be shown. Keep once what
+  comes twice under a key. Look at who asks on every request, and serve pages from an origin of their own. `apps/studio/live/results.mjs` does the first three in one small file, and its tests are `live/test/results.test.mjs`.
 - **To see one of yours.** Put it in `apps/studio/fixtures/records/real/` (never committed) and open the fixture page with `fx=map,self=records`.
 - **On a phone.** Three of four real prototypes were laid out for 1280 by 800 and nothing else. They are seen by their height there, and moved sideways. One that goes along with any width (`size: null`) is better.

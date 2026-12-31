@@ -10,9 +10,11 @@ import { dirname, extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { asker } from './ask.mjs'
 import { boardPath, passes } from './board.mjs'
+import { followsBoard, Pages } from './board-results.mjs'
 import { asksKey } from './google-key.mjs'
 import { mailer } from './mail.mjs'
 import { calendarFile } from './plan-rules.mjs'
+import { ResultsService } from './results.mjs'
 import { traveller } from './travel.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -200,6 +202,21 @@ function serves(path, res) {
     })
     .end(readFileSync(file))
 }
+/* What the board made, as a service of results has it (results.mjs): the table of `self=results`. */
+const pages = new Pages(`${address}/results/pages`)
+const results = new ResultsService({ file: join(here, 'runs', 'results.json') })
+const board = process.env.SOPHIA_BOARD
+if (board && existsSync(board))
+  followsBoard(board, results, pages).catch((e) => console.error(`What the board made isn’t followed: ${e.message}`))
+function servesResults(req, res, path) {
+  if (req.method === 'GET' && path.startsWith('/pages/')) return pages.handles(path.slice('/pages/'.length), res)
+  if (req.method !== 'GET' && req.headers.origin !== address) return false
+  // Whoever asked went away in the middle of it.
+  return results.handles(req, res, path).catch(() => {
+    res.destroy()
+    return true
+  })
+}
 async function handles(req, res) {
   // Only this page may spend: whatever another site in the browser asks is refused.
   if (req.headers.host !== `localhost:${String(PORT)}`)
@@ -207,8 +224,9 @@ async function handles(req, res) {
       ? res.writeHead(302, { location: address }).end()
       : res.writeHead(403).end()
   const path = new URL(req.url ?? '/', address).pathname
-  const board = boardPath(req.method, path)
-  if (board !== null && (req.method === 'GET' || req.headers.origin === address)) return passes(req, res, board)
+  const asked = boardPath(req.method, path)
+  if (asked !== null && (req.method === 'GET' || req.headers.origin === address)) return passes(req, res, asked)
+  if (path.startsWith('/results/') && (await servesResults(req, res, path.slice('/results'.length)))) return
   if (req.method === 'GET' || req.method === 'HEAD') return serves(path, res)
   const what = /^\/live\/(\w+)$/u.exec(path)?.[1] ?? ''
   if (req.method !== 'POST' || !Object.hasOwn(answers, what) || req.headers.origin !== address)

@@ -75,6 +75,8 @@ export class Learning extends Sheet<LearningIs> {
     this.rested = step
     this.used(() => this.content.onStep(part, step, was))
   }
+  /** It is being moved, and hasn't come to rest: whatever comes meanwhile, it stays in one's hand. */
+  private isInHand = false
   /** The step it was last told to be at. */
   private rested: number
   /** Each use is told with how often it was used until then; the next one is one more. */
@@ -88,8 +90,14 @@ export class Learning extends Sheet<LearningIs> {
   private control({ id, title, measure, unit, steps }: LearningControl): HTMLElement {
     const [now, note, label] = [make('strong'), make('p', { class: 'self-note' }), make('output')]
     const input = make('input', { type: 'range', min: 0, max: steps.length - 1, step: 1, 'aria-label': title })
-    input.addEventListener('input', () => this.sees(Number(input.value)))
-    input.addEventListener('change', () => this.comesToRest(id))
+    input.addEventListener('input', () => {
+      this.isInHand = true
+      this.sees(Number(input.value))
+    })
+    input.addEventListener('change', () => {
+      this.isInHand = false
+      this.comesToRest(id)
+    })
     this.sets.push((step) => {
       const is = steps[step]
       if (!is) return
@@ -182,10 +190,15 @@ export class Learning extends Sheet<LearningIs> {
   protected puts(is: LearningIs): void {
     const { state, ...rest } = this.is
     const { state: next, ...others } = is
-    this.is = is
     this.rested = next.step
     // Only set otherwise: what one has in hand stays there.
-    if (state.visual === next.visual && JSON.stringify(rest) === JSON.stringify(others)) return this.seen(next.step)
+    if (state.visual === next.visual && JSON.stringify(rest) === JSON.stringify(others)) {
+      const step = this.isInHand ? state.step : next.step
+      this.is = { ...is, state: { ...next, step } }
+      return this.seen(step)
+    }
+    this.is = is
+    this.isInHand = false
     this.lays()
     this.space.sized()
   }

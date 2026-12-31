@@ -49,7 +49,7 @@ async function inlined(file: string): Promise<string> {
 }
 
 export class LiveBoard extends Sheet<number> {
-  news: News | null = null
+  override news: News | null = null
   readonly piece: Piece
   private readonly board: Board
   private readonly hands: Hands

@@ -121,6 +121,11 @@ export class Records {
   of(id: string): Sheets | undefined {
     return this.laid.get(id)?.sheet
   }
+  /** It was thrown away: the same id would be another thing. */
+  forgets(id: string): void {
+    this.laid.delete(id)
+    this.seq.delete(id)
+  }
   private onlyOurs(record: ThingRecord): void {
     if (record.kind !== 'works' && record.kind !== 'explains') return
     const { pagesFrom } = this.hands
@@ -157,7 +162,10 @@ export class Records {
         sheet.takes(option)
         this.tells(id, 'you', { is: 'choose', option }, { taken: option })
       },
-      how: ({ taken }) => (taken === null ? 'Press the one you want.' : 'Press another one to change it.'),
+      how: ({ taken, options }) => {
+        if (options.length === 1) return taken === null ? 'Press it to take it.' : null
+        return taken === null ? 'Press the one you want.' : 'Press another one to change it.'
+      },
     })
     sheet.comes()
     return {

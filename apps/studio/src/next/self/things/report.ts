@@ -1,6 +1,6 @@
 // What she found out (docs/plans/one-table.md): the answer first and large, why under it, and what she read, page by page. Each page is there as she
 // opens it, and one that couldn't be opened is said too. Of a long one each part is a line, and opens in its place (docs/plans/real-results.md).
-import type { News, Space } from '../types.ts'
+import type { Space } from '../types.ts'
 import { blocksIn, wordsIn } from './blocks.ts'
 import { fold } from './fold.ts'
 import { plainOf, type ReportIs, type ReportSource } from './read-report.ts'
@@ -53,8 +53,6 @@ export function reportSays({ title, answer, lead, points, sources }: ReportIs): 
 }
 
 export class Report extends Sheet<ReportIs> {
-  /** What is said of it by its name, while it is put away. */
-  news: News | null = null
   private is: ReportIs
   /** How many of them were read. */
   read = 0
@@ -77,8 +75,7 @@ export class Report extends Sheet<ReportIs> {
     this.tells(`Page ${String(Math.min(this.read + 1, sources.length))} of ${String(sources.length)}`)
   }
   tells(says: string | null, isReady = false): void {
-    this.news = says === null ? null : { says, isReady }
-    this.told()
+    this.isNews(says === null ? null : { says, isReady })
   }
   /** All of it is there. */
   ready(says: string | null): void {

@@ -91,6 +91,11 @@ const BEHIND: readonly { is: (one: string) => boolean; begins: (self: SelfServer
     { is: (one) => one === 'self=voice', begins: () => void import('./live-talk.ts').then((m) => m.startVoice()) },
     // What a service keeps of what she made, laid out by the page's own code (records.ts).
     { is: (one) => one === 'self=records', begins: () => void import('./records.ts').then((m) => m.startRecords()) },
+    // The same, from a service that is followed over HTTP (results-table.ts).
+    {
+      is: (one) => one === 'self=results',
+      begins: (_, fx) => void import('./results-table.ts').then((m) => m.startResults(fx)),
+    },
   ]
 function startsSelf(fx: ReadonlySet<string>, first: () => PersonalSpace): SelfServer | null {
   const which = EVENINGS.find((one) => fx.has(`self=${one}`))

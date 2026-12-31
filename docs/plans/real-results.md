@@ -85,6 +85,8 @@ the one that was taken. Three of the four prototypes had been laid out for 1280 
 
 That it goes on is no sign that a change is in it: only its own event is. What was spent, looked at or remembered is no news here.
 
+How a record gets to the page from a service, and what one did gets back, is [here](results-from-a-service.md).
+
 ## What it doesn't do
 
 - A report without any heading has no parts to tell apart: it is seen as how it begins, and the rest of it.

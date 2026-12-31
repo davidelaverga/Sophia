@@ -34,7 +34,7 @@ const CHROMES = ['ProgramFiles', 'ProgramFiles(x86)', 'LocalAppData'].flatMap((r
   ),
 )
 const chrome = process.env.CHROME_PATH ?? (isWindows ? CHROMES.find((at) => existsSync(at)) : undefined)
-const env = { ...process.env, ...(chrome && { CHROME_PATH: chrome }) }
+const env = { ...process.env, SOPHIA_BOARD: board, ...(chrome && { CHROME_PATH: chrome }) }
 /** Each program with what it may spend. What it says goes on to whoever started it, and how much was spent is read from there. */
 class Program {
   child = null
