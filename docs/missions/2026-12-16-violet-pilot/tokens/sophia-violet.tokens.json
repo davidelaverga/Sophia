@@ -1,0 +1,100 @@
+{
+  "$description": "Sophia Violet pilot tokens, W3C DTCG format. Source of truth for apps/studio/src/next/theme/violet.css, which is generated from this file. Proposed 2026-12-16; nothing here is approved until Davide accepts the VP-01 candidate.",
+  "color": {
+    "$type": "color",
+    "atmosphere": {
+      "base": { "$value": "#f3f0f9", "$description": "The field behind every card." },
+      "deep": { "$value": "#e9e3f4", "$description": "The field's far edge and the blurred ground behind a focus view." },
+      "bloomViolet": { "$value": "#6d5bd01a", "$description": "Radial bloom from the bottom edge while Sophia listens or speaks." },
+      "bloomWarm": { "$value": "#f1dcc740", "$description": "Second bloom, the Umbral warm, top left." }
+    },
+    "card": {
+      "surface": { "$value": "#ffffffe0", "$description": "Card face, 88% white over the field with a 20px backdrop blur." },
+      "hairline": { "$value": "#ffffffcc" },
+      "tile": { "$value": "#1d1b220a", "$description": "Inset evidence tile." }
+    },
+    "ink": {
+      "primary": { "$value": "#1d1b22", "$description": "17.0:1 on card, 15.1:1 on field." },
+      "secondary": { "$value": "#575168", "$description": "7.6:1 on card, 6.7:1 on field, 6.0:1 on deep." },
+      "onInk": { "$value": "#fbf8f3", "$description": "16.1:1 on ink.primary." }
+    },
+    "violet": {
+      "text": { "$value": "#5546b8", "$description": "Sophia's words, links, the Room entrance. 7.1:1 on card, 6.3:1 on field." },
+      "halo": { "$value": "#6d5bd0", "$description": "Glow, focus ring, the light. Not for body text (4.6:1 on field)." },
+      "onViolet": { "$value": "#ffffff", "$description": "7.1:1 on violet.text." }
+    },
+    "warm": {
+      "you": { "$value": "#965328", "$description": "The person's half of the Umbral mark on a light ground." }
+    },
+    "state": {
+      "ok": { "$value": "#0f6b5b", "$description": "Done, verified. 6.4:1 on card." },
+      "wait": { "$value": "#8f5717", "$description": "Waiting on someone, expiring. 5.9:1 on card." },
+      "stop": { "$value": "#a8375a", "$description": "Refused, failed. 6.3:1 on card." }
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "card": { "$value": "24px" },
+    "tile": { "$value": "14px" },
+    "pill": { "$value": "999px" }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "card": {
+      "$value": [
+        { "color": "#3c286e1a", "offsetX": "0px", "offsetY": "12px", "blur": "36px", "spread": "0px" },
+        { "color": "#3c286e0d", "offsetX": "0px", "offsetY": "2px", "blur": "6px", "spread": "0px" }
+      ]
+    },
+    "focus": {
+      "$value": [{ "color": "#3c286e2e", "offsetX": "0px", "offsetY": "24px", "blur": "72px", "spread": "0px" }]
+    }
+  },
+  "blur": {
+    "$type": "dimension",
+    "card": { "$value": "20px" },
+    "behindFocus": { "$value": "12px" }
+  },
+  "font": {
+    "family": { "$type": "fontFamily", "$value": ["Geist Variable", "system-ui", "sans-serif"] },
+    "weight": {
+      "$type": "fontWeight",
+      "regular": { "$value": 400 },
+      "emphasis": { "$value": 600 }
+    }
+  },
+  "type": {
+    "$type": "typography",
+    "sentence": { "$value": { "fontFamily": "{font.family}", "fontSize": "15px", "lineHeight": "22px", "fontWeight": 400 } },
+    "focusTitle": { "$value": { "fontFamily": "{font.family}", "fontSize": "20px", "lineHeight": "28px", "fontWeight": 600 } },
+    "meta": { "$value": { "fontFamily": "{font.family}", "fontSize": "13px", "lineHeight": "18px", "fontWeight": 400 } },
+    "label": { "$value": { "fontFamily": "{font.family}", "fontSize": "12px", "lineHeight": "16px", "fontWeight": 400 } }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "press": { "$value": "160ms" },
+      "enter": { "$value": "240ms" },
+      "focus": { "$value": "320ms" },
+      "reduced": { "$value": "120ms" }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "settle": { "$value": [0.2, 0.8, 0.2, 1] }
+    }
+  },
+  "size": {
+    "$type": "dimension",
+    "touchMin": { "$value": "40px" },
+    "cardMin": { "$value": "240px" },
+    "cardLead": { "$value": "420px" }
+  },
+  "candidate": {
+    "$description": "VP-01 builds both; Davide picks one. The loser is deleted from this file.",
+    "primaryPill": {
+      "$type": "color",
+      "A-ink": { "$value": "{color.ink.primary}" },
+      "B-violet": { "$value": "{color.violet.text}" }
+    }
+  }
+}
