@@ -92,6 +92,23 @@ describe('matching', () => {
   it('nothing matching: none', () => {
     assert.deepEqual(ids('zzz'), [])
   })
+  it('of what is found by its name, the first six of a kind, and by the project it is in; the rest is whole', () => {
+    const task = (n: number) => ({
+      ...cmd(`t${String(n)}`, `Call ${String(n)}`),
+      group: 'task' as const,
+      of: 'Spring launch',
+      typed: true,
+    })
+    const many = [...ROOM, ...Array.from({ length: 9 }, (_, n) => task(n))]
+    assert.equal(paletteRows('call', many, []).length, 6)
+    assert.equal(paletteRows('spring', many, []).length, 6)
+    assert.deepEqual(
+      paletteRows('spring 8', many, []).map((r) => r.command.id),
+      ['t8'],
+    )
+    // With nothing typed none of them is there.
+    assert.equal(paletteRows('', many, []).length, ROOM.length)
+  })
 })
 
 describe('the index', () => {

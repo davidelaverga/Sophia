@@ -50,6 +50,10 @@ export const shownView = (
 export const PLACES = ['home', 'personal', 'work'] as const
 export type Place = (typeof PLACES)[number]
 
+/** What of all of a person's projects is seen together (docs/plans/navigation.md), by the section of one that shows the same. */
+export const ALL_VIEWS = ['work', 'knowledge', 'updates'] as const
+export type AllView = (typeof ALL_VIEWS)[number]
+
 export interface Route {
   projectId: string | null
   view: View

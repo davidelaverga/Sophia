@@ -1,0 +1,79 @@
+/* The foot of a page that is no project's, while something comes out of it (rise.ts): one surface under what is said and the field it comes out of, or
+   the page's own edge. */
+.rise-melts {
+  position: absolute;
+}
+.rise {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 59;
+  height: 260px;
+  filter: var(--vn-shadow-panel-drop);
+  pointer-events: none;
+}
+/* In one's own space it is under the field, which is the same surface. */
+.self > .rise {
+  position: absolute;
+  z-index: 11;
+}
+.rise-goo {
+  position: absolute;
+  inset: 0;
+}
+.rise-goo > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--panel-paper);
+}
+.self > .rise > .rise-goo > div {
+  background: var(--hb-paper);
+}
+/* What is written on it is at its foot, wherever that is, and is uncovered as it comes. */
+:root[data-next-room][data-theme][data-rise][data-rise][data-rise] :is(.toast, .new-version, [data-rises]) {
+  position: fixed;
+  top: auto;
+  right: auto;
+  bottom: calc(var(--rise-y) + 2px);
+  left: var(--rise-x);
+  z-index: 60;
+  width: max-content;
+  max-width: min(580px, calc(100vw - 32px));
+  background: none;
+  box-shadow: none;
+  transition: none;
+  transform: none;
+  translate: -50% 0;
+}
+:root[data-next-room][data-theme][data-rise='edge'][data-rise][data-rise]
+  :is(.toast, .new-version, [data-rises], .keys-tip) {
+  bottom: 4px;
+}
+:root[data-next-room][data-theme][data-rise='edge'][data-rise][data-rise] .keys-tip {
+  right: auto;
+  left: var(--rise-x);
+  z-index: 60;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  animation: none;
+  translate: -50% 0;
+}
+/* One thing is said at a time: what stays goes back in while something else is said. */
+:root[data-next-room][data-rise]:has(.toast[data-shown]) :is(.new-version, [data-rises], .keys-tip) {
+  visibility: hidden;
+}
+/* The field is one with what comes out of it: it has no edge of its own there; and what lies behind it goes down, and is back when that is. */
+:root[data-rise='field'] .self .self-foot .message-bar.message-bar {
+  box-shadow: none;
+}
+.self :is(.self-tabs, .self-turn, .self-rest, .self-thing[data-mini]) {
+  transition:
+    translate var(--vn-motion-duration-self-flies) var(--vn-motion-easing-self-goes),
+    opacity var(--vn-motion-duration-self-press);
+}
+:root[data-says][data-rise='field'] .self :is(.self-tabs, .self-turn, .self-rest, .self-thing[data-mini]) {
+  opacity: 0 !important;
+  translate: 0 26px;
+  pointer-events: none;
+}

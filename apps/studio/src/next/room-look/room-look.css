@@ -1,0 +1,818 @@
+/* Today's room in the pilot's light: the Violet field (VP-07; chosen among three, 2026-12-18). The room keeps
+   its own design; this sheet changes only the ground it stands on, the primary press, and the shape of the two bars on
+   the stage. It answers to the root's mark (wear.ts), which holds the root on the Studio's paper, so every rule here
+   starts from the Studio's own light appearance. Colours, shadows and blurs are --vn- tokens. */
+:root[data-next-room][data-theme='light'] {
+  --void: var(--vn-color-atmosphere-base);
+  --plane: var(--vn-color-atmosphere-deep);
+  --glass-stage: var(--vn-color-card-surface);
+  background: var(--vn-color-atmosphere-base);
+}
+:root[data-next-room][data-theme='light'] body {
+  background: var(--vn-color-atmosphere-base);
+}
+/* The Home's atmosphere, still: a warm bloom from the top corner, a violet one from the floor, the ground deepening
+   across. On the room only: it fills the window, where the other views scroll under a bar that must stay a bar. */
+:root[data-next-room][data-theme='light'] .shell[data-view='studio'] {
+  background:
+    radial-gradient(60% 45% at 0% 0%, var(--vn-color-atmosphere-bloom-warm), transparent),
+    radial-gradient(70% 40% at 40% 100%, var(--vn-color-atmosphere-bloom-violet), transparent),
+    linear-gradient(160deg, transparent 45%, var(--vn-color-atmosphere-deep)), var(--vn-color-atmosphere-base);
+}
+/* The bar lets the field through. */
+:root[data-next-room][data-theme='light'] .shell[data-view='studio'] .topbar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Sophia's aura behind her light, in place of the paper's vignette. */
+:root[data-next-room][data-theme='light'] .room-stage::before {
+  background: radial-gradient(
+    46% 50% at 50% var(--ly),
+    color-mix(in srgb, var(--vn-color-atmosphere-aura) 60%, transparent),
+    transparent 70%
+  );
+}
+:root[data-next-room][data-theme='light'] .side-panel {
+  background: var(--vn-color-card-surface);
+  -webkit-backdrop-filter: blur(var(--vn-blur-card));
+  backdrop-filter: blur(var(--vn-blur-card));
+}
+/* The dock and the corner as the Home's cards float: pills, a white hairline, the card's shadow. */
+:root[data-next-room][data-theme='light'] :is(.dock, .panel-toggles) {
+  padding-inline: 6px;
+  border-color: var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-pill);
+  box-shadow: var(--vn-shadow-card);
+}
+:root[data-next-room][data-theme='light'] :is(.dock .pill, .dock .round, .panel-toggles .round) {
+  border-radius: var(--vn-radius-pill);
+}
+/* The primary press is ink, as on Home (pill.primary): violet stays Sophia's and what is live. */
+:root[data-next-room][data-theme='light'] .dock .pill.primary:not(:disabled, [aria-disabled='true']),
+:root[data-next-room][data-theme='light'] .panel-toggles .round:is([aria-pressed='true'], [aria-expanded='true']) {
+  border-color: transparent;
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+  box-shadow: none;
+}
+/* Under the pointer the ink lifts a step, as today's violet press does. */
+:root[data-next-room][data-theme='light'] .dock .pill.primary:hover:not(:disabled, [aria-disabled='true']),
+:root[data-next-room][data-theme='light']
+  .panel-toggles
+  .round:is([aria-pressed='true'], [aria-expanded='true']):hover {
+  background: color-mix(in srgb, var(--vn-pill-primary) 84%, var(--vn-color-ink-on-ink));
+}
+@media (max-width: 760px) {
+  /* On a phone the chat covers the stage: an opaque sheet, so the words are read over nothing. */
+  :root[data-next-room][data-theme='light'] .side-panel {
+    background: linear-gradient(var(--vn-color-card-lead), var(--vn-color-card-lead)), var(--vn-color-atmosphere-base);
+  }
+}
+
+/* ── Every place, one material ───────────────────────────────────────────────────────────────────────────────────────
+   The look is worn at every signed-in place while the pilot is on (app/SignedIn.tsx), so Places, Personal, a project's
+   other views and every sheet stand on the Home's ground. Today's screens are built on the Studio's roles (--r-2,
+   --surface-well, --lift, --motion-fast ...), so most of the look is those roles pointed at the pilot's tokens here, once,
+   at the root: no screen is edited, and none of this reaches a page without the mark. */
+:root[data-next-room][data-theme='light'] {
+  /* Faces: a well and a control are the Home's lead card, near opaque, so nothing reads through a face that covers. */
+  --surface-well: var(--vn-color-card-lead);
+  --control: var(--vn-color-card-lead);
+  /* Shapes, a step toward the Home's: a tile for what holds words, a card for what holds a record. A press is a pill
+     (below); these steps are also a text field's and a report's, which must stay boxes. */
+  --r-1: 6px;
+  --r-2: 10px;
+  --r-3: var(--vn-radius-tile);
+  --r-4: var(--vn-radius-card);
+  /* The Home's presses are flat: no line of light under a face, no bevel under the primary. */
+  --lift: none;
+  --bevel: none;
+  --elev-card: var(--vn-shadow-card-far);
+  --elev-menu: var(--vn-shadow-card);
+  /* The door's panel floats over a view: it stands off it as a card does. */
+  --elev-lobby: var(--vn-shadow-card);
+  /* One pace and one settle for every press and every entrance, the pilot's. */
+  --motion-fast: var(--vn-motion-duration-press);
+  --motion-base: var(--vn-motion-duration-enter);
+  --ease: var(--vn-motion-easing-settle);
+  --focus-ring: var(--vn-color-violet-halo);
+}
+/* A press is a pill, wherever it is. */
+:root[data-next-room][data-theme='light']
+  :is(.pill, .ghost, .round, .crumb, .chip-private, .segmented, .segmented button, .segmented::before) {
+  border-radius: var(--vn-radius-pill);
+}
+/* The primary press is ink on every screen, as on Home: violet stays Sophia's and what is live. */
+:root[data-next-room][data-theme='light'] .pill.primary:not(:disabled, [aria-disabled='true']) {
+  border-color: transparent;
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+}
+:root[data-next-room][data-theme='light'] .pill.primary:hover:not(:disabled, [aria-disabled='true']) {
+  background: color-mix(in srgb, var(--vn-pill-primary) 84%, var(--vn-color-ink-on-ink));
+}
+/* A bar over a view that scrolls is the field itself, let through: the Studio's paper showed as a cream band on it. */
+:root[data-next-room][data-theme='light'] .topbar {
+  border-bottom-color: var(--vn-color-card-tile);
+  background: color-mix(in srgb, var(--vn-color-atmosphere-base) 80%, transparent);
+}
+/* Places stand in the Home's atmosphere. A place is its own opaque layer under the bar, so it paints the same field
+   from the window's corner (fixed): the bar and the place meet with no seam. */
+/* So do the pages before and beside the signed-in app (app/App.tsx wears the look at its root): the sign-in, an
+   invitation's page, a load that failed (.screen) and the terms and the privacy notice (.legal). The way in is the
+   same field the person lands on, not a dark door to a light room. */
+:root[data-next-room][data-theme='light'] :is(.places, .places .c3-space, .screen, .legal) {
+  background:
+    radial-gradient(60% 45% at 0% 0%, var(--vn-color-atmosphere-bloom-warm), transparent),
+    radial-gradient(70% 40% at 40% 100%, var(--vn-color-atmosphere-bloom-violet), transparent),
+    linear-gradient(160deg, transparent 45%, var(--vn-color-atmosphere-deep)), var(--vn-color-atmosphere-base);
+  background-attachment: fixed;
+}
+:root[data-next-room][data-theme='light'] .places .places-bar {
+  border-bottom-color: transparent;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* A project in the list is one of the Home's cards: its hairline, its glass, its shadow, and its rise under the pointer. */
+:root[data-next-room][data-theme='light'] .places .c3-proj {
+  border-color: var(--vn-color-card-hairline);
+  box-shadow: var(--vn-shadow-card-far);
+  -webkit-backdrop-filter: blur(var(--vn-blur-card));
+  backdrop-filter: blur(var(--vn-blur-card));
+  transition:
+    box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+@media (hover: hover) {
+  :root[data-next-room][data-theme='light'] .places .c3-proj:hover {
+    box-shadow: var(--vn-shadow-card);
+    translate: 0 -1px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-next-room][data-theme='light'] .places .c3-proj:hover {
+    translate: none;
+  }
+}
+/* One row of places. On Home the places are named at the end of the row, before the account, in the secondary ink; here
+   the same three stood in the middle, in a boxed switch. Under the look they are that row: at the end, no track, the
+   Home's weight, and the place you are in on a tile wash that still slides from one to the next. */
+:root[data-next-room][data-theme='light'] .places .places-bar {
+  grid-template-columns: 1fr auto auto;
+  column-gap: 8px;
+}
+:root[data-next-room][data-theme='light'] .places .places-switch {
+  min-height: 36px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-next-room][data-theme='light'] .places .places-switch button {
+  height: 36px;
+  color: var(--vn-color-ink-secondary);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+:root[data-next-room][data-theme='light'] .places .places-switch button:is(:hover, [aria-pressed='true']) {
+  color: var(--vn-color-ink-primary);
+}
+:root[data-next-room][data-theme='light'] .places .places-switch::before {
+  background: var(--vn-color-card-tile);
+  box-shadow: none;
+}
+/* Her mark at the Home's size in every bar, so it does not shrink on the way out of Home. */
+:root[data-next-room][data-theme='light'] .topbar .mark {
+  gap: 8px;
+  font-weight: var(--vn-font-weight-emphasis);
+}
+:root[data-next-room][data-theme='light'] .topbar .mark .umbral {
+  width: 24px;
+  height: 24px;
+}
+/* «You are here» is said one way: a tile wash under the name, as the places row says it. In a project the bar said it
+   with a line on its border; the same thumb, which already slides from view to view, is that wash here. */
+:root[data-next-room][data-theme='light'] .view-nav {
+  isolation: isolate;
+}
+:root[data-next-room][data-theme='light'] .view-nav::after {
+  top: 8px;
+  bottom: 8px;
+  z-index: -1;
+  height: auto;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-tile);
+}
+:root[data-next-room][data-theme='light'] .view-nav a:hover {
+  color: var(--vn-color-ink-primary);
+}
+/* The appearance is the look's while the pilot is on (wear.ts holds the root on paper), so the control that chooses one
+   would answer with nothing. It is not offered here; the person's choice is kept and is back with today's Studio. */
+:root[data-next-room][data-theme='light']
+  :is(.menu-choices[aria-label='Theme'], .settings-part:has([aria-label='Theme'])) {
+  display: none;
+}
+:root[data-next-room][data-theme='light'] .menu-sep:has(+ .menu-choices[aria-label='Theme']) {
+  display: none;
+}
+/* What stood still under the pointer, measured place by place: the account mark, a project's name, who can see a
+   place, a report's title and a fold. Each answers in the pilot's press time. */
+:root[data-next-room][data-theme='light'] :is(.project-name-open, .chip-private, .report-card-title, summary) {
+  transition:
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    border-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+:root[data-next-room][data-theme='light'] .account-btn .avatar {
+  transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+:root[data-next-room][data-theme='light'] .account-btn:is(:hover, :focus-visible, [aria-expanded='true']) .avatar {
+  border-color: var(--vn-color-warm-you);
+  background: var(--vn-color-mark-person);
+}
+@media (hover: hover) {
+  :root[data-next-room][data-theme='light'] :is(.project-name-open, .chip-private):hover {
+    background: var(--vn-color-card-tile);
+  }
+  :root[data-next-room][data-theme='light'] :is(.report-card-title, summary):hover {
+    color: var(--vn-color-violet-text);
+  }
+}
+/* The Brief as whoever comes from their Home finds it (features/mission/brief-words.ts): what is proposed is a sheet of its own, right
+   under what it would take the place of, and what one came to do says when it is done. */
+:root[data-next-room][data-theme='light'] .mission[data-first] {
+  gap: 12px;
+  padding-top: 20px;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] > h3,
+:root[data-next-room][data-theme='light'] .mission[data-first] .brief-sections h3 {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .brief-sections h3 {
+  margin: 10px 0 8px;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .mission-direction {
+  margin: -6px 0 0;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 24px;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .mission-purpose {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+:root[data-next-room][data-theme='light'] :is(.mission[data-first] .mission-pending, .side-panel .done-here) {
+  gap: 8px;
+  margin: 4px 0;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--r-3);
+  background: var(--vn-color-card-lead);
+  box-shadow: var(--vn-shadow-card);
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .mission-pending > p:first-of-type {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 21px;
+}
+.done-here {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.done-here p {
+  margin: 0;
+}
+/* Over a section it stands at the corner, clear of what is on the board. */
+.shell > .done-here {
+  position: fixed;
+  bottom: calc(var(--floor, 20px) + 66px);
+  left: 43px;
+  z-index: 4;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 10px 10px 10px 20px;
+  border-radius: 26px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-card);
+}
+/* The tips have that corner until something was done. */
+
+:root:has(.shell > .done-here) .keys-tip {
+  display: none;
+}
+/* The project's tasks start where the rest of the panel does. */
+:root[data-next-room][data-theme='light'] .side-panel-body > .project-tasks {
+  padding: 0 var(--panel-pad) var(--panel-pad);
+}
+/* With the notes open the words go aside for them; the title stays by her light. */
+:root[data-next-room] .places .c3-space.you .c3-head {
+  transform: none;
+}
+:root[data-next-room] .side-panel .task-owner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+/* ── The room says what it is (docs/plans/room-says.md) ──────────────────────────────────────────────────────────────
+   What she does is under her light, written on the table as everyone's name is, and goes with it wherever the eye goes (map/set/look.ts). */
+.her-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--vn-color-chalk);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 20px;
+  text-shadow: var(--vn-shadow-chalk);
+  white-space: nowrap;
+  /* Wherever she is, all of it is on the page. */
+  translate: min(calc(50cqw * var(--her-k, 1) + var(--her-x, 0px) - 50%), calc(100cqw - 100% - 16px))
+    calc((var(--ly) + var(--lr) * 0.31) * var(--her-k, 1) + var(--her-y, 0px));
+  pointer-events: none;
+}
+/* On a phone there is room for her over the board: her name is beside her. */
+.room-stage[data-made]:not([data-inked]) > .her-name {
+  translate: calc(50cqw * var(--her-k, 1) + var(--her-x, 0px) - 100% - var(--lr) * 0.32 * var(--her-k, 1))
+    calc(var(--ly) * var(--her-k, 1) + var(--her-y, 0px) - 50%);
+}
+.her-name > p {
+  margin: 0;
+}
+.her-name > p strong {
+  font-weight: 500;
+}
+.stays-card {
+  box-shadow: var(--vn-shadow-card);
+}
+/* What is opened from it is over whoever is at the table. */
+.her-name:has(> .stays-card, > .stays > [aria-expanded='true']) {
+  z-index: 12;
+}
+/* With video there is no table to be on: it is over everybody, where nobody's name is. */
+.room-stage:not([data-mode='light']) > .her-name {
+  top: 14px;
+  left: 50%;
+  margin: 0;
+  translate: -50% 0;
+}
+.her-name[data-hears] {
+  font-weight: 600;
+}
+.room-stage[data-her-away] .her-name {
+  visibility: hidden;
+}
+/* A control's own words, beside its mark. */
+.dock-state {
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.round:has(> .dock-state) {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  width: auto;
+  padding: 0 13px 0 10px;
+}
+.round:has(> .dock-state:first-child) {
+  padding: 0 13px;
+}
+.dock-before {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.dock-lead {
+  padding: 0 6px 0 12px;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+/* It isn't on yet: only in the call has it the colour of what is live. */
+.dock-before .round[aria-pressed='true'] {
+  border-color: var(--line-2);
+  background: var(--vn-color-card-lead);
+  color: var(--text);
+}
+.device-open:has(> .dock-state) {
+  width: auto;
+  padding: 0 13px;
+  border-radius: var(--vn-radius-pill);
+}
+.dock-under,
+.device-open > svg:has(~ .dock-state) {
+  display: none;
+}
+/* Where the dock has only its marks, those that are asked about first keep their words out of sight, as the others do. */
+@media (min-width: 600.02px) {
+  .dock[data-tight] .round:has(> .dock-state) {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .dock[data-tight] .round > .dock-state {
+    display: none;
+  }
+  /* What lets her hear someone is never a mark alone. */
+  .dock[data-tight] .floor .pill:has(.dock-icon) {
+    display: inline-flex;
+    width: auto;
+    padding: 0 13px;
+  }
+  .dock[data-tight] .floor .dock-icon {
+    display: none;
+  }
+  .dock[data-tight] .floor .dock-word {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+}
+/* On a phone there is no pointer to wait for a tip with: each has its name under its mark, and Join a row of its own. */
+@media (max-width: 600px) {
+  .room-stage[data-set='tall'][data-live] > .her-name {
+    margin-top: 24px;
+    font-size: 12px;
+  }
+  :root[data-next-room][data-theme] .dock:has(.dock-state) {
+    gap: 6px 2px;
+    padding: 5px;
+    border-radius: 24px;
+  }
+  :root[data-next-room][data-theme] .dock :is(.round:has(> .dock-state), .round[data-under], .pill:has(.dock-under)) {
+    display: grid;
+    grid-template-rows: 24px 13px;
+    gap: 0;
+    align-content: center;
+    justify-items: center;
+    width: auto;
+    min-width: 48px;
+    height: 48px;
+    padding: 0 2px;
+    border-radius: 18px;
+  }
+  .dock.dock .round > .dock-state,
+  .dock.dock .round[data-under]::after,
+  .dock.dock .dock-under {
+    padding-inline: 1px;
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 13px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .dock.dock .round[data-under]::after {
+    content: attr(data-under);
+  }
+  .dock.dock .round[data-under] > .dock-state {
+    display: none;
+  }
+  /* What one joins with, and Join, on one line. */
+  :root[data-next-room][data-theme] .dock:has(> .dock-before) {
+    gap: 6px 4px;
+    width: calc(100vw - 32px);
+    max-width: none;
+    padding: 5px;
+    border-radius: 27px;
+  }
+  .dock-before {
+    display: contents;
+  }
+  .dock-lead[data-with] {
+    display: none;
+  }
+  .dock-lead {
+    width: 100%;
+    padding: 1px 0 0;
+    font-size: 12px;
+    line-height: 14px;
+    text-align: center;
+  }
+  .dock.dock:has(> .dock-before) > .pill.primary {
+    order: 2;
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding-inline: 10px;
+  }
+  .dock.dock .join-whom {
+    display: none;
+  }
+  .dock.dock .join-call {
+    display: inline;
+  }
+  .dock.dock .device-open:has(> .dock-state) {
+    display: grid;
+    grid-template-rows: 24px 13px;
+    align-content: center;
+    justify-items: center;
+    width: auto;
+    height: 48px;
+    padding: 0 4px;
+    border-radius: 18px;
+    background: none;
+    color: var(--text);
+    & > svg {
+      display: block;
+    }
+    & > .dock-state {
+      display: none;
+    }
+  }
+}
+/* The corner's three have their names: the dock keeps clear of all of it. With less room only what isn't known by its mark. */
+.room-stage:has(> .stage-corner .dock-state) > .dock-wrap {
+  --corner-room: 268px;
+}
+@container (max-width: 1399.98px) {
+  .room-stage:has(> .stage-corner .dock-state) > .dock-wrap {
+    --corner-room: 180px;
+  }
+  .stage-corner .round:not([data-panel='brief']):has(> .dock-state) {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .stage-corner .round:not([data-panel='brief']) > .dock-state {
+    display: none;
+  }
+}
+
+:root[data-next-room][data-theme] .shell[data-guest] .panel-toggles {
+  min-width: 2px;
+  min-height: 36px;
+}
+/* Who comes in is welcomed over the foot of the room, at its end: what the board says, and what a panel has, are read meanwhile. On a phone the
+   foot has all of the window, and the wall over it is free. */
+@media (min-width: 761px) {
+  :root[data-next-room][data-theme] .welcome-band {
+    top: auto;
+    bottom: calc(var(--floor) + var(--dock-h, 48px) + 28px);
+  }
+  :root[data-next-room][data-theme] .shell:has(.side-panel:not([hidden])) .welcome-band {
+    right: calc(min(380px, 42vw) + var(--gutter));
+  }
+}
+
+/* ── The foot of the room is one surface (docs/plans/one-place-two-ways.md) ──────────────────────────────────────────
+   What stands on it (voice/Ledge.tsx) has none of its own: a press is told by its words, by what is lit, and by the light that
+   goes with the hand. */
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles),
+:root[data-next-room][data-theme]:has(:is(.room-stage[data-ledge], .map[data-foot]))
+  :is(.toast, .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-tray, .room-tools .furnish, .made-ask) {
+  border-color: transparent;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+:root[data-next-room][data-theme] .room-stage[data-ledge] .dock,
+:root[data-next-room][data-theme] .room-stage[data-ledge] .panel-toggles {
+  padding-inline: 0;
+  border: 0;
+}
+:root[data-next-room][data-theme]
+  .room-stage[data-ledge]
+  :is(
+    .dock .round:not([aria-pressed='true'], .leave),
+    .dock .device-open,
+    .panel-toggles .round:not([aria-pressed='true'], [aria-expanded='true']),
+    .room-furnishes > .pill:not([aria-expanded='true'])
+  ) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+/* A press gives way under the hand, and comes back past its place. */
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles, .room-tools) :is(.pill, .round) {
+  transition:
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-spring),
+    color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    background-color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+:root[data-next-room][data-theme]
+  .room-stage[data-ledge]
+  :is(.dock, .panel-toggles, .room-tools)
+  :is(.pill, .round):active:not(:disabled) {
+  scale: 0.93;
+}
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles) :is(.round, .pill) svg {
+  transition: scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles) :is(.round, .pill):hover svg {
+  scale: 1.14;
+}
+/* It says one thing at a time. */
+:root:has(.toast[data-shown]):has(:is(.room-stage[data-ledge], .map[data-foot])) .keys-tip,
+:root:has(:is(.goes-said[data-rises], .new-version)):has(.room-stage[data-ledge]) .keys-tip,
+:root:has(.room-stage[data-ledge][data-live]) .keys-tip {
+  display: none;
+}
+/* Every other section has the same foot (map/ProjectMap.tsx): its tip comes out at the right of it, over the field. */
+:root[data-next-room][data-theme]:has(.room-stage[data-ledge]) .keys-tip {
+  left: var(--ledge-left, var(--gutter));
+}
+:root[data-next-room][data-theme]:has(.map[data-foot]) .keys-tip {
+  right: var(--ledge-right, var(--gutter));
+  left: auto;
+}
+.map[data-foot] :is(.map-as > .pill, .map-room :is(.pill, .round)) {
+  transition:
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-spring),
+    background-color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.map[data-foot] :is(.map-as > .pill, .map-room :is(.pill, .round)):active:not(:disabled) {
+  scale: 0.93;
+}
+/* On a phone the ledge is two rows: what comes out of the dock comes out over both. */
+@media (max-width: 600px) {
+  .ways > button {
+    padding: 0 12px;
+  }
+  .room-furnishes[data-out] > .pill {
+    margin-left: 0;
+    padding-inline: 10px;
+  }
+  .room-stage[data-ledge] :is(.hear-me > .stays-card, .dock .menu, .dock-tray) {
+    bottom: calc(100% + var(--corner-h, 48px) + 22px);
+  }
+}
+/* The microphone swells with the voice that goes through it. */
+.dock .round[data-speaking] {
+  position: relative;
+  isolation: isolate;
+}
+.dock .round[data-speaking]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--vn-color-violet-text) 34%, transparent);
+  scale: calc(1 + var(--level, 0) * 0.16) calc(1 + var(--level, 0) * 0.62);
+}
+/* Whom the hand is on comes up to it a little (map/set/look.ts), and their card with them. */
+.gathered-seat[data-table] .name {
+  transition:
+    outline-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-piece) var(--vn-motion-easing-spring),
+    scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+.gathered-seat[data-near] .name {
+  scale: 1.1;
+  translate: 0 -3px;
+}
+.her-name {
+  transition: scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+/* Nobody is named before they are seen. */
+.gathered-seat[data-table]:not([data-here]) .who {
+  visibility: hidden;
+}
+.gathered-seat[data-table]:not([data-here]) .name {
+  animation: none;
+}
+/* In an office it is a little of its own light. */
+.ledge-goo > div {
+  transition: background-color var(--vn-motion-duration-piece) var(--vn-motion-easing-settle);
+}
+:is(.room-stage[data-set]:not([data-clear]), .map[data-office]) .ledge-goo > div {
+  background: var(--vn-color-ledge-office);
+}
+
+/* What a control says in words isn't said again over it: only its key is there, and with no key there is nothing to say (packages/ui, Tip.tsx). */
+:root[data-next-room] .tip[data-said] {
+  & > span {
+    display: none;
+  }
+  &:has(kbd) {
+    padding: 5px 6px;
+  }
+  &:not(:has(kbd)) {
+    display: none;
+  }
+}
+
+/* ── One look for one thing (docs/plans/one-sophia.md) ─────────────────────────────────────────────────────────────────────
+   A press has no line round it: it is told by its ground, as on Home and in every panel. */
+:root[data-next-room][data-theme] :is(.shell, .keys-tip) :is(.pill, .round) {
+  border-color: transparent;
+  box-shadow: none;
+}
+/* What had no more than its line gets a ground. */
+:root[data-next-room][data-theme]
+  :is(
+    .map-side .round,
+    .map-side .pill:not(.primary, [data-chosen]),
+    .keys-tip .round,
+    .room-stage:not([data-live]) .dock .round[aria-pressed='true']
+  ) {
+  background-color: var(--panel-filled);
+}
+/* What is hers or the way out keeps its colour, as its ground; whoever is at the door is let in by one that is filled with it (app/theme.css). */
+:root[data-next-room][data-theme] .shell .pill.warm:not(.lobby-actions *, .door *) {
+  background-color: color-mix(in srgb, var(--warm) 12%, transparent);
+}
+:root[data-next-room][data-theme] .shell .round.leave {
+  background-color: color-mix(in srgb, var(--rose) 13%, transparent);
+}
+/* An answer is the same press wherever it is given: on Home, on its task, on the map and in the brief. */
+:root[data-next-room][data-theme] :is(.plan-choices .pill.plan-choice, .above-card .pill, .hb .hb-act) {
+  height: 46px;
+  padding: 0 20px;
+  border-radius: 23px;
+  font-size: 15px;
+  font-weight: 500;
+}
+:root[data-next-room][data-theme] .plan-choices .pill.plan-choice {
+  border-color: transparent;
+  background: var(--panel-filled);
+  color: var(--panel-ink);
+}
+:root[data-next-room][data-theme] .plan-choices .pill.plan-choice[data-chosen] {
+  background: var(--panel-ink);
+  color: var(--panel-on-ink);
+}
+/* Figures and dates are said in the letters of all the rest; only what a machine reads has its own. */
+:root[data-next-room] .shell {
+  --mono: var(--sans);
+}
+:root[data-next-room] .shell :is(code, pre, kbd, samp) {
+  --mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+}
+:root[data-next-room][data-theme] .shell .plan-ask-due {
+  font-size: 13px;
+}
+
+/* What went wrong is said in one colour, and what can be done about it is a press in its words. */
+:root[data-next-room][data-theme]
+  :is(
+    .unsure,
+    .goal-note-refused,
+    .plan-ask-said:is([data-state='conflict'], [data-state='unknown'], [data-state='denied']),
+    .contribution:is([data-pending='unknown'], [data-pending='failed']) .contribution-pending
+  ) {
+  color: var(--panel-stop);
+  font-size: 13px;
+}
+:root[data-next-room][data-theme] .unsure.unsure .text-button.text-button {
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The way out of anything is the same round press at its corner. */
+:root[data-next-room][data-theme] :is(.round[aria-label^='Close'], .self-margin > .round, .ht .ht-close, .made-close) {
+  width: 36px;
+  height: 36px;
+  border-color: transparent;
+  border-radius: 50%;
+  background: var(--panel-filled);
+  box-shadow: none;
+  color: var(--panel-ink);
+}
+:root[data-next-room][data-theme]
+  :is(.round[aria-label^='Close'], .self-margin > .round, .ht .ht-close, .made-close):hover {
+  background: var(--panel-filled-over);
+}
+:root[data-next-room] :is(.round[aria-label^='Close'], .self-margin > .round, .ht .ht-close, .made-close) > svg {
+  width: 16px;
+  height: 16px;
+}
+/* What is still being read is said in words, and Sophia is seen at it (light/her/reads.ts): no shapes in its place. */
+:root[data-next-room] .skeleton-shape {
+  display: none;
+}
+:root[data-next-room] .skeleton > .sr-only {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+  color: var(--text-2);
+}

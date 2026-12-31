@@ -404,6 +404,8 @@ export interface ProjectTask {
    */
   from: TaskFrom | 'unavailable' | null
   by: string
+  /** Who made it, by name, where the service gives it (A39). */
+  byName?: string | null
   at: string
   doneBy: string | null
   doneAt: string | null

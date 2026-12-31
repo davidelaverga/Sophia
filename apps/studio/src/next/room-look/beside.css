@@ -1,0 +1,320 @@
+/* What stands beside the page (app/panel/useBeside.ts): the chat, who is in the call, the brief, a report. It is the paper a panel is, by itself on
+   the page and round all over; the room goes aside for it, and the page goes on saying what it says. */
+:root[data-next-room][data-theme] {
+  --beside-w: min(400px, 42vw);
+  --beside-air: 12px;
+}
+:root[data-next-room][data-theme] .studio {
+  position: relative;
+}
+:root[data-next-room][data-theme] :is(.side-panel, .report-pane) {
+  border: 0;
+  border-radius: 28px;
+  background: var(--panel-paper);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  animation: none;
+}
+:root[data-next-room][data-theme] .side-panel {
+  --panel-pad: 22px;
+  position: absolute;
+  z-index: 12;
+  top: 4px;
+  right: var(--beside-air);
+  width: var(--beside-w);
+  /* As high as what it holds; the chat has all of it, for what is said goes on. */
+  max-height: calc(100% - var(--beside-air) - 4px);
+  font-size: 15px;
+}
+:root[data-next-room][data-theme] .side-panel:has(> #side-chat:not([hidden])) {
+  height: calc(100% - var(--beside-air) - 4px);
+}
+:root[data-next-room][data-theme] .side-panel[hidden] {
+  display: none;
+}
+:root[data-next-room][data-theme] .report-pane {
+  top: calc(var(--topbar) + var(--dock-notes-h, 0px) + 4px);
+  right: var(--beside-air);
+  bottom: var(--beside-air);
+  overflow: clip;
+}
+:root[data-next-room][data-theme] .report-pane[data-size='full'] {
+  inset: calc(var(--topbar) + var(--dock-notes-h, 0px) + 4px) var(--beside-air) var(--beside-air);
+}
+/* On its way it is on the drop, and only there. */
+:root[data-next-room][data-theme] :is(.side-panel, .report-pane):is([data-moves], .panel-words) {
+  background: none;
+}
+:root[data-next-room][data-theme] :is(.side-panel, .report-pane)[data-moves='comes'] {
+  overflow: visible;
+}
+.panel-goes > :is(.side-panel, .report-pane).panel-words.panel-words.panel-words {
+  position: absolute;
+  overflow: clip;
+}
+.panel-paper[data-beside] {
+  z-index: 11;
+}
+
+/* ── Its head: which of them it is, and how it closes ── */
+:root[data-next-room][data-theme] .side-panel-head {
+  align-items: center;
+  padding: 18px 16px 10px var(--panel-pad);
+  border: 0;
+}
+:root[data-next-room][data-theme] .side-panel-head .side-tabs {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 18px;
+  background: var(--panel-filled);
+}
+:root[data-next-room][data-theme] .side-panel-head .side-tabs [role='tab'] {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  color: var(--panel-soft);
+  font-size: 14px;
+  transition: background var(--vn-motion-duration-press) linear;
+}
+:root[data-next-room][data-theme] .side-panel-head .side-tabs [role='tab']::after {
+  display: none;
+}
+:root[data-next-room][data-theme] .side-panel-head .side-tabs [role='tab'][aria-selected='true'] {
+  background: var(--panel-paper);
+  box-shadow: var(--vn-shadow-panel-on);
+  color: var(--panel-ink);
+}
+:root[data-next-room][data-theme] :is(.side-panel-head, .report-pane-head) > .round {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--panel-filled);
+}
+:root[data-next-room][data-theme] :is(.side-panel-head, .report-pane-head) > .round:hover {
+  background: var(--panel-filled-over);
+}
+:root[data-next-room][data-theme] .report-pane-head {
+  padding: 18px 16px 10px 24px;
+}
+:root[data-next-room][data-theme] .report-tabs {
+  padding-inline: 24px;
+  border-color: transparent;
+}
+
+/* ── The chat: whoever says it is seen, and what they say is read under their name ── */
+:root[data-next-room][data-theme] .side-panel {
+  /* Everything in it is said in the one voice, and nothing has a line round it. */
+  & .conversation-history {
+    gap: 18px;
+    padding: 12px var(--panel-pad) 20px;
+  }
+  & .discussion {
+    gap: 16px;
+  }
+  & .contribution {
+    display: grid;
+    grid-template-columns: 32px auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 12px;
+  }
+  & .contribution > :not(.panel-someone, .contribution-author, .contribution-at) {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+  & .contribution > :is(.chat-day, .while-away-divider) {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+  & .contribution > .panel-someone {
+    grid-row: span 2;
+    align-self: start;
+  }
+  & .discussion > .contribution[data-goes-on] {
+    margin-top: -10px;
+  }
+  & .contribution[data-goes-on] .contribution-at {
+    background: var(--panel-paper);
+  }
+  & .contribution-author {
+    margin: 0;
+    color: var(--panel-ink);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  & :is(.contribution-at, .chat-at) {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  & .contribution-text {
+    line-height: 1.5;
+  }
+  & .chat-day {
+    margin: 4px 0 14px;
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  & .chat-message.user {
+    margin-left: 44px;
+    border: 0;
+    background: var(--panel-filled);
+  }
+  & .chat-message.sophia {
+    position: relative;
+    margin: 0;
+    padding: 0 0 0 44px;
+  }
+  /* She is seen beside what she says, as anybody. */
+  & .chat-message.sophia::before {
+    content: '';
+    position: absolute;
+    top: 1px;
+    left: 3px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--panel-her);
+  }
+  & .composer {
+    gap: 10px;
+    padding: 8px 16px 16px;
+    border: 0;
+  }
+  & .chat-way {
+    margin: 0;
+  }
+  & .chat-start {
+    height: 44px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--panel-filled);
+    color: var(--panel-ink);
+  }
+  & .chat-start:hover:not(:disabled) {
+    background: var(--panel-filled-over);
+  }
+  & .chat-start-note {
+    margin: 0 8px;
+  }
+  & .message-bar {
+    padding: 5px 5px 5px 16px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--panel-filled);
+  }
+  & .message-bar:focus-within {
+    box-shadow: var(--vn-shadow-panel-field);
+  }
+  & .send {
+    border-radius: 50%;
+    background: var(--panel-ink);
+    color: var(--panel-on-ink);
+  }
+  & .send:disabled {
+    background: transparent;
+    color: var(--panel-soft);
+  }
+}
+
+/* What is pressed among what is read is a word of it, and no line is under it. */
+:root[data-next-room][data-theme] :is(.side-panel, .report-pane) :is(.text-button, .contribution-reply, .text-link) {
+  border: 0;
+  color: var(--panel-soft);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+:root[data-next-room][data-theme] :is(.side-panel, .report-pane) :is(.text-button, .text-link):hover:not(:disabled) {
+  color: var(--panel-ink);
+}
+
+/* ── Who is in the call ── */
+:root[data-next-room][data-theme] .side-panel {
+  & .people {
+    gap: 4px;
+    padding: 8px calc(var(--panel-pad) - 8px);
+  }
+  & .person {
+    grid-template-columns: 36px minmax(0, 1fr) auto 20px 36px 32px;
+    min-height: 52px;
+    border-radius: 18px;
+  }
+  & .person-name {
+    font-weight: 500;
+  }
+  & .person-volume {
+    grid-column: 5;
+  }
+  & .person-actions {
+    grid-column: 6;
+  }
+}
+
+/* ── The brief ── */
+:root[data-next-room][data-theme] .side-panel-body .mission {
+  padding: 8px var(--panel-pad) var(--panel-pad);
+}
+
+/* With a report beside it the foot has the least there is: what one joins with is told by the two controls themselves. */
+:root[data-next-room][data-theme] .room-stage[data-folds~='more'] .dock-before > .dock-lead {
+  display: none;
+}
+
+/* What was laid out by the old column's width is by this one's. */
+@media (min-width: 761px) {
+  /* Who is at the door and who comes in go aside with the room. */
+  :root[data-next-room][data-theme] .shell :is(.lobby, .welcome-band) {
+    transition: right var(--vn-motion-duration-panel-room) var(--vn-motion-easing-panel-room);
+  }
+  :root[data-next-room][data-theme] .shell:has(.side-panel:not([hidden])) :is(.lobby, .welcome-band) {
+    right: calc(var(--beside-w) + var(--beside-air) + var(--gutter));
+  }
+  :root[data-next-room][data-theme] .shell.shell.shell:has(> .report-pane[data-size='side']) > .lobby {
+    right: calc(var(--panel-right, var(--beside, 0px)) + 8px);
+  }
+  :root[data-next-room][data-theme] .shell:has(> .report-pane[data-size='side']) > .studio {
+    --panel-most: max(0px, 100vw - 640px);
+
+    margin-right: 0;
+  }
+  :root[data-next-room][data-theme] .shell:has(> .report-pane[data-size='side']) > main.page.mapped {
+    width: auto;
+    padding-inline: 0;
+  }
+}
+@media (max-width: 760px) {
+  :root[data-next-room][data-theme] .side-panel:is(.side-panel, :has(> #side-chat:not([hidden]))) {
+    position: fixed;
+    z-index: 30;
+    inset: calc(var(--topbar) + 4px) 8px 8px;
+    width: auto;
+    height: auto;
+    max-height: none;
+    border-radius: 32px;
+    background: var(--panel-paper);
+  }
+  :root[data-next-room][data-theme] .report-pane {
+    inset: calc(var(--topbar) + var(--dock-notes-h, 0px) + 4px) 8px 8px;
+    border-radius: 32px;
+  }
+  .panel-paper[data-beside] {
+    z-index: 29;
+  }
+  /* Who is at the door is let in from over it: what it holds begins under them, and they are a part of the same paper. */
+  :root[data-next-room][data-theme] .shell:has(.side-panel:not([hidden])) > .lobby.lobby {
+    left: 20px;
+    right: 20px;
+    border-radius: 22px;
+    background: var(--panel-filled);
+    box-shadow: none;
+  }
+  :root[data-next-room][data-theme] .shell:has(> .lobby) .side-panel-top {
+    margin-bottom: 116px;
+  }
+  :root[data-next-room][data-theme] .shell:has(> .lobby li + li) .side-panel-top {
+    margin-bottom: 206px;
+  }
+}

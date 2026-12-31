@@ -20,6 +20,7 @@ import type { Identity } from './dev-identity.ts'
 import { joinStands, shownView, type Place } from './route.ts'
 import { ATTENTION } from './attention.ts'
 import { NATIVE_RESOURCES } from './native-resources.ts'
+import { HomeOrPlaces } from './PilotHome.tsx'
 import { ProjectResources } from '../features/resources/ProjectResources.tsx'
 import { CONVERSATIONS, VISION } from './vision.ts'
 import { ShortcutScope } from './shortcuts.ts'
@@ -342,43 +343,39 @@ function SignedIn(props: SignedInProps) {
   const ids = [project, call && call.projectId !== project ? call.projectId : null].filter(
     (id): id is string => id !== null,
   )
+  const menu = <AccountMenu identity={identity} where="project" actions={actions} />
   return (
     <>
       <ShellsUnderLock
+        {...{ ids, elsewhere, identity, routing }}
         locked={lock.locked}
-        ids={ids}
         onScreen={project}
-        elsewhere={elsewhere}
-        identity={identity}
-        account={<AccountMenu identity={identity} where="project" actions={actions} />}
-        routing={routing}
+        account={menu}
         asks={join}
         onCall={reportCall}
         onSignOut={out.signOut}
         showRoleNotice={toast.show}
       />
       {!project && (
-        <Places
-          place={route.place}
-          identity={identity}
-          lock={lock}
-          setLock={setLock}
-          lockedNow={lockedNow}
-          call={call ? inCall(call, () => open(call.projectId)) : null}
-          toast={toast.show}
-          opening={sheets.opening}
-          onOpened={sheets.opened}
-          onGo={goTo}
-          onOpenProject={openProject}
-          onOpenView={(projectId, view, at) => {
-            // No served Resources yet in the signed-in app: a permission opens its task (withoutResources).
-            const where = withoutResources(view, at)
-            openAt(projectId, where.view, where.at)
-          }}
-          onChooseDev={onChooseDev}
-          onSignOut={out.signOut}
-          onSignOutEverywhere={out.signOutEverywhere}
-        />
+        <HomeOrPlaces {...{ identity, routing, openProject, call, lock, setLock, out, sheets, menu }}>
+          <Places
+            place={route.place}
+            {...{ identity, lock, setLock, lockedNow, onChooseDev }}
+            call={call ? inCall(call, () => open(call.projectId)) : null}
+            toast={toast.show}
+            opening={sheets.opening}
+            onOpened={sheets.opened}
+            onGo={goTo}
+            onOpenProject={openProject}
+            onOpenView={(projectId, view, at) => {
+              // No served Resources yet in the signed-in app: a permission opens its task (withoutResources).
+              const where = withoutResources(view, at)
+              openAt(projectId, where.view, where.at)
+            }}
+            onSignOut={out.signOut}
+            onSignOutEverywhere={out.signOutEverywhere}
+          />
+        </HomeOrPlaces>
       )}
       <Toast notice={toast.notice} onHide={toast.hide} />
     </>

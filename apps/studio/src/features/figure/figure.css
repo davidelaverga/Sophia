@@ -1,0 +1,323 @@
+/* «Your figure» (FigureSheet.tsx): all of the page is theirs while they make it, in the colour of what they wear. They stand on
+   a counter, and under them is what there is to change. */
+.fit {
+  --fit-under: #ffffff;
+  --fit-ink: #17161c;
+  --fit-soft: #4d4a55;
+  --fit-much: 26%;
+  --fit-paper: rgb(255 255 255 / 0.74);
+  --fit-paper-over: #ffffff;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--of) var(--fit-much), var(--fit-under));
+  color: var(--fit-ink);
+  font-size: 14px;
+  line-height: 20px;
+  outline: 0;
+  transition: background-color var(--motion-slow) var(--ease);
+}
+.fit[data-evening] {
+  --fit-under: #202127;
+  --fit-ink: #f4f1ec;
+  --fit-soft: #bdb9b6;
+  --fit-paper: rgb(18 18 21 / 0.55);
+  --fit-paper-over: rgb(18 18 21 / 0.8);
+}
+.fit header {
+  position: relative;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 16px;
+  padding: 22px 28px 0;
+}
+.fit header h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 28px;
+}
+.fit header p {
+  grid-row: 2;
+  margin: 0;
+  color: var(--fit-soft);
+}
+.fit header > button {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fit-paper);
+  color: inherit;
+  cursor: pointer;
+}
+.fit header svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.fit :is(header > button, .fit-acts button):hover {
+  background: var(--fit-paper-over);
+}
+.fit header .sheet-call {
+  grid-column: 1 / -1;
+}
+
+/* The line of them. The counter they stand on goes from side to side, and on under what there is to press. */
+.fit-line {
+  position: relative;
+  min-height: 0;
+  margin-top: 8px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.fit-line[data-held] {
+  cursor: grabbing;
+}
+.fit-line::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -100vh;
+  left: 0;
+  height: calc(100vh + 15%);
+  background: color-mix(in oklab, var(--of) calc(var(--fit-much) + 17%), var(--fit-under));
+  transition: background-color var(--motion-slow) var(--ease);
+  pointer-events: none;
+}
+.fit-line button {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: var(--large, 320px);
+  height: var(--large, 320px);
+  padding: 0;
+  border: 0;
+  border-radius: 34px;
+  background: none;
+  transform-origin: 50% 92%;
+  cursor: inherit;
+  will-change: transform;
+}
+.fit-line button:not([aria-checked='true']) {
+  cursor: pointer;
+}
+.fit-line canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 94%;
+}
+.fit :is(button):focus-visible {
+  outline: 2px solid var(--fit-ink);
+  outline-offset: 2px;
+}
+.fit-line button:focus-visible {
+  outline-offset: -14px;
+}
+
+.fit-foot {
+  position: relative;
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 0 28px calc(24px + env(safe-area-inset-bottom));
+}
+.fit-has {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 12px;
+  /* The same whatever there is of it, so nothing under it moves from one part to the next. */
+  height: 80px;
+}
+.fit-has p {
+  min-height: 26px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 26px;
+  animation: fit-says var(--motion-base) var(--ease);
+}
+@keyframes fit-says {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+.fit-colours {
+  display: flex;
+  gap: 10px;
+}
+.fit-colours button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  outline: 1px solid color-mix(in srgb, var(--fit-ink) 18%, transparent);
+  outline-offset: -1px;
+  cursor: pointer;
+  transition: scale var(--motion-base) var(--ease);
+}
+.fit-colours button:hover {
+  scale: 1.12;
+}
+.fit-colours button[aria-pressed='true'] {
+  outline: 2.5px solid var(--fit-ink);
+  outline-offset: 3px;
+}
+/* The parts, and what says which of them it is goes from one to the next. */
+.fit-parts {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  width: min(480px, 100%);
+  padding: 4px;
+  border-radius: 26px;
+  background: var(--fit-paper);
+}
+.fit-parts::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 5);
+  border-radius: 22px;
+  background: var(--fit-ink);
+  translate: calc(var(--on) * 100%) 0;
+  transition: translate var(--motion-medium) var(--ease);
+}
+.fit-parts button {
+  position: relative;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--motion-base) var(--ease);
+}
+.fit-parts button[aria-pressed='true'] {
+  color: var(--fit-under);
+}
+.fit-acts {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.fit-acts button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--fit-paper);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fit-acts .fit-save,
+.fit-acts .fit-save:hover {
+  padding-inline: 30px;
+  background: var(--fit-ink);
+  color: var(--fit-under);
+}
+.fit-none {
+  align-self: center;
+  margin: 0;
+  text-align: center;
+}
+/* Where it is wide, what it comes to is at the sides of the parts, on one line. */
+@media (min-width: 1120px) {
+  .fit-foot {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .fit-has {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .fit-parts {
+    grid-column: 2;
+    width: 480px;
+  }
+  .fit-acts {
+    grid-column: 3;
+    justify-self: end;
+  }
+}
+@media (min-width: 1120px) and (max-width: 1360px) {
+  .fit-parts {
+    width: 400px;
+  }
+  .fit-acts button {
+    padding-inline: 15px;
+  }
+  .fit-acts .fit-save,
+  .fit-acts .fit-save:hover {
+    padding-inline: 22px;
+  }
+}
+@media (max-width: 560px) {
+  .fit header {
+    padding: 16px 16px 0;
+  }
+  .fit-foot {
+    gap: 14px;
+    padding-inline: 14px;
+  }
+  .fit-colours {
+    gap: 9px;
+  }
+  .fit-acts button {
+    padding-inline: 15px;
+  }
+  .fit-acts .fit-save {
+    padding-inline: 24px;
+  }
+}
+@media (max-height: 640px) {
+  .fit-has {
+    height: 72px;
+    gap: 8px;
+  }
+  .fit-foot {
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fit,
+  .fit-line::before,
+  .fit-parts::before,
+  .fit-colours button {
+    transition: none;
+  }
+  .fit-has p {
+    animation: none;
+  }
+}
