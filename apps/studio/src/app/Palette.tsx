@@ -24,20 +24,22 @@ import { useOffered } from './useCommands.ts'
 import { SheetCall } from './call-in-reach.tsx'
 import { useDialog } from './useDialog.ts'
 import { useEverywhere } from './everywhere.ts'
-import { MAP } from './map.ts'
+import { NEXT } from './next.ts'
 import { inPilot } from './yours.ts'
 import type { EverythingProps } from '../features/search/Everything.tsx'
 
-/** What there is in every project (docs/plans/navigation.md): its own chunk, here once one looks for something; without it the page's own is offered. */
-const Everything = MAP
-  ? lazy(async (): Promise<{ default: ComponentType<EverythingProps> }> => {
-      try {
-        return { default: (await import('../features/search/Everything.tsx')).Everything }
-      } catch {
-        return { default: NotHere }
-      }
-    })
-  : null
+/** What there is in every project (docs/plans/navigation.md): its own chunk, here once one looks for something; without it the page's own is offered. The
+ * build's own constant comes first, so that without the flag the bundler has no such chunk. */
+const Everything =
+  import.meta.env.VITE_SOPHIA_MAP === '1' && NEXT
+    ? lazy(async (): Promise<{ default: ComponentType<EverythingProps> }> => {
+        try {
+          return { default: (await import('../features/search/Everything.tsx')).Everything }
+        } catch {
+          return { default: NotHere }
+        }
+      })
+    : null
 function NotHere({ onRead }: EverythingProps) {
   useEffect(() => onRead(false), [onRead])
   return null

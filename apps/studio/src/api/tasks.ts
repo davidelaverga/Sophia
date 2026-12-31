@@ -4,6 +4,7 @@
 // reader; its revision kept, which owner changes and Done are compared against.
 import type { ProjectTask as ServedTask, ProjectTaskList } from '@sophia/contracts'
 import { parseProjectTask, parseProjectTaskList } from '@sophia/contracts/validate'
+import { MAP } from '../app/map.ts'
 import { TASKS } from '../app/tasks.ts'
 import { VISION } from '../app/vision.ts'
 import { locatorParam, readLocator } from '../features/artifacts/passage-link.ts'
@@ -97,7 +98,7 @@ export const finishTask = (
   SERVED_TASKS
     ? callApi(
         `/api/v1/projects/${projectId}/tasks/${task.taskId}/done`,
-        { token, key, body: { expectedRevision: task.revision ?? 0 }, outlives: true },
+        { token, key, body: { expectedRevision: task.revision ?? 0 }, outlives: MAP },
         (v) => shownTask(parseProjectTask(v)),
       )
     : proposed.finishTask(token, projectId, task.taskId, key)
