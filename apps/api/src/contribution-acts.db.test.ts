@@ -535,7 +535,9 @@ describe('own message correction and withdrawal (A36)', () => {
   it('leaves no erased hash in another member’s message that still shares the erased words, and keeps their own words', async () => {
     const [admin, author, sharer] = [randomUUID(), randomUUID(), randomUUID()]
     const { projectId } = await seedProject(db.ownerUrl, { admin, editors: [author, sharer] })
-    const said = await say(author, projectId, 'Our door code is 4711.')
+    // Use a marker that a generated identifier or timestamp cannot contain.
+    const erasedCode = 'fixture-door-code-erase-me'
+    const said = await say(author, projectId, `Our door code is ${erasedCode}.`)
     // Another member shares those words while they stand, and writes words of their own.
     const shared = await share(sharer, projectId, { sourceId: said.sourceId, sha256: said.sha256 })
     const theirs = await say(sharer, projectId, 'Thanks, noted.')
@@ -561,7 +563,9 @@ describe('own message correction and withdrawal (A36)', () => {
     assert.ok(!kept.includes(said.sha256), 'an erased hash is kept')
     for (const revisions of [false, true]) {
       const read = await call(sharer, `/api/v1/projects/${projectId}/snapshot${revisions ? '?revisions=1' : ''}`)
-      assert.ok(!read.raw.includes(said.sha256) && !read.raw.includes('4711'))
+      assert.equal(read.status, 200, JSON.stringify(read.json))
+      assert.ok(!read.raw.includes(said.sha256), 'the snapshot contains the erased digest')
+      assert.ok(!read.raw.includes(erasedCode), 'the snapshot contains the erased code')
     }
     // The sharing message stays the sharer's, detach-only: still theirs to withdraw, never to correct.
     const [row] = await owner<{ state: string; source: Record<string, unknown> }>(
