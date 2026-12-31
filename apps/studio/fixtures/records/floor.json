@@ -105,7 +105,11 @@
         ],
         "file": null
       },
-      "check": null,
+      "check": {
+        "state": "partial",
+        "tried": ["The numbers of slide 3"],
+        "left": ["Where the four minutes are from"]
+      },
       "ref": {
         "id": "deck-floor",
         "revision": "2",

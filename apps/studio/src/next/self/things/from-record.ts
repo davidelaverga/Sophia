@@ -22,10 +22,12 @@ import {
   type ThingRecord,
   type Touched,
   type VersionIs,
+  type WaysRecord,
   type WorksRecord,
 } from './record.ts'
 import { Report } from './report.ts'
 import type { About } from './thing.ts'
+import { Ways } from './ways.ts'
 import { WorksPage, type WorksPageIs } from './works-page.ts'
 
 export interface Hands {
@@ -35,7 +37,7 @@ export interface Hands {
   /** What wasn’t tried is tried once more, or what isn’t right put right; left out where nobody does that. */
   mends?: (thing: string, version: number, what: Mends) => void
 }
-type Sheets = Options | WorksPage | Report | Ready | Deck | Learning
+type Sheets = Options | WorksPage | Report | Ready | Deck | Learning | Ways
 /** What lies there, and how it goes on by another record of it; false where that is of another kind. */
 interface Lying {
   sheet: Sheets
@@ -103,9 +105,18 @@ export class Records {
     if (!follows(record)) throw new Error(`“${record.id}” is another kind of thing already`)
     sheet.name = record.name
     sheet.el.setAttribute('aria-label', record.name)
+    // A page that works says it by itself, with what else is under it.
+    if (!(sheet instanceof WorksPage)) this.checks(sheet, record)
     sheet.stays(record.rests)
     this.laid.set(record.id, { sheet, follows, refs })
     return { sheet, isNew: !was }
+  }
+  private checks(sheet: Exclude<Sheets, WorksPage>, { id, versions }: ThingRecord): void {
+    const { mends } = this.hands
+    sheet.isChecked(
+      versions.map((one) => one.check),
+      mends ? (what) => mends(id, sheet.at, what) : null,
+    )
   }
   of(id: string): Sheets | undefined {
     return this.laid.get(id)?.sheet
@@ -129,6 +140,7 @@ export class Records {
     if (record.kind === 'report') return this.report(record)
     if (record.kind === 'ready') return this.ready(record)
     if (record.kind === 'deck') return this.deck(record)
+    if (record.kind === 'ways') return this.ways(record)
     return record.kind === 'learning' ? this.learning(record) : this.page(record)
   }
   private about({ id, name, versions }: ThingRecord, kind: 'txt' | 'html'): About {
@@ -190,6 +202,26 @@ export class Records {
       follows: (is) => {
         if (is.kind === 'deck') sheet.hasVersions(as(is.versions, (one) => one.is))
         return is.kind === 'deck'
+      },
+    }
+  }
+  private ways(record: WaysRecord): New {
+    const { id } = record
+    const sheet: Ways = new Ways(this.space, {
+      ...this.about(record, 'txt'),
+      is: last(record.versions).is,
+      takes: (option) => {
+        // An earlier version is only looked at.
+        if (sheet.at !== sheet.versions.length - 1) return
+        sheet.takes(option)
+        this.tells(id, 'you', { is: 'choose', option }, { taken: option })
+      },
+    })
+    return {
+      sheet,
+      follows: (is) => {
+        if (is.kind === 'ways') sheet.hasVersions(as(is.versions, (one) => one.is))
+        return is.kind === 'ways'
       },
     }
   }

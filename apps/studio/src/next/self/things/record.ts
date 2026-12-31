@@ -100,6 +100,18 @@ export interface DeckIs {
   }[]
   file: FileIs | null
 }
+/** How something could look: a painting of each, and the one that is taken. One that couldn't be painted is there with why. */
+export interface WaysIs {
+  ways: readonly {
+    id: string
+    name: string
+    says: string
+    picture: { url: string; sha256: string } | null
+    /** Why there is no picture of it; null while it is painted, and once it is there. */
+    failed: string | null
+  }[]
+  taken: string | null
+}
 interface LearningPart {
   id: string
   title: string
@@ -164,8 +176,9 @@ export type ReportRecord = Kept<'report', ReportTextIs>
 export type ReadyRecord = Kept<'ready', PackageIs>
 export type DeckRecord = Kept<'deck', DeckIs>
 export type LearningRecord = Kept<'learning', LearningIs>
+export type WaysRecord = Kept<'ways', WaysIs>
 export type ThingRecord =
-  OptionsRecord | WorksRecord | ExplainsRecord | ReportRecord | ReadyRecord | DeckRecord | LearningRecord
+  OptionsRecord | WorksRecord | ExplainsRecord | ReportRecord | ReadyRecord | DeckRecord | LearningRecord | WaysRecord
 
 export type VersionOf = ThingRecord['versions'][number]['is']
 
@@ -237,6 +250,12 @@ const report = record({ asked: line, text: text(REPORT), sources: list(source, M
 const picture = record({ url, sha256 })
 const slide = record({ id: word, title: line, says: orNull(text(LINE * 2)), picture: orNull(picture) })
 const deck = record({ title: line, slides: list(slide, 60, { min: 1 }), file: orNull(file) })
+const ways = record({
+  ways: list(record({ id: word, name: word, says: line, picture: orNull(picture), failed: orNull(line) }), 6, {
+    min: 1,
+  }),
+  taken: orNull(word),
+})
 const amount: Check = (value, at, problems) => {
   if (typeof value !== 'number' || !Number.isFinite(value)) problems.push(`${at}: a number`)
 }
@@ -307,6 +326,7 @@ const KINDS: Readonly<Record<string, Check>> = {
   ready: kept('ready', ready),
   deck: kept('deck', deck),
   learning: kept('learning', learning),
+  ways: kept('ways', ways),
 }
 
 /* What only holds between its parts. */
@@ -336,6 +356,15 @@ function betweenLearning({ parts, state }: LearningIs, at: string): string[] {
     ...isOne(state.visual, visuals, `${at}.state.visual`, 'its visuals'),
   ]
 }
+function betweenWays({ ways: all, taken }: WaysIs, at: string): string[] {
+  const own = areOwn(
+    all.map(({ id }) => id),
+    `${at}.ways`,
+  )
+  // Nothing can be built from what isn't painted.
+  const isThere = all.some((one) => one.id === taken && one.picture !== null)
+  return [...own, ...(taken === null || isThere ? [] : [`${at}.taken: the id of one of ways, which is painted`])]
+}
 function between(version: VersionOf, at: string): string[] {
   if ('asks' in version) return betweenOptions(version, at)
   if ('slides' in version)
@@ -343,6 +372,7 @@ function between(version: VersionOf, at: string): string[] {
       version.slides.map(({ id }) => id),
       `${at}.slides`,
     )
+  if ('ways' in version) return betweenWays(version, at)
   if ('state' in version) return betweenLearning(version, at)
   return 'part' in version ? isOne(version.part, version.parts, `${at}.part`, 'parts') : []
 }

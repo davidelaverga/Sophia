@@ -1,7 +1,7 @@
 // What a service keeps of what Sophia made, on the finished sheets (docs/plans/real-results.md): laid out from plain data, changed by a newer record, and what is done
 // with it told in one way. The records are samples (fixtures/records), laid out by the page's own code.
 import { expect, test, type Page } from '@playwright/test'
-import type { LearningRecord, OptionsRecord, WorksRecord } from '../src/next/self/things/record.ts'
+import type { LearningRecord, OptionsRecord, WaysRecord, WorksRecord } from '../src/next/self/things/record.ts'
 import { her, open, SIZES } from './self-support.ts'
 
 test.setTimeout(90_000)
@@ -12,10 +12,19 @@ interface OnTable {
   mended: readonly unknown[]
   lays: (record: unknown) => void
   opens: (id: string) => void
-  sample: { (name: 'lamps'): OptionsRecord; (name: 'tea'): WorksRecord; (name: 'steep'): LearningRecord }
+  sample: {
+    (name: 'lamps'): OptionsRecord
+    (name: 'tea'): WorksRecord
+    (name: 'steep'): LearningRecord
+    (name: 'shelf'): WaysRecord
+  }
   uses: (id: string, steps: readonly { name: string; value: string }[]) => Promise<unknown>
   model: (id: string) => unknown
   herAt: (id: string) => unknown
+  goals: (
+    goals: readonly { id: string; what: string; dependsOn: readonly string[] }[],
+    events: readonly { type: string; goal: string; at: number }[],
+  ) => void
 }
 declare global {
   interface Window {
@@ -331,4 +340,71 @@ test('a lesson is set by hand, all of it is seen once one asks, and the service 
   expect(await lays(page, was)).toBe('')
   await expect(all.locator('.self-observed strong')).toHaveText('7 of 10')
   await expect(all.locator('.self-bars')).toHaveCount(0)
+})
+
+test('one takes a way it could look once that is painted, and what couldn’t be painted says why', async ({
+  context,
+}) => {
+  const page = await open(context, FX)
+  await shows(page, 'shelf')
+  const all = sheet(page, 'shelf')
+  await expect(all.getByRole('button', { name: /^Low/u })).toBeDisabled()
+  await expect(page.getByText('Press the one you want built.')).toBeVisible()
+  await all.getByRole('button', { name: /^On the wall/u }).click()
+  await expect(all.locator('[aria-pressed="true"]')).toContainText('On the wall')
+  await expect(page.getByText('Press another one to have it made that way.')).toBeVisible()
+  expect((await told(page)).at(-1)).toMatchObject({ thing: 'shelf', did: { is: 'choose', option: 'wall' } })
+  const was = await page.evaluate(() => window.records.sample('shelf'))
+  const [first] = was.versions
+  const ways = first.is.ways.map((one) =>
+    one.id === 'low' ? { ...one, failed: 'The window is too high for it' } : one,
+  )
+  expect(await lays(page, { ...was, versions: [{ ...first, is: { ways, taken: 'wall' } }] })).toBe('')
+  await expect(all.getByRole('button', { name: /^Low/u })).toContainText('The window is too high for it')
+  await expect(all.locator('[aria-pressed="true"]')).toContainText('On the wall')
+})
+
+test('under each sheet stands whether it was checked, for the version one looks at', async ({ context }) => {
+  const page = await open(context, FX)
+  await shows(page, 'kettle')
+  await expect(sheet(page, 'kettle').locator('footer')).toHaveText('Checked: all three pages were opened, and say so')
+  await shows(page, 'floor')
+  const deck = sheet(page, 'floor')
+  await expect(deck.locator('footer')).toContainText('It’s there. I couldn’t finish checking it.')
+  await deck.getByRole('button', { name: 'Check it again' }).click()
+  expect(await page.evaluate(() => window.records.mended)).toEqual([{ thing: 'floor', version: 1, what: 'check' }])
+  // Of the one before nobody said anything.
+  await page.getByRole('button', { name: 'The version before' }).click()
+  await expect(deck.locator('footer')).toHaveCount(0)
+})
+
+test('by her name stands what waits for another, and that a change was heard before it is in it', async ({
+  context,
+}) => {
+  const page = await open(context, FX)
+  await shows(page, 'lamps')
+  const runs = page.getByRole('list', { name: 'What is running now' }).getByRole('listitem')
+  const tells = (...more: readonly { type: string; goal: string }[]) =>
+    page.evaluate((all) => {
+      const at = Date.now()
+      const goals = [
+        { id: 'a', what: 'The search', dependsOn: [] },
+        { id: 'b', what: 'The plan', dependsOn: ['a'] },
+      ]
+      window.records.goals(
+        goals,
+        all.map((one, i) => ({ ...one, at: at - 1000 + i })),
+      )
+    }, more)
+  const [a, b] = [(type: string) => ({ type, goal: 'a' }), (type: string) => ({ type, goal: 'b' })]
+  const begun = [a('accepted'), b('accepted'), a('running')]
+  await tells(...begun)
+  await expect(runs).toHaveText([/^The search/u, /^The plan · waits for “The search”/u])
+  await tells(...begun, a('steer.received'))
+  await expect(runs.first()).toContainText('The search · your change goes in next')
+  await tells(...begun, a('steer.received'), a('steer.incorporated'), a('submitted'))
+  await expect(runs.first()).toContainText('The search · being checked')
+  await tells(...begun, a('submitted'), a('complete'), b('running'))
+  await expect(runs).toHaveText([/^The plan/u])
+  await expect(runs.first()).not.toContainText('waits')
 })

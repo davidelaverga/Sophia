@@ -2,6 +2,7 @@
 // it, and is laid out by the page's own code. What lies in fixtures/records/real stays on this computer: put one there and it is on the table. `PAGES` in a file is
 // where its pages and pictures are served from. `window.records` lays another one, and has all that was told of what was done with them.
 import { adds, note, opens } from '../src/next/self/acts.ts'
+import { goalsAre } from '../src/next/self/follow-goals.ts'
 import { space } from '../src/next/self/made.ts'
 import { Records } from '../src/next/self/things/from-record.ts'
 import type { Touched } from '../src/next/self/things/record.ts'
@@ -28,6 +29,8 @@ class OnTable {
     opens(sheet.id)
   }
   readonly opens = opens
+  /** What she is at, by what a service would keep of it (next/self/goals.ts). */
+  readonly goals = goalsAre
   /** One of the samples as its file has it, for another version to be made of it. */
   readonly sample = (name: string): unknown => read(FILES[`./records/${name}.json`] ?? 'null')
   /** How that page says it stands, and where she presses something on it. */

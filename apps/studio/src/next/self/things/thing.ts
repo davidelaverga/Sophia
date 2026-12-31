@@ -1,6 +1,8 @@
 // What the things Sophia makes have in common (docs/plans/personal-face-to-face.md): how one is built on the page, the versions it keeps
 // with who left each like that, and how it is taken out of here. What one is used as is its own: a letter, a weekend, a picture, a list.
 import type { Look } from '../taste.ts'
+import { checkedSays, mendsOf, type Mends } from './check.ts'
+import type { CheckIs } from './record.ts'
 import type { Rests, Space, Thing, Version, Who } from '../types.ts'
 import '../../theme/self.css'
 import './things.css'
@@ -36,6 +38,27 @@ export interface About {
   /** What it is called as a file. */
   file: string
   made?: Date | undefined
+}
+
+/** Whether what is seen was checked, and what can be done where it wasn't: said under it, for as long as that version is seen. */
+class CheckLine {
+  private readonly el = make('footer', { class: 'self-checked self-check-line' })
+  private of: readonly (CheckIs | null)[] = []
+  private mends: ((what: Mends) => void) | null = null
+
+  has(of: readonly (CheckIs | null)[], mends: ((what: Mends) => void) | null): void {
+    this.of = of
+    this.mends = mends
+  }
+  draws(at: number, on: HTMLElement): void {
+    const check = this.of[at] ?? null
+    if (check === null) return this.el.remove()
+    const mend = this.mends ? mendsOf(check) : null
+    const button = mend && make('button', { type: 'button' }, mend.label)
+    button?.addEventListener('click', () => mend && this.mends?.(mend.does))
+    this.el.replaceChildren(make('p', { role: 'status' }, checkedSays(check)), ...(button ? [button] : []))
+    if (on.lastElementChild !== this.el) on.append(this.el)
+  }
 }
 
 export abstract class Sheet<Is> implements Thing {
@@ -118,6 +141,13 @@ export abstract class Sheet<Is> implements Thing {
     this.compares = false
     this.el.toggleAttribute('data-old', !this.isLast)
     this.puts(version.is)
+    this.line.draws(at, this.el)
+  }
+  private readonly line = new CheckLine()
+  /** Whether each of its versions was checked, where somebody does that. */
+  isChecked(checks: readonly (CheckIs | null)[], mends: ((what: Mends) => void) | null): void {
+    this.line.has(checks, mends)
+    this.line.draws(this.at, this.el)
   }
   /** Where it is kept elsewhere that is told as well: which of them is to be the last one again. */
   wentBack: ((to: number) => void) | null = null

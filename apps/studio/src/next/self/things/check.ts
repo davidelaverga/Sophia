@@ -11,6 +11,15 @@ export const checkSays = (is: CheckIs | null): string => {
   const [first] = is.left
   return first === undefined ? 'Not all of it is right yet.' : `Not all of it is right yet: ${first}`
 }
+/** The same of what is read, chosen from or set, and not used: what was looked at is named, for it says what that is worth. */
+export function checkedSays(is: CheckIs | null): string {
+  if (is === null) return ''
+  if (is.state === 'running') return 'It’s there already. I’m still checking it.'
+  if (is.state === 'partial') return 'It’s there. I couldn’t finish checking it.'
+  if (is.state === 'failed') return checkSays(is)
+  const [first] = is.tried
+  return first === undefined ? 'Checked.' : `Checked: ${first}`
+}
 const MENDS: Readonly<Partial<Record<CheckIs['state'], { does: Mends; label: string }>>> = {
   partial: { does: 'check', label: 'Check it again' },
   failed: { does: 'repair', label: 'Repair it' },

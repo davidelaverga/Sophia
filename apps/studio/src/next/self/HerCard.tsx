@@ -136,6 +136,9 @@ function useSeconds(since: number): number | null {
   const seconds = Math.round((is - since) / 1000)
   return seconds < LONG ? null : seconds
 }
+/** What goes on for long is told by the minute: nobody counts the seconds of that. */
+const longFor = (seconds: number): string =>
+  seconds < 90 ? `${String(seconds)} s` : `${String(Math.round(seconds / 60))} min`
 function Runs({ work: { says, step, since } }: { work: Work }) {
   const seconds = useSeconds(since)
   return (
@@ -144,7 +147,7 @@ function Runs({ work: { says, step, since } }: { work: Work }) {
         {says}
         {step && <small> · {step}</small>}
       </span>
-      {seconds !== null && <time>{seconds} s</time>}
+      {seconds !== null && <time>{longFor(seconds)}</time>}
     </li>
   )
 }

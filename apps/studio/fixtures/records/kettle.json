@@ -33,7 +33,11 @@
         ],
         "file": null
       },
-      "check": null,
+      "check": {
+        "state": "passed",
+        "tried": ["all three pages were opened, and say so"],
+        "left": []
+      },
       "ref": null
     }
   ],

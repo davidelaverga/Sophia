@@ -29,9 +29,9 @@ describe('a record', () => {
     }
   })
   it('names what is wrong by where it is', () => {
-    assert.deepEqual(wrongWith(null), ['kind: one of options, works, explains, report, ready, deck, learning'])
+    assert.deepEqual(wrongWith(null), ['kind: one of options, works, explains, report, ready, deck, learning, ways'])
     assert.deepEqual(wrongWith({ kind: 'poem' }), [
-      'kind: one of options, works, explains, report, ready, deck, learning',
+      'kind: one of options, works, explains, report, ready, deck, learning, ways',
     ])
     assert.deepEqual(wrongWith(withIs({ asks: 'Price' })), ['versions[0].is.asks: a list, not string'])
     assert.deepEqual(wrongWith({ ...lamps(), schema: 2 }), ['schema: 1'])
@@ -96,6 +96,12 @@ describe('slides and lessons', () => {
     assert.deepEqual(wrongWith(change('steep.json', { parts: [{ id: 'x', title: 'x', kind: 'game' }] })), [
       'versions[0].is.parts[0].kind: one of control, visual, lesson',
     ])
+  })
+  it('take a way it could look only where that is painted', () => {
+    assert.deepEqual(wrongWith(change('shelf.json', { taken: 'low' })), [
+      'versions[0].is.taken: the id of one of ways, which is painted',
+    ])
+    assert.deepEqual(wrongWith(change('shelf.json', { taken: 'tall' })), [])
   })
   it('say exactly which one a version is, by ids that are only that', () => {
     const one = sample('floor.json') as DeckRecord

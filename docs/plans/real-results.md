@@ -27,6 +27,7 @@ so, and whether it was checked. `from-record.ts` lays it on the table, and says 
   rest opens in its place (`fold.ts`). It is read by the product's own parser, which gives no HTML.
 - **Slides** (`deck.ts`) have one of them large and all of them under it. What is another since the version before says so, and that is where one begins. The file is taken along as it is.
 - **A lesson** (`learning.ts`) is one thing with a few steps, and what comes of each is seen large as it is set. It is drawn from plain data, with no frame.
+- **Ways it could look** (`ways.ts`) are a painting of each. One that is still being painted has its canvas there, one that couldn't be says why, and only what is painted can be taken.
 - **A package** (`ready.ts`) has its pictures in one row, its lists as lines that open, and the folder beside them, where it can be taken from the first screen.
 - **What a page says of itself** (`in-page.ts`) is the board's own protocol (`prototypes/board/kit.mjs`): how it can be used and how it stands, and what came of what was asked of it. The
   live space takes it from here as well (`fixtures/live-board-card.ts`).
@@ -43,6 +44,7 @@ Each version has its own page and its own check, for a new version isn't as well
 | `report` | `asked`, `text` in Markdown, `sources` (`id`, by which the text cites it, `name`, `url`, null for what is no page of the web, `at`), and `file`, the same laid out to be printed |
 | `ready` | `title`, `goal`, `pictures`, `lists` (`name`, `items`), and `folder` (`name`, `files`, `url`) |
 | `deck` | `title`, `slides` (`id`, the same from one version to the next, `title`, `says`, `picture` with its sha256), and `file` |
+| `ways` | `ways` (`id`, `name`, `says`, `picture` with its sha256, and `failed`, why there is none), and `taken` |
 | `learning` | `title`, `parts` (a `control` with its steps, a `visual`, a `lesson`), `state` (`step`, `visual`, `sequence`), and `sources` |
 
 `ref` says exactly which one a version is, with the fields an artifact has in SC1-GOAL/1. The page reads nothing out of it, and gives it back with all that is done with that version.
@@ -65,6 +67,24 @@ What one takes, and which version one goes back to, is seen at once; the next re
 Three searches, four prototypes, three reports, a package and three explanations, all by the real models, on a computer and on a phone, by day and by night. A search was asked for, waited for and answered in the live program, from the first word to
 the one that was taken. Three of the four prototypes had been laid out for 1280 by 800 and nothing else: on a phone they are seen by their height, and are moved sideways.
 
+**Whether it was checked** stands under each of them, for the version one looks at (`check.ts`). Of what is used it says that it works; of what is read it names what was looked at first.
+
+## What she is at
+
+`next/self/goals.ts` says one line for each thing that was asked, by her name, from the events of SC1-GOAL/1. `goalsAre(goals, events)` in `follow-goals.ts` is given them each time any is another.
+
+| Events | Said |
+| --- | --- |
+| `accepted`, and another it depends on isn't over | waits for “the other” |
+| `steer.received`, until `steer.incorporated` | your change goes in next |
+| `steer.incorporated` | with your change |
+| `partial` | some of it is there |
+| `submitted`, `verified`, `invalidated` | being checked |
+| `paused` | on hold |
+| `complete`, `stopped`, `failed`, `rejected`, `lost` | the line goes, and how it ended is noted |
+
+That it goes on is no sign that a change is in it: only its own event is. What was spent, looked at or remembered is no news here.
+
 ## What it doesn't do
 
 - A report without any heading has no parts to tell apart: it is seen as how it begins, and the rest of it.
@@ -72,4 +92,4 @@ the one that was taken. Three of the four prototypes had been laid out for 1280 
 - What a prototype is before there is a page (its plan, the painting, how it comes to life) is still the live space's, and goes along with P3.
 - A button that is pressed by hand within a page is told only where the page says so (`pressed`), and the board's pages don't yet.
 - What the real models explain is drawn on the page by the board's own program, and not in a frame. The record is for a page that is served, as Davide's will be.
-- The ways something could look, and the design that was painted, are still the live space's.
+- Something that is only tried has no kind of its own. It is a `learning` where it is data, and a `works` where it is a page.

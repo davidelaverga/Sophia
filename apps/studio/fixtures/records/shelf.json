@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "kind": "ways",
+  "id": "shelf",
+  "name": "How the shelf could look",
+  "versions": [
+    {
+      "by": "sophia",
+      "what": "Two are painted, and one is under way",
+      "at": "2026-12-30T15:18:00Z",
+      "is": {
+        "ways": [
+          {
+            "id": "tall",
+            "name": "Tall",
+            "says": "One piece, by the door",
+            "picture": {
+              "url": "PAGES/shelf-tall.svg",
+              "sha256": "b360ff2734b39cc4a4ed32daa2caec74aba4aefbb8423f79c8bdcefb82312fec"
+            },
+            "failed": null
+          },
+          {
+            "id": "wall",
+            "name": "On the wall",
+            "says": "Three boards, and nothing on the floor",
+            "picture": {
+              "url": "PAGES/shelf-wall.svg",
+              "sha256": "1fdbb797ba6354998602249c105f2404fcdec84c699c7e2c96a942028f094a9a"
+            },
+            "failed": null
+          },
+          {
+            "id": "low",
+            "name": "Low",
+            "says": "Under the window, to sit on",
+            "picture": null,
+            "failed": null
+          }
+        ],
+        "taken": null
+      },
+      "check": null,
+      "ref": {
+        "id": "ways-shelf",
+        "revision": "1",
+        "selection": null,
+        "sourceSha": null,
+        "candidateSha": null
+      }
+    }
+  ],
+  "rests": null
+}

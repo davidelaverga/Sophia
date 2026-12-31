@@ -143,7 +143,16 @@ export function makesWays(takes: (id: WayId) => void): Ways {
     if (way) takes(way.id)
   }
   const about = { id: 'ways', name: 'Three ways', file: 'Three ways.txt' }
-  const ways = new Ways(space, { ...about, ways: waysPainted(1), takes: goes })
+  const painted = waysPainted(1)
+  const ways = new Ways(space, {
+    ...about,
+    is: {
+      ways: painted.map(({ id, name, says: line }) => ({ id, name, says: line, picture: null, failed: null })),
+      taken: null,
+    },
+    figure: (id) => painted.find((one) => one.id === id)?.figure ?? null,
+    takes: goes,
+  })
   adds(ways)
   return ways
 }

@@ -125,6 +125,8 @@
   --vn-motion-duration-self-comes: 500ms;
   --vn-motion-duration-self-added: 600ms;
   --vn-motion-duration-self-marks: 900ms;
+  /* So long a little light goes over a canvas that is being painted. */
+  --vn-motion-duration-self-canvas: 2700ms;
   /* What was put in stays lit until it was read, and then it is one more word. */
   --vn-motion-duration-self-settles: 1000ms;
   --vn-motion-duration-self-read: 2400ms;
