@@ -22,6 +22,12 @@ export interface SheetFrameProps extends Naming {
   /** The panel, for the dialog contract and for keys the sheet takes itself. */
   panelRef: RefObject<HTMLDivElement | null>
   onClose: () => void
+  /** Back to the panel this one took over from: a press before the title. */
+  onBack?: (() => void) | undefined
+  /** Under the panel, over the veil: the surface it grows by, where it has one. */
+  under?: ReactNode
+  /** Open and out of sight, with what it belongs to. */
+  away?: boolean
   /** Presses in the head before Close (steps, a copy). */
   actions?: ReactNode
   /** Under the head, in the sticky top: a call's switches, a strip of tabs. */
@@ -39,8 +45,15 @@ const dataAttrs = (data: Record<string, string | undefined> | undefined): Record
 
 export function SheetFrame(props: SheetFrameProps) {
   const { panelRef, onClose, id, title, head, label, actions, top, className, headClassName, onKeyDown } = props
+  const { onBack, under, away = false } = props
   return (
-    <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="sheet-backdrop"
+      data-grows={under ? '' : undefined}
+      hidden={away}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      {under}
       <div
         ref={panelRef}
         className={sheetClass(className)}
@@ -54,6 +67,11 @@ export function SheetFrame(props: SheetFrameProps) {
       >
         <div className="sheet-top">
           <header className={sheetHeadClass(headClassName)}>
+            {onBack && (
+              <Button kind="icon" size="sm" className="sheet-back" aria-label="Back" onClick={onBack}>
+                <Icon name="back" />
+              </Button>
+            )}
             {head ?? <h2 id={id}>{title}</h2>}
             <span className="sheet-acts">
               {actions}

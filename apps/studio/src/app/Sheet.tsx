@@ -4,10 +4,14 @@
 // focus moves in and back, Tab stays inside, Escape closes), and while a call is live the call's switches sit under
 // its head (SheetCall), since the sheet covers the room's own. A sheet with a head of its own (a resource) gives
 // `head` and `label`; one with tabs or keys of its own gives `top`, `onKeyDown` and its `panelRef`. On a phone it
-// rises from the bottom (theme.css).
-import { useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+// rises from the bottom (theme.css). Where the pilot's look is on, it is one surface that grows out of what was pressed and
+// goes back into it, and one goes on and back in it (panel/usePanel.ts).
+import { useContext, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { SheetFrame } from '@sophia/ui'
 import { SheetCall } from './call-in-reach.tsx'
+import { usePanel } from './panel/usePanel.ts'
+import { ShortcutScope } from './shortcuts.ts'
 import { useDialog } from './useDialog.ts'
 
 interface Props {
@@ -37,12 +41,24 @@ export function Sheet(props: Props) {
   const { onClose, returnTo, panelRef, top, children, ...frame } = props
   const own = useRef<HTMLDivElement>(null)
   const panel = panelRef ?? own
+  const surface = usePanel(panel, onClose, returnTo)
+  const inSight = useContext(ShortcutScope)
   useDialog(panel, onClose, returnTo)
-  return (
+  const sheet = (
     <SheetFrame
       {...frame}
       panelRef={panel}
       onClose={onClose}
+      onBack={surface.back}
+      // Left open in a project that is kept out of sight for its call, it is out of sight with it.
+      away={surface.grows && !inSight}
+      under={
+        surface.grows && (
+          <svg ref={surface.paper} className="panel-paper" aria-hidden>
+            <path />
+          </svg>
+        )
+      }
       top={
         <>
           <SheetCall />
@@ -53,4 +69,6 @@ export function Sheet(props: Props) {
       {children}
     </SheetFrame>
   )
+  // Over all of the page, wherever in it what opened it is: under a bar, or in what moves, it would be held there.
+  return surface.grows ? createPortal(sheet, document.body) : sheet
 }

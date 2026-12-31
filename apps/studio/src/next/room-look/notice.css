@@ -1,0 +1,83 @@
+/* What is said for a moment and goes (app/Toast.tsx), and that there is a newer Sophia (app/NewVersion.tsx): it comes out of the foot of the place one is in
+   (rise.ts, voice/Ledge.tsx), as a drop, and has no paper of its own: it is the foot that rises under it. How long it is still there is
+   told by the press that ends with it, and nothing is drawn under what it says. */
+:root[data-next-room][data-theme] :is(.toast, .new-version, [data-rises]) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--panel-paper);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--vn-shadow-panel);
+  color: var(--panel-ink);
+  font-size: 15px;
+  line-height: 21px;
+}
+:root[data-next-room][data-theme] :is(.toast, [data-rises]):has(.text-button) {
+  padding-right: 7px;
+}
+:root[data-next-room][data-theme] .toast > .toast-time {
+  display: none;
+}
+:root[data-next-room][data-theme] :is(.toast, .new-version, [data-rises]) .text-button {
+  flex: none;
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 17px;
+  background: var(--panel-filled);
+  color: var(--panel-ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+:root[data-next-room][data-theme] :is(.toast, .new-version, [data-rises]) .text-button:hover {
+  background-color: var(--panel-filled-over);
+}
+/* It empties as the time goes; pointed at, it waits with it. */
+:root[data-next-room][data-theme] .toast[data-shown] .text-button {
+  background: linear-gradient(var(--panel-filled-over), var(--panel-filled-over)) no-repeat 0 0 / 100% 100%
+    var(--panel-filled);
+  animation: notice-time var(--vn-motion-duration-notice) var(--vn-motion-easing-notice) forwards;
+}
+:root[data-next-room][data-theme] .toast[data-held] .text-button {
+  animation-play-state: paused;
+}
+@keyframes notice-time {
+  to {
+    background-size: 0 100%;
+  }
+}
+/* In a project it is over the foot, at its own corner, and comes out of that (voice/Ledge.tsx); everywhere else where it stands is rise.css's. */
+:root[data-next-room][data-theme] .new-version {
+  padding-right: 7px;
+}
+:root[data-next-room][data-theme]:has(:is(.room-stage[data-ledge], .map[data-foot])) :is(.new-version, [data-rises]) {
+  position: fixed;
+  z-index: 60;
+  top: auto;
+  right: auto;
+  bottom: 84px;
+  left: var(--ledge-left, 24px);
+  max-width: min(420px, calc(100% - 48px));
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+:root[data-next-room]:has(:is(.room-stage[data-ledge], .map[data-foot])):has(.toast[data-shown])
+  :is(.new-version, [data-rises]),
+:root[data-next-room]:has(.goes-said[data-rises]) .new-version {
+  visibility: hidden;
+}
+:root[data-next-room][data-theme] :is(.new-version, [data-rises]) .text-button:first-of-type {
+  background: var(--panel-ink);
+  color: var(--panel-on-ink);
+}
+/* With a panel over the page there is no foot to come out of: it has its own paper until that is back. */
+:root[data-next-room][data-theme][data-panel='page'] .toast.toast.toast.toast {
+  background: var(--panel-paper);
+  box-shadow: var(--vn-shadow-panel);
+}

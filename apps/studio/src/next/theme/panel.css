@@ -1,0 +1,74 @@
+/* What a panel is drawn by (room-look/panel.css): its paper, what is filled on it, and what one is asked to stop at; by day, warmer as the
+   room's evening comes, and of the evening over Home and the person's own space. The one sheet of theirs that holds values
+   (guards.test.ts). */
+:root[data-next-room] {
+  --panel-paper: color-mix(in srgb, #fdfbf6 calc(100% * var(--room-evening, 0)), #ffffff);
+  --panel-ink: #17161c;
+  --panel-soft: #5d5b66;
+  --panel-filled: color-mix(in srgb, #f3efe8 calc(100% * var(--room-evening, 0)), #f1f0f4);
+  --panel-filled-over: color-mix(in srgb, #ebe5db calc(100% * var(--room-evening, 0)), #e7e5ed);
+  --panel-on-ink: #ffffff;
+  --panel-hers: #6d5bd0;
+  --panel-stop: #b0325b;
+  --panel-stop-ground: #fbecf1;
+  --panel-track: #d8d6df;
+  --panel-knob: #ffffff;
+  --panel-hair: rgb(30 28 44 / 0.08);
+  --panel-veil: rgb(23 22 28 / 0.05);
+  --panel-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235d5b66' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.2 8 10l4-3.8'/%3E%3C/svg%3E");
+  /* Someone with no picture of theirs: their light, as on their Home. */
+  --panel-light: radial-gradient(circle at 36% 30%, #ffffff, #ffe5cc 46%, #f4be8d);
+  --panel-on-light: #6f3b18;
+  /* What is hers, what is a note, and what is the team's, told by sight. */
+  --panel-her: radial-gradient(circle at 36% 30%, #ece6ff, #8f7bf0 46%, #5a45c9);
+  --panel-note: #ffefc2;
+  --panel-team: #dcece1;
+  --panel-mine: #efeafd;
+  --vn-shadow-panel-thing: 0 1px 2px rgb(30 28 44 / 0.12), 0 6px 14px -6px rgb(30 28 44 / 0.22);
+  /* A code a camera reads: its ground is part of it. */
+  --panel-code: linear-gradient(#f8f6ff, #efeafd);
+  --panel-code-ink: #17161c;
+  --vn-shadow-panel: 0 2px 4px rgb(30 28 44 / 0.06), 0 30px 60px -16px rgb(30 28 44 / 0.3);
+  --vn-shadow-panel-drop: drop-shadow(0 1px 2px rgb(30 28 44 / 0.07)) drop-shadow(0 22px 30px rgb(30 28 44 / 0.17));
+  --vn-shadow-panel-knob: 0 1px 3px rgb(30 28 44 / 0.28);
+  --vn-shadow-panel-key: 0 2px 0 rgb(30 28 44 / 0.12);
+  --vn-shadow-panel-on: 0 1px 3px rgb(30 28 44 / 0.14);
+  /* Two that overlap, told apart. */
+  --vn-shadow-panel-apart: 0 0 0 2px var(--panel-paper);
+  --vn-shadow-panel-field: inset 0 0 0 2px #6d5bd0, 0 0 0 4px rgb(109 91 208 / 0.14);
+  --vn-shadow-panel-wrong: inset 0 0 0 2px #b0325b;
+  /* One page gives way to the next in a third of a second, and what is chosen goes a little past where it stops. */
+  --vn-motion-duration-panel: 340ms;
+  --vn-motion-duration-panel-slides: 420ms;
+  /* Something that goes across, as slowly as it is followed. */
+  --vn-motion-duration-panel-crosses: 1100ms;
+  /* For so long what is drawn a moment after its page is waited for (room-look/one-take.css). */
+  --vn-motion-duration-take-waits: 1400ms;
+  --vn-motion-easing-take-waits: step-end;
+  /* The page as it makes way. */
+  --vn-motion-duration-panel-room: 620ms;
+  --vn-motion-easing-panel-room: cubic-bezier(0.36, 0.08, 0.12, 1);
+  /* What is written on it comes once it is back. */
+  --vn-motion-duration-panel-back: 300ms;
+  /* What fills a pill under the pointer (room-look/drops.css): her colour, as much of it as is seen on paper, and on ink. */
+  --panel-drop: color-mix(in oklab, var(--panel-hers) 17%, var(--panel-paper));
+  --panel-drop-dark: color-mix(in oklab, var(--panel-hers) 72%, var(--panel-ink));
+  --vn-motion-duration-drop-lifts: 250ms;
+  --vn-motion-duration-drop-press: 200ms;
+  --vn-motion-duration-drop-fills: 450ms;
+  /* How what was pressed goes (room-look/goes.css). */
+  --vn-motion-duration-goes: 1300ms;
+  --vn-motion-duration-goes-slow: 2600ms;
+  --vn-motion-duration-goes-waits: 1500ms;
+  --vn-motion-duration-goes-ends: 800ms;
+  --vn-motion-duration-goes-not: 460ms;
+  --vn-motion-easing-goes: ease-in-out;
+  --vn-shadow-goes: 0 0 0 0 rgb(125 104 236 / 0.5);
+  --vn-shadow-goes-out: 0 0 0 14px rgb(125 104 236 / 0);
+  /* As long as a notice is there (app/Toast.tsx). */
+  --vn-motion-duration-notice: 8s;
+  --vn-motion-easing-notice: linear;
+  --vn-motion-easing-panel: cubic-bezier(0.3, 0.7, 0.2, 1);
+  --vn-motion-easing-panel-knob: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --vn-motion-easing-panel-slides: cubic-bezier(0.3, 1.35, 0.45, 1);
+}

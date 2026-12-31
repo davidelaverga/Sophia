@@ -87,7 +87,7 @@ export const LOCK_TIP = {
 } as const
 
 /** While a screen is shared from a call, the space is hidden (hide-while-sharing.md); Luis's words, 2026-12-08. */
-const HIDDEN = 'Hidden while you share your screen'
+export const HIDDEN = 'Hidden while you share your screen'
 export const HIDDEN_WHILE_SHARING = `${HIDDEN}.`
 
 /** The edge from Work to Personal: where it goes, or why it is shut. */

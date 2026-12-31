@@ -1,0 +1,1370 @@
+/* A panel as one surface that grows out of what was pressed (docs/plans/panels-grow.md; app/panel/). Only where the pilot's look
+   is worn: `data-grows` is said by the sheet itself. Its values are theme/panel.css's. */
+/* Nothing is laid over the page: it makes way (takes.ts), and a press on it closes the panel. */
+.sheet-backdrop[data-grows] {
+  background: none;
+  animation: none;
+}
+.sheet-backdrop[data-grows][hidden] {
+  display: none;
+}
+/* A drop (app/panel/surface.ts): its edge is drawn where it is, and at rest it is the panel's paper. */
+.panel-paper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+  fill: var(--panel-paper);
+  filter: var(--vn-shadow-panel-drop);
+  pointer-events: none;
+}
+.sheet-backdrop[data-grows] > :is(.sheet, .palette),
+:root[data-next-room][data-theme] :is(.side-panel, .report-pane) {
+  --sheet-top: 24px;
+  --sheet-plane: var(--panel-paper);
+  --text: var(--panel-ink);
+  --text-2: var(--panel-soft);
+  --text-3: var(--panel-soft);
+  /* What it holds is told apart by what is filled, never by a line round it; and it says everything in one voice. */
+  --line: transparent;
+  --line-2: transparent;
+  --line-3: transparent;
+  --plane: var(--panel-filled);
+  --plane-2: var(--panel-filled);
+  --glass: var(--panel-filled);
+  --surface-raised: var(--panel-filled);
+  --surface-well: var(--panel-filled);
+  --control: var(--panel-filled);
+  --control-quiet: var(--panel-filled);
+  --control-track: var(--panel-filled);
+  --control-selected: var(--panel-paper);
+  --field: var(--panel-filled);
+  --field-focus: var(--panel-filled);
+  --state-hover: var(--panel-filled-over);
+  --mono: var(--sans);
+  /* And in sizes one reads without leaning in: what was drawn for a narrow drawer went down to ten and a half. */
+  --type-head: 17px;
+  --type-title: 16px;
+  --type-body: 15px;
+  --type-small: 14px;
+  --type-label: 13px;
+  --lh-small: 19px;
+  --lh-body: 22px;
+  --r-1: 8px;
+  --r-2: 14px;
+  --r-3: 18px;
+  --r-4: 22px;
+  color: var(--panel-ink);
+}
+.sheet-backdrop[data-grows] > .sheet {
+  right: auto;
+  bottom: auto;
+  width: min(420px, 100% - 28px);
+  max-height: calc(100dvh - 22px);
+  padding: var(--sheet-top) 24px 24px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--panel-paper);
+  box-shadow: none;
+  color: var(--panel-ink);
+  font-size: 15px;
+  line-height: 1.45;
+  scrollbar-width: thin;
+  animation: none;
+}
+/* On its way, what it is on is the paper that moves. */
+.sheet-backdrop[data-grows] > .sheet:is([data-moves], .panel-words) {
+  background: none;
+}
+.sheet-backdrop[data-grows] > .sheet[data-moves] {
+  overflow: clip;
+}
+:is(.sheet-backdrop[data-grows] > .sheet, .menu.panel-menu)[data-moves='comes'] {
+  overflow: visible;
+}
+/* What one leaves as it goes: its paper, back into what it came from, and what was on it, gone at once. */
+.panel-goes.panel-goes {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: none;
+  pointer-events: none;
+  animation: none;
+}
+.panel-goes > .panel-words.panel-words {
+  position: absolute;
+  overflow: visible;
+  max-height: none;
+  animation: none;
+}
+.panel-words .sheet-top {
+  background: none;
+}
+
+/* ── Its head ── */
+/* All but whole: over the room's canvas a browser may leave out what a whole one covers, and leave it out in the wrong place. */
+.sheet-backdrop[data-grows] .sheet-top {
+  background: color-mix(in srgb, var(--panel-paper) 99.5%, transparent);
+}
+.sheet-backdrop[data-grows] .sheet-head {
+  gap: 10px;
+  height: auto;
+  min-height: 36px;
+  margin-bottom: 0;
+  padding-bottom: 14px;
+}
+.sheet-backdrop[data-grows] .sheet-head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+.sheet-backdrop[data-grows] .sheet-acts {
+  gap: 6px;
+}
+.sheet-backdrop[data-grows] :is(.sheet-head .round, .round.sheet-back) {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: var(--panel-filled);
+  color: var(--panel-ink);
+  transition:
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-enter) var(--vn-motion-easing-panel-knob);
+}
+.sheet-backdrop[data-grows] :is(.sheet-head .round, .round.sheet-back):hover {
+  background: var(--panel-filled-over);
+}
+.sheet-backdrop[data-grows] :is(.round, .pill, .ghost, .panel-row):active:not(:disabled, [aria-disabled='true']) {
+  scale: 0.96;
+}
+.sheet-backdrop[data-grows] .sheet-body {
+  gap: 16px;
+  padding-top: 2px;
+  animation: none;
+}
+
+/* ── Its presses: ink for the one that goes on, filled for the rest, and none with a line round it ── */
+.sheet-backdrop[data-grows] :is(.pill, .ghost) {
+  justify-content: center;
+  height: auto;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 0;
+  background: var(--panel-filled);
+  color: var(--panel-ink);
+  font-size: 15px;
+  font-weight: 500;
+  transition:
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-enter) var(--vn-motion-easing-panel-knob);
+}
+.sheet-backdrop[data-grows] :is(.pill, .ghost):hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--panel-filled-over);
+}
+.sheet-backdrop[data-grows] .pill.primary:not(:disabled, [aria-disabled='true']) {
+  background: var(--panel-ink);
+  color: var(--panel-on-ink);
+}
+.sheet-backdrop[data-grows] .pill.primary:hover:not(:disabled, [aria-disabled='true']) {
+  background: color-mix(in srgb, var(--panel-ink) 86%, var(--panel-paper));
+}
+.sheet-backdrop[data-grows] .pill.danger {
+  background: var(--panel-stop-ground);
+  color: var(--panel-stop);
+}
+.sheet-backdrop[data-grows] .pill.danger:hover:not(:disabled, [aria-disabled='true']) {
+  background: color-mix(in srgb, var(--panel-stop) 12%, var(--panel-stop-ground));
+}
+.sheet-backdrop[data-grows] :is(.pill, .ghost).sz-sm {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+/* ── What one writes in ── */
+.sheet-backdrop[data-grows]
+  :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select, .field) {
+  border: 0;
+  border-radius: 26px;
+  background-color: var(--panel-filled);
+  color: var(--panel-ink);
+  font-size: 15px;
+  box-shadow: none;
+}
+.sheet-backdrop[data-grows] :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, .field) {
+  height: 52px;
+  padding-inline: 18px;
+}
+/* As high as what one is asked to write. */
+.sheet-backdrop[data-grows] textarea {
+  height: auto;
+  min-height: 112px;
+  padding: 14px 18px;
+  border-radius: 22px;
+  resize: none;
+  field-sizing: content;
+  max-height: 260px;
+}
+.sheet-backdrop[data-grows] :is(input, textarea)::placeholder {
+  color: var(--panel-soft);
+}
+.sheet-backdrop[data-grows]
+  :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select, .field:focus-within):is(
+    :focus-visible,
+    :focus-within
+  ) {
+  outline: none;
+  background-color: var(--panel-paper);
+  box-shadow: var(--vn-shadow-panel-field);
+}
+.sheet-backdrop[data-grows]
+  .sheet
+  :is(
+    .field-label,
+    .eyebrow,
+    .sheet-section h3,
+    .recap-section h3,
+    .line-note,
+    .line-session,
+    .resource-role,
+    .resource-vendor,
+    .criterion-optional,
+    dt,
+    legend
+  ) {
+  color: var(--panel-soft);
+  font: 400 13.5px / 1.4 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.sheet-backdrop[data-grows] :is(code, pre) {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+/* What is pressed in the middle of a sentence. */
+.sheet-backdrop[data-grows] .text-button {
+  color: var(--panel-ink);
+  font-size: inherit;
+  font-weight: 500;
+  text-decoration-color: color-mix(in srgb, var(--panel-ink) 28%, transparent);
+  text-underline-offset: 4px;
+}
+.sheet-backdrop[data-grows] .text-button:hover:not(:disabled, [aria-disabled='true']) {
+  text-decoration-color: currentColor;
+}
+/* Whoever is told by an initial is in their light, as everywhere else. */
+.sheet-backdrop[data-grows] .sheet span.avatar {
+  border: 0;
+  background: var(--panel-light);
+  color: var(--panel-on-light);
+}
+.sheet-backdrop[data-grows] .sheet :is(.menu, .tip) {
+  border: 0;
+  background: var(--panel-paper);
+  box-shadow: var(--vn-shadow-panel);
+}
+
+/* ── One of a few: what is chosen slides to it ── */
+.sheet-backdrop[data-grows] .segmented {
+  height: 46px;
+  padding: 4px;
+  border: 0;
+}
+.sheet-backdrop[data-grows] .segmented::before {
+  border: 0;
+  box-shadow: var(--vn-shadow-panel-on);
+}
+.sheet-backdrop[data-grows] .segmented button {
+  height: 38px;
+  font-size: 15px;
+}
+
+/* ── Its rows: pressed whole, and one that goes on says so ── */
+.sheet-backdrop[data-grows] .panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--panel-ink);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-enter) var(--vn-motion-easing-panel-knob);
+}
+.sheet-backdrop[data-grows] .panel-row:hover {
+  background: var(--panel-filled);
+}
+.sheet-backdrop[data-grows] .panel-row > .icon,
+.panel-menu [role='menuitem'] > .icon {
+  flex: none;
+  color: var(--panel-soft);
+  transition: translate var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.sheet-backdrop[data-grows] .panel-row:hover > .icon,
+.panel-menu [role='menuitem']:hover > .icon {
+  translate: 3px 0;
+  color: var(--panel-ink);
+}
+/* On or off. */
+.sheet-backdrop[data-grows] input[role='switch'] {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--panel-track);
+  appearance: none;
+  cursor: pointer;
+  filter: none;
+  transition: background-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.sheet-backdrop[data-grows] input[role='switch']::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--panel-knob);
+  box-shadow: var(--vn-shadow-panel-knob);
+  transition:
+    translate var(--vn-motion-duration-panel) var(--vn-motion-easing-panel-knob),
+    width var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+.sheet-backdrop[data-grows] input[role='switch']:checked {
+  background: var(--panel-hers);
+}
+.sheet-backdrop[data-grows] input[role='switch']:checked::before {
+  translate: 18px 0;
+}
+.sheet-backdrop[data-grows] .panel-row:active input[role='switch']::before {
+  width: 26px;
+}
+.sheet-backdrop[data-grows] .panel-row:active input[role='switch']:checked::before {
+  translate: 14px 0;
+}
+.sheet-backdrop[data-grows] input[role='switch']:focus-visible {
+  outline: 2px solid var(--panel-hers);
+  outline-offset: 3px;
+}
+
+/* ── Who one is ── */
+:root[data-next-room] .account-light {
+  display: grid;
+}
+.panel-you {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.panel-you > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.panel-you h3 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+}
+.panel-you p {
+  overflow: hidden;
+  margin: 1px 0 0;
+  color: var(--panel-soft);
+  font-size: 14px;
+  line-height: 1.42;
+  text-overflow: ellipsis;
+}
+.panel-someone {
+  flex: none;
+  width: var(--someone);
+  height: var(--someone);
+}
+.panel-someone > :is(.avatar, .face) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.panel-someone > span.avatar {
+  background: var(--panel-light);
+  color: var(--panel-on-light);
+  font-size: calc(var(--someone) * 0.42);
+  font-weight: 500;
+}
+.sheet-backdrop[data-grows] .panel-pen.round {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: var(--panel-filled);
+  color: var(--panel-ink);
+}
+.sheet-backdrop[data-grows] .panel-pen.round:hover {
+  background: var(--panel-filled-over);
+}
+.sheet-backdrop[data-grows] .settings-panel section {
+  display: grid;
+}
+.sheet-backdrop[data-grows] .settings-panel .field-label {
+  margin: 4px 0;
+}
+/* A row's own words stand where the page's do: what is lit under the pointer goes past them. */
+.sheet-backdrop[data-grows] .panel-row {
+  margin-inline: -12px;
+  width: calc(100% + 24px);
+}
+.panel-foot {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  font-size: 14px;
+}
+.panel-foot a {
+  color: var(--panel-soft);
+  text-decoration: none;
+}
+.panel-foot a:hover {
+  color: var(--panel-ink);
+}
+
+/* ── A menu, which is its first page ── */
+:root[data-next-room] .menu.panel-menu {
+  --text: var(--panel-ink);
+  --text-2: var(--panel-soft);
+  --text-3: var(--panel-soft);
+  --state-hover: var(--panel-filled);
+  gap: 0;
+  width: 292px;
+  max-width: calc(100vw - 16px);
+  padding: 12px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--panel-paper);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: var(--panel-ink);
+  animation: none;
+}
+:root[data-next-room] .menu.panel-menu:is([data-moves], .panel-words) {
+  background: none;
+}
+.panel-menu .menu-head {
+  margin: 0;
+  padding: 8px 10px 14px;
+  border: 0;
+}
+.panel-menu .panel-you {
+  gap: 13px;
+}
+.panel-menu .menu-head .account-names > span {
+  font-size: 14px;
+}
+.panel-menu .menu-head .account-names > .account-name {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.menu.panel-menu [role^='menuitem'] {
+  height: auto;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 16px;
+  color: var(--panel-ink);
+  font-size: 15px;
+}
+/* Beside its menu, over what the menu is over. */
+.panel-paper:has(+ .menu) {
+  z-index: 30;
+}
+.menu.project-menu {
+  width: 240px;
+}
+
+/* ── A field with what sends it ── */
+.sheet-backdrop.sheet-backdrop.sheet-backdrop[data-grows] .field > input:not([type='checkbox']) {
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.sheet-backdrop[data-grows] .field {
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 6px 6px 18px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.sheet-backdrop[data-grows] .field > .pill {
+  flex: none;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 18px;
+}
+.sheet-backdrop[data-grows] .field:has(input[aria-invalid='true']) {
+  box-shadow: var(--vn-shadow-panel-wrong);
+}
+/* One that waits says so by its ink, and is still read. */
+.sheet-backdrop.sheet-backdrop[data-grows] :is(.pill, .ghost):is(:disabled, [aria-disabled='true']) {
+  background: var(--panel-filled);
+  color: var(--panel-soft);
+  opacity: 1;
+}
+.sheet-backdrop.sheet-backdrop[data-grows] .field > .pill:is(:disabled, [aria-disabled='true']) {
+  background: none;
+}
+.sheet-backdrop[data-grows] :is(.sheet-form, .sheet-tab-body, .activity) {
+  gap: 12px;
+}
+.sheet-backdrop[data-grows] :is(.role-note, .sheet-status, .when-said, .link-limits, .field-limit, .panel-says) {
+  margin: 0;
+  color: var(--panel-soft);
+  font: 400 14px / 1.42 var(--sans);
+  letter-spacing: 0;
+}
+.sheet-backdrop[data-grows] .sheet-status:empty {
+  display: none;
+}
+.sheet-backdrop[data-grows] :is(.sheet-lead, .leave-note, .panel-lead, .panel-before) {
+  margin: 0;
+  color: var(--panel-soft);
+  font-size: 15px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.sheet-backdrop[data-grows] .panel-before {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] .form-error,
+.sheet-backdrop[data-grows] [role='alert'] {
+  margin: 0;
+  color: var(--panel-stop);
+  font-size: 14px;
+}
+
+/* ── The parts of Invite: what is chosen slides to it ── */
+.sheet-backdrop[data-grows] .sheet-tabs {
+  --en: 0;
+  position: relative;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0;
+  margin-bottom: 18px;
+  padding: 4px;
+  border: 0;
+  border-radius: 23px;
+  background: var(--panel-filled);
+}
+.sheet-backdrop[data-grows] .sheet-tabs:has(> :nth-child(2)[aria-selected='true']) {
+  --en: 1;
+}
+.sheet-backdrop[data-grows] .sheet-tabs:has(> :nth-child(3)[aria-selected='true']) {
+  --en: 2;
+}
+.sheet-backdrop[data-grows] .sheet-tabs::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  border-radius: 19px;
+  background: var(--panel-paper);
+  box-shadow: var(--vn-shadow-panel-on);
+  translate: calc(100% * var(--en)) 0;
+  transition: translate var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel-slides);
+}
+.sheet-backdrop[data-grows] .sheet-tabs > button {
+  height: 38px;
+  border-radius: 19px;
+  color: var(--panel-soft);
+  font-size: 15px;
+}
+.sheet-backdrop[data-grows] .sheet-tabs > button[aria-selected='true'] {
+  color: var(--panel-ink);
+}
+.sheet-backdrop[data-grows] .sheet-tabs > button::after {
+  content: none;
+}
+.sheet-backdrop[data-grows] .room-link-slot > .pill {
+  justify-self: stretch;
+}
+.panel-link {
+  display: grid;
+  gap: 12px;
+}
+.panel-link > .pill {
+  width: 100%;
+}
+.panel-says {
+  text-align: center;
+  text-wrap: balance;
+}
+.sheet-backdrop[data-grows] .settings-panel section > .panel-says {
+  margin-top: 8px;
+}
+/* It is read by a camera: dark on light at any hour. */
+.panel-qr {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 26px;
+  border-radius: 24px;
+  background: var(--panel-code);
+  color: var(--panel-code-ink);
+}
+.panel-qr svg {
+  display: block;
+  width: 180px;
+  height: 180px;
+}
+.sheet-backdrop[data-grows] .control-row {
+  gap: 8px;
+}
+/* What may be done with one of many, quiet beside it. */
+.sheet-backdrop[data-grows]
+  :is(
+    .invitation-actions,
+    .session-list,
+    .in-project-people,
+    .panel-link ~ .control-row,
+    .sheet-tab-body > .control-row
+  )
+  .ghost {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] :is(.invitation-list, .session-list) li {
+  border: 0;
+  padding: 6px 0;
+}
+.sheet-backdrop[data-grows] :is(.invitation-state, .session-when, .closed-invitations > summary) {
+  color: var(--panel-soft);
+  font: 400 14px / 1.42 var(--sans);
+}
+.sheet-backdrop[data-grows] .closed-invitations {
+  border: 0;
+}
+.sheet-backdrop[data-grows] .in-project {
+  margin-top: 6px;
+}
+.sheet-backdrop[data-grows] .in-project-people li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  min-height: 50px;
+}
+.sheet-backdrop[data-grows] .in-project-name {
+  font-size: 15px;
+}
+.sheet-backdrop[data-grows] .in-project-role-words {
+  color: var(--panel-soft);
+  font-size: 14px;
+}
+.sheet-backdrop.sheet-backdrop[data-grows] .panel-choice.panel-choice[aria-expanded='true'] {
+  background: var(--panel-ink);
+  color: var(--panel-on-ink);
+}
+.panel-choices {
+  grid-column: 1 / -1;
+  order: 1;
+  animation: panel-opens var(--vn-motion-duration-panel) var(--vn-motion-easing-panel) both;
+}
+.panel-choices > p {
+  margin: 8px 4px 6px;
+  color: var(--panel-soft);
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] .panel-choices .ghost {
+  margin-bottom: 6px;
+}
+@keyframes panel-opens {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.sheet-backdrop[data-grows] .segmented {
+  width: 100%;
+}
+.sheet-backdrop[data-grows] .segmented > button {
+  flex: 1;
+  justify-content: center;
+}
+.sheet-backdrop[data-grows] .panel-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sheet-backdrop.sheet-backdrop[data-grows] .panel-times > .pill[aria-pressed='true'] {
+  background: var(--panel-ink);
+  color: var(--panel-on-ink);
+}
+.sheet-backdrop[data-grows] .calendar-when {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sheet-backdrop[data-grows] :is(.calendar-form, .sheet-form) > .pill.primary {
+  width: 100%;
+}
+.sheet-backdrop[data-grows] .invite-from-people label {
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+.sheet-backdrop[data-grows] .invite-from-people label:hover {
+  background: var(--panel-filled);
+}
+.sheet-backdrop[data-grows] input[type='checkbox']:not([role='switch']) {
+  accent-color: var(--panel-hers);
+}
+
+/* ── What is asked before it is done ── */
+.sheet-backdrop[data-grows] > .panel-asks {
+  width: min(380px, 100% - 28px);
+}
+.sheet-backdrop[data-grows] > .panel-asks .sheet-acts {
+  display: none;
+}
+.sheet-backdrop[data-grows] .rename-acts {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+}
+.sheet-backdrop[data-grows] .danger-zone {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sheet-backdrop[data-grows] .danger-zone > strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.sheet-backdrop[data-grows] .danger-zone > p {
+  margin: 0;
+  color: var(--panel-soft);
+  font-size: 14px;
+  line-height: 1.42;
+}
+.sheet-backdrop[data-grows] :is(.confirm, .confirm-note) {
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] .sheet-body > .pill {
+  justify-self: stretch;
+}
+
+/* ── The keys ── */
+.sheet-backdrop[data-grows] > .keys-sheet {
+  width: min(400px, 100% - 28px);
+}
+.sheet-backdrop[data-grows] .keys-sheet .sheet-lead {
+  display: none;
+}
+/* All in one list need no name for it. */
+.sheet-backdrop[data-grows] .keys-group:not(:has(~ .keys-group), .keys-group ~ .keys-group) > .field-label {
+  display: none;
+}
+.sheet-backdrop[data-grows] .keys-group + .keys-group {
+  margin-top: 0;
+}
+.sheet-backdrop[data-grows] .keys-list {
+  margin: 2px 0 0;
+}
+.sheet-backdrop[data-grows] .keys-list li {
+  height: auto;
+  min-height: 42px;
+  border: 0;
+  font-size: 15px;
+}
+.sheet-backdrop[data-grows] kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--panel-filled);
+  color: var(--panel-ink);
+  font: 500 14px / 1 var(--sans);
+  box-shadow: none;
+}
+.sheet-backdrop[data-grows] .pill > kbd {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 9px;
+}
+.sheet-backdrop[data-grows] .privacy-rules li {
+  color: var(--panel-soft);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.sheet-backdrop[data-grows] .privacy-rules strong {
+  margin-bottom: 2px;
+  color: var(--panel-ink);
+  font-size: 16px;
+}
+
+/* ── Someone to talk to now: who, where and when, and each way to reach them ── */
+.sheet-backdrop[data-grows] :is(.help-lead, .help-danger, .muted) {
+  margin: 0;
+  color: var(--panel-ink);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.sheet-backdrop[data-grows] .muted {
+  color: var(--panel-soft);
+}
+.sheet-backdrop[data-grows] .help-danger {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--panel-filled);
+  font-weight: 500;
+}
+.sheet-backdrop[data-grows] .help-lines {
+  display: grid;
+  gap: 18px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.sheet-backdrop[data-grows] .help-lines li {
+  display: grid;
+  gap: 1px;
+}
+.sheet-backdrop[data-grows] :is(.help-where, .help-note) {
+  margin: 0;
+  color: var(--panel-soft);
+  font-size: 14px;
+  line-height: 1.42;
+}
+.sheet-backdrop[data-grows] .help-lines strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.sheet-backdrop[data-grows] .help-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.sheet-backdrop[data-grows] .help-ways .pill {
+  min-height: 42px;
+  padding: 0 18px;
+}
+
+/* ── It’s you ── */
+.sheet-backdrop[data-grows] .unlock-ways {
+  display: grid;
+  gap: 10px;
+}
+.sheet-backdrop[data-grows] .unlock-ways .pill {
+  width: 100%;
+}
+.sheet-backdrop[data-grows] .field > .pill.pill {
+  width: auto;
+}
+.sheet-backdrop[data-grows] .passkey-list li {
+  min-height: 50px;
+  border: 0;
+}
+.sheet-backdrop.sheet-backdrop[data-grows] .field:has(> textarea) {
+  align-items: stretch;
+  height: auto;
+  padding: 0;
+  border-radius: 22px;
+}
+.sheet-backdrop[data-grows] .field > textarea,
+.sheet-backdrop[data-grows] .field > textarea:focus-visible {
+  background: none;
+  box-shadow: none;
+}
+.sheet-backdrop[data-grows] .work-passage-field {
+  color: var(--panel-soft);
+  font-size: 14px;
+}
+
+/* What was selected in a report, to ask about it. */
+.sheet-backdrop[data-grows] .work-passage-preview {
+  margin: 0;
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] :is(.work-passage-preview blockquote, .work-source-excerpt pre) {
+  margin: 8px 0 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--panel-filled);
+  color: var(--panel-ink);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.sheet-backdrop[data-grows] .work-source-excerpt pre {
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] .work-passage-field {
+  margin: 0;
+}
+.sheet-backdrop[data-grows] .passkey-text {
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] .passkey-text strong {
+  font-size: 15px;
+}
+.sheet-backdrop[data-grows] .passkey-text .muted {
+  font-size: 14px;
+}
+/* Its title says it already: over the call's own switches it is not said again. */
+.sheet-backdrop[data-grows] .in-the-call-sheet .sheet-call .field-label {
+  visibility: hidden;
+}
+.sheet-backdrop[data-grows] .in-the-call-name {
+  flex: 1;
+  min-width: 0;
+}
+.sheet-backdrop[data-grows] .in-the-call li {
+  align-items: center;
+  min-height: 46px;
+  padding: 4px 0;
+  font-size: 15px;
+}
+
+/* ── What the meeting left ── */
+.sheet-backdrop[data-grows] :is(.recap-head, .recap-section) {
+  border: 0;
+}
+.sheet-backdrop[data-grows] .recap-section h3 {
+  margin-bottom: 4px;
+}
+.sheet-backdrop[data-grows] .resource-sheet .sheet-top {
+  background: var(--panel-paper);
+}
+
+/* ── A look at oneself before a call ── */
+.sheet-backdrop[data-grows] .device-row-label {
+  color: var(--panel-soft);
+  font-size: 14px;
+}
+.sheet-backdrop[data-grows] .device-check-foot .pill {
+  width: 100%;
+}
+
+/* ── What happened in the project ── */
+.sheet-backdrop[data-grows] .activity-filter {
+  width: auto;
+}
+.sheet-backdrop[data-grows] select {
+  height: 44px;
+  padding: 0 38px 0 16px;
+  border-radius: 22px;
+  background-image: var(--panel-chevron);
+  background-position: right 14px center;
+  background-size: 16px;
+  background-repeat: no-repeat;
+  appearance: none;
+  cursor: pointer;
+}
+.sheet-backdrop[data-grows] .field:has(> select:only-child) {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.sheet-backdrop[data-grows] .activity-list li {
+  min-height: 34px;
+  border: 0;
+  font-size: 15px;
+}
+.sheet-backdrop[data-grows] .activity-when {
+  color: var(--panel-soft);
+  font: 400 13px / 1.4 var(--sans);
+}
+
+/* ── On a phone it comes up from the foot, as high as what it holds ── */
+@media (max-width: 560px) {
+  .sheet-backdrop[data-grows] > .sheet.sheet {
+    top: auto;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    left: 8px;
+    width: auto;
+    max-height: min(90dvh, 100dvh - 64px);
+    padding: var(--sheet-top) 20px 20px;
+    border-radius: 32px;
+  }
+  .sheet-backdrop[data-grows] .panel-row {
+    min-height: 48px;
+  }
+  /* A field one writes in is never smaller than the page would bring nearer by itself. */
+  .sheet-backdrop[data-grows] :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+
+/* To a finger, a menu's row is as high as a panel's. */
+@media (pointer: coarse) {
+  .menu.panel-menu [role^='menuitem'] {
+    min-height: 46px;
+  }
+}
+
+/* What a control is called is said by what it opened. */
+[aria-expanded='true'] > .tip {
+  display: none;
+}
+
+/* ── What is kept, as what it is ── */
+.kept {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.kept-pile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  border-radius: 22px;
+  background: var(--panel-filled);
+}
+.kept-pile i {
+  flex: none;
+  box-shadow: var(--vn-shadow-panel-thing);
+  animation: kept-comes var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel-knob) both;
+  animation-delay: calc(120ms + var(--nth, 0) * 60ms);
+  transition:
+    opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.kept-pile[data-of='day'] i {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--panel-her);
+}
+.kept-pile:is([data-of='note'], [data-of='carried']) i {
+  width: 34px;
+  height: 42px;
+  border-radius: 5px 5px 12px 5px;
+  background: var(--panel-note);
+}
+.kept-pile[data-of='carried'] i {
+  background: var(--panel-team);
+}
+.kept-pile i + i {
+  margin-left: -20px;
+}
+.kept-pile i[data-none] {
+  width: 26px;
+  height: 26px;
+  border: 1.5px dashed var(--panel-track);
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+/* Going, it sinks into where it was. */
+.kept-pile i[data-goes] {
+  opacity: 0;
+  scale: 0.3;
+  translate: 0 22px;
+}
+@keyframes kept-comes {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.6);
+  }
+}
+
+/* ── Keys: the one that is pressed goes down ── */
+.panel-keys {
+  display: inline-flex;
+  gap: 5px;
+}
+.sheet-backdrop[data-grows] .panel-keys kbd {
+  box-shadow: var(--vn-shadow-panel-key);
+  transition:
+    translate var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle),
+    background-color var(--vn-motion-duration-reduced) linear,
+    box-shadow var(--vn-motion-duration-reduced) linear;
+}
+.sheet-backdrop[data-grows] .panel-keys kbd[data-down] {
+  translate: 0 2px;
+  background: var(--panel-ink);
+  color: var(--panel-on-ink);
+  box-shadow: none;
+}
+
+/* ── How privacy works, seen ── */
+.privacy-shown {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 34px;
+  height: 132px;
+}
+.privacy-place {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 26px;
+  background: var(--panel-team);
+  transition:
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-panel-knob),
+    background-color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.privacy-place[data-of='mine'] {
+  background: var(--panel-mine);
+}
+.privacy-place {
+  animation: privacy-comes var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel) backwards;
+}
+/* Its ground only: who is on it may be on their way there. */
+@keyframes privacy-comes {
+  from {
+    background-color: transparent;
+  }
+}
+.privacy-place > i:not(.privacy-her, .privacy-note) {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-inline: -7px;
+  border-radius: 50%;
+  background: var(--panel-light);
+  color: var(--panel-on-light);
+  font: 500 13px / 1 var(--sans);
+}
+.privacy-her {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--panel-her);
+}
+.privacy-note {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 1;
+  width: 24px;
+  height: 30px;
+  margin-left: -12px;
+  border-radius: 4px 4px 9px 4px;
+  background: var(--panel-note);
+  box-shadow: var(--vn-shadow-panel-thing);
+  opacity: 0;
+  scale: 0.4;
+  transition:
+    translate var(--vn-motion-duration-panel-crosses) var(--vn-motion-easing-panel-room),
+    opacity var(--vn-motion-duration-focus) linear,
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-panel-knob);
+}
+.privacy-lock {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  color: var(--panel-soft);
+  transition: color var(--vn-motion-duration-focus) linear;
+}
+.privacy-lock > .icon {
+  grid-area: 1 / 1;
+  transition: opacity var(--vn-motion-duration-focus) linear;
+}
+.privacy-lock > .icon:last-child {
+  opacity: 0;
+}
+/* Whose is whose: each stands forward from the other. */
+.privacy-shown[data-tells='wall'] .privacy-place {
+  scale: 1.035;
+}
+/* A note one carries goes across, and only that. */
+.privacy-shown[data-tells='note'] .privacy-note {
+  opacity: 1;
+  scale: 1;
+  translate: calc(100% + 170px) 0;
+}
+/* The padlock shuts, and what is one's own closes. */
+.privacy-shown[data-tells='lock'] .privacy-lock {
+  color: var(--panel-ink);
+}
+.privacy-shown[data-tells='lock'] .privacy-lock > .icon:first-child {
+  opacity: 0;
+}
+.privacy-shown[data-tells='lock'] .privacy-lock > .icon:last-child {
+  opacity: 1;
+}
+.privacy-shown[data-tells='lock'] .privacy-place[data-of='mine'] {
+  scale: 0.94;
+}
+.privacy-shown[data-tells='lock'] .privacy-place[data-of='mine'] > :not(.privacy-note) {
+  opacity: 0.35;
+}
+.sheet-backdrop[data-grows] .privacy-rules li {
+  transition: opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+
+/* ── A room's code comes out of her light ── */
+.qr-ring {
+  transform-origin: center;
+  transform-box: view-box;
+  animation: qr-comes var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel) both;
+  animation-delay: calc(160ms + var(--nth) * 34ms);
+}
+.qr-her {
+  transform-origin: center;
+  transform-box: view-box;
+  animation: qr-her var(--vn-motion-duration-panel-slides) var(--vn-motion-easing-panel-knob) both;
+}
+@keyframes qr-comes {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+}
+@keyframes qr-her {
+  from {
+    transform: scale(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-ring,
+  .qr-her,
+  .kept-pile i {
+    animation: none;
+  }
+}
+
+/* ── The page makes way for a panel and is quiet meanwhile (app/panel/takes.ts): there is one thing to read. What is seen stays: the room, the
+   pieces in it, her light. ── */
+:root[data-next-room]
+  :is(
+    .vp-places,
+    .vp-account > :not(.account),
+    .vh-footer,
+    .ht-says,
+    .topbar > *,
+    .topbar-end > :not(.account),
+    .lobby,
+    .her-name,
+    .dock-wrap,
+    .room-tools,
+    .stage-corner,
+    .ledge,
+    .map-roll,
+    .map-roll-on > *,
+    .map-top,
+    .map-as,
+    .map-room,
+    .map-field,
+    .c3-space > :not(.c3-body),
+    .self > :not(canvas, .self-tint, .self-glow, .self-her),
+    .shell > :is(.page, main):not(.mapped),
+    .ws-stage > :not(.map-model),
+    .keys-tip
+  ) {
+  transition: opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-panel-back);
+}
+:root[data-panel]
+  :is(
+    .vp-places,
+    .vp-account > :not(.account),
+    .vh-footer,
+    .ht-says,
+    .topbar > :not(.mark, .topbar-end, .project-name),
+    .topbar-end > :not(.account),
+    .lobby,
+    .her-name,
+    .map-roll,
+    .map-roll-on > *,
+    .map-top,
+    .c3-space > :not(.c3-body),
+    .self > :not(canvas, .self-tint, .self-glow, .self-her),
+    .shell > :is(.page, main):not(.mapped),
+    .ws-stage > :not(.map-model),
+    .keys-tip
+  ),
+:root[data-panel='page']
+  :is(.topbar > .project-name, .dock-wrap, .room-tools, .stage-corner, .ledge, .map-as, .map-room, .map-field) {
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-press) linear;
+}
+:root[data-panel] .self-her {
+  display: none;
+}
+/* At the left it is over the name of the app: nothing is read by halves. */
+:root[data-panel-at='left'] .topbar > .mark {
+  opacity: 0;
+}
+/* The room itself goes to one side of the window: it is seen from there (features/map/set/use-set.ts, use-camera.ts). It keeps as much of it
+   as its table asks for; and before the shelves one goes no farther back than the wall behind one. */
+.studio {
+  --panel-most: max(0px, 100vw - 800px);
+}
+.studio::before,
+.studio::after {
+  content: '';
+  flex: none;
+  width: min(var(--panel-left, 0px), var(--panel-most));
+  transition: width var(--vn-motion-duration-panel-room) var(--vn-motion-easing-panel-room);
+}
+.studio::after {
+  width: min(var(--panel-right, 0px), var(--panel-most));
+}
+:root[data-next-room] :is(.map, .places .c3-space, .ws:not([data-section='studio']) > .ws-stage) {
+  margin-right: min(var(--panel-right, 0px), var(--panel-most, 100vw));
+  margin-left: min(var(--panel-left, 0px), var(--panel-most, 100vw));
+  transition: margin var(--vn-motion-duration-panel-room) var(--vn-motion-easing-panel-room);
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio::before,
+  .studio::after,
+  :root[data-next-room] :is(.map, .places .c3-space, .ws:not([data-section='studio']) > .ws-stage) {
+    transition: none;
+  }
+}

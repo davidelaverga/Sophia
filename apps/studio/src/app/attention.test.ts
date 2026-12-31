@@ -33,6 +33,8 @@ describe('the attention flag (A15, A34)', () => {
   it('is read only where Home’s needs, the Updates view and Home’s word of it are shown', () => {
     assert.deepEqual(readers(src).toSorted(), [
       'app/SignedIn.tsx',
+      'features/map/use-all.ts',
+      'features/map/use-digest.ts',
       'features/personal/useNeeds.ts',
       'features/personal/useSinceNews.ts',
       'features/studio/ProjectShell.tsx',
@@ -53,6 +55,14 @@ describe('the attention flag (A15, A34)', () => {
     assert.match(since, /useCallSeen\(identity: Account, call: string \| null, enabled = SINCE_SHOWN\)/)
     // And a project's own window as the person arrives in it, under the same flags (project-arrival-since.md).
     assert.match(since, /\{ drawn, inCall, atUpdates, welcomed, enabled = SINCE_SHOWN \}: ArrivalOptions/)
+  })
+
+  it('reads what changed for the pilot’s own pieces only while they are shown, under the same flags', () => {
+    assert.deepEqual(uses('features/map/use-digest.ts'), ['const serves = VISION || ATTENTION'])
+    assert.match(read('features/map/use-digest.ts'), /enabled: shows && serves,/)
+    // And of all of the projects together, only while that is open.
+    assert.deepEqual(uses('features/map/use-all.ts'), ['const SERVES = VISION || ATTENTION'])
+    assert.match(read('features/map/use-all.ts'), /enabled: shows && SERVES,/)
   })
 
   it('opens the Updates view, in the nav, the commands and the address, and nothing else of the project', () => {

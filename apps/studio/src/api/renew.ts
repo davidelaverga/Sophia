@@ -3,6 +3,8 @@
 // still signed in, so the project must not say «You've been signed out». Where a new token comes from is the App's
 // (app/token-renewal.ts); a page with no App registers nothing, and its 401s are answers as before.
 
+import { answered, sets } from './going.ts'
+
 /** A new access token for `stale`, the one the API refused, or null when there is none to give. Never rejects. */
 export type Renewal = (stale: string) => Promise<string | null>
 
@@ -36,6 +38,31 @@ export type ResendableInit = Omit<RequestInit, 'body'> & { body?: string }
  * renews. A request aborted while its token is renewed ends as an abort.
  */
 export async function apiFetch(input: string, init: ResendableInit, mayRenew?: () => boolean): Promise<Response> {
+  const ends = READS.has(init.method ?? 'GET') ? null : sets()
+  try {
+    const reply = await renewing(input, init, mayRenew)
+    const is = isAnswer(reply)
+    answered(is)
+    ends?.(reply.ok ? 'done' : is ? 'refused' : 'lost')
+    return reply
+  } catch (err: unknown) {
+    // What its own page stopped was not missed.
+    if (!init.signal?.aborted) answered(false)
+    ends?.('lost')
+    throw err
+  }
+}
+
+const READS: ReadonlySet<string> = new Set(['GET', 'HEAD'])
+const NOBODY: ReadonlySet<number> = new Set([502, 503, 504])
+/**
+ * A proxy's own word that nobody is there is no answer of the server's. The API says in its own words (JSON) that one part of it can't be reached just
+ * now: the rest of it answers, and only that is missing.
+ */
+const isAnswer = ({ status, headers }: Response): boolean =>
+  !NOBODY.has(status) || (headers.get('content-type') ?? '').includes('json')
+
+async function renewing(input: string, init: ResendableInit, mayRenew?: () => boolean): Promise<Response> {
   const reply = await fetch(input, init)
   const renew = renewal
   if (reply.status !== 401 || !renew || mayRenew?.() === false) return reply

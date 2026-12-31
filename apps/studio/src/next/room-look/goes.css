@@ -1,0 +1,103 @@
+/* How what was pressed goes, on what was pressed (goes.ts); and what is said of it at the foot of the page (Goes.tsx). In the ink of what it is on, so it is
+   seen on paper, on ink and at night alike. */
+[data-goes] {
+  --goes-light: color-mix(in srgb, currentColor 20%, transparent);
+}
+/* On its way, a light goes along it, again and again. It says that it goes on, and never how far it is. */
+[data-goes]:is([data-goes='works'], [data-goes='slow']):not(input, textarea) {
+  background-image: linear-gradient(100deg, transparent 32%, var(--goes-light) 50%, transparent 68%) !important;
+  background-repeat: no-repeat !important;
+  background-size: 240% 100% !important;
+  animation: goes-along var(--vn-motion-duration-goes) linear infinite;
+  opacity: 1 !important;
+}
+[data-goes='slow'] {
+  animation-duration: var(--vn-motion-duration-goes-slow) !important;
+}
+@keyframes goes-along {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
+/* It waits here for the connection: it breathes. */
+[data-goes='waits'] {
+  animation: goes-waits var(--vn-motion-duration-goes-waits) var(--vn-motion-easing-goes) infinite alternate;
+}
+@keyframes goes-waits {
+  to {
+    opacity: 0.55;
+  }
+}
+/* It got there: once, out from it. */
+[data-goes='done'] {
+  animation: goes-done var(--vn-motion-duration-goes-ends) var(--vn-motion-easing-goes) both;
+}
+@keyframes goes-done {
+  from {
+    box-shadow: var(--vn-shadow-goes);
+  }
+  to {
+    box-shadow: var(--vn-shadow-goes-out);
+  }
+}
+/* It didn't: it says no, as one does with the head. */
+[data-goes]:is([data-goes='lost'], [data-goes='refused']) {
+  animation: goes-not var(--vn-motion-duration-goes-not) var(--vn-motion-easing-goes) both;
+}
+@keyframes goes-not {
+  20% {
+    translate: -5px 0;
+  }
+  45% {
+    translate: 4px 0;
+  }
+  70% {
+    translate: -2px 0;
+  }
+}
+
+/* ── At the foot of the page ── */
+.goes-said:not([data-rises]) {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+/* Her light, small: it breathes while it is so, and is a tick's green once it is over. */
+.goes-said > i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--panel-hers);
+  animation: goes-waits var(--vn-motion-duration-goes-waits) var(--vn-motion-easing-goes) infinite alternate;
+}
+.goes-said:is([data-is='offline'], [data-is='quiet'], [data-is='missing']) > i {
+  background: var(--panel-stop);
+}
+.goes-said > i[data-over] {
+  background: var(--vn-color-state-ok);
+  animation: none;
+}
+/* In one's own space Sophia says herself that there is no connection (next/self/), and Home says from when what it shows is (home/opening-view.ts):
+   there only that something waits is said. */
+/* Where the place itself says it, by her, it isn't said twice. */
+:root:has(:is([data-says-link], .map-tasks[data-state='failed']):not([hidden] *))
+  .goes-said:is([data-is='quiet'], [data-is='missing'], [data-is='offline']):not([data-held]),
+:root:has(.self:not([hidden] *)) .goes-said[data-is='offline'],
+:root:has(.vh-home:not([hidden] *)) .goes-said[data-is='offline']:not([data-held]) {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-goes],
+  .goes-said > i {
+    animation: none !important;
+  }
+  [data-goes]:is([data-goes='works'], [data-goes='slow']) {
+    background-position: 50% 0 !important;
+  }
+}

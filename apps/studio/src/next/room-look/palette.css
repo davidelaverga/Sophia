@@ -1,0 +1,81 @@
+/* What the app does, asked for by name (app/Palette.tsx): the paper a panel is, in the middle of the window, out of where the page is asked. */
+.sheet-backdrop.palette-veil[data-grows] {
+  display: block;
+  padding: 0;
+}
+.sheet-backdrop[data-grows] > .palette {
+  position: absolute;
+  gap: 4px;
+  width: min(560px, 100% - 28px);
+  max-height: calc(100dvh - 120px);
+  padding: 14px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--panel-paper);
+  box-shadow: none;
+  font-size: 15px;
+}
+.sheet-backdrop[data-grows] > .palette:is([data-moves], .panel-words) {
+  background: none;
+}
+.sheet-backdrop[data-grows] > .palette[data-moves] {
+  overflow: clip;
+}
+.sheet-backdrop[data-grows] > .palette[data-moves='comes'] {
+  overflow: visible;
+}
+/* The one thing to write in is the page of it, and needs no box. */
+.sheet-backdrop[data-grows] .palette-field {
+  height: 48px;
+}
+.sheet-backdrop[data-grows] > .palette .palette-field.palette-field > input:is(input, :focus-visible) {
+  height: 48px;
+  padding-inline: 46px 14px;
+  border: 0;
+  outline: none;
+  background-color: transparent;
+  box-shadow: none;
+  font-size: 18px;
+}
+.sheet-backdrop[data-grows] .palette-list {
+  /* As many as are whole. */
+  max-height: 420px;
+  scrollbar-width: thin;
+}
+.sheet-backdrop[data-grows] .palette-row {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 21px;
+  font-size: 15px;
+}
+.sheet-backdrop[data-grows] .palette-row[aria-selected='true'] {
+  background: var(--panel-filled);
+}
+/* What kind each is, said once for those that are the same. */
+.sheet-backdrop[data-grows] .palette-group {
+  width: 88px;
+  color: var(--panel-soft);
+  font: 400 13.5px / 1.4 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.sheet-backdrop[data-grows] .palette-group[data-same] {
+  opacity: 0;
+}
+.sheet-backdrop[data-grows] .palette-of {
+  color: var(--panel-soft);
+  font-size: 13.5px;
+}
+.sheet-backdrop[data-grows] .palette-row kbd {
+  min-width: 26px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel-filled);
+  color: var(--panel-soft);
+  font: 500 12.5px / 1.5 var(--sans);
+  text-align: center;
+}
+.sheet-backdrop[data-grows] .palette-row[aria-selected='true'] kbd {
+  background: var(--panel-paper);
+}

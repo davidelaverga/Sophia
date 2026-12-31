@@ -6,23 +6,27 @@ import { useSyncExternalStore } from 'react'
 
 export type Theme = 'dark' | 'light' | 'system'
 
-const KEY = 'sophia.theme'
+/** Where this browser keeps it. */
+export const KEY = 'sophia.theme'
 const THEMES: readonly Theme[] = ['dark', 'light', 'system']
 const listeners = new Set<() => void>()
 let asked: Theme | null = null
 
 const isTheme = (value: string | null): value is Theme => THEMES.some((theme) => theme === value)
 
-/** The appearance kept on this browser; the dark room when none is. */
-export function readTheme(): Theme {
+/** The appearance somebody chose for this browser; null while nobody did. */
+export function keptTheme(): Theme | null {
   if (asked) return asked
   try {
     const kept = localStorage.getItem(KEY)
-    return isTheme(kept) ? kept : 'dark'
+    return isTheme(kept) ? kept : null
   } catch {
-    return 'dark'
+    return null
   }
 }
+
+/** The appearance kept on this browser; the dark room when none is. */
+export const readTheme = (): Theme => keptTheme() ?? 'dark'
 
 /** What a choice comes to on this system now. */
 export function resolveTheme(theme: Theme, systemLight = matchMedia('(prefers-color-scheme: light)').matches) {
@@ -47,16 +51,17 @@ export function applyTheme(theme: Theme = readTheme()): void {
   document.querySelector('link[rel="icon"][type="image/svg+xml"]')?.setAttribute('href', ICON[shown])
 }
 
-/** Keeps a choice on this browser and shows it. */
-export function setTheme(theme: Theme): void {
+/** Keeps a choice on this browser and shows it; null keeps none, and the pilot then goes by the hour (night.ts). */
+export function setTheme(theme: Theme | null): void {
   asked = null
   try {
-    localStorage.setItem(KEY, theme)
+    if (theme) localStorage.setItem(KEY, theme)
+    else localStorage.removeItem(KEY)
   } catch {
     // A browser that keeps nothing still shows the choice for this visit.
     asked = theme
   }
-  applyTheme(theme)
+  applyTheme()
   for (const listen of listeners) listen()
 }
 
@@ -76,14 +81,15 @@ export function bootTheme(fromAddress: string | null = null): void {
   })
 }
 
-const subscribe = (listen: () => void) => {
+/** Told whenever another is chosen, here or in another tab. */
+export const onTheme = (listen: () => void) => {
   listeners.add(listen)
   return () => listeners.delete(listen)
 }
 
 /** The appearance chosen, and the way to choose another (the account menu). */
 export function useTheme(): [Theme, (theme: Theme) => void] {
-  const theme = useSyncExternalStore(subscribe, readTheme, () => 'dark' as const)
+  const theme = useSyncExternalStore(onTheme, readTheme, () => 'dark' as const)
   return [theme, setTheme]
 }
 

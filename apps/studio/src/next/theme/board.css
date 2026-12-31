@@ -1,0 +1,173 @@
+/* What Home's board (features/home/board.css), the page it stands on (next/home/board-page.css) and the person's own space
+   (next/room-look/face.css) take their values from, by
+   day and in the evening: the one sheet of theirs that holds any (guards.test.ts). In the evening the day goes down with the
+   hour, and what comes first is what the lamp is on: it is still paper, and warm. */
+[data-next].vh-home[data-boards],
+.places[data-face],
+.ht[data-room] {
+  --hb-sky: linear-gradient(#f4f5f7, #e9ebef);
+  --hb-ground: #e9ebef;
+  --hb-ink: #17161c;
+  --hb-soft: #5d5b66;
+  --hb-paper: #ffffff;
+  /* What is on it under the pointer, or lit there with what belongs to it. */
+  --hb-press: #f1eff5;
+  --hb-said: rgb(109 91 208 / 0.14);
+  --hb-act: #f1f0f4;
+  --hb-act-over: #e7e5ed;
+  --hb-on-ink: #ffffff;
+  --hb-hers: #6d5bd0;
+  --hb-yours: #a9561c;
+  --hb-stop: #b0325b;
+  --hb-receipt: rgb(255 255 255 / 0.62);
+  /* Sophia's corner of what comes first, and her own in their space. */
+  --hb-corner: radial-gradient(circle at 6px 6px, rgb(var(--feels, 125 104 236) / 0.24), transparent 190px);
+  --hb-corner-large: radial-gradient(circle at 18px 14px, rgb(var(--feels, 125 104 236) / 0.27), transparent 250px);
+  /* What one writes in, and what slides. */
+  --hb-knob: #ffffff;
+  --vn-shadow-board-field: inset 0 0 0 1.5px rgb(30 28 44 / 0.15);
+  --vn-shadow-board-field-on: inset 0 0 0 2px #6d5bd0, 0 0 0 4px rgb(109 91 208 / 0.14);
+  --vn-shadow-board-field-wrong: inset 0 0 0 2px #b0325b;
+  --vn-shadow-board-knob: 0 1px 3px rgb(30 28 44 / 0.28);
+  /* What a tool asks to run. */
+  --hb-run: #1c1a22;
+  --hb-run-ink: #f4f1fb;
+  --hb-run-soft: #a9a3b8;
+  /* The person: as much of their own colour as this over what is under it; and whoever made no figure. */
+  --hb-you-none: #d9a98a;
+  --hb-you-much: 34%;
+  --hb-you-under: #ffffff;
+  --hb-own: rgb(255 255 255 / 0.86);
+  --hb-own-over: #ffffff;
+  --hb-face: radial-gradient(circle at 36% 30%, #ffffff, #ffe5cc 46%, #f4be8d);
+  --hb-face-ink: #6f3b18;
+  /* Their day is ink. */
+  --hb-day: #1b1a20;
+  --hb-day-ink: #fbfafc;
+  --hb-day-soft: #b4b0bf;
+  --hb-day-soon: #ffc48f;
+  --hb-day-wash: rgb(255 255 255 / 0.1);
+  --hb-day-lit: rgb(255 255 255 / 0.18);
+  --hb-day-said: rgb(150 128 255 / 0.32);
+  --hb-day-ring: #6c6878;
+  --hb-day-moves: #a994ff;
+  --hb-day-done: #76cfa5;
+  --hb-day-on-done: #14241c;
+  --hb-note: #fff6dc;
+  --hb-note-ink: #17161c;
+  --hb-note-line: rgb(120 90 20 / 0.14);
+  --hb-note-said: rgb(255 214 110 / 0.42);
+  --vn-shadow-board-said: 0 0 0 6px rgb(255 214 110 / 0.42);
+  --hb-live: #dcebe2;
+  --hb-live-soft: #4b6257;
+  --hb-live-ring: #3f8a68;
+  --hb-live-words: #2c6e51;
+  --hb-track: #e6e4ec;
+  --vn-shadow-board: 0 1px 2px rgb(30 28 44 / 0.05), 0 14px 34px -10px rgb(30 28 44 / 0.16);
+  --vn-shadow-board-writes: var(--vn-shadow-board), var(--vn-shadow-board-field);
+  --vn-shadow-board-made: 0 1px 2px rgb(30 28 44 / 0.08), 0 12px 26px -10px rgb(30 28 44 / 0.3);
+  --vn-shadow-board-glad: 0 0 0 3px rgb(125 104 236 / 0.16), 0 18px 50px -8px rgb(125 104 236 / 0.42);
+  --vn-shadow-board-ring: 0 0 0 1.5px rgb(125 104 236 / 0.5), 0 0 34px 6px rgb(125 104 236 / 0.3);
+  --vn-shadow-board-up: 0 2px 4px rgb(30 28 44 / 0.06), 0 26px 50px -14px rgb(30 28 44 / 0.26);
+  --vn-shadow-board-lead: var(--vn-shadow-board);
+  --vn-shadow-board-face: 0 0 0 3px var(--hb-live);
+  --vn-shadow-board-face-lead: 0 0 0 3px var(--hb-paper);
+  --vn-motion-duration-board-comes: 900ms;
+  --vn-motion-duration-board-goes: 720ms;
+  --vn-motion-duration-board-steps: 420ms;
+  --vn-motion-duration-board-fills: 1100ms;
+  --vn-motion-duration-board-talks: 3400ms;
+  --vn-motion-duration-board-made: 1100ms;
+  --vn-motion-duration-board-invites: 2200ms;
+  --vn-motion-duration-board-invited: 8200ms;
+  --vn-motion-duration-board-ring: 1700ms;
+  --vn-motion-duration-board-reads: 1700ms;
+  /* A little past where it stops, and back. */
+  --vn-motion-easing-board-steps: cubic-bezier(0.3, 1.4, 0.4, 1);
+  --vn-motion-easing-board-comes: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141,
+    0.281 6.7%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017,
+    1.077,
+    1.121,
+    1.149 24.3%,
+    1.159,
+    1.163,
+    1.161,
+    1.154 29.9%,
+    1.129 32.8%,
+    1.051 39.6%,
+    1.017 43.1%,
+    0.991,
+    0.977 51%,
+    0.974 53.8%,
+    0.975 57.1%,
+    0.997 69.8%,
+    1.003 76.9%,
+    1.004 83.8%,
+    1
+  );
+}
+
+/* At night. What the page itself is drawn by then is with everything else's (night.css). The ground is the deepest there is, a piece lies nearer the
+   light, and what comes first is the one the lamp is on: the same dark, lit from her corner. */
+[data-next].vh-home[data-boards][data-evening],
+.places[data-face][data-evening],
+.ht[data-room][data-evening] {
+  --hb-sky:
+    radial-gradient(120% 62% at 50% 0%, #1c1e27, transparent 72%), linear-gradient(#121318, #131318 62%, #17161a);
+  --hb-ground: #17161a;
+  --hb-ink: #f4f3f0;
+  --hb-soft: #a9a8b4;
+  --hb-paper: #1e2028;
+  --hb-press: #2b2e39;
+  --hb-said: rgb(167 151 255 / 0.2);
+  --hb-act: #2d303b;
+  --hb-act-over: #3b3f4d;
+  --hb-on-ink: #15161c;
+  --hb-hers: #a797ff;
+  --hb-yours: #f5b483;
+  --hb-stop: #f59cb5;
+  --hb-receipt: rgb(255 255 255 / 0.045);
+  --hb-you-much: 30%;
+  --hb-you-under: #1a1b22;
+  --hb-own: rgb(15 16 21 / 0.66);
+  --hb-own-over: rgb(15 16 21 / 0.9);
+  --hb-day: #0c0d11;
+  --hb-day-wash: rgb(255 255 255 / 0.08);
+  --hb-note: #372e1b;
+  --hb-note-ink: #f8e9c6;
+  --hb-note-line: rgb(255 232 180 / 0.12);
+  --hb-note-said: rgb(255 226 150 / 0.18);
+  --vn-shadow-board-said: 0 0 0 6px rgb(255 226 150 / 0.18);
+  --hb-live: #123a2b;
+  --hb-live-soft: #a3cbb8;
+  --hb-live-ring: #6fdcab;
+  --hb-live-words: #8fe6bd;
+  --hb-track: #3d414f;
+  --hb-knob: #f4f3f0;
+  --hb-corner: radial-gradient(circle at 6px 6px, rgb(var(--feels, 150 128 255) / 0.34), transparent 230px);
+  --hb-corner-large: radial-gradient(circle at 18px 14px, rgb(var(--feels, 150 128 255) / 0.34), transparent 320px);
+  --vn-shadow-board-field: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
+  --vn-shadow-board-field-on: inset 0 0 0 2px #a797ff, 0 0 0 4px rgb(167 151 255 / 0.2);
+  --vn-shadow-board-field-wrong: inset 0 0 0 2px #f59cb5;
+  --vn-shadow-board: inset 0 1px 0 rgb(255 255 255 / 0.065), 0 18px 38px -16px rgb(4 4 8 / 0.7);
+  --vn-shadow-board-writes: var(--vn-shadow-board), var(--vn-shadow-board-field);
+  --vn-shadow-board-up: inset 0 1px 0 rgb(255 255 255 / 0.11), 0 28px 54px -16px rgb(4 4 8 / 0.8);
+  --vn-shadow-board-lead:
+    inset 0 1px 0 rgb(255 255 255 / 0.12), 0 34px 80px -24px rgb(4 4 8 / 0.9), 0 0 120px 0 rgb(150 128 255 / 0.12);
+  --vn-shadow-board-made: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 12px 26px -10px rgb(4 4 8 / 0.7);
+}
+[data-next].vh-home[data-boards][data-evening] .hb-lead {
+  --hb-paper: #2a2c38;
+  --hb-press: #383b49;
+  --hb-act: #3b3f4e;
+  --hb-act-over: #4a4e60;
+  --hb-soft: #b9b8c4;
+  --hb-track: #4d5163;
+}

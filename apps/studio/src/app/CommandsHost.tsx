@@ -2,11 +2,15 @@
 // takes stray typing), each a modal dialog over the page; and the light by a key. Mounted by the project shell and by
 // the places' bar; the one in scope answers a control's ask.
 import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { useNight } from './night.ts'
+import { chooseLight } from './turn-light.ts'
 import { endKeysTip } from './keys-tip.ts'
 import { KeysTip, TypeTip } from './KeysTip.tsx'
 import { Palette } from './Palette.tsx'
 import { ShortcutScope, useShortcuts } from './shortcuts.ts'
 import { ShortcutIndex } from './ShortcutIndex.tsx'
+import { MAP } from './map.ts'
+import { grows } from './panel/worn.ts'
 import { setTheme } from './theme.ts'
 import { useCommands } from './useCommands.ts'
 
@@ -23,6 +27,8 @@ export function askCommands(what: Open): void {
 interface Props {
   /** Where the project has Search (`/`): the palette's Enter on nothing matching opens it. */
   onSearch?: (() => void) | undefined
+  /** The tip that names a key is said here too. */
+  tips?: boolean
 }
 
 /** What the page shows now: the root's own mark, which «Follow the system» moves without a choice changing. */
@@ -39,7 +45,29 @@ const onRoot = (tell: () => void) => {
  */
 function useLightCommand() {
   const light = useSyncExternalStore(onRoot, lightShown, () => false)
-  return {
+  const pilot = useSyncExternalStore(onRoot, grows, () => false)
+  const night = useNight()
+  // The pilot has its own night (night.ts), over the same paper.
+  if (pilot)
+    return [
+      {
+        id: 'theme',
+        words: night ? 'Switch to light' : 'Switch to dark',
+        // «Good night» puts the light out, and «good morning» on.
+        also: [
+          'theme',
+          'dark',
+          'light',
+          'mode',
+          'appearance',
+          ...(night ? ['good morning', 'lights on', 'day'] : ['good night', 'lights off']),
+        ],
+        group: 'do' as const,
+        key: 'mod+shift+l',
+        run: () => chooseLight(night ? 'light' : 'dark'),
+      },
+    ]
+  const command = {
     id: 'theme',
     words: light ? 'Switch to the dark room' : 'Switch to the light page',
     also: ['theme', 'dark', 'light', 'mode'],
@@ -47,9 +75,10 @@ function useLightCommand() {
     key: 'mod+shift+l',
     run: () => setTheme(lightShown() ? 'dark' : 'light'),
   }
+  return [command]
 }
 
-export function CommandsHost({ onSearch }: Props) {
+export function CommandsHost({ onSearch, tips = true }: Props) {
   const [open, setOpen] = useState<Open | null>(null)
   const scoped = useContext(ShortcutScope)
   useEffect(() => {
@@ -61,6 +90,7 @@ export function CommandsHost({ onSearch }: Props) {
   }, [scoped])
   const palette = () => setOpen('palette')
   const index = () => setOpen('index')
+  const light = useLightCommand()
   useCommands([
     { id: 'commands', words: 'Commands', group: 'do', key: 'mod+k', run: palette },
     {
@@ -71,7 +101,7 @@ export function CommandsHost({ onSearch }: Props) {
       also: ['keys', 'help', 'hotkeys'],
       run: index,
     },
-    useLightCommand(),
+    ...light,
   ])
   // The same index on ?, where it can be typed as a key: not listed twice.
   useShortcuts({ '?': index })
@@ -84,8 +114,10 @@ export function CommandsHost({ onSearch }: Props) {
     <>
       {open === 'palette' && <Palette onClose={close} onSearch={onSearch} />}
       {open === 'index' && <ShortcutIndex onClose={close} />}
+      {/* In the pilot nothing is said over the page to teach a key: the search has them all, and the account's menu
+          (docs/plans/nothing-over-the-page.md). */}
       {/* The host in scope says them, the keys' first (type-anywhere-tip.md); one out of sight says nothing. */}
-      {scoped && (
+      {scoped && tips && !MAP && (
         <>
           <KeysTip />
           <TypeTip />

@@ -1,6 +1,10 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  /** "1" makes the Violet pilot available; a person turns it on in this browser (app/next.ts). Both of these, or neither. */
+  readonly VITE_SOPHIA_NEXT?: string
+  /** "1" where the pilot's Home is a board, and the places are one room (app/map.ts). */
+  readonly VITE_SOPHIA_MAP?: string
   readonly VITE_DEV_IDENTITIES?: string
   readonly VITE_DEV_PROJECT_ID?: string
   readonly VITE_SUPABASE_URL?: string

@@ -1,20 +1,25 @@
 // Commands (docs/plans/commands.md): what a part of the page lets a person do, with words and, where it has one, its
 // key. One registry feeds the palette (⌘K), the index of keys (⌘/ and ?) and the key bindings themselves, so the index
 // never lists a key the page does not take, and the palette never offers what the page cannot do now.
+import { inPilot, WAITS_ON_YOU } from './yours.ts'
 import { keyLabel } from './shortcuts.ts'
 
-export type CommandGroup = 'you' | 'go' | 'view' | 'room' | 'do'
+export type CommandGroup = 'you' | 'go' | 'view' | 'room' | 'do' | 'report' | 'task'
 
 /** A group's word, in the palette's rows and over the index's lists. */
 export const GROUP_WORDS: Readonly<Record<CommandGroup, string>> = {
-  you: 'For you',
+  you: inPilot(WAITS_ON_YOU, 'For you'),
   go: 'Go',
   view: 'This view',
   room: 'The room',
   do: 'Do',
+  report: 'Report',
+  task: 'Task',
 }
 /** «For you» first: what waits on the viewer, offered by the part that shows it (docs/plans/palette-knows.md). */
-const GROUP_ORDER: readonly CommandGroup[] = ['you', 'go', 'view', 'room', 'do']
+const GROUP_ORDER: readonly CommandGroup[] = ['you', 'go', 'view', 'room', 'do', 'report', 'task']
+/** Of what is found by its name, no more than these of a kind: past them more of the name finds it sooner than the list does. */
+const FOUND: Partial<Record<CommandGroup, number>> = { report: 6, task: 6 }
 
 /** How many commands run last lead the palette with nothing typed. */
 const RECENT_SHOWN = 3
@@ -38,6 +43,8 @@ export interface Command {
    * one of many that would crowd the blank palette.
    */
   typed?: boolean | undefined
+  /** The project it is in, for what is found by its name: said after it, and found by it too. */
+  of?: string | undefined
 }
 
 /** A command the page offers now. */
@@ -92,7 +99,7 @@ const wordsOf = (text: string) =>
 function scoreOf(asked: readonly string[], command: Offered): number {
   const own = wordsOf(command.words)
   // Its group's words and its other words count alike, below its own.
-  const beside = [...wordsOf(GROUP_WORDS[command.group]), ...wordsOf((command.also ?? []).join(' '))]
+  const beside = wordsOf([GROUP_WORDS[command.group], ...(command.also ?? []), command.of ?? ''].join(' '))
   let score = 0
   for (const q of asked) {
     const at = own.findIndex((w) => w.startsWith(q))
@@ -139,7 +146,7 @@ export function paletteRows(query: string, commands: readonly Offered[], recent:
   const withGroup = (command: Offered) => ({ command, label: GROUP_WORDS[command.group] })
   // Anything typed is a query, punctuation alone too (it matches nothing, so Enter searches): only a blank field shows
   // «For you» and Recent (Codex on #264).
-  if (query.trim() !== '') return matchCommands(query, commands).map(withGroup)
+  if (query.trim() !== '') return firstOf(matchCommands(query, commands)).map(withGroup)
   const yours = commands.filter((c) => c.group === 'you')
   const last = recent
     .map((id) => commands.find((c) => c.id === id && c.group !== 'you'))
@@ -147,6 +154,16 @@ export function paletteRows(query: string, commands: readonly Offered[], recent:
     .slice(0, RECENT_SHOWN)
   const rest = matchCommands('', commands).filter((c) => c.group !== 'you' && !c.typed && !last.includes(c))
   return [...yours.map(withGroup), ...last.map((command) => ({ command, label: 'Recent' })), ...rest.map(withGroup)]
+}
+
+/** The first of each kind that is found by its name, and all of the rest. */
+function firstOf(commands: readonly Offered[]): Offered[] {
+  const had = new Map<CommandGroup, number>()
+  return commands.filter(({ group }) => {
+    const n = (had.get(group) ?? 0) + 1
+    had.set(group, n)
+    return n <= (FOUND[group] ?? Infinity)
+  })
 }
 
 export interface KeyRow {

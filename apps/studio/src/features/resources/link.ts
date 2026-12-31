@@ -17,6 +17,8 @@ export const REQUEST = '#request-'
 export const MESSAGE = '#message-'
 /** A person's task in the project, by its id (A39): the brief opens on it; '#task-' is the agent board's. */
 export const TODO = '#todo-'
+/** Anything as a section of the model has it, by its piece's key (map/use-where.ts). */
+export const PIECE = '#on-'
 
 export const linkHash = (id: string, prefix = RESOURCE) => `${prefix}${encodeURIComponent(id)}`
 

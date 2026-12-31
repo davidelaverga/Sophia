@@ -1,0 +1,804 @@
+/* All of a section (features/studio/FullView.tsx): one sheet of paper over the room it is of, from under the bar to above the foot. What it holds is
+   today's own page, read on that paper: what is one of many is a line of it, and nothing on it is a card. Its presses are a panel's. */
+:root[data-next-room][data-theme] .full.full.full.full {
+  --full-pad: 40px;
+  --text: var(--panel-ink);
+  --text-2: var(--panel-soft);
+  --text-3: var(--panel-soft);
+  --line: var(--panel-hair);
+  --line-2: var(--panel-hair);
+  --surface-well: var(--panel-filled);
+  --plane-2: var(--panel-filled);
+  --full-top: calc(var(--topbar) + var(--dock-notes-h, 0px) + 12px);
+  --full-foot: calc(var(--floor) + 62px);
+  position: fixed;
+  z-index: 10;
+  top: var(--full-top);
+  display: flex;
+  flex-direction: column;
+  /* As high as what it holds, and no higher than the room there is. */
+  max-height: calc(100dvh - var(--full-top) - var(--full-foot));
+  left: max(76px, (100vw - 1160px) / 2);
+  right: max(76px, (100vw - 1160px) / 2, var(--panel-right, 0px));
+  overflow: clip;
+  border-radius: 28px;
+  background: var(--panel-paper);
+  color: var(--panel-ink);
+  font-size: 15px;
+}
+:root[data-next-room][data-theme] .full.full.full.full:focus {
+  outline: none;
+}
+/* On its way it is on the drop, and only there. */
+:root[data-next-room][data-theme] .full.full.full.full:is([data-moves], .panel-words) {
+  background: none;
+}
+:root[data-next-room][data-theme] .full.full.full.full[data-moves='comes'] {
+  overflow: visible;
+}
+.panel-goes > .full.panel-words.panel-words.panel-words {
+  position: absolute;
+  overflow: clip;
+}
+.panel-paper[data-full] {
+  z-index: 9;
+}
+.full-roll {
+  overflow: hidden auto;
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 34px var(--full-pad) 40px;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable both-edges;
+}
+/* What it opens is over it: it is blank paper meanwhile, and is read again as that goes. */
+.full > * {
+  transition: opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-panel-back);
+}
+:root[data-panel='page'] .full:not(.panel-words) > * {
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-press) linear;
+}
+:root[data-next-room][data-theme] .full.full.full.full > .full-close {
+  position: absolute;
+  z-index: 2;
+  top: 24px;
+  right: 24px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--panel-filled);
+  color: var(--panel-ink);
+}
+:root[data-next-room][data-theme] .full.full.full.full > .full-close:hover {
+  background: var(--panel-filled-over);
+}
+
+/* Whoever waits at the door is over it, and it begins under them. */
+:root[data-next-room][data-theme] .shell:has(> .lobby li) .full.full.full.full {
+  --full-top: calc(var(--topbar) + var(--dock-notes-h, 0px) + 78px);
+}
+:root[data-next-room][data-full] .shell.shell.shell.shell.shell > .lobby {
+  --taken: calc(max(76px, (100vw - 1160px) / 2) - 12px);
+}
+/* The foot says no tip under it. */
+:root[data-full] .keys-tip {
+  display: none;
+}
+
+/* The room behind it says nothing, and what is in it isn't there to be pressed; it itself is the way back. */
+:root[data-full] :is(.map-roll > *, .map-top > *, .map-side, .map-path, .map-yours, .around-face, .map-note) {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--vn-motion-duration-press) linear,
+    visibility 0s linear var(--vn-motion-duration-press);
+}
+:root[data-full] :is(.map-roll, .map-top) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--vn-motion-duration-press) linear;
+}
+/* But Sophia, who stands there all along. */
+:root[data-full] .map-top .map-lamp.map-lamp {
+  visibility: visible;
+}
+/* It is open: the press it came out of says so. */
+:root[data-next-room][data-theme] .map-as > .map-as-all {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+:root[data-next-room][data-theme] .map-as > .map-as-all:hover {
+  background: var(--panel-filled);
+}
+:root[data-next-room][data-theme] .map-as > .map-as-all[aria-expanded='true'] {
+  background: var(--panel-ink);
+  color: var(--panel-on-ink);
+}
+
+:root[data-next-room][data-theme] .full.full.full.full {
+  /* ── Its name, and what is said of all of it ── */
+  & :is(.view-head, .workspace-tasks-heading) {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    min-height: 0;
+    padding: 0 52px 0 0;
+    border: 0;
+  }
+  & :is(.view-head h2, .workspace-tasks-heading h2, .updates > h2) {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 27px;
+    font-weight: 600;
+    letter-spacing: -0.028em;
+    line-height: 36px;
+  }
+  & .count {
+    color: var(--panel-soft);
+    font: 400 15px / 1.4 var(--sans);
+  }
+  & :is(.field-label, .updates-part > h3, .workspace-task-group > h3) {
+    margin: 0;
+    padding: 0;
+    color: var(--panel-soft);
+    font: 500 14px / 1.4 var(--sans);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* ── Its presses ── */
+  & :is(.pill, .ghost) {
+    justify-content: center;
+    height: auto;
+    min-height: 36px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 18px;
+    background: var(--panel-filled);
+    box-shadow: none;
+    color: var(--panel-ink);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  & :is(.pill, .ghost):hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--panel-filled-over);
+  }
+  & :is(.pill.primary, .pill[aria-pressed='true']):not(:disabled, [aria-disabled='true']) {
+    background: var(--panel-ink);
+    color: var(--panel-on-ink);
+  }
+  & .pill[aria-pressed='true'] span {
+    color: inherit;
+  }
+  & .text-button {
+    color: var(--panel-soft);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  & .text-button:hover:not(:disabled, [aria-disabled='true']) {
+    color: var(--panel-ink);
+  }
+  & :is(input:not([type='checkbox'], [type='radio']), select) {
+    height: 40px;
+    padding-inline: 16px;
+    border: 0;
+    border-radius: 20px;
+    background-color: var(--panel-filled);
+    box-shadow: none;
+    color: var(--panel-ink);
+    font-size: 15px;
+  }
+  & .search input {
+    padding-inline-start: 40px;
+  }
+  & .search input::placeholder {
+    color: var(--panel-soft);
+  }
+  & .search > .tip {
+    display: none;
+  }
+  & select {
+    padding-inline-end: 36px;
+    background-image: var(--panel-chevron);
+    background-position: right 14px center;
+    background-repeat: no-repeat;
+    background-size: 14px;
+    appearance: none;
+    cursor: pointer;
+  }
+  & textarea {
+    height: auto;
+    min-height: 46px;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 22px;
+    background-color: var(--panel-filled);
+    box-shadow: none;
+    color: var(--panel-ink);
+    font-size: 15px;
+    line-height: 22px;
+    resize: none;
+    field-sizing: content;
+  }
+  & textarea::placeholder {
+    color: var(--panel-soft);
+  }
+  & :is(input, select, textarea):focus-visible {
+    outline: none;
+    background-color: var(--panel-paper);
+    box-shadow: var(--vn-shadow-panel-field);
+  }
+  & .segmented {
+    --control-track: var(--panel-filled);
+    padding: 3px;
+    border: 0;
+    border-radius: 20px;
+  }
+  & .segmented::before {
+    border: 0;
+    border-radius: 17px;
+    background: var(--panel-paper);
+    box-shadow: var(--vn-shadow-panel-on);
+  }
+  & .segmented button {
+    height: 34px;
+    padding-inline: 16px;
+    border: 0;
+    color: var(--panel-ink);
+    font-size: 14px;
+  }
+  & span.avatar {
+    border: 0;
+    background: var(--panel-light);
+    box-shadow: var(--vn-shadow-panel-apart);
+    color: var(--panel-on-light);
+  }
+
+  /* ── Tasks: one line each, whoever has it and how it stands in the same place in all of them ── */
+  & .workspace-tasks {
+    gap: 22px;
+  }
+  & .workspace-task-tools {
+    gap: 14px;
+  }
+  & .project-new-task > .text-button {
+    min-height: 40px;
+    padding: 0 18px;
+    border-radius: 20px;
+    background: var(--panel-ink);
+    color: var(--panel-on-ink);
+  }
+  & .project-new-task > .text-button:hover {
+    background: color-mix(in srgb, var(--panel-ink) 86%, var(--panel-paper));
+    color: var(--panel-on-ink);
+  }
+  & .workspace-task-toolbar {
+    align-items: center;
+  }
+  /* What one adds is written on the paper itself, in a line of its own under the name. */
+  & .workspace-tasks-heading:has(form) {
+    flex-wrap: wrap;
+  }
+  & .workspace-task-tools:has(form) {
+    display: contents;
+  }
+  & .project-new-task:has(form) {
+    order: 1;
+    flex: 1 0 calc(100% + 52px);
+    margin-right: -52px;
+  }
+  & .task-form {
+    display: grid;
+    gap: 10px;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  & .task-foot {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 14px;
+  }
+  & .task-for {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--panel-soft);
+    font-size: 14px;
+  }
+  & .task-said:empty {
+    display: none;
+  }
+  & .task-form .pill[type='submit']:not([aria-disabled='true']) {
+    background: var(--panel-ink);
+    color: var(--panel-on-ink);
+  }
+  & .task-foot > .review-acts {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-left: auto;
+  }
+  & .workspace-task-search {
+    flex-wrap: nowrap;
+  }
+  & .workspace-task-search select {
+    min-width: 156px;
+  }
+  & .workspace-task-list {
+    display: block;
+  }
+  & .workspace-task-list > li + li {
+    border-top: 1px solid var(--panel-hair);
+  }
+  & .workspace-task-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.1fr) minmax(0, 1.2fr) 16px;
+    align-content: center;
+    align-items: center;
+    gap: 2px 24px;
+    width: calc(100% + 28px);
+    height: auto;
+    min-height: 56px;
+    margin-inline: -14px;
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 16px;
+    background: none;
+  }
+  & .workspace-task-list > li:has(.workspace-task-card:hover) + li,
+  & .workspace-task-list > li:has(.workspace-task-card:hover) {
+    border-color: transparent;
+  }
+  & .workspace-task-card:hover {
+    background: var(--panel-filled);
+  }
+  & .workspace-task-top {
+    display: contents;
+  }
+  & .workspace-task-title {
+    grid-column: 1;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 21px;
+  }
+  & .workspace-task-top > svg {
+    grid-row: 1;
+    grid-column: 4;
+    color: var(--panel-soft);
+  }
+  & .workspace-task-meta {
+    grid-row: 1;
+    grid-column: 2;
+    flex-wrap: nowrap;
+    gap: 10px;
+    overflow: hidden;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  & .workspace-task-meta > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & .workspace-task-links {
+    grid-row: 1;
+    grid-column: 3;
+    font-size: 14px;
+  }
+  & .workspace-task-links > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .workspace-task-card > .workspace-task-detail-line {
+    grid-column: 1;
+    font-size: 14px;
+  }
+  & .workspace-task-state {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    color: var(--panel-soft);
+  }
+  & .workspace-task-state:is([data-complete], [data-waiting])::before,
+  & .workspace-task-state::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--panel-hers);
+  }
+  & .workspace-task-state[data-waiting] {
+    color: var(--amber);
+  }
+  & .workspace-task-state[data-waiting]::before {
+    background: currentColor;
+  }
+  & .workspace-task-state[data-complete]::before {
+    background: var(--panel-track);
+  }
+
+  /* ── Goals: what waits for one first, then each with how far it is ── */
+  & .goals {
+    width: auto;
+    max-width: none;
+    margin: 0;
+  }
+  & .goals-briefing {
+    gap: 26px;
+    margin-top: 4px;
+  }
+  & .goals-brief {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    color: var(--panel-soft);
+    font-size: 15px;
+  }
+  & .goal-asks {
+    display: block;
+    margin: 0;
+  }
+  & .goal-asks li {
+    grid-template-columns: 9px minmax(0, 1fr) auto;
+    margin: 0;
+    gap: 16px;
+    padding: 14px 0;
+    border: 0;
+    border-radius: 0;
+    background: none !important;
+    box-shadow: none;
+  }
+  & .goal-asks li + li {
+    border-top: 1px solid var(--panel-hair);
+  }
+  & .goal-ask-dot {
+    width: 9px;
+    height: 9px;
+    margin-top: 7px;
+  }
+  & .goal-ask-text {
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 24px;
+  }
+  & .goal-ask-meta {
+    font-size: 14px;
+  }
+  & .goal-rows > .goal {
+    grid-template-columns: minmax(0, 1fr) 168px 64px;
+    gap: 28px;
+    min-height: 64px;
+    margin: 0 -14px;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 16px;
+    background: none;
+    box-shadow: none;
+    animation: none;
+  }
+  & .goal-rows > .goal:is(:hover, :focus-within) {
+    background: var(--panel-filled);
+  }
+  & .goal-title {
+    font-size: 16px;
+    font-weight: 500;
+  }
+  & .goal-press:hover {
+    text-decoration-color: transparent;
+  }
+  & .goal-row-line {
+    font-size: 14px;
+  }
+  & .goal-meter {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 46px;
+    align-items: center;
+    gap: 12px;
+  }
+  & .goal-meter-count {
+    font-size: 14px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  & .goal-track {
+    position: static;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--panel-track);
+  }
+  & .goal-track > span {
+    border-radius: 3px;
+    background: var(--panel-hers);
+  }
+  & .goal-faces .avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+
+  /* ── Knowledge: a report is a page one sees, and beside it what it says ── */
+  & .knowledge {
+    display: block;
+    max-width: none;
+    margin: 0;
+  }
+  & .knowledge-filters {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    width: auto;
+    min-height: 0;
+    margin: 18px 0 10px;
+    padding: 0;
+  }
+  & .knowledge-search {
+    flex: 0 1 340px;
+    width: auto;
+    margin: 0 0 0 auto;
+  }
+  & .report-cards {
+    display: block;
+    width: auto;
+    margin: 0;
+    padding: 0;
+  }
+  & .report-card.report-card {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
+    gap: 2px 24px;
+    margin: 0 -14px;
+    padding: 16px 14px;
+    border: 0;
+    border-radius: 20px;
+    background: none;
+    box-shadow: none;
+  }
+  & .report-card:hover {
+    background: var(--panel-filled);
+  }
+  & .report-card > :not(.report-card-cover) {
+    margin-inline: 0;
+  }
+  & .report-card-cover {
+    grid-row: 1 / -1;
+    align-self: start;
+    width: 148px;
+    margin: 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--panel-filled);
+    box-shadow: var(--vn-shadow-panel-thing);
+  }
+  & .report-cover-page {
+    padding: 10px 12px;
+    border-radius: 10px;
+  }
+  & .report-cover-page > p {
+    font-size: 8px;
+    line-height: 11px;
+  }
+  & .report-cover-page > .report-cover-heading {
+    font-size: 10px;
+    line-height: 13px;
+  }
+  & .report-cover[data-cover='lines'] {
+    padding: 8px 10px 0;
+  }
+  & .report-cover-tag {
+    font: 500 11px / 16px var(--sans);
+    letter-spacing: 0;
+  }
+  & .report-card-title {
+    grid-column: 2;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 24px;
+  }
+  & .report-card-title:hover {
+    text-decoration: none;
+    color: inherit;
+  }
+  & .report-meta {
+    grid-column: 2;
+    color: var(--panel-soft);
+    font: 400 13.5px / 20px var(--sans);
+  }
+  & .report-card .report-summary {
+    display: contents;
+  }
+  & .report-card .report-summary > p:first-child {
+    grid-column: 2;
+    max-width: 76ch;
+    margin-top: 4px;
+    font-size: 15px;
+    line-height: 21px;
+    -webkit-line-clamp: 2;
+  }
+  & .report-summary-edit {
+    grid-column: 2;
+    display: grid;
+    gap: 10px;
+    margin: 8px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  & .report-card:has(.report-summary-edit):hover {
+    background: none;
+  }
+  & .report-card .report-foot {
+    grid-row: 1 / -1;
+    grid-column: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    align-self: center;
+    gap: 4px;
+    margin: 0;
+  }
+
+  /* ── Updates ── */
+  & .updates {
+    width: auto;
+    max-width: 720px;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  :root[data-next-room][data-theme] .full.full.full.full {
+    --full-pad: 26px;
+    right: max(20px, var(--panel-right, 0px));
+    left: 20px;
+    & .workspace-task-card {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 16px;
+    }
+    & .workspace-task-links {
+      grid-row: auto;
+      grid-column: 1;
+    }
+    & .workspace-task-top > svg {
+      grid-column: 3;
+    }
+  }
+}
+@media (max-width: 720px) {
+  :root[data-next-room][data-theme] .full.full.full.full {
+    --full-pad: 18px;
+    --full-top: calc(var(--topbar) + var(--dock-notes-h, 0px) + 8px);
+    --full-foot: calc(var(--floor) + 104px);
+    right: 8px;
+    left: 8px;
+    border-radius: 26px;
+    & .workspace-task-card,
+    & .workspace-task-meta,
+    & .workspace-task-top > svg {
+      grid-row: auto;
+    }
+    & .workspace-task-card {
+      grid-template-columns: minmax(0, 1fr) 16px;
+      padding-block: 12px;
+    }
+    & .workspace-task-top > svg {
+      grid-row: 1;
+      grid-column: 2;
+    }
+    & :is(.workspace-task-meta, .workspace-task-links) {
+      grid-column: 1;
+    }
+    & .workspace-tasks {
+      gap: 14px;
+    }
+    & .workspace-task-tools {
+      flex-wrap: nowrap;
+      gap: 10px;
+      width: 100%;
+    }
+    & .workspace-task-tools > select {
+      flex: 1;
+    }
+    & .workspace-task-filters {
+      flex-wrap: nowrap;
+      overflow: auto hidden;
+      width: calc(100% + 2 * var(--full-pad));
+      margin-inline: calc(-1 * var(--full-pad));
+      padding-inline: var(--full-pad);
+      scrollbar-width: none;
+    }
+    & .workspace-task-filters > .pill {
+      flex: none;
+    }
+    & .workspace-task-search {
+      gap: 10px;
+      width: 100%;
+    }
+    & .workspace-task-search > label {
+      flex: 0 0 142px;
+    }
+    & .workspace-task-search select {
+      min-width: 0;
+      width: 100%;
+    }
+    & .goal-rows > .goal {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px 16px;
+      padding-block: 14px;
+    }
+    & .goal-row-words {
+      grid-column: 1 / -1;
+    }
+    & .goal-asks li {
+      grid-template-columns: 9px minmax(0, 1fr);
+    }
+    & .goal-asks li > .pill {
+      grid-column: 2;
+      justify-self: start;
+    }
+    & .report-card.report-card {
+      grid-template-columns: 88px minmax(0, 1fr);
+      gap: 2px 14px;
+    }
+    & .report-card-cover {
+      width: 88px;
+    }
+    & .report-card .report-foot {
+      grid-row: auto;
+      grid-column: 2;
+      flex-direction: row;
+      align-self: start;
+      gap: 16px;
+    }
+    & .full-close {
+      top: 14px;
+      right: 14px;
+    }
+  }
+  /* There whoever waits is one more line of the foot, and it ends over them; and on a phone the foot is one line whatever is on it. */
+  :root[data-next-room][data-theme] .shell:has(.map-room .door) .full.full.full.full {
+    --full-foot: calc(var(--floor) + 148px);
+  }
+  @media (max-width: 600px) {
+    :root[data-next-room][data-theme] .shell:has(.map-room .mini-dock) .full.full.full.full {
+      --full-foot: calc(var(--floor) + 62px);
+    }
+  }
+  /* There whoever waits is over the foot, and it ends over them. */
+  :root[data-next-room][data-theme] .shell:has(> .lobby li) .full.full.full.full {
+    --full-top: calc(var(--topbar) + var(--dock-notes-h, 0px) + 8px);
+    --full-foot: calc(var(--floor) + 226px);
+  }
+  .full-roll {
+    padding-block: 22px 28px;
+    scrollbar-gutter: auto;
+  }
+}
+/* On a phone the way back to the map is over the canvas's own name, which the paper has. */
+@media (max-width: 720px) {
+  :root[data-full] .map-as > .pill {
+    visibility: hidden;
+  }
+}

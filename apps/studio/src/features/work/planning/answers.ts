@@ -6,6 +6,7 @@
 // write limit, then is not confirmed, and only its own reply, in time, says what became of it (Codex F-023).
 import { useSyncExternalStore } from 'react'
 import { WRITE_TIMEOUT_MS } from '../../../api/client.ts'
+import { linkNow, whenBack } from '../../../api/going.ts'
 import { pageMemory, useMemory } from './page-memory.ts'
 
 /** What came back for an answer: recorded, refused (stale, not the decider's, expired), or not confirmed. */
@@ -79,7 +80,11 @@ export function sendAnswer(
     const now = answerOf(key)
     if (now?.send === send && now.state === 'sending') setAnswer(key, { state, chosen, operation_id, send })
   }
-  const deadline = setTimeout(() => settle('unknown'), limit)
+  let deadline: ReturnType<typeof setTimeout> | undefined
+  const begins = () => (deadline = setTimeout(() => settle('unknown'), limit))
+  // With no connection it waits for one (api/going.ts), and its time begins as it goes.
+  if (linkNow().is === 'offline') void whenBack().then(begins)
+  else begins()
   const replied = (state: Disposition) => {
     clearTimeout(deadline)
     settle(state)
