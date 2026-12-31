@@ -1,10 +1,11 @@
 /* A phone's bar, before a call and in it (FootMore.tsx): one line, and one height whatever is on it. Each thing is its mark, large enough for a thumb, and its
-   name is for who listens to the page. */
+   name is for who listens to the page. Today's room has the same dock, and its own sheet for it (app/theme.css): what is said here of what both have is
+   said of the pilot's stage alone, `[data-ledge]`, in `:where` so that it weighs what it did (app/project-styles.test.ts). */
 .foot-more {
   display: none;
 }
 @media (max-width: 600px) {
-  .room-stage {
+  .room-stage:where([data-ledge]) {
     --foot-line: 40px;
     --corner-h: -8px;
   }
@@ -12,7 +13,7 @@
     display: grid;
     order: 9;
   }
-  .room-stage.room-stage > .dock-wrap {
+  .room-stage.room-stage:where([data-ledge]) > .dock-wrap {
     right: 16px;
     bottom: calc(var(--floor) + 4px);
     left: 16px;
@@ -34,8 +35,8 @@
     padding: 0 2px;
     border-radius: 22px;
   }
-  .room-stage .dock.dock .dock-more,
-  .room-stage .dock.dock .dock-tray {
+  .room-stage:where([data-ledge]) .dock.dock .dock-more,
+  .room-stage:where([data-ledge]) .dock.dock .dock-tray {
     display: contents;
   }
   /* The mark, and no word under it. */
@@ -66,17 +67,17 @@
     ):is(*, .round) {
     display: none;
   }
-  .room-stage.room-stage .dock.dock :is(.dock-state, .dock-under, .dock-word, .dock-short),
-  .room-stage.room-stage .dock.dock .round[data-under]::after {
+  .room-stage.room-stage:where([data-ledge]) .dock.dock :is(.dock-state, .dock-under, .dock-word, .dock-short),
+  .room-stage.room-stage:where([data-ledge]) .dock.dock .round[data-under]::after {
     display: none;
   }
-  .room-stage .dock.dock :is(.round, .device-open, .pill) svg {
+  .room-stage:where([data-ledge]) .dock.dock :is(.round, .device-open, .pill) svg {
     display: block;
     width: 21px;
     height: 21px;
   }
   /* That nobody is in yet is written over the bar, on the floor: it is nothing to press, and the bar has no line for it. */
-  .room-stage .dock.dock .dock-before > .dock-lead:not([data-with]) {
+  .room-stage:where([data-ledge]) .dock.dock .dock-before > .dock-lead:not([data-with]) {
     position: absolute;
     right: 0;
     bottom: calc(100% + 7px);
@@ -89,17 +90,17 @@
     text-shadow: var(--vn-shadow-chalk, none);
   }
   /* Join has what the marks leave. */
-  .room-stage .dock.dock:has(> .dock-before) > .pill.primary {
+  .room-stage:where([data-ledge]) .dock.dock:has(> .dock-before) > .pill.primary {
     order: 2;
     flex: 1;
     height: var(--foot-line);
     margin-left: 4px;
   }
-  .room-stage .dock.dock > .device-check-open {
+  .room-stage:where([data-ledge]) .dock.dock > .device-check-open {
     order: 1;
   }
-  .room-stage .dock.dock .leave,
-  .room-stage .dock.dock:not(:has(> .leave), :has(> .pill.primary)) > .foot-more {
+  .room-stage:where([data-ledge]) .dock.dock .leave,
+  .room-stage:where([data-ledge]) .dock.dock:not(:has(> .leave), :has(> .pill.primary)) > .foot-more {
     order: 8;
     margin-left: auto;
   }
@@ -133,10 +134,10 @@
       translate var(--motion-medium) var(--ease);
   }
   /* Something new behind it is told on it. */
-  .room-stage:has(.panel-toggles .toggle-dot) .foot-more[aria-expanded='false'] {
+  .room-stage:where([data-ledge]):has(.panel-toggles .toggle-dot) .foot-more[aria-expanded='false'] {
     position: relative;
   }
-  .room-stage:has(.panel-toggles .toggle-dot) .foot-more[aria-expanded='false']::after {
+  .room-stage:where([data-ledge]):has(.panel-toggles .toggle-dot) .foot-more[aria-expanded='false']::after {
     position: absolute;
     top: 7px;
     right: 6px;
@@ -146,7 +147,7 @@
     background: var(--warm);
     content: '';
   }
-  .room-stage .dock.dock > :not(.foot-more) {
+  .room-stage:where([data-ledge]) .dock.dock > :not(.foot-more) {
     transition: opacity var(--motion-fast) var(--ease);
   }
   :root[data-next-room][data-theme] .room-stage[data-more] .dock.dock :is(.round, .pill, .device-open):not(.foot-more),
@@ -171,18 +172,18 @@
     padding: 0;
     justify-content: center;
   }
-  .room-stage .panel-toggles .round svg {
+  .room-stage:where([data-ledge]) .panel-toggles .round svg {
     width: 21px;
     height: 21px;
   }
-  .room-stage .panel-toggles .dock-state {
+  .room-stage:where([data-ledge]) .panel-toggles .dock-state {
     display: none;
   }
-  .room-stage .room-tools .ways {
+  .room-stage:where([data-ledge]) .room-tools .ways {
     width: calc(var(--stops) * var(--way, 42px));
     height: var(--foot-line);
   }
-  .room-stage .room-tools .ways > button {
+  .room-stage:where([data-ledge]) .room-tools .ways > button {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -193,7 +194,7 @@
     display: none;
   }
   /* That it is only one's own view is for who listens to the page: the bar never grows to say it. */
-  .room-stage .room-tools .ways-said {
+  .room-stage:where([data-ledge]) .room-tools .ways-said {
     position: absolute;
     bottom: 12px;
     left: 40px;
@@ -202,14 +203,14 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .room-stage .room-tools .ways > button > svg {
+  .room-stage:where([data-ledge]) .room-tools .ways > button > svg {
     display: block;
     width: 20px;
     height: 20px;
   }
 }
 @media (max-width: 380px) {
-  .room-stage {
+  .room-stage:where([data-ledge]) {
     --way: 34px;
   }
   :root[data-next-room] .room-stage[data-ledge] > .room-tools {

@@ -23,16 +23,18 @@ export interface UpTo {
 
 /**
  * Writes what was seen of each (never lowered, so a second press is harmless), then reads the digests again: those of the ones that were marked too
- * where another couldn't be.
+ * where another couldn't be. With one alone that got no answer nothing is read: its updates stay, and that they weren't marked is said by them.
  */
 export function useMarkSeen(identity: Identity) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (upTo: readonly UpTo[]) =>
       Promise.all(upTo.map(({ projectId, sequence }) => markSeen(identity.token, projectId, sequence))),
-    onSettled: (_is, _why, upTo) =>
-      Promise.all(
-        upTo.map(({ projectId }) => queryClient.invalidateQueries({ queryKey: ['vision', 'since', projectId] })),
-      ),
+    onSettled: (_is, why, upTo) =>
+      why && upTo.length === 1
+        ? undefined
+        : Promise.all(
+            upTo.map(({ projectId }) => queryClient.invalidateQueries({ queryKey: ['vision', 'since', projectId] })),
+          ),
   })
 }

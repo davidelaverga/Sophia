@@ -806,10 +806,10 @@ test('touch · the field says its limit before it bites: a count from 3,600, war
   await expect(count).toHaveText('3,600 / 4,000')
   expect(await field(page).getAttribute('aria-describedby')).toContain('c-count')
   await field(page).fill('a'.repeat(3999))
-  await expect(count).not.toHaveClass(/full/)
+  await expect(count).not.toHaveClass(/at-most/)
   await field(page).fill('a'.repeat(4000))
   await expect(count).toHaveText('4,000 / 4,000 · the most one message holds')
-  await expect(count).toHaveClass(/full/)
+  await expect(count).toHaveClass(/at-most/)
 })
 
 test('@phone · touch · at the limit, the count fits the phone: the field and send stay in the column', async ({
@@ -817,7 +817,7 @@ test('@phone · touch · at the limit, the count fits the phone: the field and s
 }) => {
   await page.goto(PAGE)
   await field(page).fill('Something I keep coming back to. '.repeat(125).slice(0, 4000))
-  await expect(page.locator('#c-count')).toHaveClass(/full/)
+  await expect(page.locator('#c-count')).toHaveClass(/at-most/)
   const box = async (selector: string) => {
     const b = await page.locator(selector).boundingBox()
     if (!b) throw new Error(`${selector} not laid out`)
