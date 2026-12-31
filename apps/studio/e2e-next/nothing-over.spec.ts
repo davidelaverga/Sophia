@@ -126,8 +126,12 @@ test('what is new is said by the section’s name, and what is no piece is on th
   await expect(note).toContainText('Admins open the checklist twice')
   const card = app(page).locator('.map .piece').first()
   await expect(card).toBeVisible()
-  const [n, c] = [await note.boundingBox(), await card.boundingBox()]
-  expect(Math.abs((n?.y ?? 0) + (n?.height ?? 0) - ((c?.y ?? 0) + (c?.height ?? 0)))).toBeLessThan(14)
+  // Once both are set down: the piece is still growing as it comes.
+  const apart = async () => {
+    const [n, c] = [await note.boundingBox(), await card.boundingBox()]
+    return n && c ? Math.abs(n.y + n.height - (c.y + c.height)) : Infinity
+  }
+  await expect.poll(apart).toBeLessThan(14)
   await page.getByRole('button', { name: 'Mark as seen' }).click()
   await expect(app(page).locator('.map-news')).toHaveText('Nothing new since you last looked. These came last')
   await expect(note).toHaveCount(0)
