@@ -478,6 +478,24 @@ routed by root. The later external Mac patch, build and probe were root's (artif
 an initial 503 then a fake anonymous MCP 401 and cleanup, is not authenticated tool, native or profile qualification.
 Of the patch's five mutants, four were caught and one survived (M3), not shown equivalent.
 
+## 2p. Connected execution study · 2 January 2027
+
+[Study 11](plans/connected-execution-study.md#what-to-borrow-from-t3-code)
+records the comparison sources and exact line links for planning. It leaves
+the runtime binding in §§2l–2o unchanged.
+
+- T3 Code, current Sophia mapping `ade473018` and stable `54edf6af8`.
+  Compare `packages/contracts/src/orchestratorMcp.ts`,
+  `apps/server/src/mcp/OrchestratorMcpService.ts`, the thread toolkit’s `tools.ts`
+  and `handlers.ts`, `docs/user/outside-agents.md`, `ProviderSessionTransitionPolicy.ts`,
+  `Adapters/CodexSteerReceipts.ts` and `peer/RemoteDelegation.ts`.
+- T3 Code, nightly `afed833cb`. Compare the external launch guidance in
+  `orchestratorMcp.ts`, `CaptainReplyReactor.ts`, `RemoteDelegatedTask.test.ts`
+  and `SteeringAndStop.story.ts` as sources for regression cases.
+- [Provider references](plans/connected-execution-study.md#which-connection-can-do-what)
+  include OpenAI Codex `rust-v0.180.0`, `codex-rs/exec/src/remote.rs`, and the
+  official OpenAI and Anthropic interfaces. [Study handoff](handoffs/CONNECTED-EXECUTION-STUDY-11.md).
+
 ## 3. Facts learned at the pin (not in the pack)
 
 These are observed behaviors of the pinned release, recorded so later goals
